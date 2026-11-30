@@ -8,6 +8,7 @@
    الميزانية (كلُّ السيولة · مبلغ · دفعةٌ من N)، والسعر (آخر إغلاقٍ حتى يُكتب غيرُه)، واستبعادُ شركة، والعمولة.
    والتخصيصُ تفضيلُ جهازٍ لا بيانُ محفظة: يُحفظ هنا ولا يمسّ رقماً في الخادم. والتنفيذُ يُسجَّل من الأمر نفسِه
    في نافذة المعاملة (العددُ والسعرُ معبّآن) فيُقسَم تمويلُه آليّاً هناك (‏D730). */
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Droplets, Copy, Check, RotateCcw, EyeOff, Eye, PenLine } from "lucide-react";
@@ -50,9 +51,15 @@ export default function LiquidityTab({ onRecord }: {
                          [alloc, prices]);
   const excluded = useMemo(() => new Set(prefs.excluded), [prefs.excluded]);
   const amountNum = Number(prefs.amount) || 0;
+  /* ‏D847 (المالك 2026-11-30: «الدفعات: يقسم الإجماليَّ على 5 أو 4 أو 3 أو 2 أو كلّها — حسبتها بالحاسبة فطلع الرقمُ أقلَّ بكثير»):
+     كانت الدفعةُ السيولةَ كلَّها مقسومةً على N، والإجماليُّ الذي يُوظَّف فعلاً (ما تحتاجه الشركاتُ لتبلغ أوزانها) أقلُّ منها — فالدفعةُ
+     الآن إجماليُّ الخطّة كاملةً (ما تُوظّفه «كل السيولة») مقسوماً على N */
+  const fullPlan = useMemo(() => buildOrders(priced.rows, { investable: priced.investable, budget: cash,
+    feePct: Number(prefs.fee) || 0, excluded }), [priced, cash, prefs.fee, excluded]);
+  const planTotal = fullPlan.spent + fullPlan.fees;
   const budget = prefs.mode === "all" ? cash
     : prefs.mode === "amount" ? Math.min(cash, amountNum)
-    : cash / Math.max(1, prefs.n);
+    : planTotal / Math.max(1, prefs.n);
   const plan = useMemo(() => buildOrders(priced.rows, { investable: priced.investable, budget,
     feePct: Number(prefs.fee) || 0, excluded }), [priced, budget, prefs.fee, excluded]);
   const byId = new Map(plan.orders.map(o => [o.company_id, o]));
@@ -135,11 +142,18 @@ export default function LiquidityTab({ onRecord }: {
         )}
         {prefs.mode === "tranches" && (
           <span className="liq-in seg inline-flex" role="tablist" aria-label="عدد الدفعات">
-            {[2, 3, 4, 5].map(k => (
-              <button key={k} type="button" className={"seg-btn chip" + (prefs.n === k ? " on" : "")} onClick={() => set({ n: k })}>
-                <span dir="ltr">1/{k}</span>
+            {[5, 4, 3, 2].map(k => (
+              <button key={k} type="button" className={"seg-btn chip" + (prefs.n === k ? " on" : "")} onClick={() => set({ n: k })}
+                data-role="liq-n" data-n={k}>
+                على <span dir="ltr">{k}</span>
               </button>
             ))}
+          </span>
+        )}
+        {prefs.mode === "tranches" && planTotal > 0 && (
+          <span className="text-[11px] text-[var(--ink-muted)]" data-role="liq-tranche">
+            الإجماليّ <b className="tabular-nums text-[var(--ink)]" dir="ltr">{n0(planTotal)}</b> ÷ <span dir="ltr">{prefs.n}</span> = الدفعة{" "}
+            <b className="tabular-nums text-[var(--pos-ink)]" dir="ltr">{n0(planTotal / Math.max(1, prefs.n))}</b>
           </span>
         )}
         <label className="inline-flex items-center gap-1.5 ms-auto text-[11px] text-[var(--ink-muted)]">
@@ -164,13 +178,15 @@ export default function LiquidityTab({ onRecord }: {
                 className={"liq-row card-rise rounded-2xl p-3" + (off ? " liq-off" : "")}
                 style={{ animationDelay: `${Math.min(i, 12) * 26}ms` }}>
                 <div className="liq-grid">
-                  <div className="flex items-center gap-2.5 min-w-0 liq-co">
+                  {/* ‏D847: الشركةُ تفتح صفحتَها */}
+                  <Link to={`/portfolio/${r.company_id}`} className="flex items-center gap-2.5 min-w-0 liq-co liq-co-link" data-role="liq-co"
+                    aria-label={`افتح صفحة ${r.name}`}>
                     <CompanyLogo symbol={r.symbol} size={30} />
                     <div className="min-w-0">
                       <div className="text-[13px] font-semibold text-[var(--ink)] truncate">{r.name}</div>
                       <div className="text-[10px] text-[var(--ink-muted)] tabular-nums"><span className="text-[var(--brand-ink)]">{r.symbol}</span></div>
                     </div>
-                  </div>
+                  </Link>
                   <div className="liq-px">
                     <div className="text-[10px] text-[var(--ink-muted)] mb-0.5">السعر</div>
                     {pxField(r)}

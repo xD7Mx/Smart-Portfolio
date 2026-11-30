@@ -4728,3 +4728,7 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .prd-sheet iframe { position: absolute; top: 0; left: 0; border: 0; display: block; transform-origin: top left; background: transparent; }
 .prd-catch { position: absolute; inset: 0; }
 @media (prefers-reduced-motion: reduce) { .prd { transition: none; transform: none; } .rl-read-chip { animation: none; } }
+/* ‏D847: الشركةُ في إدارة السيولة رابطٌ إلى صفحتها */
+.liq-co-link { color: inherit; text-decoration: none; border-radius: 10px; transition: background-color .18s ease; min-height: 32px; }
+.liq-co-link:hover, .liq-co-link:focus-visible { background: color-mix(in srgb, var(--brand-ink) 7%, transparent); }
+@media (prefers-reduced-motion: reduce) { .liq-co-link { transition: none; } }
