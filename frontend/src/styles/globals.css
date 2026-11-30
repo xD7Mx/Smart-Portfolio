@@ -4763,3 +4763,17 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ce-link:hover, .ce-link:focus-visible { color: var(--brand-ink); background: var(--field); }
 .ce-empty, .ce-miss { font-size: 12.5px; color: var(--ink-muted); padding: 8px 2px; }
 @media (prefers-reduced-motion: reduce) { .ce-list, .ce-f { animation: none; transition: none; } .ce-wait i { animation: none; } }
+
+/* ══ ‏D850 تطبيقُ الرسم المستقلّ — الغرفةُ وحدها بملء الشاشة، والرسمُ قبل القوائم على الجوال ══ */
+.chartapp { min-height: 100dvh; background: var(--bg); display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); }
+.chartapp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 4px 4px; }
+.chartapp-name { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--fg-strong); }
+.chartapp-name img { border-radius: 6px; }
+.chartapp-home { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; font-size: 12.5px; color: var(--ink-muted); }
+.chartapp-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 8px; padding: 6px 10px; border-radius: 10px;
+  background: var(--field); color: var(--ink); font-size: 12px; animation: fadeUp .24s ease-out both; }
+.chartapp-hint-x { min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; }
+.chartapp-main { flex: 1; min-width: 0; }
+@media (max-width: 1023px) { .chartapp .troom-chart { order: -1; } }
+@media (prefers-reduced-motion: reduce) { .chartapp-hint { animation: none; } }

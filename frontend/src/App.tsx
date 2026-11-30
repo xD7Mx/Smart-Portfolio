@@ -39,6 +39,13 @@ const SettingsPage = React.lazy(pageLoaders.settings);
 const AIPage = React.lazy(pageLoaders.ai);
 const CalculatorsPage = React.lazy(pageLoaders.calculators);
 const WatchlistPage = React.lazy(pageLoaders.watchlist);
+/* ‏D850: تطبيقُ الرسم المستقلّ — خارج إطار التطبيق، خلف الجلسة نفسِها، ويعود إليه الدخولُ بعد تسجيله */
+const ChartAppPage = React.lazy(() => import("./pages/ChartAppPage"));
+function ChartAppGate() {
+  const isOwner = useAuthStore(s => s.isOwner);
+  if (!isOwner) return <Navigate to="/login" state={{ from: "/chart-app" }} replace />;
+  return <ChartAppPage />;
+}
 import LoginPage       from "./pages/LoginPage";
 
 /** بعد ظهور الصفحة الأولى: البقيةُ تُجلب في وقت الفراغ واحدةً بعد أخرى — فلا ينتظر التنقّلُ شبكة */
@@ -124,7 +131,7 @@ function PlaceKeeper() {
   useEffect(() => {
     const save = () => {
       const path = loc.pathname + loc.search;
-      if (path === "/" || path.startsWith("/login")) return;
+      if (path === "/" || path.startsWith("/login") || path.startsWith("/chart-app")) return;   // ‏D850: تطبيقُ الرسم مستقلٌّ لا يصير صفحةَ البداية
       try {
         localStorage.setItem(PLACE_KEY, JSON.stringify({
           path, y: window.scrollY || 0, at: Date.now(),
@@ -226,6 +233,7 @@ function App() {
         <Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{/* الدخول وما قبل الإطار */}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/chart-app" element={<ChartAppGate />} />
           {/* قفل كامل: بلا جلسة مالك لا يُعرض أي شيء من التطبيق —
               تحويل فوري لشاشة الدخول الضبابية. */}
           <Route element={<AuthGate />}>
