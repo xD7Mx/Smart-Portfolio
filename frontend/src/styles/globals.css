@@ -4735,6 +4735,8 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 
 /* ══ ‏D848 أحداثُ الشركة — زرٌّ في الصفّ الأوّل وقائمةٌ بما يؤثّر في السهم ══ */
 .ce-btn { color: var(--ink); }
+/* على الجوال أيقونةٌ وحدها (اسمُها لقارئ الشاشة) — فلا يدفع «تحليلَ الرسم» عن مكانه بجانب «الأحداث» (‏D782) */
+@media (max-width: 767px) { .troom-mhead .ce-btn { min-width: 32px; padding: 0 7px; justify-content: center; } .troom-mhead .ce-btn .ce-lbl { display: none; } }
 .ce-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .ce-f { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--hairline);
   background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 700; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }

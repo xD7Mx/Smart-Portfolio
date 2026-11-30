@@ -59,7 +59,7 @@ check('{!isOption(symbol) && !symbol.startsWith("^") && (isSaudi(symbol) || !!ch
       and tr.index("<CorpEvents") < tr.index('data-role="troom-mhead"') + 10**6,
       "٢ زرُّ «أحداث الشركة» في الصفّ الأوّل للأسهم وحدها")
 check('data-role="corp-events-btn"' in ce and "أحداث الشركة" in ce and '"رأس المال"' in ce and '"التوزيعات"' in ce
-      and 'data-role="corp-events-missing"' in ce and "غير متوفّر" in ce and 'rel="noopener noreferrer"' in ce,
+      and '<span className="ce-lbl">' in ce and '.troom-mhead .ce-btn .ce-lbl { display: none; }' in (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8") and 'data-role="corp-events-missing"' in ce and "غير متوفّر" in ce and 'rel="noopener noreferrer"' in ce,
       "٢ القائمةُ بمرشّحاتها ورابط الإفصاح، وما لم يتوفّر «غير متوفّر»")
 pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
 check("export function corpMarks(" in pc and "!e.letter || !e.done" in pc and ".concat(hideAll ? [] : corpMarks(corp?.events, bars, D, tok))" in pc

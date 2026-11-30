@@ -45,7 +45,7 @@ export default function CorpEvents({ symbol }: { symbol: string }) {
     <>
       <button type="button" className="btn-ghost ee-btn ce-btn" onClick={() => setOpen(true)} data-role="corp-events-btn"
         title="ما يؤثّر في السهم: التوزيعات والمنح والتقسيم وأحداثُ رأس المال والإفصاحاتُ الجوهرية" aria-label="أحداث الشركة">
-        <CalendarDays size={13} />أحداث الشركة
+        <CalendarDays size={13} /><span className="ce-lbl">أحداث الشركة</span>
       </button>
       {open && createPortal(
         <div className="d7m-modal ee-modal ce-modal" data-shown={shown ? "1" : "0"} role="dialog" aria-label="أحداث الشركة" onClick={() => setOpen(false)} data-role="corp-events">
