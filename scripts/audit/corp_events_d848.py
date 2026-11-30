@@ -13,9 +13,11 @@ import pathlib
 import sys
 import tempfile
 
+_SB = tempfile.mkdtemp(prefix="sp_d848_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
-os.environ.setdefault("LASTGOOD_PATH", tempfile.mkdtemp(prefix="d848-"))
 fail = 0
 
 
