@@ -148,7 +148,7 @@ for (const [label, vp, theme, touch, motion] of RUNS) {
   if (calm) { say(errs.length === 0, `${label}: لا خطأ في الصفحة`, errs[0] || ""); await ctx.close(); continue; }
 
   // ── ٤ ‏D811: قائمةُ الشاشات — «ثلاث شاشات» وحدها و«إنشاء لوحة جديدة» ──
-  const layBtn = page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first();
+  const layBtn = page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first();
   await layBtn.click(); await page.waitForTimeout(300);
   const names = await page.locator('[data-role="troom-layout-menu"] [data-layout]').evaluateAll(bs => bs.map(b => b.textContent.trim()));
   const add = (await page.locator('[data-role="troom-preset-add"]').textContent() || "").trim();

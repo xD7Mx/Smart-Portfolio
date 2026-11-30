@@ -31,7 +31,7 @@ import LiveQuote, { SessionDot, useLive, useSessions } from "../chart/LiveQuote"
 import { isOption, optionSub, optionTitle, parseOption } from "../../lib/options";
 import { normalizeSymbol } from "../../lib/symbols";
 import { lookupCompany } from "../../data/saudiCompanies";
-import { holdingsApi, marketApi } from "../../services/api";
+import { holdingsApi, marketApi, settingsApi } from "../../services/api";
 import { invalidateWatchlist } from "../../services/watchlistCache";
 import { useAppStore } from "../../store/appStore";
 import { useAuthStore } from "../../store/authStore";
@@ -143,7 +143,37 @@ export default function TradeRoom() {
     try { const v = JSON.parse(lsGet("sp_room_presets") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && x.id && x.n >= 1 && x.n <= 4) : []; } catch { return []; }
   });
   const setPresets = (v: Preset[]) => { setPresetsState(v); lsSet("sp_room_presets", JSON.stringify(v)); };
+  /* ‏D849 (المالك 2026-11-30: «تقسيمُ الشاشات يُحفظ في الجوال، والكمبيوترُ لا يحفظ ما في الجوال — منفصلان»): كان كلُّه في ذاكرة المتصفّح وحدها.
+     فالإعداداتُ المحفوظةُ والتقسيمُ الحاليُّ (العددُ ورموزُ الشاشات ونِسَبُها) تُحفظ في الخادم (مخزنُ التخطيط نفسُه، دمجاً) ويقرؤها كلُّ جهازٍ عند
+     فتح الغرفة — والأحدثُ يغلب بختمه الزمنيّ */
+  const screensReady = useRef(false);
+  useEffect(() => {
+    let off = false;
+    settingsApi.getLayout().then(r => {
+      const rs = r.data?.data?.roomScreens;
+      const mine = Number(lsGet("sp_room_screens_ts") || 0);
+      if (!off && rs && Number(rs.ts) > mine) {
+        if (Array.isArray(rs.presets)) { setPresetsState(rs.presets.filter((x: any) => x && x.id && x.n >= 1 && x.n <= 4)); lsSet("sp_room_presets", JSON.stringify(rs.presets)); }
+        if ([1, 2, 3, 4].includes(Number(rs.layout))) { setLayoutState(Number(rs.layout)); lsSet("sp_room_layout", String(rs.layout)); }
+        if (Array.isArray(rs.panes)) { const n = [0, 1, 2, 3].map(k => (typeof rs.panes[k] === "string" ? rs.panes[k] : null)); setPanesState(n); lsSet("sp_room_panes", JSON.stringify(n)); }
+        if (rs.sizes && typeof rs.sizes === "object") { setSizesState(rs.sizes); lsSet("sp_room_sizes", JSON.stringify(rs.sizes)); }
+        lsSet("sp_room_screens_ts", String(rs.ts));
+        setEpoch(e => e + 1);
+      }
+    }).catch(() => { /* بلا خادم: ذاكرةُ الجهاز كما كانت */ }).finally(() => { screensReady.current = true; });
+    return () => { off = true; };
+  }, []);
   const [epoch, setEpoch] = useState(0);
+  /* ‏D849: كلُّ تغييرٍ في التقسيم يُحفظ في الخادم بعد لحظة (لا مع كلّ سحبةٍ للفاصل) — فيجده الجهازُ الآخر */
+  useEffect(() => {
+    if (!screensReady.current) return;
+    const t = window.setTimeout(() => {
+      const ts = Date.now();
+      lsSet("sp_room_screens_ts", String(ts));
+      settingsApi.saveLayout({ roomScreens: { ts, presets, layout: layoutN, panes, sizes } } as any).catch(() => { /* المالكُ وحده يحفظ */ });
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [presets, layoutN, panes, sizes]);
   /* ‏D787: «تكبيرُ الشاشات» — تملأ النافذةَ وتعود بـEsc */
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -631,6 +661,8 @@ export default function TradeRoom() {
           <ChartRead symbol={symbol} name={nm} market={market}
             frames={() => [...snaps.current.entries()].filter(([k]) => k < layoutN && paneSym(k) === symbol).sort((a, b) => a[0] - b[0])
               .map(([, f]) => f()).filter(Boolean) as ReadFrame[]} />
+          {/* ‏D849 (المالك 2026-11-30): «تقسيمُ الشاشات في الصفّ الأوّل لا داخل الرسم — بعد تحليل الرسم وقبل التكبير» */}
+          <span className="troom-layctl" data-role="troom-layctl">{layoutCtl}</span>
           <button type="button" className={"btn-ghost troom-wide-btn" + (wide ? " on" : "")} onClick={() => setWide(w => !w)} aria-pressed={wide}
             data-role="troom-wide" title={wide ? "تصغير (Esc)" : "تكبير — يملأ النافذة"} aria-label={wide ? "تصغير" : "تكبير"}>
             {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span>{wide ? "تصغير" : "تكبير"}</span>
@@ -639,7 +671,7 @@ export default function TradeRoom() {
         </div>
         {layoutN === 1 ? (
           <div ref={oneRef} className="troom-one" data-role="troom-one">
-            <ProChart key={`one-${epoch}`} symbol={symbol} theme={theme === "light" ? "light" : "dark"} embedded snaps={snaps} fillH={wide ? fillH : null} tools={layoutCtl} />
+            <ProChart key={`one-${epoch}`} symbol={symbol} theme={theme === "light" ? "light" : "dark"} embedded snaps={snaps} fillH={wide ? fillH : null} />
           </div>
         ) : (
           <div ref={gridRef} className={`troom-grid g${layoutN}`} data-role="troom-grid"
@@ -651,7 +683,7 @@ export default function TradeRoom() {
                   onPointerDownCapture={() => { if (k !== active) setActive(k); }}>
                   {paneHead(k, ps, k === 0 || !!panes[k])}
                   <ProChart key={`${k}-${epoch}`} symbol={ps} theme={theme === "light" ? "light" : "dark"} slot={k} mini embedded share={shareOf(k)}
-                    fit={{ top: wide ? wideTop : 250, head: 34 }} snaps={snaps} tools={k === 0 ? layoutCtl : undefined} />
+                    fit={{ top: wide ? wideTop : 250, head: 34 }} snaps={snaps} />
                 </div>
               );
             })}

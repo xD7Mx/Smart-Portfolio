@@ -92,7 +92,7 @@ for (const [label, vp, theme] of [["الحاسوب · داكن", { width: 1440, 
     return { on: b?.getAttribute("aria-pressed"), first: h?.firstElementChild === b, nextLogo: !!logo && !!logo.querySelector?.("img, svg, span") , bg: h ? getComputedStyle(h).backgroundColor : "",
       shadow: getComputedStyle(p).boxShadow, w: b ? Math.round(b.getBoundingClientRect().width) : 0, txt: p.textContent?.includes("تتبع الأولى") };
   }));
-  const layAdj = await page.locator('[data-role="troom-pane"]').first().locator('[data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').count();
+  const layAdj = await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').count()   /* ‏D849: في الصفّ الأوّل بين تحليل الرسم والتكبير */;
   await page.locator('[data-role="troom-pane"]').nth(2).locator('[data-role="troom-sel"]').click(); await page.waitForTimeout(300);
   const sel2 = await page.locator('[data-role="troom-sel"]').evaluateAll(bs => bs.map(b => b.getAttribute("aria-pressed")));
   say(sel.length === 3 && sel[0].on === "true" && sel[1].on === "false" && sel.every(x => x.first && x.w >= 32 && (x.shadow === "none" || !x.shadow) && !x.txt)
@@ -117,7 +117,7 @@ for (const [label, vp, theme] of [["الحاسوب · داكن", { width: 1440, 
       `${label}: ٢ «أبل» بالعربية تجد AAPL وبجانبها «العقود» — والعقدُ المختارُ من السلسلة يُفتح في الشاشة التي بُحث فيها`, JSON.stringify({ hit, chN, ocOpen, s2 }));
 
   // ── ٣ ‏D803: «كبيرةٌ فوق واثنتان تحت»، والفواصلُ تُسحب وتُحفظ، والنقرتان تعيدانها ──
-  const layBtn = page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first();
+  const layBtn = page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first();
   await layBtn.click(); await page.waitForTimeout(300);
   await page.locator('[data-role="troom-layout-menu"] [data-layout="3"]').click(); await page.waitForTimeout(1800);
   const geo = () => page.evaluate(() => { const g = document.querySelector('[data-role="troom-grid"]').getBoundingClientRect();

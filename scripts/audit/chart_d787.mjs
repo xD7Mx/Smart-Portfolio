@@ -166,7 +166,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   // ═ ٢ الشاشات ═
   await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2600); await paint();
-  await page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.first().click(); await page.waitForTimeout(250);   // ‏D794: زرُّ التقسيم في الصفّ الخارجيّ
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.first().click(); await page.waitForTimeout(250);   // ‏D794: زرُّ التقسيم في الصفّ الخارجيّ
   const opts = await page.locator('[data-role="troom-layout-menu"] [data-layout]').evaluateAll(bs => bs.map(b => b.getAttribute("data-layout")));
   await page.locator('[data-role="troom-layout-menu"] [data-layout="3"]').first().click(); await page.waitForTimeout(1400);
   const g3 = await page.evaluate(() => { const g = document.querySelector('[data-role="troom-grid"]'); const ps = [...document.querySelectorAll('[data-role="troom-pane"]')];

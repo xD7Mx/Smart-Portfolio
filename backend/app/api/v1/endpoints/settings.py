@@ -54,7 +54,8 @@ async def get_layout():
 # الحقول المعروفة للتخطيط — مكانٌ واحد يُضاف إليه، فلا يُنسى حقلٌ في
 # الحفظ ويُذكر في القراءة.
 _LAYOUT_FIELDS = ("pageOrder", "hiddenPages", "startPage",
-                  "layouts", "activeLayout", "portfolioCols", "roomSymbols")
+                  "layouts", "activeLayout", "portfolioCols", "roomSymbols",
+                  "roomScreens")   # ‏D849: تقسيمُ شاشات غرفة التداول وإعداداتُه المحفوظة — واحدٌ بين الجوال والكمبيوتر
 
 
 @router.post("/layout")

@@ -128,13 +128,13 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     const inHead = k => !!h?.querySelector(`[data-role="${k}"]`);
     const inCharts = k => [...document.querySelectorAll('[data-role="pro-chart"]')].some(c => c.querySelector(`[data-role="${k}"]`));
     /* ‏D801 (المالك 2026-11-24): «زرُّ تقسيم الشاشات بجانب الإطارات — لا آخرَ شيءٍ على اليسار»: واحدٌ بعد أزرار الإطارات مباشرة، لا في الصفّ الخارجيّ */
-    const lay = document.querySelectorAll('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').length === 1
-      && document.querySelectorAll('[data-role="troom-layout"]').length === 1 && !inHead("troom-layout");
+    const lay = document.querySelectorAll('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').length === 1
+      && document.querySelectorAll('[data-role="troom-layout"]').length === 1;   /* ‏D849 (المالك 2026-11-30): في الصفّ الأوّل بعد تحليل الرسم وقبل التكبير */
     return { head: !!h && h.parentElement === chart, ee: inHead("ee-btn"), read: inHead("chart-read-btn"), lay, wide: inHead("troom-wide"),
       inner: ["pc-layout", "pc-full", "chart-read-btn", "ee-btn"].filter(inCharts) };
   });
   const r1 = await row();
-  await page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
   await page.locator('[data-role="troom-layout-menu"] [data-layout="2"]').click(); await page.waitForTimeout(1800);
   const r2 = await row();
   say(r1.head && r1.ee && r1.read && r1.lay && r1.wide && !r1.inner.length && r2.head && r2.read && r2.lay && r2.wide && !r2.inner.length,
@@ -170,7 +170,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       `${label}: ج٣ لوحتا القوّة الصغيرتان في الشاشات المتعدّدة كلمةٌ ولونٌ وميزان — بلا رقم`, JSON.stringify(mini).slice(0, 240));
 
   // عودةٌ إلى شاشةٍ واحدة
-  await page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
   await page.locator('[data-role="troom-layout-menu"] [data-layout="1"]').click(); await page.waitForTimeout(1800);
   const big = await page.evaluate(() => { const t = document.querySelector('[data-role="troom-chart"] [data-role="fp-trend"]');
     return { n0: t?.querySelectorAll('[data-role="fp-strength"]').length ?? -1, word: t?.querySelector('[data-role="fp-word"]')?.textContent || "",
@@ -204,7 +204,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       `${label}: ج٤ التكبيرُ يملأ النافذةَ والرسمُ إلى قاعها بلا تمرير، وزرُّ التصغير ظاهرٌ — وEsc والزرُّ نفسُه يعيدانه`, JSON.stringify({ W1, esc, back }));
 
   // ── ج٥ ‏D794 أربعُ شاشاتٍ مكبَّرة: الصفُّ لاصقٌ أعلى النافذة وإن مُرِّرت الشاشات ──
-  await page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
   await page.locator('[data-role="troom-layout-menu"] [data-layout="4"]').click(); await page.waitForTimeout(1500);
   await page.locator('[data-role="troom-wide"]').click(); await page.waitForTimeout(1600);
   await page.evaluate(() => { const c = document.querySelector('[data-role="troom-chart"]'); c.scrollTop = c.scrollHeight; }); await page.waitForTimeout(400);
@@ -215,7 +215,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   const back4 = await page.locator('[data-role="troom-chart"]').getAttribute("data-wide");
   say(W4.btn[0] >= 0 && W4.btn[1] <= W4.ih && back4 === "0" && (desk || W4.st > 0),
       `${label}: ج٥ في الشاشات المكبَّرة زرُّ التصغير لاصقٌ أعلى النافذة — يُضغط بلا تمريرٍ إليه${desk ? "" : " وإن مُرِّرت الشاشاتُ إلى آخرها"}`, JSON.stringify({ W4, back4 }));
-  await page.locator('[data-role="troom-chart"] [data-role="pc-tfs"] + .troom-layw [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-layctl"] [data-role="troom-layout"]').first()   /* ‏D801: بجانب الإطارات */.click(); await page.waitForTimeout(300);
   await page.locator('[data-role="troom-layout-menu"] [data-layout="1"]').click(); await page.waitForTimeout(1800);
 
   // ── ج٦ ‏D799 الفيبو ثابتةٌ على الشموع افتراضاً، و«تتبع الشاشة» خيار — والمِهمازُ مطفأٌ على الجوال ──
