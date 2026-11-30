@@ -4732,3 +4732,34 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .liq-co-link { color: inherit; text-decoration: none; border-radius: 10px; transition: background-color .18s ease; min-height: 32px; }
 .liq-co-link:hover, .liq-co-link:focus-visible { background: color-mix(in srgb, var(--brand-ink) 7%, transparent); }
 @media (prefers-reduced-motion: reduce) { .liq-co-link { transition: none; } }
+
+/* ══ ‏D848 أحداثُ الشركة — زرٌّ في الصفّ الأوّل وقائمةٌ بما يؤثّر في السهم ══ */
+.ce-btn { color: var(--ink); }
+.ce-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.ce-f { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--hairline);
+  background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 700; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.ce-f.on { background: var(--field); color: var(--fg-strong); border-color: color-mix(in srgb, var(--brand-ink) 45%, var(--hairline)); }
+.ce-n { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.ce-wait { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px; }
+.ce-wait i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--track), color-mix(in srgb, var(--ink) 9%, var(--track)), var(--track));
+  background-size: 200% 100%; animation: crShimmer 1.3s ease-in-out infinite; }
+.ce-wait i:nth-child(2) { width: 82%; } .ce-wait i:nth-child(3) { width: 64%; }
+.ce-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 62vh; animation: fadeUp .24s ease-out both; }
+.ce-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--hairline); text-align: right; }
+.ce-row:last-child { border-bottom: 0; }
+.ce-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); }
+.ce-row[data-k="dividend"] .ce-ic { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }
+.ce-row[data-k="reduction"] .ce-ic, .ce-row.neg .ce-ic { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
+.ce-row[data-k="material"]:not(.neg) .ce-ic { color: var(--ink-muted); background: var(--field); }
+.ce-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ce-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ce-label { font-size: 13px; font-weight: 800; color: var(--fg-strong); }
+.ce-amt { font-size: 12.5px; font-weight: 800; color: var(--pos-ink); font-variant-numeric: tabular-nums; }
+.ce-tag { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--field); color: var(--warn-ink); }
+.ce-date { margin-inline-start: auto; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ce-title { font-size: 12px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+.ce-link { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px; color: var(--ink-muted); }
+.ce-link:hover, .ce-link:focus-visible { color: var(--brand-ink); background: var(--field); }
+.ce-empty, .ce-miss { font-size: 12.5px; color: var(--ink-muted); padding: 8px 2px; }
+@media (prefers-reduced-motion: reduce) { .ce-list, .ce-f { animation: none; transition: none; } .ce-wait i { animation: none; } }

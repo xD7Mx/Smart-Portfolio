@@ -35,6 +35,7 @@ import {
 import D7MPanel from "../analysis/D7MPanel";
 import ForcePanels from "./ForcePanels";
 import { type ReadFrame } from "./ChartRead";
+import { corpEventsQuery, type CorpEvent } from "./CorpEvents";
 import { trendForce, liquidityForce } from "../analysis/pulse";
 import LiveQuote, { useLive } from "./LiveQuote";
 
@@ -147,6 +148,26 @@ function Menu({ label, title, children, role, wide, up }: {
    لها وحدها فلا تمسّ غرفةَ التداول، وبلا لوحة القرار فوقه (‏D652). والرسمُ اليدويُّ واحدٌ للرمز في المكانين كتريدنق فيو. */
 const IND_STOCK: Record<IndKey, boolean> = { vol: true, stochrsi: false, cvd: false, macd: false, d7m: true };
 
+/* ‏D848: أحداثُ الشركة على الشموع — كلُّ حدثٍ على أوّل شمعةٍ في يومه أو بعده (داخل مدى الشموع)، وأحداثُ اليوم الواحد حرفٌ واحدٌ مجموع */
+const barDay = (t: string | number) => (typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10));
+export function corpMarks(ev: CorpEvent[] | undefined, bars: { time: string | number }[], D: (string | number)[], tok: (n: string, f: string) => string) {
+  if (!ev?.length || !bars.length) return [];
+  const first = barDay(bars[0].time), last = barDay(bars[bars.length - 1].time);
+  const at = new Map<number, CorpEvent[]>();
+  for (const e of ev) {
+    if (!e.letter || !e.done || e.d < first || e.d > last) continue;
+    let lo = 0, hi = bars.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (barDay(bars[m].time) < e.d) lo = m + 1; else hi = m; }
+    at.set(lo, [...(at.get(lo) || []), e]);
+  }
+  const pos = tok("--pos-ink", "#16a34a"), neg = tok("--neg-ink", "#dc2626"), brand = tok("--brand-ink", "#5b52d3");
+  return [...at.entries()].map(([i, es]) => ({
+    time: D[i] as any, position: "belowBar" as const, shape: "circle" as const,
+    color: es.some(e => e.k === "reduction") ? neg : es.every(e => e.k === "dividend") ? pos : brand,
+    text: [...new Set(es.map(e => e.letter))].join(" "), size: 1,
+  }));
+}
+
 export default function ProChart({ symbol, theme = "dark", preset, slot = 0, mini = false, rows = 1, share, snaps, fit, embedded = false, fillH = null, tools }: {
   symbol: string; theme?: "dark" | "light"; preset?: "stock";
   /* ‏D782: الشاشاتُ المتعدّدة — رقمُ الشاشة (لحفظ إطارها ومؤشّراتها)، وشكلُها المختصر، وصفوفُها، ومبدّلُ عددها، وسجلُّ لقطاتها لـ«تحليل الرسم» */
@@ -242,6 +263,10 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     refetchInterval: tfIntraday(tf) ? 30_000 : 60_000,
   });
   const bars = useMemo(() => sanitizeBars(raw), [raw]);
+  /* ‏D848 (المالك 2026-11-30): «أيقونةٌ داخل الرسم — تقسيم، منحة، توزيع — مثل تريدينج فيو»: حرفٌ على شمعة يوم الحدث، من المصدر نفسِه الذي
+     يعرضه زرُّ «أحداث الشركة» (إفصاحاتُ «تداول» والتوزيعاتُ الفعلية) — للأسهم وحدها لا للمؤشّرات والعقود */
+  const isCo = /^\d{4}(\.SR)?$/.test(symbol) || /^[A-Z][A-Z.\-]{0,6}$/.test(symbol);
+  const { data: corp } = useQuery({ ...corpEventsQuery(symbol), enabled: !!symbol && isCo });
   /* ‏D814 (المالك 2026-11-24: «التطبيقُ يأخذ وقتاً عند تشغيل الإطارات — خلِّه سريعاً»): بعد أن يُرسم الإطارُ الجاري تُجلب في وقت الفراغ شموعُ
      الإطارات المفضّلة للرمز نفسِه — فالتبديلُ إليها يُرسم فوراً من الذاكرة (ويُحدَّث في الخلفية) بدل انتظار الشبكة والخادم */
   const qc = useQueryClient();
@@ -791,7 +816,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     markRef.current?.setMarkers(sigs.filter(sg => bars[sg.index]).sort((a, b) => a.index - b.index).map(sg => {
       const dn = sg.kind === "breakDown" || sg.kind === "reactDown";
       return { time: D[sg.index] as any, position: dn ? "aboveBar" : "belowBar", shape: dn ? "arrowDown" : "arrowUp", color: muted };
-    }));
+    }).concat(hideAll ? [] : corpMarks(corp?.events, bars, D, tok)).sort((a: any, b: any) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
 
     /* ٥ اللوحات: الرئيسةُ بارتفاعها والسفلى بارتفاعٍ واحد — تُضبط حين يتغيّر عددُها أو ارتفاعُ الرسم وحدهما، فما سحبه المالكُ
        من فواصلها يبقى ولا يرتدّ مع كلّ تحديثٍ للسعر */
@@ -808,7 +833,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     fill(n - 1);
     requestAnimationFrame(readLayout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, bars, disp, tzName, eff, scaleMode, calc, d7m, ind, ctype, cvdCfg, cfg, theme, tf, symbol, mainPx, oscPx, wide, hid, hideAll, cc, soloK]);
+  }, [raw, bars, disp, tzName, eff, scaleMode, calc, d7m, ind, ctype, cvdCfg, cfg, theme, tf, symbol, mainPx, oscPx, wide, hid, hideAll, cc, soloK, corp]);
 
   /* ‏D810: أداةُ رسمٍ تُختار ولوحةٌ سفلى مكبَّرة ⇒ يعود الكلّ، فالرسمُ اليدويُّ على الرسم نفسِه */
   useEffect(() => { if (tool && soloK && soloK !== "main") setSolo(null); }, [tool, soloK]);

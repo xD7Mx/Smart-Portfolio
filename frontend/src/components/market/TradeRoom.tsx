@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Pencil, Check, Trash2, Layers, Settings2, ChevronUp, ChevronDown, ArrowUpDown, Maximize2, Minimize2, Link2, Circle, CircleDot } from "lucide-react";
 import ProChart from "../chart/ProChart";
 import ChartRead, { type ReadFrame } from "../chart/ChartRead";
+import CorpEvents from "../chart/CorpEvents";
 import CompanyLogo from "../common/CompanyLogo";
 import CheckBox from "../common/CheckBox";
 import InlineStockSearch from "./InlineStockSearch";
@@ -523,6 +524,8 @@ export default function TradeRoom() {
             {(chainOf(symbol) || market === "sa") && (
               <EconEvents compact market={market} symbol={market === "sa" && isSaudi(symbol) ? symbol : undefined} name={market === "sa" ? nm : undefined} />
             )}
+            {/* ‏D848 (المالك 2026-11-30): «في الصفّ الأوّل للشركة — أضغطها ويطلع جميعُ ما يؤثّر على نزول السهم أو طلوعه» */}
+            {!isOption(symbol) && !symbol.startsWith("^") && (isSaudi(symbol) || !!chainOf(symbol)) && <CorpEvents symbol={symbol} />}
           </span>
   );
 

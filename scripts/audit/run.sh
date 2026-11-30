@@ -557,6 +557,7 @@ python3 scripts/audit/saqr_decision_d840.py || _note "$LINENO"   # ‏D840: قر
 python3 scripts/audit/perf_d843.py || _note "$LINENO"   # ‏D843: رقيبُ الحلقة يسمّي ما يحبس الخادم، ولسانُ الأخبار خفيف، ولا حفظَ لما لم يتغيّر
 python3 scripts/audit/liquidity_d847.py || _note "$LINENO"   # ‏D847: الدفعةُ إجماليُّ الخطّة ÷ N، والشركةُ رابطٌ إلى صفحتها
 python3 scripts/audit/screens_sync_d849.py || _note "$LINENO"   # ‏D849: تقسيمُ الشاشات واحدٌ بين الأجهزة، وزرُّه في الصفّ الأوّل
+python3 scripts/audit/corp_events_d848.py || _note "$LINENO"   # ‏D848: أحداثُ الشركة في الصفّ الأوّل وعلى شموع الرسم
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
 python3 scripts/audit/saqr_opps_d845.py || _note "$LINENO"   # ‏D845: صقر يتنبّأ بالانعكاس للشركة الممتازة ماليّاً، وحدُّ النجاح 90٪ مرفوعٌ بأمر المالك

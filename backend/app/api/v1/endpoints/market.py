@@ -849,6 +849,13 @@ async def get_material_events(symbol: str):
     return success_response(data=await for_display(_normalize_symbol(symbol).replace(".SR", "")))
 
 
+@router.get("/corp-events/{symbol}")
+async def get_corp_events(symbol: str):
+    """أحداثُ الشركة المؤثّرة في السهم (‏D848): رأسُ المال والتوزيعات والجوهريّة — عرضٌ لا يمسّ رقماً."""
+    from app.services.corp_events import for_symbol
+    return success_response(data=await for_symbol(_normalize_symbol(symbol)))
+
+
 @router.get("/health/{symbol}")
 async def get_financial_health(symbol: str):
     """السلامةُ الماليةُ بخمسة محاور داخل قطاع «تداول» الرسميّ (D469)."""
