@@ -154,6 +154,23 @@ async def deep(sym: str, market: str, ses: tuple | None = None) -> tuple[dict | 
     return T.read(bars, saudi=market == "sa", longs_only=market == "sa"), bars
 
 
+FIN_EXCELLENT = 80    # ‏D845: «جودةٌ ماليةٌ ممتازة» — حدُّ صقر نفسِه لشاهد الأساس (‏saqr_team: متانةٌ ماليةٌ ممتازة ≥ 80)
+
+
+def fin_scores() -> dict[str, float]:
+    """الجودةُ الماليةُ لكلّ شركةٍ سعوديةٍ من الفرز نفسِه (‏finance_score — منتِجُ صفحة الشركة) — ‏{رمز: درجة}."""
+    try:
+        from app.services.market_screener import get_cached_screener
+        out = {}
+        for r in get_cached_screener() or []:
+            v = r.get("finance_score")
+            if isinstance(v, (int, float)):
+                out[str(r.get("symbol") or "").replace(".SR", "")] = float(v)
+        return out
+    except Exception:                                             # noqa: BLE001
+        return {}
+
+
 def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> dict:
     """سطرُ الفرصة كما يُعرض ويُحفظ — بلا شواهدَ مفصّلة (أسبابُها جملٌ قصيرة)."""
     from app.services import option_picks as OP
@@ -163,7 +180,7 @@ def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> 
            "trend": {"word": T_["word"], "level": T_["level"], "strength": T_["strength"]},
            "liq": {"side": L_.get("side"), "word": L_.get("word"), "level": L_.get("level"), "strength": L_.get("strength"), "tag": L_.get("tag")},
            "k": None if r.get("k") is None else round(r["k"], 1), "rsi": None if r.get("rsi") is None else round(r["rsi"], 1),
-           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [],
+           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")),
            "zones": [{"name": z["name"], "lo": round(z["lo"], 4), "hi": round(z["hi"], 4)} for z in r["zones"]]}
     tr = OP.trend_of(bars)                                        # مسارُ صقر نفسُه (‏trend_of) — للمجلس، ولدفتر «عقود الخيارات» بلا جلبٍ ثانٍ
     if tr:
@@ -307,6 +324,7 @@ async def scan(market: str, ai: bool = True) -> dict:
             job["msg"] = f"قراءةُ رسوم {len(pool)} شركةً بشموعها"
             sem = asyncio.Semaphore(CONC)
             ses = sa_session() if market == "sa" else None
+            fins = fin_scores() if market == "sa" else {}
             items, kept_bars, reads = [], {}, {}
 
             async def one(s):
@@ -315,7 +333,18 @@ async def scan(market: str, ai: bool = True) -> dict:
                 if r is not None:                                 # قراءةُ كلّ رسمٍ قُرئ — ليقول صقرٌ لماذا لم يختر سهماً
                     reads[s] = {"setup": r.get("setup"), "quality": r.get("quality"), "side": r.get("side"), "where": r.get("where")}
                 if not r or not r.get("setup") or r["quality"] < MIN_Q:
-                    return                                        # شموعُ ما لا فرصةَ فيه تُترك فوراً — لا تُحبس مئاتُ السلاسل في الذاكرة
+                    # ‏D845 (المالك 2026-11-30: «صقر عقيم — يبحث بالتحليل الأساسيّ أوّلاً: شركةٌ جودتُها الماليةُ ممتازة، ثمّ الفنيّ في مؤشّر دحم يوميّاً
+                    # أو أسبوعيّاً، ويتنبّأ بنقطة الانعكاس… الفرصُ لازم تكون موجودة»): ما لم يجد فيه الرسمُ فرصةً مكتملةً يُقرأ له انعكاسٌ متوقَّع —
+                    # للشركة الممتازة ماليّاً وحدها في السوق السعوديّ (‏finance_score ≥ 80)، وفي الأمريكيّ يحكم فيه شاهدُ الأساس في المراجعة
+                    from app.services import chart_tech as T
+                    fin = fins.get(s)
+                    ok_fin = market == "us" or (fin is not None and fin >= FIN_EXCELLENT)
+                    a = T.anticipate(bars, saudi=market == "sa") if bars and ok_fin else None
+                    if not a or a["quality"] < MIN_Q:
+                        return                                    # شموعُ ما لا فرصةَ فيه تُترك فوراً — لا تُحبس مئاتُ السلاسل في الذاكرة
+                    r = a
+                    if fin is not None:
+                        r["reasons"] = [f"الجودةُ المالية {fin:.0f}/100 — ممتازة", *r["reasons"]]
                 row = uni.get(s) or {}
                 it = item(s, (name_of(s) if market == "sa" else None) or row.get("description") or row.get("name"), r, bars, market)
                 if market == "us" and isinstance(row.get("sector"), str):

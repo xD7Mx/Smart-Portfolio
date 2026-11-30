@@ -124,14 +124,20 @@ def fresh(capital: float | None = None, on: bool = True, market: str = "us") -> 
     return {"market": _mk(market), "ccy": m["ccy"], "capital": cap, "goal": round(cap * GOAL_X, 2), "cash": cap, "started": _iso(), "on": on,
             "positions": [], "closed": [], "equity": [[_iso(), cap]], "log": [], "signals": [],
             "day": {"date": None, "start_eq": cap, "new": 0}, "last_cycle": None, "last_scan": None, "cycles": 0,
-            "health": {}, "runs": [], "broker": {"linked": False, "name": m["broker"]}, "settings": {}}
+            "health": {}, "runs": [], "broker": {"linked": False, "name": m["broker"]}, "settings": {}, "_d845": 1}
 
 
 def load(market: str = "us") -> dict:
     try:
         st = json.load(open(_path(market), encoding="utf-8"))
         base = fresh(st.get("capital"), st.get("on", True), market)
-        return {**base, **st, "market": _mk(market), "ccy": MARKETS[_mk(market)]["ccy"]}
+        out = {**base, **st, "market": _mk(market), "ccy": MARKETS[_mk(market)]["ccy"]}
+        # ‏D845 (المالك 2026-11-30: «يجد الفرصَ ولا يطبّقها — والسببُ نسبةُ النجاح التي جعلناها 90٪. لا، ما يحتاج»): حدُّ النجاح يُرفع مرّةً
+        # بأمر المالك (والإعدادُ باقٍ له يضبطه متى شاء بعدها)
+        if not st.get("_d845"):                                   # ما في الملفّ نفسِه — لا ما أضافه القالبُ الجديد
+            out["settings"] = {**(out.get("settings") or {}), "min_win": 0}
+            out["_d845"] = 1
+        return out
     except Exception:                                             # noqa: BLE001
         return fresh(market=market)
 

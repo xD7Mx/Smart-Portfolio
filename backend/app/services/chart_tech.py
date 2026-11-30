@@ -458,3 +458,50 @@ def read(daily: list[dict], saudi: bool = False, longs_only: bool = False) -> di
         reasons.append(Lq["tag"])
     return {**best, "where": where, "trend": T, "liq": Lq, "k": k, "rsi": D["rsi"], "zones": zs, "close": p, "reasons": reasons,
             "weekly": (W or {}).get("trend")}
+
+
+def anticipate(daily: list[dict], saudi: bool = False) -> dict | None:
+    """‏D845 (المالك 2026-11-30): «يتنبّأ بنقطة الانعكاس لبعض الأسهم — السوقُ السعوديُّ لن تجد فيه فرصاً كثيرةً إن لم تتنبّأ»: انعكاسٌ متوقَّعٌ
+    للشراء قبل أن يكتمل تقاطعُه — السعرُ عند منطقة الدعم في مؤشّر دحم (داخلها أو تحتها بقليل)، وStoch RSI في تشبّعٍ بيعيٍّ على اليوميّ أو
+    الأسبوعيّ، ولا خروجَ للسيولة بقوّةٍ كاسحة. لا يُغني عن ‏read: يُقرأ حين لا يجد ‏read فرصةً مكتملة، والجودةُ الماليةُ شرطُه في المسح.
+    ‏{setup, side, quality, horizon, entry, target, stop, rr, zone, where, trend, liq, k, rsi, zones, close, reasons, weekly} أو None."""
+    daily = clean(daily)
+    D = frame(daily)
+    if not D or not D["zones"]:
+        return None
+    W = frame(weekly(daily, saudi)) if len(daily) >= 160 else None
+    p, zs, T, Lq = D["close"], D["zones"], D["trend"] or {"side": "flat", "word": "عرضيّ", "level": "", "strength": 0}, D["liq"] or {"side": "na", "strength": 0}
+    sup, mid, _res = zs
+    atr_ = D["atr"] or (p * 0.02)
+    k, wk = D["k"], (W or {}).get("k")
+    near = lambda z: z["lo"] - 1.5 * atr_ <= p <= z["hi"] + 0.5 * atr_   # noqa: E731
+    w_side = ((W or {}).get("trend") or {}).get("side")
+    # منطقةُ الانعكاس: الدعمُ، أو منطقةُ الوسط ما دام الأسبوعيُّ لم ينقلب هابطاً (تصحيحٌ في اتجاهٍ أكبر)
+    z = sup if near(sup) else mid if near(mid) and w_side != "down" else None
+    oversold_d, oversold_w = k is not None and k < 25, wk is not None and wk < 25
+    if z is None or not (oversold_d or oversold_w) or (Lq["side"] == "down" and Lq["strength"] >= 75):
+        return None
+    nxt = mid if z is sup else _res
+    stop = min(z["lo"], p) - 0.75 * atr_
+    target = nxt["lo"] if nxt["lo"] > p * 1.01 else nxt["hi"]
+    risk, reward = p - stop, target - p
+    rr = reward / risk if risk > 0 else 0.0
+    if rr < 1.0:
+        return None
+    depth = 1 - (k if oversold_d else wk) / 25                       # كلّما تعمّق التشبّعُ قرُب الانعكاس
+    loc = _clip(1 - abs(p - z["lo"]) / (2 * atr_), 0, 1)
+    w_up = 1.0 if W and W["trend"] and W["trend"]["side"] == "up" else 0.5 if W and W["trend"] and W["trend"]["side"] == "flat" else 0.2
+    q = min(80, round(MIN_ANT + 20 * depth + 15 * loc + 10 * w_up + (5 if oversold_d and oversold_w else 0)))   # التنبّؤُ لا يعلو المكتمل
+    where = _where(p, zs)
+    name = ("انعكاسٌ متوقَّع من الدعم" if z is sup else "انعكاسٌ متوقَّع من منطقة الوسط") + (" (أسبوعيّ)" if oversold_w and not oversold_d else "")
+    reasons = [f"السعرُ {where} — {z['name']} {z['lo']:.2f}–{z['hi']:.2f}",
+               (f"Stoch RSI اليوميّ {k:.0f} — تشبّعٌ بيعيّ" if oversold_d else f"Stoch RSI الأسبوعيّ {wk:.0f} — تشبّعٌ بيعيّ"),
+               f"الاتجاه {T.get('word', '')} {T.get('level', '')}".strip(), "تنبّؤٌ بالانعكاس قبل اكتمال تقاطعه — الوقفُ تحت الدعم"]
+    h = 3 if w_up >= 1.0 else 2
+    return {"setup": name, "side": "long", "quality": q, "horizon": HORIZON[h], "horizon_n": h, "entry": [round(z["lo"], 4), round(z["hi"], 4)],
+            "target": round(target, 4), "stop": round(stop, 4), "rr": round(rr, 2), "zone": z["name"], "where": where, "trend": T, "liq": Lq,
+            "k": k, "rsi": D["rsi"], "zones": zs, "close": p, "reasons": reasons, "weekly": (W or {}).get("trend"), "anticipated": True}
+
+
+MIN_ANT = 45   # أساسُ جودة الانعكاس المتوقَّع: يبلغ حدَّ العرض (‏MIN_Q 50) بعمق التشبّع وموضعه — والجودةُ الماليةُ شرطُه في المسح
+
