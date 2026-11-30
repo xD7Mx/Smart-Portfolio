@@ -4777,3 +4777,16 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .chartapp-main { flex: 1; min-width: 0; }
 @media (max-width: 1023px) { .chartapp .troom-chart { order: -1; } }
 @media (prefers-reduced-motion: reduce) { .chartapp-hint { animation: none; } }
+
+/* ══ ‏D851 المستشارُ الآليّ — القرارُ أوّلاً والباقي في تبويبات ══ */
+.ap-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--field); overflow-x: auto; scrollbar-width: none; }
+.ap-tabs::-webkit-scrollbar { display: none; }
+.ap-tab { flex: 1 0 auto; min-height: 34px; padding: 4px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-muted);
+  background: transparent; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.ap-tab.on { background: var(--surface); color: var(--fg-strong); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 12%, transparent); }
+.ap-pane { animation: fadeUp .24s ease-out both; }
+.ap-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.ap-holds { margin-top: 8px; font-size: 12.5px; line-height: 1.8; color: var(--ink); }
+.ap-holds b { color: var(--ink-muted); margin-inline-end: 8px; }
+@media (prefers-reduced-motion: reduce) { .ap-pane { animation: none; } .ap-tab { transition: none; } }

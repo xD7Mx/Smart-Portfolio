@@ -559,6 +559,7 @@ python3 scripts/audit/liquidity_d847.py || _note "$LINENO"   # ‏D847: الدف
 python3 scripts/audit/screens_sync_d849.py || _note "$LINENO"   # ‏D849: تقسيمُ الشاشات واحدٌ بين الأجهزة، وزرُّه في الصفّ الأوّل
 python3 scripts/audit/corp_events_d848.py || _note "$LINENO"   # ‏D848: أحداثُ الشركة في الصفّ الأوّل وعلى شموع الرسم
 python3 scripts/audit/chart_app_d850.py || _note "$LINENO"   # ‏D850: تطبيقُ الرسم المستقلّ للشاشة الرئيسية
+python3 scripts/audit/advisor_tabs_d851.py || _note "$LINENO"   # ‏D851: المستشارُ الآليّ — القرارُ أوّلاً والباقي في تبويبات
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
 python3 scripts/audit/saqr_opps_d845.py || _note "$LINENO"   # ‏D845: صقر يتنبّأ بالانعكاس للشركة الممتازة ماليّاً، وحدُّ النجاح 90٪ مرفوعٌ بأمر المالك

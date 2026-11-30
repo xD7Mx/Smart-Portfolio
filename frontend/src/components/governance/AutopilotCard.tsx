@@ -14,6 +14,10 @@ const ACTION_TONE: Record<string, string> = {
   "خفّف": "var(--warn-ink)", "صفِّ جزئياً": "var(--warn-ink)", "خذ الربح": "var(--warn-ink)",
   "لا تُضِف": "var(--neg-ink)", "اخرج عند الارتداد": "var(--neg-ink)", "احتفظ": "var(--ink-muted)",
 };
+/* ‏D851: الأفعالُ بترتيب الإلحاح — ما يستدعي تصرّفاً أوّلاً، و«احتفظ» سطرٌ واحد في آخرها */
+const ACT_ORDER = ["اخرج عند الارتداد", "صفِّ جزئياً", "خذ الربح", "خفّف", "لا تُضِف", "اشترِ الآن", "انتظر", "احتفظ"];
+const sortActs = (xs: any[]) => [...xs].sort((a, b) => (ACT_ORDER.indexOf(a.action) + 99) % 99 - (ACT_ORDER.indexOf(b.action) + 99) % 99);
+const AP_TABS: [string, string][] = [["today", "اليوم"], ["goal", "الهدف"], ["why", "لماذا"], ["ask", "اسأل المستشار"]];
 const mixA = (c: string, pct: number) => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
 
 /* D589 (بأمر المالك): مربعٌ يخاطب فيه المستشارَ بوجهة نظره — «سدافكو أفكّر بالخروج… رأسُ مالي قرض… أريد بديلاً» —
@@ -184,6 +188,12 @@ export default function AutopilotCard() {
     staleTime: 30 * 60 * 1000,
     retry: 0,
   });
+  const [tab, setTab] = useState<string>(() => { try { const t = localStorage.getItem("sp_ap_tab") || ""; return AP_TABS.some(x => x[0] === t) ? t : "today"; } catch { return "today"; } });
+  const pickTab = (t: string) => { setTab(t); try { localStorage.setItem("sp_ap_tab", t); } catch { /* */ } };
+  const acts: any[] = Array.isArray(data?.actions) ? data.actions : [];
+  const holds = acts.filter(a => a.action === "احتفظ");
+  const counts = Object.entries(acts.reduce((m: Record<string, number>, a) => ({ ...m, [a.action]: (m[a.action] || 0) + 1 }), {}))
+    .sort((a, b) => ACT_ORDER.indexOf(a[0]) - ACT_ORDER.indexOf(b[0])) as [string, number][];
   const section = (icon: React.ReactNode, title: string) => (
     <p className="text-[12px] font-bold text-[var(--ink-muted)] mb-2 flex items-center gap-1.5">{icon}{title}</p>
   );
@@ -218,37 +228,24 @@ export default function AutopilotCard() {
             )}
           </div>
 
-          {Array.isArray(data.points) && data.points.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {data.points.map((p: any, i: number) => {
-                const c = p.tone === "+" ? "var(--pos-ink)" : p.tone === "-" ? "var(--neg-ink)" : "var(--ink-muted)";
-                return (
-                  <div key={i} className="flex gap-2.5 items-start rounded-xl px-3 py-2.5 text-[13px] leading-relaxed text-[var(--ink)]"
-                    style={{ background: "var(--field)" }}>
-                    <span className="text-[10px] mt-1 shrink-0" style={{ color: c }}>{p.tone === "+" ? "▲" : p.tone === "-" ? "▼" : "●"}</span>
-                    <span>{p.t}</span>
-                  </div>
-                );
-              })}
+          {/* ‏D851 (المالك 2026-11-30: «المستشارُ الآليّ مو عاجبني — أعد هيكلته بالكامل»): كان عشرةَ أقسامٍ متتابعةً في بطاقةٍ واحدة
+              يضيع فيها القرار. فالقرارُ أوّلاً (الحكمُ وعدُّ الأفعال)، والباقي في تبويبات: اليوم · الهدف · لماذا · اسأل */}
+          <div className="ap-tabs" role="tablist" aria-label="أقسام المستشار" data-role="ap-tabs">
+            {AP_TABS.map(([id, name]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={"ap-tab" + (tab === id ? " on" : "")}
+                onClick={() => pickTab(id)} data-role={`ap-tab-${id}`}>{name}</button>
+            ))}
+          </div>
+          <div key={tab} className="ap-pane space-y-4" role="tabpanel" data-role={`ap-pane-${tab}`}>
+          {tab === "today" && (<>
+          {counts.length > 0 && (
+            <div className="ap-counts" data-role="ap-counts">
+              {counts.map(([k, v]) => (
+                <span key={k} className="ap-count" style={{ color: ACTION_TONE[k] || "var(--ink-muted)", background: mixA(ACTION_TONE[k] || "var(--ink-muted)", 10) }}>
+                  {k} <b className="tabular-nums">{v}</b></span>
+              ))}
             </div>
           )}
-
-          {/* ‏D686: حلولٌ عملية نحو الهدف — بدائلُ مسمّاةٌ من الفرز، وضخٌّ محسوب، وما تقوله تقاريرُ التوقعات */}
-          {(data.solutions || []).length > 0 && (
-            <div className="rounded-2xl p-3.5" style={{ background: mixA("var(--pos-ink)", 6), border: `1px solid ${mixA("var(--pos-ink)", 18)}` }}>
-              {section(<Lightbulb size={13} className="text-[var(--pos-ink)]" />, "حلولٌ نحو هدفك")}
-              <ol className="space-y-1.5">
-                {data.solutions.map((x: string, i: number) => (
-                  <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-[var(--ink)]">
-                    <span className="w-5 h-5 rounded-full grid place-items-center shrink-0 text-[10.5px] font-bold tabular-nums mt-0.5"
-                      style={{ color: "var(--pos-ink)", background: mixA("var(--pos-ink)", 14) }}>{i + 1}</span>
-                    <span>{String(x).replace(/^\s*[0-9٠-٩]+[.)\-–]\s*/, "")}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
           {(data.flags || []).length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {data.flags.map((f: string, i: number) => (
@@ -262,7 +259,7 @@ export default function AutopilotCard() {
             <div>
               {section(null, "ماذا أفعل في كلّ شركة")}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {data.actions.map((a: any) => {
+                {sortActs(data.actions).filter((a: any) => a.action !== "احتفظ").map((a: any) => {
                   const c = ACTION_TONE[a.action] || "var(--ink-muted)";
                   return (
                     <div key={a.symbol} className="rounded-xl border border-[var(--hairline)] p-3 min-w-0">
@@ -281,6 +278,46 @@ export default function AutopilotCard() {
                   );
                 })}
               </div>
+              {holds.length > 0 && (
+                <p className="ap-holds" data-role="ap-holds"><b>احتفظ</b>{holds.map((a: any) => a.name || a.symbol).join("، ")}</p>
+              )}
+            </div>
+          )}
+
+          <RoboOrders />
+          </>)}
+          {tab === "goal" && (<>
+          <GoalPlan />
+          {/* ‏D686: حلولٌ عملية نحو الهدف — بدائلُ مسمّاةٌ من الفرز، وضخٌّ محسوب، وما تقوله تقاريرُ التوقعات */}
+          {(data.solutions || []).length > 0 && (
+            <div className="rounded-2xl p-3.5" style={{ background: mixA("var(--pos-ink)", 6), border: `1px solid ${mixA("var(--pos-ink)", 18)}` }}>
+              {section(<Lightbulb size={13} className="text-[var(--pos-ink)]" />, "حلولٌ نحو هدفك")}
+              <ol className="space-y-1.5">
+                {data.solutions.map((x: string, i: number) => (
+                  <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-[var(--ink)]">
+                    <span className="w-5 h-5 rounded-full grid place-items-center shrink-0 text-[10.5px] font-bold tabular-nums mt-0.5"
+                      style={{ color: "var(--pos-ink)", background: mixA("var(--pos-ink)", 14) }}>{i + 1}</span>
+                    <span>{String(x).replace(/^\s*[0-9٠-٩]+[.)\-–]\s*/, "")}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          </>)}
+          {tab === "why" && (<>
+          {Array.isArray(data.points) && data.points.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {data.points.map((p: any, i: number) => {
+                const c = p.tone === "+" ? "var(--pos-ink)" : p.tone === "-" ? "var(--neg-ink)" : "var(--ink-muted)";
+                return (
+                  <div key={i} className="flex gap-2.5 items-start rounded-xl px-3 py-2.5 text-[13px] leading-relaxed text-[var(--ink)]"
+                    style={{ background: "var(--field)" }}>
+                    <span className="text-[10px] mt-1 shrink-0" style={{ color: c }}>{p.tone === "+" ? "▲" : p.tone === "-" ? "▼" : "●"}</span>
+                    <span>{p.t}</span>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -309,11 +346,14 @@ export default function AutopilotCard() {
               )}
             </div>
           )}
+        {!(data.points || []).length && !(data.protections || []).length && !(data.principles || []).length && (
+            <p className="text-[13px] text-[var(--ink-muted)]">غير متوفّر</p>
+          )}
+          </>)}
+          {tab === "ask" && <AutopilotChat />}
+          </div>
         </>
       )}
-      <RoboOrders />
-      <GoalPlan />
-      <AutopilotChat />
     </div>
   );
 }
