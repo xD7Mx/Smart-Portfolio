@@ -566,14 +566,18 @@ def market_at(day: str, ctx: dict, store: dict | None = None) -> dict | None:
 
 
 # ── الاختيارات ونظرتُنا للمراكز ───────────────────────────────────────────
+DECISION_VIEW = {"شراء قوي": "شراء", "شراء": "شراء", "تجميع": "شراء حذر", "احتفاظ": "احتفاظ", "مراقبة": "محايد", "محايد": "محايد",
+                 "تخفيف": "تخفيف", "تجنّب": "نظرة حذرة", "تجنب": "نظرة حذرة", "بيع": "تخفيف"}
 ADVISOR_VIEW = {"أضف على دفعتين": "شراء", "انتظر الشرط ثمّ أضف على دفعات": "شراء حذر", "احتفظ": "احتفاظ", "راقب": "محايد",
                 "استبدل": "استبدال", "خفّف": "تخفيف"}
 
 
 def position_view(p: dict) -> str:
-    """نظرتُنا للمركز = موقفُ مستشار التطبيق نفسِه بمفردات بيوت الأبحاث — فلا تخالف الورقةُ شاشةَ المستشار.
-    والتخفيفُ والمركزُ رابحٌ «جني الأرباح»."""
-    v = ADVISOR_VIEW.get(str(p.get("action") or "").strip())
+    """نظرتُنا للمركز = قرارُ التطبيق نفسُه (‏D846 — المالك 2026-11-30: «نظرتنا: كلُّها شراءٌ حذر… ما عجبتني — إن كان فيه دليلٌ أفضل»):
+    كانت موقفَ المستشار الآليّ («انتظر الشرطَ ثمّ أضف» ⇐ شراءٌ حذر لكلّ مركزٍ تقريباً)، والمستشارُ يُعاد بناؤه. فالدليلُ الأقوى قرارُ الحوكمة
+    في صفحة الشركة (الجودةُ المالية والقيمةُ العادلة والمخاطر معاً) — والتخفيفُ والمركزُ رابحٌ «جني الأرباح». وبلا قرارٍ: موقفُ المستشار كما كان."""
+    d = str(p.get("decision") or "").strip()
+    v = DECISION_VIEW.get(d) or ADVISOR_VIEW.get(str(p.get("action") or "").strip())
     if v == "تخفيف" and (_f(p.get("pnl")) or 0) > 0:
         return "جني الأرباح"
     return v or "محايد"
@@ -626,6 +630,26 @@ def pick_levels(bars: list[dict]) -> dict | None:
             "bars": rb}
 
 
+def saqr_candidates(held: set[str], limit: int = 5) -> list[dict]:
+    """‏D846 (المالك 2026-11-30: «أفضلُ اختياراتنا لليوم — اربطها بالفرص التي يجدها صقر للسوق السعودي»): فرصُ صقر السعوديةُ من مسحه الأخير
+    (شراءٌ بموافقته الكاملة أوّلاً ثمّ بتحفّظ — لا ما رفضه) بترتيبه، والمراكزُ القائمةُ موسومة."""
+    try:
+        from app.services import chart_scan as CS
+        d = CS.fresh("sa") or {}
+    except Exception:                                             # noqa: BLE001
+        return []
+    out = []
+    for x in d.get("items") or []:
+        cn = x.get("council") or {}
+        if x.get("side") != "long" or cn.get("veto") or cn.get("verdict") not in ("يوافق", "يوافق بتحفّظ"):
+            continue
+        sym = str(x.get("symbol") or "").replace(".SR", "")
+        out.append({"symbol": sym, "name": x.get("name") or sym, "decision": cn.get("verdict"), "upside": None, "fv": None, "held": sym in held,
+                    "saqr": {"verdict": cn.get("verdict"), "score": cn.get("score"), "setup": x.get("setup")}})
+    out.sort(key=lambda c: (c["saqr"]["verdict"] != "يوافق", -(c["saqr"]["score"] or 0)))
+    return out[:limit]
+
+
 async def picks_for(held: set[str]) -> list[dict]:
     from app.services.market_data import market_service as M
     try:
@@ -634,7 +658,8 @@ async def picks_for(held: set[str]) -> list[dict]:
     except Exception:                                             # noqa: BLE001
         sc = []
     out = []
-    for c in pick_candidates(sc, held):
+    # ‏D846: فرصُ صقر السعوديةُ أوّلاً، ثمّ شروطُ الفرز إن لم يجد صقرٌ شيئاً اليوم
+    for c in (saqr_candidates(held) or pick_candidates(sc, held)):
         try:
             lv = pick_levels(await asyncio.wait_for(M.get_bars(f"{c['symbol']}.SR", "1d"), 25) or [])
         except Exception:                                         # noqa: BLE001
@@ -854,6 +879,9 @@ def levels_of(m: dict) -> dict:
 
 def pick_note(k: dict) -> str:
     s = []
+    if k.get("saqr"):
+        q = k["saqr"]
+        s.append(f"من فرص صقر اليوم: «{q.get('setup') or 'فرصة الرسم'}» وحكمُه {q.get('verdict')} ({q.get('score')}/100)")
     if k.get("sma50") and k.get("sma200"):
         s.append(f"يتداول السهم فوق متوسّطيه لخمسين يوماً ({n2(k['sma50'])}) ومئتي يوم ({n2(k['sma200'])})")
     if k.get("rsi") is not None:
@@ -1261,12 +1289,14 @@ DESK = "قسم تقارير الأبحاث"
 
 def _page(n: int, total: int, title: str, day: str, body: str, pf: str = "") -> str:
     """الصفحةُ بهويّة تقارير التطبيق: ترويسةٌ بنفسجيةٌ بالاسم والتاريخ والعنوان، وشريطٌ ذهبيّ، وتذييلٌ برقم الصفحة.
+    ‏D846 (المالك 2026-11-30): «النسقُ واحد — العنوانُ الرئيسيّ فوق والفرعيّ تحت» في الطرفين: يميناً «المحفظة الذكية» وتحتها القسم،
+    ويساراً عنوانُ الصفحة وتحته التاريخ (كان التاريخُ فوق العنوان).
     ‏D835 (المالك 2026-11-25، ونقضَ ‏D829 بأمره): «خلّه قسم تقارير الأبحاث… وفي صفحة المحفظة — إن ضُمّنت المحفظةُ الاستثمارية — يُكتب
     قسم الأبحاث · المحفظة الاستثمارية في صفحتها نفسِها، وفي التقرير اليوميّ نكتفي بقسم تقارير الأبحاث»: فالهويّةُ «المحفظة الذكية» وتحتها
     «قسم تقارير الأبحاث» في كلّ صفحة، إلّا صفحةَ محفظةٍ بعينها فتحتها «قسم الأبحاث · اسمُها» — ولا «كلّ المحافظ» أبداً."""
     desk = f"قسم الأبحاث · {_e(pf)}" if pf else DESK
     return (f'<section class="page"><header class="ph"><div class="brand">المحفظة الذكية<small data-k="desk">{desk}</small></div>'
-            f'<div class="pt"><div class="d">{_e(day_label(day))}</div><h1>{_e(title)}</h1></div></header><div class="gold"></div>'
+            f'<div class="pt"><h1>{_e(title)}</h1><div class="d">{_e(day_label(day))}</div></div></header><div class="gold"></div>'
             f'<div class="pb">{body}</div><footer class="pf"><span>المحفظة الذكية · {DESK} · {_e(day_label(day))}</span><b class="pn">{n}</b></footer></section>')
 
 
@@ -1479,7 +1509,7 @@ def render(r: dict, part: str = "all") -> str:
         kv = lambda rows: '<div class="kv">' + "".join(f'<span>{_e(k)}</span><span{_iso(v)}>{_e(v)}</span>' for k, v in rows) + "</div>"   # noqa: E731
         lft = (f'<div class="box">{_band("ملاحظات فنية")}{kv(notes)}</div><div class="box">{_band("بيانات السوق")}{kv(mkt)}</div>'
                f'<div class="box">{_band("الإحصاءات الرئيسية")}{kv(stats)}</div>'
-               f'<div class="box">{_band("نظرتنا")}{svg_gauge(tech.get("view") or "محايد")}{_saqr_why(m)}</div>'
+               f'<div class="box">{_band("نظرتنا")}{svg_gauge(tech.get("view") or "محايد")}</div>'   # ‏D846: «ألغِ قراءةَ صقر داخل نظرتنا»
                f'<div class="box">{_band("عمق السوق")}{svg_breadth(b.get("up"), b.get("unch"), b.get("down"))}</div>')
         pages.append(("النظرة الفنية اليومية", f'<div class="cols w"><div class="blk">{rgt}</div><div class="blk">{lft}</div></div>', "market"))
 

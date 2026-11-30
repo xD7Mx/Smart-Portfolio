@@ -444,7 +444,7 @@ def _market_line(m: dict) -> str:
     sec = [x for x in m.get("sectors") or [] if x.get("pct") is not None]
     return (f"تاسي {n2(t.get('close'))} ({p2(t.get('pct'))}) · قيمةُ التداول {((b.get('value') or 0) / 1e9):.2f} مليار · المرتفعة/المنخفضة "
             f"{b.get('up')}/{b.get('down')} · الأفضلُ قطاعاً {sec[0]['name'] if sec else '—'} والأضعفُ {sec[-1]['name'] if sec else '—'}"
-            f" · نظرتُنا للمؤشّر (قراءةُ صقر): {tech.get('view')}")
+            f" · نظرتُنا للمؤشّر: {tech.get('view')}")
 
 
 # ── سجلُّ الجلسات والجداولُ المقروءة ─────────────────────────────────────────
@@ -661,6 +661,11 @@ async def compose_for(db, pid: int, pname: str, market: dict, today: date | None
         pass
     for p in ps:
         p["pct"] = RP._f((snap.get(p["symbol"]) or {}).get("change_pct"))
+        # ‏D846 (المالك 2026-11-30: «وصل التقريرُ بعد الإغلاق، والإغلاقُ كأنّه لليوم السابق»): كان السعرُ من ملفّ المستشار (آخرُ شمعةٍ مخزّنة)؛
+        # فالإغلاقُ من لقطة «تداول» نفسِها التي يُقرأ منها تغيّرُ اليوم — إغلاقُ يوم التقرير
+        _px = RP._f((snap.get(p["symbol"]) or {}).get("price"))
+        if _px:
+            p["price"] = _px
         p["trend"] = RP.trend_of(rows.get(p["symbol"]))
         p["view"] = RP.position_view(p)
     ai, text_source = await compose_text(srcs, market, ps, today, pname, k)
