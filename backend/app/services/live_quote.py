@@ -135,6 +135,21 @@ async def live(symbol: str) -> dict | None:
         row = next(iter(rows.values()), None)
         st = TV_STATE.get(str((row or {}).get("current_session") or ""))
         out = {"symbol": sym, "price": None, "session": session_for(sym, st, "TradingView" if st else ""), "source": None}
+        # ‏D844 (المالك 2026-11-30: «السعرُ في الرسم لا يتحدّث كما في القائمة — لازم تطابقٌ بين الشريط والمحفظة والرسم، بأسعار تداول»):
+        # كان السعرُ الحيُّ للسهم السعوديّ فارغاً (الحالةُ وحدها) فلا تتحرّك شمعةُ الرسم، والقائمةُ واللسانُ والمحفظةُ من «تداول».
+        # فالسعرُ هنا من المصدر نفسِه: لقطةُ «تداول» للشركة، وخدمةُ المؤشّر لتاسي — رقمٌ واحدٌ في كلّ شاشة
+        try:
+            if "TASI" in code:
+                from app.services import tadawul_market as TM
+                q = cache.get(TM.INDEX_KEY) or await TM.index_quote()
+            else:
+                from app.services.market_data import MarketDataService
+                q = MarketDataService._tadawul_price(code)
+        except Exception:                                         # noqa: BLE001
+            q = None
+        if q and q.get("price"):
+            out.update(price=q["price"], change=q.get("change"), change_pct=q.get("change_pct"), prev_close=q.get("prev_close"),
+                       source="تداول", time=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     else:
         q = (await yahoo_quotes([sym])).get(sym)
         data = from_yahoo(q) if q and _num(q.get("regularMarketPrice")) else None

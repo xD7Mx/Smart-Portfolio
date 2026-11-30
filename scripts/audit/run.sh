@@ -557,6 +557,7 @@ python3 scripts/audit/saqr_decision_d840.py || _note "$LINENO"   # ‏D840: قر
 python3 scripts/audit/perf_d843.py || _note "$LINENO"   # ‏D843: رقيبُ الحلقة يسمّي ما يحبس الخادم، ولسانُ الأخبار خفيف، ولا حفظَ لما لم يتغيّر
 python3 scripts/audit/liquidity_d847.py || _note "$LINENO"   # ‏D847: الدفعةُ إجماليُّ الخطّة ÷ N، والشركةُ رابطٌ إلى صفحتها
 python3 scripts/audit/screens_sync_d849.py || _note "$LINENO"   # ‏D849: تقسيمُ الشاشات واحدٌ بين الأجهزة، وزرُّه في الصفّ الأوّل
+python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/saqr_auto_d832.py || _note "$LINENO"   # ‏D832: بابُ صقر الواحد للدخول الآليّ في السوقين — الفرص · «يوافق» كاملةً · قراءتُه الأخيرة · حدُّ النجاح
 python3 scripts/audit/saqr_library_d833.py || _note "$LINENO"   # ‏D833: صقرٌ يدرس مكتبةَ المالك بعين المتداول ويزن بها أحكامَه — داخلياً لا يخرج
 python3 scripts/audit/research_desk_d806.py || _note "$LINENO"   # ‏D806: لا تقريرَ يومياً بلا أخبار — النماذجُ الاحتياطية، وإعادةُ ما فشل، ومصدرٌ مستقلٌّ موثوق، ولا إرسالَ قبل الكتابة

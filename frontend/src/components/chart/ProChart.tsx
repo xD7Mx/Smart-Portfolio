@@ -921,7 +921,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
      داخلَ مدّة الشمعة الأخيرة؛ والشمعةُ التالية يكتبها جلبُ الشموع نفسُه */
   useEffect(() => {
     const main = mainRef.current, L = live, n = bars.length;
-    if (!main || !L || L.price == null || L.session?.state !== "open" || n < 2 || raw === undefined) return;
+    /* ‏D844: سعرُ «تداول» (المصدرُ الرسميّ — هو نفسُه في القائمة واللسان والمحفظة) يحرّك الشمعةَ في الجلسة ويصحّح إغلاقَ اليوم بعدها */
+    const official = (L as any)?.source === "تداول";
+    if (!main || !L || L.price == null || (L.session?.state !== "open" && !official) || n < 2 || raw === undefined) return;
     const b = bars[n - 1];
     // زمنُ الشمعة ثوانٍ، أو يومُ جلسةٍ نصّاً (‏«2026-11-17») فيُقرأ بدايةَ يومه بالتوقيت العالميّ
     const ts = (x: string | number) => (typeof x === "number" ? x : Date.parse(`${x}T00:00:00Z`) / 1000);
