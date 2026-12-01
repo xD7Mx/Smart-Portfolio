@@ -346,10 +346,10 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   const wa = saves.filter(x => x[0] === "watchAdd").pop();
   const added = ((await page.locator('[data-role="troom-added"]').textContent().catch(() => "")) || "").trim();
   const srcPC = rd("src/components/chart/ProChart.tsx");
-  say(chips0 >= 2 && folded.chips === 0 && folded.n === String(chips0) && folded.exp === "false" && chips1 === chips0 && d7mDlg === 1 && plus === 1
+  say(chips0 >= 2 && folded.chips === 0 && folded.n === "" && folded.exp === "false" && chips1 === chips0 && d7mDlg === 1 && plus === 1
       && JSON.stringify(menuItems) === JSON.stringify(["الرئيسية", "المؤشرات"]) && wa && wa[1].group_id === 1 && !!wa[1].symbol && added === "أُضيف إلى «الرئيسية»"
       && srcPC.includes("chart.subscribeClick(onClick)") && srcPC.includes("e.series.includes(hit as any)"),
-      `${label}: ‏D781 سهمُ الطيّ يُخفي أسماءَ المؤشّرات ويُبقي عددَها (${chips0}) ويعيدها، والضغطُ على المؤشّر (اسمِه أو خطِّه) يفتح إعداداته، `
+      `${label}: ‏D781 سهمُ الطيّ يُخفي أسماءَ المؤشّرات (${chips0}) بلا عدّادٍ بجانبه (‏D866) ويعيدها، والضغطُ على المؤشّر (اسمِه أو خطِّه) يفتح إعداداته، `
       + `و«+» يضيف ما في الرسم إلى قائمةٍ تختارها (والمفتوحةُ «محفظتي») ويقول «أُضيف»`, JSON.stringify({ chips0, folded, chips1, d7mDlg, plus, menuItems, wa: wa?.[1] }).slice(0, 260));
 
   // ١٣ الإطارُ المخصَّص: 6 ساعات

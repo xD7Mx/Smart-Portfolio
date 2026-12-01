@@ -83,5 +83,9 @@ check("@keyframes evPopIn" in css and "@keyframes evPopOut" in css and ".pc-evpo
       and 'e.key === "Escape"' in pc and 'document.addEventListener("pointerdown", down, true)' in pc
       and "useEffect(() => { closePopRef.current(true); }, [symbol, tf, evOn]);" in pc and "min-width: 32px; min-height: 32px" in css[css.index(".pc-evpop-x"):][:300],
       "٥ تظهر وتختفي بانسياب (ومع تقليل الحركة بلا حركة)، وتُغلق بـEsc وبالضغط خارجها وبتبديل السهم أو الإطار، وزرُّ إغلاقها ≥ 32px")
+# ‏D866 (المالك 2026-12-01): «أريد الحرفَ وحوله دائرة، والحرفُ والدائرةُ بلونٍ واحد — لونِ حالة الأيقونة» · «أزل العدّادَ الذي يظهر عند طيّ الأسماء»
+check("const BADGE_FONT = '-apple-system" in ov and "sans-serif" in ov[ov.index("const BADGE_FONT"):][:160] and "${BADGE_FONT}" in db and "${this.font}" not in db
+      and "pc-fold-n" not in pc and ".pc-fold-n" not in css,
+      "٦ ‏D866: حرفُ الأيقونة لاتينيٌّ صريحٌ بلون دائرتها، ولا عدّادَ بجانب سهم طيّ المؤشّرات")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

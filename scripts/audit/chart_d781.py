@@ -26,9 +26,9 @@ pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="u
 tr = (ROOT / "frontend/src/components/market/TradeRoom.tsx").read_text(encoding="utf-8")
 css = (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8")
 click = (re.search(r"const onClick = \(p: MouseEventParams\) => \{[\s\S]*?\n {4}\};", pc) or [""])[0]
-check('data-role="pc-fold"' in pc and 'data-role="pc-fold-n"' in pc and 'data-role="pc-fold-pane"' in pc and 'lsSet("sp_chart_legfold"' in pc
+check('data-role="pc-fold"' in pc and "pc-fold-n" not in pc and 'data-role="pc-fold-pane"' in pc and 'lsSet("sp_chart_legfold"' in pc
       and "{!legFold && <>" in pc and "[paneTops, legFold]" in pc,
-      "١ سهمُ الطيّ في يسار وسيلة الإيضاح يطوي أسماءَ المؤشّرات (ويُبقي عددَها) في اللوحة الرئيسة ولوحات المذبذبات — ويُحفظ، وتُملأ القيمُ بعد فكّه")
+      "١ سهمُ الطيّ في يسار وسيلة الإيضاح يطوي أسماءَ المؤشّرات في اللوحة الرئيسة ولوحات المذبذبات — بلا عدّاد (‏D866) — ويُحفظ، وتُملأ القيمُ بعد فكّه")
 check('data-role="pc-chip-cfg"' in pc and "chart.subscribeClick(onClick)" in pc and "e.series.includes(hit as any)" in click and "openCfgRef.current(k)" in click
       and not re.search(r"draw", click, re.I) and 'if (k === "d7m") setShowCfg(true)' in pc,
       "٢ الضغطُ على المؤشّر — اسمِه في وسيلة الإيضاح أو خطِّه في الرسم — يفتح إعداداته (‏D7M · Stoch RSI · CVD)، ولا شأنَ لنقرة المكتبة بالرسم")

@@ -280,7 +280,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const [showCfg, setShowCfg] = useState(false);
   /* ‏D783: منتقي اللون في الإعدادات يعرض اللونَ المرسومَ فعلاً — رموزُ الرسم (‏--pc-*)، والقناةُ والرسمُ اليدويُّ بلون الهويّة كما يُرسمان */
   const colorDefaults = () => Object.fromEntries(D7M_COLORS.map(([k, , t]) => [k, hexTok(k === "channel" || k === "draw" ? "--brand-ink" : PC[k] || t)]));
-  /* ‏D781 (المالك): «كتريدنق فيو — سهمٌ في اليسار يطوي أسماءَ المؤشّرات (ويُبقي عددَها)، والضغطُ على المؤشّر نفسِه في الرسم يفتح إعداداته» */
+  /* ‏D781 (المالك): «كتريدنق فيو — سهمٌ في اليسار يطوي أسماءَ المؤشّرات، والضغطُ على المؤشّر نفسِه في الرسم يفتح إعداداته».
+     ‏D866 (المالك 2026-12-01: «أزل العدّادَ الذي يعدّ كم مؤشّراً ويظهر عند طيّ الأسماء — واكتفِ بالطيّ فقط»): السهمُ وحده بلا عدد */
   const [legFold, setLegFold] = useState(() => lsGet("sp_chart_legfold") === "1");
   const foldLeg = () => setLegFold(v => { lsSet("sp_chart_legfold", v ? "0" : "1"); return !v; });
   const hasCfg = (k: string) => k === "d7m" || k === "stochrsi" || k === "cvd" || k === "rsi";
@@ -1404,7 +1405,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
               <div className={"pc-chips" + (legFold ? " pc-folded" : "")}>
                 <button type="button" className="pc-fold" onClick={foldLeg} aria-expanded={!legFold} data-role="pc-fold"
                   title={legFold ? "إظهارُ أسماء المؤشّرات" : "طيُّ أسماء المؤشّرات"} aria-label={legFold ? "إظهارُ أسماء المؤشّرات" : "طيُّ أسماء المؤشّرات"}>
-                  {legFold ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{legFold && <b className="pc-fold-n" data-role="pc-fold-n">{nMain}</b>}</button>
+                  {legFold ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
                 {!legFold && <>
                   {ind.vol && (volOk ? chip("vol", <><span className="pc-k">Vol</span><b ref={lv("vol")}>—</b></>)
                     : chip("vol", <><span className="pc-k">Vol</span><b className="pc-dim">غير متوفّر</b></>))}

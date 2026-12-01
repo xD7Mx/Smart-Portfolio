@@ -23,6 +23,8 @@ export type Segment = { x1: number; y1: number; x2: number; y2: number; color: s
 export type Path = { pts: { x: number; y: number }[]; color: string; width?: number };
 export type Note = { x: number; y: number; text: string; color: string };
 /* ‏D854: أيقونةُ حدثٍ في الحافّة السفلى للرسم — دائرةٌ بلونها وحرفٌ بلون الخلفية (‏S · D · E)، على شمعته المنطقيّة */
+/* ‏D866: حرفُ أيقونة الحدث لاتينيٌّ صريح — خطوطُ النظام بلا تذييل */
+const BADGE_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 export type Badge = { x: number; text: string; color: string; tip?: string; items?: unknown[] };   // ‏D865: ‏items أحداثُها لبطاقة الضغط
 export type Band = { p1: number; p2: number; color: string; x0?: number };       // تظليلٌ بين سعرين على عرض اللوحة (مناطقُ D7M · D744)
 
@@ -224,9 +226,11 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
           // الرسم لا لونُ الحدث، فلا تعبرها الشبكةُ ولا الشموع
           ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
           ctx.fillStyle = this.bg; ctx.fill();
-          ctx.lineWidth = 1.5; ctx.strokeStyle = b.color; ctx.stroke();
+          ctx.lineWidth = 1.6; ctx.strokeStyle = b.color; ctx.stroke();
+          // ‏D866 (المالك 2026-12-01: «الحرفُ وحوله دائرة، والحرفُ والدائرةُ بلونٍ واحد — لونِ حالة الأيقونة»): الحرفُ بخطٍّ لاتينيٍّ صريحٍ
+          // كتريدنق فيو لا بخطّ النصّ العربيّ (كان ‏E وD بحروفٍ مذيَّلةٍ صغيرةٍ تبدو غيرَ الدائرة)، وبلون الدائرة نفسِه
           ctx.fillStyle = b.color;
-          ctx.font = `800 ${b.text.length > 1 ? 8 : 10}px ${this.font}`;
+          ctx.font = `700 ${b.text.length > 1 ? 8 : 10.5}px ${BADGE_FONT}`;
           ctx.fillText(b.text, x, y + 0.5);
         }
       }
