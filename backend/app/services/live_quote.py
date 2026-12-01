@@ -138,11 +138,14 @@ async def live(symbol: str) -> dict | None:
         # ‏D844 (المالك 2026-11-30: «السعرُ في الرسم لا يتحدّث كما في القائمة — لازم تطابقٌ بين الشريط والمحفظة والرسم، بأسعار تداول»):
         # كان السعرُ الحيُّ للسهم السعوديّ فارغاً (الحالةُ وحدها) فلا تتحرّك شمعةُ الرسم، والقائمةُ واللسانُ والمحفظةُ من «تداول».
         # فالسعرُ هنا من المصدر نفسِه: لقطةُ «تداول» للشركة، وخدمةُ المؤشّر لتاسي — رقمٌ واحدٌ في كلّ شاشة
+        # ‏D852 (المالك 2026-12-01: «الرسمُ والقائمةُ لا يجلبان أحدثَ سعرٍ من الموقع»): قِيس عمرُ اللقطة في الجلسة 48ث — كانت تُجدَّد بالجدول
+        # (دقيقة) لأنّ هذا النداءَ وحده لم يوقظ «الطزاجةَ عند الطلب» (‏D289) التي يوقظها الفرزُ والسوق. فالرسمُ المفتوحُ يوقظها (≤5ث، نداءٌ واحد)
         try:
+            from app.services import tadawul_market as TM
             if "TASI" in code:
-                from app.services import tadawul_market as TM
                 q = cache.get(TM.INDEX_KEY) or await TM.index_quote()
             else:
+                TM.ensure_fresh()
                 from app.services.market_data import MarketDataService
                 q = MarketDataService._tadawul_price(code)
         except Exception:                                         # noqa: BLE001

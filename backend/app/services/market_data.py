@@ -1808,7 +1808,23 @@ class MarketDataService:
         """
         out: dict = {}
         rest: List[str] = []
+        # ‏D852 (المالك 2026-12-01: «الرقمُ على الرسم لا يطابق القائمةَ الجانبية — وتاسي كذلك»): كان «^TASI.SR» في القائمة من ياهو (متأخّر)
+        # والرسمُ يقرؤه من خدمة المؤشّر في «تداول» — رقمان لمعنًى واحد. فتاسي هنا من المصدر نفسِه، واللقطةُ توقَظ كما يوقظها الرسم
+        from app.services import tadawul_market as TM
+        TM.ensure_fresh()
         for s in symbols or []:
+            if "TASI" in str(s).upper():
+                from app.services import cache as _c
+                iq = _c.get(TM.INDEX_KEY)
+                if iq is None:
+                    try:
+                        iq = await TM.index_quote()
+                    except Exception:                                 # noqa: BLE001
+                        iq = None
+                if iq and iq.get("price"):
+                    out[s] = {"symbol": s, "price": iq["price"], "change": iq.get("change"), "change_pct": iq.get("change_pct"),
+                              "prev_close": iq.get("prev_close"), "source": "تداول"}
+                    continue
             got = self._tadawul_price(str(s).replace(".SR", ""))
             if got:
                 out[s] = got

@@ -254,9 +254,15 @@ export default function TradeRoom() {
   const { data: ses } = useSessions();
   const dotFor = (s: string) => /-USD$/.test(s) ? <SessionDot always /> : isSaudi(s) || /TASI/i.test(s) ? <SessionDot s={ses?.sa} />
     : chainOf(s) || /^\^(GSPC|IXIC|DJI|RUT|VIX)$/.test(s) ? <SessionDot s={ses?.us} /> : null;
+  /* ‏D852 (المالك 2026-12-01: «الرقمُ على الرسم لا يطابق القائمةَ الجانبية»): كانت «محفظتي» تُقرأ مرّةً عند الفتح ولا تتجدّد، والقوائمُ كلَّ دقيقة،
+     والرسمُ كلَّ ثانيتين — فيتباعد الرقمان. فالقائمةُ بإيقاع الجلسة: خمسُ ثوانٍ والسوقُ السعوديُّ مفتوح، وخمسَ عشرةَ للأمريكيّ، ودقيقةٌ خارجهما */
+  const ACT = ["open", "preclose", "pre", "auction", "preopen"];
+  const listEvery = () => (typeof document !== "undefined" && document.visibilityState === "hidden" ? false as const
+    : ACT.includes(ses?.sa?.state || "") ? 5_000 : ACT.includes(ses?.us?.state || "") ? 15_000 : 60_000);
   const { data: holdings = [] } = useQuery({
     queryKey: ["holdings"],
     queryFn: () => holdingsApi.list().then(r => (Array.isArray(r.data?.data) ? r.data.data : [])),
+    refetchInterval: listEvery,
   });
   const { data: groups = [] } = useQuery<any[]>({
     queryKey: ["watchlist-groups"],
@@ -285,7 +291,7 @@ export default function TradeRoom() {
   const { data: wrows = [], isFetching } = useQuery<Row[]>({
     queryKey: ["watchlist", gid],
     queryFn: () => marketApi.watchlist(gid!).then(r => (Array.isArray(r.data.data) ? r.data.data : [])),
-    enabled: gid != null && !!group, refetchInterval: 60_000,
+    enabled: gid != null && !!group, refetchInterval: listEvery,
   });
   const rows: Row[] = list === "mine" ? mineRows : wrows;
   /* القسمُ الثاني (‏D782): قائمتُه بأسعارها كالأوّل */
@@ -294,7 +300,7 @@ export default function TradeRoom() {
   const { data: wrows2 = [] } = useQuery<Row[]>({
     queryKey: ["watchlist", gid2],
     queryFn: () => marketApi.watchlist(gid2!).then(r => (Array.isArray(r.data.data) ? r.data.data : [])),
-    enabled: gid2 != null && !!group2, refetchInterval: 60_000,
+    enabled: gid2 != null && !!group2, refetchInterval: listEvery,
   });
   const rows2: Row[] = list2 === "mine" ? mineRows : gid2 != null && group2 ? wrows2 : [];
 
@@ -304,6 +310,9 @@ export default function TradeRoom() {
   const market: "us" | "sa" = isSaudi(symbol) || /TASI/i.test(symbol) ? "sa" : "us";
   /* السعرُ الحيُّ وحالةُ السوق للرمز المفتوح — النداءُ نفسُه الذي يقرؤه الرسم (مفتاحٌ واحد)، فالأيقونةُ بجانب الاسم تتبع الجلسةَ لحظةً بلحظة */
   const { data: live } = useLive(symbol);
+  /* ‏D852: صفُّ الشركة المفتوحة في الرسم يقرأ السعرَ الحيَّ نفسَه الذي يقرؤه الرسم — رقمٌ واحدٌ لا رقمان */
+  const withLive = (r: Row): Row => (r.symbol === symbol && live?.price != null
+    ? { ...r, price: live.price, change_pct: live.change_pct ?? r.change_pct } : r);
   const headDot = /-USD$/.test(symbol) ? <SessionDot always /> : live?.session ? <SessionDot s={live.session} /> : dotFor(symbol);
 
   const add = useMutation({
@@ -634,7 +643,7 @@ export default function TradeRoom() {
         )}
 
         <div ref={rowsBox} className="troom-rows" data-role="troom-rows">
-          {rows.map((r, i) => renderRow(r, i, editing && owner))}
+          {rows.map((r, i) => renderRow(withLive(r), i, editing && owner))}
           {!rows.length && (
             <div className="text-[12px] text-[var(--ink-muted)] text-center py-6">
               {gid != null ? (isFetching ? "…" : "القائمةُ فارغة.") : "لا شركات."}
@@ -649,7 +658,7 @@ export default function TradeRoom() {
                 data-role="troom-sec2-close"><X size={14} /></button>
             </div>
             <div ref={rowsBox2} className="troom-rows" data-role="troom-rows2">
-              {rows2.map((r, i) => renderRow(r, i, false))}
+              {rows2.map((r, i) => renderRow(withLive(r), i, false))}
               {!rows2.length && <div className="text-[12px] text-[var(--ink-muted)] text-center py-4">القائمةُ فارغة.</div>}
             </div>
           </div>
