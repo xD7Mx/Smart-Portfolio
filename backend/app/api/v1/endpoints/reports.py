@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -29,13 +31,20 @@ async def get_report(report_id: int, db: AsyncSession = Depends(get_db)):
     r = (await db.execute(select(Report).where(Report.id == report_id))).scalar_one_or_none()
     if not r:
         raise HTTPException(status_code=404, detail="Report not found.")
-    return success_response(data={
+    data = {
         "id": r.id,
         "type": r.report_type.value if hasattr(r.report_type, "value") else r.report_type,
         "period": r.report_period,
         "generated_at": r.generated_at.isoformat() if r.generated_at else None,
         **(r.summary or {}),
-    })
+    }
+    # ‏D863: شموعُ تاسي الشهريّةُ المخزَّنةُ في التقارير القديمة (‏D717) لا تُعرض بعد اليوم — مكانَها رسمُ قسم الأبحاث نفسُه
+    data.pop("tasi_candles", None)
+    try:
+        data["tasi_chart"] = await asyncio.wait_for(tasi_chart(_riyadh_day(r.generated_at)), TASI_CHART_WAIT)
+    except Exception:                                             # noqa: BLE001
+        data["tasi_chart"] = None                                 # تعذّرت الشموع ⇒ لا قسم — لا رسمَ مختلَق
+    return success_response(data=data)
 
 
 @router.delete("/{report_id}")
@@ -197,35 +206,48 @@ async def _contributions_asof(db: AsyncSession):
     return asof
 
 
-def tasi_monthly(rows, period_from, period_to, years: int = 5) -> dict | None:
-    """‏D717 (المالك): «الشموعُ في تقرير المحفظة لتاسي فقط — احذف شموعَ الربح. وشموعُ تاسي شكلُها غريب: ضع فتراتِ السنوات في
-    الرسم، والتظليلُ يوضّح فترةَ التقرير». كانت أسابيعَ تاسي **المحاذيةَ** لأسابيع صافي الربح (‏D711)، فتقصر بقِصَر تاريخ المحفظة.
-    فصارت شموعاً **شهريّةً لخمس سنوات** من الشهريّ الذي يرسمه التطبيقُ نفسُه (‏get_bars · D663 · D713)، وفترةُ التقرير مظلَّلة.
-    ولا شموعَ مختلَقة: أقلُّ من اثني عشر شهراً لا يُعدّ رسماً.
-    ‏`rows`: [{date, open, high, low, close}] شهريّة بأيّ ترتيب."""
-    out = []
-    for r in sorted((r for r in rows or [] if r and r.get("date") and r.get("close")), key=lambda r: str(r["date"])):
-        c = float(r["close"])
-        o, h, lo = float(r.get("open") or c), float(r.get("high") or c), float(r.get("low") or c)
-        out.append({"d": f"{str(r['date'])[:7]}-01", "o": round(o, 2), "h": round(max(h, o, c), 2),
-                    "l": round(min(lo, o, c), 2), "c": round(c, 2)})
-    dedup: dict = {}
-    for row in out:                                               # شهرٌ مكرَّر ⇒ الأحدث (لا شمعتان لشهرٍ واحد)
-        dedup[row["d"]] = row
-    out = [dedup[k] for k in sorted(dedup)][-12 * years:]
-    if len(out) < 12:
+TASI_CHART_WAIT = 12.0                                             # ثوانٍ — التقريرُ لا ينتظر شموعاً متعثّرة أكثرَ من هذا
+TASI_TITLE = "TASI · Tadawul All Shares Index"
+
+
+def _riyadh_day(ts) -> str | None:
+    """يومُ إنشاء التقرير بتوقيت الرياض (يومُ السوق) — ‏None إن لم يُعرف."""
+    if ts is None:
         return None
-    return {"interval": "شهري", "series": "تاسي", "points": out,
-            "from": period_from.isoformat() if period_from else None,
-            "to": period_to.isoformat() if period_to else None}
+    from zoneinfo import ZoneInfo
+    try:
+        return ts.astimezone(ZoneInfo("Asia/Riyadh")).date().isoformat()
+    except (ValueError, TypeError):
+        return str(ts)[:10]
 
 
-async def _tasi_candles(report_type: str) -> dict | None:
-    """شموعُ تاسي للتقرير — شهريّةٌ لخمس سنوات، وفترةُ التقرير (المغلقةُ نفسُها التي تُقاس بها الأرقام) مظلَّلة."""
-    from datetime import date as _date, timedelta
+def tasi_chart_bars(daily: list[dict], upto: str | None) -> list[dict]:
+    """شموعُ تاسي اليوميةُ بصيغة ورقة قسم الأبحاث ({d,o,h,l,c,v}) — آخرُ 260 جلسةً منتهيةً بيوم التقرير، كما تأخذها الورقة (‏gather)."""
+    from app.services import research_paper as RP
+    rows = [b for b in RP._bars_ok(daily) if not upto or b["date"][:10] <= upto]
+    return [{"d": b["date"][:10], "o": b["open"], "h": b["high"], "l": b["low"], "c": b["close"], "v": b["volume"]} for b in rows[-260:]]
+
+
+async def tasi_chart(upto: str | None) -> dict | None:
+    """‏D863 (المالك 2026-12-01): «مؤشّرُ تاسي داخل قسم تقارير المحفظة — الأسبوعيّ والشهريّ والبقيّة — استبدله بمؤشّر تاسي الموجود في قسم
+    الأبحاث». فالرسمُ هو رسمُ ورقة قسم الأبحاث اليومية بعينه (‏research_paper.svg_d7m): شموعُ تاسي اليوميةُ نفسُها بمؤشّر دحم — مناطقُه
+    الثلاث والمتوسّطان الأسّيّان 20 و50 والاتجاهُ والقناة — وستوكاستيك RSI تحته. كان شموعاً شهريّةً لخمس سنوات (‏D717).
+    يُحسب عند فتح التقرير لا عند إنشائه، فيعمّ التقاريرَ كلَّها قديمَها وجديدَها، وينتهي بيوم إنشاء التقرير فيرى القديمُ تاسي كما كان
+    يومَه. وبلا شموعٍ كافية لا رسم."""
+    from app.services import cache
+    from app.services import research_paper as RP
     from app.services.market_data import market_service
-    end_a, prev_a = _period_anchors(_date.today(), report_type)
-    return tasi_monthly(await market_service.get_bars("^TASI.SR", "1mo"), prev_a + timedelta(days=1), end_a)
+    ck = f"report:tasi_chart:v1:{upto}"
+    hit = cache.get(ck)
+    if hit is not None:
+        return hit or None
+    bars = tasi_chart_bars(await market_service.get_bars("^TASI.SR", "1d") or [], upto)
+    svg = await asyncio.to_thread(RP.svg_d7m, bars, 706, 380, TASI_TITLE) if len(bars) >= 30 else ""
+    out = {"svg": svg, "asof": bars[-1]["d"], "title": TASI_TITLE} if svg else {}
+    # أقلُّ من ساعة: لا يُكتب على القرص (‏cache · D146) — وجلسةُ اليوم تتحرّك فعمرُها قصير
+    from datetime import date as _date
+    cache.set(ck, out, (600 if upto is None or upto >= _date.today().isoformat() else 3000) if out else 120)
+    return out or None
 
 
 async def _return_growth_boxes(db: AsyncSession, report_type: str, weekly: dict | None) -> dict:
@@ -415,10 +437,7 @@ async def generate_report(report_type: str = "WEEKLY", db: AsyncSession = Depend
     #   • نمو العائد خلال فترة التقرير (يوم/أسبوع/شهر...)
     # Both computed from the REAL daily PortfolioSnapshot history — never faked.
     growth = await _return_growth_boxes(db, report_type, weekly)
-    try:
-        tasi_candles = await _tasi_candles(report_type)          # ‏D717: تاسي وحده، شهريّاً لخمس سنوات
-    except Exception:                                             # noqa: BLE001
-        tasi_candles = None                                       # لا شموع ⇒ لا قسم — لا رسمَ مختلَق
+    # ‏D863: رسمُ تاسي لا يُخزَّن في التقرير — يُرسم عند فتحه برسم قسم الأبحاث (‏tasi_chart)
 
     # الرقم الموحَّد في التطبيق — من نفس دالة بطاقة المقاييس لا من حسابٍ ثانٍ.
     # كان التقرير المؤرشَف يحمل roi_pct (عائد الربح غير المحقّق: 2.73%) بلا
@@ -467,7 +486,6 @@ async def generate_report(report_type: str = "WEEKLY", db: AsyncSession = Depend
         },
         "growth": growth,
         "positions": positions,
-        "tasi_candles": tasi_candles,             # ‏D717: تاسي شهريّاً لخمس سنوات، وفترةُ التقرير مظلَّلة (شموعُ الربح حُذفت)
     }
 
     # ══ وسطرُ الفترة يقول الفترةَ لا يومَ الضغط ══ (D333)

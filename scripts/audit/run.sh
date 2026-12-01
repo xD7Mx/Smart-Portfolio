@@ -566,6 +566,7 @@ python3 scripts/audit/earnings_tone_d855.py || _note "$LINENO"   # ‏D855: أي
 python3 scripts/audit/side_remove_d856.py || _note "$LINENO"   # ‏D856: ✕ بجانب كلّ شركةٍ في القوائم
 python3 scripts/audit/rsi_div_d857.py || _note "$LINENO"   # ‏D857: RSI السادة بترنده وتباعده، وصقر يقرأ التباعد
 python3 scripts/audit/mobile_room_d858.py || _note "$LINENO"   # ‏D858–D861: الشاشاتُ في صفّها على الجوال · جلبُ الشموع مسبقاً · بيانُ تطبيق الرسم · لا «جفاف سيولة»
+python3 scripts/audit/report_tasi_d863.py || _note "$LINENO"   # ‏D863: تاسي في تقارير المحفظة هو رسمُ قسم الأبحاث بعينه
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
 python3 scripts/audit/saqr_opps_d845.py || _note "$LINENO"   # ‏D845: صقر يتنبّأ بالانعكاس للشركة الممتازة ماليّاً، وحدُّ النجاح 90٪ مرفوعٌ بأمر المالك

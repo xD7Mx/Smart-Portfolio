@@ -1,5 +1,4 @@
 import React from "react";
-import ReportCandles, { CandleSet } from "./ReportCandles";
 
 const money = (n: number) => (n ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
@@ -38,8 +37,8 @@ export interface ReportDocData {
     boxes?: { key: string; label: string; suffix: string; prev: number | null; now: number | null; neutral?: boolean }[];
   };
   positions?: { name: string; symbol: string; shares: number; market_value: number; pnl: number; pnl_pct: number }[];
-  /* ‏D717: شموعُ تاسي الشهريّة لخمس سنوات وفترةُ التقرير — تُحفظ مع التقرير لحظةَ إنشائه (شموعُ الربح حُذفت بأمر المالك) */
-  tasi_candles?: CandleSet | null;
+  /* ‏D863: رسمُ تاسي من قسم الأبحاث بعينه (ورقتُه اليومية) — يرسمه الخادمُ عند فتح التقرير منتهياً بيوم إنشائه */
+  tasi_chart?: { svg: string; asof?: string; title?: string } | null;
 }
 
 const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>(({ data }, ref) => {
@@ -131,12 +130,17 @@ const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>
             وقد صار اثنان منها في الشبكة أعلاه بأمر المالك. وإبقاؤها يعني
             رقماً واحداً في موضعين من الورقة نفسها. */}
 
-        {/* ══ شموعُ تاسي ══ (بأمر المالك · D711 · D717) — «الشموعُ لتاسي فقط، احذف شموعَ الربح، وضع فتراتِ السنوات، والتظليلُ
-            يوضّح فترةَ التقرير». شهريّةٌ لخمس سنواتٍ بسنواتها، وفترةُ التقرير مظلَّلة. وبلا تاريخٍ كافٍ لا قسم. */}
-        {data.tasi_candles && (
+        {/* ══ مؤشّرُ تاسي ══ (‏D863 · المالك 2026-12-01: «مؤشّرُ تاسي في تقارير المحفظة — الأسبوعيّ والشهريّ والبقيّة — استبدله بمؤشّر تاسي
+            الموجود في قسم الأبحاث»). الرسمُ رسمُ ورقة قسم الأبحاث نفسُه: شموعُ تاسي اليومية بمؤشّر دحم والمتوسّطين الأسّيّين 20 و50 وستوكاستيك RSI
+            — صورةً لا شيفرةً تُحقن، فلا يُنفَّذ في الورقة شيءٌ من خارجها. وبلا شموعٍ كافية لا قسم. */}
+        {data.tasi_chart?.svg && (
           <div data-role="report-candles-tasi" style={{ marginBottom: 24 }}>
-            <ReportCandles c={data.tasi_candles} title="مؤشّرُ تاسي"
-                           label="فترة التقرير" fmt={v => money(v)} />
+            <div style={{ fontSize: 13, fontWeight: 500, color: NAVY, marginBottom: 8, borderInlineStart: `3px solid ${GOLD}`, paddingInlineStart: 8 }}>
+              مؤشّرُ تاسي
+            </div>
+            <img data-role="report-tasi-chart" alt="مؤشّرُ تاسي — الرسمُ البيانيّ اليوميّ"
+                 src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(data.tasi_chart.svg)}
+                 style={{ display: "block", width: "100%", height: "auto", borderRadius: 8 }} />
           </div>
         )}
 
