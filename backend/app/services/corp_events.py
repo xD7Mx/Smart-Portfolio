@@ -13,10 +13,11 @@ import re
 
 from loguru import logger
 
-# الحرفُ الذي يُرسم على الشمعة — قصيرٌ يُقرأ في دائرةٍ صغيرة
-LETTER = {"dividend": "ت", "bonus": "م", "split": "ق", "paid": "ز", "reduction": "خ", "increase": "ز"}
+# ‏D854 (المالك 2026-12-01): الحرفُ في دائرةٍ على الحافّة السفلى كتريدنق فيو — ‏D توزيع · ‏S تقسيمٌ أو منحةٌ أو تخفيض (تغيّرُ عدد الأسهم) ·
+# ‏E أرباح. والزيادةُ بمقابل لا أيقونةَ لها على الرسم (في القائمة وحدها)
+LETTER = {"dividend": "D", "bonus": "S", "split": "S", "reduction": "S", "earnings": "E"}
 LABEL = {"dividend": "توزيعٌ نقديّ", "bonus": "منحةُ أسهم", "split": "تقسيمُ السهم", "paid": "زيادةُ رأس المال بمقابل",
-         "reduction": "تخفيضُ رأس المال", "increase": "زيادةُ رأس المال"}
+         "reduction": "تخفيضُ رأس المال", "increase": "زيادةُ رأس المال", "earnings": "إعلانُ النتائج"}
 _SPLIT = re.compile(r"stock\s+split|share\s+split|تجزئة|تقسيم\s+(ال)?سهم", re.I)
 TIMEOUT = 8.0
 _AR = re.compile(r"[\u0600-\u06FF]")
@@ -58,6 +59,17 @@ def dividends(data: dict | None) -> list[dict]:
     return out
 
 
+def earnings(data: dict | None, today: str) -> list[dict]:
+    """مواعيدُ إعلان النتائج (ياهو — للسوقين): الماضي منفَّذ، والقادمُ «قادم»، والتقديريُّ يُسمّى تقديرياً."""
+    out = []
+    est = (data or {}).get("is_estimate")
+    for d in (data or {}).get("dates") or []:
+        up = d > today
+        out.append({"d": d, "k": "earnings", "label": LABEL["earnings"] + (" (تقديريّ)" if up and est else ""),
+                    "title": "", "done": not up, "letter": LETTER["earnings"], **({"upcoming": True} if up else {})})
+    return out
+
+
 def material(view: dict | None) -> list[dict]:
     out = []
     for e in (view or {}).get("events") or []:
@@ -82,7 +94,7 @@ async def for_symbol(symbol: str) -> dict:
     from app.services import cache
     from app.services.market_data import market_service
     sym = str(symbol or "").strip().upper()
-    ck = f"corpev:v1:{sym}"
+    ck = f"corpev:v2:{sym}"
     hit = cache.get(ck)
     if hit is not None:
         return hit
@@ -93,6 +105,11 @@ async def for_symbol(symbol: str) -> dict:
     if div is None:
         missing.append("التوزيعات")
     ev += dividends(div)
+    from datetime import date as _date
+    ern = await _safe(market_service.get_earnings_dates(sym), "مواعيد النتائج")
+    if ern is None:
+        missing.append("مواعيد النتائج")
+    ev += earnings(ern, _date.today().isoformat())
     if sa:
         from app.services import capital_events as CE
         if CE.harvested(sym):

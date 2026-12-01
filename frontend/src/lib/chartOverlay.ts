@@ -22,6 +22,8 @@ export type Level = {
 export type Segment = { x1: number; y1: number; x2: number; y2: number; color: string; width?: number; dash?: number[]; extend?: boolean };
 export type Path = { pts: { x: number; y: number }[]; color: string; width?: number };
 export type Note = { x: number; y: number; text: string; color: string };
+/* ‏D854: أيقونةُ حدثٍ في الحافّة السفلى للرسم — دائرةٌ بلونها وحرفٌ بلون الخلفية (‏S · D · E)، على شمعته المنطقيّة */
+export type Badge = { x: number; text: string; color: string; tip?: string };
 export type Band = { p1: number; p2: number; color: string; x0?: number };       // تظليلٌ بين سعرين على عرض اللوحة (مناطقُ D7M · D744)
 
 /** خلفيةٌ بين مستويين في لوحة مؤشّر — ‏fill(h0, h1) في سكربت تريدنق فيو (‏Stoch RSI بين 80 و20 · D741). */
@@ -51,6 +53,7 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   paths: Path[] = [];
   notes: Note[] = [];
   bands: Band[] = [];
+  badges: Badge[] = [];
   font = "sans-serif";
   bg = "#ffffff";
   textTop = 12;             // أسماءُ المستويات لا تُكتب فوق هذا الحدّ — مكانُ وسيلة الإيضاح
@@ -60,7 +63,7 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
 
   attached(p: SeriesAttachedParameter<Time>) { this.chart = p.chart as IChartApi; this.series = p.series; this.req = p.requestUpdate; }
   detached() { this.chart = this.series = this.req = null; }
-  set(part: Partial<Pick<ChartOverlay, "levels" | "segments" | "paths" | "notes" | "bands" | "font" | "bg" | "textTop" | "leaders">>) {
+  set(part: Partial<Pick<ChartOverlay, "levels" | "segments" | "paths" | "notes" | "bands" | "badges" | "font" | "bg" | "textTop" | "leaders">>) {
     Object.assign(this, part);
     this.req?.();
   }
@@ -78,7 +81,9 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   }
 
   paneViews() {
-    return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawPane(t) }) }];
+    return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawPane(t) }) },
+            /* ‏D854: الأيقوناتُ فوق كلّ شيء (فوق أعمدة الحجم) — وإلّا بهتت تحتها */
+            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawBadges(t) }) }];
   }
   priceAxisPaneViews() {
     return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawAxis(t) }) }];
@@ -202,6 +207,37 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
       }
       ctx.restore();
     });
+  }
+
+  /* ٥ ‏D854: أيقوناتُ أحداث الشركة — صفٌّ مستقلٌّ على الحافّة السفلى، لا على الشموع */
+  private drawBadges(target: CanvasRenderingTarget2D) {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const W = mediaSize.width, H = mediaSize.height;
+      ctx.save();
+      if (this.badges.length) {
+        const R = 8, y = H - R - 4;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const b of this.badges) {
+          const x = this.px(b.x);
+          if (x == null || x < R || x > W - R) continue;
+          ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
+          ctx.fillStyle = b.color; ctx.fill();
+          ctx.lineWidth = 1.5; ctx.strokeStyle = this.bg; ctx.stroke();
+          ctx.fillStyle = this.bg;
+          ctx.font = `800 ${b.text.length > 1 ? 8 : 10}px ${this.font}`;
+          ctx.fillText(b.text, x, y + 0.5);
+        }
+      }
+      ctx.restore();
+    });
+  }
+
+  /** ‏D854: الأيقونةُ تحت المؤشّر (لتلميحها) — أو لا شيء */
+  badgeAt(mx: number, my: number, H: number): Badge | null {
+    const R = 8, y = H - R - 4;
+    if (Math.abs(my - y) > R + 3) return null;
+    for (const b of this.badges) { const x = this.px(b.x); if (x != null && Math.abs(mx - x) <= R + 2) return b; }
+    return null;
   }
 
   private drawAxis(target: CanvasRenderingTarget2D) {

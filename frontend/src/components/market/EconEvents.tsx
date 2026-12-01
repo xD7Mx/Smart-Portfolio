@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Zap, X, TrendingUp, TrendingDown, Minus, CalendarDays } from "lucide-react";
 import { marketApi } from "../../services/api";
+import { CorpEventsList } from "../chart/CorpEvents";
 
 type Ev = { id: string; title: string; ar?: string; impact: string; impact_ar: string; at: string; riyadh: string; day: string; past: boolean;
   forecast: string | null; previous: string | null; what?: string; above?: string; below?: string;
@@ -35,7 +36,7 @@ export function useEcon(market: "us" | "sa" = "us", symbol?: string, name?: stri
   });
 }
 
-export default function EconEvents({ compact = false, market = "us", symbol, name }: { compact?: boolean; market?: "us" | "sa"; symbol?: string; name?: string }) {
+export default function EconEvents({ compact = false, market = "us", symbol, name, company }: { compact?: boolean; market?: "us" | "sa"; symbol?: string; name?: string; company?: string }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const q = useEcon(market, symbol, name);
@@ -61,10 +62,11 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
         <div className="d7m-modal ee-modal" data-shown={shown ? "1" : "0"} role="dialog" aria-label={title} onClick={() => setOpen(false)} data-role="ee" data-market={market}>
           <div className="d7m-sheet ee-sheet" onClick={e => e.stopPropagation()}>
             <div className="d7m-head">
-              <strong><Zap size={15} className="inline-block align-[-2px] me-1" />{title}</strong>
+              <strong><Zap size={15} className="inline-block align-[-2px] me-1" />{company ? "الأحداث" : title}</strong>
               <button type="button" className="d7m-btn" onClick={() => setOpen(false)} aria-label="إغلاق"><X size={15} /></button>
             </div>
-            {co.length > 0 && (
+            {/* ‏D854: أحداثُ الشركة أوّلاً (مفكرتُها القادمة، ثمّ سجلُّها: رأسُ المال والتوزيعاتُ والنتائجُ والجوهريّة)، ثمّ أحداثُ السوق */}
+            {(co.length > 0 || company) && (
               <section className="ee-co" data-role="ee-company">
                 <h4><CalendarDays size={14} className="inline-block align-[-2px] me-1" />أحداثُ الشركة</h4>
                 <ul className="ee-list">
@@ -75,8 +77,10 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
                     </li>
                   ))}
                 </ul>
+                {company && <CorpEventsList symbol={company} />}
               </section>
             )}
+            <h4 className="ee-mkt-h" data-role="ee-market-h"><Zap size={14} className="inline-block align-[-2px] me-1" />{title}</h4>
             {q.isPending ? <p className="ocx-note">…</p> : !evs.length ? <p className="ocx-note">لا أحداثَ مهمّةً متوفّرةٌ الآن.</p> : (
               <>
                 {!q.data?.read_ok && <p className="ocx-note">قراءةُ الأثر غيرُ متوفّرة الآن — الأحداثُ بأوقاتها وتوقّعاتها.</p>}

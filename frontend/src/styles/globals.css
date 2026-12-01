@@ -4734,9 +4734,6 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 @media (prefers-reduced-motion: reduce) { .liq-co-link { transition: none; } }
 
 /* ══ ‏D848 أحداثُ الشركة — زرٌّ في الصفّ الأوّل وقائمةٌ بما يؤثّر في السهم ══ */
-.ce-btn { color: var(--ink); }
-/* على الجوال أيقونةٌ وحدها (اسمُها لقارئ الشاشة) — فلا يدفع «تحليلَ الرسم» عن مكانه بجانب «الأحداث» (‏D782) */
-@media (max-width: 767px) { .troom-mhead .ce-btn { min-width: 32px; padding: 0 7px; justify-content: center; } .troom-mhead .ce-btn .ce-lbl { display: none; } }
 .ce-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .ce-f { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--hairline);
   background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 700; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
@@ -4792,3 +4789,14 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ap-holds { margin-top: 8px; font-size: 12.5px; line-height: 1.8; color: var(--ink); }
 .ap-holds b { color: var(--ink-muted); margin-inline-end: 8px; }
 @media (prefers-reduced-motion: reduce) { .ap-pane { animation: none; } .ap-tab { transition: none; } }
+
+/* ══ ‏D854 أيقوناتُ أحداث الشركة: تلميحُها وفراغُ علامة الإعداد ══ */
+.pc-item-sp { display: inline-block; width: 14px; flex: none; }
+.pc-evtip { position: absolute; z-index: 6; transform: translate(-50%, -100%); pointer-events: none; white-space: pre; padding: 5px 9px; border-radius: 8px;
+  background: var(--surface); color: var(--fg-strong); border: 1px solid var(--hairline); font-size: 11.5px; font-weight: 700; line-height: 1.6; text-align: right;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent); animation: fadeUp .14s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .pc-evtip { animation: none; } }
+/* ‏D854: أحداثُ الشركة قسمٌ في لوحة «الأحداث» — ثمّ عنوانُ أحداث السوق */
+.ee-co .ce-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ee-co .ce-list { max-height: 44vh; }
+.ee-mkt-h { font-size: 12.5px; font-weight: 800; color: var(--ink-muted); margin: 6px 0 2px; }

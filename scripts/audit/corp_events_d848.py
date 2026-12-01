@@ -42,9 +42,9 @@ cap = CE.capital("1234.SR")
 CAP._store = _orig
 ks = {c["d"]: c for c in cap}
 check(ks["2025-03-01"]["k"] == "split" and ks["2025-03-01"]["label"] == "تقسيمُ السهم" and not ks["2025-03-01"]["done"]
-      and ks["2025-06-01"]["k"] == "bonus" and ks["2025-06-01"]["done"] and ks["2024-01-10"]["letter"] == "خ"
+      and ks["2025-06-01"]["k"] == "bonus" and ks["2025-06-01"]["done"] and ks["2024-01-10"]["letter"] == "S"
       and all(c["title"] == "" for c in cap),
-      "١ التجزئةُ «تقسيم» والمنحةُ «منحة» والتخفيضُ حرفُه — والمعلَنُ غيرُ النافذ معلَّم، ولا عنوانَ إنجليزيّ")
+      "١ التجزئةُ «تقسيم» والمنحةُ «منحة» والتخفيضُ حرفُه (‏S · D854) — والمعلَنُ غيرُ النافذ معلَّم، ولا عنوانَ إنجليزيّ")
 mat = CE.material({"events": [{"date": "2025-02-02", "kind_ar": "قضاء", "negative": True, "title": "x", "url": "u"}, {"title": "بلا تاريخ"}]})
 check(len(mat) == 1 and mat[0]["negative"] and mat[0]["letter"] is None, "١ الجوهريّةُ في القائمة بلا حرفٍ على الرسم، والسلبيّةُ معلَّمة")
 src = (ROOT / "backend/app/services/corp_events.py").read_text(encoding="utf-8")
@@ -53,18 +53,12 @@ check('missing.append("التوزيعات")' in src and 'missing.append("أحد�
 api = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
 check('@router.get("/corp-events/{symbol}")' in api, "١ نقطةُ الخادم «/market/corp-events»")
 
-tr = (ROOT / "frontend/src/components/market/TradeRoom.tsx").read_text(encoding="utf-8")
+# ‏D854 (المالك 2026-12-01): الزرُّ المستقلُّ والحرفُ الملصقُ تحت الشمعة أُبدلا بأمره — القائمةُ قسمٌ في «الأحداث»، والأيقوناتُ في حافّة الرسم
+# السفلى (حارسُها ‏corp_events_d854.py). فيبقى هنا ما لم يتغيّر: القائمةُ بمرشّحاتها ورابط الإفصاح و«غير متوفّر»
 ce = (ROOT / "frontend/src/components/chart/CorpEvents.tsx").read_text(encoding="utf-8")
-check('{!isOption(symbol) && !symbol.startsWith("^") && (isSaudi(symbol) || !!chainOf(symbol)) && <CorpEvents symbol={symbol} />}' in tr
-      and tr.index("<CorpEvents") < tr.index('data-role="troom-mhead"') + 10**6,
-      "٢ زرُّ «أحداث الشركة» في الصفّ الأوّل للأسهم وحدها")
-check('data-role="corp-events-btn"' in ce and "أحداث الشركة" in ce and '"رأس المال"' in ce and '"التوزيعات"' in ce
-      and '<span className="ce-lbl">' in ce and '.troom-mhead .ce-btn .ce-lbl { display: none; }' in (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8") and 'data-role="corp-events-missing"' in ce and "غير متوفّر" in ce and 'rel="noopener noreferrer"' in ce,
+check("export function CorpEventsList(" in ce and '"رأس المال"' in ce and '"التوزيعات"' in ce
+      and 'data-role="corp-events-missing"' in ce and "غير متوفّر" in ce and 'rel="noopener noreferrer"' in ce,
       "٢ القائمةُ بمرشّحاتها ورابط الإفصاح، وما لم يتوفّر «غير متوفّر»")
-pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
-check("export function corpMarks(" in pc and "!e.letter || !e.done" in pc and ".concat(hideAll ? [] : corpMarks(corp?.events, bars, D, tok))" in pc
-      and "soloK, corp]);" in pc and 'shape: dn ? "arrowDown" : "arrowUp"' in pc,
-      "٣ حرفُ الحدث المنفَّذ على شمعة يومه — مع علامات D7M لا بدلَها، ويُعاد الرسمُ حين تصل الأحداث")
 css = (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8")
 check(".ce-link {" in css and "min-height: 32px" in css.split(".ce-link {")[1].split("}")[0] and "prefers-reduced-motion: reduce) { .ce-list" in css,
       "٣ هدفُ اللمس ≥ 32px وتقليلُ الحركة محترم")
