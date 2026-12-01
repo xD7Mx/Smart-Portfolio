@@ -569,6 +569,7 @@ python3 scripts/audit/mobile_room_d858.py || _note "$LINENO"   # ‏D858–D861:
 python3 scripts/audit/report_tasi_d863.py || _note "$LINENO"   # ‏D863: تاسي في تقارير المحفظة هو رسمُ قسم الأبحاث بعينه
 python3 scripts/audit/corp_icons_d864.py || _note "$LINENO"   # ‏D864 · D865: أيقوناتُ الأحداث دوائرُ بحدٍّ والتجزئةُ برتقاليّة، وبطاقتُها عند الضغط
 _node scripts/audit/corp_card_d865.mjs || _note "$LINENO"   # ‏D865: الضغطُ على أيقونةٍ يُظهرها وجاراتِها في بطاقة
+python3 scripts/audit/backup_d868.py || _note "$LINENO"   # ‏D868: النسخُ الليليّ المشفّر إلى قوقل درايف — بلا سرّ، ويُستعاد
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
 python3 scripts/audit/saqr_opps_d845.py || _note "$LINENO"   # ‏D845: صقر يتنبّأ بالانعكاس للشركة الممتازة ماليّاً، وحدُّ النجاح 90٪ مرفوعٌ بأمر المالك
