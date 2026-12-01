@@ -112,6 +112,10 @@ def parse(text: str, title: str = "") -> dict | None:
             # خمسُ خاناتٍ = الربع (حاليّ · مماثل · تغيّر · سابق · تغيّر)؛ ثلاثٌ أو اثنتان = الفترةُ حتى تاريخه
             bucket = quarter if len(vals) >= 5 else ytd
             bucket.setdefault(key, v)
+            # ‏D855: والربعُ المماثلُ من العام السابق (الخانةُ الثانية) — به يُلوَّن إعلانُ الأرباح على الرسم: نموٌّ أو تراجع
+            if bucket is quarter and key == "net_income":
+                pv = _num(vals[1])
+                quarter.setdefault("net_income_prev", pv * scale if pv is not None else None)
             break
     if not quarter and not ytd:
         return None

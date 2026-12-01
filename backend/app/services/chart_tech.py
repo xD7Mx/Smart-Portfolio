@@ -268,6 +268,58 @@ def rsi(data: list[float], p: int = 14) -> list[float | None]:
     return out
 
 
+RSI_LEN = 20                # ‏D857 (المالك 2026-12-01): «الـRSI السادة إعدادُه الافتراضيّ 20»
+DIV_PP = 5                  # محورٌ يساراً ويميناً — كمؤشّر تريدنق فيو المدمج «RSI Divergence»
+DIV_RECENT = 15             # تباعدٌ اكتمل محورُه الثاني في آخر 15 شمعة يُعدّ حاضراً
+
+
+def _pivot(r: list[float | None], c: int, pp: int, high: bool) -> bool:
+    v = r[c]
+    if v is None or c - pp < 0 or c + pp >= len(r):
+        return False
+    for k in range(c - pp, c + pp + 1):
+        if k == c:
+            continue
+        w = r[k]
+        if w is None:
+            return False
+        if (w > v if k < c else w >= v) if high else (w < v if k < c else w <= v):
+            return False
+    return True
+
+
+def rsi_divergences(bars: list[dict], length: int = RSI_LEN, pp: int = DIV_PP, min_gap: int = 5, max_gap: int = 60) -> list[dict]:
+    """‏D857: التباعدُ المنتظم بين السعر وRSI السادة — نسخةُ دالّة الرسم (‏lib/rsiTrend.ts) بالحرف:
+    إيجابيّ: قاعُ RSI أعلى وقاعُ السعر أدنى · سلبيّ: قمّةُ RSI أدنى وقمّةُ السعر أعلى — على محاور RSI المكتملة."""
+    r = rsi([b["close"] for b in bars], length)
+    out: list[dict] = []
+    last_lo = last_hi = -1
+    for c in range(pp, len(r) - pp):
+        if _pivot(r, c, pp, False):
+            if last_lo >= 0 and min_gap <= c - last_lo <= max_gap:
+                r1, r2, p1, p2 = r[last_lo], r[c], bars[last_lo]["low"], bars[c]["low"]
+                if r2 > r1 and p2 < p1:
+                    out.append({"kind": "bull", "i1": last_lo, "i2": c, "r1": round(r1, 1), "r2": round(r2, 1), "p1": p1, "p2": p2})
+            last_lo = c
+        if _pivot(r, c, pp, True):
+            if last_hi >= 0 and min_gap <= c - last_hi <= max_gap:
+                r1, r2, p1, p2 = r[last_hi], r[c], bars[last_hi]["high"], bars[c]["high"]
+                if r2 < r1 and p2 > p1:
+                    out.append({"kind": "bear", "i1": last_hi, "i2": c, "r1": round(r1, 1), "r2": round(r2, 1), "p1": p1, "p2": p2})
+            last_hi = c
+    return out
+
+
+def recent_divergence(bars: list[dict]) -> dict | None:
+    """آخرُ تباعدٍ اكتمل في آخر ‏DIV_RECENT شمعة (محورُه الثاني + ‏pp للتأكيد) — أو لا شيء."""
+    if not bars or len(bars) < RSI_LEN + 3 * DIV_PP:
+        return None
+    ds = rsi_divergences(bars)
+    n = len(bars)
+    live = [d for d in ds if n - 1 - d["i2"] <= DIV_RECENT + DIV_PP]
+    return live[-1] if live else None
+
+
 def _sma_n(a: list[float | None], p: int) -> list[float | None]:
     out: list[float | None] = [None] * len(a)
     for i in range(p - 1, len(a)):

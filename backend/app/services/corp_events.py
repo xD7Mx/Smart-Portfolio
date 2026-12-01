@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from datetime import date
 
 from loguru import logger
 
@@ -59,14 +60,28 @@ def dividends(data: dict | None) -> list[dict]:
     return out
 
 
-def earnings(data: dict | None, today: str) -> list[dict]:
-    """مواعيدُ إعلان النتائج (ياهو — للسوقين): الماضي منفَّذ، والقادمُ «قادم»، والتقديريُّ يُسمّى تقديرياً."""
+def earnings(data: dict | None, today: str, results: list[dict] | None = None, sa: bool = False) -> list[dict]:
+    """مواعيدُ إعلان النتائج: الماضي من سجلّ نتائجه بتاريخ إعلانه ولونِ نتيجته (‏D855 — فاقت/دون/في حدود)، والقادمُ من ياهو «قادم».
+    وموعدٌ ماضٍ من ياهو بلا نتيجةٍ مقروءةٍ بجواره يبقى بلا لون — لا لونَ بلا رقم."""
+    from app.services import earnings_results as ER
     out = []
+    for r in results or []:
+        lab = ER.label_sa(r) if sa else ER.label_us(r)
+        out.append({"d": r["d"], "k": "earnings", "label": LABEL["earnings"], "title": lab, "done": True,
+                    "letter": LETTER["earnings"], "tone": r.get("tone")})
+    seen = [date.fromisoformat(r["d"]) for r in results or []]
     est = (data or {}).get("is_estimate")
     for d in (data or {}).get("dates") or []:
         up = d > today
+        try:
+            dd = date.fromisoformat(d)
+        except ValueError:
+            continue
+        if any(abs((dd - x).days) <= 7 for x in seen):
+            continue
         out.append({"d": d, "k": "earnings", "label": LABEL["earnings"] + (" (تقديريّ)" if up and est else ""),
-                    "title": "", "done": not up, "letter": LETTER["earnings"], **({"upcoming": True} if up else {})})
+                    "title": "" if up else "بلا نتيجةٍ مقروءة", "done": not up, "letter": LETTER["earnings"], "tone": None,
+                    **({"upcoming": True} if up else {})})
     return out
 
 
@@ -94,22 +109,31 @@ async def for_symbol(symbol: str) -> dict:
     from app.services import cache
     from app.services.market_data import market_service
     sym = str(symbol or "").strip().upper()
-    ck = f"corpev:v2:{sym}"
+    ck = f"corpev:v3:{sym}"
     hit = cache.get(ck)
     if hit is not None:
         return hit
     sa = is_saudi(sym)
     missing: list[str] = []
     ev: list[dict] = []
-    div = await _safe(market_service.get_dividends(sym), "التوزيعات")
+    from app.services import earnings_results as ER
+
+    async def _none():
+        return None
+    # ‏D855: المصادرُ الثلاثة معاً لا تباعاً — اللوحةُ لا تنتظر أبطأها مرّاتٍ ثلاثاً
+    div, ern, res_us = await asyncio.gather(_safe(market_service.get_dividends(sym), "التوزيعات"),
+                                            _safe(market_service.get_earnings_dates(sym), "مواعيد النتائج"),
+                                            _none() if sa else _safe(ER.us(sym), "نتائج الأرباح"))
     if div is None:
         missing.append("التوزيعات")
     ev += dividends(div)
     from datetime import date as _date
-    ern = await _safe(market_service.get_earnings_dates(sym), "مواعيد النتائج")
     if ern is None:
         missing.append("مواعيد النتائج")
-    ev += earnings(ern, _date.today().isoformat())
+    res = ER.sa(sym) if sa else res_us
+    if not res:
+        missing.append("نتائج الأرباح السابقة")
+    ev += earnings(ern, _date.today().isoformat(), res, sa)
     if sa:
         from app.services import capital_events as CE
         if CE.harvested(sym):

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Toggle from "../common/Toggle";
 import ColorPick, { tokenHex, useBackdropClose } from "../common/ColorPick";
 import { CVD_DEFAULTS, CvdCfg, STOCHRSI_DEFAULTS, StochRsiCfg, SrcKey, LineSt } from "../../lib/indicators";
+import { RSI_DEFAULTS, type RsiCfg } from "../../lib/rsiTrend";
 
 /* ‏D798 (المالك 2026-11-24): «خلّ في إعدادات المؤشّرات ألواناً رئيسية — الأبيض والأصفر والأحمر والأخضر والمتشبّعة — نفسَ اللي في تريدنق فيو»:
    لوحةُ ألوانٍ تنفتح تحت الزرّ (‏ColorPick) بدل منتقي النظام وحده، و«مخصَّص» فيها لمن أراد غيرها */
@@ -48,10 +49,11 @@ function Seg<T extends string>({ label, value, opts, onChange }: { label: string
 }
 const SRC: [SrcKey, string][] = [["close", "close"], ["open", "open"], ["high", "high"], ["low", "low"], ["hl2", "hl2"], ["hlc3", "hlc3"], ["ohlc4", "ohlc4"]];
 
-export default function IndSettings({ kind, sr, cvd, onSr, onCvd, onClose }: {
-  kind: "stochrsi" | "cvd"; sr: StochRsiCfg; cvd: CvdCfg; onSr: (p: Partial<StochRsiCfg>) => void; onCvd: (p: Partial<CvdCfg>) => void; onClose: () => void;
+export default function IndSettings({ kind, sr, cvd, rsi, onSr, onCvd, onRsi, onClose }: {
+  kind: "stochrsi" | "cvd" | "rsi"; sr: StochRsiCfg; cvd: CvdCfg; rsi: RsiCfg;
+  onSr: (p: Partial<StochRsiCfg>) => void; onCvd: (p: Partial<CvdCfg>) => void; onRsi: (p: Partial<RsiCfg>) => void; onClose: () => void;
 }) {
-  const title = kind === "stochrsi" ? "Stoch RSI" : "CVD D7M";
+  const title = kind === "stochrsi" ? "Stoch RSI" : kind === "rsi" ? "RSI" : "CVD D7M";
   const bd = useBackdropClose(onClose);
   return (
     <div className="d7m-modal" role="dialog" aria-label={`إعدادات ${title}`} {...bd} data-role="ind-settings">
@@ -59,10 +61,39 @@ export default function IndSettings({ kind, sr, cvd, onSr, onCvd, onClose }: {
         <div className="d7m-head">
           <strong dir="ltr">{title}</strong>
           <button type="button" className="d7m-btn" data-role="ind-reset"
-            onClick={() => (kind === "stochrsi" ? onSr({ ...STOCHRSI_DEFAULTS }) : onCvd({ ...CVD_DEFAULTS }))}>الافتراضي</button>
+            onClick={() => (kind === "stochrsi" ? onSr({ ...STOCHRSI_DEFAULTS }) : kind === "rsi" ? onRsi({ ...RSI_DEFAULTS }) : onCvd({ ...CVD_DEFAULTS }))}>الافتراضي</button>
           <button type="button" className="d7m-btn" onClick={onClose} aria-label="إغلاق">✕</button>
         </div>
-        {kind === "stochrsi" ? (
+        {kind === "rsi" ? (
+          /* ‏D857: ‏RSI السادة — المدخلاتُ والنمطُ كتريدنق فيو، ومحرّكُ الترند ومكتشفُ التباعد بمفتاحيهما وقوّة محورَيهما */
+          <div data-role="rsi-settings">
+            <fieldset><legend>المدخلات</legend>
+              <Num label="الطول" value={rsi.len} min={2} max={200} onChange={v => onRsi({ len: v })} />
+              <Seg label="المصدر" value={rsi.src} opts={SRC} onChange={v => onRsi({ src: v })} />
+            </fieldset>
+            <fieldset><legend>الخطّ</legend>
+              <Color label="اللون" value={rsi.color || ""} token="--brand-ink" onChange={v => onRsi({ color: v })} />
+              <Seg label="السُّمك" value={String(rsi.width || 2) as "2"} opts={WIDTHS} onChange={v => onRsi({ width: Number(v) })} />
+              <Seg label="نوعُ الخطّ" value={rsi.style || "solid"} opts={STYLES} onChange={v => onRsi({ style: v })} />
+            </fieldset>
+            <fieldset data-role="rsi-bands"><legend>الحدود</legend>
+              <div className="d7m-row"><Toggle checked={rsi.bandsOn !== false} onChange={v => onRsi({ bandsOn: v })} label="إظهارُ الحدود" /></div>
+              <Num label="العلويّ" value={rsi.upper} min={50} max={100} onChange={v => onRsi({ upper: v })} />
+              <Num label="الأوسط" value={rsi.middle} min={0} max={100} onChange={v => onRsi({ middle: v })} />
+              <Num label="السفليّ" value={rsi.lower} min={0} max={50} onChange={v => onRsi({ lower: v })} />
+              <div className="d7m-row"><Toggle checked={rsi.bgOn !== false} onChange={v => onRsi({ bgOn: v })} label="الخلفيةُ بين الحدّين" /></div>
+            </fieldset>
+            <fieldset data-role="rsi-trend"><legend>محرّكُ الترند</legend>
+              <div className="d7m-row"><Toggle checked={rsi.trend} onChange={v => onRsi({ trend: v })} label="خطوطُ الترند على RSI" /></div>
+              <Num label="قوّةُ المحور" value={rsi.trendPP} min={2} max={30} onChange={v => onRsi({ trendPP: v })} />
+            </fieldset>
+            <fieldset data-role="rsi-div"><legend>التباعد</legend>
+              <div className="d7m-row"><Toggle checked={rsi.div} onChange={v => onRsi({ div: v })} label="اكتشافُ التباعد" /></div>
+              <div className="d7m-row"><Toggle checked={rsi.divOnPrice} onChange={v => onRsi({ divOnPrice: v })} label="رسمُه على السعر أيضاً" /></div>
+              <Num label="قوّةُ المحور" value={rsi.divPP} min={2} max={20} onChange={v => onRsi({ divPP: v })} />
+            </fieldset>
+          </div>
+        ) : kind === "stochrsi" ? (
           <div>
             <fieldset><legend>المدخلات</legend>
               <Num label="K" value={sr.k} onChange={v => onSr({ k: v })} />

@@ -10,6 +10,8 @@ import { marketApi } from "../../services/api";
 export type CorpEvent = {
   d: string; k: string; label: string; title: string; done: boolean; letter: string | null;
   amount?: number; negative?: boolean; url?: string; upcoming?: boolean;
+  /* ‏D855: نتيجةُ إعلان الأرباح — فاقت (up) · دون (down) · في حدود (flat) — ولا لونَ بلا رقم */
+  tone?: "up" | "down" | "flat" | null;
 };
 export const corpEventsQuery = (symbol: string) => ({
   queryKey: ["corp-events", symbol],
@@ -53,7 +55,7 @@ export function CorpEventsList({ symbol }: { symbol: string }) {
             <ul className="ce-list" data-role="corp-events-list">
               {rows.map((e, i) => (
                 <li key={`${e.d}-${e.k}-${i}`} className={"ce-row" + (e.negative ? " neg" : "") + (e.upcoming ? " soon" : "")} data-k={e.k}>
-                  <span className="ce-ic" aria-hidden="true">{e.letter || "!"}</span>
+                  <span className="ce-ic" aria-hidden="true" data-tone={e.tone || undefined}>{e.letter || "!"}</span>
                   <span className="ce-main">
                     <span className="ce-top">
                       <b className="ce-label">{e.label}</b>
@@ -61,7 +63,7 @@ export function CorpEventsList({ symbol }: { symbol: string }) {
                       {!e.done && <span className="ce-tag">{e.upcoming ? "قادم" : "معلَنٌ لم يُنفَّذ"}</span>}
                       <span className="ce-date" dir="ltr">{e.d}</span>
                     </span>
-                    {e.title && e.k !== "dividend" && <span className="ce-title">{e.title}</span>}
+                    {e.title && e.k !== "dividend" && <span className="ce-title" dir="auto">{e.title}</span>}
                   </span>
                   {e.url && (
                     <a className="ce-link" href={e.url} target="_blank" rel="noopener noreferrer" aria-label="الإفصاحُ في تداول" title="الإفصاحُ في تداول">

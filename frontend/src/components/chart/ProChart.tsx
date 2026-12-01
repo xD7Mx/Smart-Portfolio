@@ -36,20 +36,22 @@ import D7MPanel from "../analysis/D7MPanel";
 import ForcePanels from "./ForcePanels";
 import { type ReadFrame } from "./ChartRead";
 import { corpEventsQuery, type CorpEvent } from "./CorpEvents";
+import { rsiSeries, rsiTrend, rsiDivergences, RSI_DEFAULTS, type RsiCfg } from "../../lib/rsiTrend";
 import { trendForce, liquidityForce } from "../analysis/pulse";
 import LiveQuote, { useLive } from "./LiveQuote";
 
 /* ‏D744 (المالك 2026-11-15): «لا أريد كثرةَ المؤشّرات — أريد CVD ومؤشّرَ الدحم وStoch RSI المدمج». فهي الثلاثة مع الحجم، ولكلٍّ إعداداتُه
    كتريدنق فيو (ترسٌ واحدٌ يفتح نافذةَ كلّ مؤشّر). كانت معها: SMA 20/50/200 وRSI وStochastic وMACD. */
 /* ‏D756 (المالك 2026-11-16): «لم أجد مؤشّر الماكد — لازم يكون موجوداً» — ‏MACD 12 26 9 بلوحته كتريدنق فيو */
-type IndKey = "vol" | "stochrsi" | "cvd" | "macd" | "d7m";
+type IndKey = "vol" | "stochrsi" | "rsi" | "cvd" | "macd" | "d7m";
 /* ‏D826: شموعُ إطارٍ غادره المالكُ تبقى في ذاكرة المتصفّح نصفَ ساعة (كانت خمسَ دقائق) — فالعودةُ إليه فوريّة */
 const BARS_GC = 30 * 60_000;
 const IND: [IndKey, string, string][] = [
-  ["vol", "الحجم", "--ink-muted"], ["stochrsi", "Stoch RSI", "--info-ink"], ["cvd", "CVD D7M", "--chart-3"], ["macd", "MACD", "--info-ink"],
+  ["vol", "الحجم", "--ink-muted"], ["stochrsi", "Stoch RSI", "--info-ink"], ["rsi", "RSI", "--brand-ink"], ["cvd", "CVD D7M", "--chart-3"], ["macd", "MACD", "--info-ink"],
   ["d7m", "D7M", "--brand-ink"]];
-const OSC: IndKey[] = ["stochrsi", "cvd", "macd"];
-const IND_DEF: Record<IndKey, boolean> = { vol: true, stochrsi: true, cvd: true, macd: false, d7m: true };
+const OSC: IndKey[] = ["stochrsi", "rsi", "cvd", "macd"];
+/* ‏D857 (المالك 2026-12-01): «الـRSI السادة — إعدادُه الافتراضيّ 20 — ومعه محرّكُ الترند لنكتشف الدايفرجنس» — ظاهرٌ افتراضاً في الرسم الرئيس */
+const IND_DEF: Record<IndKey, boolean> = { vol: true, stochrsi: true, rsi: true, cvd: true, macd: false, d7m: true };
 type ChartType = "candles" | "hollow" | "bars" | "line" | "area";
 const TYPES: [ChartType, string, any][] = [["candles", "شموع", CandlestickChart], ["hollow", "شموعٌ مفرَّغة", CandlestickChart],
   ["bars", "أعمدة", BarChart3], ["line", "خطّ", LineChart], ["area", "منطقة", AreaChart]];
@@ -146,12 +148,15 @@ function Menu({ label, title, children, role, wide, up }: {
 
 /* ‏preset «stock»: صفحةُ السهم (‏D739 — كانت على الرسم القديم): الرسمُ نفسُه بإطارٍ أسبوعيٍّ وD7M افتراضاً، واختياراتُها محفوظةٌ
    لها وحدها فلا تمسّ غرفةَ التداول، وبلا لوحة القرار فوقه (‏D652). والرسمُ اليدويُّ واحدٌ للرمز في المكانين كتريدنق فيو. */
-const IND_STOCK: Record<IndKey, boolean> = { vol: true, stochrsi: false, cvd: false, macd: false, d7m: true };
+const IND_STOCK: Record<IndKey, boolean> = { vol: true, stochrsi: false, rsi: false, cvd: false, macd: false, d7m: true };
 
 /* ‏D854 (المالك 2026-12-01: «الحرفُ ملصقٌ أسفلَ كلّ شمعة — مشوِّه. كتريدنق فيو: أيقونةٌ مستقلّةٌ في الحافّة السفلى للرسم، دائرةٌ بداخلها حرف —
    ‏S تقسيم · ‏D توزيع · ‏E أرباح»): كلُّ حدثٍ على أوّل شمعةٍ في يومه أو بعده، والقادمُ (أرباحٌ معلنة) يمينَ آخر شمعةٍ بمسافته؛ وأحداثُ اليوم الواحد دائرةٌ واحدة */
 const barDay = (t: string | number) => (typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10));
-const BADGE_TOK: Record<string, [string, string]> = { D: ["--pos-ink", "#16a34a"], S: ["--brand-ink", "#5b52d3"], E: ["--gauge-warn", "#d97706"] };
+/* ‏D855 (المالك 2026-12-01: «الأيقوناتُ انعكاسٌ لحالة الخبر كتريدنق فيو — أرباحٌ فاقت أخضر، دون التوقّع أحمر، في حدوده برتقاليّ»):
+   ‏E بلون نتيجته، والقادمُ وما لا نتيجةَ مقروءةً له رماديّ؛ والتوزيعُ أزرقُ والتقسيمُ بنفسجيّ — فلا يُخلط أخضرُ التوزيع بأخضر الأرباح */
+const BADGE_TOK: Record<string, [string, string]> = { D: ["--info-ink", "#2563eb"], S: ["--brand-ink", "#5b52d3"], E: ["--ink-muted", "#6b7280"] };
+const TONE_TOK: Record<string, [string, string]> = { up: ["--pos-ink", "#16a34a"], down: ["--neg-ink", "#dc2626"], flat: ["--gauge-warn", "#d97706"] };
 export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | number }[]): Badge[] {
   if (!ev?.length || bars.length < 2) return [];
   const first = barDay(bars[0].time), last = barDay(bars[bars.length - 1].time), n = bars.length;
@@ -167,8 +172,10 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
   return [...at.entries()].map(([x, es]) => {
     const letters = [...new Set(es.map(e => e.letter as string))];
     const k = letters.length === 1 ? letters[0] : "";
-    const [v, fb] = BADGE_TOK[k] || ["--ink-muted", "#6b7280"];
-    return { x, text: letters.join(""), color: tok(v, fb), tip: es.map(e => `${e.label} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}`).join("\n") };
+    const ern = es.find(e => e.k === "earnings" && e.tone);
+    const [v, fb] = (ern && TONE_TOK[ern.tone as string]) || BADGE_TOK[k] || ["--ink-muted", "#6b7280"];
+    return { x, text: letters.join(""), color: tok(v, fb),
+      tip: es.map(e => `${e.label} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}${e.title && e.k === "earnings" ? `\n${e.title}` : ""}`).join("\n") };
   });
 }
 
@@ -203,7 +210,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const [cvdCfg, setCvdState] = useState<CvdCfg>(() => lsJson("sp_cvd_cfg", CVD_DEFAULTS));
   const setCvd = (p: Partial<CvdCfg>) => setCvdState(c => { const n = { ...c, ...p }; lsSet("sp_cvd_cfg", JSON.stringify(n)); return n; });
   const [srCfg, setSrState] = useState<StochRsiCfg>(() => lsJson("sp_stochrsi_cfg", STOCHRSI_DEFAULTS));
-  const [cfgFor, setCfgFor] = useState<null | "stochrsi" | "cvd">(null);
+  const [cfgFor, setCfgFor] = useState<null | "stochrsi" | "cvd" | "rsi">(null);
+  const [rsiCfg, setRsiState] = useState<RsiCfg>(() => lsJson("sp_rsi_cfg", RSI_DEFAULTS));
+  const setRsi = (p: Partial<RsiCfg>) => setRsiState(c => { const n = { ...c, ...p }; lsSet("sp_rsi_cfg", JSON.stringify(n)); return n; });
   /* ‏D756: عينُ الإخفاء لكلّ مؤشّرٍ ولها كلِّها، وألوانُ الشموع — تُحفظ في المتصفّح */
   const [hid, setHidState] = useState<Record<string, boolean>>(() => lsJson("sp_chart_hid", {}));
   const toggleHid = (k: string) => setHidState(s => { const nx = { ...s, [k]: !s[k] }; lsSet("sp_chart_hid", JSON.stringify(nx)); return nx; });
@@ -233,8 +242,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   /* ‏D781 (المالك): «كتريدنق فيو — سهمٌ في اليسار يطوي أسماءَ المؤشّرات (ويُبقي عددَها)، والضغطُ على المؤشّر نفسِه في الرسم يفتح إعداداته» */
   const [legFold, setLegFold] = useState(() => lsGet("sp_chart_legfold") === "1");
   const foldLeg = () => setLegFold(v => { lsSet("sp_chart_legfold", v ? "0" : "1"); return !v; });
-  const hasCfg = (k: string) => k === "d7m" || k === "stochrsi" || k === "cvd";
-  const openCfg = (k: string) => { if (k === "d7m") setShowCfg(true); else if (k === "stochrsi" || k === "cvd") setCfgFor(k); };
+  const hasCfg = (k: string) => k === "d7m" || k === "stochrsi" || k === "cvd" || k === "rsi";
+  const openCfg = (k: string) => { if (k === "d7m") setShowCfg(true); else if (k === "stochrsi" || k === "cvd" || k === "rsi") setCfgFor(k); };
   const openCfgRef = useRef(openCfg);
   openCfgRef.current = openCfg;
   const [tool, setTool] = useState<Tool>(null);
@@ -336,8 +345,12 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   /* ── الحساب ── مرّةً لكلّ تغيّرٍ في الشموع أو الإعدادات، ويقرؤه الرسمُ ووسيلةُ الإيضاح معاً */
   const calc = useMemo(() => {
     const closes = bars.map(b => b.close);
-    return { closes, stochrsi: stochRsi(source(bars, srCfg.src), srCfg), cvd: cvdD7M(bars, cvdCfg), macd: macdCalc(closes, 12, 26, 9) };
-  }, [bars, cvdCfg, srCfg]);
+    /* ‏D857: ‏RSI السادة وخطوطُ ترنده وتباعداتُه — تُحسب مرّةً لكلّ تغيّرٍ في الشموع أو إعداده */
+    const rv = rsiSeries(bars, rsiCfg);
+    const rsiT = rsiCfg.trend ? rsiTrend(rv, rsiCfg.trendPP) : { lines: [], breaks: [] };
+    const rsiD = rsiCfg.div ? rsiDivergences(bars, rv, rsiCfg.divPP) : [];
+    return { closes, stochrsi: stochRsi(source(bars, srCfg.src), srCfg), cvd: cvdD7M(bars, cvdCfg), macd: macdCalc(closes, 12, 26, 9), rsi: rv, rsiT, rsiD };
+  }, [bars, cvdCfg, srCfg, rsiCfg]);
   const d7m = useMemo(() => {
     if (!ind.d7m || bars.length < 5) return null;
     const b: any = bars;
@@ -359,6 +372,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const mainRef = useRef<ISeriesApi<any> | null>(null);
   const markRef = useRef<any>(null);
   const overlay = useRef(new ChartOverlay());
+  const rsiOverlay = useRef<ChartOverlay | null>(null);   // ‏D857: طبقةُ لوحة RSI (خطوطُ ترنده وتباعداتُه)
   const reg = useRef(new Map<string, { sig: string; series: ISeriesApi<any>[]; vis?: boolean[] }>());
   const sigRef = useRef({ main: "", key: "", n: 0, first: null as any, panes: "" });
   const legend = useRef<Record<string, HTMLElement | null>>({});
@@ -366,8 +380,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const preview = useRef<Segment | null>(null);
   const stroke = useRef<{ x: number; y: number }[] | null>(null);
   const badges = useMemo(() => (evOn && !mini ? corpBadges(corp?.events, bars) : []), [evOn, mini, corp, bars, theme]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const S = useRef({ bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges });
-  S.current = { bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges };
+  const S = useRef({ bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges, rsiCfg });
+  S.current = { bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges, rsiCfg };
 
   /* الارتفاع: الرسمُ كلُّه داخل الشاشة كتريدنق فيو — اللوحاتُ السفلى تقتسم ارتفاعَه ولا تدفعه تحت الطيّ، إلّا إن ضاقت الرئيسةُ عن حدّها */
   const oscOn = OSC.filter(k => eff[k]);
@@ -475,6 +489,10 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     }
     if (preview.current) segments.push(preview.current);
     if (stroke.current && stroke.current.length > 1) paths.push({ pts: stroke.current, color: drawC, width: 2 });
+    /* ‏D857: التباعدُ مرسومٌ على السعر أيضاً — قاعان أو قمّتان يصلهما خطٌّ بلون التباعد، كما على لوحة RSI */
+    if (st.ind.rsi && !st.hideAll && !(st.hid as any).rsi && st.rsiCfg.div && st.rsiCfg.divOnPrice)
+      for (const d of st.calc.rsiD.slice(-6))
+        segments.push({ x1: d.i1, y1: d.p1, x2: d.i2, y2: d.p2, color: d.kind === "bull" ? tok("--pos-ink", "#16a34a") : tok("--neg-ink", "#dc2626"), width: 1.5, dash: [4, 3] });
     overlay.current.set({ levels, segments, paths, notes, bands, badges: st.badges, font: getComputedStyle(document.body).fontFamily || "sans-serif", bg: tok("--pc-bg", "#000000"), textTop: 50,
       leaders: false });   /* ‏D805 (المالك 2026-11-24): «النقاطُ المتّصلةُ بالأرقام ظهرت على الكمبيوتر أيضاً — بعد ثلاث شاشاتٍ ولمّا يصغر الشارت»: كان ‏D799
                               يطفئ المِهمازَ دون 600px وحدها، والشاشةُ الكبيرةُ في الثلاث أعرضُ منها والتصغيرُ يزاحم الأرقام — فلا مِهمازَ في أيّ عرض */
@@ -506,7 +524,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     // ‏D739: شمعةٌ من الإغلاقات الرسمية وحدها (تاريخُ تاسي القديم) يُقال عنها ذلك — لا يُوهَم أنّ لها أعلى وأدنى رسميّين
     set("basis", (r as any).basis === "close" ? "من الإغلاقات اليومية — الأعلى والأدنى غيرُ متوفّرَين" : "");
     const f = (v: number | null | undefined, dp = 2) => (v == null || !isFinite(v) ? "—" : v.toFixed(dp));
-    set("srK", f(c.stochrsi.k[i])); set("srD", f(c.stochrsi.d[i]));
+    set("srK", f(c.stochrsi.k[i])); set("srD", f(c.stochrsi.d[i])); set("rsi", f(c.rsi[i]));
     set("mH", f(c.macd.hist[i])); set("mM", f(c.macd.line[i])); set("mS", f(c.macd.signal[i]));
     const cv = st.cvdCfg.style === "line" ? c.cvd.line[i] : c.cvd.c[i];
     set("cvd", st.cvdCfg.scale === "volume" ? fmtVol(Math.abs(cv ?? 0)) : f(cv, 1)); set("cvdE", f(c.cvd.ema2[i], 1));
@@ -727,6 +745,21 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         }
         return [k, d];
       },
+      /* ‏D857 ‏RSI السادة كتريدنق فيو: خطُّه وحدودُه 70 · 50 · 30 وخلفيتُها — وعليه طبقةٌ ترسم خطوطَ ترنده وتباعداتِه بالإحداثيّ المنطقيّ نفسِه */
+      rsi: p => {
+        const st = (x: string) => (x === "dashed" ? LineStyle.Dashed : x === "dotted" ? LineStyle.Dotted : LineStyle.Solid);
+        const w = Math.min(4, Math.max(1, Math.round(rsiCfg.width) || 2)) as 1 | 2 | 3 | 4;
+        const s0 = ln(p, rsiCfg.color || tok("--brand-ink", "#7e57c2"), w, { ...fixed(0, 100), lineStyle: st(rsiCfg.style) });
+        if (rsiCfg.bandsOn !== false) {
+          const bc = tokA("--ink-muted", "#787b86", 0.9);
+          [rsiCfg.upper, rsiCfg.lower].forEach(v => s0.createPriceLine({ price: v, color: bc, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" }));
+          s0.createPriceLine({ price: rsiCfg.middle, color: tokA("--ink-muted", "#787b86", 0.45), lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: "" });
+        }
+        if (rsiCfg.bgOn !== false) s0.attachPrimitive(new BandFill(rsiCfg.upper, rsiCfg.lower, tokA("--brand-ink", "#7e57c2", 0.07)));
+        rsiOverlay.current = new ChartOverlay();
+        s0.attachPrimitive(rsiOverlay.current);
+        return [s0];
+      },
       cvd: p => {
         const fmt = cvdCfg.scale === "volume" ? { type: "volume" as const } : { type: "price" as const, precision: 1, minMove: 0.1 };
         const rng = cvdCfg.scale === "levels" ? fixed(0, 100) : cvdCfg.scale === "pct" ? fixed(-100, 100) : {};
@@ -760,6 +793,17 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       vol: s => s[0].setData(bars.map((b, i) => ({ time: D[i] as any, value: b.volume || 0,
         color: b.close >= b.open ? tokA("--pos-ink", "#16a34a", 0.42) : tokA("--neg-ink", "#dc2626", 0.42) }))),
       stochrsi: s => { s[0].setData(pts(c.stochrsi.k)); s[1].setData(pts(c.stochrsi.d)); },
+      rsi: s => {
+        s[0].setData(pts(c.rsi));
+        /* خطوطُ ترند RSI (الرئيسةُ أثقل) وتباعداتُه (أخضرُ إيجابيّ · أحمرُ سلبيّ) — آخرُ ما يُرى لا التاريخُ كلُّه */
+        const tc = tokA("--ink", "#9598a1", 0.55), pos = tok("--pos-ink", "#16a34a"), neg = tok("--neg-ink", "#dc2626");
+        /* الخطُّ القائمُ (لم يُكسر) متّصلٌ أثقل، والمكسورُ متقطّعٌ حتى نقطة كسره — والتباعدُ خطٌّ بلونه بين محورَيه */
+        const segs: Segment[] = [
+          ...c.rsiT.lines.map(l => ({ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, color: tc, width: l.major ? 1.6 : 1, dash: l.major ? undefined : [4, 3] })),
+          ...c.rsiD.slice(-6).map(d => ({ x1: d.i1, y1: d.r1, x2: d.i2, y2: d.r2, color: d.kind === "bull" ? pos : neg, width: 2 })),
+        ];
+        rsiOverlay.current?.set({ segments: segs, notes: [], font: getComputedStyle(document.body).fontFamily || "sans-serif", bg: tok("--pc-bg", "#000000"), textTop: 0, leaders: false });
+      },
       macd: s => {
         const M = c.macd, rows: any[] = [];
         for (let i = 0; i < n; i++) {
@@ -792,7 +836,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           .forEach(([k, f]) => { if ((cfg as any)[k]) s[j++]?.setData(pts(bars.map((_, i) => f(i)))); });
       },
     };
-    const sigOf = (k: IndKey) => `${theme}|${k === "cvd" ? JSON.stringify(cvdCfg) : k === "d7m" ? JSON.stringify(cfg) : k === "stochrsi" ? JSON.stringify(srCfg) : ""}`;
+    const sigOf = (k: IndKey) => `${theme}|${k === "cvd" ? JSON.stringify(cvdCfg) : k === "d7m" ? JSON.stringify(cfg) : k === "stochrsi" ? JSON.stringify(srCfg) : k === "rsi" ? JSON.stringify(rsiCfg) : ""}`;
     const R = reg.current;
     for (const [k] of IND) {
       const cur = R.get(k);
@@ -994,7 +1038,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const r = (v: number | null | undefined) => (v == null || !isFinite(Number(v)) ? null : +Number(v).toFixed(Math.abs(Number(v)) >= 1 ? 2 : 4));
     const ts = (t: any) => (typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") : String(t));
     const vis = (k: IndKey) => !!ind[k] && !hideAll && !hid[k] && ((k !== "vol" && k !== "cvd") || volOk);
-    const shown = (["vol", "stochrsi", "cvd", "macd", "d7m"] as IndKey[]).filter(vis);
+    const shown = (["vol", "stochrsi", "rsi", "cvd", "macd", "d7m"] as IndKey[]).filter(vis);
     const out: Record<string, any> = {};
     if (shown.includes("vol")) {
       const v = b.slice(-21, -1).map(x => x.volume || 0), avg = v.reduce((a, x) => a + x, 0) / Math.max(1, v.length);
@@ -1002,6 +1046,11 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     }
     if (shown.includes("stochrsi")) out["Stoch RSI"] = { k: r(calc.stochrsi.k[i]), d: r(calc.stochrsi.d[i]), k_prev: r(calc.stochrsi.k[i - 1]),
       d_prev: r(calc.stochrsi.d[i - 1]), overbought: srCfg.upper, oversold: srCfg.lower };
+    if (shown.includes("rsi")) {
+      const dv = calc.rsiD[calc.rsiD.length - 1];
+      out.RSI = { length: rsiCfg.len, value: r(calc.rsi[i]), value_prev: r(calc.rsi[i - 1]), overbought: rsiCfg.upper, oversold: rsiCfg.lower,
+        last_divergence: dv ? { kind: dv.kind === "bull" ? "bullish" : "bearish", bars_ago: i - dv.i2, rsi: [r(dv.r1), r(dv.r2)], price: [r(dv.p1), r(dv.p2)] } : null };
+    }
     if (shown.includes("macd")) out.MACD = { macd: r(calc.macd.line[i]), signal: r(calc.macd.signal[i]), hist: r(calc.macd.hist[i]), hist_prev: r(calc.macd.hist[i - 1]) };
     if (shown.includes("cvd")) {
       const L = (cvdCfg.style === "line" ? calc.cvd.line : calc.cvd.c) as (number | null)[];
@@ -1199,7 +1248,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           <Menu label={<><Settings2 size={16} /><span className="pc-btn-txt">الإعدادات</span></>} title="إعدادات الرسم" role="pc-cfg">
             {close => (<>
               {IND.filter(([k]) => k !== "vol" && k !== "macd" && ind[k]).map(([k, name]) => (
-                <button key={k} type="button" className="pc-item" data-cfg={k} onClick={() => { close(); if (k === "d7m") setShowCfg(true); else setCfgFor(k as "stochrsi" | "cvd"); }}>
+                <button key={k} type="button" className="pc-item" data-cfg={k} onClick={() => { close(); if (k === "d7m") setShowCfg(true); else setCfgFor(k as "stochrsi" | "cvd" | "rsi"); }}>
                   <Settings2 size={14} /> <span dir="ltr">{name}</span>
                 </button>
               ))}
@@ -1218,7 +1267,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           data-role="pc-full" onClick={() => setFull(f => !f)}>{full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}
       </div>
       {showCfg && <D7MPanel cfg={cfg} onChange={saveCfg} onClose={() => setShowCfg(false)} colorDefaults={colorDefaults()} />}
-      {cfgFor && <IndSettings kind={cfgFor} sr={srCfg} cvd={cvdCfg} onSr={setSr} onCvd={setCvd} onClose={() => setCfgFor(null)} />}
+      {cfgFor && <IndSettings kind={cfgFor} sr={srCfg} cvd={cvdCfg} rsi={rsiCfg} onSr={setSr} onCvd={setCvd} onRsi={setRsi} onClose={() => setCfgFor(null)} />}
 
       {force && <ForcePanels trend={force.trend} liq={force.liq} compact={mini} />}
       <div className="pc-body">
@@ -1275,6 +1324,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
                 <b ref={lv("mH")}>—</b><b ref={lv("mM")} style={{ color: "var(--info-ink)" }}>—</b><b ref={lv("mS")} style={{ color: "var(--gauge-warn)" }}>—</b></>)}
               {k === "stochrsi" && chip("stochrsi", <><span className="pc-k" style={{ color: "var(--info-ink)" }}>Stoch RSI {srCfg.k} {srCfg.d} {srCfg.rsiLen} {srCfg.stochLen} {srCfg.src}</span>
                 <b ref={lv("srK")} style={{ color: srCfg.kColor || "var(--info-ink)" }}>—</b><b ref={lv("srD")} style={{ color: srCfg.dColor || "var(--gauge-warn)" }}>—</b></>)}
+              {k === "rsi" && chip("rsi", <><span className="pc-k" style={{ color: rsiCfg.color || "var(--brand-ink)" }}>RSI {rsiCfg.len} {rsiCfg.src}</span>
+                <b ref={lv("rsi")} style={{ color: rsiCfg.color || "var(--brand-ink)" }}>—</b></>)}
               {k === "cvd" && chip("cvd", <><span className="pc-k" style={{ color: "var(--chart-3)" }}>
                 CVD D7M · {cvdCfg.scale === "levels" ? "مستويات" : cvdCfg.scale === "pct" ? "نسبة" : "احجام"} {cvdCfg.len}</span><b ref={lv("cvd")}>—</b>
                 {cvdCfg.ema2 && cvdCfg.style === "candle" && <b ref={lv("cvdE")} className="pc-dim">—</b>}</>)}

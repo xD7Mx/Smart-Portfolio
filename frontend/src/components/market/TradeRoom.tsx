@@ -330,10 +330,12 @@ export default function TradeRoom() {
   });
   useEffect(() => { setAddMenu(false); setAddedTo(null); }, [symbol]);
   useEffect(() => { if (!addedTo) return; const t = setTimeout(() => setAddedTo(null), 2600); return () => clearTimeout(t); }, [addedTo]);
+  /* ‏D856: الإزالةُ من القائمة التي فيها الصفّ (الأولى أو الثانية) — لا من الأولى دائماً */
   const remove = useMutation({
-    mutationFn: (s: string) => marketApi.watchRemove(s, gid!),
+    mutationFn: ({ s, g }: { s: string; g: number }) => marketApi.watchRemove(s, g),
     onSuccess: () => invalidateWatchlist(qc),
   });
+  const gidOf = (listId: string) => (listId.startsWith("g") ? Number(listId.slice(1)) : null);
   const create = useMutation({
     mutationFn: (name: string) => marketApi.watchGroupCreate({ name }),
     onSuccess: (r: any) => {
@@ -415,6 +417,12 @@ export default function TradeRoom() {
             </span>
           )}
         </button>
+        {/* ‏D856 (المالك 2026-12-01: «علامةُ إكس بجانب كلّ شركة إذا بغيتُ أحذفها — بدل زرّ التعديل»): تظهر عند المرور على الكمبيوتر، ودائماً
+            على اللمس — في القوائم وحدها؛ و«محفظتي» صفوفُها مراكزُ المحفظة فلا تُحذف من هنا */}
+        {!edit && owner && listId !== "mine" && gidOf(listId) != null && (
+          <button type="button" className="btn-ghost troom-x" aria-label={`إزالة ${r.name || r.symbol} من القائمة`} title="إزالة من القائمة"
+            disabled={remove.isPending} onClick={() => remove.mutate({ s: r.symbol, g: gidOf(listId)! })} data-role="troom-x"><X size={14} /></button>
+        )}
         {edit && (
           <span className="troom-ord" data-role="troom-ord">
             <button type="button" className="btn-ghost troom-icon" aria-label={`ارفع ${r.name || r.symbol}`} title="ارفع" disabled={i === 0}
@@ -423,7 +431,7 @@ export default function TradeRoom() {
               onClick={() => move(listId, r.symbol, 1)} data-role="troom-down"><ChevronDown size={15} /></button>
             {listId !== "mine" && (
               <button type="button" className="btn-ghost troom-icon troom-danger" aria-label={`إزالة ${r.symbol}`} title="إزالة"
-                onClick={() => remove.mutate(r.symbol)} data-role="troom-remove"><X size={14} /></button>
+                onClick={() => { const g = gidOf(listId); if (g != null) remove.mutate({ s: r.symbol, g }); }} data-role="troom-remove"><X size={14} /></button>
             )}
           </span>
         )}
@@ -656,7 +664,7 @@ export default function TradeRoom() {
                 data-role="troom-sec2-close"><X size={14} /></button>
             </div>
             <div ref={rowsBox2} className="troom-rows" data-role="troom-rows2">
-              {rows2.map((r, i) => renderRow(withLive(r), i, false))}
+              {rows2.map((r, i) => renderRow(withLive(r), i, false, list2, rows2.length))}
               {!rows2.length && <div className="text-[12px] text-[var(--ink-muted)] text-center py-4">القائمةُ فارغة.</div>}
             </div>
           </div>

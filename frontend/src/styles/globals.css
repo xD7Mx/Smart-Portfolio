@@ -4748,7 +4748,7 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ce-row:last-child { border-bottom: 0; }
 .ce-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
   font-size: 12px; font-weight: 800; color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); }
-.ce-row[data-k="dividend"] .ce-ic { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }
+.ce-row[data-k="dividend"] .ce-ic { color: var(--info-ink); background: color-mix(in srgb, var(--info-ink) 12%, transparent); }   /* ‏D855: التوزيعُ أزرقُ كأيقونته على الرسم — الأخضرُ للأرباح التي فاقت */
 .ce-row[data-k="reduction"] .ce-ic, .ce-row.neg .ce-ic { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
 .ce-row[data-k="material"]:not(.neg) .ce-ic { color: var(--ink-muted); background: var(--field); }
 .ce-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -4800,3 +4800,17 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ee-co .ce-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .ee-co .ce-list { max-height: 44vh; }
 .ee-mkt-h { font-size: 12.5px; font-weight: 800; color: var(--ink-muted); margin: 6px 0 2px; }
+
+/* ══ ‏D855 لونُ نتيجة الأرباح في القائمة — كالأيقونة على الرسم ══ */
+.ce-ic[data-tone="up"] { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 14%, transparent); }
+.ce-ic[data-tone="down"] { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 14%, transparent); }
+.ce-ic[data-tone="flat"] { color: var(--gauge-warn); background: color-mix(in srgb, var(--gauge-warn) 16%, transparent); }
+.ce-row[data-k="earnings"] .ce-ic:not([data-tone]) { color: var(--ink-muted); background: var(--field); }
+
+/* ══ ‏D856 إزالةُ الشركة من القائمة بعلامة ✕ بجانبها — تظهر عند المرور، ودائماً على اللمس ══ */
+.troom-x { flex: none; min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
+  color: var(--ink-muted); opacity: 0; transition: opacity .16s ease, color .16s ease, background-color .16s ease; }
+.troom-row:hover .troom-x, .troom-row:focus-within .troom-x { opacity: 1; }
+.troom-x:hover, .troom-x:focus-visible { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 10%, transparent); }
+@media (hover: none) { .troom-x { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .troom-x { transition: none; } }

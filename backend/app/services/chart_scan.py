@@ -180,7 +180,7 @@ def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> 
            "trend": {"word": T_["word"], "level": T_["level"], "strength": T_["strength"]},
            "liq": {"side": L_.get("side"), "word": L_.get("word"), "level": L_.get("level"), "strength": L_.get("strength"), "tag": L_.get("tag")},
            "k": None if r.get("k") is None else round(r["k"], 1), "rsi": None if r.get("rsi") is None else round(r["rsi"], 1),
-           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")),
+           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")), "rsi_div": r.get("rsi_div"),
            "zones": [{"name": z["name"], "lo": round(z["lo"], 4), "hi": round(z["hi"], 4)} for z in r["zones"]]}
     tr = OP.trend_of(bars)                                        # مسارُ صقر نفسُه (‏trend_of) — للمجلس، ولدفتر «عقود الخيارات» بلا جلبٍ ثانٍ
     if tr:
@@ -345,6 +345,17 @@ async def scan(market: str, ai: bool = True) -> dict:
                     r = a
                     if fin is not None:
                         r["reasons"] = [f"الجودةُ المالية {fin:.0f}/100 — ممتازة", *r["reasons"]]
+                # ‏D857 (المالك 2026-12-01: «الـRSI السادة بمحرّك الترند — نكتشف الدايفرجنس… حتى تخرج لنا فرصٌ أنضج من صقر»): التباعدُ شاهدٌ يُضاف
+                # لا بوّابة — الموافقُ لجهة الفرصة يرفع جودتَها خمساً ويُذكر سبباً، والمعاكسُ ينقصها خمساً ويُذكر تحذيراً
+                from app.services import chart_tech as T2
+                dv = T2.recent_divergence(bars) if bars else None
+                if dv:
+                    agree = (dv["kind"] == "bull") == (r.get("side", "long") == "long")
+                    word = "إيجابيّ" if dv["kind"] == "bull" else "سلبيّ"
+                    r["reasons"] = [*r.get("reasons", []), f"تباعدٌ {word} على RSI {T2.RSI_LEN} ({dv['r1']:.0f} ← {dv['r2']:.0f})"
+                                    + ("" if agree else " — يعاكس الفرصة")]
+                    r["quality"] = max(0, min(100, r["quality"] + (5 if agree else -5)))
+                    r["rsi_div"] = {"kind": dv["kind"], "agree": agree}
                 row = uni.get(s) or {}
                 it = item(s, (name_of(s) if market == "sa" else None) or row.get("description") or row.get("name"), r, bars, market)
                 if market == "us" and isinstance(row.get("sector"), str):
