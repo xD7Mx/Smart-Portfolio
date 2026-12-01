@@ -796,6 +796,20 @@ def _d7m_bars(bars: list[dict]) -> list[dict]:
     return out
 
 
+def _ema_full(cl: list[float], n: int) -> list[float | None]:
+    """متوسّطٌ أسّيٌّ بطول الشموع نفسِه (‏None حتى يكتمل أوّلُ متوسّطٍ بسيطٍ يبذره) — كـ‏ta.ema في تريدنق فيو."""
+    out: list[float | None] = [None] * len(cl)
+    if len(cl) < n:
+        return out
+    k = 2 / (n + 1)
+    e = sum(cl[:n]) / n
+    out[n - 1] = e
+    for i in range(n, len(cl)):
+        e = cl[i] * k + e * (1 - k)
+        out[i] = e
+    return out
+
+
 def d7m_ind(bars: list[dict]) -> dict | None:
     """‏D756 (المالك 2026-11-16): «ضع مؤشّر دحم في التقرير» — على اليوميّ بإعداداته الافتراضية (الفيبوناتشي 3/7 · القناة 3/20 · الاتجاه 15):
     المناطقُ الثلاث (المقاومة 1–1.1 · المحايدة 0.5–0.618 · الدعم 0–−0.1 بموضعها لا برقمها)، والمتوسّطاتُ 20 و50 و200، والاتجاهُ التلقائيّ
@@ -813,7 +827,9 @@ def d7m_ind(bars: list[dict]) -> dict | None:
         zones = {"sup": pairs[0], "res": pairs[1], "mid": (min(lv[0.5], lv[0.618]), max(lv[0.5], lv[0.618]))}
     sma = lambda k: [sum(cl[i - k + 1:i + 1]) / k if i >= k - 1 else None for i in range(len(cl))]   # noqa: E731
     return {"bars": b, "fib": fib, "zones": zones, "trend": D.auto_trend(b, 15), "channel": D.auto_channel(b, 3, 20),
-            "stoch": D.stoch_rsi(cl), "sma20": sma(20), "sma50": sma(50), "sma200": sma(200)}
+            "stoch": D.stoch_rsi(cl), "sma20": sma(20), "sma50": sma(50), "sma200": sma(200),
+            # ‏D862 (المالك 2026-12-01): «في رسم التقرير اليوميّ المتوسّطُ الأسّيُّ الكبير 50 والصغير 20» — للرسم وحده؛ والنصُّ والمستوياتُ على البسيطة
+            "ema20": _ema_full(cl, 20), "ema50": _ema_full(cl, 50)}
 
 
 def d7m_of(m: dict) -> dict | None:
@@ -1142,8 +1158,8 @@ def svg_d7m(bars: list[dict], w: int = 470, h: int = 330, title: str = "", d: di
         g.append(f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(b["high"]):.1f}" y2="{y(b["low"]):.1f}" stroke="{col}" stroke-width=".7"/>'
                  f'<rect x="{x(i) - bw * 0.36:.1f}" y="{y(max(b["open"], b["close"])):.1f}" width="{max(.8, bw * 0.72):.1f}" '
                  f'height="{max(0.7, abs(y(b["open"]) - y(b["close"]))):.1f}" fill="{col}"/>')
-    # ٥ المتوسّطاتُ 20 و50 و200
-    for key, col in (("sma50", TV_MA[1]), ("sma200", TV_MA[2])):            # ‏D757: 50 و200 وحدهما
+    # ٥ المتوسّطان الأسّيّان 20 و50 (‏D862 — كان البسيطان 50 و200 · D757)
+    for key, col in (("ema20", TV_MA[0]), ("ema50", TV_MA[1])):
         pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(d.get(key) or []) if i >= s0 and v)
         if pts:
             g.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.3"/>')
@@ -1169,7 +1185,7 @@ def svg_d7m(bars: list[dict], w: int = 470, h: int = 330, title: str = "", d: di
     out.append(f'<text x="6" y="13" font-size="9.5" font-family="Arial,sans-serif" fill="#131722"><tspan font-weight="700">{_e(title)} · 1D</tspan>'
                f'<tspan fill="{cc}">  O {_fmt(last["open"])} H {_fmt(last["high"])} L {_fmt(last["low"])} C {_fmt(last["close"])} '
                f'{chg:+,.2f} ({chg / prev * 100 if prev else 0:+.2f}%)</tspan></text>')
-    sv = [(lbl, (d.get(k3) or [None])[-1], col) for k3, lbl, col in (("sma50", "SMA 50", TV_MA[1]), ("sma200", "SMA 200", TV_MA[2]))]
+    sv = [(lbl, (d.get(k3) or [None])[-1], col) for k3, lbl, col in (("ema20", "EMA 20", TV_MA[0]), ("ema50", "EMA 50", TV_MA[1]))]
     out.append('<text x="6" y="26" font-size="9.5" font-family="Arial,sans-serif">'
                + "".join(f'<tspan fill="{col}">{lbl} {_fmt(v) if v else "—"}   </tspan>' for lbl, v, col in sv) + "</text>")
     # لوحةُ ستوكاستيك RSI ‏3 3 14 14: ‏K أزرق و‏D برتقاليّ، وحدودُ 80 و50 و20 ونطاقٌ بينها

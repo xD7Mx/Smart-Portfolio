@@ -104,7 +104,8 @@ chg = re.search(r'<g data-k="channel">(.*?)</g>', sv or "")
 
 txt = re.sub(r"<text[^>]*>.*?</text>", "", sv or "", flags=re.S)
 lines = re.findall(r'<line data-lv="[^"]+"[^>]*stroke="([^"]+)"', sv or "")
-check(bool(sv) and "SMA 50" in sv and "SMA 200" in sv and "SMA 20 " not in sv and "Stoch RSI 3 3 14 14" in sv and sv.count("<svg") == 1
+# ‏D862 (المالك 2026-12-01): «المتوسّطُ الأسّيُّ الكبير 50 والصغير 20» — بدل البسيطين 50 و200 (‏D757)
+check(bool(sv) and "EMA 20" in sv and "EMA 50" in sv and "SMA 50" not in sv and "SMA 200" not in sv and "Stoch RSI 3 3 14 14" in sv and sv.count("<svg") == 1
       and not re.search(r"[\u0600-\u06FF]", re.sub(r'aria-label="[^"]*"', "", sv)) and len(lines) >= 3
       and set(lines) <= {RP.RED, RP.GREEN, RP.GOLD} and (chg is None or chg.group(1).count("<line") <= 2),
       "٢ ‏D757 رسمُ الورقة: كلُّ المستويات ألواناً بلا حرف (المقاومةُ حمراء · الدعمُ أخضر · المحايدةُ صفراء)، و50 و200 وحدهما، والاتجاهُ والقناةُ "
