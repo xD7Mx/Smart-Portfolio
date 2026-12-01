@@ -167,7 +167,7 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   const sortedYs = [...ys].sort((a, b) => a - b);
   say(panes.length === 3 && nPanes === 4 && sortedYs.every((y, i) => i === 0 || y - sortedYs[i - 1] > 40) && /CVD D7M · مستويات 200/.test(pt(/CVD/))
       && /Stoch RSI 3 3 14 14 close/.test(pt(/Stoch RSI/)) && /^RSI 20 close/.test(pt(/^RSI/)) && panes.every(p => /\d\.\d/.test(p.t.replace(/3 3 14 14|200|RSI 20/g, "")))
-      && JSON.stringify(menuItems) === JSON.stringify(["vol", "stochrsi", "cvd", "macd", "d7m"]),
+      && JSON.stringify(menuItems) === JSON.stringify(["vol", "stochrsi", "rsi", "cvd", "macd", "d7m"]),   // ‏D857: وRSI في قائمة المؤشّرات
       `${label}: المؤشّراتُ والحجم و‏MACD (‏D756) — Stoch RSI وCVD D7M في لوحتين حقيقيتين لا تتداخلان، ولكلٍّ قيمُه`, panes.map(p => `${p.t}@${Math.round(p.y)}`).join(" | ") + " · " + menuItems.join(",")); 
   if (SHOTS) { const el = await page.$('[data-role="troom"]'); if (el) await el.screenshot({ path: join(SHOTS, `room_${vp.width}_${theme}.png`) }); }
   // قائمةٌ للسوق الأمريكي، وAAPL بالبحث، ثمّ إزالتُها
