@@ -23,7 +23,7 @@ export type Segment = { x1: number; y1: number; x2: number; y2: number; color: s
 export type Path = { pts: { x: number; y: number }[]; color: string; width?: number };
 export type Note = { x: number; y: number; text: string; color: string };
 /* ‏D854: أيقونةُ حدثٍ في الحافّة السفلى للرسم — دائرةٌ بلونها وحرفٌ بلون الخلفية (‏S · D · E)، على شمعته المنطقيّة */
-export type Badge = { x: number; text: string; color: string; tip?: string };
+export type Badge = { x: number; text: string; color: string; tip?: string; items?: unknown[] };   // ‏D865: ‏items أحداثُها لبطاقة الضغط
 export type Band = { p1: number; p2: number; color: string; x0?: number };       // تظليلٌ بين سعرين على عرض اللوحة (مناطقُ D7M · D744)
 
 /** خلفيةٌ بين مستويين في لوحة مؤشّر — ‏fill(h0, h1) في سكربت تريدنق فيو (‏Stoch RSI بين 80 و20 · D741). */
@@ -220,10 +220,12 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
         for (const b of this.badges) {
           const x = this.px(b.x);
           if (x == null || x < R || x > W - R) continue;
+          // ‏D864 (المالك 2026-12-01: «اجعل الدائرةَ غيرَ ممتلئة اللون داخليّاً»): حدٌّ ملوّنٌ وحرفٌ بلونه كتريدنق فيو — وداخلُها أرضيةُ
+          // الرسم لا لونُ الحدث، فلا تعبرها الشبكةُ ولا الشموع
           ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
-          ctx.fillStyle = b.color; ctx.fill();
-          ctx.lineWidth = 1.5; ctx.strokeStyle = this.bg; ctx.stroke();
-          ctx.fillStyle = this.bg;
+          ctx.fillStyle = this.bg; ctx.fill();
+          ctx.lineWidth = 1.5; ctx.strokeStyle = b.color; ctx.stroke();
+          ctx.fillStyle = b.color;
           ctx.font = `800 ${b.text.length > 1 ? 8 : 10}px ${this.font}`;
           ctx.fillText(b.text, x, y + 0.5);
         }
@@ -233,6 +235,21 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   }
 
   /** ‏D854: الأيقونةُ تحت المؤشّر (لتلميحها) — أو لا شيء */
+  /** ‏D865 (المالك 2026-12-01: «الضغطُ على الأيقونة يُخرج قائمةً بالتفاصيل — ولو كانت عدّةُ أيقوناتٍ متجاورة فالضغطُ على واحدةٍ منها يُظهرها كلَّها
+   *  مثل تريدنق فيو»): الأيقونةُ تحت الإصبع وجاراتُها المتلاصقة — كلُّ أيقونةٍ بينها وبين التالية أقلُّ من قطرٍ وثماني نقاط */
+  badgeCluster(mx: number, my: number, H: number): Badge[] {
+    const hit = this.badgeAt(mx, my, H);
+    if (!hit) return [];
+    const gap = 2 * 8 + 8;
+    const xs = this.badges.map(b => ({ b, x: this.px(b.x) })).filter((o): o is { b: Badge; x: number } => o.x != null).sort((a, c) => a.x - c.x);
+    const i = xs.findIndex(o => o.b === hit);
+    if (i < 0) return [hit];
+    let lo = i, hi = i;
+    while (lo > 0 && xs[lo].x - xs[lo - 1].x <= gap) lo--;
+    while (hi < xs.length - 1 && xs[hi + 1].x - xs[hi].x <= gap) hi++;
+    return xs.slice(lo, hi + 1).map(o => o.b);
+  }
+
   badgeAt(mx: number, my: number, H: number): Badge | null {
     const R = 8, y = H - R - 4;
     if (Math.abs(my - y) > R + 3) return null;

@@ -19,7 +19,7 @@ import {
 } from "lightweight-charts";
 import {
   CandlestickChart, LineChart, AreaChart, BarChart3, Activity, Brush, TrendingUp, Minus, Trash2, Undo2, Camera, Maximize2, Minimize2,
-  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star,
+  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star, X,
 } from "lucide-react";
 import { marketApi } from "../../services/api";
 import {
@@ -35,7 +35,7 @@ import {
 import D7MPanel from "../analysis/D7MPanel";
 import ForcePanels from "./ForcePanels";
 import { type ReadFrame } from "./ChartRead";
-import { corpEventsQuery, type CorpEvent } from "./CorpEvents";
+import { corpEventsQuery, ltrNums, type CorpEvent } from "./CorpEvents";
 import { rsiSeries, rsiTrend, rsiDivergences, RSI_DEFAULTS, type RsiCfg } from "../../lib/rsiTrend";
 import { trendForce, liquidityForce } from "../analysis/pulse";
 import LiveQuote, { useLive } from "./LiveQuote";
@@ -162,9 +162,26 @@ const IND_STOCK: Record<IndKey, boolean> = { vol: true, stochrsi: false, rsi: fa
    ‏S تقسيم · ‏D توزيع · ‏E أرباح»): كلُّ حدثٍ على أوّل شمعةٍ في يومه أو بعده، والقادمُ (أرباحٌ معلنة) يمينَ آخر شمعةٍ بمسافته؛ وأحداثُ اليوم الواحد دائرةٌ واحدة */
 const barDay = (t: string | number) => (typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10));
 /* ‏D855 (المالك 2026-12-01: «الأيقوناتُ انعكاسٌ لحالة الخبر كتريدنق فيو — أرباحٌ فاقت أخضر، دون التوقّع أحمر، في حدوده برتقاليّ»):
-   ‏E بلون نتيجته، والقادمُ وما لا نتيجةَ مقروءةً له رماديّ؛ والتوزيعُ أزرقُ والتقسيمُ بنفسجيّ — فلا يُخلط أخضرُ التوزيع بأخضر الأرباح */
-const BADGE_TOK: Record<string, string> = { D: "--info-ink", S: "--brand-ink", E: "--ink-muted" };
-const TONE_TOK: Record<string, string> = { up: "--pos-ink", down: "--neg-ink", flat: "--gauge-warn" };
+   ‏E بلون نتيجته، والقادمُ وما لا نتيجةَ مقروءةً له رماديّ؛ والتوزيعُ أزرق — فلا يُخلط أخضرُ التوزيع بأخضر الأرباح.
+   ‏D864 (المالك 2026-12-01: «منحةُ الأسهم أو التجزئة برتقاليّ مثل تريدنق فيو»): ‏S برتقاليّ (كان بنفسجيّاً)، والتخفيضُ وحده أحمرُ كقائمته —
+   والبرتقاليُّ رمزُه الخاصّ ‏--ev-orange المقروءُ حرفاً في المظهرين، و«في حدود التوقّع» به أيضاً */
+const BADGE_TOK: Record<string, string> = { D: "--info-ink", S: "--ev-orange", E: "--ink-muted" };
+const TONE_TOK: Record<string, string> = { up: "--pos-ink", down: "--neg-ink", flat: "--ev-orange" };
+/* ‏D865: لونُ كلّ حدثٍ بمفرده في بطاقة الضغط — كأيقونته لو انفردت */
+export type EvItem = CorpEvent & { color: string };
+const evTok = (e: CorpEvent) => (e.k === "earnings" && e.tone ? TONE_TOK[e.tone] : e.k === "reduction" ? "--neg-ink" : BADGE_TOK[e.letter as string]) || "--ink-muted";
+/* وسمُ النتيجة في البطاقة: الأمريكيُّ مقابلَ توقّع المحلّلين، والسعوديُّ مقابلَ الربع المماثل (لا توقّعاتِ له) — ولا وسمَ بلا نتيجةٍ مقروءة */
+export function evChip(e: CorpEvent, sa: boolean): string {
+  if (e.upcoming) return "قادم";
+  if (e.k !== "earnings" || !e.tone) return "";
+  if (!sa) return { up: "فاقت التوقّع", down: "دون التوقّع", flat: "في حدود التوقّع" }[e.tone];
+  if (e.tone === "down") return /^صافي خسارة/.test(e.title || "") ? "خسارة" : "تراجعٌ عن الربع المماثل";
+  return { up: "نموٌّ عن الربع المماثل", flat: "مستقرّةٌ عن الربع المماثل" }[e.tone];
+}
+export function evSub(e: CorpEvent): string {
+  if (e.k === "dividend") return e.amount != null ? `${e.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} للسهم` : "";
+  return e.title || "";
+}
 export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | number }[]): Badge[] {
   if (!ev?.length || bars.length < 2) return [];
   const first = barDay(bars[0].time), last = barDay(bars[bars.length - 1].time), n = bars.length;
@@ -181,8 +198,9 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
     const letters = [...new Set(es.map(e => e.letter as string))];
     const k = letters.length === 1 ? letters[0] : "";
     const ern = es.find(e => e.k === "earnings" && e.tone);
-    const v = (ern && TONE_TOK[ern.tone as string]) || BADGE_TOK[k] || "--ink-muted";
-    return { x, text: letters.join(""), color: tokv(v),
+    const cut = k === "S" && es.every(e => e.k === "reduction");
+    const v = (ern && TONE_TOK[ern.tone as string]) || (cut ? "--neg-ink" : BADGE_TOK[k]) || "--ink-muted";
+    return { x, text: letters.join(""), color: tokv(v), items: es.map(e => ({ ...e, color: tokv(evTok(e)) }) as EvItem),
       tip: es.map(e => `${e.label} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}${e.title && e.k === "earnings" ? `\n${e.title}` : ""}`).join("\n") };
   });
 }
@@ -228,6 +246,21 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   /* ‏D854: أيقوناتُ أحداث الشركة تُظهَر وتُخفى من إعدادات الرسم — والاختيارُ يُحفظ */
   const [evOn, setEvOn] = useState(() => lsGet("sp_chart_corpev") !== "0");
   const [evTip, setEvTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  /* ‏D865: بطاقةُ الأحداث عند الضغط على أيقونة — تفتح بانسياب وتُغلق بانسياب (‏leaving)، وتُغلق بالضغط خارجها أو بـEsc أو بتبديل السهم */
+  const [evPop, setEvPop] = useState<{ x: number; top: number; maxH: number; items: EvItem[]; leaving?: boolean } | null>(null);
+  const evPopRef = useRef(evPop);
+  evPopRef.current = evPop;
+  const popRef = useRef<HTMLDivElement>(null);
+  const popT = useRef(0);
+  const closePop = (now = false) => {
+    window.clearTimeout(popT.current);
+    if (!evPopRef.current) return;
+    if (now || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setEvPop(null); return; }
+    setEvPop(p => (p ? { ...p, leaving: true } : p));
+    popT.current = window.setTimeout(() => setEvPop(null), 140);
+  };
+  const closePopRef = useRef(closePop);
+  closePopRef.current = closePop;
   const [cc, setCcState] = useState<{ up?: string; down?: string }>(() => lsJson("sp_chart_candle", {}));
   const setCc = (v: { up?: string; down?: string }) => { setCcState(v); lsSet("sp_chart_candle", JSON.stringify(v)); };
   const setSr = (p: Partial<StochRsiCfg>) => setSrState(c => { const n = { ...c, ...p }; lsSet("sp_stochrsi_cfg", JSON.stringify(n)); return n; });
@@ -387,6 +420,16 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const preview = useRef<Segment | null>(null);
   const stroke = useRef<{ x: number; y: number }[] | null>(null);
   const badges = useMemo(() => (evOn && !mini ? corpBadges(corp?.events, bars) : []), [evOn, mini, corp, bars, theme]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { closePopRef.current(true); }, [symbol, tf, evOn]);
+  useEffect(() => {
+    if (!evPop) return;
+    const down = (e: PointerEvent) => { if (!popRef.current?.contains(e.target as Node)) closePopRef.current(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closePopRef.current(); };
+    document.addEventListener("pointerdown", down, true);
+    window.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); };
+  }, [!!evPop]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(popT.current), []);
   const S = useRef({ bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges, rsiCfg });
   S.current = { bars, calc, tool, d7m, cfg, draws, ind, ctype, theme, cvdCfg, disp, hid, hideAll, cc, badges, rsiCfg };
 
@@ -622,6 +665,21 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     /* ‏D810: والنقرةُ الأولى من نقرتين لا تفتح الإعدادات — تنتظر لحظةً، فإن تلتها الثانيةُ فهي تكبيرٌ لا إعداد */
     let clickT = 0, lastDbl = 0;
     const onClick = (p: MouseEventParams) => {
+      /* ‏D865: الضغطُ على أيقونة حدثٍ يفتح بطاقتَها وجاراتِها المتلاصقة — فوق الأيقونة، داخلَ حدود الرسم */
+      const pt = p.point;
+      if (pt && ((p as any).paneIndex ?? 0) === 0) {
+        try {
+          const H = chart.paneSize(0).height, cl = overlay.current?.badgeCluster(pt.x, pt.y, H) || [];
+          if (cl.length) {
+            const items = cl.flatMap(b => (b.items || []) as EvItem[]).sort((a, c) => (a.d < c.d ? 1 : a.d > c.d ? -1 : 0));
+            const W = boxRef.current?.clientWidth || 0, half = Math.min(140, Math.max(0, (W - 16) / 2));
+            window.clearTimeout(popT.current);
+            setEvTip(null);
+            setEvPop({ x: Math.max(8 + half, Math.min(W - 8 - half, pt.x)), top: H - 26, maxH: Math.max(96, H - 34), items });
+            return;
+          }
+        } catch { /* لم يُرسم بعد */ }
+      }
       const hit = (p as any).hoveredInfo?.series ?? p.hoveredSeries;
       if (!hit) return;
       for (const [k, e] of reg.current) if (e.series.includes(hit as any)) {
@@ -1296,7 +1354,41 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         <div className="pc-main">
         <div className="pc-stage chart-lock" style={{ height: stageH }} data-role="pc-stage" data-noswipe>
           <div ref={boxRef} className="pc-box" />
-          {evTip && <div className="pc-evtip" role="tooltip" data-role="pc-evtip" style={{ left: evTip.x, top: Math.max(4, evTip.y - 14) }}>{evTip.text}</div>}
+          {evTip && !evPop && <div className="pc-evtip" role="tooltip" data-role="pc-evtip" style={{ left: evTip.x, top: Math.max(4, evTip.y - 14) }}>{evTip.text}</div>}
+          {evPop && (
+            <div ref={popRef} className={"pc-evpop" + (evPop.leaving ? " leaving" : "")} role="dialog" aria-label="أحداثُ الشركة" data-role="pc-evpop"
+                 dir="rtl" style={{ left: evPop.x, top: evPop.top, maxHeight: evPop.maxH }}>
+              <div className="pc-evpop-h">
+                <span>أحداثُ الشركة</span>
+                {evPop.items.length > 1 && <span className="pc-evpop-n" dir="ltr">{evPop.items.length}</span>}
+                <button type="button" className="pc-evpop-x" aria-label="إغلاق" title="إغلاق" data-role="pc-evpop-close" onClick={() => closePop()}>
+                  <X size={14} />
+                </button>
+              </div>
+              <ul className="pc-evpop-list">
+                {evPop.items.map((e, i) => {
+                  const chip = evChip(e, /^\d{4}(\.SR)?$/.test(symbol)), sub = evSub(e);
+                  return (
+                    <li key={`${e.d}-${e.k}-${i}`} className="pc-evpop-row" data-k={e.k} data-role="pc-evpop-row">
+                      <span className="pc-evpop-ic" style={{ color: e.color }} aria-hidden="true">{e.letter}</span>
+                      <span className="pc-evpop-main">
+                        <span className="pc-evpop-top">
+                          <b>{e.label}</b>
+                          <span className="pc-evpop-d" dir="ltr">{e.d}</span>
+                        </span>
+                        {(chip || sub) && (
+                          <span className="pc-evpop-sub">
+                            {chip && <span className="pc-evpop-chip" style={{ color: e.upcoming ? undefined : e.color }}>{chip}</span>}
+                            {sub && <span dir="auto">{ltrNums(sub)}</span>}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {/* وسيلةُ الإيضاح — قيمُ الشمعة تحت خطّ التقاطع، ثمّ مؤشّراتُ اللوحة الرئيسة */}
           <div className={"pc-legend" + (soloK && soloK !== "main" ? " pc-leg-off" : "")} dir="ltr" data-role="pc-legend">

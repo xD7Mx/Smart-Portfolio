@@ -2882,6 +2882,12 @@ html.light {
   --gauge-edge: transparent;
 }
 
+/* ══ ‏D864 برتقاليُّ أحداث الشركة ══ (المالك 2026-12-01: «منحةُ الأسهم أو التجزئة برتقاليّ مثل تريدنق فيو»)
+   رمزُه الخاصّ لا `--gauge-warn`: ذاك لمساحاتٍ ملوّنة (‏#d97706 يقيس 3.2:1 على الأبيض — لا يكفي حرفاً)، وهذا حرفٌ وحدُّ دائرة.
+   الداكن ‎#fb923c (‏7.69 على البطاقة الداكنة) · الفاتح ‎#c2410c (‏4.6–5.2 على أرضياتنا الثلاث). */
+:root { --ev-orange: #fb923c; }
+html.light { --ev-orange: #c2410c; }
+
 /* ══ الوسمُ يعود رقعةً صلبة ══ (بأمر المالك)
    جُعلت الوسومُ حبراً على أرضيةٍ شفّافة، ولم يكن ذلك ما طلبه: شكواه كانت
    من **تبويب توصيات المحللين** وحده، إذ كانت أرضيّته أحبارَ الحالة الداكنة
@@ -4750,11 +4756,13 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ce-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 62vh; animation: fadeUp .24s ease-out both; }
 .ce-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--hairline); text-align: right; }
 .ce-row:last-child { border-bottom: 0; }
+/* ‏D864 (المالك 2026-12-01: «الدائرةُ غيرُ ممتلئة اللون داخليّاً»): حدٌّ بلون الحدث وحرفٌ بلونه كأيقونته على الرسم — لا تعبئة */
 .ce-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
-  font-size: 12px; font-weight: 800; color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); }
-.ce-row[data-k="dividend"] .ce-ic { color: var(--info-ink); background: color-mix(in srgb, var(--info-ink) 12%, transparent); }   /* ‏D855: التوزيعُ أزرقُ كأيقونته على الرسم — الأخضرُ للأرباح التي فاقت */
-.ce-row[data-k="reduction"] .ce-ic, .ce-row.neg .ce-ic { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
-.ce-row[data-k="material"]:not(.neg) .ce-ic { color: var(--ink-muted); background: var(--field); }
+  font-size: 12px; font-weight: 800; color: var(--brand-ink); background: transparent; border: 1.5px solid currentColor; }
+.ce-row[data-k="dividend"] .ce-ic { color: var(--info-ink); }   /* ‏D855: التوزيعُ أزرقُ كأيقونته على الرسم — الأخضرُ للأرباح التي فاقت */
+.ce-row[data-k="bonus"] .ce-ic, .ce-row[data-k="split"] .ce-ic { color: var(--ev-orange); }   /* ‏D864: المنحةُ والتجزئةُ برتقاليّتان كتريدنق فيو */
+.ce-row[data-k="reduction"] .ce-ic, .ce-row.neg .ce-ic { color: var(--neg-ink); }
+.ce-row[data-k="material"]:not(.neg) .ce-ic { color: var(--ink-muted); }
 .ce-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ce-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .ce-label { font-size: 13px; font-weight: 800; color: var(--fg-strong); }
@@ -4800,16 +4808,47 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
   background: var(--surface); color: var(--fg-strong); border: 1px solid var(--hairline); font-size: 11.5px; font-weight: 700; line-height: 1.6; text-align: right;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent); animation: fadeUp .14s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .pc-evtip { animation: none; } }
+/* ══ ‏D865 بطاقةُ أحداث الأيقونة ══ (المالك 2026-12-01: «الضغطُ على الأيقونة يتفاعل ويُخرج قائمةً جميلةً من وحي تصميم تطبيقنا بالتفاصيل — ولو
+   تجاورت عدّةُ أيقوناتٍ فالضغطُ على واحدةٍ يُظهرها كلَّها مثل تريدنق فيو»). فوق الأيقونة بسطح التطبيق وحدِّه وظلِّ قوائمه، وكلُّ حدثٍ صفٌّ:
+   دائرتُه بحدّ لونه كما على الرسم، واسمُه ووسمُ نتيجته وتاريخُه، ثمّ تفصيلُه. تظهر صاعدةً وتختفي نازلة. */
+.pc-evpop { position: absolute; z-index: 8; width: min(280px, calc(100% - 16px)); display: flex; flex-direction: column; padding: 6px;
+  background: var(--surface); color: var(--fg-strong); border: 1px solid var(--hairline); border-radius: 12px; text-align: right;
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--ink) 16%, transparent); transform: translate(-50%, -100%); transform-origin: bottom center;
+  animation: evPopIn .18s ease-out both; }
+.pc-evpop.leaving { animation: evPopOut .14s ease-in both; pointer-events: none; }
+@keyframes evPopIn { from { opacity: 0; transform: translate(-50%, calc(-100% + 8px)) scale(.97); } to { opacity: 1; transform: translate(-50%, -100%); } }
+@keyframes evPopOut { from { opacity: 1; transform: translate(-50%, -100%); } to { opacity: 0; transform: translate(-50%, calc(-100% + 8px)) scale(.97); } }
+.pc-evpop-h { display: flex; align-items: center; gap: 6px; padding: 0 6px 4px; border-bottom: 1px solid var(--hairline);
+  font-size: 12px; font-weight: 800; color: var(--ink-muted); }
+.pc-evpop-n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--field); color: var(--ink); font-size: 11px; text-align: center;
+  font-variant-numeric: tabular-nums; }
+.pc-evpop-x { margin-inline-start: auto; min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; color: var(--ink-muted); transition: background-color .15s ease, color .15s ease; }
+.pc-evpop-x:hover, .pc-evpop-x:focus-visible { background: var(--field); color: var(--fg-strong); }
+.pc-evpop-list { list-style: none; margin: 0; padding: 4px 0 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+.pc-evpop-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 6px; border-radius: 8px; transition: background-color .15s ease; }
+.pc-evpop-row + .pc-evpop-row { border-top: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent); }
+.pc-evpop-row:hover { background: color-mix(in srgb, var(--field) 70%, transparent); }
+.pc-evpop-ic { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 999px; border: 1.5px solid currentColor; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+.pc-evpop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pc-evpop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pc-evpop-top b { font-size: 12.5px; font-weight: 800; color: var(--fg-strong); }
+.pc-evpop-chip { font-size: 10.5px; font-weight: 800; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; color: var(--ink-muted); }
+.pc-evpop-d { flex: none; font-size: 11px; font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.pc-evpop-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; line-height: 1.6; color: var(--ink-muted);
+  overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pc-evpop, .pc-evpop.leaving { animation: none; } }
 /* ‏D854: أحداثُ الشركة قسمٌ في لوحة «الأحداث» — ثمّ عنوانُ أحداث السوق */
 .ee-co .ce-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .ee-co .ce-list { max-height: 44vh; }
 .ee-mkt-h { font-size: 12.5px; font-weight: 800; color: var(--ink-muted); margin: 6px 0 2px; }
 
 /* ══ ‏D855 لونُ نتيجة الأرباح في القائمة — كالأيقونة على الرسم ══ */
-.ce-ic[data-tone="up"] { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 14%, transparent); }
-.ce-ic[data-tone="down"] { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 14%, transparent); }
-.ce-ic[data-tone="flat"] { color: var(--gauge-warn); background: color-mix(in srgb, var(--gauge-warn) 16%, transparent); }
-.ce-row[data-k="earnings"] .ce-ic:not([data-tone]) { color: var(--ink-muted); background: var(--field); }
+.ce-ic[data-tone="up"] { color: var(--pos-ink); }
+.ce-ic[data-tone="down"] { color: var(--neg-ink); }
+.ce-ic[data-tone="flat"] { color: var(--ev-orange); }
+.ce-row[data-k="earnings"] .ce-ic:not([data-tone]) { color: var(--ink-muted); }
 
 /* ══ ‏D856 إزالةُ الشركة من القائمة بعلامة ✕ بجانبها — تظهر عند المرور، ودائماً على اللمس ══ */
 .troom-x { flex: none; min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;

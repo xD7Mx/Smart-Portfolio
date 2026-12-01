@@ -2,7 +2,7 @@
    «أيقونةٌ داخل الرسم البيانيّ… تقسيم، منحة، توزيع — مثل تريدينج فيو… أو خارجَ الرسم في الصفّ الأوّل للشركة: أضغطها ويطلع جميعُ ما يتعلّق
    بهذه الشركة ممّا يؤثّر على نزول السهم أو طلوعه». فالاثنان: حروفٌ على شموع الرسم (‏ProChart)، وهذا الزرُّ في الصفّ الأوّل بقائمتها كاملة —
    من إفصاحات «تداول» والتوزيعات الفعلية، وما لم يتوفّر مصدرُه يُسمّى «غير متوفّر». */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { marketApi } from "../../services/api";
@@ -18,6 +18,11 @@ export const corpEventsQuery = (symbol: string) => ({
   queryFn: () => marketApi.corpEvents(symbol).then(r => r.data?.data as { events: CorpEvent[]; missing: string[] } | null),
   staleTime: 30 * 60_000, gcTime: 60 * 60_000, retry: 1,
 });
+
+/* ‏D865: الأرقامُ بإشاراتها معزولةٌ يساراً-يميناً في السطر العربيّ — كانت «+12.3٪» تُطبع «٪12.3+» (‏D479) */
+export function ltrNums(s: string): ReactNode[] {
+  return s.split(/([+\-−]?\d[\d,.]*(?:\s?[٪%])?)/).map((x, i) => (i % 2 ? <bdi key={i} dir="ltr">{x}</bdi> : x));
+}
 
 const FILTERS: [string, string, (e: CorpEvent) => boolean][] = [
   ["all", "الكلّ", () => true],
@@ -63,7 +68,7 @@ export function CorpEventsList({ symbol }: { symbol: string }) {
                       {!e.done && <span className="ce-tag">{e.upcoming ? "قادم" : "معلَنٌ لم يُنفَّذ"}</span>}
                       <span className="ce-date" dir="ltr">{e.d}</span>
                     </span>
-                    {e.title && e.k !== "dividend" && <span className="ce-title" dir="auto">{e.title}</span>}
+                    {e.title && e.k !== "dividend" && <span className="ce-title" dir="auto">{ltrNums(e.title)}</span>}
                   </span>
                   {e.url && (
                     <a className="ce-link" href={e.url} target="_blank" rel="noopener noreferrer" aria-label="الإفصاحُ في تداول" title="الإفصاحُ في تداول">
