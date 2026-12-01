@@ -100,7 +100,9 @@ tar -C "$WORK" -cf - manifest.txt counts.txt db.dump files.tgz \
   | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$CONF/pass" \
         --symmetric --cipher-algo AES256 -o "$WORK/$NAME"
 # فكُّ ما شُفِّر قبل رفعه — نسخةٌ لا تُفتح ليست نسخة
-gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$CONF/pass" -d "$WORK/$NAME" | tar -tf - | grep -qx db.dump
+# ‏D872 (قِيس على الخادم): «… | tar -tf - | grep -q» مع pipefail يفشل حين تخرج grep عند أوّل تطابقٍ فيُكسر أنبوبُ tar — فالقائمةُ إلى ملفّ
+gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$CONF/pass" -d "$WORK/$NAME" | tar -tf - > "$WORK/inner.txt"
+grep -qx db.dump "$WORK/inner.txt"
 SIZE="$(stat -c %s "$WORK/$NAME")"
 
 STEP="الرفع إلى قوقل درايف"

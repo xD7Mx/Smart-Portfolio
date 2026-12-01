@@ -70,6 +70,9 @@ for sample in (tj, mk(tj), mk(b64), "garbage"):
         got.append(rr.returncode == 0 and cf.exists() and '"refresh_token":"r1"' in cf.read_text() and "scope = drive.file" in cf.read_text()
                    and oct(cf.stat().st_mode & 0o777) == "0o600" and "r1" not in rr.stdout + rr.stderr)
 check(got == [True, True, True, False], "١ج رمزُ الدرايف يُقرأ بصيغتيه (JSON · base64 الحديثة) ولو نُسخ بعلاماته، ويُكتب 600 بلا طباعة، والعبثُ يُرفض", str(got))
+# ‏D872: لا «| grep -q» في آخر أنبوبٍ مع pipefail — تخرج عند أوّل تطابقٍ فيُكسر الأنبوبُ قبلها ويفشل السكربتُ والنسخةُ سليمة
+pipes = [l for f in (bk, dr) for l in code(f).splitlines() if re.search(r"\|\s*grep\s+-[a-zA-Z]*q", l)]
+check(not pipes, "١هـ لا «| grep -q» في أنبوبٍ مع pipefail (قِيس على الخادم: كسرت أنبوبَ tar فتعذّر نسخٌ سليم)", " · ".join(pipes)[:160])
 check('mem_gate.sh" 200' in bk and "trap finish EXIT" in bk and "تعذّر النسخُ الاحتياطيّ الليلة" in bk and "✅ نُسخت المحفظة الذكية" in bk
       and "time(4, 20), ZoneInfo('Asia/Riyadh')" in st and "# sp-backup-d868" in st and "grep -v '# sp-backup-d868'" in st,
       "٢ بوّابةُ الذاكرة أوّلاً، وإبلاغُ المالك نجاحاً أو تعذّراً بخطوته، وموعدٌ واحدٌ 04:20 بتوقيت الرياض لا يتكرّر")
