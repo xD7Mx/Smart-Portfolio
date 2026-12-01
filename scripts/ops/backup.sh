@@ -81,8 +81,12 @@ STEP="الملفّات"
 PARTS=()
 for p in storage backend/data; do [ -e "$ROOT/$p" ] && PARTS+=("$p"); done
 # ‏cache_store ذاكرةٌ مؤقّتةٌ تُعاد من مصادرها، وperf سجلُّ قياس، وlogos شعاراتٌ تُجلب من جديد — والباقي حالةٌ لا تُستعاد إلا من هنا
-tar -C "$ROOT" -czf "$WORK/files.tgz" --exclude='storage/cache_store.json*' --exclude='storage/perf' --exclude='storage/logos' \
-  --exclude='*.tmp' --exclude='*.lock' --exclude='.env' --exclude='*.env' "${PARTS[@]}"
+# ‏D871 (قِيس على الخادم): ملفّاتٌ يكتبها التطبيقُ من حاويته باسم المدير (‏usage_counts.json …) لا يقرؤها مستخدمُ الخادم — فتُقرأ
+# بصلاحية المدير (‏sudo بلا كلمة سرّ)، والمخرَجُ يكتبه هذا السكربتُ نفسُه بإعادة التوجيه فيملكه هو
+SUDO=""
+if [ -z "${SP_TEST_PGURL:-}" ] && sudo -n true 2>/dev/null; then SUDO="sudo -n"; fi
+$SUDO tar -C "$ROOT" -czf - --exclude='storage/cache_store.json*' --exclude='storage/perf' --exclude='storage/logos' \
+  --exclude='*.tmp' --exclude='*.lock' --exclude='.env' --exclude='*.env' "${PARTS[@]}" > "$WORK/files.tgz"
 
 STEP="التشفير"
 {

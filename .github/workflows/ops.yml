@@ -37,6 +37,7 @@ on:
           - cleanup      # تنظيفٌ آمن: خدماتٌ لا يحتاجها خادمٌ سحابيّ، وذاكرةُ البناء، والصورُ اليتيمة، وسجلّاتُ النظام
           - remove_extras # بإذن المالك الصريح: حذفُ نسخة التطبيق الثانية (sp2) وبرنامج d7m_v5 — بعد نسخةٍ احتياطيّةٍ على الخادم
           - research_rewrite # ‏D806: يقرأ ما فشلت قراءتُه ثمّ يعيد كتابةَ تقرير جلسةٍ (تاريخُها في probe_name) — و«+send» بإذن المالك يرسله إلى تلغرام
+          - remove_folder # ‏D870: بإذن المالك — مجلّدٌ واحدٌ باسمه (في probe_name) تحت مجلّد المستخدم، بعد نسخةٍ احتياطيّة؛ والتطبيقُ الرئيسيّ محميّ
           - backup_setup  # ‏D868: إعدادُ النسخ الليليّ إلى قوقل درايف مرّةً — من سرَّي GitHub ‏GDRIVE_TOKEN وBACKUP_PASSPHRASE — ثمّ نسخةٌ فاستعادةٌ تجريبية
           - backup_now    # ‏D868: نسخةٌ احتياطيّةٌ الآن إلى قوقل درايف
           - backup_drill  # ‏D868: استعادةٌ تجريبيّةٌ لأحدث نسخةٍ في قاعدةٍ مؤقّتةٍ منفصلة — الحيّةُ لا تُلمس
@@ -157,8 +158,10 @@ jobs:
                 docker run --rm --entrypoint tar -v "$v":/v:ro -v "$BK":/b postgres:16-alpine czf "/b/volume-$v.tgz" -C /v . \
                   && echo "  نُسخت احتياطيّاً: $v" && REMOVE_VOLS="$REMOVE_VOLS $v"
               done
+              # ‏D870: «docker rm -f» ينجح ولو لم تكن الحاويةُ موجودة — فكان التقريرُ يقول «حُذفت» عمّا لا وجودَ له. فالوجودُ يُسأل أوّلاً
               for c in sp2_frontend sp2_backend sp2_postgres sp2_nginx; do
-                docker rm -f "$c" >/dev/null 2>&1 && echo "  حُذفت الحاوية: $c"; done
+                if docker inspect "$c" >/dev/null 2>&1; then docker rm -f "$c" >/dev/null 2>&1 && echo "  حُذفت الحاوية: $c"
+                else echo "  … $c غيرُ موجودةٍ أصلاً"; fi; done
               for v in $REMOVE_VOLS; do docker volume rm "$v" >/dev/null && echo "  حُذفت وحدةُ التخزين: $v"; done
               for i in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^smart-portfolio-2-'); do
                 docker image rm "$i" >/dev/null && echo "  حُذفت الصورة: $i"; done
@@ -212,7 +215,15 @@ jobs:
               echo "— الحاويات:"; docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' || true
               echo "— الخدماتُ العاملة:"; systemctl list-units --type=service --state=running --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' '; echo
               echo "— sudo بلا كلمة مرور: $(sudo -n true 2>/dev/null && echo نعم || echo لا)"
-              echo "— القرص:"; df -h / | tail -1; docker system df 2>/dev/null || true ;;
+              echo "— القرص:"; df -h / | tail -1; docker system df 2>/dev/null || true
+              # ‏D870 (المالك 2026-12-02: «احذف أيَّ مشروعٍ غيرَ محفظتنا الرئيسية»): ما في القرص بأسمائه — قبل أيّ حذف
+              echo "— مجلّداتُ المستخدم (الأكبرُ أخيراً):"; sudo -n du -sh "$HOME"/* "$HOME"/.[!.]* 2>/dev/null | sort -h | tail -20
+              echo "— صورُ دوكر كلُّها:"; docker images -a --format '{{.Repository}}:{{.Tag}}  {{.Size}}  {{.ID}}' | head -20
+              echo "— وحداتُ التخزين:"
+              for v in $(docker volume ls -q); do
+                u=$(docker ps -a --filter volume="$v" --format '{{.Names}}' | tr '\n' ' ')
+                echo "  $v → ${u:-لا تستعملها حاوية}"
+              done ;;
             health)
               # ══ حالُ الخادم (بلاغُ المالك 2026-10-14: «التطبيق واقف») ══ — أرقامٌ لا سجلّات: سجلُّ الحاوية قد يحمل
               # قيمَ إعدادات (‏D714)، فلا يُطبع. وما توقّف من الحاويات الأربع يُشغَّل بإعداده نفسِه.
@@ -314,6 +325,23 @@ jobs:
               docker cp scripts/ops/research_rewrite.py "$C":/tmp/research_rewrite.py
               docker exec -e SP_DAY="$P" -e SP_SEND="$SEND" "$C" python /tmp/research_rewrite.py
               docker exec "$C" rm -f /tmp/research_rewrite.py ;;
+            remove_folder)
+              # ‏D870 — بإذن المالك (2026-12-02): «احذف أيَّ مشروعٍ غيرَ محفظتنا الرئيسية». مجلّدٌ واحدٌ باسمه في probe_name، مباشرةً تحت
+              # المجلّد الرئيسيّ للمستخدم، بعد نسخةٍ احتياطيّةٍ منه — والتطبيقُ الرئيسيّ ومشغّلُ المهامّ ومجلّدُ الاحتياط محميّةٌ بالاسم وبالمسار
+              case "$P" in
+                ""|*/*|.*|*' '*|*';'*|*'&'*|*'|'*|*'$'*|*'`'*|Smart-Portfolio|actions-runner|removed-backups|snap)
+                  echo "✘ اسمٌ غيرُ مقبولٍ أو محميّ: [$P]"; exit 2 ;;
+              esac
+              D="$HOME/$P"
+              [ -d "$D" ] && [ ! -L "$D" ] || { echo "✘ لا مجلّدَ بهذا الاسم: $P"; exit 2; }
+              [ "$(readlink -f "$D")" != "$(readlink -f "$HOME/Smart-Portfolio")" ] || { echo "✘ هذا مجلّدُ التطبيق الرئيسيّ"; exit 2; }
+              BK="$HOME/removed-backups/$(date +%Y%m%d-%H%M)"
+              mkdir -p "$BK" || { echo "✘ تعذّر مجلّدُ الاحتياط — لا يُحذف شيء"; exit 1; }
+              echo "— قبل:"; sudo -n du -sh "$D"; df -h / | tail -1
+              sudo -n tar czf "$BK/$P.tgz" --exclude=node_modules --exclude=.git -C "$HOME" "$P" \
+                && sudo -n rm -rf -- "$D" && echo "  حُذف: $D (نسختُه المضغوطة في $BK)" \
+                || { echo "✘ تعذّرت النسخةُ الاحتياطيّة — لم يُحذف شيء"; exit 1; }
+              echo "— بعد:"; df -h / | tail -1 ;;
             backup_setup)
               bash scripts/ops/backup_setup.sh ;;
             backup_now)

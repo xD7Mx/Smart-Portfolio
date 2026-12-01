@@ -40,7 +40,10 @@ dr = (OPS / "backup_drill.sh").read_text(encoding="utf-8")
 wf = (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8")
 code = lambda s: "\n".join(l for l in s.splitlines() if not l.lstrip().startswith("#"))   # noqa: E731
 
-tarline = bk[bk.index('tar -C "$ROOT" -czf'):bk.index('"${PARTS[@]}"')]
+tarline = bk[bk.index('$SUDO tar -C "$ROOT" -czf -'):bk.index('"${PARTS[@]}" > "$WORK/files.tgz"')]
+# ‏D871: ملفّاتُ التطبيق المكتوبةُ باسم المدير تُقرأ بصلاحيته، والمخرَجُ بإعادة توجيه السكربت فيملكه مستخدمُه (لا ملفٌّ للمدير لا يقرؤه gpg)
+check('SUDO="sudo -n"' in bk and '-czf -' in tarline and 'if [ -z "${SP_TEST_PGURL:-}" ] && sudo -n true' in bk,
+      "١د ملفّاتُ التطبيق المكتوبةُ باسم المدير تُقرأ بصلاحيته، والنسخةُ يملكها مستخدمُ الخادم")
 check(all(x in tarline for x in ("--exclude='.env'", "--exclude='storage/cache_store.json*'", "--exclude='storage/perf'"))
       and 'for p in storage backend/data' in bk and "--passphrase-file" in bk and "--passphrase " not in code(bk)
       and "-K -" in bk and "bot%s/sendMessage" in bk and not re.search(r"set -[a-z]*x", code(bk) + code(st) + code(dr))
