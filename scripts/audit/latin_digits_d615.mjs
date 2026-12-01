@@ -47,10 +47,14 @@ if (await dateBtn.count()) {
   await page.waitForTimeout(400);
   const pop = (await page.locator('[role="dialog"]').first().textContent()) || "";
   say(/20\d\d/.test(pop) && /31|30/.test(pop) && !INDIC.test(pop), "٣ والتقويمُ بأرقامٍ لاتينية في متصفّحٍ عربيّ", pop.slice(0, 60));
-  await page.locator(".date-day", { hasText: /^5$/ }).first().click();
+  /* ‏D853: كان يختار اليومَ «5» دائماً — والأيّامُ بعد اليوم معطَّلة، فيسقط الفحصُ في الأيّام الأربعة الأولى من كلّ شهر (قنبلةُ تاريخ).
+     فيُختار أوّلُ يومٍ مُتاح، ويُقارَن الحقلُ بيومه هو */
+  const day = page.locator(".date-day:not([disabled])").first();
+  const dn = ((await day.textContent()) || "").trim();
+  await day.click();
   await page.waitForTimeout(300);
   const shown = (await dateBtn.textContent()) || "";
-  say(shown.startsWith("05/") && !INDIC.test(shown), "٤ واختيارُ يومٍ يُحدّث الحقل", shown);
+  say(/^\d+$/.test(dn) && shown.startsWith(dn.padStart(2, "0") + "/") && !INDIC.test(shown), "٤ واختيارُ يومٍ مُتاحٍ يُحدّث الحقل", `${dn} ⇐ ${shown}`);
 }
 const body = (await page.textContent("body")) || "";
 say(!INDIC.test(body), "٥ ولا رقمَ هندياً في الصفحة كلّها", (body.match(INDIC) || [""])[0]);
