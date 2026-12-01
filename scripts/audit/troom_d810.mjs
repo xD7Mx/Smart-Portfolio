@@ -124,7 +124,8 @@ for (const [label, vp, theme, touch, motion] of RUNS) {
   await shot("solo_stoch");
   const tot1 = sum(h1);
   const morph = calm ? hMid[1] === h1[1] : hMid[1] > h0[1] + 4 && hMid[1] < h1[1] - 4;
-  say(h0.length === 3 && h1.length === 3 && l1.solo === "stochrsi" && h1[1] >= 0.97 * tot1 && h1[0] <= 4 && h1[2] <= 4
+  /* ‏D857 (المالك 2026-12-01): RSI السادة ظاهرٌ افتراضاً — فاللوحاتُ أربعٌ (الرسمُ وستوك RSI وRSI وCVD) */
+  say(h0.length === 4 && h1.length === 4 && l1.solo === "stochrsi" && h1[1] >= 0.97 * tot1 && h1[0] <= 4 && h1[2] <= 4 && h1[3] <= 4
       && l1.legOff && l1.legOp === "0" && JSON.stringify(l1.tags) === '["stochrsi"]' && l1.back === 1 && morph && !l1.cfgOpen,
       `${label}: ١ النقرتان على ستوكاستيك آر إس آي تكبّرانه وحده فيأخذ ارتفاعَ الرسم كلَّه (والرسمُ وسي في دي مطويّان وأسماؤهما مخفيّة)`
         + (calm ? " — فوراً لمن يفضّل تقليلَ الحركة" : " — بانتقالٍ لا قفزة"),
@@ -132,7 +133,7 @@ for (const [label, vp, theme, touch, motion] of RUNS) {
   await dbl(await at(0, 1));
   await page.waitForTimeout(800);
   const h2 = await hs(), l2 = await look();
-  say(l2.solo === "" && h2.every((v, i) => Math.abs(v - h0[i]) <= 3) && l2.tags.length === 2 && !l2.legOff && l2.back === 0,
+  say(l2.solo === "" && h2.every((v, i) => Math.abs(v - h0[i]) <= 3) && l2.tags.length === 3 && !l2.legOff && l2.back === 0,
       `${label}: ٢ والنقرتان مرّةً أخرى تعيدان اللوحاتِ كلَّها بارتفاعاتها الأولى`, JSON.stringify({ h0, h2, l2 }));
 
   // ── ٣ ‏D810: النقرتان على الرسم نفسِه (وفيه مؤشّر D7M) ⇒ هو وحده؛ وزرُّ العودة في رأسه يعيد الكلّ ──

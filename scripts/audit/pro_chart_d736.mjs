@@ -262,7 +262,9 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   });
   const nums = (t) => t.v.filter(x => /^-?\d+\.\d+$/.test(x)).length;
   const srTag = panes.tags.find(t => t.k === "stochrsi");
-  say(panes.n === 3 && panes.tags.length === 2 && [...panes.tags].sort((a, b) => a.y - b.y).every((t, i, arr) => !i || t.y - arr[i - 1].y > 40) && panes.tags.every(t => t.y > panes.stage[0] + 100 && t.y < panes.stage[1])
+  /* ‏D857 (المالك 2026-12-01): RSI السادة ظاهرٌ افتراضاً بلوحته — فاللوحاتُ أربعٌ والوسومُ ثلاثة، ولـRSI قيمتُه */
+  const rsiTag = panes.tags.find(t => t.k === "rsi");
+  say(panes.n === 4 && panes.tags.length === 3 && !!rsiTag && nums(rsiTag) === 1 && /RSI 20 close/.test(rsiTag.t) && [...panes.tags].sort((a, b) => a.y - b.y).every((t, i, arr) => !i || t.y - arr[i - 1].y > 40) && panes.tags.every(t => t.y > panes.stage[0] + 100 && t.y < panes.stage[1])
       && nums(panes.tags.find(t => t.k === "cvd") || { v: [] }) >= 1 && !!srTag && nums(srTag) === 2
       && /Stoch RSI 3 3 14 14/.test(srTag.t) && panes.tags.every(t => t.f >= 9.5),
       `${label}: Stoch RSI وCVD D7M لكلٍّ لوحتُه الحقيقيةُ بقيمه — لا رسمٌ فارغ ولا تداخل، والخطُّ ≥ 9.5px`, panes.tags.map(t => `${t.k} ${t.v.join(" ")} @${Math.round(t.y)}`).join(" | "));

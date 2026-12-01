@@ -76,7 +76,8 @@ const proSrc = (await import("node:fs")).readFileSync(join(FRONT, "src/component
 // ‏D744 (المالك 2026-11-15): «لا أريد كثرةَ المؤشّرات — CVD ومؤشّرُ الدحم وStoch RSI» — فلا RSI ولا Stochastic ولا MACD ولا متوسّطات
 say(/\["stochrsi", "Stoch RSI"/.test(proSrc) && /\["cvd", "CVD D7M"/.test(proSrc) && /\["d7m", "D7M"/.test(proSrc) && /sp_chart_ind/.test(proSrc) && /sp_cvd_cfg/.test(proSrc)
     // ‏D756 (المالك 2026-11-16): «لم أجد مؤشّر الماكد — لازم يكون موجوداً» — فـMACD مسموحٌ ومطلوب، وما سواه باقٍ على المنع
-    && /\["macd", "MACD"/.test(proSrc) && !/\["(rsi|stoch|sma20|sma50|sma200)", /.test(proSrc)
+    // ‏D857 (المالك 2026-12-01): «أبغاك تضع الـRSI السادة — إعدادُه 20 — بمحرّك الترند والتباعد» — فـRSI مطلوبٌ كذلك، وما سواه باقٍ على المنع
+    && /\["macd", "MACD"/.test(proSrc) && /\["rsi", "RSI"/.test(proSrc) && !/\["(stoch|sma20|sma50|sma200)", /.test(proSrc)
     && /cvdD7M\(bars/.test(proSrc) && /import ProChart from "\.\.\/chart\/ProChart"/.test((await import("node:fs")).readFileSync(join(FRONT, "src/components/market/TradeRoom.tsx"), "utf-8")),
     "٦ج والرسمُ الاحترافيّ في الغرفة (‏D736) يحمل المؤشّراتِ نفسَها بإعداداتها المحفوظة، ومعها MACD (‏D756)");
 
@@ -161,8 +162,11 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   const panes = await page.evaluate(() => [...document.querySelectorAll('[data-role="pane-tag"]')].map(e => ({ t: e.textContent, y: e.getBoundingClientRect().top })));
   const ys = panes.map(p => p.y);
   const nPanes = await page.evaluate(() => Number(document.querySelector('[data-role="pro-chart"]')?.dataset.panes || 0));
-  say(panes.length === 2 && nPanes === 3 && ys.every((y, i) => i === 0 || y - ys[i - 1] > 40) && /CVD D7M · مستويات 200/.test(panes[1]?.t || "")
-      && /Stoch RSI 3 3 14 14 close/.test(panes[0]?.t || "") && panes.every(p => /\d\.\d/.test(p.t.replace(/3 3 14 14|200/g, "")))
+  /* ‏D857: ومعهما RSI السادة بلوحته (ظاهرٌ افتراضاً) — فاللوحاتُ أربعٌ والوسومُ ثلاثة، كلٌّ يُعرف باسمه لا بترتيبه */
+  const pt = (re) => panes.find(p => re.test(p.t))?.t || "";
+  const sortedYs = [...ys].sort((a, b) => a - b);
+  say(panes.length === 3 && nPanes === 4 && sortedYs.every((y, i) => i === 0 || y - sortedYs[i - 1] > 40) && /CVD D7M · مستويات 200/.test(pt(/CVD/))
+      && /Stoch RSI 3 3 14 14 close/.test(pt(/Stoch RSI/)) && /^RSI 20 close/.test(pt(/^RSI/)) && panes.every(p => /\d\.\d/.test(p.t.replace(/3 3 14 14|200|RSI 20/g, "")))
       && JSON.stringify(menuItems) === JSON.stringify(["vol", "stochrsi", "cvd", "macd", "d7m"]),
       `${label}: المؤشّراتُ والحجم و‏MACD (‏D756) — Stoch RSI وCVD D7M في لوحتين حقيقيتين لا تتداخلان، ولكلٍّ قيمُه`, panes.map(p => `${p.t}@${Math.round(p.y)}`).join(" | ") + " · " + menuItems.join(",")); 
   if (SHOTS) { const el = await page.$('[data-role="troom"]'); if (el) await el.screenshot({ path: join(SHOTS, `room_${vp.width}_${theme}.png`) }); }

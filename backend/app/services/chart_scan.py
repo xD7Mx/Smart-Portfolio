@@ -356,6 +356,8 @@ async def scan(market: str, ai: bool = True) -> dict:
                                     + ("" if agree else " — يعاكس الفرصة")]
                     r["quality"] = max(0, min(100, r["quality"] + (5 if agree else -5)))
                     r["rsi_div"] = {"kind": dv["kind"], "agree": agree}
+                    if r["quality"] < MIN_Q:                      # المعاكسُ قد ينزل بها تحت العتبة — فلا تُعرض فرصةً كسائر ما دونها
+                        return
                 row = uni.get(s) or {}
                 it = item(s, (name_of(s) if market == "sa" else None) or row.get("description") or row.get("name"), r, bars, market)
                 if market == "us" and isinstance(row.get("sector"), str):

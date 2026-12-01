@@ -6,7 +6,7 @@
    فوجهُ اللوحة: الكلمةُ بلونها ودرجتُها، وميزانٌ واحدٌ كميزان السعر العادل (‏TrendBar — المحايدُ في الوسط، والفقاعةُ البيضاءُ تميل نحو الأحمر
    هبوطاً ونحو الأخضر صعوداً بقدر القوّة)؛ والأرقامُ والشواهدُ تحت اللوحة إن ضُغطت (وعند المرور). والحسابُ في ‏analysis/pulse لم يتغيّر. */
 import { useState } from "react";
-import { TrendingUp, TrendingDown, MoveHorizontal, Droplets, ChevronDown } from "lucide-react";
+import { TrendingUp, TrendingDown, MoveHorizontal, Droplets, ChevronDown, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import type { Force, Side } from "../analysis/pulse";
 import { TrendBar } from "../common/ValueBars";
 
@@ -29,7 +29,10 @@ function Card({ k, f, role, icon }: { k: string; f: Force; role: string; icon: R
         <span className="fp-body">
           <span className="fp-k">{k}</span>
           <span className="fp-v"><b data-role="fp-word">{f.word}</b>{!na && <span className="fp-lv">{f.level}</span>}
-            {f.tag && <span className="fp-tag" data-role="fp-tag">{f.tag}</span>}</span>
+            {/* ‏D861: على الجوال أيقونةٌ وحدها (اسمُها لقارئ الشاشة وتلميحٌ بالمرور) — فلا تصير اللوحةُ دورين */}
+            {f.tag && <span className="fp-tag" data-role="fp-tag" title={f.tag} aria-label={f.tag}>
+              {/(شرائي|تجميع)/.test(f.tag) ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}
+              <span className="fp-tag-t">{f.tag}</span></span>}</span>
           {na ? <span className="fp-na">{f.stat || "غير متوفّر"}</span>
             : <span className="fp-gauge" data-role="fp-gauge" data-score={gaugeScore(f)}><TrendBar score={gaugeScore(f)} /></span>}
         </span>

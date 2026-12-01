@@ -488,6 +488,7 @@ async def index_quote() -> dict | None:
     }
     from app.services import cache
     cache.set(INDEX_KEY, out, INDEX_TTL)
+    cache.set(INDEX_KEY + ":last", out, 3600)      # ‏D859: آخرُ رقمٍ مقروءٍ لمن لا ينتظر (القائمة)
     return out
 
 

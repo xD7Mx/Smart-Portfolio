@@ -5,7 +5,7 @@
    الرمزُ يُعرض مرّةً واحدة ويُخزَّن في الخادم مُجزَّأً، ويُلغى من هنا فيتوقّف الويدجت فوراً. */
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Check, KeyRound, Trash2 } from "lucide-react";
+import { Copy, Check, KeyRound, Trash2, CandlestickChart, ExternalLink } from "lucide-react";
 import { marketApi, widgetApi } from "../../services/api";
 import { widgetScript } from "../../lib/widgetScript";
 import { copyText } from "../../lib/symbols";
@@ -116,6 +116,25 @@ export default function WidgetCard() {
             {copied === v ? <Check size={14} /> : <Copy size={14} />}
           </button>
         ))}
+      </div>
+
+      {/* ‏D860 (المالك 2026-12-01: «أضغط إضافة إلى الشاشة فتظهر المحفظةُ نفسُها — كيف أحدّد تطبيقَ الرسم؟»): تطبيقُ الرسم صفحتُه «/chart-app» ببيانه
+          وأيقونته واسمه «الرسم» — والإضافةُ إلى الشاشة الرئيسية من سفاري وحده (لا من داخل تطبيق المحفظة المثبَّت: لا زرَّ مشاركةٍ فيه) */}
+      <div className="widget-chartapp mt-5" data-role="widget-chartapp">
+        <h4 className="widget-ch"><CandlestickChart size={15} />تطبيقُ الرسم على الشاشة الرئيسية</h4>
+        <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-1.5 mb-3">
+          <li>اضغط «نسخ رابط تطبيق الرسم» هنا.</li>
+          <li>افتح <b>سفاري</b> (لا تطبيقَ المحفظة المثبَّت) والصق الرابط وافتحه — ستظهر صفحةُ الرسم وحدها.</li>
+          <li>اضغط زرّ <b>المشاركة</b> ← «إضافة إلى الشاشة الرئيسية» — الاسمُ «الرسم» والأيقونةُ شموع؛ اضغط «إضافة».</li>
+        </ol>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" className="btn-primary widget-btn" data-role="widget-chartapp-copy"
+            onClick={() => copy("chartapp", `${window.location.origin}/chart-app`)}>
+            {copied === "chartapp" ? <Check size={15} /> : <Copy size={15} />}<span>{copied === "chartapp" ? "نُسخ الرابط" : "نسخ رابط تطبيق الرسم"}</span>
+          </button>
+          <a className="btn-ghost widget-btn" href="/chart-app" data-role="widget-chartapp-open"><ExternalLink size={15} /><span>افتح تطبيقَ الرسم</span></a>
+          <code dir="ltr" className="widget-pval" data-role="widget-chartapp-url">{`${window.location.origin}/chart-app`}</code>
+        </div>
       </div>
 
       {fresh && (

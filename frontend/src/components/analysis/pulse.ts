@@ -94,5 +94,7 @@ export function liquidityForce(bars: VBar[], volOk: boolean): Force | null {
   ];
   const L = liquidity(bars, 20, false);
   return { side, word: side === "up" ? "داخلةٌ للصعود" : side === "down" ? "خارجةٌ للهبوط" : "متوازنة", level: levelWord(strength, true), strength,
-    stat: rv == null ? null : `الحجم ${rv.toFixed(1)}×`, why, tag: L.state !== "محايد" && L.state !== "—" ? L.state : null };
+    /* ‏D861 (المالك 2026-12-01: «كلمةُ جفاف سيولة تكبّر اللوحةَ على الجوال — ألغِها، يكفينا المؤشّرُ نفسُه»): الجفافُ لا وسمَ له — العدّادُ
+       والكلمةُ (متوازنة · ضعيفة) يقولانه؛ ويبقى وسمُ الحيتان (اندفاع · تجميع · انهيار · تصريف) وعلى الجوال أيقونةً لا كلمة */
+    stat: rv == null ? null : `الحجم ${rv.toFixed(1)}×`, why, tag: L.state !== "محايد" && L.state !== "—" && !L.dry ? L.state : null };
 }

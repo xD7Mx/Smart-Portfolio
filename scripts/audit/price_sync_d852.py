@@ -58,7 +58,7 @@ tr = (ROOT / "frontend/src/components/market/TradeRoom.tsx").read_text(encoding=
 check(tr.count("refetchInterval: listEvery") == 3 and 'ACT.includes(ses?.sa?.state || "") ? 5_000' in tr and "refetchInterval: 60_000" not in tr,
       "٢ القوائمُ الثلاث («محفظتي» والقائمتان) بإيقاع الجلسة — خمسُ ثوانٍ والسعوديُّ مفتوح")
 check("const withLive = (r: Row): Row => (r.symbol === symbol && live?.price != null" in tr
-      and "renderRow(withLive(r), i, editing && owner)" in tr and "renderRow(withLive(r), i, false)" in tr,
+      and "renderRow(withLive(r), i, editing && owner)" in tr and "renderRow(withLive(r), i, false, list2, rows2.length)" in tr,   # ‏D856: القسمُ الثاني بقائمته
       "٣ صفُّ الشركة المفتوحة يقرأ السعرَ الحيَّ نفسَه الذي يقرؤه الرسم")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

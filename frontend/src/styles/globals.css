@@ -3526,7 +3526,9 @@ html[dir="ltr"] .exit-anim .mobile-drawer { animation-name: drawerOutL !importan
 .fp-v { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; line-height: 1.3; min-width: 0; }
 .fp-v b { font-size: 14px; font-weight: 800; color: var(--fp-c); transition: color .35s ease; }
 .fp-lv { font-size: 11.5px; font-weight: 700; color: var(--ink); }
-.fp-tag { font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; color: var(--fp-c); background: color-mix(in srgb, var(--fp-c) 14%, transparent); }
+.fp-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; color: var(--fp-c); background: color-mix(in srgb, var(--fp-c) 14%, transparent); }
+/* ‏D861: على الجوال الوسمُ أيقونةٌ وحدها — اللوحةُ سطرٌ لا دوران */
+@media (max-width: 767px) { .fp-tag { padding: 2px 4px; } .fp-tag-t { display: none; } .fp-v { flex-wrap: nowrap; } }
 .fp-bar { position: relative; display: block; height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .fp-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--v, 0%); border-radius: inherit; background: var(--fp-c);
   transition: width .5s cubic-bezier(.2, .7, .2, 1), background-color .35s ease; }
@@ -4568,6 +4570,8 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .troom-one { min-width: 0; }
 @media (max-width: 767px) {
   .troom-mhead .troom-wide-btn { order: 3; }
+  /* ‏D858 (المالك 2026-12-01: «زرُّ الشاشات على الجوال صعد فوق جنب اسم الشركة — قبحٌ بصريّ؛ خلّه تحت بجانب تحليل الرسم وقبل التكبير») */
+  .troom-mhead .troom-layctl { order: 3; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }
 
@@ -4814,3 +4818,8 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .troom-x:hover, .troom-x:focus-visible { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 10%, transparent); }
 @media (hover: none) { .troom-x { opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { .troom-x { transition: none; } }
+
+/* ══ ‏D860 تطبيقُ الرسم في صفحة الويدجت — رابطُه وخطواتُ إضافته ══ */
+.widget-chartapp { padding-top: 14px; border-top: 1px solid var(--hairline); }
+.widget-ch { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800; color: var(--fg-strong); margin-bottom: 8px; }
+.widget-chartapp .widget-pval { overflow-wrap: anywhere; }

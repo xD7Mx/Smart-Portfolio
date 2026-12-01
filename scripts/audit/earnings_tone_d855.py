@@ -55,8 +55,8 @@ check("2025-11-20" not in by and by["2025-11-19"]["tone"] == "up" and by["2025-0
       "٣ لا لونَ بلا رقم، ولا تكرارَ بجوار نتيجةٍ مقروءة، والقادمُ «قادم»")
 pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
 css = (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8")
-check('const ern = es.find(e => e.k === "earnings" && e.tone);' in pc and 'up: ["--pos-ink"' in pc and 'down: ["--neg-ink"' in pc and 'flat: ["--gauge-warn"' in pc
-      and 'D: ["--info-ink"' in pc and '.ce-ic[data-tone="up"]' in css and '.ce-ic[data-tone="flat"]' in css,
+check('const ern = es.find(e => e.k === "earnings" && e.tone);' in pc and 'up: "--pos-ink"' in pc and 'down: "--neg-ink"' in pc and 'flat: "--gauge-warn"' in pc
+      and 'D: "--info-ink"' in pc and '.ce-ic[data-tone="up"]' in css and '.ce-ic[data-tone="flat"]' in css,
       "٤ الرسمُ والقائمةُ يلوّنان ‏E بنتيجته، والتوزيعُ أزرق")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

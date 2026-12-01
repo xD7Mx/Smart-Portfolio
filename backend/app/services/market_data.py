@@ -1710,6 +1710,30 @@ class SahmakAdapter:
 
 # ─── Market Data Service (Router) ────────────────────────────
 
+_index_task = None
+
+
+def _kick_index() -> None:
+    """‏D859: جلبُ «تاسي» من خدمة المؤشّر في الخلفية — نداءٌ واحدٌ في الطريق، ويحفظ آخرَ رقمٍ ساعةً لمن لا ينتظر."""
+    global _index_task
+    import asyncio
+    if _index_task is not None and not _index_task.done():
+        return
+
+    async def run():
+        from app.services import cache as _c, tadawul_market as TM
+        try:
+            q = await TM.index_quote()
+            if q and q.get("price"):
+                _c.set(TM.INDEX_KEY + ":last", q, 3600)
+        except Exception as e:                                     # noqa: BLE001
+            logger.debug("تاسي في الخلفية: {}", type(e).__name__)
+    try:
+        _index_task = asyncio.get_running_loop().create_task(run())
+    except RuntimeError:
+        pass
+
+
 class MarketDataService:
     """
     Central market data service.
@@ -1799,7 +1823,7 @@ class MarketDataService:
                 return data.to_dict()
         return None
 
-    async def get_prices(self, symbols: List[str], budget: float = 6.0) -> dict:
+    async def get_prices(self, symbols: List[str], budget: float = 6.0) -> dict:  # noqa: C901
         """أسعارُ مجموعةٍ — «تداول» لما تحمله، والمزوّدُ لما بقي (D330).
 
         وهذا مسارُ المحفظة والفرز: كان يُنادي ياهو لكلّ رمزٍ على حِدة،
@@ -1817,10 +1841,10 @@ class MarketDataService:
                 from app.services import cache as _c
                 iq = _c.get(TM.INDEX_KEY)
                 if iq is None:
-                    try:
-                        iq = await TM.index_quote()
-                    except Exception:                                 # noqa: BLE001
-                        iq = None
+                    # ‏D859: لا تنتظر القائمةُ خدمةَ المؤشّر — قِيس أوّلُ نداءٍ باردٍ للقائمة 19.5 ثانية لأنه كان ينتظرها هنا. فيُوقَظ جلبُها في الخلفية
+                    # (نداءٌ واحدٌ في الطريق) ويُقرأ آخرُ رقمٍ محفوظ، وإلّا فالمزوّدُ لهذه المرّة وحدها
+                    _kick_index()
+                    iq = _c.get(TM.INDEX_KEY + ":last")
                 if iq and iq.get("price"):
                     out[s] = {"symbol": s, "price": iq["price"], "change": iq.get("change"), "change_pct": iq.get("change_pct"),
                               "prev_close": iq.get("prev_close"), "source": "تداول"}

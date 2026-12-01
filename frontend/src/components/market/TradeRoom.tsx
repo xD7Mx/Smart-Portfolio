@@ -17,7 +17,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Pencil, Check, Trash2, Layers, Settings2, ChevronUp, ChevronDown, ArrowUpDown, Maximize2, Minimize2, Link2, Circle, CircleDot } from "lucide-react";
-import ProChart from "../chart/ProChart";
+import ProChart, { barsQuery, mainTf } from "../chart/ProChart";
 import ChartRead, { type ReadFrame } from "../chart/ChartRead";
 import CompanyLogo from "../common/CompanyLogo";
 import CheckBox from "../common/CheckBox";
@@ -309,6 +309,25 @@ export default function TradeRoom() {
   const market: "us" | "sa" = isSaudi(symbol) || /TASI/i.test(symbol) ? "sa" : "us";
   /* السعرُ الحيُّ وحالةُ السوق للرمز المفتوح — النداءُ نفسُه الذي يقرؤه الرسم (مفتاحٌ واحد)، فالأيقونةُ بجانب الاسم تتبع الجلسةَ لحظةً بلحظة */
   const { data: live } = useLive(symbol);
+  /* ‏D859: شموعُ الشركة تُجلب قبل اختيارها — عند المرور واللمس فوراً، وفي وقت الفراغ لأوّل اثني عشر صفّاً من القائمة المفتوحة (واحداً بعد واحد،
+     وما في الذاكرة حديثاً لا يُعاد) — فالتنقّلُ من شركةٍ إلى شركة يرسم من الذاكرة لا من الشبكة */
+  const prefetchBars = (s: string) => { if (s) qc.prefetchQuery({ ...barsQuery(s, mainTf()), staleTime: 60_000, gcTime: 30 * 60_000 }).catch(() => {}); };
+  const warmKey = rows.slice(0, 12).map(r => r.symbol).join(",");
+  useEffect(() => {
+    const syms = warmKey ? warmKey.split(",").filter(s => s && s !== symbol) : [];
+    if (!syms.length) return;
+    let stop = false, t = 0;
+    const idle = (cb: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(cb, { timeout: 3000 }) : window.setTimeout(cb, 400));
+    const next = () => {
+      if (stop || document.visibilityState === "hidden") return;
+      const s = syms.shift();
+      if (!s) return;
+      qc.prefetchQuery({ ...barsQuery(s, mainTf()), staleTime: 5 * 60_000, gcTime: 30 * 60_000 }).catch(() => {})
+        .finally(() => { t = window.setTimeout(() => idle(next), 250); });
+    };
+    t = window.setTimeout(() => idle(next), 1800);           // بعد أن يستقرّ رسمُ الشركة المفتوحة
+    return () => { stop = true; window.clearTimeout(t); };
+  }, [warmKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   /* ‏D852: صفُّ الشركة المفتوحة في الرسم يقرأ السعرَ الحيَّ نفسَه الذي يقرؤه الرسم — رقمٌ واحدٌ لا رقمان */
   const withLive = (r: Row): Row => (r.symbol === symbol && live?.price != null
     ? { ...r, price: live.price, change_pct: live.change_pct ?? r.change_pct } : r);
@@ -396,7 +415,8 @@ export default function TradeRoom() {
     const byName = isSaudi(r.symbol) || isIdx(r.symbol);
     return (
       <div key={r.symbol} className={"troom-row card-rise" + (on ? " on" : "")} style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }} data-sym={r.symbol}>
-        <button type="button" className="troom-pick" onClick={() => pick(r.symbol)} aria-pressed={on} data-role="troom-row" title={r.name}>
+        <button type="button" className="troom-pick" onClick={() => pick(r.symbol)} aria-pressed={on} data-role="troom-row" title={r.name}
+          onPointerEnter={() => prefetchBars(r.symbol)} onTouchStart={() => prefetchBars(r.symbol)} onFocus={() => prefetchBars(r.symbol)}>
           <CompanyLogo symbol={r.symbol} size={24} />
           <span className="min-w-0 flex-1 text-start">
             {o ? (<>

@@ -82,6 +82,14 @@ function useTfFav() {
 function lsGetRaw(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 /* ‏D782: الشاشاتُ المتعدّدة — لكلّ شاشةٍ إطارُها ومؤشّراتُها (الأولى كما هي، والبقيّةُ أربعُ ساعاتٍ فساعةٌ فربعُ ساعةٍ افتراضاً) */
 const SLOT_TF = ["1wk", "4h", "1h", "15m"];
+/* ‏D859 (المالك 2026-12-01: «تحميلُ الرسم يأخذ وقتاً — لما أختار من شركةٍ إلى شركة اجعله يفتح أسرع»): مفتاحُ الشموع ونداؤها في موضعٍ واحد —
+   فتجلبها القائمةُ مسبقاً (عند المرور واللمس، وفي وقت الفراغ لأوّل صفوفها) بالمفتاح نفسِه الذي يقرؤه الرسم، فيُرسم فوراً من الذاكرة */
+export const barsQuery = (symbol: string, tf: string) => ({
+  queryKey: ["bars", symbol, tf] as const,
+  queryFn: () => marketApi.bars(symbol, tf).then(r => (Array.isArray(r.data?.data) ? r.data.data : [])),
+});
+/** إطارُ الشاشة الرئيسة كما يقرؤه الرسمُ نفسُه (المحفوظُ أو الافتراضيّ) */
+export function mainTf(): string { try { const v = localStorage.getItem("sp_chart_tf"); return v && parseTf(v) ? v : SLOT_TF[0]; } catch { return SLOT_TF[0]; } }
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* وضعُ التصفّح الخاصّ */ } };
@@ -155,8 +163,8 @@ const IND_STOCK: Record<IndKey, boolean> = { vol: true, stochrsi: false, rsi: fa
 const barDay = (t: string | number) => (typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10));
 /* ‏D855 (المالك 2026-12-01: «الأيقوناتُ انعكاسٌ لحالة الخبر كتريدنق فيو — أرباحٌ فاقت أخضر، دون التوقّع أحمر، في حدوده برتقاليّ»):
    ‏E بلون نتيجته، والقادمُ وما لا نتيجةَ مقروءةً له رماديّ؛ والتوزيعُ أزرقُ والتقسيمُ بنفسجيّ — فلا يُخلط أخضرُ التوزيع بأخضر الأرباح */
-const BADGE_TOK: Record<string, [string, string]> = { D: ["--info-ink", "#2563eb"], S: ["--brand-ink", "#5b52d3"], E: ["--ink-muted", "#6b7280"] };
-const TONE_TOK: Record<string, [string, string]> = { up: ["--pos-ink", "#16a34a"], down: ["--neg-ink", "#dc2626"], flat: ["--gauge-warn", "#d97706"] };
+const BADGE_TOK: Record<string, string> = { D: "--info-ink", S: "--brand-ink", E: "--ink-muted" };
+const TONE_TOK: Record<string, string> = { up: "--pos-ink", down: "--neg-ink", flat: "--gauge-warn" };
 export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | number }[]): Badge[] {
   if (!ev?.length || bars.length < 2) return [];
   const first = barDay(bars[0].time), last = barDay(bars[bars.length - 1].time), n = bars.length;
@@ -173,8 +181,8 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
     const letters = [...new Set(es.map(e => e.letter as string))];
     const k = letters.length === 1 ? letters[0] : "";
     const ern = es.find(e => e.k === "earnings" && e.tone);
-    const [v, fb] = (ern && TONE_TOK[ern.tone as string]) || BADGE_TOK[k] || ["--ink-muted", "#6b7280"];
-    return { x, text: letters.join(""), color: tok(v, fb),
+    const v = (ern && TONE_TOK[ern.tone as string]) || BADGE_TOK[k] || "--ink-muted";
+    return { x, text: letters.join(""), color: tokv(v),
       tip: es.map(e => `${e.label} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}${e.title && e.k === "earnings" ? `\n${e.title}` : ""}`).join("\n") };
   });
 }
@@ -272,8 +280,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
 
   /* ── البيانات ── */
   const { data: raw, isError, isPending } = useQuery({
-    queryKey: ["bars", symbol, tf],
-    queryFn: () => marketApi.bars(symbol, tf).then(r => (Array.isArray(r.data?.data) ? r.data.data : [])),
+    ...barsQuery(symbol, tf),
     enabled: !!symbol, retry: 1, staleTime: 10_000, gcTime: BARS_GC,
     /* الشمعةُ الجاريةُ تتحرّك مع التداول — الخادمُ يكتبها من جلسة «تداول» الرسمية ومن شموع المصدر */
     refetchInterval: tfIntraday(tf) ? 30_000 : 60_000,
