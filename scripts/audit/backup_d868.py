@@ -52,6 +52,21 @@ check(not leak and 'scope = drive.file' in st and 'os.chmod(sys.argv[1], 0o600)'
       and "BACKUP_PASSPHRASE: ${{ inputs.task == 'backup_setup' && secrets.BACKUP_PASSPHRASE || '' }}" in wf
       and wf.count("secrets.") == 2,
       "١ب والسرّان لا يصلان إلا مهمّةَ الإعداد، ولا يُطبعان، ويُكتبان 600، ونطاقُ الدرايف ما ينشئه التطبيقُ وحده", f"{len(leak)} سطرَ تسريب")
+# ‏D868 (قِيس على الخادم 2026-12-02): rclone الحديث يطبع الرمزَ مرمَّزاً بـbase64 لا نصَّ JSON — فرفض الإعدادُ رمزاً صحيحاً
+blk = st[st.index("python3 - \"$CONF/rclone.conf\" <<'PY'"):]
+blk = blk[blk.index("\n") + 1:blk.index("\nPY\n")]
+import base64, json as _json  # noqa: E401,E402
+tj = _json.dumps({"access_token": "a", "token_type": "Bearer", "refresh_token": "r1", "expiry": "2026-12-02T00:00:00Z"})
+b64 = base64.urlsafe_b64encode(_json.dumps({"token": tj}).encode()).decode().rstrip("=")
+mk = lambda x: f"Paste the following into your remote machine --->\r\n{x}\r\n<---End paste\r\n"   # noqa: E731
+got = []
+for sample in (tj, mk(tj), mk(b64), "garbage"):
+    with tempfile.TemporaryDirectory() as td:
+        rr = subprocess.run(["python3", "-c", blk, os.path.join(td, "c.conf")], env={**os.environ, "GDRIVE_TOKEN": sample}, capture_output=True, text=True)
+        cf = pathlib.Path(td, "c.conf")
+        got.append(rr.returncode == 0 and cf.exists() and '"refresh_token":"r1"' in cf.read_text() and "scope = drive.file" in cf.read_text()
+                   and oct(cf.stat().st_mode & 0o777) == "0o600" and "r1" not in rr.stdout + rr.stderr)
+check(got == [True, True, True, False], "١ج رمزُ الدرايف يُقرأ بصيغتيه (JSON · base64 الحديثة) ولو نُسخ بعلاماته، ويُكتب 600 بلا طباعة، والعبثُ يُرفض", str(got))
 check('mem_gate.sh" 200' in bk and "trap finish EXIT" in bk and "تعذّر النسخُ الاحتياطيّ الليلة" in bk and "✅ نُسخت المحفظة الذكية" in bk
       and "time(4, 20), ZoneInfo('Asia/Riyadh')" in st and "# sp-backup-d868" in st and "grep -v '# sp-backup-d868'" in st,
       "٢ بوّابةُ الذاكرة أوّلاً، وإبلاغُ المالك نجاحاً أو تعذّراً بخطوته، وموعدٌ واحدٌ 04:20 بتوقيت الرياض لا يتكرّر")

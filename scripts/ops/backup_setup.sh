@@ -26,10 +26,11 @@ if [ ! -x "$BIN/rclone" ]; then
   curl -fsSL -m 180 -o "$T/r.zip" "https://downloads.rclone.org/rclone-current-linux-$A.zip" \
     || curl -fsSL -m 180 -o "$T/r.zip" "https://github.com/rclone/rclone/releases/download/v1.68.2/rclone-v1.68.2-linux-$A.zip"
   python3 - "$T/r.zip" "$BIN/rclone" <<'PY'
-import sys, zipfile
+import shutil, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 m = next(n for n in z.namelist() if n.endswith("/rclone"))
-open(sys.argv[2], "wb").write(z.read(m))
+with z.open(m) as src, open(sys.argv[2], "wb") as dst:              # تدفّقاً لا دفعةً — الخادمُ ضيّقُ الذاكرة
+    shutil.copyfileobj(src, dst, 1 << 20)
 PY
   chmod 700 "$BIN/rclone"; rm -rf "$T"
 fi
@@ -37,14 +38,38 @@ echo "• أداةُ الرفع: $("$BIN/rclone" version | head -1)"
 
 # ٢ إعدادُ الدرايف — الرمزُ يُنظَّف ممّا قد يُنسخ معه (سطورُ العلامات والمسافات) ويُتحقّق أنه رمزٌ صالح، ثمّ يُكتب ولا يُطبع
 python3 - "$CONF/rclone.conf" <<'PY'
-import json, os, sys
+import base64, json, os, re, sys
 raw = os.environ["GDRIVE_TOKEN"]
+
+
+def as_json(s):
+    try:
+        return json.loads(s)
+    except Exception:                                              # noqa: BLE001
+        return None
+
+
+# ‏rclone authorize يطبع الرمزَ بإحدى صيغتين: نصَّ JSON بين { و}، أو (في إصداراته الحديثة) سطراً مرمَّزاً بـbase64 فيه {"token": "…"}
+tok = None
 i, j = raw.find("{"), raw.rfind("}")
-if i < 0 or j <= i:
-    sys.exit("✘ رمزُ الدرايف لا يشبه ما يطبعه rclone authorize — انسخه كاملاً من { إلى }")
-tok = json.loads(raw[i:j + 1])
-if not tok.get("refresh_token"):
-    sys.exit("✘ رمزُ الدرايف بلا refresh_token — أعد الخطوة ٣ وانسخ السطرَ كاملاً")
+if i >= 0 and j > i:
+    tok = as_json(raw[i:j + 1])
+if tok is None:
+    for blob in sorted(re.findall(r"[A-Za-z0-9_+/=-]{40,}", raw), key=len, reverse=True):
+        pad = blob + "=" * (-len(blob) % 4)
+        for dec in (base64.urlsafe_b64decode, base64.b64decode):
+            try:
+                tok = as_json(dec(pad).decode("utf-8"))
+            except Exception:                                      # noqa: BLE001
+                tok = None
+            if tok is not None:
+                break
+        if tok is not None:
+            break
+if isinstance(tok, dict) and "refresh_token" not in tok and "token" in tok:
+    tok = as_json(tok["token"]) if isinstance(tok["token"], str) else tok["token"]
+if not isinstance(tok, dict) or not tok.get("refresh_token"):
+    sys.exit("✘ رمزُ الدرايف غيرُ مقروء — أعد الخطوة ٣ (rclone authorize … | clip) وضعه في GDRIVE_TOKEN من جديد")
 with open(sys.argv[1], "w", encoding="utf-8") as f:
     f.write("[spdrive]\ntype = drive\nscope = drive.file\ntoken = " + json.dumps(tok, separators=(",", ":")) + "\n")
 os.chmod(sys.argv[1], 0o600)
