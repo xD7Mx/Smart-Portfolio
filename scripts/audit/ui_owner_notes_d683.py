@@ -46,9 +46,10 @@ check(not re.search(r"GripVertical|ArrowUp|ArrowDown|ChevronUp|MoveVertical", co
       "٥ ولا زرَّ تحريكٍ ولا مقبضَ ظاهراً في البطاقة")
 mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
 api = rd("services/api.ts")
-check('@router.put("/watchlist/order", dependencies=[Depends(require_owner)])' in mk and "r.sort_order = pos[r.symbol]" in mk
+# ‏D879: لكلّ حسابٍ قائمتُه في قاعدته — فيحفظ صاحبُ الجلسة ترتيبَه (والعرضُ للقراءة فقط مرفوضٌ في require_auth)
+check('@router.put("/watchlist/order", dependencies=[Depends(require_auth)])' in mk and "r.sort_order = pos[r.symbol]" in mk
       and "sort_order=(last or 0) + 1" in mk and 'watchOrder: (symbols: string[]' in api,
-      "٦ والترتيبُ يُحفظ على الخادم للمالك وحده، والشركةُ الجديدة آخرَ القائمة لا وسطَ ترتيبه")
+      "٦ والترتيبُ يُحفظ على الخادم لصاحب القائمة في قاعدته، والشركةُ الجديدة آخرَ القائمة لا وسطَ ترتيبه")
 check("style={{ margin: 0 }}" in wl and "flex flex-col justify-start p-2 md:p-4" in wl and "line-clamp-2 min-h-[2.7em]" in wl,
       "٧ السعرُ لا يقصّه هامشُ الوميض، ورأسُ البطاقة لا ينزل في صفٍّ أطول، والاسمُ سطران محجوزان")
 # ── D684 ──

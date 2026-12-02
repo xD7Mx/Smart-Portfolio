@@ -37,10 +37,12 @@ d7 = (ROOT / "frontend/src/components/analysis/d7m.ts").read_text(encoding="utf-
 ov = (ROOT / "frontend/src/lib/chartOverlay.ts").read_text(encoding="utf-8")
 api = (ROOT / "frontend/src/services/api.ts").read_text(encoding="utf-8")
 
-# ١ ترتيبُ القوائم على الخادم بصلاحية المالك — ومسارُه قبل مسار القائمة الواحدة (لا يُقرأ «order» رقمَ قائمة)
-i_ord, i_patch = mk.find('@router.put("/watchlist/groups/order", dependencies=[Depends(require_owner)])'), mk.find('@router.patch("/watchlist/groups/{group_id}"')
-check(0 < i_ord < i_patch and "watchGroupsOrder" in api and "g.sort_order = pos[g.id]" in mk,
-      "١ ترتيبُ القوائم نفسِها على الخادم بصلاحية المالك (ما لم يُسمَّ يبقى بعدها بترتيبه — لا تضيع قائمة)")
+# ١ ترتيبُ القوائم على الخادم بصلاحية صاحب الحساب — ومسارُه قبل مسار القائمة الواحدة (لا يُقرأ «order» رقمَ قائمة)
+# ‏D879: لكلّ حسابٍ قوائمُه في قاعدته — فالصلاحيةُ «صاحبُ الجلسة» (‏require_auth: والعرضُ للقراءة فقط مرفوضٌ فيها)، لا المالكُ وحده
+i_ord, i_patch = mk.find('@router.put("/watchlist/groups/order", dependencies=[Depends(require_auth)])'), mk.find('@router.patch("/watchlist/groups/{group_id}"')
+check(0 < i_ord < i_patch and "watchGroupsOrder" in api and "g.sort_order = pos[g.id]" in mk
+      and '@router.put("/watchlist/groups/order", dependencies=[Depends(require_owner)])' not in mk,
+      "١ ترتيبُ القوائم نفسِها على الخادم بصلاحية صاحب الحساب في قاعدته (ما لم يُسمَّ يبقى بعدها بترتيبه — لا تضيع قائمة)")
 
 # ٢ الترسُ: إظهارٌ ورفعٌ وإنزالٌ وتسميةٌ وحذفٌ لكلّ قائمة، وترتيبُ العناصر — و«محفظتي» في المتصفّح والقوائمُ على الخادم، وانزلاقٌ لا قفز
 check(all(f'data-role="{k}"' in tr for k in ("troom-gup", "troom-gdown", "troom-grename", "troom-gdel", "troom-gorder", "troom-up", "troom-down"))

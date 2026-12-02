@@ -58,8 +58,12 @@ check("MainSessionLocal()" in rd(B / "app/core/users.py") and "def _main():" in 
       "١ والحساباتُ تُقرأ وتُكتب في الأصليّة دائماً — ولو كان الطلبُ لعضوٍ موجَّهٍ إلى قاعدته")
 
 # ٢ ─────────────────────────────────────────────────────────────────────────
-sys.path.insert(0, str(B))
+# مخزنُ الحالة إلى مجلّدٍ مؤقّت قبل أيّ استيرادٍ من app (‏audit_sandbox · D160) — لا فحصَ يكتب في بيانات المالك
+_SB = tempfile.mkdtemp(prefix="d879-")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 os.environ.setdefault("DATABASE_URL", "postgresql://x@/x")
+sys.path.insert(0, str(B))
 from app.core.tenancy import member_allowed  # noqa: E402
 
 deny = ["/api/v1/market/saqr", "/api/v1/market/saqr/run", "/api/v1/market/options-picks", "/api/v1/market/research-desk",
