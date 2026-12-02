@@ -128,8 +128,9 @@ case "$1" in
   exec)
     case "$A" in
       *pg_dump*) printf 'PGDMP-guard-dump-%s' "$(date +%N)" ;;
-      *pg_restore*) [ -n "${STUB_FAIL_RESTORE:-}" ] && exit 1; cat > "$RHOME/restored.dump"; cp "$LOCAL_COUNTS" "$RHOME/counts"; cp "$LOCAL_HASHES" "$RHOME/hashes" ;;
-      *md5*) if [ "$S" = local ]; then cat "$LOCAL_HASHES"; else cat "$RHOME/hashes"; fi ;;
+      *pg_restore*) [ -n "${STUB_FAIL_RESTORE:-}" ] && exit 1; cat > "$RHOME/restored.dump"; cp "$LOCAL_COUNTS" "$RHOME/counts"; cp "$LOCAL_HASHES" "$RHOME/hashes"; cp "$LOCAL_COLS" "$RHOME/cols" ;;
+      *information_schema.columns*) if [ "$S" = local ]; then cat "$LOCAL_COLS"; else cat "$RHOME/cols"; fi ;;
+      *md5*) if [ "$S" = local ]; then cat "$LOCAL_HASHES"; elif [ -n "${STUB_HASH_DRIFT:-}" ]; then sed 's/bbb222/bbb223/' "$RHOME/hashes"; else cat "$RHOME/hashes"; fi ;;
       *psql*) if [ "$S" = local ]; then cat "$LOCAL_COUNTS"; elif [ -n "${STUB_DRIFT:-}" ]; then sed 's/|5$/|4/' "$RHOME/counts"; else cat "$RHOME/counts"; fi ;;
       *SCHEDULER_ENABLED*) echo true ;;
       *TELEGRAM_ENABLED*) echo true ;;
@@ -171,10 +172,11 @@ def make_world(T):
     (lhome / ".local/bin").mkdir(parents=True); (lhome / ".local/bin/rclone").write_text("r")
     (T / "counts").write_text("holdings|5\ntransactions|9\n")
     (T / "hashes").write_text("holdings|aaa111\ntransactions|bbb222\n")
+    (T / "cols").write_text("id|i1\nlast_price|p1\nquantity|q1\n")
     (lhome / "sp_backup.sh").write_text("#!/bin/sh\necho local-backup\n")
     (crondir / "local").write_text(f"20 1 * * * bash x/backup.sh # sp-backup-d868\n7 3 * * * {lhome}/sp_backup.sh\n")
     env = {"PATH": f"{stubs}:/usr/bin:/bin", "HOME": str(lhome), "RHOME": str(rhome), "LOG": str(T / "log"), "CRONDIR": str(crondir),
-           "IMGDIR": str(imgdir), "LOCAL_COUNTS": str(T / "counts"), "LOCAL_HASHES": str(T / "hashes"), "SP_TEST": "1", "SP_BRANCH": "main", "SP_RSYNC_PATH": "rsync",
+           "IMGDIR": str(imgdir), "LOCAL_COUNTS": str(T / "counts"), "LOCAL_HASHES": str(T / "hashes"), "LOCAL_COLS": str(T / "cols"), "SP_TEST": "1", "SP_BRANCH": "main", "SP_RSYNC_PATH": "rsync",
            "TMPDIR": str(T), "LANG": "C.UTF-8"}
     return env, repo, rhome / "Smart-Portfolio"
 
@@ -213,13 +215,16 @@ else:
         v1 = run(env, "verify")
         log1 = (T / "log").read_text()
         untouched = snap == {p: p.read_bytes() for p in new.rglob("*") if p.is_file() and ".git/" not in str(p)}
-        (T / "new/hashes").write_text("holdings|aaa111\ntransactions|bbb999\n")
+        (T / "new/hashes").write_text("holdings|aaa999\ntransactions|bbb999\n")
+        (T / "new/cols").write_text("id|i1\nlast_price|p2\nquantity|q1\n")
         (new / "data/lastgood.json").write_text('{"s":2}')
         v2 = run(env, "verify")
         oke = (v1.returncode == 0 and "2 جدولاً متطابقاً محتوىً من 2" in v1.stdout and "كلُّ الملفّات متطابقةٌ محتوىً" in v1.stdout
                and untouched and "compose" not in log1 and "load" not in log1 and "save" not in log1
-               and v2.returncode == 0 and "≠ transactions" in v2.stdout and "✔ holdings" in v2.stdout and "data/lastgood.json" in v2.stdout)
-        check(oke, "٥هـ verify: بصمةُ محتوى كلّ جدولٍ وكلّ ملفٍّ هنا وهناك — تكشف رقماً واحداً وملفّاً واحداً، ولا تمسّ الطرفين",
+               and v2.returncode == 0 and "≠ transactions" in v2.stdout and "≠ holdings" in v2.stdout and "data/lastgood.json" in v2.stdout
+               and "holdings: يختلف في 1 عموداً من 3 ← last_price" in v2.stdout and "transactions: يختلف في 1 عموداً من 3 ← last_price" in v2.stdout
+               and "متطابق: id · quantity" in v2.stdout)
+        check(oke, "٥هـ verify: بصمةُ محتوى كلّ جدولٍ وكلّ ملفٍّ هنا وهناك — تكشف رقماً واحداً وملفّاً واحداً، وتسمّي العمودَ المختلفَ في كلّ جدولٍ يختلف، ولا تمسّ الطرفين",
               (v1.stdout + v1.stderr + v2.stdout)[-400:] if not oke else "")
 
         # ‏ب: تعثّرٌ في الاستعادة
@@ -242,6 +247,15 @@ else:
                and "# sp-backup-d868" in (T / "cron/local").read_text())
         check(okc, "٥ج صفوفٌ لا تتطابق والقديمُ واقف ← لا تحويل، ويعود القديم", (r.stdout + r.stderr)[-300:] if not okc else "")
 
+        # ‏ج٢: العددُ متطابقٌ والمحتوى يختلف
+        (T / "log").write_text("")
+        r = run(env, "cutover", STUB_HASH_DRIFT="1")
+        log = (T / "log").read_text()
+        okc2 = (r.returncode != 0 and "المحتوى لا يتطابق: transactions" in r.stdout + r.stderr and "local docker compose start" in log
+                and ovr.exists() and "remote docker compose up -d --no-build" in log and "TELEGRAM_ENABLED=false" in ovr.read_text())
+        check(okc2, "٥ج٢ العددُ متطابقٌ والمحتوى يختلف في جدولٍ واحد ← لا تحويل، ويعود القديم والجديدُ إلى التجربة",
+              (r.stdout + r.stderr)[-300:] if not okc2 else "")
+
         # ‏د: تحويلٌ سليم
         (T / "log").write_text("")
         r = run(env, "cutover")
@@ -251,7 +265,9 @@ else:
                and (T / "new/.sp-backup/pass").exists() and (T / "new/.local/bin/rclone").exists() and "# sp-backup-d868" in rc
                and "sp_backup.sh" in rc and (T / "new/sp_backup.sh").exists() and rc.count("sp-backup-d868") == 1
                and (T / "cron/local").read_text().strip() == "" and "sp_backup.sh" in (T / "old/.sp-crontab-before-migrate").read_text()
-               and "local docker compose stop db" in log and "local docker compose start" not in log and "✔ حُوِّل" in r.stdout)
+               and "local docker compose stop db" in log and "local docker compose start" not in log and "✔ حُوِّل" in r.stdout
+               and "remote docker compose stop backend" in log and "متطابقةُ المحتوى 2" in r.stdout and "كلُّ الملفّات متطابقةٌ محتوىً" in r.stdout
+               and log.index("remote docker compose stop backend") < log.index("remote docker compose up -d --no-build"))
         check(okd, "٥د تحويلٌ سليم ← الجديدُ كاملٌ بآخر البيانات ومعه النسخُ الليليّ وكلُّ مهامّ جدول القديم وملفّاتُها، والقديمُ واقفٌ بجدولٍ فارغٍ محفوظ",
               (r.stdout + r.stderr)[-300:] if not okd else "")
 
@@ -268,8 +284,10 @@ else:
 # ── ٦ عدٌّ واحد
 sqls = [re.search(r'^COUNT_SQL="(.*)"$', s, flags=re.M).group(1) for s in (bk, mig, rem)]
 hsql = [re.search(r'^HASH_SQL="(.*)"$', s, flags=re.M).group(1) for s in (mig, rem)]
-check(len(set(sqls)) == 1 and len(set(hsql)) == 1 and "md5(coalesce(string_agg(t::text" in hsql[0],
-      "٦ عدُّ الصفوف واحدٌ في النسخ الاحتياطيّ وطرفَي النقل، وبصمةُ المحتوى واحدةٌ في الطرفين")
+csql = [re.search(r'^COL_SQL="(.*)"$', s, flags=re.M).group(1) for s in (mig, rem)]
+check(len(set(sqls)) == 1 and len(set(hsql)) == 1 and "md5(coalesce(string_agg(t::text" in hsql[0] and len(set(csql)) == 1 and "'@T@'" in csql[0]
+      and '[[ "$T" =~ ^[a-z_][a-z0-9_]*$ ]]' in rem and '[[ "$t" =~ ^[a-z_][a-z0-9_]*$ ]]' in mig,
+      "٦ عدُّ الصفوف واحدٌ في النسخ الاحتياطيّ وطرفَي النقل، وبصمةُ المحتوى والعمودِ واحدةٌ في الطرفين — واسمُ الجدول يُتحقّق من حروفه قبل أن يوضع")
 # ‏٧ جدولُ المهامّ يُعرض كاملاً لكن بلا أسرار
 mk = re.search(r"^mask\(\) \{ (.*) \}$", mig, flags=re.M).group(1)
 sample = "0 3 * * * curl https://api.telegram.org/bot123456:ABCdefGHIjklMNO_pqr/sendMessage?chat_id=5&key=SECRETKEY https://u:p@h/x " + "A" * 40

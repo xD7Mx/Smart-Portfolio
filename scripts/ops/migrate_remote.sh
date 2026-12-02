@@ -5,7 +5,7 @@
 #   untrust                       ← يُزيله بعد اطمئنان المالك
 #   sha                           ← بصمةُ نسخة القاعدة التي وصلت
 #   restore                       ← القاعدةُ تُفرَّغ وتُستعاد من النسخة كما هي (‏--no-owner · --no-privileges كالاستعادة التجريبية D868)
-#   counts · hashes               ← صفوفُ كلّ جدولٍ وبصمةُ محتواه — تُقارن بالقديم
+#   counts · hashes · colhashes T ← صفوفُ كلّ جدولٍ وبصمةُ محتواه، وبصمةُ كلّ عمودٍ في جدولٍ واحد — تُقارن بالقديم
 #   cron_add                      ← أسطرُ جدول المهامّ من المدخل تُضاف بلا تكرار
 #   staging                       ← يعمل التطبيقُ للتجربة: بلا جدولةٍ ولا تلغرام (لا تتكرّر رسائلُ صقر ولا أوامرُه والقديمُ حيّ)
 #   live                          ← يعمل كاملاً: يُزال ملفُّ وضع التجربة
@@ -18,6 +18,7 @@ TAG="sp-migrate"
 # نفسُ عدّ النسخ الاحتياطيّ (‏backup.sh) — والحارسُ يُلزم التطابق
 COUNT_SQL="SELECT table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
 HASH_SQL="SELECT table_name || '|' || (xpath('/row/h/text()', query_to_xml(format('select md5(coalesce(string_agg(t::text, chr(10) order by t::text), chr(48))) as h from %I.%I t', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+COL_SQL="SELECT column_name || '|' || (xpath('/row/h/text()', query_to_xml(format('select md5(coalesce(string_agg(v, chr(10) order by v), chr(48))) as h from (select coalesce(%I::text, chr(1)) as v from public.%I) s', column_name, table_name), false, true, '')))[1]::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '@T@' ORDER BY 1"
 
 psql_q() { docker exec sp_postgres sh -c 'psql -qAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$1"; }
 
@@ -67,6 +68,10 @@ case "${1:-}" in
     cd "$ROOT"; psql_q "$COUNT_SQL" ;;
   hashes)
     cd "$ROOT"; psql_q "$HASH_SQL" ;;
+  colhashes)
+    T="${2:-}"
+    [[ "$T" =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "✘ اسمُ جدولٍ غيرُ مقبول"; exit 2; }
+    cd "$ROOT"; psql_q "${COL_SQL//@T@/$T}" ;;
   cron_add)
     # أسطرُ جدول القديم من المدخل تُضاف إلى جدول هذا الخادم — بلا تكرار، والموجودُ كما هو
     cur="$(crontab -l 2>/dev/null || true)"          # يُقرأ الجدولُ كاملاً قبل أن يُكتب
@@ -91,5 +96,5 @@ YML
     health
     echo "• الجدولة: $(docker exec sp_backend sh -c 'echo ${SCHEDULER_ENABLED:-true}') · تلغرام: $(docker exec sp_backend sh -c 'echo ${TELEGRAM_ENABLED:-false}')" ;;
   *)
-    echo "استعمال: migrate_remote.sh trust|untrust|sha|restore|counts|hashes|cron_add|staging|live"; exit 2 ;;
+    echo "استعمال: migrate_remote.sh trust|untrust|sha|restore|counts|hashes|colhashes|cron_add|staging|live"; exit 2 ;;
 esac

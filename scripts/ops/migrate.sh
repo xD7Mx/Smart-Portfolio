@@ -28,6 +28,9 @@ COUNT_SQL="SELECT table_name || '|' || (xpath('/row/c/text()', query_to_xml(form
 # ‏D874 (المالك: «الأرقامُ ليست ثابتةً لأنّ السوقَ مفتوح — تأكّد أنت من التطابق الكامل»): بصمةُ محتوى كلّ جدولٍ صفّاً صفّاً لا عددُه —
 # رقمٌ واحدٌ يختلف في معاملةٍ أو كمّيةٍ أو تكلفةٍ يغيّرها. والطرفان على صورة postgres نفسِها فنصُّ الصفّ واحد
 HASH_SQL="SELECT table_name || '|' || (xpath('/row/h/text()', query_to_xml(format('select md5(coalesce(string_agg(t::text, chr(10) order by t::text), chr(48))) as h from %I.%I t', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+# وجدولٌ يختلف يُقرأ عموداً عموداً: أيُّ أعمدته تختلف (آخرُ سعرٍ وقيمةٌ سوقيّةٌ يحدّثها كلُّ خادمٍ من السوق) وأيُّها لا (الكمّيةُ والتكلفة) —
+# ‏@T@ اسمُ جدولٍ يُتحقّق من حروفه قبل أن يوضع
+COL_SQL="SELECT column_name || '|' || (xpath('/row/h/text()', query_to_xml(format('select md5(coalesce(string_agg(v, chr(10) order by v), chr(48))) as h from (select coalesce(%I::text, chr(1)) as v from public.%I) s', column_name, table_name), false, true, '')))[1]::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '@T@' ORDER BY 1"
 
 R() { $SSHC "$NEW_USER@$NEW" "$@"; }
 RS() { R "bash $RROOT/scripts/ops/migrate_remote.sh $*"; }
@@ -89,6 +92,7 @@ sync_db() {
   docker exec sp_postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$WORK/db.dump"
   [ -s "$WORK/db.dump" ] || { echo "✘ نسخةُ القاعدة فارغة"; exit 1; }
   psql_q "$COUNT_SQL" > "$WORK/old.txt"
+  psql_q "$HASH_SQL" > "$WORK/old.h"
   local mine theirs
   mine="$(sha256sum "$WORK/db.dump" | cut -d' ' -f1)"
   R "mkdir -p sp-migrate"
@@ -100,22 +104,57 @@ sync_db() {
   RS restore
 }
 
-# صفوفُ كلّ جدولٍ هنا وهناك — وفي التحويل يُشترط التطابقُ التامّ (القديمُ واقفٌ فلا يكتب)
+# صفوفُ كلّ جدولٍ وبصمةُ محتواه هنا وهناك — وفي التحويل يُشترط التطابقُ التامّ في الجداول كلّها (القديمُ واقفٌ فلا يكتب)
 compare() {
-  STEP="مطابقة الصفوف"
+  STEP="مطابقة الصفوف والمحتوى"
   local strict="$1"
   RS counts > "$WORK/new.txt"
-  python3 - "$WORK/old.txt" "$WORK/new.txt" "$strict" <<'PY'
+  RS hashes > "$WORK/new.h"
+  python3 - "$WORK" "$strict" <<'PY'
 import sys
-def load(p):
-    return dict(l.strip().split("|", 1) for l in open(p, encoding="utf-8") if "|" in l)
-old, new, strict = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3] == "1"
+W, strict = sys.argv[1], sys.argv[2] == "1"
+def load(n):
+    return dict(l.strip().split("|", 1) for l in open(f"{W}/{n}", encoding="utf-8") if "|" in l)
+old, new, oh, nh = load("old.txt"), load("new.txt"), load("old.h"), load("new.h")
 diff = [(t, old.get(t), new.get(t)) for t in sorted(set(old) | set(new)) if old.get(t) != new.get(t)]
-print(f"• الجداول: هنا {len(old)} · هناك {len(new)} · المتطابقة {sum(1 for t in old if new.get(t) == old[t])}")
+hdiff = [t for t in sorted(set(oh) | set(nh)) if oh.get(t) != nh.get(t)]
+print(f"• الجداول: هنا {len(old)} · هناك {len(new)} · متطابقةُ الصفوف {sum(1 for t in old if new.get(t) == old[t])}"
+      f" · متطابقةُ المحتوى {sum(1 for t in oh if nh.get(t) == oh[t])}")
 for t, a, b in diff[:20]:
     print(f"  ≠ {t}: هنا {a} · هناك {b}")
-if not old or (strict and diff) or any(t not in new for t in old):
+if hdiff and not diff:
+    print("  ≠ المحتوى: " + " · ".join(hdiff[:20]))
+if not old or any(t not in new for t in old):
     sys.exit("✘ الصفوفُ لا تتطابق")
+if strict and diff:
+    sys.exit("✘ الصفوفُ لا تتطابق")
+if strict and (hdiff or not oh):
+    sys.exit("✘ المحتوى لا يتطابق: " + " · ".join(hdiff[:20]))
+PY
+}
+
+# الملفّاتُ بمحتواها (‏--checksum) — في التحويل لا يُقبل ملفٌّ واحدٌ يختلف
+files_diff() {
+  entries > "$WORK/files.0"
+  $SUDO rsync -a -r --delete --from0 --files-from="$WORK/files.0" --dry-run --checksum --itemize-changes -e "$SSHC" \
+    --rsync-path="${SP_RSYNC_PATH:-sudo rsync}" "$ROOT/" "$NEW_USER@$NEW:$RROOT/" > "$WORK/changes.txt"
+  python3 - "$WORK/changes.txt" "${1:-0}" <<'PY'
+import collections, sys
+rows = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace")]
+# «<f» يُرسَل إلى خادمٍ آخر و«>f» يُستقبل محلّيّاً — قِيس: الدفعُ إلى الجديد يطبع «<f» فلم يُعدّ الملفُّ المختلف
+newer = [l.split(" ", 1)[1] for l in rows if l.startswith(("<f", ">f"))]         # هنا يختلف أو ليس هناك
+gone = [l.split(" ", 1)[1].strip() for l in rows if l.startswith("*deleting")]   # هناك وليس هنا
+by = collections.Counter(p.split("/")[0] for p in newer + gone)
+if not newer and not gone:
+    print("  ✔ كلُّ الملفّات متطابقةٌ محتوىً")
+for top, n in sorted(by.items()):
+    print(f"  ≠ {top}: {n} ملفّاً")
+for p in newer[:12]:
+    print(f"    هنا مختلفٌ أو أحدث: {p}")
+for p in gone[:8]:
+    print(f"    هناك فقط: {p}")
+if sys.argv[2] == "1" and (newer or gone):
+    sys.exit("✘ الملفّاتُ لا تتطابق")
 PY
 }
 
@@ -181,11 +220,15 @@ case "$MODE" in
     bash "$ROOT/scripts/ops/backup_cron.sh" remove
     (cd "$ROOT" && docker compose stop backend frontend nginx)
     echo "• القديمُ واقف (والقاعدةُ تعمل للنسخة الأخيرة)"
+    # وخادمُ الجديد (وضعُ التجربة) يقف قبل نقل الملفّات — لا يكتب فيها بعدها، فتُطابَق بايتاً بايتاً
+    R "cd $RROOT && docker compose stop backend" >/dev/null 2>&1 || true
     sync_code
     sync_files
     sync_images
     sync_db
     compare 1
+    STEP="مطابقة الملفّات"
+    files_diff 1
     STEP="تشغيل الجديد كاملاً"
     RS live
     ARMED=0                                                   # الجديدُ يعمل كاملاً — ما بعده لا يُرجع القديم
@@ -251,27 +294,27 @@ for t in tables:
     else:
         print(f"  ≠ {t} · هنا {oc.get(t)} صفّاً · هناك {nc.get(t)} صفّاً — المحتوى يختلف")
 print(f"• {len(same)} جدولاً متطابقاً محتوىً من {len(tables)}")
+with open(f"{W}/diff_tables", "w", encoding="utf-8") as f:
+    f.write("".join(t + "\n" for t in tables if t not in same))
 PY
+    # الجدولُ المختلفُ عموداً عموداً — أيُّ أعمدته تختلف وأيُّها متطابق
+    while IFS= read -r t; do
+      [[ "$t" =~ ^[a-z_][a-z0-9_]*$ ]] || continue
+      psql_q "${COL_SQL//@T@/$t}" > "$WORK/c.old"
+      RS colhashes "$t" < /dev/null > "$WORK/c.new"            # ‏ssh يقرأ مدخلَه — فلا يبتلع بقيّةَ قائمة الجداول
+      python3 - "$WORK/c.old" "$WORK/c.new" "$t" <<'PY'
+import sys
+def load(p):
+    return dict(l.strip().split("|", 1) for l in open(p, encoding="utf-8") if "|" in l)
+o, n, t = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3]
+d = [c for c in sorted(set(o) | set(n)) if o.get(c) != n.get(c)]
+s = [c for c in sorted(o) if n.get(c) == o[c]]
+print(f"  {t}: يختلف في {len(d)} عموداً من {len(set(o) | set(n))} ← " + (" · ".join(d) or "لا شيء"))
+print(f"    متطابق: " + " · ".join(s))
+PY
+    done < "$WORK/diff_tables"
     say "الملفّات — ما يختلف بين الخادمين (بالمحتوى لا بالتاريخ)"
-    entries > "$WORK/files.0"
-    $SUDO rsync -a -r --delete --from0 --files-from="$WORK/files.0" --dry-run --checksum --itemize-changes -e "$SSHC" \
-      --rsync-path="${SP_RSYNC_PATH:-sudo rsync}" "$ROOT/" "$NEW_USER@$NEW:$RROOT/" > "$WORK/changes.txt"
-    python3 - "$WORK/changes.txt" <<'PY'
-import collections, sys
-rows = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace")]
-# «<f» يُرسَل إلى خادمٍ آخر و«>f» يُستقبل محلّيّاً — قِيس: الدفعُ إلى الجديد يطبع «<f» فلم يُعدّ الملفُّ المختلف
-newer = [l.split(" ", 1)[1] for l in rows if l.startswith(("<f", ">f"))]         # هنا يختلف أو ليس هناك
-gone = [l.split(" ", 1)[1].strip() for l in rows if l.startswith("*deleting")]   # هناك وليس هنا
-by = collections.Counter(p.split("/")[0] for p in newer + gone)
-if not newer and not gone:
-    print("  ✔ كلُّ الملفّات متطابقةٌ محتوىً")
-for top, n in sorted(by.items()):
-    print(f"  ≠ {top}: {n} ملفّاً")
-for p in newer[:12]:
-    print(f"    هنا مختلفٌ أو أحدث: {p}")
-for p in gone[:8]:
-    print(f"    هناك فقط: {p}")
-PY
+    files_diff 0
     ;;
   list)
     entries | tr '\0' '\n' ;;
