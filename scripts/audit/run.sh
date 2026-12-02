@@ -84,8 +84,26 @@ fi
 # يُحسب ساقطاً («command not found») — فاللجنةُ في النشر لا تكون نظيفةً أبداً، وضجيجُها يُخفي العطبَ الحقيقيّ إن وقع.
 # فيُقال صريحاً لكلٍّ منها «لم يُقَس»، ويُعدّ، ويُذكر العددُ في الحكم؛ وفي بيئة التطوير (وفيها node) تُقاس كلُّها.
 _SKIPPED=0
+# ‏D882: ما يتركه فحصُ المتصفّح حيّاً بعده يُقتل بوسمه. الفحصُ يشغّل خادمَ المعاينة عبر ‏npx ويقتل ‏npx وحده عند
+# انتهائه، فيتيتّم حفيداه (‏sh و vite) ويبقيان: قِيس فحصٌ واحد (‏landing_d878) نظيفٌ ترك خادماً حيّاً بـ 469 م.ب،
+# ووُجد بعد ربع جولةٍ ثمانيةٌ منها أو أكثر — وفي الجولة نحو ستّين فحصَ متصفّح. والوسمُ في البيئة يرثه كلُّ حفيد.
+_reap() {
+  local f p
+  for f in $(grep -lsz "^SP_AUDIT_TAG=$1\$" /proc/[0-9]*/environ 2>/dev/null); do
+    p="${f#/proc/}"; p="${p%/environ}"
+    [ "$p" != "$$" ] && kill -KILL "$p" 2>/dev/null
+  done
+  return 0
+}
+_vite_n() { pgrep -fc 'node_modules/.bin/vite --port' 2>/dev/null || true; }
+_V0="$(_vite_n)"
 _node() {
-  if command -v node >/dev/null 2>&1; then node "$@"; return $?; fi
+  if command -v node >/dev/null 2>&1; then
+    local _tag="sp-audit-$$-${RANDOM}${RANDOM}" _rc
+    SP_AUDIT_TAG="$_tag" node "$@"; _rc=$?
+    _reap "$_tag"
+    return $_rc
+  fi
   _SKIPPED=$((_SKIPPED + 1))
   echo "… لم يُقَس (لا node في هذه البيئة): $1"
   return 0
@@ -578,6 +596,7 @@ _node scripts/audit/landing_d878.mjs || _note "$LINENO"   # ‏D878: الواج�
 python3 scripts/audit/accounts_d879.py || _note "$LINENO"   # ‏D879: قاعدةٌ لكلّ حساب — لا يرى أحدٌ أرقامَ المالك ولا يكتبها، والتسجيلُ بحدّ، ولوحةُ المالك
 _node scripts/audit/accounts_ui_d879.mjs || _note "$LINENO"   # ‏D879: الحسابُ الآخر لا يرى ما للمالك، ولوحةُ المالك في المظهرين، وشريطُ العرض
 python3 scripts/audit/accounts_copy_d880.py || _note "$LINENO"   # ‏D880: نسخُ محفظةٍ إلى حساب — المالكُ يُقرأ ولا يُمسّ، والنسخُ ذرّيّ، والخاملُ بلا ذاكرة
+python3 scripts/audit/notes_scope_d881.py || _note "$LINENO"   # ‏D881: ملاحظةٌ بنطاقٍ غير صحيح تُرفض برسالةٍ (422) لا خطأَ خادم (500)، والفارغةُ لا تُحفظ
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
@@ -944,6 +963,15 @@ if [ "${1:-}" = "--live" ]; then
     # حين رُفع سلّم الاستدارة العامّ — تشوّهٌ أحدثه تعديلٌ في موضعٍ آخر.
     _node scripts/audit/frames.mjs || _note "$LINENO"
   fi
+fi
+
+# ‏D882: لا خادمَ معاينةٍ يتيمٌ بعد اللجنة — كلُّ فحصِ متصفّحٍ يُغلق ما شغّله (يُعدّ ما بقي حيّاً ويُقارن بما قبل البدء)
+_V1="$(_vite_n)"
+if [ "${_V1:-0}" -gt "${_V0:-0}" ]; then
+  echo "FAIL ‏D882 بقي بعد اللجنة $(( ${_V1:-0} - ${_V0:-0} )) خادمَ معاينةٍ حيّاً — فحصُ متصفّحٍ لم يُغلق ما شغّله"
+  _note "$LINENO"
+else
+  echo "PASS ‏D882 لا خادمَ معاينةٍ يتيمٌ بعد اللجنة — ما شغّلته فحوصُ المتصفّح أُغلق كلُّه (${_V1:-0} بعدها · ${_V0:-0} قبلها)"
 fi
 
 if [ -n "${_FP0}" ]; then

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.core.response import success_response
-from app.models.portfolio import Note, Company
+from app.models.portfolio import Note, Company, NoteScope
 from pydantic import BaseModel
 from typing import Optional
 
@@ -18,7 +18,8 @@ router = APIRouter()
 
 
 class NoteCreate(BaseModel):
-    scope: str  # MARKET | PORTFOLIO
+    # ‏D881: النطاقُ من التعداد نفسه — غيرُ MARKET وPORTFOLIO يُرفض عند الباب (422) لا عند القاعدة (500)
+    scope: NoteScope
     content: str
     company_id: Optional[int] = None
 
@@ -38,7 +39,7 @@ def _serialize(n: Note) -> dict:
 
 
 @router.get("")
-async def list_notes(scope: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+async def list_notes(scope: Optional[NoteScope] = None, db: AsyncSession = Depends(get_db)):
     q = select(Note).options(selectinload(Note.company)).order_by(Note.created_at.desc())
     if scope:
         q = q.where(Note.scope == scope)
@@ -50,13 +51,16 @@ async def list_notes(scope: Optional[str] = None, db: AsyncSession = Depends(get
 
 @router.post("")
 async def add_note(data: NoteCreate, db: AsyncSession = Depends(get_db)):
-    if data.scope == "PORTFOLIO" and not data.company_id:
+    content = data.content.strip()
+    if not content:
+        raise HTTPException(422, "الملاحظة فارغة")
+    if data.scope == NoteScope.PORTFOLIO and not data.company_id:
         raise HTTPException(422, "company_id is required for PORTFOLIO notes")
     if data.company_id:
         c = (await db.execute(select(Company).where(Company.id == data.company_id))).scalar_one_or_none()
         if not c:
             raise HTTPException(404, "Company not found")
-    n = Note(scope=data.scope, content=data.content.strip(), company_id=data.company_id)
+    n = Note(scope=data.scope, content=content, company_id=data.company_id)
     db.add(n)
     await db.commit()
     await db.refresh(n, ["company"])
