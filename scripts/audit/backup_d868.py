@@ -45,7 +45,7 @@ tarline = bk[bk.index('$SUDO tar -C "$ROOT" -czf -'):bk.index('"${PARTS[@]}" > "
 check('SUDO="sudo -n"' in bk and '-czf -' in tarline and 'if [ -z "${SP_TEST_PGURL:-}" ] && sudo -n true' in bk,
       "١د ملفّاتُ التطبيق المكتوبةُ باسم المدير تُقرأ بصلاحيته، والنسخةُ يملكها مستخدمُ الخادم")
 check(all(x in tarline for x in ("--exclude='.env'", "--exclude='storage/cache_store.json*'", "--exclude='storage/perf'"))
-      and 'for p in storage backend/data' in bk and "--passphrase-file" in bk and "--passphrase " not in code(bk)
+      and 'for p in data storage config backend/data' in bk and "--passphrase-file" in bk and "--passphrase " not in code(bk)
       and "-K -" in bk and "bot%s/sendMessage" in bk and not re.search(r"set -[a-z]*x", code(bk) + code(st) + code(dr))
       and "set -euo pipefail" in bk and "umask 077" in bk,
       "١ لا سرَّ في مخرَج: لا ملفَّ مفاتيح في النسخة، وكلمةُ السرّ من ملفّ، ورمزُ البوت إلى curl من مدخله، ولا تتبّعَ أوامر")
@@ -96,13 +96,15 @@ if not port:
 else:
     T = pathlib.Path(tempfile.mkdtemp(prefix="d868-"))
     root, conf, drive = T / "root", T / "conf", T / "drive" / "نسخ المحفظة الذكية"
-    for d in (root / "storage/saqr", root / "storage/perf", root / "backend/data/library", root / "scripts", conf, drive):
+    for d in (root / "storage/saqr", root / "storage/perf", root / "data/library", root / "config", root / "scripts", conf, drive):
         d.mkdir(parents=True, exist_ok=True)
     (root / "scripts/ops").symlink_to(OPS)
     (root / "storage/saqr/book.json").write_text("{}")
     (root / "storage/cache_store.json").write_text("cache")
     (root / "storage/perf/l.json").write_text("p")
-    (root / "backend/data/lastgood.json").write_text('{"s":1}')
+    (root / "data/lastgood.json").write_text('{"s":1}')               # ‏D873: ‏./data هو ‎/app/data‎ في الحاوية
+    (root / "data/layout.json").write_text("{}")
+    (root / "config/strategy.json").write_text("{}")
     (root / ".env").write_text("TELEGRAM_BOT_TOKEN=1:SECRET\nTELEGRAM_CHAT_ID=1\n")
     (conf / "pass").write_text("guard-pass-123")
     (conf / "rclone.conf").write_text("")
@@ -156,7 +158,7 @@ elif cmd == "mkdir":
         secret_in = b"SECRET" in (drive / day[0]).read_bytes()
     else:
         listing, bad, secret_in = "", None, True
-    check(ok_run and "db.dump" in inner and "counts.txt" in inner and "backend/data/lastgood.json" in listing and "storage/saqr/book.json" in listing
+    check(ok_run and "db.dump" in inner and "counts.txt" in inner and "data/lastgood.json" in listing and "data/layout.json" in listing and "config/strategy.json" in listing and "storage/saqr/book.json" in listing
           and ".env" not in listing and "cache_store" not in listing and "perf/" not in listing and bad is not None and bad.returncode != 0 and not secret_in,
           "٤ نسخٌ فتشفيرٌ فرفعٌ فتنظيف: فيها القاعدةُ والحالةُ لا المفاتيحُ ولا المؤقّت، ولا تُفتح بكلمة سرٍّ خاطئة",
           (r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else "")

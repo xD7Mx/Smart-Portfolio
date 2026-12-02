@@ -24,7 +24,7 @@ nano .env
 
 # ٣ فكُّ النسخة (تُطلب كلمةُ السرّ)
 gpg -d sp-YYYY-MM-DD.tar.gpg | tar -xf -          # ← manifest.txt · counts.txt · db.dump · files.tgz
-tar -xzf files.tgz                                 # ← storage/ و backend/data/ في أماكنهما
+tar -xzf files.tgz                                 # ← data/ (مخزنُ الحالة والمكتبة) · storage/ · config/ في أماكنها
 
 # ٤ القاعدةُ أوّلاً، ثمّ استعادةُ البيانات فيها
 docker compose up -d db

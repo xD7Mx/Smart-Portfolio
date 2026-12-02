@@ -79,7 +79,8 @@ TABLES="$(grep -c . "$WORK/counts.txt" || true)"
 
 STEP="الملفّات"
 PARTS=()
-for p in storage backend/data; do [ -e "$ROOT/$p" ] && PARTS+=("$p"); done
+# ‏D873 (قِيس على الخادم): الحاويةُ تربط ‏./data بـ‎/app/data‎ — فيه مخزنُ الحالة (‏lastgood.json) وتخطيطُ الصفحات والمكتبة — و‏./config
+for p in data storage config backend/data; do [ -e "$ROOT/$p" ] && PARTS+=("$p"); done
 # ‏cache_store ذاكرةٌ مؤقّتةٌ تُعاد من مصادرها، وperf سجلُّ قياس، وlogos شعاراتٌ تُجلب من جديد — والباقي حالةٌ لا تُستعاد إلا من هنا
 # ‏D871 (قِيس على الخادم): ملفّاتٌ يكتبها التطبيقُ من حاويته باسم المدير (‏usage_counts.json …) لا يقرؤها مستخدمُ الخادم — فتُقرأ
 # بصلاحية المدير (‏sudo بلا كلمة سرّ)، والمخرَجُ يكتبه هذا السكربتُ نفسُه بإعادة التوجيه فيملكه هو
