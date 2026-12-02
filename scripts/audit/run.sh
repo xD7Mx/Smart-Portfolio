@@ -572,6 +572,7 @@ _node scripts/audit/corp_card_d865.mjs || _note "$LINENO"   # ‏D865: الضغ�
 python3 scripts/audit/backup_d868.py || _note "$LINENO"   # ‏D868: النسخُ الليليّ المشفّر إلى قوقل درايف — بلا سرّ، ويُستعاد
 python3 scripts/audit/server_cleanup_d870.py || _note "$LINENO"   # ‏D870: تنظيفُ الخادم يسمّي ما يحذفه وينسخه أوّلاً ولا يمسّ التطبيقَ الرئيسيّ
 python3 scripts/audit/migrate_d874.py || _note "$LINENO"   # ‏D874: النقلُ إلى Lightsail — بلا سرٍّ يمرّ، ولا تطبيقان كاملان معاً، وإن تعثّر التحويلُ عاد القديم
+python3 scripts/audit/https_d875.py || _note "$LINENO"   # ‏D875: https بالاسم — شهادةٌ تتجدّد وحدها، ولا يسقط الموقعُ في أيّ خطوة
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

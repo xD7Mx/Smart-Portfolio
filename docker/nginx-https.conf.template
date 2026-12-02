@@ -1,0 +1,44 @@
+# ══ الموقعُ بالاسم على https (D875) — قالبٌ يولّده scripts/ops/https_setup.sh في docker/ssl/https.conf ══
+# المالك 2026-12-02: «نطاقٌ باسمي» — اشترى @DOMAIN@ (‏Cloudflare، سجلُّ A إلى خادم Lightsail، والسحابةُ رمادية).
+# لا يُكتب إلا بعد أن تُصدر الشهادةُ فعلاً، ولا يُفعَّل إلا إن قبله `nginx -t` — وإلا حُذف وبقي الموقعُ على http كما كان.
+#   · كلمةُ المرور وتوكنُ الجلسة لا يسافران مكشوفَين بعد اليوم.
+#   · والعنوانُ بالأرقام (http) يبقى يعمل احتياطاً — خادمُه الافتراضيُّ في docker/nginx.conf.
+
+# http بالاسم → https، عدا تحدّي Let's Encrypt (التجديدُ يمرّ منه كلَّ شهرين)
+server {
+    listen 80;
+    server_name @DOMAIN@ www.@DOMAIN@;
+
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://@DOMAIN@$request_uri; }
+}
+
+# ‏www → الاسمُ المجرّد: عنوانٌ واحدٌ للتطبيق (وتخزينُ المتصفّح لكلّ أصلٍ وحدَه — فلا يتفرّق بين اثنين)
+server {
+    listen 443 ssl;
+    server_name www.@DOMAIN@;
+
+    ssl_certificate     /etc/nginx/ssl/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/live/@DOMAIN@/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    return 301 https://@DOMAIN@$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name @DOMAIN@;
+
+    ssl_certificate     /etc/nginx/ssl/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/live/@DOMAIN@/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # ‏HSTS أسبوعاً أوّلاً: المتصفّحُ لا يرجع إلى http بعد أوّل زيارةٍ ناجحة. يُطال إلى سنةٍ بعد أن يثبت التجديدُ التلقائيّ —
+    # ولا includeSubDomains: اسمٌ فرعيٌّ يُضاف لاحقاً قد لا تكون له شهادةٌ يومَه
+    add_header Strict-Transport-Security "max-age=604800" always;
+
+    include /etc/nginx/sp-app.conf;
+}

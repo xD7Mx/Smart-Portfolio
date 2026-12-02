@@ -93,6 +93,9 @@ services:
     volumes:
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./docker/ssl:/etc/nginx/ssl:ro
+      # ‏D875: مواقعُ التطبيق لخادم https بالاسم، ومجلّدُ تحدّي Let's Encrypt (‏scripts/ops/https_setup.sh)
+      - ./docker/nginx-app.conf:/etc/nginx/sp-app.conf:ro
+      - ./docker/certbot-www:/var/www/certbot:ro
 
 volumes:
   postgres_data:

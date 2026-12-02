@@ -49,6 +49,7 @@ on:
           - migrate_cutover  # على القديم، بأمر المالك: التحويلُ إلى الجديد — ورجوعٌ تلقائيٌّ إن تعثّر قبل أن يعمل الجديد
           - migrate_rollback # على القديم: رجوعٌ إليه، والجديدُ إلى وضع التجربة
           - migrate_finish   # على الجديد، بعد اطمئنان المالك: يُزال مفتاحُ النقل
+          - https_setup      # ‏D875 على الجديد: شهادةُ https للاسم mahfazati.org وتجديدُها التلقائيّ — والعنوانُ بالأرقام يبقى احتياطاً
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -377,6 +378,10 @@ jobs:
             migrate_finish)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               bash scripts/ops/migrate_remote.sh untrust ;;
+            https_setup)
+              # ‏D875 (المالك: «نطاقٌ باسمي»): على الخادم الذي يشير إليه الاسم وحدَه
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              bash scripts/ops/https_setup.sh ;;
             probe)
               # اسمٌ مجرّدٌ من `scripts/audit` وحدَها: لا مسارَ ولا معاملاتٍ
               # ولا صَدَفة. فما يُشغَّل ملفٌّ مراجَعٌ في المستودع لا أمرٌ
