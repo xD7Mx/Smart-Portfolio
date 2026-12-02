@@ -182,6 +182,13 @@ check(o[0] == 0 and o[2] and "server_name mahfazati.org;" in o[3] and "@DOMAIN@"
       and o[1].index("--dry-run") < o[1].rindex("certbot certonly") and "--keep-until-expiring" in o[1],
       "٥د النجاح: ملفُّ https بالاسم، وسطرُ تجديدٍ واحدٌ لا يتكرّر بالإعادة وباقي الجدول كما هو — ولا إيميلَ يخرج", o[5][-200:] if o[0] else "")
 
+# ‏٥هـ (‏D877 · قِيس على الخادم): الخادمُ لا يصل نفسَه بعنوانه العامّ — فكلُّ فحصٍ من داخله على 127.0.0.1 بالاسم نفسِه
+check(all("--resolve mahfazati.org:80:127.0.0.1" in l or "--resolve mahfazati.org:443:127.0.0.1" in l
+          for l in o[1].splitlines() if l.startswith("curl ") and "mahfazati.org" in l)
+      and sum(1 for l in o[1].splitlines() if l.startswith("curl ") and "mahfazati.org" in l) >= 4
+      and not re.search(r'curl[^\n]*"https?://\$DOMAIN', setup.replace('"${LOCAL80[@]}" "http://$DOMAIN', "").replace('"${LOCAL443[@]}" "https://$DOMAIN', "").replace('"${LOCAL443[@]}" "https://www.$DOMAIN', "")),
+      "٥هـ كلُّ فحصٍ من الخادم لنفسه على 127.0.0.1 بالاسم (لا بعنوانه العامّ الذي لا يصله) — والخارجُ تثبته تجربةُ Let's Encrypt")
+
 # ── ٦ الأسرار والمهمّة
 cb_setup = re.search(r'CB=\((.*)\)', setup).group(1)
 check("docker/ssl/" in gi and "docker/certbot-www/" in gi and '--config-dir "$SSL" --work-dir /var/lib/sp-certbot --logs-dir /var/log/sp-certbot' in renew

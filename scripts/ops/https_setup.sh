@@ -49,12 +49,27 @@ mkdir -p "$WEB/.well-known/acme-challenge"
 $SUDO mkdir -p "$SSL"
 (cd "$ROOT" && docker compose up -d --no-deps nginx) 2>&1 | tail -2
 for _ in $(seq 1 15); do docker exec sp_nginx nginx -t >/dev/null 2>&1 && break; sleep 2; done
+# ‏D877 (قِيس على الخادم 2026-12-02): الخادمُ لا يصل نفسَه بعنوانه العامّ (‏http://mahfazati.org من داخله لا يردّ) — فتُفحص كلُّ
+# الطرق من داخله على 127.0.0.1 بالاسم نفسِه (‏Host · --resolve)، والوصولُ من الخارج يثبته Let's Encrypt نفسُه في تجربة خادم الاختبار
+LOCAL80=(--resolve "$DOMAIN:80:127.0.0.1" --resolve "www.$DOMAIN:80:127.0.0.1")
+LOCAL443=(--resolve "$DOMAIN:443:127.0.0.1" --resolve "www.$DOMAIN:443:127.0.0.1")
 PING="sp-$(date +%s)"
 echo "$PING" > "$WEB/.well-known/acme-challenge/$PING"
-got="$(curl -s -m 15 "http://$DOMAIN/.well-known/acme-challenge/$PING" || true)"
+got=""
+for _ in $(seq 1 10); do
+  got="$(curl -s -m 5 "${LOCAL80[@]}" "http://$DOMAIN/.well-known/acme-challenge/$PING" || true)"
+  [ "$got" = "$PING" ] && break
+  sleep 2
+done
+if [ "$got" != "$PING" ]; then
+  echo "✘ مسارُ التحدّي لا يُخدَم من nginx — الربطُ والملفّ:"
+  docker inspect -f '{{range .Mounts}}  {{.Destination}}{{println}}{{end}}' sp_nginx 2>/dev/null | grep -E "certbot|ssl|sp-app" || true
+  docker exec sp_nginx ls -la /var/www/certbot/.well-known/acme-challenge/ 2>&1 | head -5 || true
+  rm -f "$WEB/.well-known/acme-challenge/$PING"
+  exit 1
+fi
 rm -f "$WEB/.well-known/acme-challenge/$PING"
-[ "$got" = "$PING" ] || { echo "✘ مسارُ التحدّي لا يصل من الخارج (http://$DOMAIN/.well-known/…) — المنفذُ 80 أو السجلّ"; exit 1; }
-echo "• مسارُ التحدّي يصل من الخارج"
+echo "• مسارُ التحدّي يُخدَم من nginx — والوصولُ من الخارج تثبته تجربةُ Let's Encrypt"
 
 STEP="الشهادة"
 if ! command -v certbot >/dev/null; then
@@ -76,12 +91,12 @@ docker exec sp_nginx nginx -s reload
 sleep 3
 
 STEP="التحقّق"
-h="$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$DOMAIN/api/v1/health" || true)"
+h="$(curl -s -o /dev/null -m 20 -w '%{http_code}' "${LOCAL443[@]}" "https://$DOMAIN/api/v1/health" || true)"
 [ "$h" = 200 ] || { echo "✘ https://$DOMAIN لم يردّ ($h)"; exit 1; }
 ENABLED=0                                                           # ثبت — لا رجوع
 echo "• https://$DOMAIN → $h"
-echo "• http://$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/" || true)"
-echo "• https://www.$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "https://www.$DOMAIN/" || true)"
+echo "• http://$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "${LOCAL80[@]}" "http://$DOMAIN/" || true)"
+echo "• https://www.$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "${LOCAL443[@]}" "https://www.$DOMAIN/" || true)"
 echo "• العنوانُ بالأرقام (احتياط) → $(curl -s -o /dev/null -m 20 -w '%{http_code}' http://localhost/api/v1/health || true)"
 
 STEP="التجديد التلقائيّ"
