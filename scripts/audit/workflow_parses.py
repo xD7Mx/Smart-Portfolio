@@ -103,7 +103,12 @@ for f in files:
     # ── ٤ · وكلُّ مهمّةٍ معروضةٍ لها فرعٌ يُنفّذها ─────────────────────
     opts = (_ins.get("task") or _ins.get("المهمة") or {}).get("options") or []
     body = "\n".join(s["run"] for s in steps)
-    orphan = [o for o in opts if f"{o})" not in body]
+    # ‏D874: فرعُ case قد يجمع مهامَّ بـ«|» (‏migrate_prep|migrate_push)) — فتُقرأ أنماطُ الفروع كلُّها ثمّ تُفكّ
+    import re as _re
+    _pats = set()
+    for _m in _re.finditer(r"^\s*([A-Za-z0-9_|]+)\)", body, flags=_re.M):
+        _pats.update(_m.group(1).split("|"))
+    orphan = [o for o in opts if o not in _pats]
     check(not orphan, f"٤ {f.name}: كلُّ مهمّةٍ معروضةٍ لها فرعٌ ينفّذها",
           "، ".join(orphan) if orphan else f"{len(opts)} مهمّةً")
 
