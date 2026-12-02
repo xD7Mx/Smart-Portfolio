@@ -24,11 +24,78 @@ engine = create_async_engine(
     pool_pre_ping=True,
 )
 
+# ══ ‏D879 قاعدةٌ لكلّ حساب — داخلَ خادم Postgres نفسِه ══
+# المالك 2026-12-02: «يستفيد من التطبيق بشكلٍ منفصل» و«أخشى أن نرفع الذاكرة». فالحسابُ الآخر لا يأخذ نسخةً من التطبيق
+# بل قاعدةً باسمه (‏<القاعدة>_u<رقمه>) في الخادم نفسِه: محافظُه ومعاملاتُه ونقدُه وأهدافُه فيها وحدها.
+# والتوجيهُ في جلسة SQLAlchemy نفسِها (‏get_bind) لا في كلّ استعلام: كلُّ جلسةٍ — من get_db أو AsyncSessionLocal في أيّ
+# خدمة — تكتب وتقرأ قاعدةَ صاحب الطلب. فما فات مراجعتَه يرى الحسابَ الآخر «فارغاً» ولا يرى بياناتِ المالك أبداً،
+# ولا يكتب فيها. والمهامُّ الخلفيّة والمالكُ بلا توجيه ⇒ القاعدةُ الأصليّة كما كانت حرفاً.
+# والمشتركُ وحده إلى الأصليّة دائماً: الحساباتُ نفسُها، وأخبارُ السوق وأحداثُه، وعدّادُ حصص المزوّدين.
+from contextvars import ContextVar as _CV
+from sqlalchemy import text as _text0
+from sqlalchemy.orm import Session as _SyncSession
+
+SHARED_TABLES = frozenset({"users", "market_news", "market_events", "api_usage", "scheduler_jobs"})
+MEMBER_POOL = {"pool_size": 1, "max_overflow": 3, "pool_timeout": 20, "pool_recycle": 1800}   # خفيفٌ: لا يحجز ذاكرةً لحسابٍ ساكن
+_db_route: _CV[int | None] = _CV("sp_db_route", default=None)
+_member_engines: dict = {}
+
+
+def member_db_name(uid: int) -> str:
+    return f"{engine.url.database}_u{int(uid)}"
+
+
+def member_engine(uid: int):
+    uid = int(uid)
+    eng = _member_engines.get(uid)
+    if eng is None:
+        eng = create_async_engine(engine.url.set(database=member_db_name(uid)), echo=settings.DEBUG,
+                                  pool_pre_ping=True, **MEMBER_POOL)
+        _member_engines[uid] = eng
+    return eng
+
+
+def set_db_route(uid: int | None) -> None:
+    """يُضبط في require_auth لكلّ طلب: رقمُ الحساب العضو، أو None للمالك (القاعدةُ الأصليّة)."""
+    _db_route.set(int(uid) if uid else None)
+
+
+def db_route() -> int | None:
+    return _db_route.get()
+
+
+def _table_of(mapper) -> str | None:
+    try:
+        return mapper.local_table.name
+    except Exception:
+        return None
+
+
+class RoutingSession(_SyncSession):
+    def get_bind(self, mapper=None, clause=None, **kw):
+        uid = _db_route.get()
+        if uid is None:
+            return engine.sync_engine
+        if mapper is not None:
+            from sqlalchemy import inspect as _insp
+            try:
+                m = _insp(mapper)
+            except Exception:
+                m = None
+            if m is not None and _table_of(m) in SHARED_TABLES:
+                return engine.sync_engine
+        return member_engine(uid).sync_engine
+
+
 AsyncSessionLocal = async_sessionmaker(
     engine,
     class_=AsyncSession,
+    sync_session_class=RoutingSession,
     expire_on_commit=False,
 )
+
+# جلسةٌ على الأصليّة دائماً — للحسابات (‏users) وما يجب ألّا يتبع صاحبَ الطلب
+MainSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):
@@ -47,21 +114,36 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
-async def init_db() -> None:
-    """Create all tables on startup."""
+async def init_db(eng=None) -> None:
+    """Create all tables on startup.
+
+    ‏D879: الأصليّةُ أوّلاً (ومنها حسابُ المالك)، ثمّ قاعدةُ كلّ حسابٍ نشِط بالبنية والترحيلات نفسِها — فيبقى مخطّطُها
+    مطابقاً بعد كلّ نشر. وقاعدةُ العضو لا يُنشأ فيها جدولُ الحسابات ولا حسابٌ."""
     import app.models  # noqa: F401 — ensure all models are registered
     # عزل بيانات المحافظ على مستوى الجلسة (مُرشِّح القراءة + ختم الإدخال)
     from app.core.portfolio_scope import install_scope_listeners
     install_scope_listeners()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    main = eng is None
+    eng = eng or engine
+    async with eng.begin() as conn:
+        if main:
+            await conn.run_sync(Base.metadata.create_all)
+        else:
+            await conn.run_sync(lambda c: Base.metadata.create_all(
+                c, tables=[t for t in Base.metadata.sorted_tables if t.name not in SHARED_TABLES]))
         # ‏D878: حسابُ المالك يُنشأ مرّةً بكلمة مروره القائمة — في نقطة حفظٍ مستقلّة: فشلُه لا يُسقط ترحيلاً ولا إقلاعاً
-        try:
-            async with conn.begin_nested():
-                from app.core.users import ensure_owner
-                await ensure_owner(conn)
-        except Exception as e:
-            logger.warning(f"ensure_owner skipped: {e}")
+        if main:
+            try:
+                async with conn.begin_nested():
+                    await conn.execute(_text0("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_ver INTEGER NOT NULL DEFAULT 0"))
+            except Exception as e:
+                logger.warning(f"users.token_ver skipped: {e}")
+            try:
+                async with conn.begin_nested():
+                    from app.core.users import ensure_owner
+                    await ensure_owner(conn)
+            except Exception as e:
+                logger.warning(f"ensure_owner skipped: {e}")
         # create_all only creates brand-new tables — it never alters an
         # existing one, so a new column on an already-deployed table (like
         # portfolio_snapshots.governance_score) needs an explicit, idempotent
@@ -239,7 +321,8 @@ async def init_db() -> None:
         # ADD VALUE cannot run inside a block that later uses the new value.
         # ADD VALUE لا يُقبل داخل معاملةٍ في بعض إصدارات Postgres، فيُبطلها
         # ومعها كل ما بعدها — نقطة الحفظ تحصر أثره في نفسه.
-        await _safe("ALTER TYPE marketeventtype ADD VALUE IF NOT EXISTS 'AGM'")
+        if main:   # ‏D879: نوعُ أحداث السوق في الأصليّة وحدها (جدولُه مشترك) — فلا تحذيرَ متكرّرٌ في قاعدة كلّ حساب
+            await _safe("ALTER TYPE marketeventtype ADD VALUE IF NOT EXISTS 'AGM'")
 
         # Ensure exactly one default portfolio exists, and capture its id.
         default_pid = None
@@ -316,4 +399,74 @@ async def init_db() -> None:
             await _safe("CREATE UNIQUE INDEX IF NOT EXISTS ux_snapshot_portfolio_date "
                         "ON portfolio_snapshots (portfolio_id, snapshot_date)")
             logger.info(f"✅ Multi-portfolio migration applied (default portfolio id={default_pid}).")
-    logger.info("✅ Database tables verified / created.")
+    logger.info("✅ Database tables verified / created." + ("" if main else f" ({eng.url.database})"))
+    if main:
+        await init_member_dbs()
+
+
+async def ensure_member_db(uid: int) -> None:
+    """‏D879: قاعدةُ الحساب — تُنشأ إن غابت (‏CREATE DATABASE خارج معاملة) ثمّ تُبنى بنيتُها. يُعاد بلا ضرر."""
+    from sqlalchemy import text as _t
+    name = member_db_name(uid)
+    async with engine.connect() as c:
+        c2 = await c.execution_options(isolation_level="AUTOCOMMIT")
+        exists = (await c2.execute(_t("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name})).scalar()
+        if not exists:
+            await c2.execute(_t(f'CREATE DATABASE "{name}"'))
+            logger.info(f"🗄️ أُنشئت قاعدةُ الحساب {uid}: {name}")
+    await init_db(member_engine(uid))
+
+
+async def drop_member_db(uid: int) -> None:
+    """حذفٌ نهائيّ لقاعدة الحساب — تُغلق اتّصالاتُها أوّلاً. الأصليّةُ محميّةٌ: الاسمُ لا يكون إلا ‎<الأصليّة>_u<رقم>."""
+    from sqlalchemy import text as _t
+    name = member_db_name(uid)
+    if name == engine.url.database or not name.endswith(f"_u{int(uid)}"):
+        raise ValueError("refusing to drop the main database")
+    eng = _member_engines.pop(int(uid), None)
+    if eng is not None:
+        await eng.dispose()
+    async with engine.connect() as c:
+        c2 = await c.execution_options(isolation_level="AUTOCOMMIT")
+        await c2.execute(_t(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+    logger.info(f"🗑️ حُذفت قاعدةُ الحساب {uid}: {name}")
+
+
+async def active_member_ids() -> list[int]:
+    from sqlalchemy import text as _t
+    async with engine.connect() as c:
+        return [r[0] for r in (await c.execute(_t(
+            "SELECT id FROM users WHERE role <> 'owner' AND is_active ORDER BY id"))).all()]
+
+
+async def run_for_members(fn, label: str) -> None:
+    """‏D879: مهمّةٌ خلفيّةٌ لكلّ حسابٍ نشِط في قاعدته — اللقطةُ اليوميّة وتحديثُ الأسعار. وفشلُ حسابٍ لا يمسّ غيرَه
+    ولا الأصليّة، والتوجيهُ يُعاد بعد كلٍّ منها فلا يتسرّب إلى ما بعده."""
+    try:
+        ids = await active_member_ids()
+    except Exception as e:
+        logger.warning(f"{label}: members unavailable ({e})")
+        return
+    for uid in ids:
+        tok = _db_route.set(uid)
+        try:
+            await fn()
+        except Exception as e:
+            logger.warning(f"{label} for member {uid} failed: {e}")
+        finally:
+            _db_route.reset(tok)
+
+
+async def init_member_dbs() -> None:
+    """عند الإقلاع: بنيةُ كلِّ حسابٍ نشِط تُطابق الأصليّة — وفشلُ حسابٍ لا يُسقط الإقلاع ولا غيرَه."""
+    from sqlalchemy import text as _t
+    try:
+        ids = await active_member_ids()
+    except Exception as e:
+        logger.warning(f"init_member_dbs: users unavailable ({e})")
+        return
+    for uid in ids:
+        try:
+            await ensure_member_db(uid)
+        except Exception as e:
+            logger.warning(f"member db {uid} skipped: {e}")

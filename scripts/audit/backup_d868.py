@@ -142,6 +142,10 @@ elif cmd == "mkdir":
     sql("DROP DATABASE IF EXISTS sp_d868g"); sql("CREATE DATABASE sp_d868g")
     sql("CREATE TABLE transactions(id serial primary key, qty numeric); INSERT INTO transactions(qty) SELECT g FROM generate_series(1,41) g;"
         "CREATE TABLE cash(v numeric); INSERT INTO cash VALUES (7)", "sp_d868g")
+    # ‏D879: حسابٌ آخر بقاعدته ‎<الأصليّة>_u<رقم>‎ — يجب أن يُنسخ معها، وقاعدةٌ لا تتبع هذا النمط لا تُنسخ
+    sql("DROP DATABASE IF EXISTS sp_d868g_u7"); sql("CREATE DATABASE sp_d868g_u7")
+    sql("CREATE TABLE holdings(id serial primary key); INSERT INTO holdings DEFAULT VALUES", "sp_d868g_u7")
+    sql("DROP DATABASE IF EXISTS sp_d868g_other"); sql("CREATE DATABASE sp_d868g_other")
     env = {**os.environ, "SP_ROOT": str(root), "SP_BACKUP_CONF": str(conf), "SP_RCLONE": str(shim), "SP_BACKUP_REMOTE": str(drive),
            "SP_NO_NOTIFY": "1", "SP_TEST_PGURL": f"postgresql://sp@/sp_d868g?host={host}&port={port}", "TMPDIR": str(T)}
     r = subprocess.run(["bash", str(OPS / "backup.sh")], env=env, capture_output=True, text=True)
@@ -160,6 +164,9 @@ elif cmd == "mkdir":
         secret_in = b"SECRET" in (drive / day[0]).read_bytes()
     else:
         listing, bad, secret_in = "", None, True
+    check(ok_run and "members/sp_d868g_u7.dump" in inner and "sp_d868g_other" not in inner,
+          "٤د وقاعدةُ كلِّ حسابٍ آخر (‏<الأصليّة>_u<رقم>) في النسخة نفسِها — ولا قاعدةَ غيرُها",
+          ", ".join(l.split()[-1] for l in inner.splitlines() if "members/" in l))
     check(ok_run and "db.dump" in inner and "counts.txt" in inner and "data/lastgood.json" in listing and "data/layout.json" in listing and "config/strategy.json" in listing and "storage/saqr/book.json" in listing
           and ".env" not in listing and "cache_store" not in listing and "perf/" not in listing and bad is not None and bad.returncode != 0 and not secret_in,
           "٤ نسخٌ فتشفيرٌ فرفعٌ فتنظيف: فيها القاعدةُ والحالةُ لا المفاتيحُ ولا المؤقّت، ولا تُفتح بكلمة سرٍّ خاطئة",
@@ -174,6 +181,7 @@ elif cmd == "mkdir":
     check(f2.returncode != 0 and "الخطوة: قاعدة البيانات" in f2.stdout and not any(n in day for n in os.listdir(drive)),
           "٤ج وتعذّرُ القاعدة يوقف النسخ بخطوته ولا يرفع شيئاً")
     sql("DROP DATABASE IF EXISTS sp_d868g"); sql("DROP DATABASE IF EXISTS sp_drill")
+    sql("DROP DATABASE IF EXISTS sp_d868g_u7"); sql("DROP DATABASE IF EXISTS sp_d868g_other")
     subprocess.run(["rm", "-rf", str(T)])
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

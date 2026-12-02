@@ -1,5 +1,5 @@
 import React, { Suspense, useState, useEffect, useRef } from "react";
-import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { Outlet, NavLink, useLocation, Navigate } from "react-router-dom";
 import {
   Briefcase, TrendingUp, Brain,
   FileText, Bell, Settings, Calculator,
@@ -13,6 +13,8 @@ import MarketTicker from "./MarketTicker";
 import LiveClock from "./LiveClock";
 import ChatBot from "./ChatBot";
 import UpdateToast from "./UpdateToast";
+import ViewBanner from "./ViewBanner";
+import { useIsMember, OWNER_ONLY_PAGES } from "../../hooks/useMe";
 
 export const PAGES: Record<string, { to: string; icon: any; key: string }> = {
   portfolio:     { to: "/portfolio",     icon: Briefcase,        key: "nav.portfolio" },
@@ -105,7 +107,10 @@ export default function MainLayout() {
      معروفة غائبة عن الترتيب المحفوظ بآخره، ما لم يكن المالك قد أخفاها عمداً. */
   const known = Object.keys(PAGES);
   const ordered = [...pageOrder, ...known.filter(id => !pageOrder.includes(id))];
-  const navIds = ordered.filter(id => PAGES[id] && !hiddenPages.includes(id));
+  // ‏D879: ما للمالك وحده لا يظهر لحسابٍ آخر (والخادمُ يردّه على كلّ حال)
+  const member = useIsMember();
+  const navIds = ordered.filter(id => PAGES[id] && !hiddenPages.includes(id) && !(member && OWNER_ONLY_PAGES.has(id)));
+  const ownerOnlyHere = member && [...OWNER_ONLY_PAGES].some(id => location.pathname.startsWith(PAGES[id].to));
 
   // close the mobile drawer on navigation
   useEffect(() => { setDrawer(false); }, [location.pathname]);
@@ -324,14 +329,15 @@ export default function MainLayout() {
           <div className="p-3 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto flex-1">
             {/* D615: الانتقالُ بين الصفحات يتلاشى وينزلق انزلاقاً خفيفاً بدل القفز */}
             {/* ‏D814: الصفحةُ تُنزَّل حين تُفتح — والإطارُ (الشريطُ والقائمة) باقٍ، وما ينتظرها شريطٌ رفيعٌ يتحرّك لا شاشةٌ فارغة */}
-            <div key={location.pathname} className="route-in"><Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}><Outlet /></Suspense></div>
+            <ViewBanner />
+            <div key={location.pathname} className="route-in"><Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{ownerOnlyHere ? <Navigate to="/portfolio" replace /> : <Outlet />}</Suspense></div>
             <footer className="sp-footer">حقوق النشر محفوظة لـ D7M ©</footer>
           </div>
         </main>
       </div>
 
       {/* مساعد المحفظة — فقاعة عائمة فوق كل الصفحات (قراءة فقط) */}
-      <ChatBot />
+      {!member && <ChatBot />}
       <UpdateToast />
     </div>
   );

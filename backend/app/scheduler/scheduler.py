@@ -794,6 +794,17 @@ async def job_daily_snapshot():
             await take_snapshot(db)
     except Exception as e:
         logger.error(f"Daily snapshot failed: {e}")
+    # ‏D879: ولكلّ حسابٍ آخر لقطتُه في قاعدته — بعد المالك لا قبله
+    try:
+        from app.core.database import AsyncSessionLocal, run_for_members
+        from app.services.snapshots import take_snapshot
+
+        async def _snap():
+            async with AsyncSessionLocal() as db:
+                await take_snapshot(db)
+        await run_for_members(_snap, "daily snapshot")
+    except Exception as e:
+        logger.error(f"Members' daily snapshot failed: {e}")
 
 
 async def job_daily_portfolio_refresh():
@@ -818,6 +829,17 @@ async def job_daily_portfolio_refresh():
             await refresh_holdings_prices(db, holdings)
     except Exception as e:
         logger.error(f"Midnight portfolio refresh failed: {e}")
+    # ‏D879: أسعارُ مراكز الحسابات الأخرى في قواعدها (والآراءُ والذكاءُ أدناه للمالك وحده)
+    try:
+        from app.core.database import run_for_members
+
+        async def _refresh():
+            async with AsyncSessionLocal() as db:
+                hs = (await db.execute(select(Holding).options(selectinload(Holding.company)))).scalars().all()
+                await refresh_holdings_prices(db, hs)
+        await run_for_members(_refresh, "midnight price refresh")
+    except Exception as e:
+        logger.error(f"Members' midnight refresh failed: {e}")
     try:
         from app.core.database import AsyncSessionLocal
         from app.api.v1.endpoints.settings import refresh_portfolio_data

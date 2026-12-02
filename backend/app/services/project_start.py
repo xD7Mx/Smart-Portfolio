@@ -17,10 +17,16 @@ _PATH = ("/app/data/project.json" if os.path.isdir("/app/data")
          else os.path.join(os.getcwd(), "project.json"))
 
 
+def _p() -> str:
+    """‏D879: بدايةُ مشروع العضو في مجلّده — والمالكُ على ملفّه كما كان."""
+    from app.core.tenancy import user_path
+    return user_path(_PATH)
+
+
 def get_project_start() -> date | None:
     """تاريخ البداية إن ضبطه المالك، وإلا None (فيعود الحساب إلى سجلّ النقد)."""
     try:
-        with open(_PATH, encoding="utf-8") as f:
+        with open(_p(), encoding="utf-8") as f:
             raw = (json.load(f) or {}).get("start_date")
         return date.fromisoformat(raw) if raw else None
     except Exception:
@@ -35,8 +41,8 @@ def set_project_start(value: str | None) -> date | None:
         parsed = date.fromisoformat(str(value)[:10])
         if parsed > date.today():
             raise ValueError("تاريخ البداية في المستقبل")
-    os.makedirs(os.path.dirname(_PATH), exist_ok=True)
-    with open(_PATH, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(_p()), exist_ok=True)
+    with open(_p(), "w", encoding="utf-8") as f:
         json.dump({"start_date": parsed.isoformat() if parsed else None}, f, ensure_ascii=False)
     return parsed
 

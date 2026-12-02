@@ -51,18 +51,22 @@ ix = rd(F / "index.html")
 pub = re.findall(r'@public_router\.(?:get|post|put|delete)\("([^"]+)"', st)
 check('@router.get("/profile")' in st and '@router.get("/avatar")' in st and "/profile" not in pub and "/avatar" not in pub,
       "١ الملفُّ الشخصيّ والصورة خلف الدخول — لم يبقَ عامّاً في الإعدادات إلا", ", ".join(pub))
-check(not re.search(r"profileApi|AvatarImg|settings/profile|settings/avatar|useQuery", lp),
-      "١ وشاشةُ الدخول لا تطلب من الخادم شيئاً قبل الدخول (لا اسمَ ولا صورة)")
+check(not re.search(r"profileApi|AvatarImg|settings/profile|settings/avatar|authApi\.me\b", lp) and lp.count("useQuery(") == 1
+      and "authApi.signupStatus()" in lp,
+      "١ وشاشةُ الدخول لا تطلب قبل الدخول إلا «أمفتوحٌ التسجيل؟» (‏D879) — لا اسمَ ولا صورة")
 
 # ٢ ─────────────────────────────────────────────────────────────────────────
 routes = re.findall(r'@router\.(?:get|post|put|delete|patch)\("([^"]+)"', au)
 inserts = [p.relative_to(ROOT).as_posix() for p in (B / "app").rglob("*.py")
            if re.search(r"INSERT INTO users\b|User\(\s*username", p.read_text(encoding="utf-8"))]
-check(not any(re.search(r"regist|signup|sign-up|create|users", r) for r in routes) and inserts == ["backend/app/core/users.py"]
-      and "async def ensure_owner" in users and "if n:\n        return" in users,
-      "٢ لا تسجيلَ جديد: لا نقطةَ تُنشئ حساباً، والإنشاءُ الوحيد للمالك حين يخلو الجدول", f"{routes} · {inserts}")
-check(not re.search(r"تسجيل جديد|إنشاء حساب|حساب جديد|سجّل الآن|نسيت كلمة", lp),
-      "٢ ولا في الواجهة زرُّ تسجيلٍ أو استعادة")
+# ‏D879 (المالك 2026-12-02): «زرُّ إنشاء حسابٍ على اليسار يختفي عند اكتمال العدد تلقائياً» — فالتسجيلُ صار بأمره:
+# نقطتُه الوحيدةُ ‏/signup، والإنشاءُ في users.py وحده (‏create_member بحدّه، وensure_owner حين يخلو الجدول)
+public_create = [r for r in routes if re.search(r"regist|signup|sign-up|create", r)]
+check(sorted(public_create) == ["/signup", "/signup-status"] and inserts == ["backend/app/core/users.py"]
+      and "async def ensure_owner" in users and "if n:\n        return" in users and "async def create_member" in users,
+      "٢ التسجيلُ من نقطةٍ واحدة (‏/signup)، والإنشاءُ في users.py وحده", f"{routes} · {inserts}")
+check("{signupOpen && (" in lp and 'className="landing-signup"' in lp and not re.search(r"نسيت كلمة", lp),
+      "٢ وزرُّ «إنشاء حساب» يظهر متى فُتح التسجيل وحده — ولا استعادةَ كلمة مرور")
 
 # ٣ ─────────────────────────────────────────────────────────────────────────
 mans = {m: json.loads(rd(F / "public" / m)) for m in ("manifest.webmanifest", "chart.webmanifest")}
@@ -116,14 +120,15 @@ async def main():
     async with AsyncSessionLocal() as d:
         R["rows"] = [tuple(r) for r in (await d.execute(text("SELECT username, role, is_active FROM users"))).all()]
     class Req:
-        def __init__(s): s.headers = {}; s.client = type("C", (), {"host": "10.0.0.%d" % len(R)})()
+        def __init__(s):
+            s.headers = {}; s.client = type("C", (), {"host": "10.0.0.%d" % len(R)})()
+            s.url = type("U", (), {"path": "/api/v1/portfolio/summary"})(); s.method = "GET"
     async def login(u, p):
-        async with AsyncSessionLocal() as d:
-            try:
-                r = await E.login(E.LoginRequest(username=u, password=p), Req(), db=d)
-                return body(r)["data"]["access_token"]
-            except HTTPException as e:
-                return "REJ%d:%s" % (e.status_code, e.detail)
+        try:
+            r = await E.login(E.LoginRequest(username=u, password=p), Req())
+            return body(r)["data"]["access_token"]
+        except HTTPException as e:
+            return "REJ%d:%s" % (e.status_code, e.detail)
     async def owner_ok(tok):
         try:
             await A.require_owner(HC(scheme="Bearer", credentials=tok)); return "OK"
@@ -134,6 +139,9 @@ async def main():
             await A.require_auth(Req(), HC(scheme="Bearer", credentials=tok)); return A.current_user()
         except HTTPException as e:
             return "REJ%d" % e.status_code
+        finally:
+            from app.core.database import set_db_route
+            set_db_route(None)                       # طلبٌ واحدٌ انتهى — التوجيهُ لا يمتدّ إلى ما بعده (في الخادم: سياقُ كلِّ طلبٍ مستقلّ)
     from jose import jwt
     claims = lambda t: jwt.decode(t, A.settings.JWT_SECRET, algorithms=[A.ALGORITHM])
     t1 = await login("d7m", "pw-one")
@@ -146,7 +154,7 @@ async def main():
     A._login_attempts.clear()
     R["owner_gate"] = await owner_ok(t1)
     R["legacy_token_gate"] = await owner_ok(A.create_access_token())
-    async with AsyncSessionLocal() as d:                              # العضو: يُنشأ هنا مباشرةً (لا نقطةَ تسجيل)
+    async with AsyncSessionLocal() as d:                              # العضو: يُنشأ هنا مباشرةً (التسجيلُ نفسُه في ‏accounts_d879)
         s, h = U.new_secret("pw-member")
         await d.execute(text("INSERT INTO users (username, role, pw_salt, pw_hash, is_active) VALUES ('guest', 'member', :s, :h, true)"), {"s": s, "h": h})
         await d.commit()
@@ -160,12 +168,10 @@ async def main():
     R["inactive"] = await login("guest", "pw-member")
     A._login_attempts.clear()
     await auth_ok(t1)
-    async with AsyncSessionLocal() as d:
-        R["me"] = body(await E.me(db=d))["data"]
-    async with AsyncSessionLocal() as d:
-        await A.require_owner(HC(scheme="Bearer", credentials=t1))
-        r = await E.change_password(E.ChangePasswordRequest(current_password="pw-one", new_password="pw-three"), db=d)
-        R["chg"] = body(r).get("message")
+    R["me"] = body(await E.me())["data"]
+    await A.require_owner(HC(scheme="Bearer", credentials=t1))
+    r = await E.change_password(E.ChangePasswordRequest(current_password="pw-one", new_password="pw-three"), Req())
+    R["chg"] = body(r).get("message")
     R["after_new"] = not (await login("d7m", "pw-three")).startswith("REJ")
     R["after_old"] = (await login("d7m", "pw-one"))[:6]
     R["file_synced"] = A.verify_password("pw-three")
@@ -183,9 +189,8 @@ async def main():
     from app.core.database import init_db, AsyncSessionLocal
     from app.core import users as U
     await init_db()
-    async with AsyncSessionLocal() as d:
-        ok_new = await U.authenticate(d, "d7m", "pw-changed")
-        ok_env = await U.authenticate(d, "d7m", "pw-one")
+    ok_new = await U.authenticate("d7m", "pw-changed")
+    ok_env = await U.authenticate("d7m", "pw-one")
     print("RESULT " + json.dumps({"override": bool(ok_new), "env_rejected": ok_env is None}))
 asyncio.run(main())
 '''

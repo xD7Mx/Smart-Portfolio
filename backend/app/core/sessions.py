@@ -118,7 +118,7 @@ def describe_device(ua: str) -> str:
 
 
 def open_session(jti: str, ip: str, ua: str, expires_at: float | None = None,
-                 device_id: str | None = None) -> list[str]:
+                 device_id: str | None = None, user: str | None = None) -> list[str]:
     """يُسجَّل عند تسجيل دخول ناجح. و`expires_at` وقت انتهاء التوكن نفسه —
     بدونه كان السجلّ يحتفظ بجلساتٍ ماتت منذ أيام ويعرضها كأنها قائمة.
 
@@ -135,9 +135,12 @@ def open_session(jti: str, ip: str, ua: str, expires_at: float | None = None,
         # نلجأ إلى (UA + IP) بديلاً، لأن جهازين متطابقين خلف نفس الشبكة
         # يتشابهان تماماً — فنطرد جهازاً بريئاً ظنّاً أنه هو نفسه.
         superseded: list[str] = []
+        # ‏D879: و«الجهازُ نفسُه» للحساب نفسِه — دخولُ حسابٍ آخر من جهاز المالك لا يُسقط جلسةَ المالك
+        who = user or "owner"
         if device_id:
             for k, r in data.items():
-                if k != jti and not r.get("revoked") and r.get("device_id") == device_id:
+                if (k != jti and not r.get("revoked") and r.get("device_id") == device_id
+                        and (r.get("user") or "owner") == who):
                     r["revoked"] = True
                     r["last_seen"] = now
                     r["superseded"] = True
@@ -145,7 +148,7 @@ def open_session(jti: str, ip: str, ua: str, expires_at: float | None = None,
         data[jti] = {
             "jti": jti, "ip": ip or "—", "ua": ua or "",
             "device": describe_device(ua),
-            "device_id": device_id or None,
+            "device_id": device_id or None, "user": who,
             "created_at": now, "last_seen": now, "revoked": False,
             "expires_at": float(expires_at) if expires_at else None,
         }
@@ -238,6 +241,7 @@ def list_sessions(active_within_minutes: int = 60, current_jti: str | None = Non
             out.append({
                 "jti": row.get("jti"),
                 "device": row.get("device") or "جهاز غير معروف",
+                "user": row.get("user") or "owner",
                 "ip": row.get("ip") or "—",
                 "created_at": int(row.get("created_at") or 0),
                 "last_seen": int(last),

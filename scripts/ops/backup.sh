@@ -27,6 +27,10 @@ dump_db() {
   if [ -n "${SP_TEST_PGURL:-}" ]; then pg_dump -Fc "$SP_TEST_PGURL"
   else docker exec sp_postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc'; fi
 }
+dump_member() {   # ‏D879: قاعدةُ حسابٍ آخر باسمها — في الخادم نفسِه
+  if [ -n "${SP_TEST_PGURL:-}" ]; then pg_dump -Fc "${SP_TEST_PGURL/\/$MAIN_DB\?//$1?}"
+  else docker exec sp_postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$1" -Fc' sh "$1"; fi
+}
 list_dump() {
   if [ -n "${SP_TEST_PGURL:-}" ]; then pg_restore -l "$1"
   else docker exec -i sp_postgres pg_restore -l < "$1"; fi
@@ -77,6 +81,19 @@ list_dump "$WORK/db.dump" > /dev/null                         # النسخةُ �
 psql_q "$COUNT_SQL" > "$WORK/counts.txt"
 TABLES="$(grep -c . "$WORK/counts.txt" || true)"
 
+STEP="قواعد الحسابات"
+# ‏D879 (المالك 2026-12-02: «مع دعم النسخ الاحتياطي»): لكلّ حسابٍ آخر قاعدتُه ‎<الأصليّة>_u<رقم>‎ — تُنسخ كلُّها معها في الملفّ
+# نفسِه المشفَّر، وكلٌّ منها يُفحص بأداة الاستعادة. فإن تعذّرت واحدةٌ فشلت الليلةُ كلُّها وبُلّغ المالك — لا نسخةَ ناقصةً بصمت.
+MAIN_DB="$(psql_q "SELECT current_database()")"
+mkdir -p "$WORK/members"
+MEMBERS=0
+for m in $(psql_q "SELECT datname FROM pg_database WHERE datname ~ ('^' || current_database() || '_u[0-9]+\$') ORDER BY 1"); do
+  dump_member "$m" > "$WORK/members/$m.dump"
+  [ -s "$WORK/members/$m.dump" ] || exit 1
+  list_dump "$WORK/members/$m.dump" > /dev/null
+  MEMBERS=$((MEMBERS + 1))
+done
+
 STEP="الملفّات"
 PARTS=()
 # ‏D873 (قِيس على الخادم): الحاويةُ تربط ‏./data بـ‎/app/data‎ — فيه مخزنُ الحالة (‏lastgood.json) وتخطيطُ الصفحات والمكتبة — و‏./config
@@ -96,8 +113,9 @@ STEP="التشفير"
   echo "db_bytes=$(stat -c %s "$WORK/db.dump")"
   echo "files_bytes=$(stat -c %s "$WORK/files.tgz")"
   echo "tables=$TABLES"
+  echo "members=$MEMBERS"
 } > "$WORK/manifest.txt"
-tar -C "$WORK" -cf - manifest.txt counts.txt db.dump files.tgz \
+tar -C "$WORK" -cf - manifest.txt counts.txt db.dump files.tgz members \
   | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$CONF/pass" \
         --symmetric --cipher-algo AES256 -o "$WORK/$NAME"
 # فكُّ ما شُفِّر قبل رفعه — نسخةٌ لا تُفتح ليست نسخة
@@ -121,5 +139,5 @@ STEP="تنظيف القديم"
 KEPT="$("$RCLONE" --config "$CONF/rclone.conf" lsf "$REMOTE" --files-only | grep -cE '^sp-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gpg$' || true)"
 
 STEP="الإبلاغ"
-echo "✔ $NAME · $(human "$SIZE") · قاعدةُ البيانات $(human "$(stat -c %s "$WORK/db.dump")") بـ$TABLES جدولاً · الملفّات $(human "$(stat -c %s "$WORK/files.tgz")") · في الدرايف $KEPT نسخة"
+echo "✔ $NAME · $(human "$SIZE") · قاعدةُ البيانات $(human "$(stat -c %s "$WORK/db.dump")") بـ$TABLES جدولاً · وقواعدُ الحسابات $MEMBERS · الملفّات $(human "$(stat -c %s "$WORK/files.tgz")") · في الدرايف $KEPT نسخة"
 notify "✅ نُسخت المحفظة الذكية إلى قوقل درايف — $DAY · الحجم $(human "$SIZE") · في المجلد $KEPT نسخة"

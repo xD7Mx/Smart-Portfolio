@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, extract
 from app.core.database import get_db
 from app.core.response import success_response
-from app.core.auth import require_owner
+from app.core.auth import require_owner, require_auth
 from app.models.market import Goal
 from app.models.portfolio import Portfolio, Holding
 from app.models.transaction import Transaction, TransactionType, Dividend
@@ -23,11 +23,12 @@ MILLION_TARGET = 1_000_000
 _BUILTIN_PATH = ("/app/data/goals_builtin.json" if os.path.isdir("/app/data")
                  else os.path.join(os.getcwd(), "goals_builtin.json"))
 _BUILTIN_DEFAULT_ORDER = ["million", "income", "growth"]
+from app.core.tenancy import user_path   # noqa: E402 — ‏D879: أهدافُ العضو في مجلّده
 
 
 def _load_builtin_cfg() -> dict:
     try:
-        with open(_BUILTIN_PATH, encoding="utf-8") as f:
+        with open(user_path(_BUILTIN_PATH), encoding="utf-8") as f:
             cfg = json.load(f)
     except Exception:
         cfg = {}
@@ -228,7 +229,7 @@ async def get_builtin_config():
 
 
 @router.post("/builtin-config")
-async def save_builtin_config(payload: dict, _: None = Depends(require_owner)):
+async def save_builtin_config(payload: dict, _: None = Depends(require_auth)):
     """يحفظ الأهداف والترتيب. القيمة الفارغة تعني: عُد إلى الافتراضي."""
     cur = _load_builtin_cfg()
     data = {
@@ -238,8 +239,8 @@ async def save_builtin_config(payload: dict, _: None = Depends(require_owner)):
         "order": payload.get("order", cur["order"]),
     }
     try:
-        os.makedirs(os.path.dirname(_BUILTIN_PATH), exist_ok=True)
-        with open(_BUILTIN_PATH, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(user_path(_BUILTIN_PATH)), exist_ok=True)
+        with open(user_path(_BUILTIN_PATH), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
     except Exception as e:
         logger_warn = getattr(__import__("loguru").logger, "warning", None)

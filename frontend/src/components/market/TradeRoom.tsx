@@ -20,6 +20,7 @@ import { Plus, X, Pencil, Check, Trash2, Layers, Settings2, ChevronUp, ChevronDo
 import ProChart from "../chart/ProChart";
 import { barsQuery, mainTf } from "../chart/ProChart";   // ‏D859: جلبُ الشموع مسبقاً بمفتاح الرسم نفسِه
 import ChartRead, { type ReadFrame } from "../chart/ChartRead";
+import { useIsMember } from "../../hooks/useMe";
 import CompanyLogo from "../common/CompanyLogo";
 import CheckBox from "../common/CheckBox";
 import InlineStockSearch from "./InlineStockSearch";
@@ -78,6 +79,7 @@ const chainOf = (s: string): string | null => {
 };
 
 export default function TradeRoom() {
+  const member = useIsMember();   // ‏D879: «تحليلُ الرسم» بالذكاء للمالك وحده
   const qc = useQueryClient();
   const { theme } = useAppStore();
   const owner = useAuthStore((s: any) => s.isOwner);
@@ -697,9 +699,9 @@ export default function TradeRoom() {
         <div className="troom-mhead" data-role="troom-mhead">
           {identityNode}
           {/* ‏D787: «تحليلُ الرسم» يقرأ شاشاتِ الرمز الرئيسيّ وحدها — لا يخلط إطاراً من شركةٍ بإطارٍ من أخرى */}
-          <ChartRead symbol={symbol} name={nm} market={market}
+          {!member && <ChartRead symbol={symbol} name={nm} market={market}
             frames={() => [...snaps.current.entries()].filter(([k]) => k < layoutN && paneSym(k) === symbol).sort((a, b) => a[0] - b[0])
-              .map(([, f]) => f()).filter(Boolean) as ReadFrame[]} />
+              .map(([, f]) => f()).filter(Boolean) as ReadFrame[]} />}
           {/* ‏D849 (المالك 2026-11-30): «تقسيمُ الشاشات في الصفّ الأوّل لا داخل الرسم — بعد تحليل الرسم وقبل التكبير» */}
           <span className="troom-layctl" data-role="troom-layctl">{layoutCtl}</span>
           <button type="button" className={"btn-ghost troom-wide-btn" + (wide ? " on" : "")} onClick={() => setWide(w => !w)} aria-pressed={wide}

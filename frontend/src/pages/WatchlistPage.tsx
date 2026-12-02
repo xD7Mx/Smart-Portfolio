@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { CandlestickChart, FlaskConical } from "lucide-react";
 import TradeRoom from "../components/market/TradeRoom";
 import ResearchLab from "./ResearchLab";
+import { useIsMember } from "../hooks/useMe";
 
 /* ══ غرفة التداول ══ (بأمر المالك · D687 — كانت «الشاشة» · D683، وقبلها «المراقبة» · D677)
    ‏D736 (المالك 2026-11-15): «خلّها الرسم البياني الآن ومختبر الأبحاث… وألغِ الشركات، ما أشوف لها داعي». فالتبويبان:
@@ -11,7 +12,10 @@ const TABS = [["chart", "الرسم البياني", CandlestickChart], ["lab", 
 
 export default function WatchlistPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "lab" ? "lab" : "chart";
+  // ‏D879: «مختبرُ الأبحاث» (صقر وتوصياتُ الخيارات وقسمُ الأبحاث) للمالك وحده
+  const member = useIsMember();
+  const tabs = member ? TABS.filter(([id]) => id !== "lab") : TABS;
+  const tab = !member && params.get("tab") === "lab" ? "lab" : "chart";
   const setTab = (t: string) => setParams(t === "lab" ? { tab: "lab" } : {}, { replace: true });
   return (
     <div className="space-y-3 fade-in">
@@ -19,7 +23,7 @@ export default function WatchlistPage() {
         <CandlestickChart size={22} className="text-[var(--brand-ink)]" /> غرفة التداول
       </h1>
       <nav className="flex gap-2 pb-1" aria-label="أقسام غرفة التداول">
-        {TABS.map(([id, label, Icon]) => (
+        {tabs.map(([id, label, Icon]) => (
           <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} data-role="room-tab"
             className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 flex-1 min-w-0 px-1.5 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] md:text-sm transition-colors duration-200"
             style={tab === id

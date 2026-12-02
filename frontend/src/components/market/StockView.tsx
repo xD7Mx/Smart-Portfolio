@@ -1,4 +1,5 @@
 import QuarterReport from "../analysis/QuarterReport";
+import { useIsMember } from "../../hooks/useMe";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X, Shield, Sparkles, ShieldCheck } from "lucide-react";
@@ -98,6 +99,7 @@ const TABS = [
 ] as const;
 
 export default function StockView({ symbol, onClose }: { symbol: string; onClose?: () => void }) {
+  const member = useIsMember();   // ‏D879: رأيُ الذكاء للمالك وحده
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview");
   const sym4 = symbol.replace(".SR", "");
   /* سعرُ الورقة من المجرى إن وصل — صفرُ تأخيرٍ (D290). */
@@ -291,7 +293,7 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
       {tab === "reports" && <QuarterReport symbol={sym4} />}
       {tab === "opinion" && (
         <div className="card">
-          <StockOpinion symbol={symbol} name={data?.name} />
+          {!member && <StockOpinion symbol={symbol} name={data?.name} />}
         </div>
       )}
     </div>

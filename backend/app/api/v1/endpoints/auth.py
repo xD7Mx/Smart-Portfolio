@@ -41,11 +41,11 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/login")
-async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
+async def login(data: LoginRequest, request: Request):
     ip = _client_ip(request)
     check_login_rate_limit(ip)
     try:
-        user = await _users.authenticate(db, data.username, data.password)
+        user = await _users.authenticate(data.username, data.password)
     except Exception as e:                                  # جدولُ الحسابات غير متاح: المالكُ وحده بكلمة مروره كما كان
         logger.warning(f"login: users unavailable ({e}) — owner fallback")
         un = _users.norm_username(data.username)
@@ -57,6 +57,11 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
         raise HTTPException(401, "اسمُ المستخدم أو كلمةُ المرور غير صحيحة")
     clear_login_attempts(ip)
     token = create_access_token(user if user.get("id") else None)
+    _open_session(token, request, ip, user)
+    return success_response(data={"access_token": token, "token_type": "bearer", "role": user.get("role") or "owner"})
+
+
+def _open_session(token: str, request: Request, ip: str, user: dict | None) -> None:
     # تسجيل الجلسة: بصمة التوكن + الجهاز + العنوان — أساس شاشة «الجلسات النشطة».
     try:
         from jose import jwt as _jwt
@@ -68,6 +73,7 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
             _payload.get("jti"), ip, request.headers.get("user-agent") or "",
             expires_at=_payload.get("exp"),
             device_id=(request.headers.get("x-device-id") or "").strip()[:64] or None,
+            user=(user or {}).get("username") if (user or {}).get("role") not in (None, "owner") else "owner",
         )
         # جلسات نفس الجهاز الأقدم تُبطَل فعلياً لا شكلاً: توكنٌ لم يعد أحدٌ
         # يستعمله يجب ألا يبقى مقبولاً على الخادم.
@@ -76,42 +82,49 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
             _revoked_jti[_j] = float(_payload.get("exp") or 0) or (time.time() + 86400)
     except Exception:
         pass
-    return success_response(data={"access_token": token, "token_type": "bearer"})
 
 
 @router.get("/me", dependencies=[Depends(require_auth)])
-async def me(db: AsyncSession = Depends(get_db)):
-    """‏D878: صاحبُ الجلسة — اسمُه ودورُه. والتوكنُ القديمُ (قبل الحسابات) للمالك."""
+async def me():
+    """‏D878: صاحبُ الجلسة — اسمُه ودورُه. والتوكنُ القديمُ (قبل الحسابات) للمالك.
+    ‏D879: و‏view = المالكُ يعرض هذا الحساب (قراءةٌ فقط) — فتُظهر الواجهةُ شريطَ «عرض» وزرَّ العودة."""
     u = current_user() or {"id": None, "role": "owner", "username": ""}
     row = None
     try:
-        uid = u.get("id") or (await _users.owner_id(db) if u.get("role") == "owner" else None)
-        if uid:
-            from sqlalchemy import text as _t
-            row = (await db.execute(_t("SELECT id, username, role, display_name FROM users WHERE id = :i"),
-                                    {"i": uid})).mappings().first()
+        uid = u.get("id") or (await _users.owner_id() if u.get("role") == "owner" else None)
+        row = await _users.get_user(uid) if uid else None
     except Exception:
         row = None
-    if row:
-        return success_response(data={"username": row["username"], "role": row["role"],
-                                      "display_name": row["display_name"]})
-    return success_response(data={"username": u.get("username") or _users.owner_username(),
-                                  "role": u.get("role") or "owner", "display_name": None})
+    base = row or {"username": u.get("username") or _users.owner_username(), "role": u.get("role") or "owner",
+                   "display_name": None}
+    return success_response(data={"username": base["username"], "role": base["role"],
+                                  "display_name": base.get("display_name"), "view": bool(u.get("view"))})
 
 
-@router.post("/change-password")
-async def change_password(data: ChangePasswordRequest, db: AsyncSession = Depends(get_db),
-                          _: None = Depends(require_owner)):
-    """تغيير كلمة مرور المالك — يتحقّق من الحالية ثم يحفظ الجديدة (مُجزّأة) فوراً.
+@router.post("/change-password", dependencies=[Depends(require_auth)])
+async def change_password(data: ChangePasswordRequest, request: Request):
+    """تغيير كلمة المرور — يتحقّق من الحالية ثم يحفظ الجديدة (مُجزّأة) فوراً.
 
-    ‏D878: تُحفظ في الموضعين معاً — حسابُ المالك في جدول الحسابات (به يكون الدخول) وملفُّ auth.json (احتياطُ الدخول
-    إن تعذّر الجدول، ومنه يُنشأ المالكُ إن خلا) — ورفعُ الحقبة يُسقط الجلسات الأخرى كما كان."""
+    ‏D878 للمالك: تُحفظ في الموضعين معاً — حسابُه في جدول الحسابات (به يكون الدخول) وملفُّ auth.json (احتياطُ الدخول
+    إن تعذّر الجدول، ومنه يُنشأ المالكُ إن خلا) — ورفعُ الحقبة يُسقط الجلسات الأخرى كما كان.
+    ‏D879 للعضو: في حسابه وحده، وتسقط جلساتُه الأخرى (‏token_ver) — وتوكنٌ جديدٌ يُعاد فتبقى جلستُه هذه."""
+    u = current_user() or {"role": "owner"}
+    if u.get("role") != "owner":
+        if not await _users.verify_user_password(u["id"], data.current_password):
+            raise HTTPException(401, "كلمة المرور الحالية غير صحيحة")
+        if len(data.new_password) < _users.MIN_PASSWORD:
+            raise HTTPException(400, f"كلمةُ المرور {_users.MIN_PASSWORD} أحرفٍ على الأقلّ")
+        await _users.set_user_password(u["id"], data.new_password, bump=True)
+        fresh = await _users.get_user(u["id"])
+        token = create_access_token(fresh)
+        _open_session(token, request, _client_ip(request), fresh)
+        return success_response(data={"access_token": token}, message="تم تغيير كلمة المرور بنجاح.")
     oid = None
     try:
-        oid = (current_user() or {}).get("id") or await _users.owner_id(db)
+        oid = u.get("id") or await _users.owner_id()
     except Exception:
         oid = None
-    ok = await _users.verify_user_password(db, oid, data.current_password) if oid else verify_password(data.current_password)
+    ok = await _users.verify_user_password(oid, data.current_password) if oid else verify_password(data.current_password)
     if not ok:
         raise HTTPException(401, "كلمة المرور الحالية غير صحيحة")
     if len(data.new_password) < 4:
@@ -119,8 +132,149 @@ async def change_password(data: ChangePasswordRequest, db: AsyncSession = Depend
     if not set_password(data.new_password):
         raise HTTPException(500, "تعذّر حفظ كلمة المرور — حاول مرة أخرى")
     if oid:
-        await _users.set_user_password(db, oid, data.new_password)
+        await _users.set_user_password(oid, data.new_password, bump=False)
     return success_response(message="تم تغيير كلمة المرور بنجاح.")
+
+
+# ══ ‏D879 التسجيلُ المفتوح — بحدٍّ وحمايةٍ من الآليّين ══
+# الزائرُ يرى «إنشاء حساب» ما دام التسجيلُ مفتوحاً تحت الحدّ (لا يُكشف له عددٌ ولا اسم). والتسجيلُ: حقلٌ خفيٌّ لا يملؤه
+# إلا آليٌّ، وثلاثُ محاولاتٍ في الساعة وحسابان في اليوم من العنوان الواحد — فلا تُملأ المقاعدُ بآليٍّ في دقيقة.
+_signup_hits: dict[str, list[tuple[float, bool]]] = {}
+
+
+def _signup_guard(ip: str) -> None:
+    now = time.time()
+    hits = [h for h in _signup_hits.get(ip, []) if now - h[0] < 86400]
+    _signup_hits[ip] = hits
+    if sum(1 for t, _ in hits if now - t < 3600) >= 3 or sum(1 for _, ok in hits if ok) >= 2:
+        raise HTTPException(429, "محاولاتٌ كثيرة — أعد المحاولة لاحقاً")
+
+
+class SignupRequest(BaseModel):
+    username: str
+    password: str
+    display_name: Optional[str] = None
+    website: Optional[str] = None          # فخٌّ خفيّ: الإنسانُ لا يراه فلا يملؤه
+
+
+@router.get("/signup-status")
+async def signup_status():
+    try:
+        return success_response(data={"open": await _users.signup_open()})
+    except Exception:
+        return success_response(data={"open": False})
+
+
+@router.post("/signup")
+async def signup(data: SignupRequest, request: Request):
+    ip = _client_ip(request)
+    _signup_guard(ip)
+    _signup_hits.setdefault(ip, []).append((time.time(), False))
+    if (data.website or "").strip():
+        raise HTTPException(400, "تعذّر إنشاءُ الحساب")
+    if not await _users.signup_open():
+        raise HTTPException(403, "التسجيلُ مغلقٌ الآن")
+    try:
+        user = await _users.create_member(data.username, data.password, data.display_name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _signup_hits[ip][-1] = (time.time(), True)
+    token = create_access_token(user)
+    _open_session(token, request, ip, user)
+    return success_response(data={"access_token": token, "token_type": "bearer", "role": "member"},
+                            message="أُنشئ الحساب")
+
+
+# ══ ‏D879 لوحةُ المالك: الحساباتُ وضوابطُها ══
+class AccountCreate(BaseModel):
+    username: str
+    password: str
+    display_name: Optional[str] = None
+
+
+class AccountPassword(BaseModel):
+    new_password: str
+
+
+class AccountActive(BaseModel):
+    active: bool
+
+
+class SignupConfig(BaseModel):
+    signup_open: Optional[bool] = None
+    max_members: Optional[int] = None
+
+
+@router.get("/accounts", dependencies=[Depends(require_owner)])
+async def accounts_list():
+    rows = await _users.list_users()
+    for r in rows:
+        if r["role"] != "owner":
+            r["stats"] = await _users.member_stats(r["id"])
+    cfg = _users.signup_config()
+    used = sum(1 for r in rows if r["role"] != "owner")
+    return success_response(data={"accounts": rows, "config": cfg, "used": used, "hard_max": _users.HARD_MAX,
+                                  "signup_open_now": cfg["signup_open"] and used < cfg["max_members"]})
+
+
+@router.post("/accounts/config", dependencies=[Depends(require_owner)])
+async def accounts_config(data: SignupConfig):
+    return success_response(data=_users.set_signup_config(data.signup_open, data.max_members))
+
+
+@router.post("/accounts", dependencies=[Depends(require_owner)])
+async def accounts_create(data: AccountCreate):
+    """المالكُ يُنشئ حساباً بنفسه — ولو كان التسجيلُ مغلقاً، في حدود العدد."""
+    if await _users.member_count() >= _users.signup_config()["max_members"]:
+        raise HTTPException(400, "بلغت الحساباتُ الحدَّ المضبوط — ارفعه أوّلاً")
+    try:
+        return success_response(data=await _users.create_member(data.username, data.password, data.display_name),
+                                message="أُنشئ الحساب")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+async def _member_or_404(uid: int) -> dict:
+    u = await _users.get_user(uid)
+    if not u or u["role"] == "owner":
+        raise HTTPException(404, "لا حسابَ بهذا الرقم")
+    return u
+
+
+@router.post("/accounts/{uid}/password", dependencies=[Depends(require_owner)])
+async def accounts_password(uid: int, data: AccountPassword):
+    await _member_or_404(uid)
+    if len(data.new_password or "") < _users.MIN_PASSWORD:
+        raise HTTPException(400, f"كلمةُ المرور {_users.MIN_PASSWORD} أحرفٍ على الأقلّ")
+    await _users.set_user_password(uid, data.new_password, bump=True)
+    return success_response(message="غُيّرت كلمةُ المرور — وأُنهيت جلساتُ الحساب")
+
+
+@router.post("/accounts/{uid}/active", dependencies=[Depends(require_owner)])
+async def accounts_active(uid: int, data: AccountActive):
+    await _member_or_404(uid)
+    return success_response(data=await _users.set_active(uid, data.active),
+                            message="فُعِّل الحساب" if data.active else "أُوقف الحساب — وأُنهيت جلساتُه")
+
+
+@router.delete("/accounts/{uid}", dependencies=[Depends(require_owner)])
+async def accounts_delete(uid: int, confirm: str = ""):
+    """حذفٌ نهائيّ — يُشترط كتابةُ اسم المستخدم نفسِه تأكيداً."""
+    u = await _member_or_404(uid)
+    if _users.norm_username(confirm) != u["username"]:
+        raise HTTPException(400, "للتأكيد: اكتب اسمَ المستخدم كما هو")
+    await _users.delete_member(uid)
+    return success_response(message=f"حُذف الحساب «{u['username']}» نهائياً")
+
+
+@router.post("/accounts/{uid}/view", dependencies=[Depends(require_owner)])
+async def accounts_view(uid: int):
+    """عرضُ المالك لحسابٍ آخر — توكنُ قراءةٍ فقط لساعتين، لا يُسجَّل في جلسات ذلك الحساب ولا يغيّر «آخرَ دخوله»."""
+    u = await _member_or_404(uid)
+    if not u["is_active"]:
+        raise HTTPException(400, "الحسابُ موقوف — فعِّله أوّلاً لعرضه")
+    return success_response(data={"access_token": create_access_token(u, minutes=120, view=True),
+                                  "username": u["username"]})
 
 
 @router.post("/logout")

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from app.core.database import get_db
 from app.core.response import success_response
-from app.core.auth import require_owner
+from app.core.auth import require_owner, require_auth
 from app.models.market import MarketNews, MarketEvent, Watchlist, WatchlistGroup
 
 router = APIRouter()
@@ -987,18 +987,27 @@ async def get_drawings(symbol: str):
     """رسومُ المالك على شارت الشركة (D496) — محفوظةٌ على الخادم لكلّ شركةٍ على
     حدة، فتبقى عبر الأجهزة والمتصفّحات حتى يمسحها بنفسه."""
     from app.services import lastgood
+    from app.core.tenancy import member_uid, member_json      # ‏D879: رسومُ العضو في مجلّده — لا يرى رسومَ المالك
     sym = symbol.replace(".SR", "").strip().upper()[:20]
+    if member_uid():
+        return success_response(data=(member_json("drawings.json").get(sym) or {}).get("items") or [])
     return success_response(data=(lastgood.load(f"draw:{sym}") or {}).get("items") or [])
 
 
-@router.put("/drawings/{symbol}", dependencies=[Depends(require_owner)])
+@router.put("/drawings/{symbol}")   # ‏D879: لكلّ حسابٍ رسومُه (مفتاحُه) — فلا حاجةَ لحصره بالمالك
 async def put_drawings(symbol: str, payload: dict):
     from app.services import lastgood
+    from app.core.tenancy import member_uid, member_json, save_member_json
     sym = symbol.replace(".SR", "").strip().upper()[:20]
     items = (payload or {}).get("items")
     if not isinstance(items, list) or len(items) > 200:
         raise HTTPException(status_code=422, detail="قائمةُ رسومٍ غيرُ صالحة")
-    lastgood.save(f"draw:{sym}", {"items": items})
+    if member_uid():
+        d = member_json("drawings.json")
+        d[sym] = {"items": items}
+        save_member_json("drawings.json", d)
+    else:
+        lastgood.save(f"draw:{sym}", {"items": items})
     return success_response(data={"count": len(items)})
 
 
@@ -1563,7 +1572,8 @@ async def _ensure_indices_group(db: AsyncSession) -> None:
     from app.core.portfolio_scope import active_pid, is_aggregate
     if is_aggregate():
         return
-    key = f"indices:{active_pid()}"
+    from app.core.tenancy import tenant_prefix
+    key = f"{tenant_prefix()}indices:{active_pid()}"   # ‏D879: محفظةُ العضو رقم 1 ليست محفظةَ المالك رقم 1
     async with _SEED_LOCK:
         try:
             with open(_seed_path(), encoding="utf-8") as f:
@@ -1612,7 +1622,7 @@ async def watchlist_membership(symbol: str, db: AsyncSession = Depends(get_db)):
     return success_response(data=[int(g) for g in rows if g is not None])
 
 
-@router.post("/watchlist/groups", dependencies=[Depends(require_owner)])
+@router.post("/watchlist/groups", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def create_watchlist_group(payload: dict, db: AsyncSession = Depends(get_db)):
     name = str((payload or {}).get("name") or "").strip()
     if not name:
@@ -1622,7 +1632,7 @@ async def create_watchlist_group(payload: dict, db: AsyncSession = Depends(get_d
     return success_response(data=_serialize_group(g), message="أُنشئت القائمة.")
 
 
-@router.put("/watchlist/groups/order", dependencies=[Depends(require_owner)])
+@router.put("/watchlist/groups/order", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def order_watchlist_groups(payload: dict, db: AsyncSession = Depends(get_db)):
     """‏D783 (المالك 2026-11-21): «ترسُ القائمة يتحكّم في كلّ شيء… ولازم أتحكّم بالترتيب — أرفع وأنزل وأرتّب»: ترتيبُ القوائم نفسِها — {ids: [...]}.
     ما سُمّي بموضعه، وما لم يُسمَّ (أُنشئ من جهازٍ آخر) بعده بترتيبه السابق — فلا تضيع قائمةٌ ولا تتكرّر رتبة."""
@@ -1645,7 +1655,7 @@ async def order_watchlist_groups(payload: dict, db: AsyncSession = Depends(get_d
     return success_response(data=[_serialize_group(g) for g in sorted(rows, key=lambda g: g.sort_order)])
 
 
-@router.patch("/watchlist/groups/{group_id}", dependencies=[Depends(require_owner)])
+@router.patch("/watchlist/groups/{group_id}", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def update_watchlist_group(group_id: int, payload: dict, db: AsyncSession = Depends(get_db)):
     g = (await db.execute(select(WatchlistGroup).where(WatchlistGroup.id == group_id))).scalar_one_or_none()
     if not g:
@@ -1661,7 +1671,7 @@ async def update_watchlist_group(group_id: int, payload: dict, db: AsyncSession 
     return success_response(data=_serialize_group(g), message="حُدّثت القائمة.")
 
 
-@router.delete("/watchlist/groups/{group_id}", dependencies=[Depends(require_owner)])
+@router.delete("/watchlist/groups/{group_id}", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def delete_watchlist_group(group_id: int, db: AsyncSession = Depends(get_db)):
     groups = (await db.execute(select(WatchlistGroup).order_by(WatchlistGroup.id))).scalars().all()
     if len(groups) <= 1:
@@ -1712,7 +1722,7 @@ async def get_watchlist(group_id: int | None = None, db: AsyncSession = Depends(
     return success_response(data=out)
 
 
-@router.post("/watchlist", dependencies=[Depends(require_owner)])
+@router.post("/watchlist", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def add_watchlist(payload: dict, db: AsyncSession = Depends(get_db)):
     from app.data import saudi_directory
     symbol = str((payload or {}).get("symbol") or "").strip().upper()
@@ -1735,7 +1745,7 @@ async def add_watchlist(payload: dict, db: AsyncSession = Depends(get_db)):
     return success_response(message="أُضيفت إلى القائمة.")
 
 
-@router.put("/watchlist/order", dependencies=[Depends(require_owner)])
+@router.put("/watchlist/order", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def order_watchlist(payload: dict, db: AsyncSession = Depends(get_db)):
     """‏D683: ترتيبُ بطاقات «الشاشة» كما رتّبها المالكُ بالضغط المطوّل والسحب — {group_id, symbols: [...]}.
 
@@ -1758,7 +1768,7 @@ async def order_watchlist(payload: dict, db: AsyncSession = Depends(get_db)):
     return success_response(data=[r.symbol for r in sorted(rows, key=lambda r: r.sort_order)])
 
 
-@router.delete("/watchlist/{symbol}", dependencies=[Depends(require_owner)])
+@router.delete("/watchlist/{symbol}", dependencies=[Depends(require_auth)])   # ‏D879: قائمةُ كلِّ حسابٍ في قاعدته
 async def remove_watchlist(symbol: str, group_id: int | None = None,
                            all_groups: bool = False, db: AsyncSession = Depends(get_db)):
     """يحذف الرمز من مجموعة **واحدة**: المحدّدة، أو الافتراضية عند إغفالها.

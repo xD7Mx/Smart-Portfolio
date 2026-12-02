@@ -1,0 +1,154 @@
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X } from "lucide-react";
+import { authApi } from "../../services/api";
+import { startView } from "../../store/authStore";
+import Toggle from "../common/Toggle";
+
+/* ══ ‏D879 لوحةُ الحسابات — للمالك وحده ══
+   المالك 2026-12-02: «أنا لديّ لوحةُ التحكم: أستطيع رؤيةَ المسجّلين وغيرَ ذلك من أدوات التحكم، بما فيها رؤيةُ حسابهم
+   بدون أن يعلموا، وأستطيع الحذف». فهنا: التسجيلُ مفتوحٌ أم مغلق وحدُّه، وقائمةُ الحسابات بأرقامها، ولكلٍّ: عرضُه (قراءةٌ
+   فقط، لا يُسجَّل عنده)، وكلمةُ مرورٍ جديدة، وإيقافٌ وتفعيل، وحذفٌ نهائيٌّ بكتابة اسمه تأكيداً. */
+
+interface Account {
+  id: number; username: string; role: string; display_name?: string | null; is_active: boolean;
+  created_at?: string | null; last_login_at?: string | null;
+  stats?: { db_bytes?: number; portfolios?: number; holdings?: number; transactions?: number; last_tx_at?: string | null; error?: string };
+}
+
+const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const fmtBytes = (b?: number) => (b == null ? "—" : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const errText = (e: any) => e?.response?.data?.detail || e?.response?.data?.message || "تعذّر التنفيذ — أعد المحاولة";
+
+export default function AccountsPanel() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["auth-accounts"], queryFn: () => authApi.accounts().then(r => r.data.data) });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [act, setAct] = useState<{ kind: "pw" | "del" | "new"; acc?: Account } | null>(null);
+  const [f1, setF1] = useState(""); const [f2, setF2] = useState(""); const [f3, setF3] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: ["auth-accounts"] });
+  const done = (text: string) => { setMsg({ ok: true, text }); setAct(null); setF1(""); setF2(""); setF3(""); refresh(); };
+  const fail = (e: any) => setMsg({ ok: false, text: errText(e) });
+
+  const cfg = useMutation({ mutationFn: (p: { signup_open?: boolean; max_members?: number }) => authApi.accountsConfig(p),
+                            onSuccess: () => { setMsg(null); refresh(); }, onError: fail });
+  const active = useMutation({ mutationFn: (a: Account) => authApi.accountActive(a.id, !a.is_active),
+                               onSuccess: r => done(r.data.message || "تم"), onError: fail });
+  const view = useMutation({
+    mutationFn: (a: Account) => authApi.accountView(a.id).then(r => r.data.data),
+    onSuccess: d => { startView(d.access_token, d.username); window.location.assign("/portfolio"); },
+    onError: fail,
+  });
+  const submit = useMutation({
+    mutationFn: async () => {
+      if (act?.kind === "pw" && act.acc) return (await authApi.accountPassword(act.acc.id, f1)).data;
+      if (act?.kind === "del" && act.acc) return (await authApi.accountDelete(act.acc.id, f1)).data;
+      return (await authApi.accountCreate({ username: f1.trim(), password: f2, display_name: f3.trim() || undefined })).data;
+    },
+    onSuccess: r => done(r.message || "تم"), onError: fail,
+  });
+
+  const accounts: Account[] = (data?.accounts || []).filter((a: Account) => a.role !== "owner");
+  const conf = data?.config || { signup_open: true, max_members: 5 };
+  const used = data?.used ?? accounts.length;
+  const hardMax = data?.hard_max ?? 10;
+
+  return (
+    <div className="card space-y-4 acc-panel" data-role="accounts-panel">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h2 className="text-base font-bold text-[var(--ink)] flex items-center gap-2"><Users size={18} className="text-[var(--brand-ink)]" /> الحسابات</h2>
+        <button type="button" className="btn-primary flex items-center gap-2"
+                onClick={() => { setMsg(null); setAct({ kind: "new" }); setF1(""); setF2(""); setF3(""); }}
+                disabled={used >= conf.max_members}>
+          <UserPlus size={15} /> حسابٌ جديد
+        </button>
+      </div>
+
+      <div className="acc-config">
+        <div className="acc-config-row">
+          <div>
+            <div className="text-sm font-bold text-[var(--ink)]">التسجيلُ من صفحة الزائر</div>
+            <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+              {data?.signup_open_now ? "زرُّ «إنشاء حساب» ظاهرٌ للزوّار الآن" : used >= conf.max_members ? "اكتمل العدد — الزرُّ مخفيّ" : "مغلق — الزرُّ مخفيّ"}
+            </div>
+          </div>
+          <Toggle checked={!!conf.signup_open} onChange={(v: boolean) => cfg.mutate({ signup_open: v })} />
+        </div>
+        <div className="acc-config-row">
+          <div>
+            <div className="text-sm font-bold text-[var(--ink)]">الحدُّ الأقصى للحسابات</div>
+            <div className="text-xs text-[var(--ink-muted)] mt-0.5">المستعمَل <b className="text-[var(--ink)]">{used}</b> من <b className="text-[var(--ink)]">{conf.max_members}</b> — والأعلى {hardMax} حمايةً لذاكرة الخادم</div>
+          </div>
+          <div className="acc-stepper" role="group" aria-label="الحد الأقصى">
+            <button type="button" aria-label="إنقاص" disabled={conf.max_members <= Math.max(1, used)} onClick={() => cfg.mutate({ max_members: conf.max_members - 1 })}>−</button>
+            <span>{conf.max_members}</span>
+            <button type="button" aria-label="زيادة" onClick={() => cfg.mutate({ max_members: conf.max_members + 1 })} disabled={conf.max_members >= hardMax}>+</button>
+          </div>
+        </div>
+      </div>
+
+      {msg && <p className={"text-xs " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
+
+      {isLoading ? <div className="page-wait" aria-busy="true" /> : accounts.length === 0 ? (
+        <p className="text-sm text-[var(--ink-muted)]">لا حساباتٍ بعد.</p>
+      ) : (
+        <ul className="acc-list">
+          {accounts.map(a => (
+            <li key={a.id} className="acc-item" data-active={a.is_active ? "1" : "0"}>
+              <div className="acc-head">
+                <div className="min-w-0">
+                  <div className="acc-name"><b dir="ltr">{a.username}</b>{a.display_name ? <span> · {a.display_name}</span> : null}
+                    <span className={"acc-pill " + (a.is_active ? "on" : "off")}>{a.is_active ? "نشِط" : "موقوف"}</span></div>
+                  <div className="acc-meta">أُنشئ {fmtDate(a.created_at)} · آخرُ دخول {fmtDate(a.last_login_at)}</div>
+                </div>
+              </div>
+              <dl className="acc-stats">
+                <div><dt>المحافظ</dt><dd>{a.stats?.portfolios ?? "—"}</dd></div>
+                <div><dt>المراكز</dt><dd>{a.stats?.holdings ?? "—"}</dd></div>
+                <div><dt>المعاملات</dt><dd>{a.stats?.transactions ?? "—"}</dd></div>
+                <div><dt>حجمُ القاعدة</dt><dd>{fmtBytes(a.stats?.db_bytes)}</dd></div>
+              </dl>
+              <div className="acc-actions">
+                <button type="button" onClick={() => view.mutate(a)} disabled={!a.is_active || view.isPending}><Eye size={15} /> عرض</button>
+                <button type="button" onClick={() => { setMsg(null); setAct({ kind: "pw", acc: a }); setF1(""); }}><KeyRound size={15} /> كلمة المرور</button>
+                <button type="button" onClick={() => active.mutate(a)}>{a.is_active ? <><Pause size={15} /> إيقاف</> : <><Play size={15} /> تفعيل</>}</button>
+                <button type="button" className="danger" onClick={() => { setMsg(null); setAct({ kind: "del", acc: a }); setF1(""); }}><Trash2 size={15} /> حذف</button>
+              </div>
+              {act?.acc?.id === a.id && (
+                <form className="acc-form" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
+                  {act.kind === "pw" ? (
+                    <label className="landing-field"><span>كلمةُ مرورٍ جديدة لـ<b dir="ltr"> {a.username}</b> — تُنهى جلساتُه</span>
+                      <input className="input" type="password" dir="ltr" autoComplete="new-password" value={f1} onChange={e => setF1(e.target.value)} /></label>
+                  ) : (
+                    <label className="landing-field"><span>حذفٌ نهائيّ لمحافظه ومعاملاته وملفّاته — للتأكيد اكتب <b dir="ltr">{a.username}</b></span>
+                      <input className="input" dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f1} onChange={e => setF1(e.target.value)} /></label>
+                  )}
+                  <div className="acc-form-btns">
+                    <button className={act.kind === "del" ? "btn-danger" : "btn-primary"} disabled={submit.isPending || !f1 || (act.kind === "del" && f1.trim().toLowerCase() !== a.username)}>
+                      {act.kind === "del" ? "احذف نهائياً" : "احفظ"}</button>
+                    <button type="button" className="btn-ghost" onClick={() => setAct(null)}><X size={14} /> إلغاء</button>
+                  </div>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {act?.kind === "new" && (
+        <form className="acc-form" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
+          <label className="landing-field"><span>اسمُ المستخدم</span>
+            <input className="input" dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f1} onChange={e => setF1(e.target.value)} /></label>
+          <label className="landing-field"><span>كلمةُ المرور (8 أحرفٍ على الأقلّ)</span>
+            <input className="input" type="password" dir="ltr" autoComplete="new-password" value={f2} onChange={e => setF2(e.target.value)} /></label>
+          <label className="landing-field"><span>الاسمُ الظاهر (اختياريّ)</span>
+            <input className="input" value={f3} onChange={e => setF3(e.target.value)} /></label>
+          <div className="acc-form-btns">
+            <button className="btn-primary" disabled={submit.isPending || !f1 || f2.length < 8}>أنشئ الحساب</button>
+            <button type="button" className="btn-ghost" onClick={() => setAct(null)}><X size={14} /> إلغاء</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import axios from "axios";
 import type { APIResponse } from "../types";
-import { useAuthStore, getToken } from "../store/authStore";
+import { useAuthStore, getToken, getViewToken, endView } from "../store/authStore";
 import { getActivePortfolioId, getWealthUnified } from "../store/portfolioStore";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "/api/v1";
@@ -90,6 +90,8 @@ api.interceptors.response.use(
   (err) => {
     console.error("API Error:", err?.response?.data?.message || err.message);
     if (err?.response?.status === 401) {
+      // ‏D879: انتهى عرضُ حسابٍ آخر — يعود المالكُ إلى لوحته، ولا تُمسّ جلستُه هو
+      if (getViewToken()) { endView(); window.location.assign("/settings?section=accounts"); return Promise.reject(err); }
       useAuthStore.getState().logout();
     }
     return Promise.reject(err);
@@ -101,6 +103,17 @@ export const authApi = {
   // ‏D878: اسمُ المستخدم وكلمةُ المرور — والمشروعُ خاصّ: لا نقطةَ تسجيلٍ جديد
   login: (username: string, password: string) => api.post<APIResponse>("/auth/login", { username, password }),
   me: () => api.get<APIResponse>("/auth/me"),
+  // ‏D879: التسجيلُ المفتوح (بحدٍّ يضبطه المالك) ولوحةُ الحسابات
+  signupStatus: () => api.get<APIResponse>("/auth/signup-status"),
+  signup: (p: { username: string; password: string; display_name?: string; website?: string }) =>
+    api.post<APIResponse>("/auth/signup", p),
+  accounts: () => api.get<APIResponse>("/auth/accounts"),
+  accountsConfig: (p: { signup_open?: boolean; max_members?: number }) => api.post<APIResponse>("/auth/accounts/config", p),
+  accountCreate: (p: { username: string; password: string; display_name?: string }) => api.post<APIResponse>("/auth/accounts", p),
+  accountPassword: (id: number, new_password: string) => api.post<APIResponse>(`/auth/accounts/${id}/password`, { new_password }),
+  accountActive: (id: number, active: boolean) => api.post<APIResponse>(`/auth/accounts/${id}/active`, { active }),
+  accountDelete: (id: number, confirm: string) => api.delete<APIResponse>(`/auth/accounts/${id}`, { params: { confirm } }),
+  accountView: (id: number) => api.post<APIResponse>(`/auth/accounts/${id}/view`),
   logout: () => api.post<APIResponse>("/auth/logout"),
   changePassword: (current_password: string, new_password: string) =>
     api.post<APIResponse>("/auth/change-password", { current_password, new_password }),

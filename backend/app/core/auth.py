@@ -179,12 +179,16 @@ def _prune_revoked() -> None:
         _revoked_jti.pop(j, None)
 
 
-def create_access_token(user: dict | None = None) -> str:
-    """‏D878: التوكنُ يحمل صاحبَه (رقمُه ودورُه واسمُه). وبلا حسابٍ (استدعاءٌ قديم) فهو للمالك كما كان."""
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
+def create_access_token(user: dict | None = None, *, minutes: int | None = None, view: bool = False) -> str:
+    """‏D878: التوكنُ يحمل صاحبَه (رقمُه ودورُه واسمُه). وبلا حسابٍ (استدعاءٌ قديم) فهو للمالك كما كان.
+    ‏D879: و‏view = عرضُ المالك لحسابٍ آخر — قراءةٌ فقط، قصيرُ العمر، ولا يُسجَّل في جلسات ذلك الحساب."""
+    expire = datetime.now(timezone.utc) + timedelta(minutes=minutes or settings.JWT_EXPIRE_MINUTES)
     claims = {"sub": "owner", "role": "owner", "jti": uuid.uuid4().hex, "exp": expire, "ep": _EPOCH}
     if user:
-        claims.update({"sub": str(user["id"]), "role": user.get("role") or "member", "un": user.get("username") or ""})
+        claims.update({"sub": str(user["id"]), "role": user.get("role") or "member", "un": user.get("username") or "",
+                       "tv": int(user.get("token_ver") or 0)})   # ‏D879: إصدارُ جلسات الحساب — يرتفع عند الإيقاف وتغيير كلمة المرور
+    if view:
+        claims["view"] = 1
     return jwt.encode(claims, settings.JWT_SECRET, algorithm=ALGORITHM)
 
 
@@ -197,7 +201,8 @@ _current_user: _CV[dict | None] = _CV("sp_current_user", default=None)
 def token_user(payload: dict) -> dict:
     sub = str(payload.get("sub") or "owner")
     role = payload.get("role") or ("owner" if sub == "owner" else "member")
-    return {"id": int(sub) if sub.isdigit() else None, "role": role, "username": payload.get("un") or ""}
+    return {"id": int(sub) if sub.isdigit() else None, "role": role, "username": payload.get("un") or "",
+            "view": bool(payload.get("view"))}
 
 
 def current_user() -> dict | None:
@@ -285,7 +290,27 @@ async def require_auth(request: Request, creds: HTTPAuthorizationCredentials | N
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
     payload = _decode_and_check_revocation(creds.credentials)
-    _current_user.set(token_user(payload))
+    u = token_user(payload)
+    _current_user.set(u)
+    from app.core.database import set_db_route
+    if u["role"] != "owner":
+        # ‏D879 الحسابُ الآخر: نشِطٌ بإصدار جلسته (الإيقافُ وتغييرُ كلمة المرور يُسقطانها فوراً)، ولا يصل إلا إلى ما في
+        # القائمة البيضاء (‏app/core/tenancy.py)، وكلُّ ما يقرؤه ويكتبه في قاعدته هو (‏database.get_bind)
+        from app.core import users as _U
+        from app.core.tenancy import member_allowed
+        st = await _U.member_state(u["id"]) if u.get("id") else None
+        if not st or not st[0] or int(payload.get("tv") or 0) != st[1]:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired — please sign in again")
+        if not member_allowed(request.url.path):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "غيرُ متاحٍ لهذا الحساب")
+        set_db_route(u["id"])
+        if u.get("view"):
+            # عرضُ المالك: قراءةٌ فقط، ولا أثرَ عند صاحب الحساب (لا جلسةَ تُسجَّل ولا «آخرُ نشاط»)
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                raise HTTPException(status.HTTP_403_FORBIDDEN, "عرضٌ للقراءة فقط")
+            return
+    else:
+        set_db_route(None)
     _track(request, creds.credentials)
 
 
@@ -299,6 +324,8 @@ async def require_owner(creds: HTTPAuthorizationCredentials | None = Depends(_be
     payload = _decode_and_check_revocation(creds.credentials)
     u = token_user(payload)
     _current_user.set(u)
+    from app.core.database import set_db_route
+    set_db_route(None)
     # ‏D878: الحسّاسُ للمالك وحده — والحسابُ الآخرُ (عضو) يُردّ هنا ولو صحّ توكنُه. الرفضُ هو الأصل حتى يُفتح له بندٌ بقرار
     if u["role"] != "owner":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Owner only")

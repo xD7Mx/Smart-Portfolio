@@ -54,5 +54,7 @@
 - `backend/` — FastAPI · SQLAlchemy async · PostgreSQL
 - `frontend/` — React · TypeScript · Vite (عربي RTL)
 - `docs/GOVERNANCE.md` — ميثاق مجلس «نِصاب»
+- الحسابات (D879): قاعدةٌ لكلّ حساب ‎`<القاعدة>_u<رقم>`‎ والتوجيهُ في الجلسة (`app/core/database.py` ‏get_bind)،
+  وقائمةُ العضو البيضاء وملفّاتُه في `app/core/tenancy.py` — ما يُضاف للمالك وحده لا يُفتح للعضو إلا بقرار
 - النشر: Docker على AWS Lightsail (‏`sp-lightsail` · 2 ج.ب · ‏54.166.50.98 · ‏https://mahfazati.org) — `/home/ubuntu/Smart-Portfolio`؛
   ومهامُّ الخادم من `.github/workflows/ops.yml` بمُدخَل `host` (‏new افتراضاً). النقلُ من EC2 في `scripts/ops/migrate.sh` (‏D874)

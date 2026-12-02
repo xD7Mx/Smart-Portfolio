@@ -4901,6 +4901,27 @@ html.light .landing {
   opacity: 0; animation: landing-fade .6s var(--ease-out) .75s forwards;
 }
 .landing-signin:hover { border-color: var(--brand-ink); background: var(--field); }
+/* ‏D879: «إنشاء حساب» في الزاوية اليسرى — يظهر متى كان التسجيلُ مفتوحاً تحت الحدّ، بحبر الهويّة ليتميّز عن الدخول */
+.landing-signup {
+  min-height: 40px; padding: 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; color: var(--brand-ink);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--hairline));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: background-color .2s ease, border-color .2s ease, transform .2s var(--ease-out);
+  opacity: 0; animation: landing-fade .6s var(--ease-out) .2s forwards;
+}
+.landing-signup:hover { border-color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 18%, transparent); }
+.landing-signup:active { transform: scale(.97); }
+.landing-signup:focus-visible, .landing-switch:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.landing-fields { display: grid; gap: 14px; animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.landing-trap { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; inset-inline-start: -9999px; }
+.landing-switch {
+  justify-self: center; min-height: 32px; padding: 0 10px; border-radius: 8px;
+  font-size: 13px; font-weight: 700; color: var(--brand-ink); background: transparent;
+  transition: background-color .2s ease;
+}
+.landing-switch:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .landing-signin:active { transform: scale(.97); }
 .landing-signin:focus-visible, .landing-close:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 
@@ -4967,8 +4988,75 @@ html.light .landing {
 .landing-error[data-show="1"] { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-glow, .landing-signin, .landing-mark, .landing-name,
+  .landing-glow, .landing-signin, .landing-signup, .landing-mark, .landing-name, .landing-fields,
   .landing-mark .lg-bar, .landing-mark .lg-spark { animation: none; opacity: 1; transform: none; }
   .landing-hero, .landing-sheet, .landing-error { transition-property: opacity, visibility; transition-duration: .15s; }
   .landing-sheet, .landing[data-panel="open"] .landing-hero { transform: none; }
 }
+
+/* ══ ‏D879 شريطُ عرض المالك لحسابٍ آخر ══ */
+.view-banner {
+  position: sticky; top: 0; z-index: 30; margin-bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--brand) 14%, var(--raised));
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--hairline));
+  color: var(--ink); font-size: 13px;
+  animation: view-in .35s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes view-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.view-banner-txt { display: inline-flex; align-items: center; gap: 8px; }
+.view-banner-txt svg { color: var(--brand-ink); }
+.view-banner-exit {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: 999px;
+  font-weight: 700; color: var(--ink); background: var(--raised); border: 1px solid var(--hairline);
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.view-banner-exit:hover { border-color: var(--brand-ink); }
+@media (prefers-reduced-motion: reduce) { .view-banner { animation: none; } }
+
+/* ══ ‏D879 لوحةُ الحسابات ══ */
+.acc-config { display: grid; gap: 10px; }
+.acc-config-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hairline);
+}
+.acc-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.acc-stepper button {
+  width: 34px; height: 34px; border-radius: 10px; font-size: 18px; font-weight: 700; color: var(--ink);
+  background: var(--field); border: 1px solid var(--hairline); transition: border-color .2s ease, opacity .2s ease;
+}
+.acc-stepper button:hover:not(:disabled) { border-color: var(--brand-ink); }
+.acc-stepper button:disabled { opacity: .45; cursor: not-allowed; }
+.acc-stepper span { min-width: 28px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.acc-list { display: grid; gap: 10px; }
+.acc-item {
+  display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--raised); border: 1px solid var(--hairline);
+  transition: opacity .25s ease, border-color .25s ease; animation: view-in .3s cubic-bezier(.2, .8, .2, 1) both;
+}
+.acc-item[data-active="0"] { opacity: .72; }
+.acc-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--ink); }
+.acc-meta { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
+.acc-pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.acc-pill.on { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }
+.acc-pill.off { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
+.acc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.acc-stats > div { padding: 8px 10px; border-radius: 12px; background: var(--surface); }
+.acc-stats dt { font-size: 11px; color: var(--ink-muted); }
+.acc-stats dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .acc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.acc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-actions button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; color: var(--ink); background: var(--field); border: 1px solid var(--hairline);
+  transition: border-color .2s ease, color .2s ease, opacity .2s ease;
+}
+.acc-actions button:hover:not(:disabled) { border-color: var(--brand-ink); }
+.acc-actions button.danger { color: var(--neg-ink); }
+.acc-actions button.danger:hover { border-color: var(--neg-ink); }
+.acc-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.acc-form { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--hairline);
+            animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.acc-form .input { text-align: right; }
+.acc-form-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .acc-item, .acc-form { animation: none; } }

@@ -24,4 +24,17 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 }));
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
+/* ‏D879 عرضُ المالك لحسابٍ آخر: توكنُ قراءةٍ قصيرُ العمر في هذه النافذة وحدها (‏sessionStorage) — يغلب توكنَ المالك ما دام
+   قائماً، ولا يمسّه: إنهاءُ العرض (أو انتهاءُ أجله) يعيد المالكَ إلى حسابه كما كان. */
+const VIEW_KEY = "sp_view_token";
+const VIEW_USER = "sp_view_user";
+export const getViewToken = (): string | null => { try { return sessionStorage.getItem(VIEW_KEY); } catch { return null; } };
+export const getViewUser = (): string | null => { try { return sessionStorage.getItem(VIEW_USER); } catch { return null; } };
+export function startView(token: string, username: string) {
+  try { sessionStorage.setItem(VIEW_KEY, token); sessionStorage.setItem(VIEW_USER, username); } catch { /* */ }
+}
+export function endView() {
+  try { sessionStorage.removeItem(VIEW_KEY); sessionStorage.removeItem(VIEW_USER); } catch { /* */ }
+}
+
+export const getToken = () => getViewToken() || localStorage.getItem(TOKEN_KEY);

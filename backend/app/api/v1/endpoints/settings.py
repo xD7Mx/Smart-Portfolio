@@ -8,7 +8,8 @@ from loguru import logger
 from app.core.database import get_db
 from app.core.response import success_response
 from app.core.config import settings as cfg
-from app.core.auth import require_owner
+from app.core.auth import require_owner, require_auth   # ‏D879: ملفّاتُ كلِّ حسابٍ له — يكتبها صاحبُها
+from app.core.tenancy import user_path   # ‏D879: ملفّاتُ العضو في مجلّده
 
 router = APIRouter()
 # مسارات عامة (بلا مصادقة): القليلُ الذي تحتاجه الواجهة قبل الدخول (وقتُ الخادم).
@@ -30,7 +31,7 @@ async def get_project_start_ep():
 
 
 @router.post("/project-start")
-async def set_project_start_ep(payload: dict, _: None = Depends(require_owner)):
+async def set_project_start_ep(payload: dict, _: None = Depends(require_auth)):
     from app.services.project_start import set_project_start
     from fastapi import HTTPException
     try:
@@ -45,7 +46,7 @@ async def set_project_start_ep(payload: dict, _: None = Depends(require_owner)):
 @router.get("/layout")
 async def get_layout():
     try:
-        with open(_LAYOUT_PATH, encoding="utf-8") as f:
+        with open(user_path(_LAYOUT_PATH), encoding="utf-8") as f:
             return success_response(data=json.load(f))
     except Exception:
         return success_response(data=None)
@@ -59,7 +60,7 @@ _LAYOUT_FIELDS = ("pageOrder", "hiddenPages", "startPage",
 
 
 @router.post("/layout")
-async def save_layout(payload: dict, _: None = Depends(require_owner)):
+async def save_layout(payload: dict, _: None = Depends(require_auth)):
     """يحفظ التخطيط **دمجاً لا استبدالاً**. للمالك فقط.
 
     ══ العطب الذي كان هنا ══
@@ -71,7 +72,7 @@ async def save_layout(payload: dict, _: None = Depends(require_owner)):
     فالآن: ما لم يُذكر يبقى كما هو، وما ذُكر يُكتب.
     """
     try:
-        with open(_LAYOUT_PATH, encoding="utf-8") as f:
+        with open(user_path(_LAYOUT_PATH), encoding="utf-8") as f:
             data = json.load(f) or {}
     except Exception:
         data = {}
@@ -79,8 +80,8 @@ async def save_layout(payload: dict, _: None = Depends(require_owner)):
         if k in payload and payload[k] is not None:
             data[k] = payload[k]
     try:
-        os.makedirs(os.path.dirname(_LAYOUT_PATH), exist_ok=True)
-        with open(_LAYOUT_PATH, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(user_path(_LAYOUT_PATH)), exist_ok=True)
+        with open(user_path(_LAYOUT_PATH), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
         return success_response(data=data, message="تم حفظ التخطيط.")
     except Exception as e:
@@ -146,20 +147,20 @@ async def get_server_time():
 async def get_profile():
     name = ""
     try:
-        with open(_PROFILE_PATH, encoding="utf-8") as f:
+        with open(user_path(_PROFILE_PATH), encoding="utf-8") as f:
             name = (json.load(f) or {}).get("name", "")
     except Exception:
         pass
-    return success_response(data={"name": name, "has_avatar": os.path.exists(_AVATAR_PATH)})
+    return success_response(data={"name": name, "has_avatar": os.path.exists(user_path(_AVATAR_PATH))})
 
 
 @router.post("/profile")
-async def save_profile(payload: dict, _: None = Depends(require_owner)):
+async def save_profile(payload: dict, _: None = Depends(require_auth)):
     """اسم العرض فقط (ترحيبي، ليس سرًّا) — بحدّ ٤٠ حرفًا."""
     name = (str(payload.get("name") or "")).strip()[:40]
     try:
-        os.makedirs(_DATA_DIR, exist_ok=True)
-        with open(_PROFILE_PATH, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(user_path(_PROFILE_PATH)), exist_ok=True)
+        with open(user_path(_PROFILE_PATH), "w", encoding="utf-8") as f:
             json.dump({"name": name}, f, ensure_ascii=False)
     except Exception as e:
         logger.warning(f"save_profile failed: {e}")
@@ -167,14 +168,14 @@ async def save_profile(payload: dict, _: None = Depends(require_owner)):
 
 
 @router.post("/avatar")
-async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_owner)):
+async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_auth)):
     raw = await file.read()
     if len(raw) > 5 * 1024 * 1024:
         from fastapi import HTTPException
         raise HTTPException(400, "حجم الصورة كبير (الحدّ ٥ ميجابايت).")
     try:
-        os.makedirs(_DATA_DIR, exist_ok=True)
-        with open(_AVATAR_PATH, "wb") as f:
+        os.makedirs(os.path.dirname(user_path(_AVATAR_PATH)), exist_ok=True)
+        with open(user_path(_AVATAR_PATH), "wb") as f:
             f.write(raw)
     except Exception as e:
         logger.warning(f"upload_avatar failed: {e}")
@@ -186,18 +187,18 @@ async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_
 @router.get("/avatar")     # ‏D878: وصورتَه — صارا خلف الدخول
 async def get_avatar():
     from fastapi.responses import FileResponse, Response
-    if os.path.exists(_AVATAR_PATH):
-        return FileResponse(_AVATAR_PATH, media_type="image/jpeg")
+    if os.path.exists(user_path(_AVATAR_PATH)):
+        return FileResponse(user_path(_AVATAR_PATH), media_type="image/jpeg")
     return Response(status_code=404)
 
 
 @router.delete("/avatar")
-async def delete_avatar(_: None = Depends(require_owner)):
+async def delete_avatar(_: None = Depends(require_auth)):
     """حذف الصورة الشخصية نهائيًا — يعود التطبيق لإظهار أيقونة المحفظة تلقائيًا
     (في الأعلى وفي شاشة القفل)."""
     try:
-        if os.path.exists(_AVATAR_PATH):
-            os.remove(_AVATAR_PATH)
+        if os.path.exists(user_path(_AVATAR_PATH)):
+            os.remove(user_path(_AVATAR_PATH))
     except Exception as e:
         logger.warning(f"delete_avatar failed: {e}")
         from fastapi import HTTPException

@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.database import get_db
 from app.core.response import success_response, error_response
-from app.core.auth import require_owner
+from app.core.auth import require_owner, require_auth
 from app.models import Company
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -380,7 +380,7 @@ async def get_company_profile(company_id: int, db: AsyncSession = Depends(get_db
     })
 
 
-@router.put("/{company_id}/profile", dependencies=[Depends(require_owner)])
+@router.put("/{company_id}/profile", dependencies=[Depends(require_auth)])
 async def update_company_profile(company_id: int, data: CompanyProfileUpdate,
                                  db: AsyncSession = Depends(get_db)):
     """تحرير المالك للنبذة. النصّ المحرَّر يُوسَم manual فيتقدّم على Yahoo ولا

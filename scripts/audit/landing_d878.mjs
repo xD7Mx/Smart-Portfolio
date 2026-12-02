@@ -31,7 +31,7 @@ const URL0 = `http://localhost:${PORT}/login`;
 
 const browser = await chromium.launch({ executablePath: CHROME });
 
-async function open({ width = 390, height = 844, theme = "light", reduce = false, lastUser = "", login = "ok" } = {}) {
+async function open({ width = 390, height = 844, theme = "light", reduce = false, lastUser = "", login = "ok", signup = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: reduce ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const seen = [], errs = [];
@@ -39,6 +39,9 @@ async function open({ width = 390, height = 844, theme = "light", reduce = false
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.route("**/api/v1/**", r => {
     const u = r.request().url();
+    // ‏D879: السؤالُ الوحيدُ قبل الدخول — أمفتوحٌ التسجيل؟
+    if (u.endsWith("/auth/signup-status")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { open: signup } }) });
+    if (u.endsWith("/auth/signup")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { access_token: "new-member", role: "member" } }) });
     if (u.endsWith("/auth/login")) {
       if (login === "bad") return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ success: false, message: "x" }) });
       return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { access_token: "probe-token", token_type: "bearer" } }) });
@@ -93,9 +96,10 @@ for (const theme of ["light", "dark"]) {
   say(m.corner.right <= 24 && m.corner.top <= 80 && m.corner.h >= 32 && m.hscroll <= 0,
       `٢ [${theme}] الزرُّ في الزاوية اليمنى العليا بهدف لمسٍ ≥ ٣٢، ولا تمريرَ أفقيّاً على الجوّال`, JSON.stringify(m.corner) + ` hscroll=${m.hscroll}`);
   say(m.visibleText === "تسجيل الدخول المحفظة الذكية" && m.sheetVis === "hidden",
-      `٢ [${theme}] لا يُرى إلا الاسمُ وزرُّ الدخول — واللوحةُ مخفيّة`, m.visibleText);
+      `٢ [${theme}] التسجيلُ مغلق ⇒ لا يُرى إلا الاسمُ وزرُّ الدخول (زرُّ الإنشاء غائب) — واللوحةُ مخفيّة`, m.visibleText);
   say(m.minFont >= 9.5, `٢ [${theme}] أصغرُ خطٍّ ≥ ٩٫٥px`, String(m.minFont));
-  say(seen.length === 0, `٣ [${theme}] الزائرُ لا يُرسل للخادم طلباً واحداً قبل الدخول (لا اسمَ ولا صورةَ ولا تخطيط)`, seen.join(", "));
+  say([...new Set(seen)].join() === "/api/v1/auth/signup-status",
+      `٣ [${theme}] الزائرُ لا يسأل الخادمَ قبل الدخول إلا «أمفتوحٌ التسجيل؟» (لا اسمَ ولا صورةَ ولا تخطيط)`, seen.join(", "));
 
   // اللوحة: لمسةُ الزرّ تُظهرها وتركّز اسمَ المستخدم في اللمسة نفسِها
   await page.locator(".landing-signin").click();
@@ -142,6 +146,28 @@ for (const theme of ["light", "dark"]) {
   await page.waitForTimeout(700);
   const e = await page.evaluate(() => { const p = document.querySelector(".landing-error"); return [p.dataset.show, p.textContent.trim(), getComputedStyle(p).opacity]; });
   say(e[0] === "1" && e[1] === "اسمُ المستخدم أو كلمةُ المرور غير صحيحة" && e[2] === "1", "٦ البياناتُ الخاطئة: رسالةٌ واحدة لا تكشف أيَّهما", JSON.stringify(e));
+  await ctx.close();
+}
+{ // ‏D879: التسجيلُ مفتوح ⇒ «إنشاء حساب» في الزاوية اليسرى، ولوحتُه تُفتح وتُركَّز، والإنشاءُ يُدخل التطبيق
+  const { ctx, page, errs } = await open({ signup: true });
+  const g = await page.evaluate(() => {
+    const a = document.querySelector(".landing-signin")?.getBoundingClientRect(), b = document.querySelector(".landing-signup")?.getBoundingClientRect();
+    return a && b ? { inR: innerWidth - a.right, upL: b.left, top: Math.max(a.top, b.top), h: Math.min(a.height, b.height), gap: a.left - b.right,
+                      hs: document.documentElement.scrollWidth - innerWidth } : null;
+  });
+  say(!!g && g.inR <= 24 && g.upL <= 24 && g.top <= 80 && g.h >= 32 && g.gap > 0 && g.hs <= 0,
+      "٨ التسجيلُ مفتوح: «تسجيل الدخول» يميناً و«إنشاء حساب» يساراً — لا تداخلَ ولا تمريرَ أفقيّ", JSON.stringify(g));
+  await page.locator(".landing-signup").click();
+  const m = await page.evaluate(() => ({ title: document.querySelector("#landing-sheet-title")?.textContent, foc: document.activeElement?.getAttribute("name"),
+                                         trap: getComputedStyle(document.querySelector(".landing-trap")).opacity }));
+  say(m.title === "إنشاء حساب" && m.foc === "new-username" && m.trap === "0",
+      "٨ «إنشاء حساب» يفتح لوحتَه ويركّز اسمَ المستخدم في اللمسة نفسِها — والفخُّ الخفيُّ لا يُرى", JSON.stringify(m));
+  await page.keyboard.type("newguy");
+  await page.locator('input[name="new-password"]').fill("secret-88");
+  await page.locator(".landing-go").click();
+  await page.waitForTimeout(1200);
+  const after = await page.evaluate(() => [location.pathname, localStorage.getItem("sp_token")]);
+  say(after[0] !== "/login" && after[1] === "new-member" && errs.length === 0, "٨ والإنشاءُ يُدخل صاحبَه التطبيقَ مباشرة", JSON.stringify(after));
   await ctx.close();
 }
 { // تقليلُ الحركة: كلُّ شيءٍ ظاهرٌ فوراً بلا حركة

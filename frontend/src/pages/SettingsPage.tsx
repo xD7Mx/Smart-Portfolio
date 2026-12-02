@@ -3,8 +3,11 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { settingsApi, backupApi, authApi, profileApi } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import { useAuthStore } from "../store/authStore";
-import { Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Trash2, Smartphone } from "lucide-react";
+import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Trash2, Smartphone } from "lucide-react";
 import WidgetCard from "../components/settings/WidgetCard";   // ‏D791: ويدجت الآيفون
+import AccountsPanel from "../components/settings/AccountsPanel";   // ‏D879: لوحةُ الحسابات (للمالك)
+import { useIsMember, useMe } from "../hooks/useMe";
+import { useSearchParams } from "react-router-dom";
 import { AvatarImg, PRESET_AVATARS } from "../components/common/Avatar";
 import CollapsibleList from "../components/common/CollapsibleList";
 import { IDLE_OPTIONS, getIdleMinutes, setIdleMinutes } from "../hooks/useIdleLock";
@@ -23,8 +26,11 @@ const SECTIONS = [
   { id: "widget",    labelKey: "set.widget",   icon: Smartphone },
   { id: "backup",    labelKey: "set.backup",   icon: Database },
   { id: "security",  labelKey: "set.security", icon: Lock },
+  { id: "accounts",  labelKey: "set.security", label: "الحسابات", icon: Users },   // ‏D879: للمالك وحده
   { id: "about",     labelKey: "set.about",    icon: Info },
 ] as const;
+// ‏D879: للحساب الآخر ما يخصّه وحده — مظهرُه وملفُّه وكلمةُ مروره ولغتُه؛ والباقي (الربطُ والتلغرامُ والنسخُ والأمانُ والحسابات) للمالك
+const MEMBER_SECTIONS = new Set(["general", "profile", "customize", "language", "about"]);
 
 
 /* تاريخ بداية المشروع — مقام الزمن في «العائد المركّب» وحده.
@@ -88,7 +94,10 @@ function relTime(ts: number): string {
 export default function SettingsPage() {
   const t = useT();
   const qc = useQueryClient();
-  const [active, setActive] = useState("general");
+  const [sp] = useSearchParams();
+  const member = useIsMember();
+  const [active, setActive] = useState(() => sp.get("section") || "general");
+  const sections = SECTIONS.filter(s => (member ? MEMBER_SECTIONS.has(s.id) : true));
   const [backupBusy, setBackupBusy] = useState<"create" | "restore" | null>(null);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [ownerPassword, setOwnerPassword] = useState("");
@@ -125,7 +134,7 @@ export default function SettingsPage() {
 
   // ── الملف الشخصي ──
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => profileApi.get().then(r => r.data.data) });
-  const { data: me } = useQuery({ queryKey: ["auth-me"], queryFn: () => authApi.me().then(r => r.data.data), staleTime: 10 * 60 * 1000, retry: false });
+  const { data: me } = useMe();
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarVer, setAvatarVer] = useState(0);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -182,7 +191,7 @@ export default function SettingsPage() {
           opens below with full width. (Was mobile-only + desktop sidebar;
           unified since the strip reads cleaner everywhere.) */}
       <nav className="-mx-1 px-1 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-        {SECTIONS.map(({ id, labelKey, icon: Icon, ...rest }) => (
+        {sections.map(({ id, labelKey, icon: Icon, ...rest }) => (
           <button key={id} onClick={() => setActive(id)} aria-pressed={active === id}
             /* بلا إطار — انظر تعليق تبويبات المحفظة في PortfolioPage. */
             className="flex flex-col items-center gap-1 min-w-[64px] px-2 py-2 rounded-xl text-[10px] shrink-0 transition-colors"
@@ -296,7 +305,10 @@ export default function SettingsPage() {
                       if (pwNew.length < 4) { setPwMsg({ ok: false, text: "كلمة المرور الجديدة قصيرة جداً." }); return; }
                       setPwBusy(true); setPwMsg(null);
                       try {
-                        await authApi.changePassword(pwCur, pwNew);
+                        const cr = await authApi.changePassword(pwCur, pwNew);
+                        // ‏D879: الحسابُ الآخر تُنهى جلساتُه الأخرى ويصله توكنٌ جديدٌ لجلسته هذه — فلا يخرج منها
+                        const nt = (cr.data as any)?.data?.access_token;
+                        if (nt) login(nt);
                         setPwMsg({ ok: true, text: "تم تغيير كلمة المرور بنجاح." });
                         setPwCur(""); setPwNew(""); setPwNew2("");
                       } catch (e: any) {
@@ -749,6 +761,8 @@ export default function SettingsPage() {
             )}
           </div>
         )}
+
+        {active === "accounts" && !member && <AccountsPanel />}
 
         {active === "about" && (
           <div className="card">

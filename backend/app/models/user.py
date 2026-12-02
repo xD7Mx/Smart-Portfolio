@@ -21,5 +21,7 @@ class User(Base):
     pw_salt = Column(String(64), nullable=False)
     pw_hash = Column(String(128), nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)
+    # ‏D879: يرتفع عند تغيير كلمة المرور أو الإيقاف — فتسقط جلساتُ ذلك الحساب وحده فوراً
+    token_ver = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_login_at = Column(DateTime(timezone=True))
