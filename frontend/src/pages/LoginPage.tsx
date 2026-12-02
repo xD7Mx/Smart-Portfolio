@@ -1,95 +1,168 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Briefcase } from "lucide-react";
-import { authApi, authToken, profileApi } from "../services/api";
-import { AvatarImg } from "../components/common/Avatar";
+import { useMutation } from "@tanstack/react-query";
+import { X } from "lucide-react";
+import { authApi, authToken } from "../services/api";
+import Logo from "../components/common/Logo";
+
+/* ══ واجهةُ الزائر (D878) ══
+   المالك 2026-12-02: «واجهةٌ للزوّار سادة، وفي الزاوية زرُّ تسجيل دخولٍ فقط — ولا تسجيلَ جديد لأنّ المشروع خاصّ»،
+   و«باسم التطبيق وشعاره، محترمة واحترافية، ولا يفهمها الدخلاء».
+   فلا شيءَ هنا يُقرأ من الخادم قبل الدخول: لا اسمَ المالك ولا صورتَه (كانت شاشةُ القفل تجلبهما من نقطةٍ عامّة)،
+   ولا وصفَ لما وراء الباب. الاسمُ والشعارُ وزرٌّ واحد — ولوحةُ الدخول تنزلق فوقها عند طلبها. */
+
+const LAST_USER_KEY = "sp_last_user";
+
+function readLastUser(): string {
+  try { return localStorage.getItem(LAST_USER_KEY) || ""; } catch { return ""; }
+}
+
+function errorText(err: any): string {
+  const r = err?.response;
+  if (r?.status === 429) return r?.data?.message || r?.data?.detail || "محاولاتٌ كثيرة — انتظر دقائق ثمّ أعد المحاولة";
+  if (r?.status === 401) return "اسمُ المستخدم أو كلمةُ المرور غير صحيحة";
+  return "تعذّر الاتّصال بالخادم — أعد المحاولة";
+}
 
 export default function LoginPage() {
+  const [open, setOpen] = useState(false);
+  const [username, setUsername] = useState(readLastUser);
   const [password, setPassword] = useState("");
+  const userRef = useRef<HTMLInputElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
+  const signInRef = useRef<HTMLButtonElement>(null);
   const nav = useNavigate();
   const loc = useLocation() as any;
 
-  // شاشة القفل بأسلوب ماك: أيقونة المحفظة افتراضيًا، وصورة المستخدم إن وُجدت.
-  // نقطة الملف الشخصي عامّة (بلا مصادقة) فتُقرأ قبل الدخول.
-  const { data: profile } = useQuery({
-    queryKey: ["profile"],
-    queryFn: () => profileApi.get().then(r => r.data.data),
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
-  const name = (profile?.name || "").trim();
-  const hasAvatar = !!profile?.has_avatar;
-  const h = new Date().getHours();
-  const greet = h < 5 ? "ليلة هانئة" : h < 12 ? "صباح الخير" : h < 17 ? "طاب يومك" : "مساء الخير";
-
   const mutation = useMutation({
-    mutationFn: () => authApi.login(password).then(r => r.data),
+    mutationFn: () => authApi.login(username.trim(), password).then(r => r.data),
     onSuccess: (r) => {
+      try { localStorage.setItem(LAST_USER_KEY, username.trim().toLowerCase()); } catch { /* تذكّرُ الاسم راحةٌ لا شرط */ }
       authToken.set(r.data.access_token);
       nav(loc.state?.from || "/", { replace: true });   // D534: «/» تحترم صفحةَ البداية
     },
   });
 
+  /* سفاري الآيفون لا يُظهر لوحةَ المفاتيح لتركيزٍ خارج لمسة المستخدم (D478) — فاللوحةُ تُفتح وتُركَّز في اللمسة نفسِها:
+     ‏flushSync يُظهرها قبل أن يعود المعالج، ثمّ يُركَّز الحقلُ الناقص (الاسمُ، أو كلمةُ المرور إن كان الاسمُ محفوظاً). */
+  const openPanel = () => {
+    flushSync(() => setOpen(true));
+    const el = pwRef.current && username.trim() ? pwRef.current : userRef.current;
+    el?.focus({ preventScroll: true });
+  };
+
+  const closePanel = () => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setOpen(false);
+    mutation.reset();
+    signInRef.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closePanel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    set(e.target.value);
+    if (mutation.isError) mutation.reset();
+  };
+
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-[#060b18] px-4 overflow-hidden">
-      {/* خلفية ضبابية — أشكال ملوّنة مموّهة توحي بالتطبيق خلف القفل دون كشف أي شيء */}
-      <div aria-hidden className="absolute inset-0 pointer-events-none" style={{ filter: "blur(90px)", opacity: 0.5 }}>
-        <div style={{ position: "absolute", top: "12%", right: "15%", width: 340, height: 340, borderRadius: "50%", background: "#2563eb55" }} />
-        <div style={{ position: "absolute", bottom: "10%", left: "12%", width: 300, height: 300, borderRadius: "50%", background: "#7c3aed55" }} />
-        <div style={{ position: "absolute", top: "45%", left: "40%", width: 220, height: 220, borderRadius: "50%", background: "#10b98133" }} />
-      </div>
+    <div className="landing" data-panel={open ? "open" : "closed"}>
+      <div className="landing-glow" aria-hidden />
+
+      <header className="landing-bar">
+        <button ref={signInRef} type="button" className="landing-signin" onClick={openPanel}
+                aria-haspopup="dialog" aria-expanded={open}>
+          تسجيل الدخول
+        </button>
+      </header>
+
+      <main className="landing-hero">
+        <div className="landing-mark"><Logo size={88} /></div>
+        <h1 className="landing-name">المحفظة الذكية</h1>
+      </main>
+
+      <div className="landing-scrim" aria-hidden onClick={closePanel} />
+
       <form
-        className="login-card relative w-full max-w-sm rounded-2xl p-6 space-y-4"
-        onSubmit={e => { e.preventDefault(); if (password) mutation.mutate(); }}
-        /* سفاري الآيفون لا يُظهر لوحةَ المفاتيح للتركيز التلقائيّ — إلا بلمسةٍ من المستخدم (D478).
-           فأيُّ لمسةٍ على البطاقة تركّز الحقل، ولوحةُ المفاتيح تظهر معها. */
+        className="landing-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="landing-sheet-title"
+        aria-hidden={!open}
+        noValidate
+        onSubmit={e => {
+          e.preventDefault();
+          if (!username.trim()) { userRef.current?.focus(); return; }
+          if (!password) { pwRef.current?.focus(); return; }
+          mutation.mutate();
+        }}
+        /* لمسةٌ على اللوحة خارج الحقول تركّز الحقلَ الناقص (D478). وتطبيقُ الشاشة الرئيسية على الآيفون: حقلٌ مركَّزٌ مسبقاً
+           لا تُظهر لمستُه اللوحة — فيُرفع التركيزُ ويُعاد، فيقع «تركيزٌ جديد» بلمسة المستخدم وتظهر اللوحة. */
         onClick={e => {
-          if ((e.target as HTMLElement).tagName === "BUTTON") return;
-          // تطبيقُ الشاشة الرئيسية على الآيفون: حقلٌ مركَّزٌ مسبقاً لا تُظهر لمستُه اللوحةَ —
-          // فيُرفع التركيزُ ويُعاد، فيقع «تركيزٌ جديد» بلمسة المستخدم وتظهر اللوحة (D478).
-          const el = pwRef.current;
+          const tag = (e.target as HTMLElement).tagName;
+          if (tag === "BUTTON" || tag === "INPUT" || (e.target as HTMLElement).closest("button")) return;
+          const el = pwRef.current && username.trim() ? pwRef.current : userRef.current;
           if (!el) return;
           if (document.activeElement === el) el.blur();
           el.focus();
         }}
       >
-        <div className="flex flex-col items-center gap-2.5 mb-2">
-          {/* الصورة الرمزية الدائرية — كشاشة دخول ماك */}
-          {/* ══ الاستدارةُ بأسلوبٍ مباشر لا بصنف ══ (بأمر المالك)
-              رآه المالكُ مربّعَ الإطار مع أنّ الحاويةَ والصورةَ كلتيهما
-              `rounded-full` — وهو عودُ ‏D178: قصُّ الحاوية يسقط بأسبابٍ لا
-              تظهر في الشيفرة (طبقةٌ مركَّبة · محرّكُ عرضٍ لا يقصّ عبر
-              `overflow`). والأسلوبُ المباشر لا يغلبه صنفٌ ولا ترتيبُ تتالٍ.
-              والملفُّ الشخصيّ دائريٌّ في التطبيق كلِّه، فلا استثناءَ هنا. */}
-          <div className="w-24 h-24 rounded-full overflow-hidden panel border border-[#1e2a44] flex items-center justify-center shadow-lg"
-               style={{ borderRadius: "9999px" }}>
-            {hasAvatar
-              ? <AvatarImg iconSize={38} />
-              : <Briefcase size={38} className="text-[var(--brand)]" />}
-          </div>
-          <h1 className="text-[var(--ink)] font-bold text-lg mt-1">
-            {name ? `${greet}، ${name}` : "المحفظة الذكية"}
-          </h1>
-          <p className="text-[var(--ink-muted)] text-xs">أدخل كلمة المرور للمتابعة</p>
+        <div className="landing-sheet-head">
+          <h2 id="landing-sheet-title">تسجيل الدخول</h2>
+          <button type="button" className="landing-close" onClick={closePanel} aria-label="إغلاق">
+            <X size={18} />
+          </button>
         </div>
-        <input
-          className="input w-full"
-          type="password"
-          ref={pwRef}
-          /* التركيزُ التلقائيّ للحاسوب وحدَه: على اللمس يسرق «أوّلَ تركيز» بلا لوحةٍ فلا تظهر بعدها */
-          autoFocus={typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches}
-          autoComplete="current-password"
-          enterKeyHint="go"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          placeholder="كلمة المرور"
-        />
-        <button className="btn-primary w-full justify-center" disabled={mutation.isPending || !password}>
-          {mutation.isPending ? "جارٍ التحقق…" : "دخول"}
+
+        <label className="landing-field">
+          <span>اسم المستخدم</span>
+          <input
+            ref={userRef}
+            className="input"
+            type="text"
+            name="username"
+            dir="ltr"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
+            tabIndex={open ? 0 : -1}
+            value={username}
+            onChange={edit(setUsername)}
+          />
+        </label>
+
+        <label className="landing-field">
+          <span>كلمة المرور</span>
+          <input
+            ref={pwRef}
+            className="input"
+            type="password"
+            name="password"
+            dir="ltr"
+            autoComplete="current-password"
+            enterKeyHint="go"
+            tabIndex={open ? 0 : -1}
+            value={password}
+            onChange={edit(setPassword)}
+          />
+        </label>
+
+        {/* الزرُّ لا يبهت قبل الملء (تباينُه يبقى): لمستُه بحقلٍ ناقصٍ تركّز ذلك الحقل — والتعطيلُ أثناء التحقّق وحده */}
+        <button className="btn-primary w-full justify-center landing-go" tabIndex={open ? 0 : -1}
+                disabled={mutation.isPending}>
+          {mutation.isPending ? "جارٍ التحقّق…" : "دخول"}
         </button>
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs text-center">كلمة المرور غير صحيحة</p>}
+        <p className="landing-error" role="alert" data-show={mutation.isError ? "1" : "0"}>
+          {mutation.isError ? errorText(mutation.error) : " "}
+        </p>
       </form>
     </div>
   );

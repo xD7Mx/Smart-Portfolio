@@ -1,7 +1,6 @@
 {
   "name": "المحفظة الذكية",
   "short_name": "المحفظة الذكية",
-  "description": "محفظة استثمارية ذكية لسوق الأسهم السعودي (تداول)",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

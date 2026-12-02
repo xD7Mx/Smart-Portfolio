@@ -11,8 +11,8 @@ from app.core.config import settings as cfg
 from app.core.auth import require_owner
 
 router = APIRouter()
-# مسارات عامة (بلا مصادقة): يحتاجها شاشة القفل قبل الدخول لعرض صورة المستخدم
-# واسمه الترحيبي (كنمط ماك). القراءة فقط؛ الكتابة تبقى محميّة على router.
+# مسارات عامة (بلا مصادقة): القليلُ الذي تحتاجه الواجهة قبل الدخول (وقتُ الخادم).
+# ‏D878: الاسمُ والصورة ليسا هنا بعد اليوم — واجهةُ الزائر لا تكشف عن صاحب المحفظة شيئاً.
 public_router = APIRouter()
 
 
@@ -142,7 +142,7 @@ async def get_server_time():
     })
 
 
-@public_router.get("/profile")
+@router.get("/profile")    # ‏D878: كان عامّاً لشاشة القفل — فكان يكشف اسمَ المالك لكلّ زائر
 async def get_profile():
     name = ""
     try:
@@ -183,7 +183,7 @@ async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_
     return success_response(data={"has_avatar": True}, message="تم حفظ الصورة.")
 
 
-@public_router.get("/avatar")
+@router.get("/avatar")     # ‏D878: وصورتَه — صارا خلف الدخول
 async def get_avatar():
     from fastapi.responses import FileResponse, Response
     if os.path.exists(_AVATAR_PATH):

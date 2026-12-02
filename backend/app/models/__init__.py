@@ -8,6 +8,7 @@ from app.models.transaction import (
     Transaction, Installment, Dividend, BonusShare, Cash, CashLedger,
     TransactionType, InstallmentStatus, DividendAction, CashLedgerKind
 )
+from app.models.user import User
 from app.models.market import (
     Goal, Allocation, MarketNews, MarketEvent, AIResult,
     Notification, Report, Settings, AuditLog, SchedulerJob,
@@ -20,5 +21,5 @@ __all__ = [
     "Transaction", "Installment", "Dividend", "BonusShare", "Cash", "CashLedger",
     "Goal", "Allocation", "MarketNews", "MarketEvent", "AIResult",
     "Notification", "Report", "Settings", "AuditLog",
-    "SchedulerJob", "APIUsage", "Backup",
+    "SchedulerJob", "APIUsage", "Backup", "User",
 ]

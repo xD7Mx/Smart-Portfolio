@@ -22,7 +22,10 @@ check("const cw = Number(it.current_weight)" in mob and "الحالي <b" in mob
       "٢ «التوزيعُ النسبيّ لا يُظهر نسبةَ الامتلاك الحالية» — تظهر في بطاقة الجوّال")
 check("onClick={e =>" in L and "el.focus()" in L and "const el = pwRef.current" in L and "ref={pwRef}" in L,
       "٣ «لا يظهر كيبورد الجوال» — لمسةٌ على بطاقة الدخول تركّز الحقل (سفاري لا يفتح اللوحةَ للتركيز التلقائيّ)")
-check("el.blur()" in L and "(pointer: fine)" in L and "\n          autoFocus\n" not in L,
-      "٤ «باقي تطبيق PWA لا تخرج لوحة المفاتيح» — لا تركيزَ تلقائيَّ على اللمس، واللمسةُ تُحدث تركيزاً جديداً")
+# ‏D878: صارت شاشةُ الدخول واجهةَ زائرٍ تُفتح لوحتُها بزرّ — فلا تركيزَ تلقائيَّ إطلاقاً (أقوى من «للحاسوب وحده»):
+# اللوحةُ تُظهَر بـflushSync وتُركَّز في لمسة الزرّ نفسِها، فتظهر لوحةُ المفاتيح على الآيفون
+check("el.blur()" in L and "autoFocus" not in L and "flushSync(() => setOpen(true))" in L
+      and "el?.focus({ preventScroll: true })" in L,
+      "٤ «باقي تطبيق PWA لا تخرج لوحة المفاتيح» — لا تركيزَ تلقائيّ، واللمسةُ (زرُّ الدخول أو اللوحة) تُحدث تركيزاً جديداً")
 print(f"{'FAIL' if fail else 'PASS'} D478 — ملاحظاتُ الجوّال")
 sys.exit(fail)

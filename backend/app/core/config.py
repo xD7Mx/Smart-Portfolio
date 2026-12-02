@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     # قابلة للضبط من .env عبر JWT_EXPIRE_MINUTES.
     JWT_EXPIRE_MINUTES: int = 43200
     APP_PASSWORD: str = "change_this_password"
+    # ‏D878: اسمُ دخول المالك عند إنشاء حسابه أوّل مرّة (لا يُغيّر حساباً قائماً)
+    OWNER_USERNAME: str = "d7m"
 
     # Scheduler
     SCHEDULER_ENABLED: bool = True

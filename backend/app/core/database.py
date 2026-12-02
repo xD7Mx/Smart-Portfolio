@@ -55,6 +55,13 @@ async def init_db() -> None:
     install_scope_listeners()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # ‏D878: حسابُ المالك يُنشأ مرّةً بكلمة مروره القائمة — في نقطة حفظٍ مستقلّة: فشلُه لا يُسقط ترحيلاً ولا إقلاعاً
+        try:
+            async with conn.begin_nested():
+                from app.core.users import ensure_owner
+                await ensure_owner(conn)
+        except Exception as e:
+            logger.warning(f"ensure_owner skipped: {e}")
         # create_all only creates brand-new tables — it never alters an
         # existing one, so a new column on an already-deployed table (like
         # portfolio_snapshots.governance_score) needs an explicit, idempotent

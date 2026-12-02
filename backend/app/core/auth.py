@@ -179,12 +179,29 @@ def _prune_revoked() -> None:
         _revoked_jti.pop(j, None)
 
 
-def create_access_token() -> str:
+def create_access_token(user: dict | None = None) -> str:
+    """‏D878: التوكنُ يحمل صاحبَه (رقمُه ودورُه واسمُه). وبلا حسابٍ (استدعاءٌ قديم) فهو للمالك كما كان."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
-    return jwt.encode(
-        {"sub": "owner", "jti": uuid.uuid4().hex, "exp": expire, "ep": _EPOCH},
-        settings.JWT_SECRET, algorithm=ALGORITHM,
-    )
+    claims = {"sub": "owner", "role": "owner", "jti": uuid.uuid4().hex, "exp": expire, "ep": _EPOCH}
+    if user:
+        claims.update({"sub": str(user["id"]), "role": user.get("role") or "member", "un": user.get("username") or ""})
+    return jwt.encode(claims, settings.JWT_SECRET, algorithm=ALGORITHM)
+
+
+# ‏D878: صاحبُ الطلب الجاري — يضبطه require_auth. والتوكنُ القديمُ (‏sub=owner بلا دور) للمالك: لا تسقط جلستُه يومَ النشر
+from contextvars import ContextVar as _CV
+
+_current_user: _CV[dict | None] = _CV("sp_current_user", default=None)
+
+
+def token_user(payload: dict) -> dict:
+    sub = str(payload.get("sub") or "owner")
+    role = payload.get("role") or ("owner" if sub == "owner" else "member")
+    return {"id": int(sub) if sub.isdigit() else None, "role": role, "username": payload.get("un") or ""}
+
+
+def current_user() -> dict | None:
+    return _current_user.get()
 
 
 def revoke_token(token: str) -> None:
@@ -224,7 +241,7 @@ def _restore_revoked_once() -> None:
         pass
 
 
-def _decode_and_check_revocation(token: str) -> None:
+def _decode_and_check_revocation(token: str) -> dict:
     _restore_revoked_once()
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
@@ -236,6 +253,7 @@ def _decode_and_check_revocation(token: str) -> None:
     # المرور/إنهاء الجلسات). لا يُقبل مهما بقي من أجله.
     if int(payload.get("ep") or 0) != _EPOCH:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired — please sign in again")
+    return payload
 
 
 def client_ip(request: Request) -> str:
@@ -266,7 +284,8 @@ async def require_auth(request: Request, creds: HTTPAuthorizationCredentials | N
     # لا يُرى إطلاقاً بدون كلمة المرور. (سابقاً كانت طلبات GET عامة للقراءة.)
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    _decode_and_check_revocation(creds.credentials)
+    payload = _decode_and_check_revocation(creds.credentials)
+    _current_user.set(token_user(payload))
     _track(request, creds.credentials)
 
 
@@ -277,4 +296,9 @@ async def require_owner(creds: HTTPAuthorizationCredentials | None = Depends(_be
     read screen, even though it's technically a GET)."""
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    _decode_and_check_revocation(creds.credentials)
+    payload = _decode_and_check_revocation(creds.credentials)
+    u = token_user(payload)
+    _current_user.set(u)
+    # ‏D878: الحسّاسُ للمالك وحده — والحسابُ الآخرُ (عضو) يُردّ هنا ولو صحّ توكنُه. الرفضُ هو الأصل حتى يُفتح له بندٌ بقرار
+    if u["role"] != "owner":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Owner only")

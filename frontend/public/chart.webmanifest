@@ -2,7 +2,6 @@
   "id": "/chart-app",
   "name": "الرسم البيانيّ — المحفظة الذكية",
   "short_name": "الرسم",
-  "description": "الرسم البيانيّ وحده: مؤشّراتُ المحفظة وقوائمُها وأدواتُ الرسم",
   "start_url": "/chart-app",
   "display": "standalone",
   "orientation": "any",

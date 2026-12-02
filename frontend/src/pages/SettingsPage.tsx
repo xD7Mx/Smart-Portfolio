@@ -99,7 +99,7 @@ export default function SettingsPage() {
   const [pwBusy, setPwBusy] = useState(false); const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { isOwner, login, logout } = useAuthStore();
   const loginMutation = useMutation({
-    mutationFn: () => authApi.login(ownerPassword).then(r => r.data),
+    mutationFn: () => authApi.login("", ownerPassword).then(r => r.data),   // ‏D878: الاسمُ الفارغُ للمالك
     onSuccess: (r) => { login(r.data.access_token); setOwnerPassword(""); },
   });
   const restoreInputRef = React.useRef<HTMLInputElement>(null);
@@ -125,6 +125,7 @@ export default function SettingsPage() {
 
   // ── الملف الشخصي ──
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => profileApi.get().then(r => r.data.data) });
+  const { data: me } = useQuery({ queryKey: ["auth-me"], queryFn: () => authApi.me().then(r => r.data.data), staleTime: 10 * 60 * 1000, retry: false });
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarVer, setAvatarVer] = useState(0);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -280,6 +281,8 @@ export default function SettingsPage() {
             {isOwner && (
               <div className="card">
                 <label className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-3"><KeyRound size={14} /> تغيير كلمة المرور</label>
+                {/* ‏D878: اسمُ الدخول يُعرض هنا — به يُفتح التطبيق من واجهة الزائر */}
+                {me?.username && <p className="text-xs text-[var(--ink-muted)] mb-3">اسمُ الدخول: <b className="text-[var(--ink)]" dir="ltr">{me.username}</b></p>}
                 <div className="space-y-2 max-w-sm">
                   <input type="password" className="input" placeholder="كلمة المرور الحالية" autoComplete="current-password"
                     value={pwCur} onChange={e => { setPwCur(e.target.value); setPwMsg(null); }} />

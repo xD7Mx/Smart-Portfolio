@@ -3,11 +3,12 @@ import { installExitMotion } from "./utils/exitMotion";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAppStore, applyTheme } from "./store/appStore";
-import { settingsApi } from "./services/api";
+import { settingsApi, marketApi } from "./services/api";
+import { applyOfficialNames } from "./data/saudiCompanies";
 
 // Layout
 import MainLayout from "./components/common/MainLayout";
-import { useAuthStore } from "./store/authStore";
+import { useAuthStore, getToken } from "./store/authStore";
 import { useIdleLock } from "./hooks/useIdleLock";
 import { enableAutoEnglish, disableAutoEnglish } from "./i18n-auto";
 
@@ -99,6 +100,8 @@ const queryClient = new QueryClient({
  * أمام صفحةٍ فارغة: يمضي بالقيمة المحلّية. الانتظار للصواب لا للتعليق.
  */
 let layoutLoaded = false;
+// ‏D878: أسماءُ تداول جُلبت عند الإقلاع (جلسةٌ قائمة) — فلا تُعاد عند أوّل رسم
+let namesBooted = !!getToken();
 
 /* ══ التطبيق يعود إلى مكانه الأخير ══ (بأمر المالك)
    يفتح رابطاً من التطبيق — خبراً أو صفحة «أرقام» — فيغادره المتصفّح، ثم
@@ -174,6 +177,7 @@ function StartRedirect() {
 
 function App() {
   const { theme, language } = useAppStore();
+  const isOwner = useAuthStore(s => s.isOwner);
   useIdleLock();  // قفل تلقائي بعد الخمول (حسب اختيار المستخدم في تبويب الأمان)
 
   useEffect(() => {
@@ -184,7 +188,14 @@ function App() {
   // عند الإقلاع. إن وُجد نطبّقه (يغلب على النسخة المحلية لكل متصفح). وإن كان
   // الخادم فارغاً بعد (لم يُحفظ أي ترتيب) نبذره من ترتيب هذا الجهاز — فيصبح
   // مرجعاً تلتقطه بقية الأجهزة، دون انتظار إعادة ترتيب يدوية.
+  // ‏D878: بعد الدخول لا قبله — كان يُطلب على واجهة الزائر فيُرَدّ 401، ثمّ لا يُعاد بعد الدخول من الواجهة نفسِها
+  //        (تنقّلٌ داخليّ بلا إقلاع) فتبدأ الجلسةُ بلا تخطيط الخادم ولا أسماء تداول حتى يُعاد التحميل.
   useEffect(() => {
+    if (!isOwner) return;
+    if (!namesBooted) {
+      namesBooted = true;
+      marketApi.officialNames().then(r => applyOfficialNames(r.data?.data)).catch(() => 0);
+    }
     settingsApi.getLayout()
       .then(r => {
         const srv = r.data?.data;
@@ -206,7 +217,7 @@ function App() {
       })
       .catch(() => {})
       .finally(() => { layoutLoaded = true; });
-  }, []);
+  }, [isOwner]);
 
   // D616: النوافذُ والقوائمُ تتلاشى عند الإغلاق بدل الاختفاء الفوريّ
   useEffect(() => installExitMotion(), []);

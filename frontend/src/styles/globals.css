@@ -4860,3 +4860,115 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .widget-chartapp { padding-top: 14px; border-top: 1px solid var(--hairline); }
 .widget-ch { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800; color: var(--fg-strong); margin-bottom: 8px; }
 .widget-chartapp .widget-pval { overflow-wrap: anywhere; }
+
+/* ══ ‏D878 واجهةُ الزائر — الاسمُ والشعارُ وزرُّ دخولٍ في الزاوية، لا غير ══
+   المالك 2026-12-02: «سادة، محترمة واحترافية، ولا يفهمها الدخلاء». الألوانُ من الرموز في المظهرين،
+   والحركةُ هويّة: الشعارُ تنهض أعمدتُه واحداً بعد واحد، والاسمُ يطفو، واللوحةُ تنزلق — وكلُّه يسكن لمن طلب تقليلَ الحركة. */
+.landing {
+  --glow: color-mix(in srgb, var(--brand) 30%, transparent);
+  --glow-2: color-mix(in srgb, var(--brand-ink) 16%, transparent);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  position: fixed; inset: 0; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  display: grid; grid-template-rows: auto 1fr;
+}
+html.light .landing {
+  --glow: color-mix(in srgb, var(--brand) 13%, transparent);
+  --glow-2: color-mix(in srgb, var(--brand-ink) 8%, transparent);
+}
+.landing-glow {
+  position: absolute; inset: -20%; pointer-events: none;
+  background:
+    radial-gradient(circle closest-side at 50% 46%, var(--glow), transparent 72%),
+    radial-gradient(circle closest-side at 60% 58%, var(--glow-2), transparent 70%);
+  opacity: 0; animation: landing-glow-in 1.4s var(--ease-out) .1s forwards, landing-drift 22s ease-in-out 1.5s infinite alternate;
+}
+@keyframes landing-glow-in { to { opacity: 1; } }
+@keyframes landing-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-3%, 2%, 0) scale(1.06); } }
+
+.landing-bar {
+  position: relative; z-index: 2; display: flex; align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px));
+}
+.landing-signin {
+  margin-inline-start: auto;              /* الزاويةُ اليسرى في الاتّجاه العربيّ */
+  min-height: 40px; padding: 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; color: var(--ink);
+  background: color-mix(in srgb, var(--field) 70%, transparent);
+  border: 1px solid var(--hairline);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: background-color .2s ease, border-color .2s ease, transform .2s var(--ease-out), opacity .5s ease;
+  opacity: 0; animation: landing-fade .6s var(--ease-out) .75s forwards;
+}
+.landing-signin:hover { border-color: var(--brand-ink); background: var(--field); }
+.landing-signin:active { transform: scale(.97); }
+.landing-signin:focus-visible, .landing-close:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+
+.landing-hero {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 9vh);
+  transition: transform .45s var(--ease-out), opacity .45s ease;
+}
+.landing[data-panel="open"] .landing-hero { transform: scale(.97); opacity: .55; }
+.landing-mark { opacity: 0; transform: scale(.9); animation: landing-mark-in .7s var(--ease-out) .15s forwards; }
+@keyframes landing-mark-in { to { opacity: 1; transform: scale(1); } }
+.landing-mark .lg-bar { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); animation: landing-rise .55s var(--ease-out) forwards; }
+.landing-mark .lg-bar:nth-of-type(1) { animation-delay: .35s; }
+.landing-mark .lg-bar:nth-of-type(2) { animation-delay: .5s; }
+.landing-mark .lg-bar:nth-of-type(3) { animation-delay: .65s; }
+@keyframes landing-rise { to { transform: scaleY(1); } }
+.landing-mark .lg-spark { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(0) rotate(-90deg); animation: landing-spark .5s var(--ease-out) 1s forwards; }
+@keyframes landing-spark { 60% { transform: scale(1.25) rotate(10deg); } to { transform: scale(1) rotate(0); } }
+.landing-name {
+  margin: 0; font-size: clamp(30px, 6.4vw, 46px); font-weight: 800; letter-spacing: 0; line-height: 1.15;
+  color: var(--ink); text-align: center; text-wrap: balance;
+  opacity: 0; transform: translateY(10px); animation: landing-up .7s var(--ease-out) .45s forwards;
+}
+@keyframes landing-up { to { opacity: 1; transform: none; } }
+@keyframes landing-fade { to { opacity: 1; } }
+
+/* اللوحة: تبقى مركَّبةً مخفيّة — فتُظهَر وتُركَّز في لمسة المستخدم نفسِها (لوحةُ مفاتيح الآيفون · D478) */
+.landing-scrim {
+  position: fixed; inset: 0; z-index: 3;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: 0; visibility: hidden;
+  transition: opacity .28s ease, visibility 0s linear .28s;
+}
+.landing-sheet {
+  position: fixed; z-index: 4; inset-inline: 0; margin-inline: auto;
+  top: clamp(72px, 15vh, 168px);
+  width: min(calc(100vw - 32px), 380px);
+  display: grid; gap: 14px; padding: 20px 20px 16px;
+  background: var(--raised); color: var(--ink);
+  border: 1px solid var(--hairline); border-radius: 20px;
+  box-shadow: 0 30px 70px -24px color-mix(in srgb, #000 60%, transparent);
+  opacity: 0; visibility: hidden; transform: translateY(14px) scale(.98);
+  transition: opacity .26s ease, transform .32s var(--ease-out), visibility 0s linear .32s;
+}
+.landing[data-panel="open"] .landing-scrim { opacity: 1; visibility: visible; transition: opacity .28s ease, visibility 0s; }
+.landing[data-panel="open"] .landing-sheet { opacity: 1; visibility: visible; transform: none; transition: opacity .26s ease, transform .32s var(--ease-out), visibility 0s; }
+.landing-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.landing-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+.landing-close {
+  width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink-muted); background: transparent; transition: background-color .2s ease, color .2s ease;
+}
+.landing-close:hover { background: var(--field); color: var(--ink); }
+.landing-field { display: grid; gap: 6px; }
+.landing-field > span { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+.landing-field .input { text-align: right; min-height: 44px; font-size: 16px; }   /* ‏16px: سفاري لا يكبّر الصفحةَ عند التركيز */
+.landing-go { min-height: 44px; margin-top: 4px; }
+.landing-error {
+  margin: 0; min-height: 18px; font-size: 12px; text-align: center; color: var(--neg-ink);
+  opacity: 0; transform: translateY(-4px); transition: opacity .2s ease, transform .2s var(--ease-out);
+}
+.landing-error[data-show="1"] { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-glow, .landing-signin, .landing-mark, .landing-name,
+  .landing-mark .lg-bar, .landing-mark .lg-spark { animation: none; opacity: 1; transform: none; }
+  .landing-hero, .landing-sheet, .landing-error { transition-property: opacity, visibility; transition-duration: .15s; }
+  .landing-sheet, .landing[data-panel="open"] .landing-hero { transform: none; }
+}

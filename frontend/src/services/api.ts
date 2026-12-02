@@ -98,7 +98,9 @@ api.interceptors.response.use(
 
 // ── Auth ──────────────────────────────────────────────────────
 export const authApi = {
-  login: (password: string) => api.post<APIResponse>("/auth/login", { password }),
+  // ‏D878: اسمُ المستخدم وكلمةُ المرور — والمشروعُ خاصّ: لا نقطةَ تسجيلٍ جديد
+  login: (username: string, password: string) => api.post<APIResponse>("/auth/login", { username, password }),
+  me: () => api.get<APIResponse>("/auth/me"),
   logout: () => api.post<APIResponse>("/auth/logout"),
   changePassword: (current_password: string, new_password: string) =>
     api.post<APIResponse>("/auth/change-password", { current_password, new_password }),
