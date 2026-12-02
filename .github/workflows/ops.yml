@@ -45,6 +45,7 @@ on:
           - migrate_prep     # على القديم: مفتاحُ النقل وعنوانُ الخروج وجردُ ما يُنقل — لا يمسّ التطبيق
           - migrate_trust    # على الجديد: يقبل مفتاحَ النقل من عنوان القديم وحدَه — «العنوان ssh-ed25519 المفتاح» في probe_name
           - migrate_push     # على القديم: نسخةٌ كاملةٌ إلى الجديد في وضع التجربة (بلا جدولةٍ ولا تلغرام) — القديمُ كما هو
+          - migrate_verify   # على القديم: بصمةُ محتوى كلّ جدولٍ وكلّ ملفٍّ هنا وهناك — قراءةٌ فقط في الطرفين
           - migrate_cutover  # على القديم، بأمر المالك: التحويلُ إلى الجديد — ورجوعٌ تلقائيٌّ إن تعثّر قبل أن يعمل الجديد
           - migrate_rollback # على القديم: رجوعٌ إليه، والجديدُ إلى وضع التجربة
           - migrate_finish   # على الجديد، بعد اطمئنان المالك: يُزال مفتاحُ النقل
@@ -366,7 +367,7 @@ jobs:
               bash scripts/ops/backup.sh ;;
             backup_drill)
               bash scripts/ops/backup_drill.sh ;;
-            migrate_prep|migrate_push|migrate_cutover|migrate_rollback)
+            migrate_prep|migrate_push|migrate_verify|migrate_cutover|migrate_rollback)
               # ‏D874: من القديم وحدَه — والمسارُ كلُّه في ‏scripts/ops/migrate.sh
               [ "$H" = old ] || { echo "✘ $T تُشغَّل على الخادم القديم (host=old)"; exit 2; }
               bash scripts/ops/migrate.sh "${T#migrate_}" ;;

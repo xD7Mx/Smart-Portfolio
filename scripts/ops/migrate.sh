@@ -25,6 +25,9 @@ STEP="البدء"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/spm.XXXXXX")"
 # نفسُ عدّ النسخ الاحتياطيّ (‏backup.sh) — والحارسُ يُلزم التطابق
 COUNT_SQL="SELECT table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+# ‏D874 (المالك: «الأرقامُ ليست ثابتةً لأنّ السوقَ مفتوح — تأكّد أنت من التطابق الكامل»): بصمةُ محتوى كلّ جدولٍ صفّاً صفّاً لا عددُه —
+# رقمٌ واحدٌ يختلف في معاملةٍ أو كمّيةٍ أو تكلفةٍ يغيّرها. والطرفان على صورة postgres نفسِها فنصُّ الصفّ واحد
+HASH_SQL="SELECT table_name || '|' || (xpath('/row/h/text()', query_to_xml(format('select md5(coalesce(string_agg(t::text, chr(10) order by t::text), chr(48))) as h from %I.%I t', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
 
 R() { $SSHC "$NEW_USER@$NEW" "$@"; }
 RS() { R "bash $RROOT/scripts/ops/migrate_remote.sh $*"; }
@@ -39,6 +42,7 @@ entries() {
 }
 
 say() { echo ""; echo "══ $* ══"; }
+mask() { sed -E 's#bot[0-9]+:[A-Za-z0-9_-]+#bot***#g; s#://[^/@ ]+@#://***@#g; s#((key|token|password|secret|pass)[A-Za-z_]*[=:] *)[^ &,]+#\1***#Ig; s#[A-Za-z0-9_+/-]{32,}#***#g'; }
 
 reach() {
   STEP="الوصول إلى الخادم الجديد"
@@ -147,9 +151,9 @@ case "$MODE" in
     done
     say "خارج مجلّد التطبيق"
     echo "النسخُ الاحتياطيّ: $(ls "$HOME/.sp-backup" 2>/dev/null | tr '\n' ' ') · rclone: $([ -x "$HOME/.local/bin/rclone" ] && echo موجود || echo غائب)"
-    # الموعدُ وأوّلُ كلمةٍ من الأمر وعلامتُه وحدها — قد يحمل أمرٌ رمزاً في عنوانه
+    # الأوامرُ كاملةً لتُنقل كما هي — وما يشبه سرّاً يُقنَّع (رمزُ بوت · ‎user:pass@‎ · ‎key=‎ · سلسلةٌ طويلة)
     echo "جدولُ المهامّ:"
-    crontab -l 2>/dev/null | grep -v '^#' | awk 'NF{m=""; if (match($0, /# [A-Za-z0-9-]+$/)) m=substr($0, RSTART); print "  " $1, $2, $3, $4, $5, $6, m}' || true
+    crontab -l 2>/dev/null | grep -v '^#' | grep . | mask | sed 's/^/  /' || true
     echo "إعدادُ دوكر: $(cat /etc/docker/daemon.json 2>/dev/null | tr -d '\n' || echo لا يوجد)"
     echo "rsync: $(command -v rsync || echo غائب) · $(docker compose version | head -1)"
     say "الخادمُ الجديد"
@@ -193,6 +197,19 @@ case "$MODE" in
         && R "bash $RROOT/scripts/ops/backup_cron.sh" \
         || echo "⚠ لم يكتمل إعدادُ النسخ الليليّ على الجديد — يُعاد بمهمّة backup_setup عليه"
     fi
+    say "مهامُّ الجدول الأخرى"
+    # كلُّ ما في جدول القديم ينتقل كما هو (المسارُ نفسُه: المستخدمُ ubuntu في الخادمين) ومعه ما يستدعيه من مجلّد المستخدم —
+    # ويُفرَّغ جدولُ القديم بعد حفظه، فلا يعمل على آلةٍ واقفة؛ والرجوعُ يعيده من المحفوظ
+    cp "$WORK/cron.before" "$HOME/.sp-crontab-before-migrate"
+    REST="$(grep -v '# sp-backup-d868' "$WORK/cron.before" | grep -v '^[[:space:]]*$' || true)"
+    if [ -n "$REST" ]; then
+      for f in $(printf '%s\n' "$REST" | grep -v '^#' | grep -oE "$HOME/[A-Za-z0-9._-]+" | sort -u); do
+        if [ -f "$f" ]; then rsync -a -e "$SSHC" "$f" "$NEW_USER@$NEW:$(basename "$f")" && echo "  نُقل: ~/$(basename "$f")"; fi
+      done
+      printf '%s\n' "$REST" | RS cron_add || echo "⚠ لم تُنقل مهامُّ الجدول — تُضاف يدويّاً"
+    fi
+    printf '' | crontab -
+    echo "• جدولُ القديم فارغ (محفوظٌ في ~/.sp-crontab-before-migrate)"
     (cd "$ROOT" && docker compose stop db) || true
     echo ""
     echo "✔ حُوِّل التطبيقُ إلى الخادم الجديد: http://$NEW — والقديمُ واقفٌ بحاوياته وبياناته كما هي (يُشغَّل بـmigrate_rollback)" ;;
@@ -205,11 +222,59 @@ case "$MODE" in
       echo "⚠ الجديدُ لا يصل — أوقف تطبيقَه من مشغّله (‏health) قبل الاعتماد على القديم"
     fi
     (cd "$ROOT" && docker compose up -d --no-build)
-    bash "$ROOT/scripts/ops/backup_cron.sh"
+    if [ -s "$HOME/.sp-crontab-before-migrate" ]; then
+      crontab "$HOME/.sp-crontab-before-migrate"; echo "• عاد جدولُ مهامّ القديم كما كان"
+    else
+      bash "$ROOT/scripts/ops/backup_cron.sh"
+    fi
     curl -s -o /dev/null -m 60 -w "• القديم → %{http_code}\n" http://localhost/api/v1/health || true
     echo "✔ القديمُ يعمل — وما كُتب على الجديد بعد التحويل لم يعد معه" ;;
+  verify)
+    # قراءةٌ فقط في الطرفين: لا يُنقل شيءٌ ولا يُشغَّل شيءٌ ولا يُوقَف
+    reach
+    say "قاعدةُ البيانات — بصمةُ محتوى كلّ جدولٍ هنا وهناك"
+    psql_q "$COUNT_SQL" > "$WORK/old.txt"
+    psql_q "$HASH_SQL" > "$WORK/old.h"
+    RS counts > "$WORK/new.txt"
+    RS hashes > "$WORK/new.h"
+    python3 - "$WORK" <<'PY'
+import sys
+W = sys.argv[1]
+def load(n):
+    return dict(l.strip().split("|", 1) for l in open(f"{W}/{n}", encoding="utf-8") if "|" in l)
+oc, nc, oh, nh = load("old.txt"), load("new.txt"), load("old.h"), load("new.h")
+tables = sorted(set(oh) | set(nh))
+same = [t for t in tables if oh.get(t) is not None and nh.get(t) == oh.get(t)]
+for t in tables:
+    if t in same:
+        print(f"  ✔ {t} · {oc.get(t)} صفّاً — المحتوى متطابق")
+    else:
+        print(f"  ≠ {t} · هنا {oc.get(t)} صفّاً · هناك {nc.get(t)} صفّاً — المحتوى يختلف")
+print(f"• {len(same)} جدولاً متطابقاً محتوىً من {len(tables)}")
+PY
+    say "الملفّات — ما يختلف بين الخادمين (بالمحتوى لا بالتاريخ)"
+    entries > "$WORK/files.0"
+    $SUDO rsync -a -r --delete --from0 --files-from="$WORK/files.0" --dry-run --checksum --itemize-changes -e "$SSHC" \
+      --rsync-path="${SP_RSYNC_PATH:-sudo rsync}" "$ROOT/" "$NEW_USER@$NEW:$RROOT/" > "$WORK/changes.txt"
+    python3 - "$WORK/changes.txt" <<'PY'
+import collections, sys
+rows = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace")]
+# «<f» يُرسَل إلى خادمٍ آخر و«>f» يُستقبل محلّيّاً — قِيس: الدفعُ إلى الجديد يطبع «<f» فلم يُعدّ الملفُّ المختلف
+newer = [l.split(" ", 1)[1] for l in rows if l.startswith(("<f", ">f"))]         # هنا يختلف أو ليس هناك
+gone = [l.split(" ", 1)[1].strip() for l in rows if l.startswith("*deleting")]   # هناك وليس هنا
+by = collections.Counter(p.split("/")[0] for p in newer + gone)
+if not newer and not gone:
+    print("  ✔ كلُّ الملفّات متطابقةٌ محتوىً")
+for top, n in sorted(by.items()):
+    print(f"  ≠ {top}: {n} ملفّاً")
+for p in newer[:12]:
+    print(f"    هنا مختلفٌ أو أحدث: {p}")
+for p in gone[:8]:
+    print(f"    هناك فقط: {p}")
+PY
+    ;;
   list)
     entries | tr '\0' '\n' ;;
   *)
-    echo "استعمال: migrate.sh prep|push|cutover|rollback"; exit 2 ;;
+    echo "استعمال: migrate.sh prep|push|verify|cutover|rollback"; exit 2 ;;
 esac
