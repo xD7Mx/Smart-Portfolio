@@ -39,6 +39,7 @@ SHARED_TABLES = frozenset({"users", "market_news", "market_events", "api_usage",
 MEMBER_POOL = {"pool_size": 1, "max_overflow": 3, "pool_timeout": 20, "pool_recycle": 1800}   # خفيفٌ: لا يحجز ذاكرةً لحسابٍ ساكن
 _db_route: _CV[int | None] = _CV("sp_db_route", default=None)
 _member_engines: dict = {}
+_member_last: dict = {}          # ‏D880: آخرُ استعمالٍ لقاعدة كلّ حساب — يُغلق ما خمل منها (‏dispose_idle_members)
 
 
 def member_db_name(uid: int) -> str:
@@ -46,7 +47,9 @@ def member_db_name(uid: int) -> str:
 
 
 def member_engine(uid: int):
+    import time as _time
     uid = int(uid)
+    _member_last[uid] = _time.monotonic()
     eng = _member_engines.get(uid)
     if eng is None:
         eng = create_async_engine(engine.url.set(database=member_db_name(uid)), echo=settings.DEBUG,
@@ -415,6 +418,21 @@ async def ensure_member_db(uid: int) -> None:
             await c2.execute(_t(f'CREATE DATABASE "{name}"'))
             logger.info(f"🗄️ أُنشئت قاعدةُ الحساب {uid}: {name}")
     await init_db(member_engine(uid))
+
+
+async def dispose_idle_members(idle_seconds: float = 1800) -> int:
+    """‏D880 (قِيس محلّياً: اتّصالُ قاعدة الحساب المفتوح ≈ 14.5 م.ب في Postgres، وعمليّةُ الخادم +1.2 م.ب للحساب):
+    حسابٌ لم يُستعمل منذ نصف ساعة تُغلق اتّصالاتُه — فلا يحجز الحسابُ الساكنُ ذاكرةً، ويُفتح من جديدٍ عند أوّل طلب."""
+    import time as _time
+    now = _time.monotonic()
+    n = 0
+    for uid in list(_member_engines):
+        if now - _member_last.get(uid, float("-inf")) > idle_seconds:   # بلا أثرِ استعمالٍ = خامل (لا يتعلّق بزمن إقلاع الجهاز)
+            eng = _member_engines.pop(uid, None)
+            if eng is not None:
+                await eng.dispose()
+                n += 1
+    return n
 
 
 async def drop_member_db(uid: int) -> None:

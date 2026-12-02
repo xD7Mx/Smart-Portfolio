@@ -88,9 +88,10 @@ check(K.DAILY_DAYS == 7 and gone == ["sp-2025-11-01.tar.gpg", "sp-2025-12-01.tar
       and K.to_delete(["notes.txt"], today) == [],
       "٣ الإبقاء: سبعةُ أيام، والأوّلُ من كلّ شهرٍ سنةً، والأحدثُ ولو قدُم، وما ليس نسخةً لا يُمسّ", " · ".join(gone))
 
-check(all(("sp_drill" in l or '"$DRILL"' in l) for l in code(dr).splitlines() if re.search(r"\b(createdb|pg_restore|dropdb)\b", l))
+# ‏D880: وقواعدُ الحسابات تُستعاد في مؤقّتةٍ ثانية (‏sp_drill_m · "${DRILL}_m") — قاعدةُ تجربةٍ أيضاً، والحيّةُ لا تُلمس
+check(all(("sp_drill" in l or '"$DRILL"' in l or '"${DRILL}_m"' in l) for l in code(dr).splitlines() if re.search(r"\b(createdb|pg_restore|dropdb)\b", l))
       and "POSTGRES_DB" not in code(dr) and "DRILL=sp_drill" in dr,
-      "٥ الاستعادةُ التجريبيةُ على sp_drill وحدها — القاعدةُ الحيّة لا تُلمس")
+      "٥ الاستعادةُ التجريبيةُ على قاعدتَي التجربة وحدهما (‏sp_drill · sp_drill_m) — القاعدةُ الحيّة لا تُلمس")
 
 port, host = os.environ.get("SP_PG_PORT"), os.environ.get("SP_PG_HOST")
 if not port:
@@ -174,6 +175,9 @@ elif cmd == "mkdir":
     d = subprocess.run(["bash", str(OPS / "backup_drill.sh")], env={**env, "SP_TEST_PGBASE": f"-h {host} -p {port} -U sp"}, capture_output=True, text=True)
     check(d.returncode == 0 and "2 من 2 جدولاً" in d.stdout and "transactions: 41" in d.stdout and "ليس فيها (صواب)" in d.stdout,
           "٤ب والاستعادةُ التجريبيةُ تطابق صفوفَ كلّ جدولٍ ما عُدَّ لحظةَ النسخ", (d.stdout + d.stderr).strip().splitlines()[-1] if d.stdout else d.stderr[-200:])
+    # ‏D880: وقاعدةُ كلّ حسابٍ آخر تُستعاد في مؤقّتةٍ منفصلة وتُطابَق صفوفُها بما عُدَّ لحظةَ النسخ
+    check(d.returncode == 0 and "حسابٌ (sp_d868g_u7): يطابق" in d.stdout and "قواعدُ الحسابات الأخرى: 1 من 1 تُستعاد وتطابق" in d.stdout,
+          "٤هـ والاستعادةُ التجريبيةُ تستعيد قاعدةَ كلّ حسابٍ آخر وتطابق صفوفَها", d.stdout.strip().splitlines()[-2:] if d.stdout else d.stderr[-200:])
     bad_env = {**env, "SP_TEST_PGURL": f"postgresql://sp@/sp_d868_none?host={host}&port={port}"}
     for f in day:
         (drive / f).unlink()                                       # يُزال ما رُفع لتُرى الحالةُ الثانية وحدَها
@@ -181,7 +185,7 @@ elif cmd == "mkdir":
     check(f2.returncode != 0 and "الخطوة: قاعدة البيانات" in f2.stdout and not any(n in day for n in os.listdir(drive)),
           "٤ج وتعذّرُ القاعدة يوقف النسخ بخطوته ولا يرفع شيئاً")
     sql("DROP DATABASE IF EXISTS sp_d868g"); sql("DROP DATABASE IF EXISTS sp_drill")
-    sql("DROP DATABASE IF EXISTS sp_d868g_u7"); sql("DROP DATABASE IF EXISTS sp_d868g_other")
+    sql("DROP DATABASE IF EXISTS sp_d868g_u7"); sql("DROP DATABASE IF EXISTS sp_d868g_other"); sql("DROP DATABASE IF EXISTS sp_drill_m")
     subprocess.run(["rm", "-rf", str(T)])
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

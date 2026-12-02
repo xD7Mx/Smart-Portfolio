@@ -15,8 +15,8 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/spd.XXXXXX")"
 COUNT_SQL="SELECT table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
 
 drop_drill() {
-  if [ -n "${SP_TEST_PGBASE:-}" ]; then dropdb $SP_TEST_PGBASE --if-exists "$DRILL" 2>/dev/null || true
-  else docker exec sp_postgres sh -c 'dropdb -U "$POSTGRES_USER" --if-exists sp_drill' 2>/dev/null || true; fi
+  if [ -n "${SP_TEST_PGBASE:-}" ]; then dropdb $SP_TEST_PGBASE --if-exists "$DRILL" 2>/dev/null || true; dropdb $SP_TEST_PGBASE --if-exists "${DRILL}_m" 2>/dev/null || true
+  else docker exec sp_postgres sh -c 'dropdb -U "$POSTGRES_USER" --if-exists sp_drill; dropdb -U "$POSTGRES_USER" --if-exists sp_drill_m' 2>/dev/null || true; fi
 }
 trap 'drop_drill; rm -rf "$WORK"' EXIT
 
@@ -50,6 +50,29 @@ for t in transactions holdings cash portfolio_snapshots; do
   v="$(grep -E "^$t\|" "$WORK/drill.txt" | cut -d'|' -f2 || true)"
   [ -n "$v" ] && echo "    $t: $v صفّاً"
 done
-[ "$same" -eq "$total" ] && [ "$total" -gt 0 ] && [ "$has_env" -eq 0 ] && [ "$has_state" -gt 0 ] \
+# ‏D880 قواعدُ الحسابات الأخرى: كلٌّ منها تُستعاد في قاعدةٍ مؤقّتةٍ منفصلة (‏sp_drill_m) وتُقارن صفوفُها بما عُدَّ لحظةَ النسخ
+m_total=0; m_ok=0
+for d in "$WORK"/members/*.dump; do
+  [ -e "$d" ] || continue
+  m="$(basename "$d" .dump)"; m_total=$((m_total + 1))
+  if [ -n "${SP_TEST_PGBASE:-}" ]; then
+    dropdb $SP_TEST_PGBASE --if-exists "${DRILL}_m" 2>/dev/null || true
+    createdb $SP_TEST_PGBASE "${DRILL}_m"
+    pg_restore $SP_TEST_PGBASE -d "${DRILL}_m" --no-owner --no-privileges "$d"
+    psql $SP_TEST_PGBASE -d "${DRILL}_m" -qAt -c "$COUNT_SQL" > "$WORK/m.txt"
+  else
+    docker exec sp_postgres sh -c 'dropdb -U "$POSTGRES_USER" --if-exists sp_drill_m; createdb -U "$POSTGRES_USER" sp_drill_m'
+    docker exec -i sp_postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d sp_drill_m --no-owner --no-privileges' < "$d"
+    docker exec sp_postgres sh -c 'psql -qAt -U "$POSTGRES_USER" -d sp_drill_m -c "$1"' sh "$COUNT_SQL" > "$WORK/m.txt"
+  fi
+  if [ -s "$WORK/members/$m.counts" ] && diff -q <(sort "$WORK/members/$m.counts") <(sort "$WORK/m.txt") > /dev/null; then
+    m_ok=$((m_ok + 1)); echo "    حسابٌ ($m): يطابق — $(grep -c . "$WORK/m.txt") جدولاً"
+  else
+    echo "    حسابٌ ($m): لا يطابق ✘"
+  fi
+done
+[ "$m_total" -gt 0 ] && echo "• قواعدُ الحسابات الأخرى: $m_ok من $m_total تُستعاد وتطابق" || echo "• لا قواعدَ حساباتٍ أخرى في هذه النسخة"
+
+[ "$same" -eq "$total" ] && [ "$total" -gt 0 ] && [ "$has_env" -eq 0 ] && [ "$has_state" -gt 0 ] && [ "$m_ok" -eq "$m_total" ] \
   && echo "✔ الاستعادةُ التجريبية نجحت — النسخةُ تُفتح وتُستعاد كاملة" \
   || { echo "✘ الاستعادةُ التجريبية لم تطابق"; exit 1; }

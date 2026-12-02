@@ -5060,3 +5060,5 @@ html.light .landing {
 .acc-form .input { text-align: right; }
 .acc-form-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .acc-item, .acc-form { animation: none; } }
+/* ‏D880: سطرُ ما يُنسخ وما لا يُنسخ داخل نموذج النسخ */
+.acc-note { margin: 0; font-size: 12px; line-height: 1.7; color: var(--ink-muted); }

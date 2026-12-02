@@ -267,6 +267,39 @@ async def accounts_delete(uid: int, confirm: str = ""):
     return success_response(message=f"حُذف الحساب «{u['username']}» نهائياً")
 
 
+class AccountCopy(BaseModel):
+    portfolio_id: int
+    name: Optional[str] = None
+
+
+@router.get("/accounts/source-portfolios", dependencies=[Depends(require_owner)])
+async def accounts_source_portfolios():
+    """‏D880: محافظُ المالك التي يمكن نسخُها — من القاعدة الأصليّة وحدها (لا يمرّ بها توجيهُ حساب)."""
+    from sqlalchemy import text as _t
+    from app.core.database import MainSessionLocal
+    async with MainSessionLocal() as d:
+        rows = (await d.execute(_t(
+            "SELECT p.id, p.name, p.is_archived, "
+            "(SELECT count(*) FROM holdings h WHERE h.portfolio_id = p.id AND COALESCE(h.quantity, 0) > 0) AS holdings, "
+            "(SELECT count(*) FROM transactions t WHERE t.portfolio_id = p.id) AS transactions "
+            "FROM portfolio p ORDER BY p.is_archived, p.sort_order, p.id"))).mappings().all()
+    return success_response(data=[dict(r) for r in rows])
+
+
+@router.post("/accounts/{uid}/copy", dependencies=[Depends(require_owner)])
+async def accounts_copy(uid: int, data: AccountCopy):
+    """‏D880 (المالك: «لو قرّرتُ أعطيه نسخةً من عندي بمزاجي»): محفظةٌ من محافظ المالك تُنسخ إلى قاعدة الحساب محفظةً جديدة —
+    وأرقامُ المالك تُقرأ ولا تُمسّ، والكتابةُ في قاعدة الحساب معاملةٌ واحدة."""
+    await _member_or_404(uid)
+    from app.services.account_copy import copy_portfolio
+    try:
+        out = await copy_portfolio(data.portfolio_id, uid, data.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    c = out["counts"]
+    return success_response(data=out, message=f"نُسخت «{out['name']}» — المراكز {c.get('holdings', 0)} · المعاملات {c.get('transactions', 0)}")
+
+
 @router.post("/accounts/{uid}/view", dependencies=[Depends(require_owner)])
 async def accounts_view(uid: int):
     """عرضُ المالك لحسابٍ آخر — توكنُ قراءةٍ فقط لساعتين، لا يُسجَّل في جلسات ذلك الحساب ولا يغيّر «آخرَ دخوله»."""

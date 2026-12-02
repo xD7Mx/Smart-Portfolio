@@ -577,6 +577,7 @@ python3 scripts/audit/accounts_d878.py || _note "$LINENO"   # ‏D878: واجه�
 _node scripts/audit/landing_d878.mjs || _note "$LINENO"   # ‏D878: الواجهةُ في المتصفّح — المظهران، والزاوية، واللوحة، وتقليلُ الحركة
 python3 scripts/audit/accounts_d879.py || _note "$LINENO"   # ‏D879: قاعدةٌ لكلّ حساب — لا يرى أحدٌ أرقامَ المالك ولا يكتبها، والتسجيلُ بحدّ، ولوحةُ المالك
 _node scripts/audit/accounts_ui_d879.mjs || _note "$LINENO"   # ‏D879: الحسابُ الآخر لا يرى ما للمالك، ولوحةُ المالك في المظهرين، وشريطُ العرض
+python3 scripts/audit/accounts_copy_d880.py || _note "$LINENO"   # ‏D880: نسخُ محفظةٍ إلى حساب — المالكُ يُقرأ ولا يُمسّ، والنسخُ ذرّيّ، والخاملُ بلا ذاكرة
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

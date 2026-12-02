@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X } from "lucide-react";
+import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X, Copy } from "lucide-react";
+import Select from "../common/Select";
 import { authApi } from "../../services/api";
 import { startView } from "../../store/authStore";
 import Toggle from "../common/Toggle";
@@ -24,7 +25,7 @@ export default function AccountsPanel() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["auth-accounts"], queryFn: () => authApi.accounts().then(r => r.data.data) });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [act, setAct] = useState<{ kind: "pw" | "del" | "new"; acc?: Account } | null>(null);
+  const [act, setAct] = useState<{ kind: "pw" | "del" | "new" | "copy"; acc?: Account } | null>(null);
   const [f1, setF1] = useState(""); const [f2, setF2] = useState(""); const [f3, setF3] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["auth-accounts"] });
   const done = (text: string) => { setMsg({ ok: true, text }); setAct(null); setF1(""); setF2(""); setF3(""); refresh(); };
@@ -39,8 +40,14 @@ export default function AccountsPanel() {
     onSuccess: d => { startView(d.access_token, d.username); window.location.assign("/portfolio"); },
     onError: fail,
   });
+  // ‏D880 (المالك: «لو قرّرتُ أعطيه نسخةً من عندي بمزاجي»): محافظُ المالك للنسخ — تُجلب حين يُفتح النموذجُ وحده
+  const { data: srcs = [] } = useQuery({
+    queryKey: ["accounts-source-portfolios"], enabled: act?.kind === "copy",
+    queryFn: () => authApi.accountSourcePortfolios().then(r => (Array.isArray(r.data.data) ? r.data.data : [])),
+  });
   const submit = useMutation({
     mutationFn: async () => {
+      if (act?.kind === "copy" && act.acc) return (await authApi.accountCopy(act.acc.id, { portfolio_id: Number(f1), name: f2.trim() || undefined })).data;
       if (act?.kind === "pw" && act.acc) return (await authApi.accountPassword(act.acc.id, f1)).data;
       if (act?.kind === "del" && act.acc) return (await authApi.accountDelete(act.acc.id, f1)).data;
       return (await authApi.accountCreate({ username: f1.trim(), password: f2, display_name: f3.trim() || undefined })).data;
@@ -110,13 +117,27 @@ export default function AccountsPanel() {
               </dl>
               <div className="acc-actions">
                 <button type="button" onClick={() => view.mutate(a)} disabled={!a.is_active || view.isPending}><Eye size={15} /> عرض</button>
+                <button type="button" onClick={() => { setMsg(null); setAct({ kind: "copy", acc: a }); setF1(""); setF2(""); }}><Copy size={15} /> نسخ محفظة إليه</button>
                 <button type="button" onClick={() => { setMsg(null); setAct({ kind: "pw", acc: a }); setF1(""); }}><KeyRound size={15} /> كلمة المرور</button>
                 <button type="button" onClick={() => active.mutate(a)}>{a.is_active ? <><Pause size={15} /> إيقاف</> : <><Play size={15} /> تفعيل</>}</button>
                 <button type="button" className="danger" onClick={() => { setMsg(null); setAct({ kind: "del", acc: a }); setF1(""); }}><Trash2 size={15} /> حذف</button>
               </div>
               {act?.acc?.id === a.id && (
                 <form className="acc-form" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
-                  {act.kind === "pw" ? (
+                  {act.kind === "copy" ? (
+                    <>
+                      <label className="landing-field"><span>محفظةٌ من محافظك تُنسخ إلى <b dir="ltr">{a.username}</b> محفظةً جديدة — ومحفظتُك كما هي</span>
+                        <Select value={f1} onChange={e => setF1(e.target.value)} aria-label="المحفظة المصدر" className="input">
+                          <option value="">اختر محفظة</option>
+                          {(srcs as any[]).map(p => (
+                            <option key={p.id} value={String(p.id)}>{p.name} · المراكز {p.holdings} · المعاملات {p.transactions}{p.is_archived ? " · مؤرشفة" : ""}</option>
+                          ))}
+                        </Select></label>
+                      <label className="landing-field"><span>اسمُها عنده (اختياريّ)</span>
+                        <input className="input" value={f2} onChange={e => setF2(e.target.value)} /></label>
+                      <p className="acc-note">تُنسخ المراكزُ والمعاملاتُ والتوزيعاتُ والمنحُ والأقساطُ والنقدُ وسجلُّه واللقطاتُ والتوزيعُ المستهدفُ وخطّةُ السيولة والأهداف — ولا تُنسخ ملاحظاتُك وتقاريرُك وقوائمُ متابعتك.</p>
+                    </>
+                  ) : act.kind === "pw" ? (
                     <label className="landing-field"><span>كلمةُ مرورٍ جديدة لـ<b dir="ltr"> {a.username}</b> — تُنهى جلساتُه</span>
                       <input className="input" type="password" dir="ltr" autoComplete="new-password" value={f1} onChange={e => setF1(e.target.value)} /></label>
                   ) : (
@@ -125,7 +146,7 @@ export default function AccountsPanel() {
                   )}
                   <div className="acc-form-btns">
                     <button className={act.kind === "del" ? "btn-danger" : "btn-primary"} disabled={submit.isPending || !f1 || (act.kind === "del" && f1.trim().toLowerCase() !== a.username)}>
-                      {act.kind === "del" ? "احذف نهائياً" : "احفظ"}</button>
+                      {act.kind === "del" ? "احذف نهائياً" : act.kind === "copy" ? (submit.isPending ? "جارٍ النسخ…" : "انسخ") : "احفظ"}</button>
                     <button type="button" className="btn-ghost" onClick={() => setAct(null)}><X size={14} /> إلغاء</button>
                   </div>
                 </form>

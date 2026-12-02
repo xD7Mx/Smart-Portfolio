@@ -807,6 +807,17 @@ async def job_daily_snapshot():
         logger.error(f"Members' daily snapshot failed: {e}")
 
 
+async def job_idle_members():
+    """‏D880: يُغلق اتّصالاتِ قواعد الحسابات التي لم تُستعمل منذ نصف ساعة."""
+    try:
+        from app.core.database import dispose_idle_members
+        n = await dispose_idle_members(1800)
+        if n:
+            logger.info(f"💤 أُغلقت اتّصالاتُ {n} حساباً خاملاً")
+    except Exception as e:
+        logger.warning(f"idle members dispose failed: {e}")
+
+
 async def job_daily_portfolio_refresh():
     """Precautionary safeguard, every day at 00:01: proactively refresh every
     holding's live price/market-value/P&L instead of waiting on the first
@@ -1168,6 +1179,13 @@ def start_scheduler():
         job_daily_portfolio_refresh,
         CronTrigger(hour=0, minute=1),
         id="daily_portfolio_refresh",
+        replace_existing=True,
+    )
+    # ‏D880: اتّصالاتُ الحسابات الخاملة (نصف ساعةٍ بلا طلب) تُغلق كلَّ عشر دقائق — الحسابُ الساكنُ لا يحجز ذاكرة
+    _scheduler.add_job(
+        job_idle_members,
+        CronTrigger(minute="*/10"),
+        id="idle_members",
         replace_existing=True,
     )
     # تنظيف كاش خفيف يومي (٠٠:٠٥) — يزيل المفاتيح المنتهية فقط، بعد تدوير مفاتيح

@@ -70,9 +70,12 @@ async function ctxFor({ role = "owner", theme = "light", view = false, width = 1
   }, [theme, view]);
   return { ctx, page, seen, errs };
 }
+// ‏D880 (قِيس): الأرضيّةُ الممزوجة (‏color-mix) تُقرأ «color(srgb 0.99 0.99 0.99)» بمقياس 0–1 لا 0–255 — قراءتُها 0–255
+//   جعلت الأبيضَ أسودَ فأعطت تباينَ 2.4 لنصٍّ تباينُه 8.8. فالصيغتان تُقرآن هنا كلٌّ بمقياسه.
 const lum = c => {
   const m = c.match(/[\d.]+/g).map(Number);
-  const [r, g, b] = m.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const scale = /^color\(srgb/.test(c) ? 1 : 255;
+  const [r, g, b] = m.slice(0, 3).map(v => { v /= scale; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -148,6 +151,34 @@ for (const theme of ["light", "dark"]) { // ٢ لوحةُ المالك في ال
   const e = await page.evaluate(() => ({ tok: sessionStorage.getItem("sp_view_token"), own: localStorage.getItem("sp_token"),
                                          banner: !!document.querySelector('[data-role="view-banner"]') }));
   say(e.tok === null && e.own === "owner-or-member" && !e.banner, "٣ و«إنهاء العرض» يعيده إلى لوحته بجلسته هو", JSON.stringify(e));
+  await ctx.close();
+}
+
+{ // ٥ ‏D880 (المالك: «لو قرّرتُ أعطيه نسخةً من عندي بمزاجي»): «نسخ محفظة إليه» من اللوحة — اختيارٌ فنسخٌ فرسالةٌ بأعدادها
+  const { ctx, page, errs } = await ctxFor({ role: "owner" });
+  let posted = null;
+  const okj = d => ({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+  await page.route("**/api/v1/auth/accounts/source-portfolios", r => r.fulfill(okj({ success: true,
+    data: [{ id: 7, name: "محفظة النموّ", holdings: 3, transactions: 7, is_archived: false }] })));
+  await page.route("**/api/v1/auth/accounts/2/copy", r => { posted = r.request().postDataJSON();
+    return r.fulfill(okj({ success: true, message: "نُسخت «محفظة النموّ» — المراكز 3 · المعاملات 7", data: { portfolio_id: 2 } })); });
+  await page.goto(`http://localhost:${PORT}/settings?section=accounts`, { waitUntil: "load" });
+  await page.locator(".acc-item").first().waitFor({ timeout: 15000 });
+  await page.locator(".acc-item").first().locator(".acc-actions button", { hasText: "نسخ محفظة إليه" }).click();
+  await page.locator(".acc-form .sp-select").click();
+  await page.locator('[role="option"]', { hasText: "محفظة النموّ" }).click();
+  const note = await page.evaluate(bg => {
+    const BG = new Function("return " + bg)(); const n = document.querySelector(".acc-note");
+    return n ? [n.textContent, getComputedStyle(n).color, BG(n), parseFloat(getComputedStyle(n).fontSize)] : null;
+  }, bgOf.toString());
+  await page.locator(".acc-form button", { hasText: "انسخ" }).click();
+  await page.waitForTimeout(1200);
+  const msg = await page.evaluate(() => document.querySelector('[data-role="accounts-panel"] [role="status"]')?.textContent || "");
+  if (SHOT) await page.screenshot({ path: join(SHOT, "accounts-copy.png") });
+  say(JSON.stringify(posted) === JSON.stringify({ portfolio_id: 7 }) && msg.includes("نُسخت") && errs.length === 0,
+      "٥ «نسخ محفظة إليه»: يُختار المصدرُ من محافظ المالك، ويُرسَل رقمُه وحده، وتظهر رسالةُ النسخ بأعدادها", `${JSON.stringify(posted)} · ${msg}`);
+  say(!!note && /لا تُنسخ ملاحظاتُك/.test(note[0]) && ratio(note[1], note[2]) >= 4.5 && note[3] >= 9.5,
+      "٥ والنموذجُ يقول ما يُنسخ وما لا يُنسخ — بتباينٍ ≥ ٤٫٥:١", note ? `${ratio(note[1], note[2]).toFixed(1)} · ${note[3]}px` : "لا سطر");
   await ctx.close();
 }
 

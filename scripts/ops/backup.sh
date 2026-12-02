@@ -31,6 +31,10 @@ dump_member() {   # ‏D879: قاعدةُ حسابٍ آخر باسمها — ف�
   if [ -n "${SP_TEST_PGURL:-}" ]; then pg_dump -Fc "${SP_TEST_PGURL/\/$MAIN_DB\?//$1?}"
   else docker exec sp_postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$1" -Fc' sh "$1"; fi
 }
+psql_m() {   # ‏D880: استعلامٌ في قاعدة حسابٍ باسمها — لعدّ صفوفها لحظةَ النسخ
+  if [ -n "${SP_TEST_PGURL:-}" ]; then psql -qAt "${SP_TEST_PGURL/\/$MAIN_DB\?//$1?}" -c "$2"
+  else docker exec sp_postgres sh -c 'psql -qAt -U "$POSTGRES_USER" -d "$1" -c "$2"' sh "$1" "$2"; fi
+}
 list_dump() {
   if [ -n "${SP_TEST_PGURL:-}" ]; then pg_restore -l "$1"
   else docker exec -i sp_postgres pg_restore -l < "$1"; fi
@@ -91,6 +95,7 @@ for m in $(psql_q "SELECT datname FROM pg_database WHERE datname ~ ('^' || curre
   dump_member "$m" > "$WORK/members/$m.dump"
   [ -s "$WORK/members/$m.dump" ] || exit 1
   list_dump "$WORK/members/$m.dump" > /dev/null
+  psql_m "$m" "$COUNT_SQL" > "$WORK/members/$m.counts"            # ‏D880: تقارنه الاستعادةُ التجريبيةُ صفّاً بصفّ
   MEMBERS=$((MEMBERS + 1))
 done
 

@@ -114,6 +114,10 @@ export const authApi = {
   accountActive: (id: number, active: boolean) => api.post<APIResponse>(`/auth/accounts/${id}/active`, { active }),
   accountDelete: (id: number, confirm: string) => api.delete<APIResponse>(`/auth/accounts/${id}`, { params: { confirm } }),
   accountView: (id: number) => api.post<APIResponse>(`/auth/accounts/${id}/view`),
+  // ‏D880: محافظُ المالك التي تُنسخ، ونسخُ واحدةٍ إلى حساب
+  accountSourcePortfolios: () => api.get<APIResponse>("/auth/accounts/source-portfolios"),
+  accountCopy: (id: number, p: { portfolio_id: number; name?: string }) =>
+    api.post<APIResponse>(`/auth/accounts/${id}/copy`, p, { timeout: 120000 }),
   logout: () => api.post<APIResponse>("/auth/logout"),
   changePassword: (current_password: string, new_password: string) =>
     api.post<APIResponse>("/auth/change-password", { current_password, new_password }),
