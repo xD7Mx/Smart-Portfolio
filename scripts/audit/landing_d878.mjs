@@ -89,8 +89,9 @@ for (const theme of ["light", "dark"]) {
   const nameR = ratio(m.name, m.bg), signR = ratio(m.signColor, m.bg);
   say(nameR >= 12, `١ [${theme}] اسمُ التطبيق على الأرضية ≥ ١٢:١`, nameR.toFixed(2));
   say(signR >= 4.5, `١ [${theme}] زرُّ الدخول ≥ ٤٫٥:١`, signR.toFixed(2));
-  say(m.corner.left <= 24 && m.corner.top <= 80 && m.corner.h >= 32 && m.hscroll <= 0,
-      `٢ [${theme}] الزرُّ في الزاوية (يسار الأعلى) بهدف لمسٍ ≥ ٣٢، ولا تمريرَ أفقيّاً على الجوّال`, JSON.stringify(m.corner) + ` hscroll=${m.hscroll}`);
+  // ‏المالك 2026-12-02: «زرُّ تسجيل الدخول خلّه على اليمين»
+  say(m.corner.right <= 24 && m.corner.top <= 80 && m.corner.h >= 32 && m.hscroll <= 0,
+      `٢ [${theme}] الزرُّ في الزاوية اليمنى العليا بهدف لمسٍ ≥ ٣٢، ولا تمريرَ أفقيّاً على الجوّال`, JSON.stringify(m.corner) + ` hscroll=${m.hscroll}`);
   say(m.visibleText === "تسجيل الدخول المحفظة الذكية" && m.sheetVis === "hidden",
       `٢ [${theme}] لا يُرى إلا الاسمُ وزرُّ الدخول — واللوحةُ مخفيّة`, m.visibleText);
   say(m.minFont >= 9.5, `٢ [${theme}] أصغرُ خطٍّ ≥ ٩٫٥px`, String(m.minFont));

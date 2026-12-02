@@ -4891,7 +4891,7 @@ html.light .landing {
   padding: calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px));
 }
 .landing-signin {
-  margin-inline-start: auto;              /* الزاويةُ اليسرى في الاتّجاه العربيّ */
+  margin-inline-end: auto;                /* الزاويةُ اليمنى — بأمر المالك 2026-12-02: «زرُّ تسجيل الدخول خلّه على اليمين» */
   min-height: 40px; padding: 0 18px; border-radius: 999px;
   font-size: 14px; font-weight: 700; color: var(--ink);
   background: color-mix(in srgb, var(--field) 70%, transparent);

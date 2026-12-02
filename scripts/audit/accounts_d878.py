@@ -74,8 +74,8 @@ check('name="description"' not in ix and 'name="robots" content="noindex' in ix
 # ٤ ─────────────────────────────────────────────────────────────────────────
 land = css[css.find("واجهةُ الزائر"):]
 check("<Logo size={88} />" in lp and ">المحفظة الذكية<" in lp and "تسجيل الدخول" in lp
-      and 'className="landing-signin"' in lp and "margin-inline-start: auto" in land,
-      "٤ الواجهة: الشعارُ والاسمُ وزرُّ الدخول في الزاوية — لا غير")
+      and 'className="landing-signin"' in lp and "margin-inline-end: auto" in land and "margin-inline-start: auto" not in land,
+      "٤ الواجهة: الشعارُ والاسمُ وزرُّ الدخول في الزاوية اليمنى (بأمر المالك) — لا غير")
 check(not re.search(r"#[0-9a-fA-F]{3,8}\b", lp) and not re.search(r"#(?!000\b)[0-9a-fA-F]{3,8}\b", land.split("@media (prefers-reduced-motion")[0])
       and "html.light .landing" in land,
       "٤ وألوانُها من الرموز في المظهرين — لا قيمةَ ثابتة")
