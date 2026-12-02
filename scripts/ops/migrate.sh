@@ -69,7 +69,9 @@ sync_files() {
   entries > "$WORK/files.0"
   echo "• يُنقل $(tr -cd '\0' < "$WORK/files.0" | wc -c) عنصراً من خارج GitHub — $(cd "$ROOT" && $SUDO xargs -0 -r du -shc < "$WORK/files.0" 2>/dev/null | tail -1 | cut -f1)"
   # بصلاحية المدير طرفاً وطرفاً: ملفّاتٌ يكتبها التطبيقُ من حاويته باسم المدير (‏D871) — والمِلكيّةُ تبقى كما هي
-  $SUDO rsync -a -r --delete --from0 --files-from="$WORK/files.0" -e "$SSHC" --rsync-path="${SP_RSYNC_PATH:-sudo rsync}" \
+  # ‏--checksum: بالمحتوى لا بالحجم والتاريخ — ملفٌّ تغيّر في الثانية نفسِها بالحجم نفسِه كان يُحسب واحداً فلا يُنقل
+  # (قِيس في الحارس مرّةً من ثلاث، وكشفه شرطُ المطابقة الصارم فرفض التحويل — والقراءةُ للمقارنة ثوانٍ على 385 م.ب)
+  $SUDO rsync -a -r --checksum --delete --from0 --files-from="$WORK/files.0" -e "$SSHC" --rsync-path="${SP_RSYNC_PATH:-sudo rsync}" \
     "$ROOT/" "$NEW_USER@$NEW:$RROOT/"
   echo "• الملفّاتُ وصلت ($(tr '\0' ' ' < "$WORK/files.0" | cut -c1-200))"
 }

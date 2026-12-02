@@ -45,7 +45,10 @@ def check(ok, label, det=""):
 
 # ── ١ سيرُ العمل
 host = wf[wf.index("      host:"):wf.index("concurrency:")]
-mig_case = wf[wf.index("            migrate_prep|migrate_push"):wf.index("            probe)")]
+# فروعُ النقل وحدها — من أوّلها حتى الفرع الذي يليها (‏D875: أُضيف https_setup بعدها فدخل العدَّ خطأً — قِيس في اللجنة)
+_mc = wf.index("            migrate_prep|migrate_push")
+mig_case = wf[_mc:wf.index("            migrate_finish)", _mc)]
+mig_case += wf[wf.index("            migrate_finish)"):wf.index(";;", wf.index("            migrate_finish)")) + 2]
 check("default: new" in host and "- new" in host and "- old" in host
       and """runs-on: ${{ inputs.host == 'old' && fromJSON('["self-hosted","smart-portfolio"]') || fromJSON('["self-hosted","sp-lightsail"]') }}""" in wf
       and "runs-on: ubuntu-latest" in wf[wf.index("  build_web:"):wf.index("  run:")]
@@ -285,6 +288,9 @@ else:
 sqls = [re.search(r'^COUNT_SQL="(.*)"$', s, flags=re.M).group(1) for s in (bk, mig, rem)]
 hsql = [re.search(r'^HASH_SQL="(.*)"$', s, flags=re.M).group(1) for s in (mig, rem)]
 csql = [re.search(r'^COL_SQL="(.*)"$', s, flags=re.M).group(1) for s in (mig, rem)]
+sf = mig[mig.index("sync_files() {"):mig.index("sync_images() {")]
+check("rsync -a -r --checksum --delete" in sf,
+      "٦ب النقلُ يقارن الملفّاتِ بمحتواها لا بحجمها وتاريخها (ملفٌّ تغيّر في الثانية نفسِها بالحجم نفسِه — قِيس مرّةً من ثلاث)")
 check(len(set(sqls)) == 1 and len(set(hsql)) == 1 and "md5(coalesce(string_agg(t::text" in hsql[0] and len(set(csql)) == 1 and "'@T@'" in csql[0]
       and '[[ "$T" =~ ^[a-z_][a-z0-9_]*$ ]]' in rem and '[[ "$t" =~ ^[a-z_][a-z0-9_]*$ ]]' in mig,
       "٦ عدُّ الصفوف واحدٌ في النسخ الاحتياطيّ وطرفَي النقل، وبصمةُ المحتوى والعمودِ واحدةٌ في الطرفين — واسمُ الجدول يُتحقّق من حروفه قبل أن يوضع")
