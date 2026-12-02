@@ -38,7 +38,7 @@ const ACCOUNTS = {
   config: { signup_open: true, max_members: 5 }, used: 2, hard_max: 10, signup_open_now: true,
 };
 
-async function ctxFor({ role = "owner", theme = "light", view = false, width = 1280, height = 900 } = {}) {
+async function ctxFor({ role = "owner", theme = "light", view = false, width = 1280, height = 900, meRaw = undefined } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
   const seen = [], errs = [];
@@ -49,8 +49,11 @@ async function ctxFor({ role = "owner", theme = "light", view = false, width = 1
     const ok = d => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: d }) });
     // كالخادم: توكنُ العرض يُجيب بالحساب المعروض (عضوٌ · قراءةٌ فقط) — لا بالمالك
     const viewing = (r.request().headers()["authorization"] || "") === "Bearer view-tok";
-    if (u.includes("/auth/me")) return ok(viewing ? { username: "guest1", role: "member", view: true }
-                                                  : { username: role === "owner" ? "d7m" : "guest1", role });
+    if (u.includes("/auth/me")) {
+      if (meRaw === 500) return r.fulfill({ status: 500, contentType: "application/json", body: '{"detail":"x"}' });
+      if (meRaw !== undefined) return ok(meRaw);                     // ردٌّ تالفٌ أو فارغ — لا دورَ فيه
+      return ok(viewing ? { username: "guest1", role: "member", view: true } : { username: role === "owner" ? "d7m" : "guest1", role });
+    }
     if (u.endsWith("/auth/accounts")) return ok(ACCOUNTS);
     if (u.includes("/auth/accounts/2/view")) return ok({ access_token: "view-tok", username: "guest1" });
     return ok([]);
@@ -145,6 +148,19 @@ for (const theme of ["light", "dark"]) { // ٢ لوحةُ المالك في ال
   const e = await page.evaluate(() => ({ tok: sessionStorage.getItem("sp_view_token"), own: localStorage.getItem("sp_token"),
                                          banner: !!document.querySelector('[data-role="view-banner"]') }));
   say(e.tok === null && e.own === "owner-or-member" && !e.banner, "٣ و«إنهاء العرض» يعيده إلى لوحته بجلسته هو", JSON.stringify(e));
+  await ctx.close();
+}
+
+// ٤ ‏D879 (قِيس في اللجنة): ردُّ «من أنا؟» الفارغُ أو التالفُ أو المتعطّل لا يجعل المالكَ عضواً — صفحاتُه و«صقر» باقية.
+//    كان «كلُّ ما ليس مالكاً عضو» فأخفى ردٌّ فارغٌ صقرَ والمختبرَ والذكاءَ والتقاريرَ عن المالك (سقطت بها عشرةُ فحوصٍ للواجهة).
+for (const [label, raw] of [["قائمةٌ فارغة", []], ["كائنٌ بلا دور", {}], ["خطأُ خادم", 500]]) {
+  const { ctx, page } = await ctxFor({ role: "owner", meRaw: raw });
+  await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load" });
+  await page.waitForTimeout(2500);
+  const hrefs = await page.evaluate(() => [...document.querySelectorAll("nav a[href]")].map(a => a.getAttribute("href")));
+  const fab = await page.locator(".chat-fab").count();
+  say(["/library", "/ai", "/reports"].every(h => hrefs.includes(h)) && fab === 1,
+      `٤ ردُّ «من أنا؟» ${label} ⇒ يبقى المالكُ مالكاً: صفحاتُه و«صقر» ظاهرة`, hrefs.join(" ") + ` fab=${fab}`);
   await ctx.close();
 }
 
