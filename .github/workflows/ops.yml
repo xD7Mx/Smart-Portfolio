@@ -41,6 +41,13 @@ on:
           - backup_setup  # ‏D868: إعدادُ النسخ الليليّ إلى قوقل درايف مرّةً — من سرَّي GitHub ‏GDRIVE_TOKEN وBACKUP_PASSPHRASE — ثمّ نسخةٌ فاستعادةٌ تجريبية
           - backup_now    # ‏D868: نسخةٌ احتياطيّةٌ الآن إلى قوقل درايف
           - backup_drill  # ‏D868: استعادةٌ تجريبيّةٌ لأحدث نسخةٍ في قاعدةٍ مؤقّتةٍ منفصلة — الحيّةُ لا تُلمس
+          # ‏D874 — النقلُ إلى Lightsail (‏scripts/ops/migrate.sh): كلُّ مهمّةٍ تُشغَّل على خادمها وترفض غيرَه
+          - migrate_prep     # على القديم: مفتاحُ النقل وعنوانُ الخروج وجردُ ما يُنقل — لا يمسّ التطبيق
+          - migrate_trust    # على الجديد: يقبل مفتاحَ النقل من عنوان القديم وحدَه — «العنوان ssh-ed25519 المفتاح» في probe_name
+          - migrate_push     # على القديم: نسخةٌ كاملةٌ إلى الجديد في وضع التجربة (بلا جدولةٍ ولا تلغرام) — القديمُ كما هو
+          - migrate_cutover  # على القديم، بأمر المالك: التحويلُ إلى الجديد — ورجوعٌ تلقائيٌّ إن تعثّر قبل أن يعمل الجديد
+          - migrate_rollback # على القديم: رجوعٌ إليه، والجديدُ إلى وضع التجربة
+          - migrate_finish   # على الجديد، بعد اطمئنان المالك: يُزال مفتاحُ النقل
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -51,6 +58,16 @@ on:
         description: "اسمُ حاوية الخادم"
         required: false
         default: sp_backend
+      # ‏D874: خادمان أثناء النقل — الجديدُ على Lightsail (‏sp-lightsail) والقديمُ (‏smart-portfolio) حتى يُطفأ.
+      # والجديدُ هو الافتراضيّ: بعد التحويل لا يُعدَّل هذا الملفّ، والقديمُ يُسمّى صراحةً ما دام قائماً.
+      host:
+        description: "على أيّ خادم: new الجديد (Lightsail) · old القديم"
+        required: false
+        default: new
+        type: choice
+        options:
+          - new
+          - old
 
 concurrency:
   group: sp-ops
@@ -87,7 +104,7 @@ jobs:
   run:
     needs: [build_web]
     if: ${{ always() && (needs.build_web.result == 'success' || needs.build_web.result == 'skipped') }}
-    runs-on: [self-hosted, smart-portfolio]
+    runs-on: ${{ inputs.host == 'old' && fromJSON('["self-hosted","smart-portfolio"]') || fromJSON('["self-hosted","sp-lightsail"]') }}
     timeout-minutes: 60
     steps:
       - name: الواجهةُ المبنيّة
@@ -115,6 +132,7 @@ jobs:
           C: ${{ inputs.container }}
           T: ${{ inputs.task }}
           P: ${{ inputs.probe_name }}
+          H: ${{ inputs.host }}
           # ‏D868: سرّا النسخ الاحتياطيّ لا يصلان إلا مهمّةَ إعداده — وفي البيئة لا في سطر أمر، وGitHub يحجبهما من السجلّ
           GDRIVE_TOKEN: ${{ inputs.task == 'backup_setup' && secrets.GDRIVE_TOKEN || '' }}
           BACKUP_PASSPHRASE: ${{ inputs.task == 'backup_setup' && secrets.BACKUP_PASSPHRASE || '' }}
@@ -348,6 +366,16 @@ jobs:
               bash scripts/ops/backup.sh ;;
             backup_drill)
               bash scripts/ops/backup_drill.sh ;;
+            migrate_prep|migrate_push|migrate_cutover|migrate_rollback)
+              # ‏D874: من القديم وحدَه — والمسارُ كلُّه في ‏scripts/ops/migrate.sh
+              [ "$H" = old ] || { echo "✘ $T تُشغَّل على الخادم القديم (host=old)"; exit 2; }
+              bash scripts/ops/migrate.sh "${T#migrate_}" ;;
+            migrate_trust)
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              bash scripts/ops/migrate_remote.sh trust "$P" ;;
+            migrate_finish)
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              bash scripts/ops/migrate_remote.sh untrust ;;
             probe)
               # اسمٌ مجرّدٌ من `scripts/audit` وحدَها: لا مسارَ ولا معاملاتٍ
               # ولا صَدَفة. فما يُشغَّل ملفٌّ مراجَعٌ في المستودع لا أمرٌ

@@ -80,15 +80,8 @@ chmod 600 "$CONF/pass"
 "$BIN/rclone" --config "$CONF/rclone.conf" mkdir "spdrive:نسخ المحفظة الذكية"
 echo "• المجلدُ في الدرايف جاهز: «نسخ المحفظة الذكية»"
 
-# ٣ الموعدُ الليليّ: 04:20 بتوقيت الرياض بساعة الخادم المحلّية أيّاً كانت منطقتُه
-HM="$(python3 -c "
-from datetime import datetime, time, date
-from zoneinfo import ZoneInfo
-t = datetime.combine(date.today(), time(4, 20), ZoneInfo('Asia/Riyadh')).astimezone()
-print(t.minute, t.hour)")"
-LINE="$HM * * * bash $ROOT/scripts/ops/backup.sh >> $CONF/backup.log 2>&1 # sp-backup-d868"
-( crontab -l 2>/dev/null | grep -v '# sp-backup-d868' || true; echo "$LINE" ) | crontab -
-echo "• الموعدُ الليليّ: $(crontab -l | grep -c 'sp-backup-d868') سطرٌ في جدول الخادم — الدقيقة والساعة بتوقيته المحلّيّ ($(date +%Z)): $HM"
+# ٣ الموعدُ الليليّ: 04:20 بتوقيت الرياض — في ‏backup_cron.sh (‏D874: يُعاد على الخادم الجديد عند النقل)
+bash "$ROOT/scripts/ops/backup_cron.sh"
 
 # ٤ نسخةٌ الآن، ثمّ استعادةٌ تجريبيةٌ منها
 bash "$ROOT/scripts/ops/backup.sh"

@@ -35,7 +35,7 @@ def check(ok, label, det=""):
 
 
 bk = (OPS / "backup.sh").read_text(encoding="utf-8")
-st = (OPS / "backup_setup.sh").read_text(encoding="utf-8")
+st = (OPS / "backup_setup.sh").read_text(encoding="utf-8") + (OPS / "backup_cron.sh").read_text(encoding="utf-8")   # ‏D874: الموعدُ في ملفّه
 dr = (OPS / "backup_drill.sh").read_text(encoding="utf-8")
 wf = (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8")
 code = lambda s: "\n".join(l for l in s.splitlines() if not l.lstrip().startswith("#"))   # noqa: E731
@@ -80,11 +80,13 @@ check('mem_gate.sh" 200' in bk and "trap finish EXIT" in bk and "تعذّر ال
 import backup_keep as K  # noqa: E402
 today = date(2026, 12, 2)
 names = ["sp-2026-12-01.tar.gpg", "sp-2026-11-05.tar.gpg", "sp-2026-10-31.tar.gpg", "sp-2026-10-01.tar.gpg", "sp-2025-12-01.tar.gpg",
-         "sp-2025-11-01.tar.gpg", "notes.txt", "sp-2026-13-01.tar.gpg", "sp-2026-11-02.tar.gpg"]
+         "sp-2025-11-01.tar.gpg", "notes.txt", "sp-2026-13-01.tar.gpg", "sp-2026-11-02.tar.gpg", "sp-2026-11-25.tar.gpg", "sp-2026-11-24.tar.gpg"]
 gone = K.to_delete(names, today)
-check(gone == ["sp-2025-11-01.tar.gpg", "sp-2025-12-01.tar.gpg", "sp-2026-10-31.tar.gpg"] and K.to_delete(["sp-2020-01-05.tar.gpg"], today) == []
+# ‏D874 (المالك 2026-12-02: «تمام» على اقتراح سبعة أيامٍ وشهريّةٍ سنةً): اليومُ السابعُ باقٍ والثامنُ يُحذف
+check(K.DAILY_DAYS == 7 and gone == ["sp-2025-11-01.tar.gpg", "sp-2025-12-01.tar.gpg", "sp-2026-10-31.tar.gpg", "sp-2026-11-02.tar.gpg",
+                                     "sp-2026-11-05.tar.gpg", "sp-2026-11-24.tar.gpg"] and K.to_delete(["sp-2020-01-05.tar.gpg"], today) == []
       and K.to_delete(["notes.txt"], today) == [],
-      "٣ الإبقاء: ثلاثون يوماً، والأوّلُ من كلّ شهرٍ سنةً، والأحدثُ ولو قدُم، وما ليس نسخةً لا يُمسّ", " · ".join(gone))
+      "٣ الإبقاء: سبعةُ أيام، والأوّلُ من كلّ شهرٍ سنةً، والأحدثُ ولو قدُم، وما ليس نسخةً لا يُمسّ", " · ".join(gone))
 
 check(all(("sp_drill" in l or '"$DRILL"' in l) for l in code(dr).splitlines() if re.search(r"\b(createdb|pg_restore|dropdb)\b", l))
       and "POSTGRES_DB" not in code(dr) and "DRILL=sp_drill" in dr,
