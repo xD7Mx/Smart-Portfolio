@@ -31,7 +31,8 @@ const errs = [];
 page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
 await page.route("**/api/v1/**", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: [] }) }));
 await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); } catch { /* */ } });
-await page.goto(`http://localhost:${PORT}/settings`, { waitUntil: "load", timeout: 30000 });
+// ‏D888: على الجوّال تُفتح الإعداداتُ قائمةً — و«عام» (حقلُ تاريخ بداية المشروع) برابطه
+await page.goto(`http://localhost:${PORT}/settings?section=general`, { waitUntil: "load", timeout: 30000 });
 await page.waitForTimeout(1500);
 const btn = page.locator('button[aria-haspopup="dialog"]').first();
 await btn.click();

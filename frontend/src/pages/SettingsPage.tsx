@@ -7,7 +7,9 @@ import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Gl
 import WidgetCard from "../components/settings/WidgetCard";   // ‏D791: ويدجت الآيفون
 import AccountsPanel from "../components/settings/AccountsPanel";   // ‏D879: لوحةُ الحسابات (للمالك)
 import { useIsMember, useMe } from "../hooks/useMe";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import SettingsNav, { SectionHead, type SectionDef } from "../components/settings/SettingsNav";   // ‏D888
+import { useMedia } from "../hooks/useMedia";
 import { AvatarImg, PRESET_AVATARS } from "../components/common/Avatar";
 import CollapsibleList from "../components/common/CollapsibleList";
 import { IDLE_OPTIONS, getIdleMinutes, setIdleMinutes } from "../hooks/useIdleLock";
@@ -94,10 +96,25 @@ function relTime(ts: number): string {
 export default function SettingsPage() {
   const t = useT();
   const qc = useQueryClient();
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const member = useIsMember();
-  const [active, setActive] = useState(() => sp.get("section") || "general");
   const sections = SECTIONS.filter(s => (member ? MEMBER_SECTIONS.has(s.id) : true));
+  /* ‏D888: القسمُ المفتوح من الرابط (‏?section=) — فزرُّ الرجوع في المتصفّح والإيماءةُ يعيدان إلى القائمة على الجوّال، والروابطُ إلى
+     قسمٍ بعينه (‏accounts من شريط العرض) تفتحه. وقسمٌ ليس لصاحب الجلسة لا يُفتح برابطه (كان يُرسم للحساب الآخر فتُرَدّ نداءاته).
+     على الحاسوب يُفتح «عام» إن لم يُطلب قسم؛ وعلى الجوّال القائمةُ أوّلاً. */
+  const wide = useMedia("(min-width: 1024px)");
+  const navigate = useNavigate();
+  const picked = React.useRef(false);
+  const req = sp.get("section");
+  const active: string | null = req && (sections.some(s => s.id === req) || (req === "ai" && !member)) ? req : (wide ? "general" : null);
+  const setActive = (id: string) => {
+    picked.current = !wide;
+    setSp(prev => { const n = new URLSearchParams(prev); n.set("section", id); return n; }, { replace: wide });
+  };
+  const backToList = () => {
+    if (picked.current) { picked.current = false; navigate(-1); return; }
+    setSp(prev => { const n = new URLSearchParams(prev); n.delete("section"); return n; }, { replace: true });
+  };
   const [backupBusy, setBackupBusy] = useState<"create" | "restore" | null>(null);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [ownerPassword, setOwnerPassword] = useState("");
@@ -185,27 +202,25 @@ export default function SettingsPage() {
     catch { setProfileMsg("تعذّر حذف الاسم."); }
   };
 
-  return (
-    <div className="flex flex-col gap-4 fade-in">
-      {/* Horizontal icon strip on ALL screen sizes — tap an icon, its section
-          opens below with full width. (Was mobile-only + desktop sidebar;
-          unified since the strip reads cleaner everywhere.) */}
-      <nav className="-mx-1 px-1 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-        {sections.map(({ id, labelKey, icon: Icon, ...rest }) => (
-          <button key={id} onClick={() => setActive(id)} aria-pressed={active === id}
-            /* بلا إطار — انظر تعليق تبويبات المحفظة في PortfolioPage. */
-            className="flex flex-col items-center gap-1 min-w-[64px] px-2 py-2 rounded-xl text-[10px] shrink-0 transition-colors"
-            style={active === id
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <Icon size={18} />
-            <span className="whitespace-nowrap">{(rest as any).label || t(labelKey)}</span>
-          </button>
-        ))}
-      </nav>
+  /* ‏D888: الأقسامُ بأسمائها ورموزها — للتنقّل ولرأس القسم المفتوح */
+  const defs: SectionDef[] = sections.map(({ id, labelKey, icon, ...rest }) => ({ id, label: (rest as any).label || t(labelKey), Icon: icon }));
+  const cur: SectionDef | null = defs.find(d => d.id === active) || (active === "ai" ? { id: "ai", label: t("set.aiTitle"), Icon: Brain } : null);
+  const meInfo = { name: (profile?.name || "").trim(), username: me?.username || "", owner: !member, hasAvatar: !!profile?.has_avatar };
 
+  return (
+    <div className="set-shell" data-role="settings" data-view={active ? "section" : "list"}>
+      {(wide || !active) && (
+        <aside className="set-side" data-role="set-side">
+          <h1 className="set-title">الإعدادات</h1>
+          <SettingsNav sections={defs} active={active} onPick={setActive} me={meInfo} />
+        </aside>
+      )}
+
+      {active && cur && (
+      <div className="set-main">
+      <SectionHead def={cur} onBack={wide ? undefined : backToList} />
       {/* Content */}
-      <div className="flex-1 space-y-5 min-w-0">
+      <div key={active} className="set-pane flex-1 space-y-5 min-w-0">
         {active === "profile" && (
           <div className="space-y-5">
             <div className="card">
@@ -792,6 +807,8 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+      </div>
+      )}
     </div>
   );
 }

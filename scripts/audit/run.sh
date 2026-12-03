@@ -97,8 +97,20 @@ _reap() {
 }
 _vite_n() { pgrep -fc 'node_modules/.bin/vite --port' 2>/dev/null || true; }
 _V0="$(_vite_n)"
+# ‏D889: خادمُ معاينةٍ لم تُطلقه هذه الجولة (لا يحمل وسمَها) يشاركها كاشَ الاعتماديّات (‏node_modules/.vite) — فإن أعاد تحسينَها
+# في منتصف الجولة سقطت فحوصُ المتصفّح بـ «تعذّر جلبُ الوحدة» والشفرةُ سليمة. قِيس 2026-12-03: خادمٌ موازٍ لتصوير تصميمٍ أسقط
+# فحصَين (‏Failed to fetch dynamically imported module: PortfolioPage). فيُكشف بعينه ويُقال، لا يُترك سقوطاً يُقرأ عطباً.
+_FOREIGN=""
+_foreign_vite() {
+  local p
+  for p in $(pgrep -f 'node_modules/.bin/vite --port' 2>/dev/null); do
+    grep -qsz "^SP_AUDIT_TAG=sp-audit-$$-" "/proc/$p/environ" 2>/dev/null || { tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | cut -c1-120; return 0; }
+  done
+  return 1
+}
 _node() {
   if command -v node >/dev/null 2>&1; then
+    [ -z "$_FOREIGN" ] && _FOREIGN="$(_foreign_vite || true)"
     local _tag="sp-audit-$$-${RANDOM}${RANDOM}" _rc
     SP_AUDIT_TAG="$_tag" node "$@"; _rc=$?
     _reap "$_tag"
@@ -599,6 +611,7 @@ python3 scripts/audit/accounts_copy_d880.py || _note "$LINENO"   # ‏D880: نس
 python3 scripts/audit/notes_scope_d881.py || _note "$LINENO"   # ‏D881: ملاحظةٌ بنطاقٍ غير صحيح تُرفض برسالةٍ (422) لا خطأَ خادم (500)، والفارغةُ لا تُحفظ
 _node scripts/audit/identity_d883.mjs || _note "$LINENO"   # ‏D883: الداخلُ الجديد لا يرث ذاكرةَ من خرج ولا محفوظاتِه ولا ترتيبَه — ‏D886 · D885 · D887 في الواجهة
 python3 scripts/audit/accounts_d885.py || _note "$LINENO"   # ‏D885: التقريرُ اليوميّ لغير المالك تقريرُ السوق وحده — ‏D887 التقاريرُ من قاعدته · D884 الفيواب · D886 الترتيب
+_node scripts/audit/settings_nav_d888.mjs || _note "$LINENO"   # ‏D888: الإعداداتُ بأقسامٍ مجمَّعة — لوحةٌ على الحاسوب وقائمةٌ تفتح صفحةً على الجوّال، بالتباين والحركة
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
@@ -965,6 +978,14 @@ if [ "${1:-}" = "--live" ]; then
     # حين رُفع سلّم الاستدارة العامّ — تشوّهٌ أحدثه تعديلٌ في موضعٍ آخر.
     _node scripts/audit/frames.mjs || _note "$LINENO"
   fi
+fi
+
+# ‏D889: لا خادمَ معاينةٍ من خارج الجولة يعمل أثناءها — يشاركها كاشَ الاعتماديّات فيُسقط فحوصَها بلا عطبٍ في الشفرة
+if [ -n "$_FOREIGN" ]; then
+  echo "FAIL ‏D889 خادمُ معاينةٍ من خارج اللجنة عمل أثناءها (${_FOREIGN}) — يشاركها كاشَ الاعتماديّات؛ تُعاد الجولةُ بلا خادمٍ موازٍ"
+  _note "$LINENO"
+else
+  echo "PASS ‏D889 لا خادمَ معاينةٍ من خارج اللجنة عمل أثناءها — كاشُ الاعتماديّات لها وحدها"
 fi
 
 # ‏D882: لا خادمَ معاينةٍ يتيمٌ بعد اللجنة — كلُّ فحصِ متصفّحٍ يُغلق ما شغّله (يُعدّ ما بقي حيّاً ويُقارن بما قبل البدء)

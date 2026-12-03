@@ -7,6 +7,7 @@
   ٢ تقريرُ السوق وحده محمّلٌ (‏MARKET · compose_market) — وكم كُتب منه (معلومة)
   ٣ عبر nginx كما يصل الزائر: التقريرُ اليوميّ والتقاريرُ خلف الدخول (401)
   ٤ الواجهةُ المنشورة تحمل وسمَ صاحب الجهاز (‏D883) والترتيبَ الافتراضيّ الجديد (‏D886)
+  ٥ وصفحةُ الإعدادات بأقسامها المجمَّعة (‏D888)
 """
 import os
 import re
@@ -61,6 +62,10 @@ if base:
     order = '["portfolio","market","watchlist","reports","ai","library","calculators","notifications","settings"]'
     say("sp_scope_user" in main_js and order in main_js, "٤ الواجهةُ المنشورة تحمل وسمَ صاحب الجهاز والترتيبَ الافتراضيّ الجديد",
         js[0] if js else "لا حزمة")
+    # ‏D888: الإعداداتُ بأقسامٍ مجمَّعة — في قطعة صفحة الإعدادات
+    chunks = sorted(set(re.findall(r'(SettingsPage-[\w-]+\.js)', ix + main_js)))
+    body = "".join(req(base + "/assets/" + c)[1] for c in chunks[:3])
+    say("set-nav" in body and "الربط والتنبيه" in body, "٥ صفحةُ الإعدادات المنشورة بأقسامها المجمَّعة (‏D888)", ", ".join(chunks) or "لا قطعة")
 
 print(f"\n{'✔ التسليمُ سليم' if not bad else f'✘ {bad} بندٌ لم يتحقّق'}")
 sys.exit(1 if bad else 0)
