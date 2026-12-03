@@ -18,7 +18,7 @@ cp -p .env "$BK" && chmod 600 "$BK" || { echo "✘ تعذّرت النسخةُ �
 SMTP_HOST="email-smtp.${REGION}.amazonaws.com" python3 - <<'PY' || { echo "✘ تعذّرت الكتابة — .env كما كان"; cp -p "$BK" .env; exit 1; }
 import os, re
 keys = {"SMTP_HOST": os.environ["SMTP_HOST"], "SMTP_PORT": "587", "SMTP_USER": os.environ["SES_SMTP_USER"],
-        "SMTP_PASSWORD": os.environ["SES_SMTP_PASSWORD"], "MAIL_FROM": '"المحفظة الذكية <no-reply@mahfazati.org>"',
+        "SMTP_PASSWORD": os.environ["SES_SMTP_PASSWORD"], "MAIL_FROM": "no-reply@mahfazati.org",   # ‏D901: عنوانٌ مجرّد — والاسمُ من الشفرة
         "PUBLIC_URL": "https://mahfazati.org"}
 out, seen = [], set()
 for line in open(".env", encoding="utf-8").read().splitlines():
@@ -47,6 +47,10 @@ import smtplib, ssl
 from app.core.config import settings as s
 from app.services import mailer
 print("• البريدُ الصادر مهيّأ:", "نعم" if mailer.configured() else "لا", "· السقوف:", s.MAIL_DAILY_CAP, "في اليوم ·", s.MAIL_MONTHLY_CAP, "في الشهر")
+name, addr = mailer._sender()                                     # ‏D901: المرسِلُ كما سيخرج — لا كما كُتب
+print("• المرسِل:", addr, "· باسم:", name)
+if addr != "no-reply@mahfazati.org":
+    print("✘ المرسِلُ ليس no-reply@mahfazati.org — يُراجَع MAIL_FROM في .env"); raise SystemExit(1)
 try:
     with smtplib.SMTP(s.SMTP_HOST, int(s.SMTP_PORT), timeout=20) as c:
         c.ehlo(); c.starttls(context=ssl.create_default_context()); c.ehlo(); c.login(s.SMTP_USER, s.SMTP_PASSWORD)

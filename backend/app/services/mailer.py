@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid, parseaddr
+from urllib.parse import urlparse
 
 from loguru import logger
 
@@ -32,6 +33,18 @@ PER_ADDRESS_GAP = 300
 _PATH = os.path.join(os.path.dirname(_PWD_PATH), "mail_quota.json")
 _LOCK = threading.Lock()
 BRAND = "المحفظة الذكية"
+
+
+def _sender() -> tuple[str, str]:
+    """‏D901: المرسِلُ من MAIL_FROM لا يتوقّف على قارئ ملفّ البيئة — قِيس: علامتا تنصيصٍ تصلان حرفيّاً فيصير العنوانُ عربيّاً
+    ويرفع formataddr استثناءً فلا تخرج رسالة. فتُنزع العلامتان، والعنوانُ لاتينيٌّ فيه @ وإلا no-reply على نطاق PUBLIC_URL،
+    والاسمُ المعروض «المحفظة الذكية» ما لم يُسمَّ غيرُه. ‏(الاسم، العنوان)"""
+    raw = (settings.MAIL_FROM or "").strip().strip('"').strip("'").strip()
+    name, addr = parseaddr(raw)
+    if not addr or addr.count("@") != 1 or not addr.isascii() or " " in addr:
+        host = urlparse(settings.PUBLIC_URL or "https://mahfazati.org").hostname or "mahfazati.org"
+        addr = f"no-reply@{host}"
+    return (name or BRAND), addr
 
 
 def configured() -> bool:
@@ -137,15 +150,15 @@ async def send(to: str, subject: str, text: str, html: str) -> bool:
             _alert_once(why)
         logger.info(f"البريد: لم يُرسَل — بلغ السقف ({why})")
         return False
-    msg = EmailMessage()
-    name, addr = parseaddr(settings.MAIL_FROM or "")
-    msg["From"] = formataddr((name or BRAND, addr or settings.MAIL_FROM))
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg["Message-ID"] = make_msgid(domain=(addr or "mahfazati.org").split("@")[-1])
-    msg.set_content(text)
-    msg.add_alternative(html, subtype="html")
-    try:
+    try:                                                          # ‏D901: البناءُ داخل الحماية — «لا يرفع استثناءً» كما وُعد
+        name, addr = _sender()
+        msg = EmailMessage()
+        msg["From"] = formataddr((name, addr))
+        msg["To"] = to
+        msg["Subject"] = subject
+        msg["Message-ID"] = make_msgid(domain=addr.split("@")[-1])
+        msg.set_content(text)
+        msg.add_alternative(html, subtype="html")
         await asyncio.to_thread(_smtp_send, msg)
         return True
     except Exception as e:                                        # noqa: BLE001

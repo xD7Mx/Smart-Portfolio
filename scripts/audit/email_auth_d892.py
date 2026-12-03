@@ -45,6 +45,48 @@ check("s.starttls(context=ctx)" in mailer and "SMTP_SSL" in mailer
                                    "MAIL_DAILY_CAP:", "MAIL_MONTHLY_CAP:")),
       "٨ الإرسالُ مشفَّر (‏STARTTLS أو TLS)، ولا يُكتب في السجلّ عنوانٌ ولا سرّ، وإعداداتُه مُعلنةٌ في config")
 
+# ٨ب ‏D901: المرسِلُ لا يتوقّف على قارئ ملفّ البيئة — قِيس: علامتا تنصيصٍ تصلان حرفيّاً فيصير العنوانُ عربيّاً ويرفع formataddr
+#     استثناءً فلا تخرج رسالة (ويخرج الاستثناءُ من send التي وعدت ألّا ترفع). والإعدادُ يكتب عنواناً مجرّداً ويقيس المرسِلَ كما سيخرج.
+_probe = r"""
+import asyncio, json
+from email.utils import parseaddr
+from app.core.config import settings
+from app.services import mailer as M
+out = {}
+for k, v in [("bare", "no-reply@mahfazati.org"), ("named", "المحفظة الذكية <no-reply@mahfazati.org>"),
+             ("quoted", '"المحفظة الذكية <no-reply@mahfazati.org>"'), ("single", "'no-reply@mahfazati.org'"),
+             ("garbage", "بريد بلا عنوان"), ("empty", "")]:
+    settings.MAIL_FROM = v
+    out[k] = list(M._sender())
+sent = []
+M._smtp_send = lambda msg: sent.append(str(msg["From"]))
+M._take = lambda to: (True, "")
+settings.MAIL_FROM = '"المحفظة الذكية <no-reply@mahfazati.org>"'
+out["send_quoted"] = asyncio.run(M.send("a@example.com", "s", "t", "<p>t</p>"))
+out["from_quoted"] = [parseaddr(x)[1] for x in sent]
+def _down(msg):
+    raise RuntimeError("smtp down")
+M._smtp_send = _down
+out["send_down"] = asyncio.run(M.send("b@example.com", "s", "t", "<p>t</p>"))
+print("RESULT " + json.dumps(out, ensure_ascii=False))
+"""
+with tempfile.TemporaryDirectory() as _td:
+    _pr = subprocess.run([sys.executable, "-c", _probe], cwd=_td, capture_output=True, text=True, timeout=300,
+                         env=dict(os.environ, PYTHONPATH=str(B), DATABASE_URL="postgresql://sp@/sp_none?host=/nonexistent", APP_PASSWORD="pw-d901",
+                                  JWT_SECRET="d901-test-secret-0123456789abcdef", SCHEDULER_ENABLED="false", TELEGRAM_ENABLED="false",
+                                  SP_STATE_DIR=_td, LASTGOOD_PATH=os.path.join(_td, "lg.json"), BACKUP_DIR=os.path.join(_td, "b"),
+                                  SMTP_HOST="smtp.invalid", SMTP_USER="u", SMTP_PASSWORD="p", MAIL_FROM="x", PUBLIC_URL="https://mahfazati.org"))
+_line = next((l for l in _pr.stdout.splitlines() if l.startswith("RESULT ")), None)
+_o = json.loads(_line[7:]) if _line else {}
+_want = ["المحفظة الذكية", "no-reply@mahfazati.org"]
+_ms = (ROOT / "scripts/ops/mail_setup.sh").read_text(encoding="utf-8")
+check(bool(_o) and all(_o.get(k) == _want for k in ("bare", "named", "quoted", "single", "garbage", "empty"))
+      and _o.get("send_quoted") is True and _o.get("from_quoted") == ["no-reply@mahfazati.org"] and _o.get("send_down") is False
+      and '"MAIL_FROM": "no-reply@mahfazati.org"' in _ms and "mailer._sender()" in _ms and '"• المرسِل:"' in _ms,
+      "٨ب ‏D901 المرسِلُ لا يتوقّف على قارئ ملفّ البيئة: بتنصيصٍ أو بدونه أو معطوباً يخرج no-reply@mahfazati.org باسم التطبيق، "
+      "و‏send لا ترفع استثناءً، والإعدادُ يكتب عنواناً مجرّداً ويقيس المرسِلَ كما سيخرج",
+      json.dumps(_o, ensure_ascii=False)[:300] if _o else (_pr.stderr.strip().splitlines() or ["?"])[-1][:300])
+
 port, host = os.environ.get("SP_PG_PORT"), os.environ.get("SP_PG_HOST")
 if not port:
     print("SKIP ١–٧ السيناريو الحيّ على Postgres (عيّن SP_PG_PORT و SP_PG_HOST)")
