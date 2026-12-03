@@ -117,6 +117,14 @@ if [ -n "$_F0" ]; then
   echo "FAIL ‏D890 خادمُ معاينةٍ يعمل قبل بدء اللجنة (${_F0}) — أغلقه ثمّ أعِدها؛ جولةٌ تبدأ معه لا تُجتاز (‏D889)"
   exit 1
 fi
+# ‏D898: قاعدةُ الاختبار مطلوبةٌ (‏SP_PG_PORT) وهي لا تردّ — تُقال الآن ولا تبدأ الجولة. قِيس 2026-12-03 (جولة 110): أُعيد تشغيلُ
+# بيئة العمل فتوقّف Postgres، فمضت الجولةُ تُسقط كلَّ فحصٍ حيٍّ برفض الاتّصال — عشراتُ «سقوطٍ» لا تقول شيئاً عن التطبيق.
+if [ -n "${SP_PG_PORT:-}" ] && command -v psql >/dev/null 2>&1; then
+  if ! psql -h "${SP_PG_HOST:-/tmp}" -p "$SP_PG_PORT" -U sp -d postgres -qAt -c "select 1" >/dev/null 2>&1; then
+    echo "FAIL ‏D898 قاعدةُ الاختبار لا تردّ (${SP_PG_HOST:-/tmp}:${SP_PG_PORT}) — شغّلها ثمّ أعِد اللجنة؛ الفحوصُ الحيّةُ بدونها لا تقيس شيئاً"
+    exit 1
+  fi
+fi
 _node() {
   if command -v node >/dev/null 2>&1; then
     [ -z "$_FOREIGN" ] && _FOREIGN="$(_foreign_vite || true)"
@@ -626,6 +634,7 @@ python3 scripts/audit/stock_warm_d891.py || _note "$LINENO"   # ‏D891: تجه�
 python3 scripts/audit/client_ip_d893.py || _note "$LINENO"   # ‏D893: حدُّ محاولات الدخول لا يُتجاوز بتزوير X-Forwarded-For، وكلمةُ مرور المالك 8 أحرف، ومنفذا الخادم والواجهة على 127.0.0.1
 python3 scripts/audit/finance_core_d894.py || _note "$LINENO"   # ‏D894: حساباتُ المحفظة الأساسيّة تطابق حساباً يدوياً مستقلّاً — من الواجهة البرمجيّة إلى الرقم، والمرفوضُ لا يُحفظ، وحذفُ البيع يعيد المركز والنقد
 python3 scripts/audit/safe_fixes_d894.py || _note "$LINENO"   # ‏D894: الاستعادةُ بنسخة أمانٍ قبلها، وبلا نصّ استثناءٍ خام، والوثائقُ مغلقة، ومجرى الأسعار بسقف، والترحيلُ مشروط
+python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
