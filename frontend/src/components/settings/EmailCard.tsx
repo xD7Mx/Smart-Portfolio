@@ -35,6 +35,7 @@ export default function EmailCard({ me }: { me: any }) {
               <Send size={13} /> {resend.isPending ? "جارٍ الإرسال…" : "إعادة إرسال رابط التأكيد"}
             </button>
           )}
+          <span className="email-gap" aria-hidden />
           <button type="button" className="email-change" data-role="email-change" aria-expanded={open}
                   onClick={() => { setOpen(o => !o); setMsg(null); setEmail(""); setPw(""); }}>
             {open ? "إلغاء" : "تغيير"}

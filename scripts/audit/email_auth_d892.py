@@ -160,7 +160,8 @@ async def main():
         n1 = len(MAILS)
         await c.post("/api/v1/auth/forgot", json={"username": "sara.m@example.com"}, headers=H())
         rm = MAILS[n1:] if len(MAILS) > n1 else []
-        R["reset_mail"] = [m["to"] for m in rm if "استعادة" in m["subject"]]
+        # ‏D905: عنوانُ رسالة الاستعادة «إعادة تعيين كلمة المرور — …» (باحترافية الشركات) — فتُعرف بـ«كلمة المرور»
+        R["reset_mail"] = [m["to"] for m in rm if "كلمة المرور" in m["subject"]]
         rt = tok(rm[0]["body"]) if rm else None
         # ٣ الرابط
         R["check"] = ((await c.get("/api/v1/auth/reset/check", params={"token": rt}, headers=H())).json().get("data") or {}).get("valid")

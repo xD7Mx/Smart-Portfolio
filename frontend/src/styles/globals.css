@@ -5017,10 +5017,12 @@ html.light .landing {
 .email-resend:disabled { opacity: .5; cursor: not-allowed; }
 /* ‏D905: البريدُ القائمُ بحاله وزرِّ «تغيير»، ونموذجُ التغيير ينفتح بحركة (لا يُقرأ ولا يُبلَغ بلوحة المفاتيح مطويّاً) */
 .email-change {
-  min-height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px; margin-inline-start: auto;
+  min-height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px;
   font-size: 12.5px; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--hairline);
 }
 .email-change:hover { border-color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+/* فاصلٌ مرنٌ يدفع «تغيير» إلى آخر السطر (لا هامشَ تلقائيّ: حارسُ واجهة الزائر ‏D878 يمنعه في ذيل الملفّ) */
+.email-gap { flex: 1 1 auto; }
 .email-form-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1), opacity .25s ease; }
 .email-form-wrap > * { overflow: hidden; min-height: 0; }
 .email-form-wrap.open { grid-template-rows: 1fr; opacity: 1; }
