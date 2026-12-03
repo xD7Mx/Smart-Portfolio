@@ -58,7 +58,8 @@ const desc = f => f ? `${Math.round(f.w)}×${Math.round(f.h)} · نصفُ الق
 
 const g = await frame("/portfolio", "h1 >> xpath=ancestor::div[contains(@class,'gap-3')][1]/div[contains(@class,'rounded-full')]");
 say(round(g), "١ إطارُ الصورة بجانب التحية دائرة", desc(g));
-const s = await frame("/settings", "div.w-20.h-20.rounded-full", "الملف الشخصي");
+// ‏D888: على الجوّال تُفتح الإعداداتُ قائمةً، والملفُّ الشخصيّ قسمٌ يُفتح برابطه
+const s = await frame("/settings?section=profile", "div.w-20.h-20.rounded-full");
 say(round(s), "٢ وإطارُها في الإعدادات دائرة", desc(s));
 await page.evaluate(() => { try { localStorage.removeItem("sp_token"); } catch { /* */ } });
 const l = await frame("/login", "div.w-24.h-24.rounded-full");
