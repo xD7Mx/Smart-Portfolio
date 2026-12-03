@@ -39,7 +39,7 @@ const AUTOPILOT = { asof: "2026-10-10", verdict: "المحفظة: فرصتا ش�
             { symbol: "7010", name: "الاتصالات السعودية", action: "خفّف", level: "42.80–43.50", why: "فوق وزنها المستهدف 7 نقاط" }],
   protections: ["أرامكو: لا شراءَ فوق المقاومة الأسبوعية"], principles: [{ p: "اشترِ حين يكون الخوفُ سيّد السوق", book: "المستثمر الذكي", page: 213 }] };
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { } };
 process.on("exit", stop);
 let up = false;

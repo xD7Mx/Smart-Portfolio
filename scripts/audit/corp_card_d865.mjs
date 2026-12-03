@@ -42,7 +42,7 @@ const EV = { missing: [], events: [
 ] };
 
 const VCFG = process.env.SP_VITE_CONFIG ? ["--config", process.env.SP_VITE_CONFIG] : [];
-const vite = spawn("npx", ["vite", ...VCFG, "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), ...VCFG, "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let up = false;
 for (let i = 0; i < 90 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }

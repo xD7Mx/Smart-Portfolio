@@ -22,7 +22,7 @@ const say = (ok, label, detail = "") => { if (!ok) fail = 1; console.log(`${ok ?
 const body = (data) => ({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let up = false;
 for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }

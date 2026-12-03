@@ -32,7 +32,7 @@ const ITEMS = [
   ({ company_id: i + 1, symbol, name, last_price, market_value, current_weight, target_weight, dividend_yield, sharia_status: "pure" }));
 const ALLOC = { items: ITEMS, reinvestment_pool: 1200, fresh_cash: 8800, available_cash: 10000, investable: 126300 };
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let up = false;
 for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }

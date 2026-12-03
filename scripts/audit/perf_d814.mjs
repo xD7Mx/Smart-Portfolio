@@ -33,7 +33,7 @@ const pw = [join(FRONT, "node_modules", "playwright", "index.js"), "/opt/node22/
 if (!pw || !existsSync(CHROME)) { console.log("… تعذّر فحصُ المتصفّح."); console.log("\nالنتيجة:", fail ? "عطب ✖" : "نظيف ✔"); process.exit(fail); }
 const _pw = await import(pathToFileURL(pw).href);
 const chromium = _pw.chromium || _pw.default?.chromium;
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
 process.on("exit", stop);
 let up = false;

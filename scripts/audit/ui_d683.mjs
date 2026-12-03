@@ -40,7 +40,7 @@ const ROWS = WL.map((w, i) => ({ symbol: `${w.symbol}.SR`, name: w.name, sector:
   verdict: ["cheap", "fair", "expensive", "loss", "insufficient", "cheap", "fair", null][i], value_gap_pct: [12, 1, -8, null, null, 9, -2, null][i],
   dividend_yield: [5.2, 3.1, 4.4, null, 6.8, 2.9, 1.2, null][i], macd_cross: [null, "up", null, "down", null, null, "up", null][i], decision: DEC[i] }));
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { } };
 process.on("exit", stop);
 let up = false;

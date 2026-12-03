@@ -49,7 +49,7 @@ const SCREEN = [{ symbol: "4030", name: "البحري", sector: "النقل", pr
   dividend_yield: 3.1, finance_score: 79, fair_value: 38.2, fair_value_upside_pct: 7.5, high_52w: 41, low_52w: 27 }];
 const body = (data) => ({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { } };
 process.on("exit", stop);
 let up = false;

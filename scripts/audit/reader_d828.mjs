@@ -26,7 +26,7 @@ const out = join(mkdtempSync(join(tmpdir(), "sp_d828_")), "paper.html");
 spawnSync("python3", [join(ROOT, "scripts/audit/research_desk_d816.py")], { env: { ...process.env, SP_PAPER_OUT: out }, encoding: "utf8", timeout: 240000 });
 if (!existsSync(out)) { console.log("FAIL ٠ كتابةُ الورقة من الخادم"); process.exit(1); }
 const PAPER = readFileSync(out, "utf8");
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
 process.on("exit", stop);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

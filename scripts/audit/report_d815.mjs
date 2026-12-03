@@ -72,7 +72,7 @@ const browser = await chromium.launch({ executablePath: CHROME });
 }
 
 // ═ ٢ في التطبيق: الجوالُ كالحاسوب ═
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
 process.on("exit", stop);
 let up = false;

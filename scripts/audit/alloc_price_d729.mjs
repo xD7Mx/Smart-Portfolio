@@ -76,7 +76,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const ITEMS = ROWS.map((r, i) => ({ ...r, name: ["مصرف الراجحي", "أرامكو السعودية"][i], target_weight: [25, 60][i], sharia_status: "pure" }));
 const ALLOC = { items: ITEMS, reinvestment_pool: 0, fresh_cash: 3600, available_cash: 3600, investable: INV };
 
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let up = false;
 for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }

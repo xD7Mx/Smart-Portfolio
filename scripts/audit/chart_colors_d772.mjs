@@ -97,7 +97,7 @@ const weekly = (n = 300) => { const out = []; let p = 95;
     const c = +(p * (1 + Math.sin(i / 9) * 0.035 + ((i * 37) % 11 - 5) / 300)).toFixed(2);
     out.push({ date: d, open: +p.toFixed(2), high: +(Math.max(p, c) + 1.2).toFixed(2), low: +(Math.min(p, c) - 1.2).toFixed(2), close: c, volume: 1e6 }); p = c; }
   return out; };
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let up = false;
 for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }

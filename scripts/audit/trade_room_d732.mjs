@@ -98,7 +98,7 @@ const bars = (n = 160) => Array.from({ length: n }, (_, i) => {
 });
 const HOLD = [{ company: { symbol: "1120", name_ar: "مصرف الراجحي" }, last_price: 64.2, change_pct: 1.25 },
               { company: { symbol: "2222", name_ar: "أرامكو السعودية" }, last_price: 25.1, change_pct: -0.4 }];
-const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
 process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
 let upv = false;
 for (let i = 0; i < 60 && !upv; i++) { await sleep(500); try { upv = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }
