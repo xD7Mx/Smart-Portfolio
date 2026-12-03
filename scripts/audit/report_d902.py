@@ -47,16 +47,22 @@ def drows(spec):
 Q = drows([(380, .55), (290, .55), (200, .55), (110, .55), (20, .55)])
 g = RS.regularity(Q, T)
 cases = {"خفضٌ 15%": drows([(290, .6), (200, .6), (110, .51), (20, .51)]), "انقطاعُ ربع": drows([(380, .5), (290, .5), (90, .5), (0, .5)]),
-         "شائخ": drows([(400, .5), (310, .5), (220, .5), (130, .5)]), "سنويّ": drows([(1100, 1), (730, 1), (365, 1), (0, 1)]),
+         "شائخ": drows([(400, .5), (310, .5), (220, .5), (130, .5)]), "سنويٌّ خفّض": drows([(1100, 1), (730, 1), (365, .8)]),
          "نصفيٌّ خفّض": drows([(380, 1.0), (200, .8), (20, .7)])}
 semi = RS.regularity(drows([(560, .5), (380, 1.0), (200, .5), (20, 1.0)]), T)
+# ‏D902 (قِيس على الخادم): المرحليُّ في أغسطس والنهائيُّ بعد الجمعية في أبريل — فاصلاهما 122 و243 يوماً، وهما منتظمان
+asym = RS.regularity([{"eligibility": d, "amount": a} for d, a in (("2025-04-20", 1.0), ("2025-08-20", .5), ("2026-04-20", 1.0), ("2026-08-20", .5))], T)
+annual = RS.regularity(drows([(1100, 1), (730, 1), (365, 1.1), (10, 1.1)]), T)
 up = RS.regularity(drows([(250, .3), (160, .3), (70, .3), (-15, .3)]), T)
 dup = RS.regularity(drows([(290, .5), (200, .5), (110, .5), (20, .4), (20, .1)]), T)
 check(g and g["freq"] == 4 and abs(g["annual"] - 2.2) < 1e-9 and not g["upcoming"] and all(RS.regularity(v, T) is None for v in cases.values())
       and semi and semi["freq"] == 2 and abs(semi["annual"] - 1.5) < 1e-9 and up and up["upcoming"] and abs(up["annual"] - 1.2) < 1e-9
-      and dup and abs(dup["last"] - .5) < 1e-9,
-      "١ الانتظام: ربعيٌّ بفواصله ونصفيٌّ (مرحليٌّ ونهائيٌّ يُقارن كلٌّ بنظيره) — والخفضُ فوق العُشر والانقطاعُ والشائخُ والسنويُّ خارجه، والقادمُ يُحسب ويوسَم",
-      f"ربعيّ {g and g['annual']} · نصفيّ {semi and semi['annual']} · قادم {up and up['upcoming']} · المرفوضة {[k for k, v in cases.items() if RS.regularity(v, T)]}")
+      and dup and abs(dup["last"] - .5) < 1e-9 and asym and asym["freq"] == 2 and abs(asym["annual"] - 1.5) < 1e-9
+      and annual and annual["freq"] == 1 and abs(annual["annual"] - 1.1) < 1e-9,
+      "١ الانتظام بالسنة: ربعيٌّ ونصفيٌّ — ولو تباعد المرحليُّ والنهائيّ (122 · 243 يوماً) ويُقارن كلٌّ بنظيره — وسنويٌّ ثلاثَ سنوات؛ والخفضُ فوق العُشر "
+      "والانقطاعُ والشائخُ خارجه، والقادمُ يُحسب ويوسَم",
+      f"ربعيّ {g and g['annual']} · نصفيّ {semi and semi['annual']} · متباعد {asym and asym['annual']} · سنويّ {annual and annual['annual']} · "
+      f"قادم {up and up['upcoming']} · المرفوضة {[k for k, v in cases.items() if RS.regularity(v, T)]}")
 
 # ── ٢ الترتيب
 tables = {"7010": Q, "2222": drows([(290, .33), (200, .33), (110, .33), (20, .33)]), "4190": drows([(290, .3), (200, .3), (110, .3), (20, .3)]),

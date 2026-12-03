@@ -17,9 +17,13 @@ from collections import Counter
 from datetime import date
 
 FUND_SECTORS = frozenset({"الصناديق العقارية المتداولة", "صناديق المؤشرات المتداولة"})
-FREQ_AR = {4: "ربعي", 2: "نصفي"}          # كلمةٌ واحدةٌ لا تنكسر في عمود الورقة
-# ربعيٌّ: آخرُ أربعةٍ بين كلّ اثنين 60–125 يوماً · نصفيٌّ: آخرُ ثلاثةٍ بين كلّ اثنين 150–215 يوماً — وآخرُها لم يتجاوز حدَّ الفاصل الأعلى
-RULES = ((4, 4, 60, 125), (2, 3, 150, 215))
+FREQ_AR = {4: "ربعي", 2: "نصفي", 1: "سنوي"}          # كلمةٌ واحدةٌ لا تنكسر في عمود الورقة
+# الانتظامُ بالسنة لا بتساوي الفواصل (قِيس على الخادم 2026-12-03: بفواصلَ متساويةٍ للنصفيّ انتظم 14 من 216 — والمرحليُّ في أغسطس
+# والنهائيُّ بعد الجمعية في أبريل يتباعدان 120 و245 يوماً وهما منتظمان):
+#   (الدورية · عددُ الصفوف · مدى آخرها من أوّلها بالأيام · كلُّ فاصلٍ بين اثنين · أقصى ما يمضي على آخرها)
+RULES = ((4, 4, (220, 330), (45, 135), 125),       # ربعيٌّ: أربعةٌ في نحو ثلاثة أرباع سنة
+         (2, 3, (300, 430), (60, 300), 300),       # نصفيٌّ: ثلاثةٌ في نحو سنة — اثنان كلَّ سنة
+         (1, 3, (660, 800), (300, 430), 430))      # سنويٌّ: ثلاثُ سنواتٍ متتالية
 MAX_CUT = 0.10            # خفضٌ يزيد عن العُشر بين توزيعين متتاليين يُسقط الانتظام
 MAX_YIELD = 20.0          # عائدٌ فوقه خطأُ وحدةٍ أو منحةٌ لم تُعدَّل — لا يُرتَّب
 FO_MAX_AGE = 7            # قراءةُ ملكيةٍ أقدمُ من أسبوعٍ لا تُعرض «كما في اليوم»
@@ -51,17 +55,16 @@ def _merged(rows: list[dict]) -> list[dict]:
 def regularity(rows: list[dict], today: date) -> dict | None:
     """توزيعاتُ شركةٍ الرسمية ← دوريتُها إن انتظمت ومجموعُ سنتها — أو None. ‏{freq · annual · last · eligibility · paid · upcoming}"""
     rs = _merged(rows)
-    for freq, need, lo, hi in RULES:
+    for freq, need, (s_lo, s_hi), (g_lo, g_hi), stale in RULES:
         if len(rs) < need:
             continue
-        tail = rs[-need:]
-        ds = [_d(r["eligibility"]) for r in tail]
+        ds = [_d(r["eligibility"]) for r in rs[-need:]]
         gaps = [(b - a).days for a, b in zip(ds, ds[1:])]
-        if not all(lo <= g <= hi for g in gaps) or (today - ds[-1]).days > hi:
+        if not (s_lo <= (ds[-1] - ds[0]).days <= s_hi and all(g_lo <= g <= g_hi for g in gaps)) or (today - ds[-1]).days > stale:
             continue
         amts = [r["amount"] for r in rs]
-        # الربعيُّ متساوٍ عادةً فيُقارن كلٌّ بسابقه؛ والنصفيُّ مرحليٌّ ونهائيٌّ قد يختلفان فيُقارن كلٌّ بنظيره من العام السابق
-        pairs = (list(zip(amts[-need:], amts[-need + 1:])) if freq == 4
+        # الربعيُّ والسنويُّ يُقارن كلٌّ بسابقه؛ والنصفيُّ مرحليٌّ ونهائيٌّ قد يختلفان فيُقارن كلٌّ بنظيره من العام السابق
+        pairs = (list(zip(amts[-need:], amts[-need + 1:])) if freq != 2
                  else [(amts[i - 2], amts[i]) for i in (len(amts) - 1, len(amts) - 2) if i - 2 >= 0])
         if any(b < a * (1 - MAX_CUT) for a, b in pairs):
             return None                                  # منتظمُ الموعد لكنّه خفّض — ليس «منتظماً» في هذا الجدول
