@@ -88,6 +88,17 @@ MAX_STREAM_SECONDS = 600.0
 # ثوانٍ لا يصلح لمضخّةٍ دورتُها ثانية — يُعلَن تعذّره ويُتراجَع عنه.
 REFRESH_WAIT = 10.0
 
+# ‏D894: المجرى عامٌّ بلا دخول — فبلا سقفٍ يفتح أيُّ أحدٍ مئاتِ الاتّصالات (كلٌّ يعيش عشر دقائق) على خادمٍ ذاكرتُه 2 ج.ب.
+# السقفُ الكلّيّ يحمي الخادم، وسقفُ العنوان يمنع واحداً من احتكار المقاعد. ‏EventSource يعيد المحاولةَ وحده.
+MAX_SUBS = 60
+MAX_PER_IP = 6
+_per_ip: dict[str, int] = {}
+
+
+def can_open(ip: str) -> bool:
+    return len(_subs) < MAX_SUBS and _per_ip.get(ip or "-", 0) < MAX_PER_IP
+
+
 _subs: set[asyncio.Queue] = set()
 _pump: asyncio.Task | None = None
 _last: dict[str, tuple] = {}          # آخرُ ما دُفع لكلّ رمز — لحساب الفرق
@@ -280,10 +291,12 @@ def _ensure_pump() -> None:
     _pump = loop.create_task(_pump_loop())
 
 
-async def stream():
+async def stream(ip: str = "-"):
     """مولِّدُ أحداثٍ لمشترِكٍ واحد — يُغلَق طابورُه حتماً عند الانقطاع."""
     q: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_MAX)
     _subs.add(q)
+    ip = ip or "-"
+    _per_ip[ip] = _per_ip.get(ip, 0) + 1
     _ensure_pump()
     started = asyncio.get_event_loop().time()
     try:
@@ -332,3 +345,8 @@ async def stream():
             yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
     finally:
         _subs.discard(q)
+        n = _per_ip.get(ip, 1) - 1
+        if n > 0:
+            _per_ip[ip] = n
+        else:
+            _per_ip.pop(ip, None)

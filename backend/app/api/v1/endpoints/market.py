@@ -1,7 +1,7 @@
 import asyncio
 import re
 import hashlib as _hashlib
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
@@ -2895,7 +2895,7 @@ async def symbol_logo(symbol: str):
 
 
 @public_router.get("/stream")
-async def market_stream():
+async def market_stream(request: Request):
     """مجرى أحداثٍ (SSE) يدفع كلَّ سعرٍ يتغيّر لحظةَ وصوله.
 
     **عامٌّ بلا مصادقة** وهذا مقصود: `EventSource` في المتصفّح لا يُرسل
@@ -2905,9 +2905,13 @@ async def market_stream():
     """
     from fastapi.responses import StreamingResponse
 
-    from app.services.live_stream import stream
+    from app.core.auth import client_ip
+    from app.services import live_stream as LS
+    ip = client_ip(request)
+    if not LS.can_open(ip):                       # ‏D894: سقفُ المقاعد — ‏EventSource يعيد المحاولةَ بعد قليل
+        raise HTTPException(status_code=429, detail="مجرى الأسعار مزدحمٌ الآن — يُعاد الوصلُ تلقائياً")
     return StreamingResponse(
-        stream(), media_type="text/event-stream",
+        LS.stream(ip), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform",
                  "Connection": "keep-alive",
                  "X-Accel-Buffering": "no"})     # لا تخزينَ وسيطاً في nginx

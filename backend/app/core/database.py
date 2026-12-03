@@ -312,7 +312,10 @@ async def init_db(eng=None) -> None:
                 "ALTER TABLE holdings ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0",
                 # العمود القديم قد لا يوجد أصلاً على قاعدةٍ أُنشئت بعد تغيير
                 # النموذج — تُترك الجملة تفشل وحدها بلا أثرٍ على غيرها.
-                "ALTER TABLE liquidity_plan ALTER COLUMN reserved_amount DROP NOT NULL",
+                # ‏D894: مشروطٌ بوجوده — كان يفشل عند كلّ إقلاعٍ على قاعدةٍ بلا العمود فيملأ السجلّ تحذيراً
+                "DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
+                "AND table_name = 'liquidity_plan' AND column_name = 'reserved_amount') THEN "
+                "ALTER TABLE liquidity_plan ALTER COLUMN reserved_amount DROP NOT NULL; END IF; END $$",
             ):
                 await _safe(col_sql)
         except Exception as e:

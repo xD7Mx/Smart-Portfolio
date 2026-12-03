@@ -69,9 +69,15 @@ async def restore_backup(file: UploadFile = File(...), db: AsyncSession = Depend
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=400, detail=f"تعذّرت الاستعادة: {e}")
+        # ‏D894: التفصيلُ في السجلّ لا في الردّ — نصُّ الاستثناء الخام يكشف بنيةَ القاعدة
+        from loguru import logger
+        logger.exception(f"restore failed: {type(e).__name__}")
+        raise HTTPException(status_code=400, detail="تعذّرت الاستعادة — لم يتغيّر شيء، والتفصيلُ في سجلّ الخادم")
 
-    return success_response(message="تمت استعادة البيانات بنجاح.")
+    safety = dump.get("_safety_backup")
+    return success_response(message="تمت استعادة البيانات بنجاح."
+                            + (f" ونسخةُ ما كان قبلها محفوظة: {safety}" if safety else ""),
+                            data={"safety_backup": safety})
 
 
 @router.post("/factory-reset", dependencies=[Depends(require_owner)])
@@ -87,7 +93,9 @@ async def factory_reset_endpoint(payload: dict, db: AsyncSession = Depends(get_d
         result = await factory_reset(db)
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"تعذّر الفورمات: {e}")
+        from loguru import logger
+        logger.exception(f"factory reset failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="تعذّر الفورمات — التفصيلُ في سجلّ الخادم")
     return success_response(
         data=result,
         message="تمت إعادة الضبط. نسخة أمان محفوظة: " + result["safety_backup"],

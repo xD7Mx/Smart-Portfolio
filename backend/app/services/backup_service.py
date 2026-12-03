@@ -438,6 +438,16 @@ async def restore_dump(db, dump: dict) -> None:
                 raise ValueError(f"فشل التحقق من سلامة ملف الكتاب ({fname}) — لم يُلمس أي صف")
             decoded_files[fname] = raw
 
+    # ‏D894: نسخةُ أمانٍ من الحالة الحاليّة **قبل أيّ حذف** — كما يفعل الفورمات. كانت الاستعادةُ تمسح الجداولَ ثمّ تكتب
+    # ما في الملفّ: فاستعادةُ نسخةٍ قديمةٍ بالخطأ تُضيّع ما بعدها بلا طريق عودةٍ غيرِ النسخة الليليّة (إلى يومٍ من التعديلات).
+    # وإن تعذّرت نسخةُ الأمان لم يُمسّ صفّ: لا استبدالَ بلا طريق رجوع.
+    try:
+        safety = await write_backup_file(db)
+    except Exception as e:                                        # noqa: BLE001
+        raise ValueError(f"تعذّرت نسخةُ الأمان قبل الاستعادة — لم يُلمس أي صف ({type(e).__name__})")
+    await db.execute(text("SELECT set_config('sp.audit_reason', :r, true)"), {"r": "استعادة نسخة احتياطية"})
+    dump["_safety_backup"] = safety.get("name")
+
     # نتائج الذكاء (ai_results) تشير إلى companies لكنها قابلة للتوليد — نمسحها
     # أولاً كي لا تعيق حذف الشركات بقيد المفتاح الأجنبي (تُعاد تلقائياً لاحقاً).
     await db.execute(delete(AIResult))
