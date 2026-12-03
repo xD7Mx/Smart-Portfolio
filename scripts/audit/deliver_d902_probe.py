@@ -47,7 +47,7 @@ async def main():
     print(f"الكون: {len(syms)} شركةً غيرَ صندوق · مسعَّرة {sum(1 for v in prices.values() if v)} · اللقطة {at}")
 
     tabs = sum(1 for s in syms if RS.official_rows(s))
-    dv = RS.regular_dividends(prices, names, sectors, today, RS.official_rows)
+    dv = RS.regular_dividends(prices, names, sectors, today, RS.official_rows, capital=RS.capital_after)   # ‏D904: كما يحسبها التقرير
     say(tabs > 150 and dv["regular"] > 0, "١ جداولُ التوزيعات الرسمية المحفوظة، والمنتظمُ منها", f"جداول {tabs} · منتظم {dv['regular']} من {dv['scanned']}")
     for x in dv["rows"]:
         print(f"    {x['name']} ({x['symbol']}) · {x['freq_ar']} · آخر {x['last']} · أحقية {x['eligibility']}{' (قادمة)' if x['upcoming'] else ''} · عائد {x['yield']}%")

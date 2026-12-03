@@ -266,12 +266,29 @@ def usable_shares(f: dict, px: float) -> float | None:
     return sh or None
 
 
-def company_caps(rows: dict, fund: dict) -> dict:
-    """‏D902: القيمةُ السوقيةُ لكلّ شركةٍ بإغلاق اليوم — بالأسهم نفسِها التي تُبنى بها أوزانُ القطاعات ومكرّرُ السوق."""
+ISSUED_BAND = (0.2, 20.0)   # الأسهمُ المصدرةُ ÷ أسهمِ القوائم: منحٌ وتجزئاتٌ حتى العشرين ضعفاً وتخفيضٌ حتى الخُمس — وما وراءه خطأُ مصدرٍ لا حدث
+
+
+def company_caps(rows: dict, fund: dict, issued=None) -> dict:
+    """‏D902/D904: القيمةُ السوقيةُ لكلّ شركةٍ بإغلاق اليوم — بالأسهم المصدرة اليوم من ملفّ الشركة في «تداول» (‏tadawul_financials · D600:
+    حَكَمُ العدد بعد المنح والتجزئة، يُقرأ كلَّ ليلة)، وإلّا بالمتحقَّق منها من الإفصاح. فأسهمُ القوائم تتخلّف عن كلّ تغيّرٍ في رأس المال حتى
+    تُنشر قوائمُ بعده (قِيس على الخادم 2026-12-03: ملكيةُ الأجانب في «الراجحي» 36.7 مليار بنسبة 14.01% والمنافسُ 51.5 بالنسبة نفسِها، و«أرامكو»
+    و«الأهلي» يطابقانه بفرقٍ دون 3%). وإن بعُدت المصدرةُ عن أسهم القوائم وراء ‏ISSUED_BAND فلا قيمة — لا يُختار أحدُ الرقمين تخميناً."""
+    if issued is None:
+        from app.services.tadawul_financials import issued_shares as issued
     out = {}
     for sym, r in rows.items():
         px = _f(r.get("price"))
-        sh = usable_shares(fund.get(sym) or {}, px) if px else None
+        if not px:
+            continue
+        xb = usable_shares(fund.get(sym) or {}, px)
+        try:
+            iss = issued(sym)
+        except Exception:                                         # noqa: BLE001
+            iss = None
+        if iss and xb and not ISSUED_BAND[0] <= iss / xb <= ISSUED_BAND[1]:
+            continue
+        sh = iss or xb
         if sh:
             out[sym] = sh * px
     return out
@@ -284,10 +301,10 @@ async def report_tables(rows: dict, names: dict, sectors: dict, fund: dict, toda
     out: dict = {}
     prices = {s: _f(r.get("price")) for s, r in rows.items()}
     try:
-        first = RS.regular_dividends(prices, names, sectors, today, RS.official_rows, limit=15)
+        first = RS.regular_dividends(prices, names, sectors, today, RS.official_rows, limit=15, capital=RS.capital_after)
         if first["rows"]:
             await RS.refresh_dividends([x["symbol"] for x in first["rows"]])
-        out["dividends"] = RS.regular_dividends(prices, names, sectors, today, RS.official_rows)
+        out["dividends"] = RS.regular_dividends(prices, names, sectors, today, RS.official_rows, capital=RS.capital_after)
     except Exception as e:                                        # noqa: BLE001
         logger.warning("التقرير: التوزيعاتُ المنتظمة {}", type(e).__name__)
     try:

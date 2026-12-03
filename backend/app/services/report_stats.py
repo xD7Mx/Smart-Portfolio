@@ -3,18 +3,21 @@
 
   · التوزيعات: جدولُ ‎`companyDividends`‎ في صفحة كلّ شركة (آخرُ خمسة توزيعاتٍ بالأحقّية والمبلغ — ‏tadawul_dividends · D444).
   · الملكيةُ الأجنبية: نداءُ ‎`foreginOwnerShip`‎ في صفحة الشركة نفسِها (الفعليةُ وحدُّها وتاريخُ تحديثها — ‏tadawul_ownership · D708)؛
-    والقيمةُ = النسبةُ الفعلية × القيمةِ السوقية (الأسهمُ المتحقَّق منها من الإفصاح × إغلاقُ اليوم).
+    والقيمةُ = النسبةُ الفعلية × القيمةِ السوقية (الأسهمُ المصدرةُ اليوم من ملفّ الشركة في «تداول» — وإلّا المتحقَّقُ منها من الإفصاح —
+    × إغلاقُ اليوم · ‏D904).
   يُقرآن معاً كلَّ يوم تداولٍ بعد الإغلاق وقبل كتابة التقرير (‏refresh_all · 15:14): صفحةٌ واحدةٌ لكلّ شركةٍ ونداءٌ صغيرٌ للملكية فوقها.
   ولا تُقرأ في مسحة التقييم: ملفُّها من المحرّكات المجمَّدة (‏D635)، والمسحةُ بعد ساعتين تجد التوزيعاتِ في مخزنها فلا تطلب الصفحةَ ثانية.
 
 لا يُحسب ما لا مصدرَ له: شركةٌ بلا جدولٍ رسميٍّ أو بلا قراءةٍ حديثةٍ أو بلا قيمةٍ سوقيةٍ متحقَّقٍ منها تغيب من ترتيبها ولا تُقرَّب؛ والصناديقُ
 (الريت والمؤشّرات) أوراقٌ لا أسهمُ شركات. والانتظامُ حكمٌ صارم: من انقطع أو خفّض توزيعَه أكثرَ من العُشر خرج من الجدول ولو علا عائدُه.
+والعائدُ لا يُحسب على أساسين (‏D904): توزيعاتُ ما قبل المنحة أو التجزئة على سعر ما بعدها تضاعف العائدَ — فمن جرى على رأس ماله حدثٌ
+نافذٌ منذ أوّل توزيعٍ محسوبٍ يغيب حتى تكتمل سنتُه بعده، ويُذكر سببُه في المخرَج.
 """
 from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 FUND_SECTORS = frozenset({"الصناديق العقارية المتداولة", "صناديق المؤشرات المتداولة"})
 FREQ_AR = {4: "ربعي", 2: "نصفي", 1: "سنوي"}          # كلمةٌ واحدةٌ لا تنكسر في عمود الورقة
@@ -26,6 +29,8 @@ RULES = ((4, 4, (220, 330), (45, 135), 125),       # ربعيٌّ: أربعةٌ 
          (1, 3, (660, 800), (300, 430), 430))      # سنويٌّ: ثلاثُ سنواتٍ متتالية
 MAX_CUT = 0.10            # خفضٌ يزيد عن العُشر بين توزيعين متتاليين يُسقط الانتظام
 MAX_YIELD = 20.0          # عائدٌ فوقه خطأُ وحدةٍ أو منحةٌ لم تُعدَّل — لا يُرتَّب
+CAP_MARGIN = 7            # حدثُ رأس مالٍ قبل أوّل توزيعٍ محسوبٍ بأسبوعٍ قد يكون أساسَه (جمعيةٌ واحدةٌ تُقرّ التوزيعَ والمنحة) — يُحسب داخلها
+CAP_KINDS = {"bonus": "منحةٌ أو تجزئة", "reduction": "تخفيضُ رأس مال", "paid": "زيادةُ رأس مالٍ بمقابل", "increase": "زيادةُ رأس مال"}
 FO_MAX_AGE = 7            # قراءةُ ملكيةٍ أقدمُ من أسبوعٍ لا تُعرض «كما في اليوم»
 FO_MIN_COVER = 0.8        # ولا جدولَ إن قُرئ أقلُّ من أربعة أخماس الشركات — الترتيبُ يكذب حين تغيب الكبار
 
@@ -53,7 +58,8 @@ def _merged(rows: list[dict]) -> list[dict]:
 
 
 def regularity(rows: list[dict], today: date) -> dict | None:
-    """توزيعاتُ شركةٍ الرسمية ← دوريتُها إن انتظمت ومجموعُ سنتها — أو None. ‏{freq · annual · last · eligibility · paid · upcoming}"""
+    """توزيعاتُ شركةٍ الرسمية ← دوريتُها إن انتظمت ومجموعُ سنتها — أو None.
+    ‏{freq · annual · last · eligibility · paid · upcoming · since (أحقّيةُ أوّلِ توزيعٍ في مجموع السنة)}"""
     rs = _merged(rows)
     for freq, need, (s_lo, s_hi), (g_lo, g_hi), stale in RULES:
         if len(rs) < need:
@@ -70,13 +76,15 @@ def regularity(rows: list[dict], today: date) -> dict | None:
             return None                                  # منتظمُ الموعد لكنّه خفّض — ليس «منتظماً» في هذا الجدول
         last = rs[-1]
         return {"freq": freq, "annual": sum(r["amount"] for r in rs[-freq:]), "last": last["amount"],
-                "eligibility": last["eligibility"], "paid": last.get("paid"), "upcoming": ds[-1] > today}
+                "eligibility": last["eligibility"], "paid": last.get("paid"), "upcoming": ds[-1] > today,
+                "since": rs[-freq]["eligibility"]}
     return None
 
 
-def regular_dividends(prices: dict, names: dict, sectors: dict, today: date, load_rows, limit: int = 10) -> dict:
-    """أفضلُ الأسهم المنتظمة توزيعاً بعائد سنتها على إغلاق اليوم. ‏load_rows(sym) ← صفوفُ «تداول» الرسمية."""
-    out, scanned = [], 0
+def regular_dividends(prices: dict, names: dict, sectors: dict, today: date, load_rows, limit: int = 10, capital=None) -> dict:
+    """أفضلُ الأسهم المنتظمة توزيعاً بعائد سنتها على إغلاق اليوم. ‏load_rows(sym) ← صفوفُ «تداول» الرسمية؛ و‏capital(sym, منذ) ← وصفُ حدثِ
+    رأس مالٍ نافذٍ منذ ذلك التاريخ أو None (‏capital_after) — فمن جرى عليه حدثٌ داخل سنته يغيب ويُذكر في ‏capital."""
+    out, scanned, held = [], 0, []
     for sym, px in prices.items():
         if not px or px <= 0 or sectors.get(sym) in FUND_SECTORS:
             continue
@@ -87,6 +95,11 @@ def regular_dividends(prices: dict, names: dict, sectors: dict, today: date, loa
         g = regularity(rows, today)
         if not g:
             continue
+        if capital is not None:
+            why = capital(sym, (date.fromisoformat(g["since"]) - timedelta(days=CAP_MARGIN)).isoformat())
+            if why:
+                held.append({"symbol": sym, "name": names.get(sym) or sym, "why": why, "since": g["since"]})
+                continue
         y = g["annual"] / px * 100
         if not 0 < y <= MAX_YIELD:
             continue
@@ -94,7 +107,24 @@ def regular_dividends(prices: dict, names: dict, sectors: dict, today: date, loa
                     "last": round(g["last"], 4), "annual": round(g["annual"], 4), "eligibility": g["eligibility"],
                     "upcoming": g["upcoming"], "yield": round(y, 2)})
     out.sort(key=lambda x: (-x["yield"], x["symbol"]))
-    return {"rows": out[:limit], "regular": len(out), "scanned": scanned, "as_of": today.isoformat()}
+    return {"rows": out[:limit], "regular": len(out), "scanned": scanned, "as_of": today.isoformat(), "capital": held}
+
+
+def capital_after(sym: str, since: str) -> str | None:
+    """‏D904: حدثُ رأس مالٍ نافذٌ منذ ‎since (منحةٌ أو تجزئةٌ أو تخفيضٌ أو زيادة) ← وصفُه بتاريخه، أو None. مصدران رسميّان في التطبيق:
+    سجلُّ التجزئة (‏split_watch · D622: الأسهمُ المصدرةُ في «تداول» ليلةً بليلة بنسبةٍ معروفة، وتجزئاتُ المالك المسجَّلة) — وإفصاحاتُ «تداول»
+    المنفَّذة لا المعلَنة (‏capital_events · D674)."""
+    from app.services import lastgood
+    from app.services.capital_events import effective, events_of
+    from app.services.split_watch import LEDGER
+    s = str(sym).replace(".SR", "").strip()
+    for r in (lastgood.load(LEDGER) or {}).get(s) or []:
+        if str(r.get("d") or "") >= since:
+            return f"تغيّرُ الأسهم المصدرة بمعامل {r.get('f')} في {r.get('d')}"
+    for e in events_of(s):
+        if str(e.get("d") or "") >= since and e.get("k") in CAP_KINDS and effective(e.get("t")):
+            return f"{CAP_KINDS[e['k']]} في {e['d']}"
+    return None
 
 
 def official_rows(sym: str) -> list[dict]:
