@@ -25,3 +25,6 @@ class User(Base):
     token_ver = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_login_at = Column(DateTime(timezone=True))
+    # ‏D892: البريدُ للدخول والاستعادة — فريدٌ بلا اعتبار الحالة (فهرسٌ على lower(email))، ومؤكَّدٌ متى فُتح رابطُ التأكيد
+    email = Column(String(254))
+    email_verified_at = Column(DateTime(timezone=True))

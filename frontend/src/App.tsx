@@ -49,6 +49,7 @@ function ChartAppGate() {
   return <ChartAppPage />;
 }
 import LoginPage       from "./pages/LoginPage";
+import AuthLinkPage    from "./pages/AuthLinkPage";   // ‏D892: روابطُ البريد — الاستعادةُ والتأكيد، بلا دخول
 
 /** بعد ظهور الصفحة الأولى: البقيةُ تُجلب في وقت الفراغ واحدةً بعد أخرى — فلا ينتظر التنقّلُ شبكة */
 let warmed = false;
@@ -105,7 +106,7 @@ function readPlace(): { path: string; y: number } | null {
     const p = JSON.parse(raw);
     if (!p?.path || typeof p.at !== "number") return null;
     if (Date.now() - p.at > PLACE_TTL) return null;
-    if (p.path === "/" || p.path.startsWith("/login")) return null;
+    if (p.path === "/" || p.path.startsWith("/login") || /^\/(reset-password|verify-email)/.test(p.path)) return null;
     return { path: p.path, y: Number(p.y) || 0 };
   } catch { return null; }
 }
@@ -116,6 +117,7 @@ function PlaceKeeper() {
     const save = () => {
       const path = loc.pathname + loc.search;
       if (path === "/" || path.startsWith("/login") || path.startsWith("/chart-app")) return;   // ‏D850: تطبيقُ الرسم مستقلٌّ لا يصير صفحةَ البداية
+      if (/^\/(reset-password|verify-email)/.test(path)) return;   // ‏D892: رابطُ البريد يحمل رمزاً — لا يُحفظ ولا يصير صفحةَ البداية
       try {
         localStorage.setItem(PLACE_KEY, JSON.stringify({
           path, y: window.scrollY || 0, at: Date.now(),
@@ -225,6 +227,8 @@ function App() {
         <Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{/* الدخول وما قبل الإطار */}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/reset-password" element={<AuthLinkPage />} />
+          <Route path="/verify-email" element={<AuthLinkPage />} />
           <Route path="/chart-app" element={<ChartAppGate />} />
           {/* قفل كامل: بلا جلسة مالك لا يُعرض أي شيء من التطبيق —
               تحويل فوري لشاشة الدخول الضبابية. */}

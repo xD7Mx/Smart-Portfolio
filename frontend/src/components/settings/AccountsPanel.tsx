@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X, Copy } from "lucide-react";
+import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X, Copy, LifeBuoy } from "lucide-react";
 import Select from "../common/Select";
 import { authApi } from "../../services/api";
 import { startView } from "../../store/authStore";
@@ -9,11 +9,12 @@ import Toggle from "../common/Toggle";
 /* ══ ‏D879 لوحةُ الحسابات — للمالك وحده ══
    المالك 2026-12-02: «أنا لديّ لوحةُ التحكم: أستطيع رؤيةَ المسجّلين وغيرَ ذلك من أدوات التحكم، بما فيها رؤيةُ حسابهم
    بدون أن يعلموا، وأستطيع الحذف». فهنا: التسجيلُ مفتوحٌ أم مغلق وحدُّه، وقائمةُ الحسابات بأرقامها، ولكلٍّ: عرضُه (قراءةٌ
-   فقط، لا يُسجَّل عنده)، وكلمةُ مرورٍ جديدة، وإيقافٌ وتفعيل، وحذفٌ نهائيٌّ بكتابة اسمه تأكيداً. */
+   فقط، لا يُسجَّل عنده)، وكلمةُ مرورٍ جديدة، وإيقافٌ وتفعيل، وحذفٌ نهائيٌّ بكتابة اسمه تأكيداً.
+   ‏D892: وبريدُه وحالُه، و«رابطُ استعادة» لمن لا بريدَ مؤكَّداً له — يُرى مرّةً ويُسلَّم إليه (صالحٌ يوماً، لمرّةٍ واحدة). */
 
 interface Account {
   id: number; username: string; role: string; display_name?: string | null; is_active: boolean;
-  created_at?: string | null; last_login_at?: string | null;
+  created_at?: string | null; last_login_at?: string | null; email?: string | null; email_verified?: boolean;
   stats?: { db_bytes?: number; portfolios?: number; holdings?: number; transactions?: number; last_tx_at?: string | null; error?: string };
 }
 
@@ -27,6 +28,8 @@ export default function AccountsPanel() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [act, setAct] = useState<{ kind: "pw" | "del" | "new" | "copy"; acc?: Account } | null>(null);
   const [f1, setF1] = useState(""); const [f2, setF2] = useState(""); const [f3, setF3] = useState("");
+  const [rl, setRl] = useState<{ id: number; link: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["auth-accounts"] });
   const done = (text: string) => { setMsg({ ok: true, text }); setAct(null); setF1(""); setF2(""); setF3(""); refresh(); };
   const fail = (e: any) => setMsg({ ok: false, text: errText(e) });
@@ -35,6 +38,12 @@ export default function AccountsPanel() {
                             onSuccess: () => { setMsg(null); refresh(); }, onError: fail });
   const active = useMutation({ mutationFn: (a: Account) => authApi.accountActive(a.id, !a.is_active),
                                onSuccess: r => done(r.data.message || "تم"), onError: fail });
+  const resetLink = useMutation({
+    mutationFn: (a: Account) => authApi.accountResetLink(a.id).then(r => r.data.data),
+    onSuccess: (d: any, a: Account) => { setMsg(null); setAct(null); setCopied(false); setRl({ id: a.id, link: String(d?.link || "") }); },
+    onError: fail,
+  });
+  const copyLink = (s: string) => { navigator.clipboard?.writeText(s).then(() => setCopied(true)).catch(() => setCopied(false)); };
   const view = useMutation({
     mutationFn: (a: Account) => authApi.accountView(a.id).then(r => r.data.data),
     onSuccess: d => { startView(d.access_token, d.username); window.location.assign("/portfolio"); },
@@ -107,6 +116,9 @@ export default function AccountsPanel() {
                   <div className="acc-name"><b dir="ltr">{a.username}</b>{a.display_name ? <span> · {a.display_name}</span> : null}
                     <span className={"acc-pill " + (a.is_active ? "on" : "off")}>{a.is_active ? "نشِط" : "موقوف"}</span></div>
                   <div className="acc-meta">أُنشئ {fmtDate(a.created_at)} · آخرُ دخول {fmtDate(a.last_login_at)}</div>
+                  <div className="acc-meta acc-mail">{a.email
+                    ? <><span dir="ltr">{a.email}</span> <span className={"acc-pill " + (a.email_verified ? "on" : "off")}>{a.email_verified ? "بريدٌ مؤكَّد" : "غيرُ مؤكَّد"}</span></>
+                    : "بلا بريد"}</div>
                 </div>
               </div>
               <dl className="acc-stats">
@@ -119,9 +131,20 @@ export default function AccountsPanel() {
                 <button type="button" onClick={() => view.mutate(a)} disabled={!a.is_active || view.isPending}><Eye size={15} /> عرض</button>
                 <button type="button" onClick={() => { setMsg(null); setAct({ kind: "copy", acc: a }); setF1(""); setF2(""); }}><Copy size={15} /> نسخ محفظة إليه</button>
                 <button type="button" onClick={() => { setMsg(null); setAct({ kind: "pw", acc: a }); setF1(""); }}><KeyRound size={15} /> كلمة المرور</button>
+                <button type="button" onClick={() => resetLink.mutate(a)} disabled={!a.is_active || resetLink.isPending}><LifeBuoy size={15} /> رابط استعادة</button>
                 <button type="button" onClick={() => active.mutate(a)}>{a.is_active ? <><Pause size={15} /> إيقاف</> : <><Play size={15} /> تفعيل</>}</button>
                 <button type="button" className="danger" onClick={() => { setMsg(null); setAct({ kind: "del", acc: a }); setF1(""); }}><Trash2 size={15} /> حذف</button>
               </div>
+              {rl?.id === a.id && (
+                <div className="acc-code" role="status">
+                  <span>رابطُ استعادةٍ لـ<b dir="ltr"> {a.username}</b> — سلّمه إيّاه؛ صالحٌ يوماً ولمرّةٍ واحدة</span>
+                  <div className="acc-code-row">
+                    <code dir="ltr" className="acc-code-link">{rl.link}</code>
+                    <button type="button" onClick={() => copyLink(rl.link)}><Copy size={14} /> {copied ? "نُسخ" : "نسخ"}</button>
+                    <button type="button" onClick={() => setRl(null)}><X size={14} /> إخفاء</button>
+                  </div>
+                </div>
+              )}
               {act?.acc?.id === a.id && (
                 <form className="acc-form" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
                   {act.kind === "copy" ? (

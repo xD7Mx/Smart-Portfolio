@@ -1,0 +1,188 @@
+"""‏D892 — البريدُ الصادر (‏Amazon SES عبر SMTP) تحت سقوفٍ لا يتجاوزها أحد.
+
+المالك 2026-12-03: «اجعلها من أمازون، ونريد وضعَ حدٍّ لها حتى لا يستغلّها أحدٌ ويرفع التكلفةَ عليّ». فلا رسالةَ تخرج إلا
+تحت السقوف كلِّها:
+  · للموقع كلِّه: ‏MAIL_DAILY_CAP في اليوم (50) و‏MAIL_MONTHLY_CAP في الشهر (1000) — أسوأُ حالٍ نحو 0.10$ شهرياً بسعر SES
+  · للعنوان الواحد: 3 في اليوم، وبين الرسالتين 5 دقائق
+والعدّادُ في ملفٍّ بجانب auth.json فلا تُصفّره إعادةُ الخادم، ويُحسب عند المحاولة لا عند النجاح (الحدُّ لا يُخترق بفشلٍ متكرّر).
+وبلوغُ سقف الموقع يُبلَّغ به المالكُ على تلغرام مرّةً في اليوم. والإرسالُ مشفَّرٌ (‏STARTTLS على 587 أو TLS على 465)، ولا يُكتب
+في السجلّ عنوانٌ ولا سرّ.
+"""
+from __future__ import annotations
+
+import asyncio
+import html as _html
+import json
+import os
+import smtplib
+import ssl
+import threading
+import time
+from datetime import datetime, timezone
+from email.message import EmailMessage
+from email.utils import formataddr, make_msgid, parseaddr
+
+from loguru import logger
+
+from app.core.auth import _PWD_PATH
+from app.core.config import settings
+
+PER_ADDRESS_DAY = 3
+PER_ADDRESS_GAP = 300
+_PATH = os.path.join(os.path.dirname(_PWD_PATH), "mail_quota.json")
+_LOCK = threading.Lock()
+BRAND = "المحفظة الذكية"
+
+
+def configured() -> bool:
+    return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD and settings.MAIL_FROM)
+
+
+def _load() -> dict:
+    try:
+        with open(_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save(d: dict) -> None:
+    os.makedirs(os.path.dirname(_PATH), exist_ok=True)
+    tmp = _PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, _PATH)
+
+
+def _take(to: str) -> tuple[bool, str]:
+    """يحجز مقعداً تحت السقوف كلِّها — أو يقول أيُّها بلغ. ‏(نعم/لا، السبب)"""
+    now = time.time()
+    day, month = datetime.now(timezone.utc).strftime("%Y-%m-%d"), datetime.now(timezone.utc).strftime("%Y-%m")
+    with _LOCK:
+        d = _load()
+        if d.get("day") != day:
+            d.update(day=day, day_n=0, addr={}, alerted="")
+        if d.get("month") != month:
+            d.update(month=month, month_n=0)
+        if int(d.get("day_n") or 0) >= int(settings.MAIL_DAILY_CAP):
+            return False, "day"
+        if int(d.get("month_n") or 0) >= int(settings.MAIL_MONTHLY_CAP):
+            return False, "month"
+        sent = [t for t in (d.get("addr") or {}).get(to, []) if now - t < 86400]
+        if len(sent) >= PER_ADDRESS_DAY or (sent and now - max(sent) < PER_ADDRESS_GAP):
+            return False, "address"
+        d["addr"] = {**(d.get("addr") or {}), to: sent + [now]}
+        d["day_n"] = int(d.get("day_n") or 0) + 1
+        d["month_n"] = int(d.get("month_n") or 0) + 1
+        _save(d)
+        return True, ""
+
+
+def usage() -> dict:
+    with _LOCK:
+        d = _load()
+    return {"day": int(d.get("day_n") or 0), "month": int(d.get("month_n") or 0),
+            "day_cap": int(settings.MAIL_DAILY_CAP), "month_cap": int(settings.MAIL_MONTHLY_CAP)}
+
+
+def _alert_once(which: str) -> None:
+    """بلوغُ سقف الموقع يُبلَّغ به المالكُ مرّةً في اليوم — والإرسالُ متوقّفٌ حتى يتجدّد السقف."""
+    with _LOCK:
+        d = _load()
+        if d.get("alerted") == which:
+            return
+        d["alerted"] = which
+        _save(d)
+    cap = settings.MAIL_DAILY_CAP if which == "day" else settings.MAIL_MONTHLY_CAP
+    span = "اليوميّ" if which == "day" else "الشهريّ"
+
+    async def _go():
+        try:
+            from app.services.saqr_bot import bot
+            await bot.send(f"✉️ بلغ البريدُ الصادرُ سقفَه {span} ({cap}) — توقّف الإرسالُ حتى يتجدّد، حمايةً للتكلفة.",
+                           keyboard=False)
+        except Exception:                                         # noqa: BLE001
+            pass
+    try:
+        asyncio.get_running_loop().create_task(_go())
+    except RuntimeError:
+        pass
+
+
+def _smtp_send(msg: EmailMessage) -> None:
+    host, port = settings.SMTP_HOST, int(settings.SMTP_PORT or 587)
+    ctx = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=20, context=ctx) as s:
+            s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            s.send_message(msg)
+        return
+    with smtplib.SMTP(host, port, timeout=20) as s:
+        s.ehlo()
+        s.starttls(context=ctx)                                   # لا إرسالَ بلا تشفير
+        s.ehlo()
+        s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        s.send_message(msg)
+
+
+async def send(to: str, subject: str, text: str, html: str) -> bool:
+    """رسالةٌ واحدةٌ تحت السقوف — ‏True إن سُلّمت لخادم البريد. لا يرفع استثناءً ولا يكتب العنوان في السجلّ."""
+    to = (to or "").strip().lower()
+    if not configured() or "@" not in to:
+        return False
+    ok, why = _take(to)
+    if not ok:
+        if why in ("day", "month"):
+            _alert_once(why)
+        logger.info(f"البريد: لم يُرسَل — بلغ السقف ({why})")
+        return False
+    msg = EmailMessage()
+    name, addr = parseaddr(settings.MAIL_FROM or "")
+    msg["From"] = formataddr((name or BRAND, addr or settings.MAIL_FROM))
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg["Message-ID"] = make_msgid(domain=(addr or "mahfazati.org").split("@")[-1])
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    try:
+        await asyncio.to_thread(_smtp_send, msg)
+        return True
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning(f"البريد: تعذّر الإرسال ({type(e).__name__})")
+        return False
+
+
+def link(path: str, token: str) -> str:
+    return f"{(settings.PUBLIC_URL or 'https://mahfazati.org').rstrip('/')}{path}?token={token}"
+
+
+def _layout(title: str, lead: str, button: str, url: str, foot: str) -> str:
+    e = _html.escape
+    return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;padding:24px;background:#f4f6f8;font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right">
+<table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e3e7ec">
+<tr><td style="padding:28px 26px">
+<div style="font-size:13px;color:#5b6573;margin-bottom:14px">{e(BRAND)}</div>
+<h1 style="margin:0 0 12px;font-size:20px;color:#121821">{e(title)}</h1>
+<p style="margin:0 0 22px;font-size:15px;line-height:1.8;color:#2c3540">{e(lead)}</p>
+<a href="{e(url)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1f6feb;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none">{e(button)}</a>
+<p style="margin:22px 0 0;font-size:13px;line-height:1.7;color:#5b6573">{e(foot)}</p>
+<p style="margin:14px 0 0;font-size:12px;color:#5b6573;direction:ltr;text-align:left;word-break:break-all">{e(url)}</p>
+</td></tr></table></body></html>"""
+
+
+def reset_message(url: str) -> tuple[str, str, str]:
+    subject = f"استعادة كلمة المرور — {BRAND}"
+    lead = "طلبتَ استعادةَ كلمة المرور. الرابطُ صالحٌ ساعةً واحدة ولمرّةٍ واحدة."
+    foot = "إن لم تطلبها فتجاهل هذه الرسالة — لا تتغيّر كلمةُ المرور بدونها."
+    text = f"{lead}\n\n{url}\n\n{foot}"
+    return subject, text, _layout("استعادة كلمة المرور", lead, "عيّن كلمةَ مرورٍ جديدة", url, foot)
+
+
+def verify_message(url: str) -> tuple[str, str, str]:
+    subject = f"تأكيد البريد الإلكتروني — {BRAND}"
+    lead = "أكِّد بريدَك ليصلك عليه رابطُ الاستعادة إن نسيت كلمةَ المرور. الرابطُ صالحٌ يومين."
+    foot = "إن لم تُنشئ حساباً فتجاهل هذه الرسالة."
+    text = f"{lead}\n\n{url}\n\n{foot}"
+    return subject, text, _layout("تأكيد البريد الإلكتروني", lead, "أكِّد البريد", url, foot)

@@ -65,8 +65,10 @@ public_create = [r for r in routes if re.search(r"regist|signup|sign-up|create",
 check(sorted(public_create) == ["/signup", "/signup-status"] and inserts == ["backend/app/core/users.py"]
       and "async def ensure_owner" in users and "if n:\n        return" in users and "async def create_member" in users,
       "٢ التسجيلُ من نقطةٍ واحدة (‏/signup)، والإنشاءُ في users.py وحده", f"{routes} · {inserts}")
-check("{signupOpen && (" in lp and 'className="landing-signup"' in lp and not re.search(r"نسيت كلمة", lp),
-      "٢ وزرُّ «إنشاء حساب» يظهر متى فُتح التسجيل وحده — ولا استعادةَ كلمة مرور")
+# ‏D892 (المالك 2026-12-03: «خلِّ التسجيلَ بالإيميل، ولو يبغى يرجع كلمةَ السرّ توصله على الإيميل كما هو معمولٌ به في
+# الأعراف») — عدولٌ عن «لا استعادة»: صارت برابطٍ إلى البريد المؤكَّد، وحارسُها ‏email_auth_d892.py
+check("{signupOpen && (" in lp and 'className="landing-signup"' in lp and 'className="landing-forgot"' in lp,
+      "٢ وزرُّ «إنشاء حساب» يظهر متى فُتح التسجيل وحده — والاستعادةُ برابطٍ إلى البريد المؤكَّد (‏D892)")
 
 # ٣ ─────────────────────────────────────────────────────────────────────────
 mans = {m: json.loads(rd(F / "public" / m)) for m in ("manifest.webmanifest", "chart.webmanifest")}

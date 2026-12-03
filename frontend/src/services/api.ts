@@ -105,7 +105,7 @@ export const authApi = {
   me: () => api.get<APIResponse>("/auth/me"),
   // ‏D879: التسجيلُ المفتوح (بحدٍّ يضبطه المالك) ولوحةُ الحسابات
   signupStatus: () => api.get<APIResponse>("/auth/signup-status"),
-  signup: (p: { username: string; password: string; display_name?: string; website?: string }) =>
+  signup: (p: { email: string; password: string; display_name?: string; website?: string }) =>
     api.post<APIResponse>("/auth/signup", p),
   accounts: () => api.get<APIResponse>("/auth/accounts"),
   accountsConfig: (p: { signup_open?: boolean; max_members?: number }) => api.post<APIResponse>("/auth/accounts/config", p),
@@ -114,6 +114,14 @@ export const authApi = {
   accountActive: (id: number, active: boolean) => api.post<APIResponse>(`/auth/accounts/${id}/active`, { active }),
   accountDelete: (id: number, confirm: string) => api.delete<APIResponse>(`/auth/accounts/${id}`, { params: { confirm } }),
   accountView: (id: number) => api.post<APIResponse>(`/auth/accounts/${id}/view`),
+  // ‏D892: البريدُ — الاستعادةُ برابطٍ إليه، وتأكيدُه، ورابطُ المالك لعضوٍ بلا بريدٍ مؤكَّد
+  forgot: (username: string) => api.post<APIResponse>("/auth/forgot", { username }),
+  resetCheck: (token: string) => api.get<APIResponse>("/auth/reset/check", { params: { token } }),
+  reset: (p: { token: string; new_password: string }) => api.post<APIResponse>("/auth/reset", p),
+  verifyEmail: (token: string) => api.post<APIResponse>("/auth/verify-email", { token }),
+  setEmail: (email: string, current_password: string) => api.post<APIResponse>("/auth/email", { email, current_password }),
+  resendVerification: () => api.post<APIResponse>("/auth/email/resend"),
+  accountResetLink: (id: number) => api.post<APIResponse>(`/auth/accounts/${id}/reset-link`),
   // ‏D880: محافظُ المالك التي تُنسخ، ونسخُ واحدةٍ إلى حساب
   accountSourcePortfolios: () => api.get<APIResponse>("/auth/accounts/source-portfolios"),
   accountCopy: (id: number, p: { portfolio_id: number; name?: string }) =>

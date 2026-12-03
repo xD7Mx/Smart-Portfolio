@@ -75,6 +75,7 @@ deny = ["/api/v1/market/saqr", "/api/v1/market/saqr/run", "/api/v1/market/option
         "/api/v1/portfolio/../ai", "/api/v1/"]
 allow = ["/api/v1/portfolio/summary", "/api/v1/holdings", "/api/v1/transactions", "/api/v1/cash", "/api/v1/goals/progress",
          "/api/v1/settings/layout", "/api/v1/settings/profile", "/api/v1/auth/me", "/api/v1/auth/change-password",
+         "/api/v1/auth/email", "/api/v1/auth/email/resend",   # ‏D892: بريدُه وتأكيدُه
          "/api/v1/market/history/2222.SR", "/api/v1/market/watchlist", "/api/v1/market/drawings/2222",
          "/api/v1/reports", "/api/v1/market/research-desk", "/api/v1/market/research-desk/paper"]
 bad_deny = [p for p in deny if member_allowed(p)]
@@ -129,16 +130,16 @@ async def main():
         # ٤ التسجيلُ مغلق ⇒ مرفوض
         await P("/auth/accounts/config", {"signup_open": False}, own)
         R["closed_status"] = snap(await G("/auth/signup-status"))
-        R["closed_signup"] = (await P("/auth/signup", {"username": "zed1", "password": "secret-88"}, ip="9.9.9.1")).status_code
+        R["closed_signup"] = (await P("/auth/signup", {"email": "zed1@example.com", "password": "secret-88"}, ip="9.9.9.1")).status_code
         await P("/auth/accounts/config", {"signup_open": True, "max_members": 1}, own)
-        R["trap"] = (await P("/auth/signup", {"username": "bot1", "password": "secret-88", "website": "http://spam"}, ip="9.9.9.2")).status_code
-        r = await P("/auth/signup", {"username": "guest1", "password": "secret-88", "display_name": "ضيف"}, ip="9.9.9.3")
+        R["trap"] = (await P("/auth/signup", {"email": "bot1@example.com", "password": "secret-88", "website": "http://spam"}, ip="9.9.9.2")).status_code
+        r = await P("/auth/signup", {"email": "guest1@example.com", "password": "secret-88", "display_name": "ضيف"}, ip="9.9.9.3")
         R["signup"] = r.status_code
         mem = r.json()["data"]["access_token"]
         R["full_status"] = snap(await G("/auth/signup-status"))
-        R["full_signup"] = (await P("/auth/signup", {"username": "guest2", "password": "secret-88"}, ip="9.9.9.4")).status_code
+        R["full_signup"] = (await P("/auth/signup", {"email": "guest2@example.com", "password": "secret-88"}, ip="9.9.9.4")).status_code
         await P("/auth/accounts/config", {"max_members": 5}, own)
-        R["rate"] = [(await P("/auth/signup", {"username": "x", "password": "short"}, ip="9.9.9.5")).status_code for _ in range(4)]
+        R["rate"] = [(await P("/auth/signup", {"email": "x", "password": "short"}, ip="9.9.9.5")).status_code for _ in range(4)]
         # ٣ العزل
         R["mem0"] = {"cash": snap(await G("/cash", mem)), "companies": snap(await G("/companies", mem)),
                      "profile": snap(await G("/settings/profile", mem)), "draw": snap(await G("/market/drawings/2222", mem)),
@@ -247,7 +248,7 @@ async def main():
     from app.core.tenancy import member_allowed
     out = {}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://x", timeout=60) as c:
-        r = await c.post("/api/v1/auth/signup", json={"username": "sweep1", "password": "secret-88"}, headers={"X-Forwarded-For": "5.5.5.5"})
+        r = await c.post("/api/v1/auth/signup", json={"email": "sweep1@example.com", "password": "secret-88"}, headers={"X-Forwarded-For": "5.5.5.5"})
         H = {"Authorization": "Bearer " + r.json()["data"]["access_token"]}
         await c.post("/api/v1/cash/deposit", json={"amount": 1000}, headers=H)
         paths = set()

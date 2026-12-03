@@ -94,7 +94,7 @@ async def main():
                                  "VALUES (1, :c, 1.5, 100, 150, :t)"), {"c": ids["1120"], "t": tx1})
             await m.execute(text("INSERT INTO portfolio_snapshots (portfolio_id, snapshot_date, market_value) VALUES (1, '2026-11-02', 9400)"))
             await m.execute(text("UPDATE companies SET notes = 'رأيُ المالك السرّيّ' WHERE symbol = '1120'"))
-        r = await c.post("/api/v1/auth/signup", json={"username": "friend1", "password": "secret-88"}, headers={"X-Forwarded-For": "4.4.4.4"})
+        r = await c.post("/api/v1/auth/signup", json={"email": "friend1@example.com", "password": "secret-88"}, headers={"X-Forwarded-For": "4.4.4.4"})
         mem = r.json()["data"]["access_token"]
         await c.post("/api/v1/companies", json={"symbol": "2222", "name_ar": "أرامكو"}, headers=H(mem))   # عنده مسبقاً
         acc = (await c.get("/api/v1/auth/accounts", headers=H(own))).json()["data"]["accounts"]

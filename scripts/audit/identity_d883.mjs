@@ -94,7 +94,7 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
   await page.waitForTimeout(1000);
   const atLogin = new URL(page.url()).pathname;
   await page.locator(".landing-signup").click();
-  await page.keyboard.type("guest1");
+  await page.keyboard.type("guest1@example.com");   // ‏D892: التسجيلُ بالبريد
   await page.locator('input[name="new-password"]').fill("secret-88");
   await page.locator(".landing-go").click();
   /* كما وقع للمالك: الإنشاءُ يُدخل التطبيقَ من الواجهة نفسِها بلا إعادة تحميل — فالترحيبُ يُقرأ في الجلسة نفسِها (إعادةُ التحميل

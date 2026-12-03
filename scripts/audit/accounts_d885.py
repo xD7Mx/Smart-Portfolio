@@ -166,7 +166,7 @@ async def main():
         own = (await c.post("/api/v1/auth/login", json={"username": "d7m", "password": "pw-one"})).json()["data"]["access_token"]
         H = lambda t: {"Authorization": f"Bearer {t}"}
         R["own_gen"] = (await c.post("/api/v1/reports/generate?report_type=WEEKLY", headers=H(own))).status_code
-        mem = (await c.post("/api/v1/auth/signup", json={"username": "friend9", "password": "secret-88"},
+        mem = (await c.post("/api/v1/auth/signup", json={"email": "friend9@example.com", "password": "secret-88"},
                             headers={"X-Forwarded-For": "6.6.6.6"})).json()["data"]["access_token"]
         R["mem_list0"] = len((await c.get("/api/v1/reports", headers=H(mem))).json()["data"])
         R["mem_gen"] = (await c.post("/api/v1/reports/generate?report_type=MONTHLY", headers=H(mem))).status_code

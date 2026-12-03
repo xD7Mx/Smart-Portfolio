@@ -52,6 +52,7 @@ on:
           - https_setup      # ‏D875 على الجديد: شهادةُ https للاسم mahfazati.org وتجديدُها التلقائيّ — والعنوانُ بالأرقام يبقى احتياطاً
           - deps             # ‏D896: تبعيّاتُ الخادم من requirements.txt — طبقةٌ فوق الصورة العاملة، وفحصٌ قبل التبديل، ورجوعٌ تلقائيّ
           - deps_rollback    # ‏D896: رجوعٌ إلى آخر صورةٍ محفوظةٍ قبل ترقية التبعيّات
+          - mail_setup       # ‏D892: البريدُ الصادر (Amazon SES) من سرَّي GitHub ‏SES_SMTP_USER · SES_SMTP_PASSWORD — المنطقةُ في probe_name (us-east-1)
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -140,6 +141,9 @@ jobs:
           # ‏D868: سرّا النسخ الاحتياطيّ لا يصلان إلا مهمّةَ إعداده — وفي البيئة لا في سطر أمر، وGitHub يحجبهما من السجلّ
           GDRIVE_TOKEN: ${{ inputs.task == 'backup_setup' && secrets.GDRIVE_TOKEN || '' }}
           BACKUP_PASSPHRASE: ${{ inputs.task == 'backup_setup' && secrets.BACKUP_PASSPHRASE || '' }}
+          # ‏D892: سرّا البريد الصادر لا يصلان إلا مهمّةَ إعداده
+          SES_SMTP_USER: ${{ inputs.task == 'mail_setup' && secrets.SES_SMTP_USER || '' }}
+          SES_SMTP_PASSWORD: ${{ inputs.task == 'mail_setup' && secrets.SES_SMTP_PASSWORD || '' }}
         run: |
           cd ~/Smart-Portfolio
           set -u
@@ -389,6 +393,10 @@ jobs:
               bash scripts/ops/backend_deps.sh ;;
             deps_rollback)
               bash scripts/ops/backend_deps.sh rollback ;;
+            mail_setup)
+              # ‏D892: البريدُ الصادر — يُكتب في .env (بنسخةٍ قبله) ويُعاد الخادم، ثمّ يُتحقّق من الدخول إلى SES بلا إرسال
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              bash scripts/ops/mail_setup.sh "${P:-us-east-1}" ;;
             probe)
               # اسمٌ مجرّدٌ من `scripts/audit` وحدَها: لا مسارَ ولا معاملاتٍ
               # ولا صَدَفة. فما يُشغَّل ملفٌّ مراجَعٌ في المستودع لا أمرٌ

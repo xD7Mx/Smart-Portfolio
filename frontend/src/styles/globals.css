@@ -4981,6 +4981,39 @@ html.light .landing {
 .landing-field > span { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .landing-field .input { text-align: right; min-height: 44px; font-size: 16px; }   /* ‏16px: سفاري لا يكبّر الصفحةَ عند التركيز */
 .landing-go { min-height: 44px; margin-top: 4px; }
+/* ‏D892: «نسيت كلمة المرور؟» تحت حقلها (هدفُ لمسٍ ≥32px)، وسطرُ حالٍ للخطوة — لا حاشية */
+.landing-forgot {
+  justify-self: start; min-height: 32px; margin-top: -6px; padding: 0 8px; border-radius: 8px;
+  font-size: 12.5px; font-weight: 700; color: var(--brand-ink); background: transparent;
+  transition: background-color .2s ease;
+}
+.landing-forgot:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.landing-forgot:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.landing-note { margin: 0; font-size: 13px; line-height: 1.75; color: var(--ink-muted); text-align: right; }
+.landing-note[data-tone="ok"] { color: var(--pos-ink); font-weight: 700; }
+.landing-note[data-tone="bad"] { color: var(--neg-ink); font-weight: 700; }
+/* ‏D892: صفحةُ رابط البريد — بطاقةُ لوحة الدخول نفسُها، ظاهرةً في وسط الشاشة */
+.auth-link-wrap {
+  position: relative; z-index: 1; grid-row: 1 / -1; display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+.auth-link-card {
+  width: min(100%, 380px); display: grid; gap: 14px; padding: 22px 20px 16px;
+  background: var(--raised); color: var(--ink); border: 1px solid var(--hairline); border-radius: 20px;
+  box-shadow: 0 30px 70px -24px color-mix(in srgb, #000 60%, transparent);
+  animation: view-in .32s cubic-bezier(.2, .8, .2, 1) both;
+}
+.auth-link-head { display: flex; align-items: center; gap: 10px; }
+.auth-link-head h1 { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); text-wrap: balance; }
+.email-now { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.email-resend {
+  min-height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 700; color: var(--brand-ink); background: transparent; border: 1px solid var(--hairline);
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.email-resend:hover:not(:disabled) { border-color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.email-resend:disabled { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .auth-link-card { animation: none; } }
 .landing-error {
   margin: 0; min-height: 18px; font-size: 12px; text-align: center; color: var(--neg-ink);
   opacity: 0; transform: translateY(-4px); transition: opacity .2s ease, transform .2s var(--ease-out);
@@ -5055,6 +5088,22 @@ html.light .landing {
 .acc-actions button.danger { color: var(--neg-ink); }
 .acc-actions button.danger:hover { border-color: var(--neg-ink); }
 .acc-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.acc-mail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acc-code {
+  display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--hairline));
+  background: color-mix(in srgb, var(--brand) 6%, var(--raised));
+  font-size: 12.5px; color: var(--ink-muted); animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+.acc-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acc-code-link { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--ink); }
+.acc-code-row button {
+  min-height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 700; color: var(--ink); background: var(--field); border: 1px solid var(--hairline);
+  transition: border-color .2s ease;
+}
+.acc-code-row button:hover { border-color: var(--brand-ink); }
+@media (prefers-reduced-motion: reduce) { .acc-code { animation: none; } }
 .acc-form { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--hairline);
             animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both; }
 .acc-form .input { text-align: right; }

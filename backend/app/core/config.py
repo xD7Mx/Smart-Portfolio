@@ -107,6 +107,17 @@ class Settings(BaseSettings):
     # ‏D878: اسمُ دخول المالك عند إنشاء حسابه أوّل مرّة (لا يُغيّر حساباً قائماً)
     OWNER_USERNAME: str = "d7m"
 
+    # ‏D892: البريدُ الصادر (‏Amazon SES · SMTP) — يُكتب في .env بمهمّة mail_setup من أسرار GitHub ولا يُكتب في المستودع،
+    # وسقوفُه تحمي التكلفة (المالك: «نريد وضعَ حدٍّ لها حتى لا يستغلّها أحد») — ‏services/mailer.py
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    MAIL_FROM: Optional[str] = None
+    PUBLIC_URL: str = "https://mahfazati.org"
+    MAIL_DAILY_CAP: int = 50
+    MAIL_MONTHLY_CAP: int = 1000
+
     # Scheduler
     SCHEDULER_ENABLED: bool = True
 

@@ -160,9 +160,10 @@ for (const theme of ["light", "dark"]) {
   await page.locator(".landing-signup").click();
   const m = await page.evaluate(() => ({ title: document.querySelector("#landing-sheet-title")?.textContent, foc: document.activeElement?.getAttribute("name"),
                                          trap: getComputedStyle(document.querySelector(".landing-trap")).opacity }));
-  say(m.title === "إنشاء حساب" && m.foc === "new-username" && m.trap === "0",
-      "٨ «إنشاء حساب» يفتح لوحتَه ويركّز اسمَ المستخدم في اللمسة نفسِها — والفخُّ الخفيُّ لا يُرى", JSON.stringify(m));
-  await page.keyboard.type("newguy");
+  // ‏D892: التسجيلُ بالبريد — واسمُ المستخدم يُشتقّ منه
+  say(m.title === "إنشاء حساب" && m.foc === "new-email" && m.trap === "0",
+      "٨ «إنشاء حساب» يفتح لوحتَه ويركّز البريدَ في اللمسة نفسِها — والفخُّ الخفيُّ لا يُرى", JSON.stringify(m));
+  await page.keyboard.type("newguy@example.com");
   await page.locator('input[name="new-password"]').fill("secret-88");
   await page.locator(".landing-go").click();
   await page.waitForTimeout(1200);

@@ -634,6 +634,8 @@ python3 scripts/audit/stock_warm_d891.py || _note "$LINENO"   # ‏D891: تجه�
 python3 scripts/audit/client_ip_d893.py || _note "$LINENO"   # ‏D893: حدُّ محاولات الدخول لا يُتجاوز بتزوير X-Forwarded-For، وكلمةُ مرور المالك 8 أحرف، ومنفذا الخادم والواجهة على 127.0.0.1
 python3 scripts/audit/finance_core_d894.py || _note "$LINENO"   # ‏D894: حساباتُ المحفظة الأساسيّة تطابق حساباً يدوياً مستقلّاً — من الواجهة البرمجيّة إلى الرقم، والمرفوضُ لا يُحفظ، وحذفُ البيع يعيد المركز والنقد
 python3 scripts/audit/safe_fixes_d894.py || _note "$LINENO"   # ‏D894: الاستعادةُ بنسخة أمانٍ قبلها، وبلا نصّ استثناءٍ خام، والوثائقُ مغلقة، ومجرى الأسعار بسقف، والترحيلُ مشروط
+python3 scripts/audit/email_auth_d892.py || _note "$LINENO"   # ‏D892 · D899: التسجيلُ بالبريد وتأكيدُه والاستعادةُ برابطٍ إليه تحت سقوفٍ لا تُتجاوز — والخطأُ في كلمة المرور الحاليّة 400 لا 401
+_node scripts/audit/email_ui_d892.mjs || _note "$LINENO"   # ‏D892: «نسيت كلمة المرور؟» والتسجيلُ بالبريد وصفحةُ الرابط — في المتصفّح
 python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة

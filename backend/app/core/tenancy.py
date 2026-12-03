@@ -23,7 +23,7 @@ MEMBER_GROUPS = frozenset({
 })
 # من الإعدادات: ما يخصّه وحده (ملفّاتُه في مجلّده)
 MEMBER_SETTINGS = frozenset({"layout", "profile", "avatar", "server-time", "project-start"})
-MEMBER_AUTH = frozenset({"me", "change-password"})
+MEMBER_AUTH = frozenset({"me", "change-password", "email"})   # ‏D892: بريدُه وتأكيدُه
 # من السوق: القراءةُ العامّة وقائمةُ المتابعة والرسوم — لا صقرَ ولا توصياتِ الخيارات ولا الذكاءَ ولا الكواشف؛
 # و‏D885: التقريرُ اليوميّ من مكتب الأبحاث — تقريرُ السوق وحده يُعطى له (‏market.py · _report_for)، وكتابتُه للمالك وحده
 MEMBER_MARKET = frozenset({

@@ -141,6 +141,15 @@ async def init_db(eng=None) -> None:
                     await conn.execute(_text0("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_ver INTEGER NOT NULL DEFAULT 0"))
             except Exception as e:
                 logger.warning(f"users.token_ver skipped: {e}")
+            # ‏D892: البريدُ وتأكيدُه — إضافةٌ لا تمسّ صفّاً قائماً، وفريدٌ بلا اعتبار الحالة
+            try:
+                async with conn.begin_nested():
+                    await conn.execute(_text0("ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254)"))
+                    await conn.execute(_text0("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ"))
+                    await conn.execute(_text0("CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uq "
+                                              "ON users (lower(email)) WHERE email IS NOT NULL"))
+            except Exception as e:
+                logger.warning(f"users.email skipped: {e}")
             try:
                 async with conn.begin_nested():
                     from app.core.users import ensure_owner

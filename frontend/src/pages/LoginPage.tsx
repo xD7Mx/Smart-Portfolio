@@ -10,10 +10,15 @@ import Logo from "../components/common/Logo";
    المالك 2026-12-02: «واجهةٌ للزوّار سادة، وفي الزاوية زرُّ تسجيل دخول»، و«باسم التطبيق وشعاره، محترمة واحترافية،
    ولا يفهمها الدخلاء»، ثمّ «زرُّ تسجيل الدخول على اليمين، وزرُّ إنشاء حسابٍ على اليسار يختفي عند اكتمال العدد تلقائياً».
    فلا شيءَ هنا يُقرأ من الخادم قبل الدخول إلا سؤالٌ واحد: أمفتوحٌ التسجيلُ الآن؟ (نعم/لا — لا عددَ ولا اسم).
-   الاسمُ والشعارُ وزرّان — ولوحةٌ تنزلق فوقها: دخولٌ أو إنشاءُ حساب. */
+   الاسمُ والشعارُ وزرّان — ولوحةٌ تنزلق فوقها: دخولٌ أو إنشاءُ حساب.
+   ‏D892 (المالك 2026-12-03: «خلِّ التسجيلَ بالإيميل، ولو يبغى يرجع كلمةَ السرّ توصله على الإيميل كما هو معمولٌ به في
+   الأعراف»): التسجيلُ بالبريد (واسمُ المستخدم يُشتقّ منه)، والدخولُ بالبريد أو باسم المستخدم، و«نسيت كلمة المرور؟» يرسل
+   رابطاً إلى البريد المؤكَّد — صالحاً ساعةً ولمرّةٍ واحدة. والردُّ واحدٌ لكلّ ما يُكتب: لا يُعرف منه بريدٌ مسجَّلٌ من غيره. */
 
 const LAST_USER_KEY = "sp_last_user";
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "forgot";
+type Step = "ask" | "sent";
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
 function readLastUser(): string {
   try { return localStorage.getItem(LAST_USER_KEY) || ""; } catch { return ""; }
@@ -26,16 +31,20 @@ function errorText(err: any, mode: Mode): string {
   const r = err?.response;
   if (r?.status === 429) return r?.data?.message || r?.data?.detail || "محاولاتٌ كثيرة — انتظر دقائق ثمّ أعد المحاولة";
   if (mode === "login" && r?.status === 401) return "اسمُ المستخدم أو كلمةُ المرور غير صحيحة";
-  if (mode === "signup" && r?.data?.detail) return String(r.data.detail);
+  if ((mode === "signup" || mode === "forgot") && r?.data?.detail) return String(r.data.detail);
   return "تعذّر الاتّصال بالخادم — أعد المحاولة";
 }
+
+const TITLES: Record<Mode, string> = { login: "تسجيل الدخول", signup: "إنشاء حساب", forgot: "استعادة كلمة المرور" };
 
 export default function LoginPage() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("login");
+  const [step, setStep] = useState<Step>("ask");
   const [username, setUsername] = useState(readLastUser);
   const [password, setPassword] = useState("");
   const [nu, setNu] = useState(""); const [np, setNp] = useState(""); const [nd, setNd] = useState(""); const [trap, setTrap] = useState("");
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
   const nuRef = useRef<HTMLInputElement>(null);
@@ -61,13 +70,22 @@ export default function LoginPage() {
     onSuccess: (r) => { rememberUser(username); enter(r.data.access_token); },
   });
   const signup = useMutation({
-    mutationFn: () => authApi.signup({ username: nu.trim(), password: np, display_name: nd.trim() || undefined, website: trap })
+    mutationFn: () => authApi.signup({ email: nu.trim(), password: np, display_name: nd.trim() || undefined, website: trap })
       .then(r => r.data),
     onSuccess: (r) => { rememberUser(nu); enter(r.data.access_token); },
   });
-  const busy = mutation.isPending || signup.isPending;
-  const failed = mode === "login" ? mutation.isError : signup.isError;
-  const failure = mode === "login" ? mutation.error : signup.error;
+  // ‏D892: الطلبُ يُجاب بالجملة نفسِها لكلّ ما يُكتب — فتنتقل اللوحةُ إلى «أُرسل» دائماً
+  const forgot = useMutation({
+    mutationFn: () => authApi.forgot(username.trim()).then(r => r.data),
+    onSuccess: (r) => {
+      setNotice({ ok: true, text: r?.message || "إن كان الحسابُ مسجَّلاً فسيصل رابطُ الاستعادة إلى بريده خلال دقائق — صالحٌ ساعةً واحدة." });
+      setStep("sent");
+    },
+  });
+  const current = mode === "login" ? mutation : mode === "signup" ? signup : forgot;
+  const busy = mutation.isPending || signup.isPending || forgot.isPending;
+  const failed = current.isError;
+  const failure = current.error;
 
   /* سفاري الآيفون لا يُظهر لوحةَ المفاتيح لتركيزٍ خارج لمسة المستخدم (D478) — فاللوحةُ تُفتح وتُركَّز في اللمسة نفسِها:
      ‏flushSync يُظهرها قبل أن يعود المعالج، ثمّ يُركَّز الحقلُ الناقص (الاسمُ، أو كلمةُ المرور إن كان الاسمُ محفوظاً). */
@@ -75,24 +93,28 @@ export default function LoginPage() {
     if (m === "login") {
       const el = pwRef.current && username.trim() ? pwRef.current : userRef.current;
       el?.focus({ preventScroll: true });
-    } else {
+    } else if (m === "signup") {
       (nuRef.current && !nu.trim() ? nuRef.current : npRef.current)?.focus({ preventScroll: true });
+    } else {
+      userRef.current?.focus({ preventScroll: true });     // ‏D892: الاستعادةُ — البريدُ أو اسمُ المستخدم
     }
   };
+  const resetAll = () => { mutation.reset(); signup.reset(); forgot.reset(); };
   const openPanel = (m: Mode = "login") => {
-    flushSync(() => { setMode(m); setOpen(true); });
+    setNotice(null);
+    flushSync(() => { setMode(m); setStep("ask"); setOpen(true); });
     focusFirst(m);
   };
   const switchMode = (m: Mode) => {
-    mutation.reset(); signup.reset();
-    flushSync(() => setMode(m));
+    resetAll(); setNotice(null);
+    flushSync(() => { setMode(m); setStep("ask"); });
     focusFirst(m);
   };
 
   const closePanel = () => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     setOpen(false);
-    mutation.reset(); signup.reset();
+    resetAll();
     signInRef.current?.focus({ preventScroll: true });
   };
 
@@ -105,10 +127,13 @@ export default function LoginPage() {
 
   const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     set(e.target.value);
-    if (mutation.isError) mutation.reset();
-    if (signup.isError) signup.reset();
+    if (current.isError) current.reset();
+    if (notice?.ok && mode === "login") setNotice(null);
   };
   const tab = open ? 0 : -1;
+  const goLabel = busy
+    ? (mode === "forgot" ? "جارٍ الإرسال…" : "جارٍ التحقّق…")
+    : mode === "login" ? "دخول" : mode === "signup" ? "أنشئ الحساب" : "أرسل رابط الاستعادة";
 
   return (
     <div className="landing" data-panel={open ? "open" : "closed"}>
@@ -148,10 +173,15 @@ export default function LoginPage() {
             if (!username.trim()) { userRef.current?.focus(); return; }
             if (!password) { pwRef.current?.focus(); return; }
             mutation.mutate();
-          } else {
-            if (!nu.trim()) { nuRef.current?.focus(); return; }
+          } else if (mode === "signup") {
+            if (!EMAIL_RE.test(nu.trim())) { nuRef.current?.focus(); return; }
             if (np.length < 8) { npRef.current?.focus(); return; }
             signup.mutate();
+          } else if (step === "ask") {
+            if (!username.trim()) { userRef.current?.focus(); return; }
+            forgot.mutate();
+          } else {
+            switchMode("login");
           }
         }}
         /* لمسةٌ على اللوحة خارج الحقول تركّز الحقلَ الناقص (D478). وتطبيقُ الشاشة الرئيسية على الآيفون: حقلٌ مركَّزٌ مسبقاً
@@ -167,7 +197,7 @@ export default function LoginPage() {
         }}
       >
         <div className="landing-sheet-head">
-          <h2 id="landing-sheet-title">{mode === "login" ? "تسجيل الدخول" : "إنشاء حساب"}</h2>
+          <h2 id="landing-sheet-title">{TITLES[mode]}</h2>
           <button type="button" className="landing-close" onClick={closePanel} aria-label="إغلاق">
             <X size={18} />
           </button>
@@ -175,10 +205,11 @@ export default function LoginPage() {
 
         {mode === "login" ? (
           <div className="landing-fields" key="login">
+            {notice?.ok && <p className="landing-note" data-tone="ok" role="status">{notice.text}</p>}
             <label className="landing-field">
-              <span>اسم المستخدم</span>
+              <span>البريد الإلكتروني أو اسم المستخدم</span>
               <input ref={userRef} className="input" type="text" name="username" dir="ltr" autoComplete="username"
-                     autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" tabIndex={tab}
+                     inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" tabIndex={tab}
                      value={username} onChange={edit(setUsername)} />
             </label>
             <label className="landing-field">
@@ -186,13 +217,16 @@ export default function LoginPage() {
               <input ref={pwRef} className="input" type="password" name="password" dir="ltr" autoComplete="current-password"
                      enterKeyHint="go" tabIndex={tab} value={password} onChange={edit(setPassword)} />
             </label>
+            <button type="button" className="landing-forgot" tabIndex={tab} onClick={() => switchMode("forgot")}>
+              نسيت كلمة المرور؟
+            </button>
           </div>
-        ) : (
+        ) : mode === "signup" ? (
           <div className="landing-fields" key="signup">
             <label className="landing-field">
-              <span>اسم المستخدم</span>
-              <input ref={nuRef} className="input" type="text" name="new-username" dir="ltr" autoComplete="username"
-                     autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" tabIndex={tab}
+              <span>البريد الإلكتروني</span>
+              <input ref={nuRef} className="input" type="email" name="new-email" dir="ltr" autoComplete="email"
+                     inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" tabIndex={tab}
                      value={nu} onChange={edit(setNu)} />
             </label>
             <label className="landing-field">
@@ -209,16 +243,33 @@ export default function LoginPage() {
             <input className="landing-trap" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"
                    value={trap} onChange={e => setTrap(e.target.value)} />
           </div>
+        ) : step === "ask" ? (
+          <div className="landing-fields" key="forgot-ask">
+            <label className="landing-field">
+              <span>البريد الإلكتروني أو اسم المستخدم</span>
+              <input ref={userRef} className="input" type="text" name="username" dir="ltr" autoComplete="username"
+                     inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" tabIndex={tab}
+                     value={username} onChange={edit(setUsername)} />
+            </label>
+          </div>
+        ) : (
+          <div className="landing-fields" key="forgot-sent">
+            {notice && <p className="landing-note" data-tone="ok" role="status">{notice.text}</p>}
+          </div>
         )}
 
         {/* الزرُّ لا يبهت قبل الملء (تباينُه يبقى): لمستُه بحقلٍ ناقصٍ تركّز ذلك الحقل — والتعطيلُ أثناء التحقّق وحده */}
         <button className="btn-primary w-full justify-center landing-go" tabIndex={tab} disabled={busy}>
-          {busy ? "جارٍ التحقّق…" : mode === "login" ? "دخول" : "أنشئ الحساب"}
+          {mode === "forgot" && step === "sent" ? "العودة إلى تسجيل الدخول" : goLabel}
         </button>
         <p className="landing-error" role="alert" data-show={failed ? "1" : "0"}>
           {failed ? errorText(failure, mode) : " "}
         </p>
-        {(mode === "signup" || signupOpen) && (
+        {mode === "forgot" ? (step === "ask" && (
+          <button type="button" className="landing-switch" tabIndex={tab} onClick={() => switchMode("login")}>
+            العودة إلى تسجيل الدخول
+          </button>
+        )) : (mode === "signup" || signupOpen) && (
           <button type="button" className="landing-switch" tabIndex={tab}
                   onClick={() => switchMode(mode === "login" ? "signup" : "login")}>
             {mode === "login" ? "ليس لديك حساب؟ أنشئ حساباً" : "لديك حساب؟ سجّل الدخول"}

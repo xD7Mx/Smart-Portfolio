@@ -6,6 +6,7 @@ import { useAuthStore } from "../store/authStore";
 import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Trash2, Smartphone } from "lucide-react";
 import WidgetCard from "../components/settings/WidgetCard";   // ‏D791: ويدجت الآيفون
 import AccountsPanel from "../components/settings/AccountsPanel";   // ‏D879: لوحةُ الحسابات (للمالك)
+import EmailCard from "../components/settings/EmailCard";   // ‏D892: البريدُ وتأكيدُه — إليه رابطُ الاستعادة
 import { useIsMember, useMe } from "../hooks/useMe";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import SettingsNav, { SectionHead, type SectionDef } from "../components/settings/SettingsNav";   // ‏D888
@@ -301,6 +302,8 @@ export default function SettingsPage() {
               {profileMsg && <p className="text-xs text-[var(--ink-muted)] mt-3">{profileMsg}</p>}
             </div>
 
+            {isOwner && <EmailCard me={me} />}
+
             {/* كلمة المرور — نُقلت إلى الملف الشخصي */}
             {isOwner && (
               <div className="card">
@@ -317,7 +320,7 @@ export default function SettingsPage() {
                   <button className="btn-primary w-full justify-center" disabled={pwBusy || !pwCur || !pwNew}
                     onClick={async () => {
                       if (pwNew !== pwNew2) { setPwMsg({ ok: false, text: "كلمتا المرور الجديدتان غير متطابقتين." }); return; }
-                      if (pwNew.length < 4) { setPwMsg({ ok: false, text: "كلمة المرور الجديدة قصيرة جداً." }); return; }
+                      if (pwNew.length < 8) { setPwMsg({ ok: false, text: "كلمةُ المرور الجديدة 8 أحرفٍ على الأقلّ." }); return; }   // ‏D893: كالخادم
                       setPwBusy(true); setPwMsg(null);
                       try {
                         const cr = await authApi.changePassword(pwCur, pwNew);

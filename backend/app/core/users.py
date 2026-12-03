@@ -24,7 +24,9 @@ from app.core.config import settings
 USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$")
 MAX_MEMBERS = 5          # حسابٌ واحدٌ يكلّف عشراتِ الميغابايتات وهو يعمل — والخمسةُ حدٌّ آمنٌ على خادم 2 ج.ب (يُرفع بعد قياس)
 MIN_PASSWORD = 8
-_COLS = "id, username, role, display_name, is_active, token_ver, created_at, last_login_at"
+# ‏D892: البريدُ — للتسجيل والدخول والاستعادة
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$")
+_COLS = "id, username, role, display_name, is_active, token_ver, created_at, last_login_at, email, email_verified_at"
 
 
 def _main():
@@ -69,7 +71,8 @@ def _pub(r) -> dict:
     return {"id": r["id"], "username": r["username"], "role": r["role"], "display_name": r["display_name"],
             "is_active": bool(r["is_active"]), "token_ver": int(r["token_ver"] or 0),
             "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
-            "last_login_at": r["last_login_at"].isoformat() if r.get("last_login_at") else None}
+            "last_login_at": r["last_login_at"].isoformat() if r.get("last_login_at") else None,
+            "email": r.get("email"), "email_verified": bool(r.get("email_verified_at"))}
 
 
 async def authenticate(username: str | None, password: str) -> dict | None:
@@ -77,7 +80,8 @@ async def authenticate(username: str | None, password: str) -> dict | None:
     u = norm_username(username)
     async with _main() as db:
         if u:
-            row = (await db.execute(text(f"SELECT {_COLS}, pw_salt, pw_hash FROM users WHERE username = :u"),
+            col = "lower(email)" if "@" in u else "username"      # ‏D892: الدخولُ بالبريد أو باسم المستخدم
+            row = (await db.execute(text(f"SELECT {_COLS}, pw_salt, pw_hash FROM users WHERE {col} = :u"),
                                     {"u": u})).mappings().first()
         else:
             row = (await db.execute(text(f"SELECT {_COLS}, pw_salt, pw_hash FROM users "
@@ -97,6 +101,63 @@ async def get_user(user_id: int) -> dict | None:
     async with _main() as db:
         r = (await db.execute(text(f"SELECT {_COLS} FROM users WHERE id = :i"), {"i": user_id})).mappings().first()
     return _pub(r) if r else None
+
+
+def norm_email(e: str | None) -> str:
+    return (e or "").strip().lower()
+
+
+def valid_email(e: str | None) -> bool:
+    e = norm_email(e)
+    return len(e) <= 254 and bool(EMAIL_RE.match(e))
+
+
+async def get_by_login(identifier: str | None) -> dict | None:
+    """‏D892: الحسابُ ببريده أو باسمه — لاستعادة كلمة المرور (والردُّ للطالب واحدٌ أيّاً كانت النتيجة)."""
+    u = norm_username(identifier)
+    if not u:
+        return None
+    col = "lower(email)" if "@" in u else "username"
+    async with _main() as db:
+        r = (await db.execute(text(f"SELECT {_COLS} FROM users WHERE {col} = :u"), {"u": u})).mappings().first()
+    return _pub(r) if r else None
+
+
+async def derive_username(email: str) -> str:
+    """‏D892: اسمُ مستخدمٍ من البريد — لا يُكتب في التسجيل؛ به يُعرف الحسابُ في لوحة المالك (وقاعدتُه برقمه)."""
+    local = re.sub(r"[^a-z0-9._-]", "", norm_email(email).split("@")[0])
+    local = re.sub(r"^[._-]+|[._-]+$", "", local)[:24]
+    if len(local) < 3:
+        local = (local + "user")[:24]
+    async with _main() as db:
+        for i in range(1, 500):
+            cand = local if i == 1 else f"{local[:24 - len(str(i))].rstrip('._-')}{i}"
+            if USERNAME_RE.match(cand) and not (await db.execute(text("SELECT 1 FROM users WHERE username = :u"),
+                                                                 {"u": cand})).scalar():
+                return cand
+    return f"user{secrets.randbelow(10 ** 8)}"
+
+
+async def set_email(user_id: int, email: str) -> None:
+    """بريدٌ جديدٌ غيرُ مؤكَّد — ويرفع ValueError بسببٍ عربيّ."""
+    em = norm_email(email)
+    if not valid_email(em):
+        raise ValueError("البريدُ الإلكترونيّ غيرُ صحيح")
+    async with _main() as db:
+        if (await db.execute(text("SELECT 1 FROM users WHERE lower(email) = :e AND id <> :i"),
+                             {"e": em, "i": user_id})).scalar():
+            raise ValueError("هذا البريدُ مستعمَلٌ لحسابٍ آخر")
+        await db.execute(text("UPDATE users SET email = :e, email_verified_at = NULL WHERE id = :i"), {"e": em, "i": user_id})
+        await db.commit()
+
+
+async def mark_email_verified(user_id: int, email: str) -> bool:
+    """يُؤكَّد البريدُ إن كان ما زال بريدَ الحساب — رابطٌ لبريدٍ قديمٍ لا يؤكّد الجديد."""
+    async with _main() as db:
+        n = (await db.execute(text("UPDATE users SET email_verified_at = :t WHERE id = :i AND lower(email) = :e"),
+                              {"t": datetime.now(timezone.utc), "i": user_id, "e": norm_email(email)})).rowcount
+        await db.commit()
+    return bool(n)
 
 
 async def list_users() -> list[dict]:
@@ -136,9 +197,14 @@ def check_new_account(username: str, password: str) -> str | None:
     return None
 
 
-async def create_member(username: str, password: str, display_name: str | None = None) -> dict:
-    """حسابٌ جديدٌ بدور «عضو» وقاعدته — يرفع ValueError بسببٍ عربيٍّ يُعرض كما هو."""
-    u = norm_username(username)
+async def create_member(username: str | None, password: str, display_name: str | None = None,
+                        email: str | None = None) -> dict:
+    """حسابٌ جديدٌ بدور «عضو» وقاعدته — يرفع ValueError بسببٍ عربيٍّ يُعرض كما هو.
+    ‏D892: وبالبريد — والاسمُ يُشتقّ منه إن لم يُعطَ."""
+    em = norm_email(email)
+    if email is not None and not valid_email(em):
+        raise ValueError("البريدُ الإلكترونيّ غيرُ صحيح")
+    u = norm_username(username) or (await derive_username(em) if em else "")
     why = check_new_account(u, password)
     if why:
         raise ValueError(why)
@@ -148,12 +214,20 @@ async def create_member(username: str, password: str, display_name: str | None =
             raise ValueError(f"بلغت الحساباتُ حدَّها ({MAX_MEMBERS}) — حمايةً لذاكرة الخادم")
         if (await db.execute(text("SELECT 1 FROM users WHERE username = :u"), {"u": u})).scalar():
             raise ValueError("اسمُ المستخدم مستعمَل")
+        if em and (await db.execute(text("SELECT 1 FROM users WHERE lower(email) = :e"), {"e": em})).scalar():
+            raise ValueError("هذا البريدُ مسجَّلٌ من قبل — ادخل به، أو استعد كلمةَ المرور")
         salt, h = new_secret(password)
-        uid = (await db.execute(text(
-            "INSERT INTO users (username, display_name, role, pw_salt, pw_hash, is_active, token_ver) "
-            "VALUES (:u, :d, 'member', :s, :h, true, 0) RETURNING id"),
-            {"u": u, "d": (display_name or "").strip()[:80] or None, "s": salt, "h": h})).scalar()
-        await db.commit()
+        try:
+            uid = (await db.execute(text(
+                "INSERT INTO users (username, display_name, role, pw_salt, pw_hash, is_active, token_ver, email) "
+                "VALUES (:u, :d, 'member', :s, :h, true, 0, :e) RETURNING id"),
+                {"u": u, "d": (display_name or "").strip()[:80] or None, "s": salt, "h": h, "e": em or None})).scalar()
+            await db.commit()
+        except Exception as e:                                # سباقُ تسجيلين بالبريد نفسِه: الفهرسُ الفريدُ يحسمه
+            await db.rollback()
+            if "unique" in str(e).lower() or "duplicate" in str(e).lower():
+                raise ValueError("هذا البريدُ أو الاسمُ مسجَّلٌ من قبل")
+            raise
     from app.core.database import ensure_member_db
     try:
         await ensure_member_db(uid)
