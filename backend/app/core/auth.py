@@ -1,10 +1,11 @@
 """
-Single-owner auth: the site is public read-only (anyone can view the
-portfolio, market data, etc.) but only the owner — who holds the one shared
-APP_PASSWORD — can change anything. `require_auth` lets every GET through
-unconditionally and only checks the JWT on state-changing requests
-(POST/PUT/PATCH/DELETE), so a valid token is the difference between "can
-look" and "can control".
+Auth: every API route needs a valid token — reads included (the owner closed
+the site entirely; GETs were once public). `require_auth` checks the JWT on
+every request, routes a member's session to that member's own database and
+whitelist (D879), and `require_owner` additionally rejects anyone but the owner.
+The few public routes (login, signup, health, signed PDF links, the widget with
+its own token, market logos and the market price stream) live on separate
+public routers in app/api/v1/router.py.
 """
 import secrets
 import time
@@ -261,15 +262,36 @@ def _decode_and_check_revocation(token: str) -> dict:
     return payload
 
 
+_PROXY_NETS = ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+
+
+def _trusted_peer(host: str) -> bool:
+    """الطرفُ المتّصل مباشرةً وسيطُنا: nginx في شبكة دوكر (‏RFC1918) أو الجهازُ نفسُه — لا عنوانٌ عامّ.
+    (لا ‏is_private: بايثون يعدّ نطاقاتِ التوثيق والنطاقَ المشترك «خاصّةً» وليست شبكتَنا.)"""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address((host or "").strip())
+    except ValueError:
+        return False
+    return any(ip in ipaddress.ip_network(n) for n in _PROXY_NETS if ipaddress.ip_network(n).version == ip.version)
+
+
 def client_ip(request: Request) -> str:
-    """أقرب ما نستطيع لعنوان العميل. خلف وسيط (Nginx/Cloudflare) يصل العنوان
-    في X-Forwarded-For؛ أوّل قيمة فيه هي العميل الأصلي. بلا وسيط يُمرَّر
-    العنوان مباشرةً. ملاحظة صدق: هذه الترويسة قابلة للتزوير من العميل، فهي
-    دليلٌ استرشادي لا إثبات."""
-    fwd = request.headers.get("x-forwarded-for") or ""
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return getattr(request.client, "host", None) or "—"
+    """عنوانُ العميل الذي تُحسب عليه محاولاتُ الدخول والتسجيل وتُسجَّل به الجلسات.
+
+    ‏D893: كان يُؤخذ أوّلُ ما في X-Forwarded-For، وهو ما يكتبه العميلُ نفسُه — وnginx يُلحق به ولا يستبدله —
+    فبتغييره في كلّ طلبٍ تُجرَّب كلماتُ المرور بلا حدّ. فلا تُصدَّق الترويسةُ إلا إن جاء الطلبُ من وسيطنا:
+    ‏X-Real-IP يكتبه nginx بنفسه (‏$remote_addr) ويستبدل ما أرسله العميل، وإلا فآخرُ ما في X-Forwarded-For
+    (ما ألحقه وسيطُنا). وطلبٌ من عنوانٍ عامٍّ مباشرةً يُحسب على عنوانه هو مهما أرسل من ترويسات."""
+    peer = (getattr(request.client, "host", None) or "").strip()
+    if _trusted_peer(peer):
+        real = (request.headers.get("x-real-ip") or "").strip()
+        if real:
+            return real
+        fwd = request.headers.get("x-forwarded-for") or ""
+        if fwd.strip():
+            return fwd.split(",")[-1].strip()
+    return peer or "—"
 
 
 def _track(request: Request, token: str) -> None:

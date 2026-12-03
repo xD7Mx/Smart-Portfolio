@@ -60,7 +60,7 @@ services:
       - ./logs:/app/logs
       - ./backups:/app/backups
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # ‏D893: nginx يصل إليه داخلَ شبكة دوكر — لا يُفتح للخارج
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
       interval: 30s
@@ -78,7 +78,7 @@ services:
     environment:
       - REACT_APP_API_URL=http://localhost/api
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"   # ‏D893: كذلك
 
   nginx:
     image: nginx:alpine

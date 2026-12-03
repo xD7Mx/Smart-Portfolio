@@ -33,11 +33,9 @@ class ChangePasswordRequest(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
-    # خلف وسيط، العنوان الحقيقي في X-Forwarded-For لا في request.client.
-    fwd = request.headers.get("x-forwarded-for") or ""
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    # ‏D893: عنوانٌ واحدٌ للتطبيق كلِّه — لا يُصدَّق X-Forwarded-For إلا من وسيطنا (‏core.auth.client_ip)
+    from app.core.auth import client_ip
+    return client_ip(request)
 
 
 @router.post("/login")
@@ -127,8 +125,8 @@ async def change_password(data: ChangePasswordRequest, request: Request):
     ok = await _users.verify_user_password(oid, data.current_password) if oid else verify_password(data.current_password)
     if not ok:
         raise HTTPException(401, "كلمة المرور الحالية غير صحيحة")
-    if len(data.new_password) < 4:
-        raise HTTPException(400, "كلمة المرور الجديدة قصيرة جداً")
+    if len(data.new_password) < _users.MIN_PASSWORD:              # ‏D893: كان 4 — والدخولُ للمالك يفتح كلَّ شيء
+        raise HTTPException(400, f"كلمةُ المرور {_users.MIN_PASSWORD} أحرفٍ على الأقلّ")
     if not set_password(data.new_password):
         raise HTTPException(500, "تعذّر حفظ كلمة المرور — حاول مرة أخرى")
     if oid:
