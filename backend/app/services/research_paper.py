@@ -256,6 +256,48 @@ def verified_shares(sh: float | None, ni: float | None, eps: float | None) -> tu
     return (imp, True) if abs(eps) >= 0.5 else (None, False)
 
 
+def usable_shares(f: dict, px: float) -> float | None:
+    """الأسهمُ الصالحةُ للقيمة السوقية: المتحقَّقُ منها، وغيرُ المتحقَّق منه إن عقل مضاعفُ دفتريته (‏0.05–50) — وإلا لا شيء."""
+    sh = (f or {}).get("shares")
+    if sh and not f.get("verified"):
+        eq = f.get("eq")
+        if not (eq and eq > 0 and 0.05 <= sh * px / eq <= 50):
+            sh = None
+    return sh or None
+
+
+def company_caps(rows: dict, fund: dict) -> dict:
+    """‏D902: القيمةُ السوقيةُ لكلّ شركةٍ بإغلاق اليوم — بالأسهم نفسِها التي تُبنى بها أوزانُ القطاعات ومكرّرُ السوق."""
+    out = {}
+    for sym, r in rows.items():
+        px = _f(r.get("price"))
+        sh = usable_shares(fund.get(sym) or {}, px) if px else None
+        if sh:
+            out[sym] = sh * px
+    return out
+
+
+async def report_tables(rows: dict, names: dict, sectors: dict, fund: dict, today: date) -> dict:
+    """‏D902 (بأمر المالك 2026-12-03): «أفضلُ أسهم التوزيعات المنتظمة» و«التملّكُ الأجنبيّ بالقيمة وبالنسبة» — كما في يوم التقرير. والمرشّحون
+    للتوزيعات تُعاد قراءةُ جداولهم قبل الكتابة (ما أُعلن اليومَ يدخل) بمهلةٍ لا يتأخّر بعدها التقرير؛ وتعذُّرُ أيٍّ منهما يغيّبه وحده."""
+    from app.services import report_stats as RS
+    out: dict = {}
+    prices = {s: _f(r.get("price")) for s, r in rows.items()}
+    try:
+        first = RS.regular_dividends(prices, names, sectors, today, RS.official_rows, limit=15)
+        if first["rows"]:
+            await RS.refresh_dividends([x["symbol"] for x in first["rows"]])
+        out["dividends"] = RS.regular_dividends(prices, names, sectors, today, RS.official_rows)
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("التقرير: التوزيعاتُ المنتظمة {}", type(e).__name__)
+    try:
+        universe = sum(1 for s in rows if prices.get(s) and sectors.get(s) not in RS.FUND_SECTORS)
+        out["foreign"] = RS.foreign_ownership(company_caps(rows, fund), names, sectors, RS.foreign_readings(list(rows)), today, universe)
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("التقرير: التملّكُ الأجنبيّ {}", type(e).__name__)
+    return out
+
+
 def market_tables(rows: dict, names: dict, sectors: dict, fund: dict, dy: dict) -> dict:
     """القطاعاتُ والأكثرُ ارتفاعاً وانخفاضاً وقيمةً والأكبرُ وزناً والمؤشّراتُ المالية — من صفوف السوق الرئيسي وحدها."""
     sec: dict[str, dict] = {}
@@ -272,12 +314,7 @@ def market_tables(rows: dict, names: dict, sectors: dict, fund: dict, dy: dict) 
                       "value": _f(r.get("turnover"))})
         tot["n"] += 1
         f = fund.get(sym) or {}
-        sh = f.get("shares")
-        if sh and not f.get("verified"):
-            # غيرُ المتحقَّق منه يُقبل إن عقل مضاعفُ دفتريته (‏0.05–50) — وإلا يُستبعد ولا يُرتَّب
-            eq = f.get("eq")
-            if not (eq and eq > 0 and 0.05 <= sh * px / eq <= 50):
-                sh = None
+        sh = usable_shares(f, px)          # غيرُ المتحقَّق منه يُقبل إن عقل مضاعفُ دفتريته — وإلا يُستبعد ولا يُرتَّب
         name_sec = sectors.get(sym) or "غير مصنّف"
         s = sec.setdefault(name_sec, {"name": name_sec, "cap": 0.0, "prev_cap": 0.0, "ni": 0.0, "value": None, "up": 0, "down": 0, "n": 0, "pcts": []})
         s["n"] += 1
@@ -474,6 +511,7 @@ async def gather(today: date | None = None) -> dict | None:
     except Exception:                                             # noqa: BLE001
         pass
     tables = market_tables(rows, names, sectors, fund, dy)
+    stats = await report_tables(rows, names, sectors, fund, today)
     intra = [b for b in _bars_ok(await M.get_bars("^TASI.SR", "5m") or []) if b["date"][:10] == today.isoformat()]
     vol = daily_volume(await M.get_bars("^TASI.SR", "1h") or [])
     glob, com, fx, rates = await asyncio.gather(_quote_table(GLOBAL), _quote_table(COMMOD), _quote_table(FX), _quote_table(RATES, bp=True))
@@ -482,7 +520,7 @@ async def gather(today: date | None = None) -> dict | None:
             "daily": [{"d": b["date"][:10], "o": b["open"], "h": b["high"], "l": b["low"], "c": b["close"], "v": vol.get(b["date"][:10]) or b["volume"]}
                       for b in _bars_ok(daily)[-260:]],
             "global": glob, "commodities": com, "fx": fx, "rates": rates,
-            "actions": await corporate_actions(today)}
+            "actions": await corporate_actions(today), **stats}
 
 
 # ── أرشيفُ الجلسات الماضية (‏D749 · بأمر المالك: «يتوفّر لجميع الأيام بتسلسلٍ تاريخيّ») ──────────────────────
@@ -1378,6 +1416,8 @@ p{{margin:0 0 6px}} .para{{text-align:justify;background:#fff;border:1px solid {
 ul.bul{{list-style:none;margin:0;padding:0}}
 ul.bul li{{position:relative;padding-inline-start:13px;margin-bottom:6px;text-align:justify}}
 .gnews{{margin:0 0 12px}}
+.fown .fgap{{height:8px}}
+.fsum{{margin:4px 0 4px;color:{NAVY}}}
 .gnews .band{{margin-top:0}}
 ul.bul.two{{columns:2;column-gap:22px}}
 .sqw{{margin-top:6px;font-size:9.5px;line-height:1.55}}
@@ -1423,6 +1463,39 @@ def _view(v: str) -> str:
     return f'<span class="view {VIEW_CLS.get(v, "hold")}">{_e(v)}</span>'
 
 
+NEWS_MAX = 10     # ‏D902: الأخبارُ المحليةُ والعالميةُ عشرٌ لكلٍّ
+
+
+def _dividends_html(m: dict) -> str:
+    """‏D902: أفضلُ أسهم التوزيعات المنتظمة — ربعيةٌ أو نصفيةٌ بلا انقطاعٍ ولا خفض، بعائد سنتها على إغلاق اليوم. وتقريرٌ كُتب قبل الجدول لا يدّعي غيابه."""
+    if "dividends" not in m:
+        return ""
+    rows = [[f'<b>{_e(x["name"])}</b>', _e(x.get("freq_ar") or "—"), _num(x.get("last")),
+             _e(short_day(x["eligibility"])) + (' <span class="mut">قادمة</span>' if x.get("upcoming") else ""), _num(x.get("yield"))]
+            for x in (m.get("dividends") or {}).get("rows") or []]
+    return _band("أفضل أسهم التوزيعات المنتظمة") + (
+        _tbl(["الشركة", "الدورية", "آخر توزيع (ريال)", "الأحقية", "عائد سنة على الإغلاق %"], rows) if rows else '<p class="empty">غيرُ متوفّرٍ اليوم.</p>')
+
+
+def _foreign_html(m: dict) -> str:
+    """‏D902: التملّكُ الأجنبيّ — الأعلى بقيمة ملكية الأجانب والأعلى بنسبتها (جدولان في عمود)، وإجماليُّها، كما في آخر تحديثٍ رسميّ."""
+    if "foreign" not in m:
+        return ""
+    fo = m.get("foreign") or {}
+    title = _band("التملّك الأجنبي" + (f" — كما في {short_day(fo['as_of'])}" if fo.get("as_of") else ""))
+    bv, bp = fo.get("by_value") or [], fo.get("by_pct") or []
+    if not (bv or bp):
+        n, u = fo.get("count") or 0, fo.get("universe") or 0
+        return (f'<div class="fown" data-k="foreign">{title}<p class="empty">غيرُ متوفّرٍ اليوم'
+                + (f" — قُرئت ملكيةُ {n} من {u} شركة" if u else "") + ".</p></div>")
+    bil = lambda v: _num(v / 1e9 if v else None)   # noqa: E731
+    tv = _tbl(["الأعلى بقيمة ملكية الأجانب", "القيمة (مليار ريال)", "النسبة %"], [[f'<b>{_e(x["name"])}</b>', bil(x.get("value")), _num(x.get("pct"))] for x in bv])
+    tp = _tbl(["الأعلى بنسبة التملّك الأجنبي", "النسبة %", "القيمة (مليار ريال)"], [[f'<b>{_e(x["name"])}</b>', _num(x.get("pct")), bil(x.get("value"))] for x in bp])
+    head = (f'<p class="fsum">إجماليُّ ملكية الأجانب <b class="n">{n2(fo["total"] / 1e9)}</b> مليار ريال في <b class="n">{n0(fo.get("with_value"))}</b> شركة</p>'
+            if fo.get("total") else "")
+    return f'<div class="fown" data-k="foreign">{title}{head}{tv}<div class="fgap"></div>{tp}</div>'
+
+
 def render(r: dict, part: str = "all") -> str:
     """الورقةُ كاملةً (‏all) أو صفحاتُ السوق (‏market) أو صفحةُ المحفظة (‏portfolio) — وثيقةٌ واحدةٌ للشاشة والطباعة وتلغرام."""
     m = r.get("market") or {}
@@ -1442,10 +1515,6 @@ def render(r: dict, part: str = "all") -> str:
                 if _f(v) is not None]
     sec_rows = [[_e(s["name"]), _pc(s.get("pct")), _num(s["value"] / 1e6 if s.get("value") is not None else None, n0), _num(s.get("weight"), n2), _num(s.get("pe"), n2)]
                 for s in m.get("sectors") or []]
-    avg_rows = [[_e(a["label"]), _num(a.get("a5")), _num(a.get("a10")), _num(a.get("a20"))]
-                for k, a in av.items() if isinstance(a, dict) and "label" in a and any(_f(a.get(x)) is not None for x in ("a5", "a10", "a20"))]
-    wk_rows = [[lbl, _num(w["value"]), _num(w["volume"], n0), _num(w["trades"], n0)]
-               for lbl, w in (("الأسبوع الحالي", av.get("week")), ("الأسبوع السابق", av.get("prev_week"))) if w]
     heavy = [[_e(h["name"]), _num(h["price"]), _pc(h.get("pct"))] for h in m.get("heavy") or []]
     gl = [[_e(g["name"]), _num(g["price"]), _pc(g.get("pct"))] for g in m.get("gainers") or []]
     ls = [[_e(g["name"]), _num(g["price"]), _pc(g.get("pct"))] for g in m.get("losers") or []]
@@ -1454,11 +1523,13 @@ def render(r: dict, part: str = "all") -> str:
                f'{_tbl(["المؤشّر", "القيمة"], fin_rows)}</div><div><h3>حركة المؤشر خلال الجلسة</h3>{svg_intraday(m.get("intraday") or [])}</div></div>'
                if fin_rows else f'<h3>حركة المؤشر خلال الجلسة</h3>{svg_intraday(m.get("intraday") or [])}')
             + (_band("أداء القطاعات") + _tbl(["القطاع", "التغيّر %", "القيمة (مليون)", "الوزن %", "المكرّر"], sec_rows) if sec_rows else "")
-            + (_band("معدّل القيم") + _tbl(["", "معدّل 5 أيام", "معدّل 10 أيام", "معدّل 20 يوماً"], avg_rows) if avg_rows else "")
-            + (_band("الإحصاءات المجمّعة للسوق") + _tbl(["", "القيمة (مليار ريال)", "الكمية (مليون سهم)", "الصفقات (ألف)"], wk_rows) if wk_rows else ""))
+            # ‏D902 (المالك 2026-12-03: «جداولُ كثيرةٌ لا أستفيد منها… استبدل جدولين غيرَ مهمّين»): «معدّل القيم» و«الإحصاءات المجمّعة للسوق»
+            # ← «أفضل أسهم التوزيعات المنتظمة»
+            + _dividends_html(m))
     # ‏D817 (المالك 2026-11-24): «العنوانُ في أعلى الصفحة مكانُه الصحيحُ تحليلُ السوق — وبدايةُ الصفحة بالأخبار»: يُفتتح به «تحليل السوق»
     lead = f'<b class="lead" data-k="headline">{_e(r.get("headline"))}</b> ' if r.get("headline") else ""
-    right = ("<h2>الأخبار المحلية</h2>" + (_bul((r.get("local") or [])[:6]) or '<p class="empty">لا أخبارَ محليةً جديدة.</p>')
+    # ‏D902 (المالك: «أعطِ بدلاً منها مساحةً أطول للأخبار المحلية وأيضاً العالمية»): عشرةُ أخبارٍ لا ستّة
+    right = ("<h2>الأخبار المحلية</h2>" + (_bul((r.get("local") or [])[:NEWS_MAX]) or '<p class="empty">لا أخبارَ محليةً جديدة.</p>')
              + f'<h2>تحليل السوق</h2><p class="para" data-k="analysis">{lead}{_e(r.get("analysis") or "")}</p>'
              + (_band("الأكثر ارتفاعاً") + _tbl(["الشركة", "السعر", "التغيّر %"], gl) if gl else "")
              + (_band("الأكثر انخفاضاً") + _tbl(["الشركة", "السعر", "التغيّر %"], ls) if ls else "")
@@ -1473,14 +1544,14 @@ def render(r: dict, part: str = "all") -> str:
     reg_rows = [["السعودية (تاسي)", _num(t.get("close")), _pc(t.get("pct")), _pc(tech.get("mtd")), _pc(tech.get("ytd"))]]
     reg_rows += [[_e(x["market"]), _num(x.get("close")), _pc(x.get("d1")), _pc(x.get("mtd")), _pc(x.get("ytd"))] for x in reg.get("rows") or []
                  if "سعود" not in str(x.get("market"))]
-    rate_rows = qrows(m.get("rates") or [], bp=True)
-    rate_rows += [[_e(x["name"]), _num(x.get("value")), _bp(x.get("d1_bp")), _bp(x.get("mtd_bp")), _bp(x.get("ytd_bp"))] for x in r.get("saibor") or []]
     act = [[_e(short_day(a["date"])), _e(a["company"]), _e(a["type"])] for a in m.get("actions") or []]
     hd = ["الإغلاق", "يوميّ %", "شهريّ %", "منذ بداية العام %"]
     l2 = (_band("الأسواق الإقليمية" + (f" — كما في {short_day(reg['date'])}" if reg.get("rows") and reg.get("date") else ""))
           + _tbl(["السوق"] + hd, reg_rows)
-          + _band("الأسواق العالمية") + _tbl(["المؤشّر"] + hd, qrows(m.get("global") or []))
-          + (_band("أسعار الفائدة") + _tbl(["الأداة", "العائد %", "يوميّ (نقطة)", "شهريّ (نقطة)", "منذ بداية العام (نقطة)"], rate_rows) if rate_rows else ""))
+          + _band("الأسواق العالمية") + _tbl(["المؤشّر"] + hd, qrows(m.get("global") or [])))
+    # ‏D902: «أسعار الفائدة» ← «التملّك الأجنبي» تحت الأسواق العالمية — قِيس بأقصى المحتوى: العمودُ الأيسرُ في الثانية أقصرُ من الأيمن بثلث
+    # صفحة (549 · 885)، وفي الأولى لا متّسع (تحت العمودين صغّرها إلى 0.76)
+    l2 += _foreign_html(m)
     # ‏D822 (المالك 2026-11-24): «إجراءاتُ الشركات غيّرتَ تصميمها فصار مختلفاً عن أقرانه — أرجِعه كما كان شكلاً ومحتوى، لم أطلب إلّا المساحةَ
     # الكافية»: جدولٌ كأقرانه في مكانه تحت العملات؛ والمساحةُ: لا حدَّ يقصّ إجراءات الأسبوع، والصفحةُ تُصغَّر بنسبتها إن طالت (‏FIT)
     r2 = (_band("أسواق السلع (دولار أمريكي)") + _tbl(["السلعة", "السعر", "يوميّ %", "شهريّ %", "منذ بداية العام %"], qrows(m.get("commodities") or []))
@@ -1488,7 +1559,7 @@ def render(r: dict, part: str = "all") -> str:
           + (_band("إجراءات الشركات السعودية") + _tbl(["التاريخ", "الشركة", "نوع الحدث"], act) if act else ""))
     # ‏D788 (المالك 2026-11-23): «الأخبارُ العالمية مكانُها ضيّقٌ جدّاً داخل التقرير — خلِّ لها مكاناً خاصّاً في أوّل الصفحة، ورتّب ترتيباً أنيقاً»:
     # كانت آخرَ العمود الأيمن تحت السلع والعملات وإجراءات الشركات؛ فصارت رأسَ الصفحة بعرضها كلِّه في عمودين، والجداولُ تحتها
-    gn = r.get("global") or []
+    gn = (r.get("global") or [])[:NEWS_MAX]
     news = ('<section class="gnews" data-k="global-news">' + _band("الأخبار العالمية")
             + (_bul(gn).replace('<ul class="bul">', '<ul class="bul two">', 1) if gn else '<p class="empty">لا أخبارَ عالميةً جديدة.</p>') + "</section>")
     pages.append(("الأخبار والأسواق العالمية", f'{news}<div class="cols"><div class="blk">{r2}</div><div class="blk">{l2}</div></div>', "market"))

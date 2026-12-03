@@ -536,6 +536,15 @@ async def job_sector_betas():
         logger.error(f"Sector betas failed: {e}")
 
 
+async def job_report_stats():
+    """‏D902: جدولا التقرير اليوميّ — «أفضل أسهم التوزيعات المنتظمة» و«التملّك الأجنبي» — يُقرآن من «تداول» بعد الإغلاق وقبل الكتابة."""
+    try:
+        from app.services.report_stats import refresh_all
+        logger.info(f"جدولا التقرير: {await refresh_all()}")
+    except Exception as e:                                        # noqa: BLE001
+        logger.error(f"جدولا التقرير: {e}")
+
+
 async def job_valuation_sweep():
     """درجةُ جودةٍ وسعرٌ عادلٌ لكلّ ورقةٍ في السوق — ليلياً (D387).
 
@@ -1007,6 +1016,9 @@ def start_scheduler():
     # ‏D746 (بأمر المالك): «التقريرُ اليوميّ يجيني على تلغرام بعد ما يقفل السوق» — بعد مزاد الإغلاق والتداول على سعره (15:20)
     _scheduler.add_job(job_research_report, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=40),
                        id="research_report_close", replace_existing=True)
+    # ‏D902: جدولا التوزيعات المنتظمة والتملّك الأجنبي — بعد مزاد الإغلاق وقبل الكتابة، صفحةٌ لكلّ شركةٍ بثلاثٍ متزامنة
+    _scheduler.add_job(job_report_stats, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=14),
+                       id="report_stats_close", replace_existing=True)
     # ‏D806: قراءةُ ما فشل قبل الكتابة، ثمّ محاولتان لما لم يُرسَل — الأخيرةُ ترسل
     _scheduler.add_job(job_research_ingest, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=28),
                        id="research_ingest_retry", replace_existing=True)

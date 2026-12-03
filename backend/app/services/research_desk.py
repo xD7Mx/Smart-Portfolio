@@ -84,7 +84,7 @@ COMPOSE_PROMPT = """أنت رئيسُ قسم الأبحاث في مدير محف
   "global": [{{"text": "خبرٌ عالميٌّ أو حركةُ سوقٍ عالمية وأثرُها", "src": [2]}}],
   "portfolio": [{{"symbol": "1120", "text": "ما يعني هذا المركزَ اليومَ من الأخبار والتقارير", "src": [0, 1]}}],
   "watch": [{{"text": "حدثٌ أو مستوًى يُتابَع في الأيام القادمة", "src": [1]}}]}}
-قواعد: الأخبارُ المحلية سبعٌ على الأكثر، والعالميةُ خمس، والمراكزُ ستّةٌ لا يُذكر منها إلا ما جاء فيه جديد، والمتابعةُ أربع.
+قواعد: الأخبارُ المحلية عشرٌ على الأكثر، والعالميةُ عشر — كلٌّ في جملةٍ أو جملتين بأرقامه، والمراكزُ ستّةٌ لا يُذكر منها إلا ما جاء فيه جديد، والمتابعةُ أربع.
 لا تذكر أسماءَ الجهات الناشرة ولا المصادرَ في النصّ (لا «أرقام» ولا «تداول» بين قوسين، ولا اسمَ بيت أبحاث). ولا نصيحةَ عامّة.
 والأرقامُ لاتينية، والعربيةُ فصيحةٌ موجزةٌ بأسلوب التقارير اليومية لبيوت الأبحاث."""
 
@@ -407,7 +407,7 @@ def validate(obj: dict, n_src: int, universe: set) -> dict:
         if sym in universe:
             port.append({**r, "symbol": sym})
     head = str(obj.get("headline") or "").strip()
-    return {"headline": "" if _HOUSES.search(head) else head, "local": rows(obj.get("local"), 7), "global": rows(obj.get("global"), 5),
+    return {"headline": "" if _HOUSES.search(head) else head, "local": rows(obj.get("local"), 10), "global": rows(obj.get("global"), 10),
             "portfolio": port, "watch": rows(obj.get("watch"), 4)}
 
 
@@ -544,7 +544,7 @@ def notes_text(srcs: list[dict], market: dict) -> dict:
     t, b, tech = market.get("tasi") or {}, market.get("breadth") or {}, market.get("tech") or {}
     head = (f"تاسي يغلق عند {n2(t.get('close'))} ({p2(t.get('pct'))}) بقيمة تداولٍ {((b.get('value') or 0) / 1e9):.2f} مليار ريال"
             + (f" — ونظرتُنا {tech.get('view')}" if tech.get("view") else "")) if t.get("close") else ""
-    return {"headline": head, "local": pick("local_news", 7), "global": pick("global_news", 5), "portfolio": [],
+    return {"headline": head, "local": pick("local_news", 10), "global": pick("global_news", 10), "portfolio": [],
             "watch": pick("risks", 3)}
 
 
@@ -589,7 +589,7 @@ async def compose_text(srcs: list[dict], market: dict, ps: list[dict], today: da
     if market_only:
         prompt = _market_only_prompt(prompt)
     for attempt in range(2):
-        obj = await _gemini([{"text": prompt}], max_tokens=5000, temperature=0.2, deadline=DEADLINE_COMPOSE)
+        obj = await _gemini([{"text": prompt}], max_tokens=7000, temperature=0.2, deadline=DEADLINE_COMPOSE)   # ‏D902: عشرٌ وعشر
         if obj:
             v = validate(obj, len(srcs), {p["symbol"] for p in ps})
             if market_only:
@@ -742,7 +742,7 @@ async def _market_text(day: date, market: dict, upto: str) -> dict:
     prompt = COMPOSE_PROMPT.format(pname="السوق", today=day.isoformat(), sources="\n\n".join(_fmt_source(i + 1, n) for i, n in enumerate(srcs)),
                                    context=_context([n for n in k["notes"] if str(n.get("date") or "") <= upto], day, {n.get("key") for n in srcs}),
                                    portfolio="لا مراكز — تقريرُ أرشيف.", market=_market_line(market))
-    obj = await _gemini([{"text": prompt}], max_tokens=4000, temperature=0.2)
+    obj = await _gemini([{"text": prompt}], max_tokens=6000, temperature=0.2)   # ‏D902
     v = validate(obj or {}, len(srcs), set())
     return {**v, "portfolio": [], "n_sources": len(srcs)}
 

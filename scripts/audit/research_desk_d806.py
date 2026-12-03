@@ -128,9 +128,9 @@ async def run_text(fake, srcs):
 slept.clear()
 txt, src = asyncio.run(run_text(no_ai, [J23, R23]))
 loc, glo = [x["text"] for x in txt["local"]], [x["text"] for x in txt["global"]]
-check(src == "notes" and len(loc) == 7 and len(glo) == 5 and len(set(loc)) == len(loc) and not any("الجزيرة كابيتال" in t for t in loc)
+check(src == "notes" and len(loc) == 8 and len(glo) == 8 and len(set(loc)) == len(loc)   # ‏D902: الحدُّ عشرٌ وعشر — فكلُّ ما ورد صالحاً (8 · 8) and not any("الجزيرة كابيتال" in t for t in loc)
       and all(x["src"] and x["src"][0] >= 1 for x in txt["local"] + txt["global"]) and "11,234.56" in txt["headline"] and slept,
-      "٣ يومُ 24/11 والنموذجُ معطّلٌ كلَّه: الأخبارُ المحليةُ والعالميةُ من مصادرها كما وردت (سبعٌ وخمس، بلا تكرارٍ ولا اسمِ جهة) والعنوانُ من أرقام الجلسة",
+      "٣ يومُ 24/11 والنموذجُ معطّلٌ كلَّه: الأخبارُ المحليةُ والعالميةُ من مصادرها كما وردت (حتى عشرٍ وعشر — ‏D902 — بلا تكرارٍ ولا اسمِ جهة) والعنوانُ من أرقام الجلسة",
       f"{src} · {len(loc)}/{len(glo)} · {txt['headline'][:60]}")
 
 # ── ٤ النموذجُ يجيب ⇒ نصُّه؛ وجوابٌ فارغ ⇒ محاولةٌ ثانيةٌ ثمّ المصادر ──

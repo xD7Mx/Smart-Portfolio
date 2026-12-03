@@ -27,6 +27,7 @@ from datetime import date, datetime, timezone
 from loguru import logger
 
 STORE_KEY = "tadawul_own:{sym}"
+FO_KEY = "fo:{sym}"             # ‏D902: الملكيةُ الأجنبيةُ اليومية وحدها — لجدول «التملّك الأجنبي» في التقرير اليوميّ
 MAX_AGE_DAYS = 30
 MAX_ROWS = 60
 
@@ -201,18 +202,35 @@ def call_params(kind: str, sym: str) -> dict:
     return p
 
 
+# ‏D902: الصفحةُ تُحفظ ربعَ ساعةٍ في الذاكرة (اثنتا عشرة على الأكثر — نحو ميغابايتٍ لكلٍّ): قراءةُ التوزيعات ثمّ الملكيةِ الأجنبية لشركةٍ
+# واحدةٍ في المسحة اليومية صفحةٌ واحدةٌ لا اثنتان
+_PAGES: dict[str, tuple[float, str]] = {}
+PAGE_TTL = 900.0
+PAGE_MAX = 12
+
+
 async def company_page(sym: str) -> str | None:
     """صفحةُ الشركة في «تداول» — رابطُها من لقطة السوق لا مؤلَّفاً."""
+    import time
     from app.services.tadawul_market import row_for
     from app.services.tadawul_http import fetch
 
+    sym = str(sym or "").replace(".SR", "").strip()
+    hit = _PAGES.get(sym)
+    if hit and time.monotonic() - hit[0] < PAGE_TTL:
+        return hit[1]
     url = (row_for(sym) or {}).get("company_url")
     if not url:
         return None
     if url.startswith("/"):
         url = "https://www.saudiexchange.sa" + url
     status, body = await fetch(url)
-    return body if status == 200 and body else None
+    if status != 200 or not body:
+        return None
+    _PAGES[sym] = (time.monotonic(), body)
+    while len(_PAGES) > PAGE_MAX:
+        _PAGES.pop(min(_PAGES, key=lambda k: _PAGES[k][0]))
+    return body
 
 
 async def read_symbol(sym: str) -> dict:
@@ -264,6 +282,44 @@ async def refresh(sym: str) -> dict:
     lastgood.save(STORE_KEY.format(sym=sym), rec)
     logger.info("ملكيةُ «تداول» {}: {}", sym, ", ".join(body))
     return {"ok": True, "symbol": sym, "sections": body}
+
+
+def foreign_summary(rows: list[dict]) -> dict | None:
+    """صفوفُ القطعة (‏parse_foreign) ← {الفعلية · الحدّ · الاستراتيجيون · تاريخُ التحديث في «تداول»} — والفعليةُ شرطٌ، وما سواها إن وُجد."""
+    by = {r.get("name"): r for r in rows or [] if isinstance(r, dict)}
+    act = by.get("ملكيةُ الأجانب الفعلية")
+    if not act:
+        return None
+    lim, st = by.get("الحدُّ الأعلى لملكية الأجانب"), by.get("المستثمرون الاستراتيجيون الأجانب")
+    return {"actual": act["percent"], "limit": lim["percent"] if lim else None,
+            "strategic": st["percent"] if st else None, "at": act.get("at")}
+
+
+async def refresh_foreign(sym: str) -> dict:
+    """‏D902: الملكيةُ الأجنبيةُ وحدها لشركةٍ — صفحتُها (من الذاكرة إن قُرئت للتوزيعات) ثمّ نداءُ الملكية — وتُحفظ بتاريخها في «تداول» ويوم
+    قراءتها. ولا يُكتب شيءٌ حين لا تُقرأ النسبةُ الفعلية."""
+    from app.services import lastgood
+    from app.services.tadawul_http import fetch
+
+    sym = str(sym or "").replace(".SR", "").strip()
+    body = await company_page(sym)
+    if not body:
+        return {"error": "لم تُقرأ صفحةُ الشركة"}
+    mb = _BASE_RE.search(body)
+    hit = next((n for n in sorted(set(_EP_RE.findall(body))) if KINDS["foreign"].search(n)), None)
+    if not mb or not hit:
+        return {"error": "لا نداءَ للملكية في الصفحة"}
+    base = mb.group(1).rstrip("/")
+    ep = next(m.group(0) for m in _EP_RE.finditer(body) if m.group(1) == hit)
+    status, raw = await fetch(f"{base}/{ep}", params=call_params("foreign", sym), referer=base)
+    if status != 200 or not raw:
+        return {"error": f"HTTP {status}"}
+    s = foreign_summary(parse_response("foreign", raw))
+    if not s:
+        return {"error": "لا نسبةَ فعليةً في الردّ"}
+    rec = {**s, "symbol": sym, "read": date.today().isoformat()}
+    lastgood.save(FO_KEY.format(sym=sym), rec)
+    return {"ok": True, **rec}
 
 
 def reading(symbol) -> dict | None:
