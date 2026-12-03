@@ -48,8 +48,9 @@ function ChartAppGate() {
   if (!isOwner) return <Navigate to="/login" state={{ from: "/chart-app" }} replace />;
   return <ChartAppPage />;
 }
+/* ‏D892: روابطُ البريد — الاستعادةُ والتأكيد، بلا دخول. تُنزَّل حين تُفتح: الدخولُ وحده في الملفّ الأوّل (‏D814 — قِيس في اللجنة) */
+const AuthLinkPage = React.lazy(() => import("./pages/AuthLinkPage"));
 import LoginPage       from "./pages/LoginPage";
-import AuthLinkPage    from "./pages/AuthLinkPage";   // ‏D892: روابطُ البريد — الاستعادةُ والتأكيد، بلا دخول
 
 /** بعد ظهور الصفحة الأولى: البقيةُ تُجلب في وقت الفراغ واحدةً بعد أخرى — فلا ينتظر التنقّلُ شبكة */
 let warmed = false;

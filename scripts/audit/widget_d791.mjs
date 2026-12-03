@@ -106,7 +106,8 @@ async function scriptSuite(script) {
   // ١ · في الويدجت، متوسّط، رمزٌ محفوظ
   const s1 = await runWidget(script, { inWidget: true, family: "medium", keychain: { [KEY]: TOKEN }, server: ok200(DATA) });
   const t1 = T(s1), r1 = s1.requests[0] || {};
-  const lead = (s1.widget?.items || []).filter(x => x instanceof WText);
+  // ‏D900: الثروةُ في سطرٍ واحدٍ مع زرّ صقر — فالنصوصُ الأولى تُلتقط من الويدجت كلِّه لا من مستواه الأعلى وحده
+  const lead = texts(s1.widget).filter(x => x.text === "إجمالي الثروة" || x.text === "10,500" || x.text.endsWith(" اليوم"));
   say(!s1.error && r1.url === `${API}/widget/summary` && r1.headers?.["X-Widget-Token"] === TOKEN && !String(r1.url).includes(TOKEN),
       "ب١ السكربتُ يطلب ‏/widget/summary من عنوان التطبيق، والرمزُ في ترويسة ‏X-Widget-Token لا في الرابط", s1.error || r1.url);
   const want1 = ["المحفظة الرئيسية", "إجمالي الثروة", "10,500", "−34  (−0.59%) اليوم", "صافي الربح", "+500", "عائد المحفظة", "+9.52%", "تاسي", "11,500  +0.50%"];

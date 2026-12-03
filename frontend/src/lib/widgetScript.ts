@@ -7,7 +7,14 @@
    الألوانُ قيمُ رموز التطبيق في ‏globals.css (المظهران بـ‏Color.dynamic):
      --bg · --ink · --ink-muted · --brand-ink · --hairline؛ والربحُ والخسارة: في الداكن ‏--pos-ink · --neg-ink، وفي الفاتح ‏--st-open · --st-closed
      (‏#15803d · #b91c1c — 5.02:1 و6.47:1 على الأبيض؛ ‏--pos-ink الفاتح #16a34a دون 4.5:1 لنصٍّ صغير). وأصغرُ خطٍّ 10 (≥ 9.5).
-   والأرقامُ لاتينية، والنصُّ عربيّ، والمحاذاةُ يمين. */
+   والأرقامُ لاتينية، والنصُّ عربيّ، والمحاذاةُ يمين.
+
+   ‏D900 (المالك 2026-12-03: «ضع زرّاً في الويدجت لصقر أيضاً — … ظهر لي بالنصّ عندما استخدمته»):
+     · في المتوسّط والكبير زرُّ «صقر» يفتح مكتبَه (‏/watchlist?tab=lab): في سطر الثروة بالملخّص فلا يزيد الويدجتَ طولاً، وفي رأس القائمة.
+       والصغيرُ وشاشةُ القفل هدفٌ واحدٌ في iOS (رابطُ الويدجت كلِّه) فلا زرَّ فيهما. وأرضيّتُه ‏--field وإطارُه ‏--hairline وكلمتُه ‏--brand-ink.
+     · كلُّ رسالةٍ تذكر الخادمَ الذي يقرؤه السكربت: السكربتُ يحمل عنوانَ التطبيق الذي نُسخ منه، فإن نُسخ قبل نقل التطبيق بقي يطلب
+       الخادمَ السابق ورسم «تعذّر التحديث» نصّاً — فيُعرف السببُ من الويدجت نفسه، والرسالةُ تدلّ على نسخه من جديد.
+     · وخطأٌ غيرُ متوقَّع يرسمه Scriptable نصّاً أحمرَ بالإنجليزية — فيُعرض رسالةً عربيةً «تعذّر العرض» بسببه وبالخادم. */
 
 const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشاشة الرئيسية (Scriptable)
 // يقرأ ملخّصَ محفظتك من خادم التطبيق برمز الويدجت (من الإعدادات ← ويدجت الآيفون).
@@ -18,6 +25,8 @@ const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشا
 
 const ORIGIN = __ORIGIN__;
 const API = __API__;
+const SAQR = ORIGIN + "/watchlist?tab=lab";                // ‏D900: مكتبُ صقر في التطبيق
+const HOST = ORIGIN.replace(/^https?:\/\//, "");          // ‏D900: الخادمُ الذي يقرؤه هذا السكربت — يُذكر في كلّ رسالة
 const KEY = "smart_portfolio_widget_token";
 const CACHE = "smart_portfolio_widget.json";
 const LOGOS = "smart_portfolio_logos";
@@ -27,6 +36,7 @@ const COL = {
   bg: C("#ffffff", "#0d0d0d"), ink: C("#111111", "#ffffff"), muted: C("#4a4a4a", "#b3b3b3"),
   brand: C("#4f46e5", "#a5b4fc"), line: C("#e6e6e6", "#242424"),
   pos: C("#15803d", "#34d399"), neg: C("#b91c1c", "#f87171"),
+  field: C("#f7f3ec", "#1a1a1a"),                          // ‏--field: الحقولُ والأزرارُ الشبحية (‏D900: زرُّ صقر)
 };
 
 const NA = "غير متوفّر";
@@ -89,6 +99,22 @@ function row(parent, label, value, color, size) {
   return s;
 }
 
+// ‏D900: زرُّ صقر — رابطُ جزءٍ من الويدجت لا يعمل في iOS إلا في المتوسّط والكبير؛ ارتفاعُه ثابتٌ وعرضُه بقدر كلمته
+function saqr(parent, h) {
+  const b = parent.addStack();
+  b.url = SAQR;
+  b.size = new Size(0, h);
+  b.setPadding(0, 12, 0, 12);
+  b.layoutHorizontally();
+  b.centerAlignContent();
+  b.backgroundColor = COL.field;
+  b.borderColor = COL.line;
+  b.borderWidth = 1;
+  b.cornerRadius = h / 2;
+  const t = b.addText("صقر"); t.font = Font.boldSystemFont(h >= 24 ? 13 : 11); t.textColor = COL.brand; t.lineLimit = 1;
+  return b;
+}
+
 function header(w, d, stale) {
   const s = w.addStack();
   s.layoutHorizontally();
@@ -106,7 +132,13 @@ function build(d, stale, family) {
   header(w, d, stale);
   w.addSpacer(6);
   txt(w, "إجمالي الثروة", 10, COL.muted, false);
-  txt(w, n0(d.wealth), family === "small" ? 22 : 26, COL.ink, true);
+  if (family === "small") txt(w, n0(d.wealth), 22, COL.ink, true);
+  else {                                                     // ‏D900: الزرُّ في سطر الثروة — أقصرُ من رقمها فلا يزيد الطول
+    const r = w.addStack(); r.layoutHorizontally(); r.centerAlignContent();
+    saqr(r, 28);
+    r.addSpacer();
+    txt(r, n0(d.wealth), 26, COL.ink, true);
+  }
   const day = d.day_change == null ? NA : sg(d.day_change) + abs0(d.day_change) + "  (" + pct(d.day_change_pct) + ") اليوم";
   txt(w, day, 11, tone(d.day_change), true);
   w.addSpacer(family === "small" ? 6 : 8);
@@ -194,6 +226,7 @@ async function buildList(d, stale, family) {
   const shown = items.slice(0, cap);
   const imgs = await Promise.all(shown.map(it => logo(it.logo)));
   const h = w.addStack(); h.layoutHorizontally(); h.centerAlignContent();
+  if (!one) { saqr(h, 20); h.addSpacer(8); }                 // ‏D900
   const tm = h.addText((stale ? "آخر تحديث " : "") + hhmm(d.at)); tm.font = Font.systemFont(10); tm.textColor = COL.muted;
   if (items.length > cap) { h.addSpacer(6); const more = h.addText("+" + (items.length - cap)); more.font = Font.systemFont(10); more.textColor = COL.muted; }
   h.addSpacer();
@@ -236,6 +269,8 @@ function message(title, body) {
   w.addSpacer(6);
   txt(w, title, 13, COL.ink, true);
   const b = w.addText(body); b.font = Font.systemFont(11); b.textColor = COL.muted; b.rightAlignText();
+  w.addSpacer(6);
+  txt(w, "الخادم: " + HOST, 10, COL.muted, false);        // ‏D900: أيُّ خادمٍ يقرؤه السكربت — فيُعرف السكربتُ القديم من الويدجت نفسه
   return w;
 }
 
@@ -288,7 +323,7 @@ async function main() {
   else {
     const c = readCache(key);
     w = c ? await view(c, true)
-          : (acc ? accessoryMsg("تعذّر التحديث") : message("تعذّر التحديث", "لا اتصال بالخادم الآن — سيُعاد المحاولة تلقائياً."));
+          : (acc ? accessoryMsg("تعذّر التحديث") : message("تعذّر التحديث", "لا اتصال بالخادم الآن، وستُعاد المحاولةُ تلقائياً — وإن دام فانسخ السكربتَ من جديد من إعدادات التطبيق."));
   }
   if (config.runsInWidget) Script.setWidget(w);
   else if (family === "small") await w.presentSmall();
@@ -297,7 +332,14 @@ async function main() {
   Script.complete();
 }
 
-await main();
+// ‏D900: خطأٌ غيرُ متوقَّع يرسمه Scriptable نصّاً أحمرَ بالإنجليزية — فيُعرض رسالةً عربيةً بسببه وبالخادم
+try { await main(); }
+catch (e) {
+  const fam = String(config.widgetFamily || "medium");
+  const w = fam.indexOf("accessory") === 0 ? accessoryMsg("تعذّر العرض") : message("تعذّر العرض", String((e && e.message) || e).slice(0, 140));
+  if (config.runsInWidget) Script.setWidget(w); else await w.presentMedium();
+  Script.complete();
+}
 `;
 
 /** السكربتُ بعنوان التطبيق الذي فُتح منه — بلا رمزٍ فيه. */

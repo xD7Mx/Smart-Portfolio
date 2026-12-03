@@ -39,6 +39,9 @@ st = (OPS / "backup_setup.sh").read_text(encoding="utf-8") + (OPS / "backup_cron
 dr = (OPS / "backup_drill.sh").read_text(encoding="utf-8")
 wf = (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8")
 code = lambda s: "\n".join(l for l in s.splitlines() if not l.lstrip().startswith("#"))   # noqa: E731
+# ‏D892: كلُّ سرٍّ في سير العمل مقيَّدٌ بمهمّته «${{ inputs.task == 'X' && secrets.Y || '' }}» — وهذه الأربعةُ وحدها
+SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD")}
+_gated = lambda s: re.findall(r"\$\{\{ inputs\.task == '(\w+)' && secrets\.(\w+) \|\| '' \}\}", s)   # noqa: E731
 
 tarline = bk[bk.index('$SUDO tar -C "$ROOT" -czf -'):bk.index('"${PARTS[@]}" > "$WORK/files.tgz"')]
 # ‏D871: ملفّاتُ التطبيق المكتوبةُ باسم المدير تُقرأ بصلاحيته، والمخرَجُ بإعادة توجيه السكربت فيملكه مستخدمُه (لا ملفٌّ للمدير لا يقرؤه gpg)
@@ -53,7 +56,8 @@ leak = [l for l in code(st).splitlines() if re.search(r"(echo|printf).*\$\{?(GDR
 check(not leak and 'scope = drive.file' in st and 'os.chmod(sys.argv[1], 0o600)' in st and 'chmod 600 "$CONF/pass"' in st
       and "GDRIVE_TOKEN: ${{ inputs.task == 'backup_setup' && secrets.GDRIVE_TOKEN || '' }}" in wf
       and "BACKUP_PASSPHRASE: ${{ inputs.task == 'backup_setup' && secrets.BACKUP_PASSPHRASE || '' }}" in wf
-      and wf.count("secrets.") == 2,
+      # ‏D892: وسرّا البريد (‏SES) لمهمّة mail_setup وحدها — فكلُّ سرٍّ في سير العمل مقيَّدٌ بمهمّته، ولا سرَّ غيرُ هذه الأربعة
+      and wf.count("secrets.") == len(_gated(wf)) and set(_gated(wf)) == SECRETS,
       "١ب والسرّان لا يصلان إلا مهمّةَ الإعداد، ولا يُطبعان، ويُكتبان 600، ونطاقُ الدرايف ما ينشئه التطبيقُ وحده", f"{len(leak)} سطرَ تسريب")
 # ‏D868 (قِيس على الخادم 2026-12-02): rclone الحديث يطبع الرمزَ مرمَّزاً بـbase64 لا نصَّ JSON — فرفض الإعدادُ رمزاً صحيحاً
 blk = st[st.index("python3 - \"$CONF/rclone.conf\" <<'PY'"):]

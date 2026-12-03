@@ -638,6 +638,7 @@ python3 scripts/audit/email_auth_d892.py || _note "$LINENO"   # ‏D892 · D899:
 _node scripts/audit/email_ui_d892.mjs || _note "$LINENO"   # ‏D892: «نسيت كلمة المرور؟» والتسجيلُ بالبريد وصفحةُ الرابط — في المتصفّح
 python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
+_node scripts/audit/widget_saqr_d900.mjs || _note "$LINENO"   # ‏D900: زرُّ صقر في الويدجت المتوسّط والكبير، ورسائلُه تذكر الخادمَ الذي يقرؤه، وخطؤه رسالةٌ عربية، و«لم يتّصل» في البطاقة
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

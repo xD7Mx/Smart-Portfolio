@@ -34,6 +34,9 @@ boot = (OPS / "lightsail_bootstrap.sh").read_text(encoding="utf-8")
 mig = (OPS / "migrate.sh").read_text(encoding="utf-8")
 rem = (OPS / "migrate_remote.sh").read_text(encoding="utf-8")
 bk = (OPS / "backup.sh").read_text(encoding="utf-8")
+# ‏D892: كلُّ سرٍّ مقيَّدٌ بمهمّته «${{ inputs.task == 'X' && secrets.Y || '' }}» — وهذه الأربعةُ وحدها
+SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD")}
+_gated = re.findall(r"\$\{\{ inputs\.task == '(\w+)' && secrets\.(\w+) \|\| '' \}\}", wf)
 fail = 0
 
 
@@ -57,7 +60,8 @@ check("default: new" in host and "- new" in host and "- old" in host
 check(mig_case.count('[ "$H" = old ] ||') == 1 and mig_case.count('[ "$H" = new ] ||') == 2
       and 'bash scripts/ops/migrate.sh "${T#migrate_}"' in mig_case and 'migrate_remote.sh trust "$P"' in mig_case
       and "migrate_remote.sh untrust" in mig_case
-      and wf.count("secrets.") == 2 and "inputs.task == 'backup_setup' && secrets.GDRIVE_TOKEN" in wf,
+      # ‏D892: كلُّ سرٍّ مقيَّدٌ بمهمّته (النسخُ لـbackup_setup والبريدُ لـmail_setup) — فلا سرَّ يصل مهمّةَ نقل
+      and wf.count("secrets.") == len(_gated) and set(_gated) == SECRETS and not any(t.startswith("migrate") for t, _ in _gated),
       "١ب كلُّ مهمّة نقلٍ ترفض الخادمَ الآخر، ولا سرَّ يصلها")
 
 # ── ٢ التجهيز
