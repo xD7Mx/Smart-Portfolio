@@ -622,12 +622,13 @@ export const D7M_DEFAULTS = {
   fibLabelPos: "above" as "above" | "on" | "below",   // ‏D772: فوق خطّه كتريدنق فيو
   /* ‏D799 (المالك 2026-11-24): «خلّها ثابتة — أو خيارٌ: ثابتة أو متحرّكة»: ثابتةٌ تبدأ من أوّل نقطتَي الموجة وتقف عندها؛ ومتحرّكةٌ على عرض الشاشة */
   fibAnchor: "fixed" as "fixed" | "moving",
-  fibV: 5,                                   // رقمُ ترحيل الإعدادات (‏D783: الأربعَ عشرةَ في «الكل» · ‏D784: الستّةُ في «مختصر»)
+  fibV: 6,                                   // رقمُ ترحيل الإعدادات (‏D783: الأربعَ عشرةَ في «الكل» · ‏D784: الستّةُ في «مختصر» · ‏D884: الفيوابُ مطفأ)
   /* ‏D756: «الاتجاهُ الرئيسيّ والفرعيّ خياران في الإعدادات» */
   trend: true, trendMajor: true, trendMinor: true, trendPP: 15, trendShapes: false,
   /* ‏D756: «خطُّ المنتصف النقطيّ في القناة ليس جميلاً — خيارُ إظهاره أو لا»، والافتراضيُّ بلا خطّ */
   channel: true, chMid: false, chDev: 3, chDepth: 20,
-  vwap: true, vwapAnchor: "Session" as "Session" | "Week" | "Month" | "Year", vwapBand: false, vwapMult: 1,
+  /* ‏D884 (المالك 2026-12-03): «اجعل الفيواب مطفأً في المؤشّر افتراضاً» — يبقى خياراً في الإعدادات */
+  vwap: false, vwapAnchor: "Session" as "Session" | "Week" | "Month" | "Year", vwapBand: false, vwapMult: 1,
   ema20: false, ema50: false, ema100: false, ema200: false, ema400: false,
   pdh: false, pdl: false, pdc: false, dOpen: false,
   dashboard: true, bull: 6, bear: -6,

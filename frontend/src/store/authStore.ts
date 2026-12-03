@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { switchIdentity } from "../lib/identity";
 
 const TOKEN_KEY = "sp_token";
 
@@ -14,13 +15,16 @@ interface AuthState {
  * on the backend silently rejecting them. */
 export const useAuthStore = create<AuthState>((set) => ({
   isOwner: !!localStorage.getItem(TOKEN_KEY),
+  /* ‏D883: الداخلُ لا يرث ذاكرةَ من سبقه ولا ما حفظه الجهازُ له (‏lib/identity) — قبل أن تُرسم شاشتُه */
   login: (token: string) => {
     localStorage.setItem(TOKEN_KEY, token);
+    switchIdentity(token);
     set({ isOwner: true });
   },
   logout: () => {
     localStorage.removeItem(TOKEN_KEY);
     set({ isOwner: false });
+    switchIdentity(null);
   },
 }));
 

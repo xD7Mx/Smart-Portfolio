@@ -6,7 +6,7 @@
   · وما ليس في القاعدة (ملفّاتُ التخطيط والملفّ الشخصيّ والصورة وبدايةُ المشروع وأهدافُ الأشرطة) يُحفظ للعضو في مجلّده
     ‏/app/data/users/u<رقمه>/ — والمالكُ على مساراته القديمة حرفاً.
   · والوصولُ **بالقائمة البيضاء**: ما لم يُذكر هنا يُردّ على العضو (403) — صقرٌ ومكتبةٌ وذكاءٌ ونسخٌ احتياطيّ ومجدولٌ وتلغرام
-    وتقاريرُ وأدواتُ التشخيص، وكلُّ نقطةٍ تُضاف غداً حتى تُفتح له بقرار. فالمنسيُّ مغلقٌ لا مفتوح.
+    وأدواتُ التشخيص، وكلُّ نقطةٍ تُضاف غداً حتى تُفتح له بقرار. فالمنسيُّ مغلقٌ لا مفتوح.
 """
 from __future__ import annotations
 
@@ -18,12 +18,16 @@ API_PREFIX = "/api/v1"
 MEMBER_GROUPS = frozenset({
     "portfolio", "portfolios", "companies", "holdings", "transactions", "installments", "cash", "dividends",
     "bonus", "goals", "notes", "allocation", "liquidity", "notifications",
+    # ‏D887 (المالك 2026-12-03: «أضف قسمَ التقارير لبقيّة الحسابات»): تقاريرُ المحفظة تُحسب من قاعدته وحدها (لا نموذجَ ولا ملفَّ مشترك)
+    "reports",
 })
 # من الإعدادات: ما يخصّه وحده (ملفّاتُه في مجلّده)
 MEMBER_SETTINGS = frozenset({"layout", "profile", "avatar", "server-time", "project-start"})
 MEMBER_AUTH = frozenset({"me", "change-password"})
-# من السوق: القراءةُ العامّة وقائمةُ المتابعة والرسوم — لا صقرَ ولا توصياتِ الخيارات ولا مكتبَ الأبحاث ولا الذكاءَ ولا الكواشف
+# من السوق: القراءةُ العامّة وقائمةُ المتابعة والرسوم — لا صقرَ ولا توصياتِ الخيارات ولا الذكاءَ ولا الكواشف؛
+# و‏D885: التقريرُ اليوميّ من مكتب الأبحاث — تقريرُ السوق وحده يُعطى له (‏market.py · _report_for)، وكتابتُه للمالك وحده
 MEMBER_MARKET = frozenset({
+    "research-desk",
     "history", "frames", "company", "financials", "dividends", "ownership", "overview", "movers", "screener", "summary",
     "news", "events-market", "forecasts", "quarter-report", "quarter-reports", "tasi-stars", "official-names",
     "event-detail", "fair-value-models", "material-events", "corp-events", "health", "announcement-text", "directory",

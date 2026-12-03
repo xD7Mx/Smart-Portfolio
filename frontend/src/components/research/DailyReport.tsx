@@ -15,6 +15,7 @@ import PaperReader from "./PaperReader";
 import { marketApi, portfoliosApi } from "../../services/api";
 import { getActivePortfolioId } from "../../store/portfolioStore";
 import { useAuthStore } from "../../store/authStore";
+import { useIsMember } from "../../hooks/useMe";
 
 type Day = { date: string; label: string };
 /** «الأحد 15 نوفمبر 2026» ← الشهرُ «نوفمبر 2026» واليومُ «15» — والأيامُ بترتيبها تحت شهرها */
@@ -41,7 +42,9 @@ function DownloadIc({ busy }: { busy: boolean }) {
 }
 
 export default function DailyReport() {
-  const owner = useAuthStore((s: any) => s.isOwner);
+  /* ‏D885: لغير المالك تقريرُ السوق وحده — بلا اختيار محفظةٍ ولا زرّ كتابة (الخادمُ يحسم ذلك على كلّ حال) */
+  const member = useIsMember();
+  const owner = useAuthStore((s: any) => s.isOwner) && !member;
   const [day, setDay] = useState<string | null>(null);
   const [pf, setPfState] = useState<string>(() => { try { return localStorage.getItem("sp_report_pf") || ""; } catch { return ""; } });
   const setPf = (v: string) => { setPfState(v); setDay(null); try { localStorage.setItem("sp_report_pf", v); } catch { /* */ } };
@@ -179,7 +182,7 @@ export default function DailyReport() {
       </div>
 
       {/* ‏D788: لأيّ محفظة — أو بلا محفظة، أو المحافظُ مجتمعةً */}
-      <div className="seg inline-flex rl-pf" role="group" aria-label="محفظةُ التقرير" data-role="rl-pf">
+      {!member && <div className="seg inline-flex rl-pf" role="group" aria-label="محفظةُ التقرير" data-role="rl-pf">
         <button type="button" className={"seg-btn chip" + (cur === "none" ? " on" : "")} aria-pressed={cur === "none"} onClick={() => setPf("none")} data-v="none">بلا محفظة</button>
         {live.length > 1 && (
           <button type="button" className={"seg-btn chip" + (cur === "all" ? " on" : "")} aria-pressed={cur === "all"} onClick={() => setPf("all")} data-v="all">كلّ المحافظ</button>
@@ -188,7 +191,7 @@ export default function DailyReport() {
           <button key={p.id} type="button" className={"seg-btn chip" + (cur === String(p.id) ? " on" : "")} aria-pressed={cur === String(p.id)}
             onClick={() => setPf(String(p.id))} data-v={String(p.id)}>{p.name}</button>
         ))}
-      </div>
+      </div>}
       {head.data?.market_only && cur === "all" && (
         <p className="sq-muted" data-role="rl-pf-note">لم يُكتب تقريرُ المحافظ مجتمعةً لهذا اليوم — صفحاتُ السوق وحدها، ويُكتب من جلسة اليوم.</p>
       )}
@@ -209,7 +212,7 @@ export default function DailyReport() {
       )}
 
       {!rep ? (
-        <div className="rl-empty card" data-role="rl-empty">{head.isPending ? "…" : "يصدر التقرير اليومي بعد إغلاق السوق."}</div>
+        <div className="rl-empty card" data-role="rl-empty">{head.isPending ? "…" : running ? "يُكتب تقريرُ اليوم — يظهر هنا خلال دقائق." : "يصدر التقرير اليومي بعد إغلاق السوق."}</div>
       ) : (
         <div ref={wrapRef} className="rl-paper" data-ready={ready ? "1" : "0"} data-role="rl-doc" data-scale={scale.toFixed(3)}>
           {paper.data && (

@@ -86,8 +86,9 @@ const bgOf = el => { let e = el; while (e) { const c = getComputedStyle(e).backg
   await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load" });
   await page.waitForTimeout(2500);
   const hrefs = await page.evaluate(() => [...document.querySelectorAll("nav a[href]")].map(a => a.getAttribute("href")));
-  say(hrefs.includes("/portfolio") && !hrefs.some(h => ["/library", "/ai", "/reports"].includes(h)),
-      "١ القائمةُ للحساب الآخر بلا المكتبة والذكاء والتقارير", hrefs.join(" "));
+  // ‏D887 (المالك 2026-12-03): «التقارير» لكلّ حساب — من قاعدته وحده؛ والمكتبةُ وتحليلُ الذكاء للمالك
+  say(hrefs.includes("/portfolio") && hrefs.includes("/reports") && !hrefs.some(h => ["/library", "/ai"].includes(h)),
+      "١ القائمةُ للحساب الآخر بلا المكتبة والذكاء — وفيها «التقارير» (‏D887)", hrefs.join(" "));
   await page.goto(`http://localhost:${PORT}/library`, { waitUntil: "load" });
   await page.waitForTimeout(2000);
   say(new URL(page.url()).pathname === "/portfolio", "١ وفتحُ صفحةٍ للمالك برابطها يعيده إلى المحفظة", page.url());
@@ -141,7 +142,7 @@ for (const theme of ["light", "dark"]) { // ٢ لوحةُ المالك في ال
                                          banner: document.querySelector('[data-role="view-banner"]')?.textContent || "" }));
   if (SHOT) await page.screenshot({ path: join(SHOT, "accounts-view.png") });
   const vh = await page.evaluate(() => [...document.querySelectorAll("nav a[href]")].map(a => a.getAttribute("href")));
-  say(vh.includes("/portfolio") && !vh.some(h => ["/library", "/ai", "/reports"].includes(h)) && (await page.locator(".chat-fab").count()) === 0,
+  say(vh.includes("/portfolio") && !vh.some(h => ["/library", "/ai"].includes(h)) && (await page.locator(".chat-fab").count()) === 0,
       "٣ وفي العرض يرى المالكُ ما يراه صاحبُ الحساب نفسُه — بلا صفحات المالك ولا «صقر»", vh.join(" "));
   say(b.tok === "view-tok" && b.own === "owner-or-member" && b.banner.includes("guest1") && b.banner.includes("قراءةٌ فقط"),
       "٣ «عرض» يفتح حسابَ الضيف بشريط «تعرض حساب guest1 — قراءةٌ فقط»، وتوكنُ المالك محفوظٌ كما هو", JSON.stringify(b));

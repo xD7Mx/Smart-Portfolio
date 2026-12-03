@@ -5,6 +5,7 @@ import { Search, Plus, X, ChevronDown, Check, Pencil, Trash2 } from "lucide-reac
 import LivePrice from "../common/LivePrice";
 import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
+import { useIsMember } from "../../hooks/useMe";
 import { searchCompanies } from "../../data/saudiCompanies";
 import CompanyLogo from "../common/CompanyLogo";
 import { useAppStore } from "../../store/appStore";
@@ -56,14 +57,16 @@ export default function WatchlistTab({ onOpen }: { onOpen: (symbol: string) => v
   const roomSymbols = useAppStore((s: any) => s.roomSymbols) as string[] | undefined;
   const setRoomSymbols = useAppStore((s: any) => s.setRoomSymbols);
   const moved = useRef(false);
+  /* ‏D883: نقلٌ قديمٌ لرموز المالك — لا يُجرى لحسابٍ آخر (كان يضيف ما في الجهاز من رموز المالك إلى قائمة الحساب الجديد) */
+  const member = useIsMember();
   useEffect(() => {
-    if (moved.current || !owner || gid == null || isLoading || !roomSymbols?.length) return;
+    if (moved.current || !owner || member || gid == null || isLoading || !roomSymbols?.length) return;
     moved.current = true;
     const have = new Set(rows.map((r: any) => String(r.symbol)));
     const todo = roomSymbols.filter(x => /^\d{4}$/.test(x) && !have.has(x));
     Promise.allSettled(todo.map(x => marketApi.watchAdd(x, undefined, gid)))
       .then(res => { if (res.every(r => r.status === "fulfilled")) setRoomSymbols([]); invalidateWatchlist(qc); });
-  }, [owner, gid, isLoading, roomSymbols, rows]);
+  }, [owner, member, gid, isLoading, roomSymbols, rows]);
 
   const [editing, setEditing] = useState(false);
   const setActive = (id: number) => { setActiveId(id); localStorage.setItem(KEY, String(id)); };

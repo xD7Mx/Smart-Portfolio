@@ -2272,10 +2272,53 @@ def _report_key(pf: str | None):
     return active_pid() or 0
 
 
+# ══ ‏D885: التقريرُ اليوميّ لبقيّة الحسابات — تقريرُ السوق وحده ══
+# المالك 2026-12-03: «التقريرُ اليوميّ اجعله يظهر على جميع الحسابات إن لم تكن هناك مشكلة». والمشكلةُ أنّ تقاريرَ المكتب تُكتب لمحافظ
+# المالك (ملفٌّ برقم محفظته) — مراكزُه ونصٌّ كتبه النموذجُ وهو يراها؛ ورقمُ محفظة العضو يطابق رقمَ محفظة المالك فيقرأ تقريرَه. فالعضوُ
+# (ومن يعرض حسابَه) لا يُعطى إلا تقريرَ السوق وحده (‏RD.MARKET): بأرقام الجلسة نفسِها ونصٍّ كُتب بلا مراكز المالك — أيّاً كان ما يطلب.
+_MK_RUN = {"on": False, "day": None, "at": 0.0}
+
+
+def _member_desk() -> bool:
+    from app.core.tenancy import member_uid
+    return bool(member_uid())
+
+
+def _market_only(r: dict | None) -> dict | None:
+    return {**r, "positions": [], "picks": [], "portfolio": [], "watch": [], "market_only": True} if r else None
+
+
+def _ensure_market_report() -> None:
+    """تقريرُ السوق لآخر جلسةٍ إن لم يُكتب بعد (حسابٌ أُنشئ بعد كتابة تقارير اليوم) — في الخلفية مرّةً، والصفحةُ تتابع حاله."""
+    import asyncio
+    import time as _t
+    from app.services import research_desk as RD
+    day = RD.latest_day()
+    if not day or day in RD.report_dates(RD.MARKET) or _MK_RUN["on"]:
+        return
+    if _MK_RUN["day"] == day and _t.time() - _MK_RUN["at"] < 1800:         # تعذّر قبل قليل — لا يُعاد في كلّ طلب
+        return
+    _MK_RUN.update(on=True, day=day, at=_t.time())
+
+    async def _go():
+        from app.core.database import set_db_route
+        set_db_route(None)                                       # مهمّةٌ عامّة — لا تحمل توجيهَ قاعدة العضو الذي أطلقها
+        try:
+            await RD.compose_market(day)
+        except Exception as e:                                    # noqa: BLE001
+            logger.warning(f"تقريرُ السوق: {type(e).__name__}")
+        finally:
+            _MK_RUN["on"] = False
+    asyncio.create_task(_go())
+
+
 def _report_for(pf: str | None, day: str | None):
-    """التقريرُ المطلوب — وإن لم يُكتب تقريرُ المحافظ مجتمعةً ليومٍ مضى (قبل ‏D788) فتقريرُ النشطة بصفحات السوق وحدها."""
+    """التقريرُ المطلوب — وإن لم يُكتب تقريرُ المحافظ مجتمعةً ليومٍ مضى (قبل ‏D788) فتقريرُ النشطة بصفحات السوق وحدها.
+    و‏D885: لغير المالك تقريرُ السوق وحده أيّاً كان ما يطلب."""
     from app.core.portfolio_scope import active_pid
     from app.services import research_desk as RD
+    if _member_desk():
+        return RD.MARKET, _market_only(RD.load_report(RD.MARKET, day)), True
     key = _report_key(pf)
     r = RD.load_report(key, day)
     if r and (not day or r.get("date") == day or pf != "all"):
@@ -2291,7 +2334,10 @@ async def research_desk_view(day: str | None = None, pf: str | None = None):
     from app.core.portfolio_scope import active_pid
     from app.services import research_desk as RD
     from app.services.research_paper import day_label
-    pid = active_pid() or 0
+    member = _member_desk()
+    if member:
+        _ensure_market_report()
+    pid = RD.MARKET if member else (active_pid() or 0)
     key, r, market_only = _report_for(pf, day)
     head = None
     if r:
@@ -2299,8 +2345,9 @@ async def research_desk_view(day: str | None = None, pf: str | None = None):
         head = {"date": r["date"], "label": day_label(r["date"]), "headline": r.get("headline"), "close": t.get("close"), "pct": t.get("pct"),
                 "view": ((r.get("market") or {}).get("tech") or {}).get("view"), "picks": len(r.get("picks") or [])}
     dates = sorted(set(RD.report_dates(pid)) | set(RD.report_dates(key) if key != pid else []), reverse=True)
-    return success_response({"report": head, "dates": [{"date": d, "label": day_label(d)} for d in dates], "running": dict(_RD_RUN),
-                             "pf": pf or "", "market_only": market_only or pf == "none"})
+    running = ({"on": _MK_RUN["on"], "msg": "يُكتب تقريرُ السوق" if _MK_RUN["on"] else ""} if member else dict(_RD_RUN))
+    return success_response({"report": head, "dates": [{"date": d, "label": day_label(d)} for d in dates], "running": running,
+                             "pf": "" if member else (pf or ""), "market_only": market_only or pf == "none"})
 
 
 @router.get("/research-desk/paper")
@@ -2391,7 +2438,7 @@ async def research_desk_pdf_view(k: str, day: str, mo: str, exp: int, sig: str):
     from app.services.research_paper import pdf
     if exp < _t.time() or not hmac.compare_digest(sig, _pdf_sig(k, day, mo, exp)):
         raise HTTPException(status_code=403, detail="انتهى الرابط — اضغط «PDF» من جديد.")
-    r = RD.load_report("all" if k == "all" else int(k), day) if (k == "all" or k.isdigit()) else None
+    r = RD.load_report(k if k in ("all", RD.MARKET) else int(k), day) if (k in ("all", RD.MARKET) or k.isdigit()) else None
     if not r or r.get("date") != day:
         raise HTTPException(status_code=404, detail="لا تقريرَ لهذا اليوم.")
     if mo == "1":

@@ -6,6 +6,10 @@ import { registerSW } from "./registerSW";
 import { applyOfficialNames } from "./data/saudiCompanies";
 import { marketApi } from "./services/api";
 import { getToken } from "./store/authStore";
+import { bootIdentity } from "./lib/identity";
+
+/* ‏D883: الجلسةُ القائمةُ تُوسَم صاحبةً لما في الجهاز — ووسمٌ لغيرها يُعيده إلى أصله قبل أوّل رسم */
+try { bootIdentity(localStorage.getItem("sp_token")); } catch { /* وضعُ التصفّح الخاصّ */ }
 
 /* أسماءُ «تداول» الرسمية تُطبَّق قبل الرسم (D520) — ومهلةٌ قصيرةٌ فلا
    ينتظر التطبيقُ خادماً بطيئاً؛ تعذّرُها يُبقي الدليلَ كما هو.

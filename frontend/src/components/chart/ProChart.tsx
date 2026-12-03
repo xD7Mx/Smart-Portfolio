@@ -274,7 +274,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       if ((Number(sv.fibV) || 1) < 3) m.fibLabelPos = "above";
       /* ‏D784 (المالك 2026-11-22): «مختصر ستّةُ خطوطٍ لا ثلاثة — كلُّ خطّين منطقة… وتُطبَّق على الجميع»: الستّةُ ظاهرةٌ مرّةً واحدة */
       if ((Number(sv.fibV) || 1) < 5) m.fibLevels = { ...m.fibLevels, ...Object.fromEntries(FIB_SIX.map(lv => [String(lv), true])) };
-      return { ...m, fibV: 5 }; } catch { return D7M_DEFAULTS; }
+      /* ‏D884 (المالك 2026-12-03): «اجعل الفيواب مطفأً في المؤشّر افتراضاً» — مرّةً واحدة، وما يختاره المالكُ بعدها يبقى */
+      if ((Number(sv.fibV) || 1) < 6) m.vwap = false;
+      return { ...m, fibV: 6 }; } catch { return D7M_DEFAULTS; }
   });
   const saveCfg = (c: D7MSettings) => { setCfgState(c); lsSet("sp_d7m_cfg_v2", JSON.stringify(c)); };
   const [showCfg, setShowCfg] = useState(false);

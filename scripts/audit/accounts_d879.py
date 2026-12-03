@@ -66,15 +66,17 @@ os.environ.setdefault("DATABASE_URL", "postgresql://x@/x")
 sys.path.insert(0, str(B))
 from app.core.tenancy import member_allowed  # noqa: E402
 
-deny = ["/api/v1/market/saqr", "/api/v1/market/saqr/run", "/api/v1/market/options-picks", "/api/v1/market/research-desk",
+# ‏D885 · D887 (المالك 2026-12-03): التقريرُ اليوميّ (تقريرُ السوق وحده) والتقاريرُ لكلّ حساب — انتقلا من «المرفوض» إلى «المسموح»
+deny = ["/api/v1/market/saqr", "/api/v1/market/saqr/run", "/api/v1/market/options-picks",
         "/api/v1/market/chart-read", "/api/v1/market/options-advice", "/api/v1/market/library", "/api/v1/market/stars-lab",
-        "/api/v1/ai/chat", "/api/v1/library", "/api/v1/backups", "/api/v1/reports", "/api/v1/scheduler/status",
+        "/api/v1/ai/chat", "/api/v1/library", "/api/v1/backups", "/api/v1/scheduler/status",
         "/api/v1/widget/status", "/api/v1/settings/integrations", "/api/v1/settings/telegram", "/api/v1/auth/accounts",
         "/api/v1/auth/sessions", "/api/v1/auth/revoke-all", "/api/v1/market/tadawul-probe", "/api/v1/unknown-future",
         "/api/v1/portfolio/../ai", "/api/v1/"]
 allow = ["/api/v1/portfolio/summary", "/api/v1/holdings", "/api/v1/transactions", "/api/v1/cash", "/api/v1/goals/progress",
          "/api/v1/settings/layout", "/api/v1/settings/profile", "/api/v1/auth/me", "/api/v1/auth/change-password",
-         "/api/v1/market/history/2222.SR", "/api/v1/market/watchlist", "/api/v1/market/drawings/2222"]
+         "/api/v1/market/history/2222.SR", "/api/v1/market/watchlist", "/api/v1/market/drawings/2222",
+         "/api/v1/reports", "/api/v1/market/research-desk", "/api/v1/market/research-desk/paper"]
 bad_deny = [p for p in deny if member_allowed(p)]
 bad_allow = [p for p in allow if not member_allowed(p)]
 check(not bad_deny and not bad_allow, "٢ القائمةُ البيضاء: ما للمالك مرفوضٌ على العضو، وما ليس فيها مرفوضٌ أصلاً",
@@ -150,7 +152,7 @@ async def main():
         R["wl_own"] = [x.get("symbol") for x in (snap(await G("/market/watchlist", own)) or [])]
         R["mem1"] = {"cash": snap(await G("/cash", mem)), "companies": [x.get("symbol") for x in snap(await G("/companies", mem)) or []],
                      "profile": snap(await G("/settings/profile", mem)), "draw": snap(await G("/market/drawings/2222", mem))}
-        R["denied"] = {p: (await G(p, mem)).status_code for p in ("/market/saqr", "/ai/status", "/library", "/backups", "/reports",
+        R["denied"] = {p: (await G(p, mem)).status_code for p in ("/market/saqr", "/ai/status", "/library", "/backups",
                                                                    "/auth/accounts", "/settings/integrations")}
         # لوحةُ المالك والعرض
         acc = snap(await G("/auth/accounts", own))

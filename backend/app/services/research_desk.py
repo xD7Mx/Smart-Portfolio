@@ -31,7 +31,8 @@ from loguru import logger
 KEEP_NOTES_DAYS = 365
 BACKFILL_V = 2                                                     # نسخةُ تقرير الأرشيف — ما كُتب بنسخةٍ أقدم يُعاد (‏D749: كُتبت الأولى بلا إغلاقات الشركات)
 ALL = "all"                                                      # ‏D788: مفتاحُ تقرير المحافظ مجتمعةً
-KEEP_REPORTS = 600                                                # تقريرٌ لكلّ محفظةٍ لكلّ جلسة — أرشيفٌ يتّسع لنحو سنة
+KEEP_REPORTS = 850                                                # تقريرٌ لكلّ محفظةٍ لكلّ جلسة — أرشيفٌ يتّسع لنحو سنة (‏D885: ومعه تقريرُ السوق)
+MARKET = "market"                                                # ‏D885: مفتاحُ تقرير السوق وحده — لبقيّة الحسابات
 MAX_PDF = 25 * 1024 * 1024
 MAX_TRIES = 4                                                     # ‏D806: قراءةٌ فشلت تُعاد حتى أربعَ مرّات — لا تُعلَّم «مقروءةً» من أوّل فشل
 DEADLINE_READ, DEADLINE_COMPOSE = 300.0, 200.0                    # ‏D806: مهلةُ النداء الكلّية بنماذجه كلّها — قراءةُ ملفٍّ وكتابةُ نصّ
@@ -547,7 +548,35 @@ def notes_text(srcs: list[dict], market: dict) -> dict:
             "watch": pick("risks", 3)}
 
 
-async def compose_text(srcs: list[dict], market: dict, ps: list[dict], today: date, pname: str, k: dict) -> tuple[dict, str]:
+# ‏D885: تقريرُ السوق وحده — النموذجُ لا يرى مراكزَ ولا اسمَ محفظة، والمطلوبُ منه سوقٌ بلا «محفظتنا»
+_MO_NOTE = ("لا محفظةَ في هذا التقرير — هو للسوق وحده لقرّاءٍ بلا محفظة: لا تذكر محفظةً ولا مراكزَ في أيّ قسم، "
+            "واجعل العنوانَ ما جرى في السوق، واترك \"portfolio\" قائمةً فارغة.")
+_MO_SWAPS = (("يربط الحدثَ بالمحفظة", "يربط الحدثَ بالسوق"), ("لمحفظة «السوق»", "للسوق وحده"),
+             ("، وما يعني مراكزَنا، ", "، "), ("ما جرى وما يعني محفظتنا", "ما جرى في السوق"))
+_MO_OURS = re.compile(r"محفظت(?:نا|ك|كم)|مراكز(?:نا|ك|كم)|مركز(?:نا|ك)")
+
+
+def _market_only_prompt(prompt: str) -> str:
+    for a, b in _MO_SWAPS:
+        if a in prompt:
+            prompt = prompt.replace(a, b)
+        else:
+            logger.warning("قسم الأبحاث/تقريرُ السوق: عبارةٌ لم تُوجد في نصّ الطلب ({})", a[:24])
+    return prompt
+
+
+def _market_only_clean(v: dict, market: dict) -> dict:
+    """ما بقي فيه «محفظتنا/مراكزنا» من سطرٍ لا يخصّ قارئاً بلا محفظة — يُسقط، والعنوانُ يعود إلى أرقام الجلسة."""
+    v = {**v, "portfolio": []}
+    if not v.get("headline") or _MO_OURS.search(str(v.get("headline"))):
+        v["headline"] = notes_text([], market)["headline"]
+    for key in ("local", "global", "watch"):
+        v[key] = [it for it in v.get(key) or [] if not _MO_OURS.search(str(it.get("text") if isinstance(it, dict) else it))]
+    return v
+
+
+async def compose_text(srcs: list[dict], market: dict, ps: list[dict], today: date, pname: str, k: dict,
+                       market_only: bool = False) -> tuple[dict, str]:
     """نصُّ التقرير — (النصّ، مصدرُه: ‏ai · notes · none). النموذجُ بنماذجه كلّها، ثمّ محاولةٌ ثانيةٌ بعد مهلة، ثمّ الأخبارُ من مصادرها —
     و‏D816: بلا مصدرٍ أصلاً فالعنوانُ من أرقام الجلسة (والباقي يكمله التطبيق في ‏compose_for)."""
     import asyncio
@@ -555,12 +584,16 @@ async def compose_text(srcs: list[dict], market: dict, ps: list[dict], today: da
         return notes_text([], market), "none"
     prompt = COMPOSE_PROMPT.format(pname=pname, today=today.isoformat(),
                                    sources="\n\n".join(_fmt_source(i + 1, n) for i, n in enumerate(srcs)),
-                                   context=_context(k["notes"], today, {n.get("key") for n in srcs}), portfolio=_fmt_positions(ps),
-                                   market=_market_line(market))
+                                   context=_context(k["notes"], today, {n.get("key") for n in srcs}),
+                                   portfolio=_MO_NOTE if market_only else _fmt_positions(ps), market=_market_line(market))
+    if market_only:
+        prompt = _market_only_prompt(prompt)
     for attempt in range(2):
         obj = await _gemini([{"text": prompt}], max_tokens=5000, temperature=0.2, deadline=DEADLINE_COMPOSE)
         if obj:
             v = validate(obj, len(srcs), {p["symbol"] for p in ps})
+            if market_only:
+                v = _market_only_clean(v, market)
             if v["local"] or v["global"]:
                 return v, "ai"
             LAST["why"] = "empty"
@@ -641,12 +674,13 @@ async def watch_self(market: dict) -> list[dict]:
     return out[:4]
 
 
-async def compose_for(db, pid: int, pname: str, market: dict, today: date | None = None) -> dict | None:
+async def compose_for(db, pid: int | str, pname: str, market: dict, today: date | None = None, market_only: bool = False) -> dict | None:
+    """تقريرُ محفظةٍ لجلسةٍ — و‏market_only (‏D885) تقريرُ السوق وحده: لا مراكزَ تُقرأ ولا تُعطى للنموذج، ولا اختيارات."""
     from app.services import research_paper as RP
     today = today or date.today()
     k = knowledge()
     srcs = recent_sources(k["notes"], today) + await wire_sources(today)
-    ps = await _positions(db)
+    ps = [] if market_only else await _positions(db)
     rows = {}
     try:
         from app.services.market_screener import get_cached_screener
@@ -668,9 +702,9 @@ async def compose_for(db, pid: int, pname: str, market: dict, today: date | None
             p["price"] = _px
         p["trend"] = RP.trend_of(rows.get(p["symbol"]))
         p["view"] = RP.position_view(p)
-    ai, text_source = await compose_text(srcs, market, ps, today, pname, k)
+    ai, text_source = await compose_text(srcs, market, ps, today, pname, k, market_only=market_only)
     # ‏D816: ما لم تأتِ به المصادرُ يكمله التطبيقُ من بياناته — مراكزُنا حين تعذّر النموذج، وما يُتابَع إن خلا، والجداولُ إن غابت عن التقريرين
-    if text_source != "ai" and not ai.get("portfolio"):
+    if text_source != "ai" and not ai.get("portfolio") and not market_only:
         ai["portfolio"] = portfolio_self(ps, srcs)
     if not ai.get("watch"):
         ai["watch"] = await watch_self(market)
@@ -683,13 +717,15 @@ async def compose_for(db, pid: int, pname: str, market: dict, today: date | None
             logger.warning("قسم الأبحاث/الأسواقُ الإقليمية: {}", type(e).__name__)
             reg2, sai2 = {}, []
         reg, sai = (reg if reg.get("rows") else reg2), (sai or sai2)
-    picks = await RP.picks_for({p["symbol"] for p in ps})
+    picks = [] if market_only else await RP.picks_for({p["symbol"] for p in ps})
     rep = {"date": today.isoformat(), "portfolio_id": pid, "portfolio_name": pname, "at": datetime.now().isoformat(timespec="minutes"),
            "market": market, "averages": RP.averages(st, today.isoformat()), "analysis": RP.market_analysis(market, RP.averages(st, today.isoformat())),
            "tech_text": list(RP.tech_commentary(market)), "regional": reg, "saibor": sai, "positions": ps, "picks": picks,
            "no_pick_reason": "" if picks else "لم يجتمع في أيّ سهمٍ اليومَ قرارُ شراءٍ وصعودٌ إلى القيمة العادلة واتجاهٌ صاعدٌ بلا تشبّع.",
            **ai, "n_sources": len(srcs), "n_house": sum(1 for s in srcs if not str(s.get("key") or "").startswith("wire:")),
            "text_source": text_source, "ai_why": "" if text_source == "ai" else LAST["why"]}
+    if market_only:
+        rep.update(positions=[], picks=[], portfolio=[], watch=[], no_pick_reason="", market_only=True)
     return rep
 
 
@@ -798,6 +834,46 @@ def load_report(pid: int | str, day: str | None = None) -> dict | None:
     return r if isinstance(r, dict) and isinstance(r.get("market"), dict) else None
 
 
+def latest_day() -> str | None:
+    """آخرُ جلسةٍ كُتب لها تقرير (أيُّ محفظة) — جلسةُ تقرير السوق المنتظَر."""
+    try:
+        days = {f.split("_")[0] for f in os.listdir(os.path.join(_dir(), "reports"))
+                if f.endswith(".json") and not f.endswith(f"_{MARKET}.json")}
+    except OSError:
+        return None
+    return max(days) if days else None
+
+
+def _market_of(day: str) -> dict | None:
+    """أرقامُ السوق لجلسةٍ من تقريرٍ مكتوبٍ لها — صفحاتُ السوق واحدةٌ في تقارير المحافظ كلّها، فلا يُعاد جمعُها."""
+    try:
+        names = sorted(f for f in os.listdir(os.path.join(_dir(), "reports"))
+                       if f.startswith(f"{day}_") and f.endswith(".json") and not f.endswith(f"_{MARKET}.json"))
+    except OSError:
+        return None
+    for name in sorted(names, key=lambda f: (not f.endswith(f"_{ALL}.json"), f)):
+        r = _load(os.path.join("reports", name), None)
+        if isinstance(r, dict) and isinstance(r.get("market"), dict):
+            return dict(r["market"])
+    return None
+
+
+async def compose_market(day: str | None = None, market: dict | None = None) -> dict | None:
+    """‏D885 (المالك 2026-12-03: «التقريرُ اليوميّ اجعله يظهر على جميع الحسابات إن لم تكن هناك مشكلة»): تقريرُ السوق وحده لبقيّة
+    الحسابات — صفحاتُ السوق نفسُها بأرقام جلستها، ونصُّه يكتبه النموذجُ **بلا مراكز المالك ولا اسم محفظته** (لا يراهما أصلاً)، فلا يحمل
+    من محفظته حرفاً؛ وما ذكر فيه «محفظتنا» يُسقط. لا يُرسَل، ويُقرأ بالرابط الموقَّع نفسِه."""
+    day = day or latest_day()
+    if not day:
+        return None
+    market = market if market is not None else _market_of(day)
+    if not market:
+        return None
+    r = await compose_for(None, MARKET, "السوق", market, date.fromisoformat(day), market_only=True)
+    if r:
+        save_report(r)
+    return r
+
+
 async def deliver(r: dict) -> bool:
     """الورقةُ ملفَّ PDF إلى تلغرام بتعليقٍ مؤرَّخ، وإشعارٌ في التطبيق — وإن تعذّرت الطباعةُ فالتعليقُ نصّاً."""
     from app.services import research_paper as RP
@@ -891,6 +967,15 @@ async def compose_all(send: bool = True, day: date | None = None, final: bool = 
                     rep[ALL] = {"local": len(r["local"]), "global": len(r["global"]), "picks": len(r["picks"]), "positions": len(r["positions"])}
         finally:
             reset_scope()
+    # ‏D885: وتقريرُ السوق وحده لبقيّة الحسابات — متى كان في التطبيق حسابٌ غيرُ المالك (وإلا فلا نداءَ للنموذج لا يُقرأ)
+    try:
+        from app.core.database import active_member_ids
+        if await active_member_ids():
+            r = await compose_market(today.isoformat(), market)
+            if r:
+                rep[MARKET] = {"local": len(r["local"]), "global": len(r["global"]), "text": r.get("text_source")}
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("قسم الأبحاث/تقريرُ السوق: {}", type(e).__name__)
     logger.info("قسم الأبحاث: التقارير {}", rep)
     return rep
 

@@ -30,4 +30,5 @@ export function useIsMember(): boolean {
 }
 
 /** صفحاتٌ للمالك وحده — لا تظهر لحسابٍ آخر في القائمة، وفتحُها برابطٍ يعيده إلى المحفظة. */
-export const OWNER_ONLY_PAGES = new Set(["library", "ai", "reports"]);
+/* ‏D887: «التقارير» لكلّ حساب (من قاعدته وحده) — والمكتبةُ وتحليلُ الذكاء للمالك */
+export const OWNER_ONLY_PAGES = new Set(["library", "ai"]);

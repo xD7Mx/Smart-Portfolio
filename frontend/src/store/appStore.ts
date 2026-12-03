@@ -23,6 +23,11 @@ function _pushLayout(payload: any) {
   }, 500);
 }
 
+/** ‏D883: حفظُ تخطيطٍ معلَّقٌ يُلغى عند تبدّل الحساب — كان يُطلق بعد نصف ثانيةٍ بتوكن الداخل الجديد وحمولةِ الخارج */
+export function cancelLayoutPush() {
+  if (_pushTimer) { clearTimeout(_pushTimer); _pushTimer = null; }
+}
+
 export interface GridItem { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number }
 export interface DashLayout { name: string; grid: GridItem[] }
 
@@ -50,6 +55,25 @@ const DEFAULT_GRID: GridItem[] = [
 export const DEFAULT_LAYOUTS: Record<string, DashLayout> = {
   default: { name: "الرئيسي", grid: DEFAULT_GRID },
 };
+
+/* ‏D886 (المالك 2026-12-03): «القائمةُ الجانبية: الترتيبُ الافتراضيّ اسمٌ طويلٌ ثمّ قصيرٌ وهكذا — حتى يكون أرتب». قِيس عرضُ كلّ اسمٍ
+   بخطّ التطبيق (‏Thmanyah · 14px): غرفة التداول 62 · تحليل AI 49 · الإعدادات 48.5 · الإشعارات 48 · الحاسبات 47 · المحفظة 46 ·
+   المكتبة 37 · التقارير 34 · السوق 31 — فالطويلُ يليه قصيرٌ ما بقي قصير، والمحفظةُ أوّلاً والإعداداتُ آخراً كما كانتا.
+   الافتراضيُّ لمن لا ترتيبَ محفوظاً له (حسابٌ جديد) — والترتيبُ المحفوظُ لصاحبه لا يُمسّ. */
+export const DEFAULT_PAGE_ORDER = ["portfolio", "market", "watchlist", "reports", "ai", "library", "calculators", "notifications", "settings"];
+/* ‏D551: غرفةُ التداول — الرموزُ الافتراضية */
+const DEFAULT_ROOM_SYMBOLS = ["^TASI.SR", "1120", "1150", "2222", "7010", "4190", "4030", "2270", "4340", "2020", "7202", "4164", "4013", "1321", "2286", "4001"];
+const DEFAULT_COLS = { sector: true, shares: true, avgCost: true, lastPrice: true, marketValue: true, weight: true, pnl: true, dividends: false, actions: true };
+/** ‏D883: ما يخصّ الحسابَ من المخزن (لا الجهاز) بقيمه الأصلية — حالةُ البدء وما يعود إليه حين يدخل غيرُ صاحبه */
+const userLayoutDefaults = () => ({
+  activeLayout: "default",
+  layouts: DEFAULT_LAYOUTS,
+  pageOrder: [...DEFAULT_PAGE_ORDER],
+  hiddenPages: ["notifications"],   // الإشعارات مطفأة افتراضياً
+  startPage: "portfolio",
+  roomSymbols: [...DEFAULT_ROOM_SYMBOLS],
+  portfolioCols: { ...DEFAULT_COLS },
+});
 
 export function applyTheme(t: string) {
   const el = document.documentElement;
@@ -87,6 +111,8 @@ interface AppState {
   applyServerLayout: (layout: { pageOrder?: string[]; hiddenPages?: string[]; startPage?: string; portfolioCols?: Record<string, boolean>; roomSymbols?: string[];
                                layouts?: Record<string, DashLayout>; activeLayout?: string } | null) => void;
   togglePortfolioCol: (id: string) => void;
+  /** ‏D883: ما يخصّ الحسابَ إلى أصله — بلا حفظٍ على الخادم */
+  resetUserLayout: () => void;
 
   setTheme: (t: "light" | "dark") => void;
   setTicker: (k: "tasi" | "brent", v: boolean) => void;
@@ -126,16 +152,10 @@ export const useAppStore = create<AppState>()(
       clockHour12: true,       // الافتراضي: نظام ١٢ ساعة
       clockDate: "both",
 
-      activeLayout: "default",
-      layouts: DEFAULT_LAYOUTS,
-
-      pageOrder: ["portfolio", "market", "chart", "watchlist", "governance", "library", "ai", "calculators", "reports", "notifications", "settings"],
-      hiddenPages: ["notifications"],   // الإشعارات مطفأة افتراضياً
-      startPage: "portfolio",
-      // ‏D551: غرفةُ التداول — رموزُ المالك، تعبر الأجهزة مع التخطيط
-      roomSymbols: ["^TASI.SR", "1120", "1150", "2222", "7010", "4190", "4030", "2270", "4340", "2020", "7202", "4164", "4013", "1321", "2286", "4001"],
+      // التخطيطُ وترتيبُ القائمة ورموزُ الغرفة وأعمدةُ الجدول — للحساب، تعبر أجهزتَه مع التخطيط (‏D883: ويعود إليها الجهازُ إن دخله غيرُه)
+      ...userLayoutDefaults(),
       setRoomSymbols: (syms) => { set({ roomSymbols: syms }); _pushLayout({ roomSymbols: syms }); },
-      portfolioCols: { sector: true, shares: true, avgCost: true, lastPrice: true, marketValue: true, weight: true, pnl: true, dividends: false, actions: true },
+      resetUserLayout: () => { cancelLayoutPush(); set(userLayoutDefaults()); },
       movePage: (id, dir) => set((s) => {
         const order = [...s.pageOrder];
         const i = order.indexOf(id);
@@ -164,9 +184,15 @@ export const useAppStore = create<AppState>()(
           let order = [...layout.pageOrder];
           // الترتيب المحفوظ على الخادم قد يسبق «المكتبة» أو يضعها في موضع قديم؛
           // نضمن وجودها في موضعها الصحيح: بين الحوكمة والتحليل.
-          order = order.filter((p) => p !== "library");
+          // ‏D886: والترتيبُ الافتراضيُّ الجديد (بلا «الحوكمة» — صارت تبويباً) تبقى فيه المكتبةُ حيث وُضعت، وتُلحق إن غابت
           const gi = order.indexOf("governance");
-          order = gi >= 0 ? [...order.slice(0, gi + 1), "library", ...order.slice(gi + 1)] : [...order, "library"];
+          if (gi >= 0) {
+            order = order.filter((p) => p !== "library");
+            const g2 = order.indexOf("governance");
+            order = [...order.slice(0, g2 + 1), "library", ...order.slice(g2 + 1)];
+          } else if (!order.includes("library")) {
+            order = [...order, "library"];
+          }
           order = order.filter((p) => p !== "room");   // ‏D558: أُلغيت «غرفة التداول»
           // ‏D677: المختبرُ تبويبٌ في المحفظة، والمراقبةُ قسمٌ في موضعه — يُبدَّل الاسمُ في مكانه فلا يتغيّر ترتيبُ المالك
           order = order.map((p) => (p === "stars" ? "watchlist" : p));

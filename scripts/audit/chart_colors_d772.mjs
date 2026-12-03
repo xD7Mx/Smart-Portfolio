@@ -72,7 +72,7 @@ const tokOk = ["--pc-bg: #000000", "--pc-up: #ffffff", "--pc-down: #f23645", "--
 say(tokOk && /background: \{ color: tok\("--pc-bg"/.test(code) && /grid: \{ vertLines: \{ visible: false \}, horzLines: \{ visible: false \} \}/.test(code)
     && /const ink = C\("fib"\)/.test(code) && !/tokA\("--ink-muted", "#6b7280", 0\.6\)/.test(code) && /inkTxt = ink/.test(code)
     && /\["ema20", "--pc-ema20"\]/.test(code) && /label: fmtPrice\(l\.price\)/.test(code) && !/label: `\$\{l\.level\}/.test(code)
-    && /fibLabelPos: "above"/.test(d7) && /fibV: 5/.test(code) && /text: l\.price\.toFixed/.test(nat) && !/text: \[String\(l\.level\)/.test(nat)
+    && /fibLabelPos: "above"/.test(d7) && /fibV: [5-9]\b/.test(code) && /text: l\.price\.toFixed/.test(nat) && !/text: \[String\(l\.level\)/.test(nat)
     && !/fillRect/.test(over.slice(over.indexOf("// ٤ب"), over.indexOf("const placedN"))) && !/hit\[0\] - h - 1/.test(over),
     "٣ اللوحةُ سوداءُ بلا شبكةٍ في المظهرين، وخطوطُ المؤشّر مشبعةٌ مُصمَتة (الخطُّ ورقمُه لونٌ واحد — كان الخطُّ رمادياً شفّافاً فبدا الرقمُ بلا خطّ)، "
     + "والرقمُ سعرُ المستوى وحدَه بلا نسبةٍ في الرسمَين، وفوق خطّه افتراضاً");

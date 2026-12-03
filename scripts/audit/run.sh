@@ -597,6 +597,8 @@ python3 scripts/audit/accounts_d879.py || _note "$LINENO"   # ‏D879: قاعد�
 _node scripts/audit/accounts_ui_d879.mjs || _note "$LINENO"   # ‏D879: الحسابُ الآخر لا يرى ما للمالك، ولوحةُ المالك في المظهرين، وشريطُ العرض
 python3 scripts/audit/accounts_copy_d880.py || _note "$LINENO"   # ‏D880: نسخُ محفظةٍ إلى حساب — المالكُ يُقرأ ولا يُمسّ، والنسخُ ذرّيّ، والخاملُ بلا ذاكرة
 python3 scripts/audit/notes_scope_d881.py || _note "$LINENO"   # ‏D881: ملاحظةٌ بنطاقٍ غير صحيح تُرفض برسالةٍ (422) لا خطأَ خادم (500)، والفارغةُ لا تُحفظ
+_node scripts/audit/identity_d883.mjs || _note "$LINENO"   # ‏D883: الداخلُ الجديد لا يرث ذاكرةَ من خرج ولا محفوظاتِه ولا ترتيبَه — ‏D886 · D885 · D887 في الواجهة
+python3 scripts/audit/accounts_d885.py || _note "$LINENO"   # ‏D885: التقريرُ اليوميّ لغير المالك تقريرُ السوق وحده — ‏D887 التقاريرُ من قاعدته · D884 الفيواب · D886 الترتيب
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

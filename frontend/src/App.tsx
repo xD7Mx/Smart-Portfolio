@@ -1,7 +1,8 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { installExitMotion } from "./utils/exitMotion";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./lib/queryClient";
 import { useAppStore, applyTheme } from "./store/appStore";
 import { settingsApi, marketApi } from "./services/api";
 import { applyOfficialNames } from "./data/saudiCompanies";
@@ -63,27 +64,7 @@ export function warmPages() {
 // Styles
 import "./styles/globals.css";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 2,
-      /* «الأقسام تُحمَّل متأخرة»: كانت البيانات تُعدّ قديمة بعد 30 ثانية،
-         فكل عودةٍ إلى قسمٍ زرتَه قبل قليل تُعيد الجلب وتُظهر الهياكل من
-         جديد وكأن الشاشة تُبنى أول مرة. والخادم يُخزّن الأسعار **15 دقيقة**
-         (حدّ التأخير المسموح للسوق)، فما بعد ذلك جلبٌ لا يأتي بجديد.
-         خمس دقائق تجعل التنقّل بين الأقسام فوريّاً من الذاكرة، ولا تُفوّت
-         تحديثاً حقيقياً — وأفعالك أنت (شراء/بيع/إيداع) تُبطل الاستعلامات
-         المعنيّة صراحةً فتظهر فوراً بلا انتظار. */
-      staleTime: 5 * 60 * 1000,
-      refetchOnWindowFocus: false,
-      refetchOnMount: false,
-      /* الاستجلاب الدوري كل دقيقة كان يفوق كاش الخادم خمسة عشر ضعفاً:
-         خمسة عشر طلباً لا يمكن لأيٍّ منها أن يحمل سعراً أحدث من الأول. */
-      refetchInterval: 5 * 60 * 1000,
-      refetchIntervalInBackground: false,
-    },
-  },
-});
+// ‏D883: ذاكرةُ الواجهة في ‏lib/queryClient — يُفرّغها تبدّلُ الحساب (‏lib/identity)
 
 /**
  * صفحة البداية — تحترم اختيار المالك في «التخصيص».

@@ -57,5 +57,7 @@
 - الحسابات (D879): قاعدةٌ لكلّ حساب ‎`<القاعدة>_u<رقم>`‎ والتوجيهُ في الجلسة (`app/core/database.py` ‏get_bind)،
   وقائمةُ العضو البيضاء وملفّاتُه في `app/core/tenancy.py` — ما يُضاف للمالك وحده لا يُفتح للعضو إلا بقرار
   ونسخُ محفظةٍ من المالك إلى حساب (D880) في `app/services/account_copy.py` — يقرأ المالكَ ولا يكتبه
+  والواجهةُ لصاحب الجلسة (D883): ذاكرتُها تُفرَّغ وما يخصّ الحسابَ في الجهاز يعود إلى أصله عند تبدّل الحساب — `frontend/src/lib/identity.ts`؛
+  وكلُّ مفتاحٍ محلّيٍّ جديدٍ يحمل ما للحساب يُضاف إلى `USER_SCOPED_KEYS`. والتقريرُ اليوميّ لغير المالك تقريرُ السوق وحده (D885)
 - النشر: Docker على AWS Lightsail (‏`sp-lightsail` · 2 ج.ب · ‏54.166.50.98 · ‏https://mahfazati.org) — `/home/ubuntu/Smart-Portfolio`؛
   ومهامُّ الخادم من `.github/workflows/ops.yml` بمُدخَل `host` (‏new افتراضاً). النقلُ من EC2 في `scripts/ops/migrate.sh` (‏D874)

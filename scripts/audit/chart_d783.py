@@ -61,7 +61,7 @@ lv = re.search(r"export const FIB_LEVELS: \[number, string\]\[\] = \[([\s\S]*?)\
 n_levels = len(re.findall(r"\[-?\d+(?:\.\d+)?, ", lv.group(1))) if lv else 0
 check(n_levels == 14 and "[String(lv), true])) as Record<string, boolean>" in d7 and "(!compact || SIX.has(lv))" in pc and "FIB_HIDDEN" not in d7 + pc
       and "export const FIB_SIX = [0, -0.1, 0.5, 0.618, 1, 1.1];" in d7
-      and "if ((Number(sv.fibV) || 1) < 4)" in pc and "if ((Number(sv.fibV) || 1) < 5)" in pc and "fibV: 5" in pc,
+      and "if ((Number(sv.fibV) || 1) < 4)" in pc and "if ((Number(sv.fibV) || 1) < 5)" in pc and re.search(r"fibV: [5-9]\b", pc),   # ‏D884: الترحيلُ يمتدّ (6)
       "٤ مستوياتُ الفيبو أربعَ عشرة: «الكل» كلُّها كتريدنق فيو، و«مختصر» ستّةٌ — كلُّ خطّين منطقة (‏D784)، والإعداداتُ المحفوظةُ تُرحَّل مرّةً", f"{n_levels} مستوى")
 
 # ٥ الأرقامُ عمودٌ واحد: لا إزاحةَ أفقية، والرقمُ يلامس خطَّه أو ينزل صفّاً خالياً بمِهماز
