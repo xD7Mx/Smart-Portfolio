@@ -12,8 +12,16 @@ import time
 from loguru import logger
 
 
+def is_saudi(sym: str) -> bool:
+    """‏D891: صفحةُ السهم ومحرّكاتُها (القيمةُ العادلة · السلامة · التوصيات · المفكرة · التوزيعات) للسوق السعوديّ وحده —
+    ورمزُه أرقامٌ (‏2222 · ‏4330)، القاعدةُ نفسُها في ‏yahoo_symbol و‏_normalize_symbol. وما سواه (‏NVDA · ‏^SPX · عقدُ خيار)
+    كان يُلصق به ‏.SR فيُطلب من ياهو رمزٌ لا وجود له — قِيس 2026-12-03 بعد الإقلاع: ‏QQQ.SR · ‏NVDA.SR · ‏NIO271217P00003000.SR
+    ردّت كلُّها 429، فاستُنزفت حصّةُ ياهو التي تقرأ منها بقيّةُ التطبيق."""
+    return str(sym or "").strip().upper().removesuffix(".SR").isdigit()
+
+
 async def targets() -> list[tuple[str, str]]:
-    """(الرمز، الاسم) لشركات المحافظ كلِّها ثمّ قوائم المراقبة — بلا تكرار."""
+    """(الرمز، الاسم) لشركات المحافظ كلِّها ثمّ قوائم المراقبة — بلا تكرار، والسعوديّةُ وحدها (‏D891)."""
     from sqlalchemy import select
     from app.core.database import AsyncSessionLocal
     from app.models.portfolio import Company, Holding
@@ -22,11 +30,11 @@ async def targets() -> list[tuple[str, str]]:
     async with AsyncSessionLocal() as db:
         q = select(Company.symbol, Company.company_name).join(Holding, Holding.company_id == Company.id).distinct()
         for s, n in (await db.execute(q.execution_options(skip_portfolio_scope=True))).all():
-            if s:
+            if s and is_saudi(s):
                 seen.setdefault(str(s).replace(".SR", ""), n or "")
         q = select(Watchlist.symbol).order_by(Watchlist.sort_order.asc(), Watchlist.id.asc())
         for s, in (await db.execute(q.execution_options(skip_portfolio_scope=True))).all():
-            if s:
+            if s and is_saudi(s):
                 seen.setdefault(str(s).replace(".SR", ""), "")
         miss = [s for s, n in seen.items() if not n]
         if miss:
@@ -40,6 +48,9 @@ async def warm_one(sym: str, name: str = "") -> dict:
     from app.api.v1.endpoints import market as M
     from app.services.analysis import analyze_company
     t0, out = time.perf_counter(), {}
+    if not is_saudi(sym):                                         # ‏D891: لا يُلصق ‏.SR برمزٍ ليس سعودياً
+        return {"skipped": "ليس سهماً سعودياً", "s": 0.0}
+    sym = str(sym).strip().upper().removesuffix(".SR")
     for label, coro in (("company", lambda: analyze_company(f"{sym}.SR", name or None)),
                         ("fvm", lambda: M.get_fair_value_models(sym)),
                         ("health", lambda: M.get_financial_health(sym)),

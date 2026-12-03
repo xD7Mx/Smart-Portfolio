@@ -622,6 +622,7 @@ _node scripts/audit/identity_d883.mjs || _note "$LINENO"   # ‏D883: الداخ
 python3 scripts/audit/accounts_d885.py || _note "$LINENO"   # ‏D885: التقريرُ اليوميّ لغير المالك تقريرُ السوق وحده — ‏D887 التقاريرُ من قاعدته · D884 الفيواب · D886 الترتيب
 _node scripts/audit/settings_nav_d888.mjs || _note "$LINENO"   # ‏D888: الإعداداتُ بأقسامٍ مجمَّعة — لوحةٌ على الحاسوب وقائمةٌ تفتح صفحةً على الجوّال، بالتباين والحركة
 _node scripts/audit/vite_stop_d890.mjs || _note "$LINENO"   # ‏D890: فحصُ المتصفّح يُغلق خادمَ معاينته كلَّه وإن شُغّل وحده — لا ‏npx يتيّم حفيدَيه، والنمطُ يعرف الصيغتين، ولا تبدأ جولةٌ وخادمٌ موازٍ يعمل
+python3 scripts/audit/stock_warm_d891.py || _note "$LINENO"   # ‏D891: تجهيزُ صفحات الأسهم للسعوديّة وحدها — لا يُلصق ‏.SR برمزٍ أمريكيٍّ ولا بمؤشّرٍ ولا بعقد خيار فيُستنزف ياهو
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
