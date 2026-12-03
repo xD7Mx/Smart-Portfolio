@@ -50,8 +50,11 @@ check("ps = [] if market_only else await _positions(db)" in rd and "portfolio=_M
       "١ تقريرُ السوق: لا تُقرأ المراكز، والنموذجُ يُعطى «لا محفظة» مكانها، وما ذكر «محفظتنا» يُسقط، ولا اختيارات")
 
 work = Path(tempfile.mkdtemp())
-os.environ.update(SP_STATE_DIR=str(work), LASTGOOD_PATH=str(work / "lg.json"), JWT_SECRET="d885-test",
-                  DATABASE_URL=os.environ.get("DATABASE_URL", "postgresql://sp@/sp_d885x?host=/tmp&port=1"))
+# مخزنُ الحالة مؤقّتٌ قبل استيراد المحرّك (‏audit_sandbox — بالصيغة التي يقرؤها: إسنادٌ صريحٌ لا ‏update)
+os.environ["LASTGOOD_PATH"] = str(work / "lg.json")
+os.environ["SP_STATE_DIR"] = str(work)
+os.environ["JWT_SECRET"] = "d885-test"
+os.environ.setdefault("DATABASE_URL", "postgresql://sp@/sp_d885x?host=/tmp&port=1")
 sys.path.insert(0, str(B))
 from datetime import date  # noqa: E402
 from app.services import research_desk as RD  # noqa: E402
