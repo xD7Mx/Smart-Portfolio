@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -241,6 +242,19 @@ async def widget_watchlist(list: str | None = None, x_widget_token: str | None =
         ys = _normalize_symbol(sym)
         items.append({"symbol": sym, "name": nm, "price": p.get("price"), "change": p.get("change"), "change_pct": p.get("change_pct"),
                       "logo": "/market/logo/" + ys})
+    # ‏D906: شعاراتُ ما سيُعرض تُرسم صوراً قبل الردّ (مرّةً لكلّ شعارٍ ثلاثين يوماً) — فيجدها الويدجتُ حاضرةً حين يطلبها بعد لحظة
+    try:
+        from app.services.symbol_logo import png_logos
+        await asyncio.wait_for(png_logos([_normalize_symbol(s) for s, _ in pairs[:16]]), timeout=12)
+    except Exception:                                                  # noqa: BLE001 — الشعارُ الغائبُ بديلُه حرف، لا يُسقط القائمة
+        pass
+    market = None
+    if pairs and sum(1 for s, _ in pairs if _normalize_symbol(s).endswith(".SR")) * 2 >= len(pairs):
+        try:                                                           # ‏D906: حالةُ السوق السعوديّ من مصدرها (‏market_state · D413) لرأس الويدجت
+            from app.services.market_state import market_state
+            market = {"status": (await market_state()).get("status")}
+        except Exception:                                              # noqa: BLE001
+            market = None
     try:
         row = await _row(db)
         m = _meta(row)
@@ -250,4 +264,4 @@ async def widget_watchlist(list: str | None = None, x_widget_token: str | None =
             await db.commit()
     except Exception:                                                  # noqa: BLE001
         await db.rollback()
-    return success_response(data={"at": datetime.now(timezone.utc).isoformat(), "list": name, "lists": lists, "items": items})
+    return success_response(data={"at": datetime.now(timezone.utc).isoformat(), "list": name, "lists": lists, "items": items, "market": market})

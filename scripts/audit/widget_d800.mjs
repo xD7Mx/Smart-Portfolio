@@ -76,7 +76,7 @@ say(!a.err && a.req[0]?.url === `${ORIGIN}/api/v1/widget/watchlist?list=${encode
 
 // ٢ عمودان من اليمين
 const rows = (a.widget?.items || []).filter(x => x instanceof WStack && x.dir === "h" && x.items.filter(y => y instanceof WStack).length === 2);
-const symOf = cell => walk(cell).t.find(t => t.font?.w === "b" && t.font?.size === 13)?.text;
+const symOf = cell => walk(cell).t.find(t => t.font?.w === "b" && t.font?.size === 14)?.text;   // ‏D906: الرمزُ 14 كتريدنق فيو
 const pairs = rows.map(r => r.items.filter(y => y instanceof WStack).map(symOf));
 const all = walk(a.widget);
 say(pairs.length === 8 && pairs[0][1] === "TASI" && pairs[0][0] === "1120" && pairs[1][1] === "2020" && pairs[1][0] === "2222"
@@ -84,20 +84,21 @@ say(pairs.length === 8 && pairs[0][1] === "TASI" && pairs[0][0] === "1120" && pa
     "٢ الكبير: ثمانيةُ صفوفٍ في عمودين، الأوّلُ يمينٌ والثاني يساره (تاسي يميناً والراجحي يساره)، وما زاد «+1»", JSON.stringify(pairs.slice(0, 2)));
 const medRows = (b.widget?.items || []).filter(x => x instanceof WStack && x.dir === "h" && x.items.filter(y => y instanceof WStack).length === 2);
 const s1 = await run({ family: "small", param: "list", server: ok(DATA) });
-const smallSyms = walk(s1.widget).t.filter(t => t.font?.w === "b" && t.font?.size === 13).map(t => t.text);
+const smallSyms = walk(s1.widget).t.filter(t => t.font?.w === "b" && t.font?.size === 14).map(t => t.text);
 say(medRows.length === 3 && smallSyms.length === 3 && smallSyms[0] === "TASI",
     "٢ب المتوسّط ستّةٌ في ثلاثة صفوف، والصغيرُ ثلاثةٌ في عمودٍ واحد", `${medRows.length} · ${smallSyms.join(",")}`);
 const cellTexts = walk(pairs.length ? rows[0].items.filter(y => y instanceof WStack)[1] : null).t.map(t => t.text);
-say(cellTexts.includes("TASI") && cellTexts.includes("تاسي") && cellTexts.includes("9,957.68") && cellTexts.includes("+20.42")
+// ‏D906 (المالك: «تريدنق فيو بأيقوناتٍ وترتيبٍ جميل»): الصفُّ شعارٌ ورمزٌ وسعرٌ وتغيّرٌ بلونه — بلا اسمٍ مبتورٍ بنقاط
+say(cellTexts.includes("TASI") && !cellTexts.includes("تاسي") && cellTexts.includes("9,957.68") && cellTexts.includes("+20.42")
     && walk(rows[0]).i.length === 2 && walk(rows[0]).t.find(t => t.text === "−0.20")?.textColor?.hex === "#b91c1c",
-    "٢ج لكلّ شركةٍ شعارُها ورمزُها واسمُها وسعرُها وتغيّرُها بلونه (الهبوطُ أحمر)", cellTexts.join(" | "));
+    "٢ج لكلّ شركةٍ شعارُها ورمزُها وسعرُها وتغيّرُها بلونه (الهبوطُ أحمر) — بلا اسمٍ مبتور", cellTexts.join(" | "));
 
 // ٣ الشعار
 const logoReq1 = a.imgReq;
 const a2 = await run({ family: "large", param: "list:السوق السعودي", server: ok(DATA), files: a.files });
 const c = await run({ family: "medium", param: "list", server: ok({ ...DATA, items: ITEMS.slice(0, 2) }), badLogo: "1120" });
-const fallback = walk(c.widget).t.find(t => t.text === "1" && t.font?.w === "b" && t.font?.size === 11);
-say(logoReq1 === 16 && a2.imgReq === 0 && walk(c.widget).i.length === 1 && !!fallback && a.files && Object.keys(a.files).some(k => k.includes("smart_portfolio_logos/1120.SR.png")),
+const fallback = walk(c.widget).t.find(t => t.text === "1" && t.font?.w === "b" && t.font?.size === 12);
+say(logoReq1 === 16 && a2.imgReq === 0 && walk(c.widget).i.length === 1 && !!fallback && a.files && Object.keys(a.files).some(k => k.includes("smart_portfolio_logos_png/1120.SR.png")),
     "٣ الشعارُ من بابنا ويُحفظ في الجهاز (التحديثُ التالي بلا جلب)، وما تعذّر شعارُه دائرةٌ بحرفه", `${logoReq1} · ${a2.imgReq} · ${walk(c.widget).i.length}`);
 
 // ٤ الصدق والقراءة

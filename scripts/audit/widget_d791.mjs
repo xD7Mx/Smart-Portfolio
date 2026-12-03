@@ -115,7 +115,8 @@ async function scriptSuite(script) {
       "ب٢ المتوسّط: الثروةُ وتغيّرُ اليوم (ريالاً ونسبة) وصافي الربح وعائدُ المحفظة وتاسي — بأرقامٍ لاتينية وإشارةٍ صريحة، والنصُّ يميناً",
       want1.filter(w => !t1.includes(w)).join(" · ") || t1.join(" | "));
   const dayT = texts(s1.widget).find(t => t.text.startsWith("−34")), netT = texts(s1.widget).find(t => t.text === "+500");
-  say(dayT?.textColor?.light === "#b91c1c" && netT?.textColor?.light === "#15803d" && dayT?.textColor?.dark === "#f87171" && netT?.textColor?.dark === "#34d399",
+  // ‏D906 (المالك: «الألوانُ مشبعةٌ جميلة» كتريدنق فيو): الداكنُ بألوان النظام المشبعة — والفاتحُ كما كان
+say(dayT?.textColor?.light === "#b91c1c" && netT?.textColor?.light === "#15803d" && dayT?.textColor?.dark === "#ff453a" && netT?.textColor?.dark === "#30d158",
       "ب٣ الخسارةُ بلون الخسارة والربحُ بلون الربح في المظهرين", JSON.stringify({ day: dayT?.textColor, net: netT?.textColor }));
   const rf = s1.widget?.refreshAfterDate ? (new Date(s1.widget.refreshAfterDate).getTime() - Date.now()) / 60000 : null;
   const cached = Object.values(s1.files)[0];
@@ -190,7 +191,8 @@ async function scriptSuite(script) {
   const worst = Math.min(...allT.flatMap(t => bgs.slice(0, 1).flatMap(bg => [cr(t.textColor.light, bg.light), cr(t.textColor.dark, bg.dark)])));
   const wealthT = allT.filter(t => t.text === "10,500");
   const wealthMin = Math.min(...wealthT.flatMap(t => [cr(t.textColor.light, bgs[0].light), cr(t.textColor.dark, bgs[0].dark)]));
-  say(minF >= 9.5 && worst >= 4.5 && wealthMin >= 12 && bgs.every(b => b.light === "#ffffff" && b.dark === "#0d0d0d"),
+  // ‏D906 (المالك: «لونُ الخلفية أسودُ تماماً» كتريدنق فيو): الداكنُ #000000 — والفاتحُ أبيضُ كما كان
+say(minF >= 9.5 && worst >= 4.5 && wealthMin >= 12 && bgs.every(b => b.light === "#ffffff" && b.dark === "#000000"),
       "ب١٥ كلُّ خطٍّ ≥ 9.5 وكلُّ لونٍ ≥ 4.5:1 على الخلفية في المظهرين، والثروةُ ≥ 12:1 — من رموز التطبيق",
       `أصغرُ خطّ ${minF} · أدنى تباين ${worst.toFixed(2)} · الثروة ${wealthMin.toFixed(2)}`);
   const indic = allT.filter(t => /[٠-٩۰-۹]/.test(t.text)).map(t => t.text);

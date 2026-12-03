@@ -643,6 +643,8 @@ python3 scripts/audit/report_d902.py || _note "$LINENO"   # ‏D902: التقر�
 python3 scripts/audit/report_d904.py || _note "$LINENO"   # ‏D904: جدولا التقرير على أساسٍ واحدٍ للأسهم — القيمةُ بالأسهم المصدرة اليوم، والتوزيعاتُ لا تُجمع على أساسين (منحةٌ أو تجزئةٌ داخل سنتها)
 python3 scripts/audit/mail_copy_d905.py || _note "$LINENO"   # ‏D905: رسائلُ البريد بشعار التطبيق وبلا تبريرٍ لغرضه، ومدّةُ الرابط المكتوبةُ هي مدّتُه في الشفرة
 _node scripts/audit/profile_email_d905.mjs || _note "$LINENO"   # ‏D905: الملفُّ الشخصيّ — X حمراءُ أعلى يسار الصورة، ومسحٌ داخل خانة الاسم، والبريدُ بحاله وزرِّ «تغيير»
+python3 scripts/audit/widget_logo_d906.py || _note "$LINENO"   # ‏D906: شعاراتُ الويدجت صورٌ يقرؤها Scriptable — الخادمُ يرسم الـSVG بالمتصفّح دفعةً، ونقطةُ القائمة تحمل حالةَ السوق
+_node scripts/audit/widget_look_d906.mjs || _note "$LINENO"   # ‏D906: الويدجت كتريدنق فيو — أسودُ تامّ وألوانٌ مشبعة وشعارٌ دائريّ وصقرٌ وحالةُ السوق في الرأس
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

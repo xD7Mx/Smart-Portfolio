@@ -8,9 +8,13 @@
 """
 from __future__ import annotations
 
+import asyncio
+import base64
+import io
 import json
 import os
 import re
+import tempfile
 import time
 
 import httpx
@@ -147,3 +151,141 @@ async def fetch_logo(symbol: str) -> tuple[str, bytes] | None:
                 continue
     _store(ck, found[0] if found else None, found[1] if found else None)
     return found
+
+
+# ══ ‏D906: الشعارُ صورةً لا رسماً — لويدجت الآيفون ══════════════════════════════════════════════════════════════
+# المالك (2026-12-04) بصورتين: ويدجت تريدنق فيو «بأيقوناتٍ وترتيبٍ جميل»، وويدجتُنا دوائرُ فيها رقمُ الرمز الأوّل. السبب: شعاراتُ
+# الشركات عندنا رسومُ SVG (خريطةُ تريدنق فيو في الدليل وبحثُها) — وتطبيقُ Scriptable لا يقرأ SVG فيرسم البديل. فالخادمُ يرسمها صوراً
+# (‏PNG ‏96×96 بأرضيةٍ شفّافة) **دفعةً واحدة**: صفحةٌ واحدةٌ بشبكة الشعارات يصوّرها المتصفّحُ نفسُه الذي يطبع التقرير مرّةً، ثمّ
+# تُقصّ مربّعاتها — متصفّحٌ واحدٌ لا متصفّحٌ لكلّ شعار (الذاكرةُ 2 ج.ب · ‏D867) — ويُحفظ كلُّ شعارٍ ثلاثين يوماً (والغائبُ يوماً).
+# والشعارُ الذي جاء صورةً أصلاً (‏parqet · FMP) يُوحَّد مقاسُه بـPillow ولا يمرّ بالمتصفّح.
+PNG_PX = 96
+_RASTER = asyncio.Lock()
+
+
+def _png_key(symbol: str) -> str:
+    s = str(symbol or "").upper().strip()
+    return "PNG_" + (f"SA2_{s.split('.')[0]}" if re.match(r"^\d{4}(?:\.SR)?$", s) else _key(s))
+
+
+def _png_cached(symbol: str):
+    base = os.path.join(_dir(), _png_key(symbol))
+    try:
+        meta = json.load(open(base + ".json", encoding="utf-8"))
+    except Exception:                                             # noqa: BLE001
+        return None
+    if time.time() - meta.get("at", 0) > (_OK_TTL if meta.get("ok") else _MISS_TTL):
+        return None
+    if not meta.get("ok"):
+        return "miss"
+    try:
+        return open(base + ".png", "rb").read()
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
+def _png_store(symbol: str, data: bytes | None) -> None:
+    base = os.path.join(_dir(), _png_key(symbol))
+    try:
+        if data:
+            open(base + ".png", "wb").write(data)
+        json.dump({"ok": bool(data), "at": time.time()}, open(base + ".json", "w", encoding="utf-8"))
+    except Exception:                                             # noqa: BLE001
+        pass
+
+
+def _fit(img) -> bytes:
+    """صورةٌ ← PNG مربّعٌ ‏PNG_PX بأرضيةٍ شفّافة والشعارُ في وسطه بنسبته."""
+    from PIL import Image
+    img = img.convert("RGBA")
+    img.thumbnail((PNG_PX, PNG_PX), Image.LANCZOS)
+    out = Image.new("RGBA", (PNG_PX, PNG_PX), (0, 0, 0, 0))
+    out.paste(img, ((PNG_PX - img.width) // 2, (PNG_PX - img.height) // 2), img)
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
+def _raster_bytes(data: bytes) -> bytes | None:
+    try:
+        from PIL import Image
+        return _fit(Image.open(io.BytesIO(data)))
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
+async def rasterize_svgs(svgs: dict[str, bytes], timeout: float = 45.0) -> dict[str, bytes]:
+    """رسومُ SVG ← صورٌ PNG بلقطةٍ واحدةٍ من المتصفّح (شبكةٌ ثمانيةُ أعمدة)، ثمّ قصُّ كلِّ مربّع. لا متصفّحَ ← لا شيء."""
+    if not svgs:
+        return {}
+    from app.services.saqr_report import chrome_path
+    exe = chrome_path()
+    if not exe:
+        return {}
+    keys = list(svgs)
+    cols = min(len(keys), 8)
+    rows = (len(keys) + cols - 1) // cols
+    cells = "".join(f'<img src="data:image/svg+xml;base64,{base64.b64encode(svgs[k]).decode()}">' for k in keys)
+    html = ("<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}"
+            f".g{{display:grid;grid-template-columns:repeat({cols},{PNG_PX}px);grid-auto-rows:{PNG_PX}px}}"
+            f".g img{{width:{PNG_PX}px;height:{PNG_PX}px;display:block;object-fit:contain}}</style></head>"
+            f"<body><div class='g'>{cells}</div></body></html>")
+    out: dict[str, bytes] = {}
+    async with _RASTER:
+        with tempfile.TemporaryDirectory() as d:
+            src, shot = os.path.join(d, "g.html"), os.path.join(d, "g.png")
+            open(src, "w", encoding="utf-8").write(html)
+            cmd = [exe, "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=1",
+                   "--default-background-color=00000000", f"--window-size={cols * PNG_PX},{rows * PNG_PX}",
+                   "--virtual-time-budget=4000", f"--screenshot={shot}", f"file://{src}"]
+            try:
+                proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                await asyncio.wait_for(proc.wait(), timeout=timeout)
+            except Exception:                                     # noqa: BLE001
+                try:
+                    proc.kill()
+                except Exception:                                 # noqa: BLE001
+                    pass
+                return {}
+            if not os.path.exists(shot):
+                return {}
+            from PIL import Image
+            grid = Image.open(shot).convert("RGBA")
+            for i, k in enumerate(keys):
+                x, y = (i % cols) * PNG_PX, (i // cols) * PNG_PX
+                tile = grid.crop((x, y, x + PNG_PX, y + PNG_PX))
+                if tile.getbbox():                                # مربّعٌ فارغٌ تماماً رسمٌ لم يُقرأ — لا يُحفظ شعاراً
+                    out[k] = _fit(tile)
+    return out
+
+
+async def png_logos(symbols: list[str]) -> dict[str, bytes | None]:
+    """لكلّ رمزٍ صورتُه PNG أو None — من الذاكرة أوّلاً، ثمّ المصدرُ نفسُه (‏fetch_logo) ورسمُ ما كان SVG دفعةً واحدة."""
+    out: dict[str, bytes | None] = {}
+    todo: list[str] = []
+    for s in dict.fromkeys(str(x or "").strip() for x in symbols if x):
+        hit = _png_cached(s)
+        if hit is None:
+            todo.append(s)
+        else:
+            out[s] = None if hit == "miss" else hit
+    if not todo:
+        return out
+    got = await asyncio.gather(*(fetch_logo(s) for s in todo), return_exceptions=True)
+    svgs: dict[str, bytes] = {}
+    for s, g in zip(todo, got):
+        if isinstance(g, BaseException) or not g:
+            out[s] = None
+            _png_store(s, None)
+        elif "svg" in g[0]:
+            svgs[s] = g[1]
+        else:
+            out[s] = _raster_bytes(g[1])
+            _png_store(s, out[s])
+    if svgs:
+        drawn = await rasterize_svgs(svgs)
+        for s in svgs:
+            out[s] = drawn.get(s)
+            if out[s]:
+                _png_store(s, out[s])                             # فشلُ الرسم لا يُحفظ غياباً — يُعاد في الطلب التالي
+    return out

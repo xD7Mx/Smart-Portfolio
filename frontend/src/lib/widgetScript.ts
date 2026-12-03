@@ -14,7 +14,14 @@
        والصغيرُ وشاشةُ القفل هدفٌ واحدٌ في iOS (رابطُ الويدجت كلِّه) فلا زرَّ فيهما. وأرضيّتُه ‏--field وإطارُه ‏--hairline وكلمتُه ‏--brand-ink.
      · كلُّ رسالةٍ تذكر الخادمَ الذي يقرؤه السكربت: السكربتُ يحمل عنوانَ التطبيق الذي نُسخ منه، فإن نُسخ قبل نقل التطبيق بقي يطلب
        الخادمَ السابق ورسم «تعذّر التحديث» نصّاً — فيُعرف السببُ من الويدجت نفسه، والرسالةُ تدلّ على نسخه من جديد.
-     · وخطأٌ غيرُ متوقَّع يرسمه Scriptable نصّاً أحمرَ بالإنجليزية — فيُعرض رسالةً عربيةً «تعذّر العرض» بسببه وبالخادم. */
+     · وخطأٌ غيرُ متوقَّع يرسمه Scriptable نصّاً أحمرَ بالإنجليزية — فيُعرض رسالةً عربيةً «تعذّر العرض» بسببه وبالخادم.
+
+   ‏D906 (المالك 2026-12-04 بصورتين: «ويدجت تريدنق فيو بأيقوناتٍ وترتيبٍ جميلٍ وحالةِ السوق، ومرتّب، والخلفيةُ سوداءُ تماماً والألوانُ
+   مشبعةٌ جميلة — أمّا حقّنا فدون المستوى»):
+     · الخلفيةُ في الداكن سوداءُ تماماً (#000000)، والربحُ والخسارةُ بألوان النظام المشبعة (#30d158 · #ff453a) — والفاتحُ كما كان.
+     · الشعارُ صورةٌ من الخادم (‏?fmt=png): شعاراتُنا رسومُ SVG لا يقرؤها Scriptable فكان يرسم دائرةً برقم الرمز.
+     · الصفُّ كتريدنق فيو: الشعارُ ثمّ الرمزُ، وتحته السعرُ وتغيّرُه بلونه — بلا اسمٍ مبتورٍ بنقاط؛ وفاصلٌ رفيعٌ يبدأ بعد الشعار.
+     · رأسُ القائمة: زرُّ صقر، وحالةُ السوق بنقطةٍ ملوّنة (مفتوح · قبل الافتتاح · مزاد الإغلاق · مغلق · عطلة)، ووقتُ التحديث، واسمُ القائمة. */
 
 const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشاشة الرئيسية (Scriptable)
 // يقرأ ملخّصَ محفظتك من خادم التطبيق برمز الويدجت (من الإعدادات ← ويدجت الآيفون).
@@ -29,15 +36,19 @@ const SAQR = ORIGIN + "/watchlist?tab=lab";                // ‏D900: مكتب�
 const HOST = ORIGIN.replace(/^https?:\/\//, "");          // ‏D900: الخادمُ الذي يقرؤه هذا السكربت — يُذكر في كلّ رسالة
 const KEY = "smart_portfolio_widget_token";
 const CACHE = "smart_portfolio_widget.json";
-const LOGOS = "smart_portfolio_logos";
+const LOGOS = "smart_portfolio_logos_png";                  // ‏D906: مجلّدٌ جديد — ما خُبّئ قبله رسمٌ لم يُقرأ
 
 const C = (light, dark) => Color.dynamic(new Color(light), new Color(dark));
 const COL = {
-  bg: C("#ffffff", "#0d0d0d"), ink: C("#111111", "#ffffff"), muted: C("#4a4a4a", "#b3b3b3"),
+  bg: C("#ffffff", "#000000"), ink: C("#111111", "#ffffff"), muted: C("#4a4a4a", "#b3b3b3"),   // ‏D906: أسودُ تامٌّ في الداكن
   brand: C("#4f46e5", "#a5b4fc"), line: C("#e6e6e6", "#242424"),
-  pos: C("#15803d", "#34d399"), neg: C("#b91c1c", "#f87171"),
+  pos: C("#15803d", "#30d158"), neg: C("#b91c1c", "#ff453a"),                                  // ‏D906: ألوانُ النظام المشبعة
   field: C("#f7f3ec", "#1a1a1a"),                          // ‏--field: الحقولُ والأزرارُ الشبحية (‏D900: زرُّ صقر)
+  warn: C("#b45309", "#ffd60a"),
 };
+// ‏D906: حالةُ السوق من الخادم (‏market_state) ← كلمتُها ولونُ نقطتها
+const MKT = { open: ["السوق مفتوح", "pos"], pre: ["قبل الافتتاح", "warn"], preclose: ["مزاد الإغلاق", "warn"],
+              closed: ["السوق مغلق", "muted"], holiday: ["عطلة", "muted"] };
 
 const NA = "غير متوفّر";
 const n0 = v => v == null ? NA : Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -180,7 +191,7 @@ async function logo(path) {
   const f = fm.joinPath(dir, sym.replace(/[^\w.=-]/g, "_") + ".png");
   try { if (fm.fileExists(f) && Date.now() - fm.modificationDate(f).getTime() < 7 * 864e5) return fm.readImage(f); } catch (e) {}
   try {
-    const r = new Request(API + "/market/logo/" + encodeURIComponent(sym));
+    const r = new Request(API + "/market/logo/" + encodeURIComponent(sym) + "?fmt=png");   // ‏D906: صورةٌ يقرؤها Scriptable لا SVG
     r.timeoutInterval = 6;
     const img = await r.loadImage();
     if (img) { try { fm.writeImage(f, img); } catch (e) {} return img; }
@@ -189,26 +200,28 @@ async function logo(path) {
   return null;
 }
 
-function cell(row, it, img, wide) {
+// ‏D906: خليّةٌ كتريدنق فيو — الشعارُ (يميناً) ثمّ الرمزُ وتحته السعرُ وتغيّرُه بلونه، وفاصلٌ رفيعٌ تحت النصّ وحده يبدأ بعد الشعار
+function cell(row, it, img, sep) {
   const c = row.addStack();
   c.layoutHorizontally();
   c.centerAlignContent();
   const tx = c.addStack();
   tx.layoutVertically();
   const l1 = tx.addStack(); l1.layoutHorizontally(); l1.centerAlignContent();
-  if (wide) { const nm = l1.addText(String(it.name || "")); nm.font = Font.systemFont(10); nm.textColor = COL.muted; nm.lineLimit = 1; nm.minimumScaleFactor = 0.7; }
   l1.addSpacer();
-  const sy = l1.addText(disp(it.symbol)); sy.font = Font.boldSystemFont(13); sy.textColor = COL.ink; sy.lineLimit = 1;
+  const sy = l1.addText(disp(it.symbol)); sy.font = Font.boldSystemFont(14); sy.textColor = COL.ink; sy.lineLimit = 1; sy.minimumScaleFactor = 0.7;
+  tx.addSpacer(2);
   const l2 = tx.addStack(); l2.layoutHorizontally(); l2.centerAlignContent();
   l2.addSpacer();
-  const ch = l2.addText(chg(it.change)); ch.font = Font.semiboldSystemFont(11); ch.textColor = tone(it.change); ch.lineLimit = 1;
-  l2.addSpacer(5);
-  const px = l2.addText(n2(it.price)); px.font = Font.semiboldSystemFont(12); px.textColor = it.price == null ? COL.muted : COL.ink; px.lineLimit = 1; px.minimumScaleFactor = 0.7;
-  c.addSpacer(6);
-  if (img) { const im = c.addImage(img); im.imageSize = new Size(26, 26); im.cornerRadius = 13; }
+  const ch = l2.addText(chg(it.change)); ch.font = Font.semiboldSystemFont(12); ch.textColor = tone(it.change); ch.lineLimit = 1; ch.minimumScaleFactor = 0.7;
+  l2.addSpacer(6);
+  const px = l2.addText(n2(it.price)); px.font = Font.semiboldSystemFont(12.5); px.textColor = it.price == null ? COL.muted : COL.ink; px.lineLimit = 1; px.minimumScaleFactor = 0.7;
+  if (sep) { tx.addSpacer(6); const ln = tx.addStack(); ln.size = new Size(0, 1); ln.backgroundColor = COL.line; }
+  c.addSpacer(8);
+  if (img) { const im = c.addImage(img); im.imageSize = new Size(30, 30); im.cornerRadius = 15; }
   else {
-    const b = c.addStack(); b.size = new Size(26, 26); b.cornerRadius = 13; b.backgroundColor = COL.line; b.centerAlignContent();
-    const i = b.addText(disp(it.symbol).slice(0, 1)); i.font = Font.boldSystemFont(11); i.textColor = COL.muted;
+    const b = c.addStack(); b.size = new Size(30, 30); b.cornerRadius = 15; b.backgroundColor = COL.field; b.centerAlignContent();
+    const i = b.addText(disp(it.symbol).slice(0, 1)); i.font = Font.boldSystemFont(12); i.textColor = COL.brand;
   }
   return c;
 }
@@ -216,7 +229,7 @@ function cell(row, it, img, wide) {
 async function buildList(d, stale, family) {
   const w = new ListWidget();
   w.backgroundColor = COL.bg;
-  w.setPadding(10, 12, 10, 12);
+  w.setPadding(12, 14, 10, 14);
   w.url = ORIGIN + "/watchlist";
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   const items = d.items || [];
@@ -225,26 +238,34 @@ async function buildList(d, stale, family) {
   const cap = one ? rows : rows * 2;
   const shown = items.slice(0, cap);
   const imgs = await Promise.all(shown.map(it => logo(it.logo)));
+  // الرأس: صقر · حالةُ السوق · الوقت ……… اسمُ القائمة
   const h = w.addStack(); h.layoutHorizontally(); h.centerAlignContent();
   if (!one) { saqr(h, 20); h.addSpacer(8); }                 // ‏D900
+  const mk = d.market && MKT[d.market.status];
+  if (mk && !one) {
+    const dot = h.addText("●"); dot.font = Font.systemFont(10); dot.textColor = COL[mk[1]];
+    h.addSpacer(3);
+    const ms = h.addText(mk[0]); ms.font = Font.mediumSystemFont(10.5); ms.textColor = COL.muted; ms.lineLimit = 1;
+    h.addSpacer(6);
+  }
   const tm = h.addText((stale ? "آخر تحديث " : "") + hhmm(d.at)); tm.font = Font.systemFont(10); tm.textColor = COL.muted;
   if (items.length > cap) { h.addSpacer(6); const more = h.addText("+" + (items.length - cap)); more.font = Font.systemFont(10); more.textColor = COL.muted; }
   h.addSpacer();
-  const ln = h.addText(d.list || "القائمة"); ln.font = Font.boldSystemFont(11); ln.textColor = COL.brand; ln.lineLimit = 1;
-  w.addSpacer(4);
+  const ln = h.addText(d.list || "القائمة"); ln.font = Font.boldSystemFont(12); ln.textColor = COL.ink; ln.lineLimit = 1; ln.minimumScaleFactor = 0.8;
+  w.addSpacer(8);
   if (!shown.length) { txt(w, "القائمةُ فارغة.", 12, COL.muted, false); w.addSpacer(); return w; }
-  for (let r = 0; r < Math.ceil(shown.length / (one ? 1 : 2)); r++) {
-    if (r) { const sep = w.addStack(); sep.size = new Size(0, 1); sep.backgroundColor = COL.line; }
-    w.addSpacer(3);
+  const n = Math.ceil(shown.length / (one ? 1 : 2));
+  for (let r = 0; r < n; r++) {
+    const last = r === n - 1;
     const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-    if (one) cell(row, shown[r], imgs[r], false);
+    if (one) cell(row, shown[r], imgs[r], !last);
     else {
       const i = 2 * r;                                     // من اليمين: الأوّلُ يمينٌ والثاني يساره
-      if (shown[i + 1]) cell(row, shown[i + 1], imgs[i + 1], true); else row.addSpacer();
-      row.addSpacer(12);
-      cell(row, shown[i], imgs[i], true);
+      if (shown[i + 1]) cell(row, shown[i + 1], imgs[i + 1], !last); else row.addSpacer();
+      row.addSpacer(14);
+      cell(row, shown[i], imgs[i], !last);
     }
-    w.addSpacer(3);
+    if (!last) w.addSpacer(6);
   }
   w.addSpacer();
   return w;

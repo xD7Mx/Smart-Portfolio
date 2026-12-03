@@ -2882,12 +2882,18 @@ async def chart_read(payload: dict):
 
 
 @public_router.get("/logo/{symbol}")
-async def symbol_logo(symbol: str):
+async def symbol_logo(symbol: str, fmt: str | None = None):
     """شعارُ الرمز غير السعوديّ بهويّته الرسمية (‏D743) — عامٌّ بلا رمز جلسة: وسمُ الصورة لا يحمل الترويسة، والشعارُ معلومةٌ عامّة."""
     from fastapi import Response
     from app.services.symbol_logo import fetch_logo
     if not re.match(r"^[\^A-Za-z0-9=.\-]{1,20}$", symbol or ""):
         raise HTTPException(status_code=404, detail="رمزٌ غيرُ مقبول.")
+    if fmt == "png":                                   # ‏D906: ويدجتُ الآيفون (Scriptable) لا يقرأ SVG — الشعارُ صورةً مرسومةً على الخادم
+        from app.services.symbol_logo import png_logos
+        png = (await png_logos([symbol])).get(symbol)
+        if not png:
+            raise HTTPException(status_code=404, detail="لا شعار.")
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff"})
     got = await fetch_logo(symbol)
     if not got:
         raise HTTPException(status_code=404, detail="لا شعار.")
