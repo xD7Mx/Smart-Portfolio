@@ -117,13 +117,18 @@ for (const [label, vp, theme, touch, motion] of RUNS) {
   // ── ١ ‏D810: النقرتان على ستوكاستيك آر إس آي ⇒ وحدها بالارتفاع كلّه، بانتقال؛ ومرّةً أخرى ⇒ يعود الكلّ ──
   const h0 = await hs();
   await dbl(await at(0, 1));
-  await page.waitForTimeout(calm ? 40 : 90);
-  const hMid = await hs();
-  await page.waitForTimeout(700);
+  /* ‏D895: كانت عيّنةٌ واحدةٌ بعد 90 م.ث تحكم بالانتقال — وتحت حِملٍ يسبق الإطارُ أو يتأخّر فتقع خارج نافذته (قِيس: سقط في
+     جولةٍ والمعالجُ مشغولٌ ونجح منفرداً مرّتين). فعيّناتٌ متتابعةٌ نحو 400 م.ث: يكفي أن تقع إحداها بين البداية والنهاية —
+     والقفزةُ لا تُنتج قيمةً بينهما أبداً، فلا يضعف الحكم. ولمن يفضّل تقليل الحركة: كلُّها عند النهاية. */
+  const mids = [];
+  for (let i = 0; i < (calm ? 2 : 16); i++) { await page.waitForTimeout(calm ? 40 : 25); mids.push(await hs()); }
+  await page.waitForTimeout(500);
   const h1 = await hs(), l1 = await look();
   await shot("solo_stoch");
   const tot1 = sum(h1);
-  const morph = calm ? hMid[1] === h1[1] : hMid[1] > h0[1] + 4 && hMid[1] < h1[1] - 4;
+  const between = mids.find(m => m[1] > h0[1] + 4 && m[1] < h1[1] - 4);
+  const hMid = between || mids[Math.min(3, mids.length - 1)];
+  const morph = calm ? mids.every(m => m[1] === h1[1]) : !!between;
   /* ‏D857 (المالك 2026-12-01): RSI السادة ظاهرٌ افتراضاً — فاللوحاتُ أربعٌ (الرسمُ وستوك RSI وRSI وCVD) */
   say(h0.length === 4 && h1.length === 4 && l1.solo === "stochrsi" && h1[1] >= 0.97 * tot1 && h1[0] <= 4 && h1[2] <= 4 && h1[3] <= 4
       && l1.legOff && l1.legOp === "0" && JSON.stringify(l1.tags) === '["stochrsi"]' && l1.back === 1 && morph && !l1.cfgOpen,
