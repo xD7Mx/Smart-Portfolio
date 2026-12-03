@@ -13,7 +13,11 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 
+_SB = tempfile.mkdtemp(prefix="sp_d905_")          # ‏D160: مخزنُ الحالة مؤقّتٌ قبل أيّ استيرادٍ من app
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ.setdefault("PUBLIC_URL", "https://mahfazati.org")
