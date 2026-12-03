@@ -165,7 +165,7 @@ export default function SettingsPage() {
   // ‏D905: حالُ الصورة المحفوظة بعد آخر حفظٍ هنا (رفعٌ أو حذف) حتى يعود الملفّ من الخادم — لا يُستدلّ عليها من عدّاد الإصدار
   const [avatarSaved, setAvatarSaved] = useState<boolean | null>(null);
   const hasAvatar = avatarSaved ?? !!profile?.has_avatar;
-  // ‏D905 (المالك 2026-12-03): الحذفُ علامةٌ حمراءُ في زاوية الصورة وأيقونةُ مسحٍ داخل خانة الاسم — لا زرّان تحتهما.
+  // ‏D905 (المالك 2026-12-03): الحذفُ علامةُ X حمراءُ صغيرةٌ سادةٌ أعلى يمين الصورة (الكاميرا أسفل يسارها) وأيقونةُ مسحٍ داخل خانة الاسم — لا زرّان تحتهما.
   // وحذفُ الصورة كاختيارها: معلَّقٌ حتى «حفظ» ويُلغى بـ«إلغاء التغييرات».
   const [dropAvatar, setDropAvatar] = useState(false);
   // زرّ حفظ **واحد** لكل الملف الشخصي: يحفظ ما تغيّر فعلاً (الاسم و/أو
@@ -251,7 +251,7 @@ export default function SettingsPage() {
                     <button type="button" onClick={avatarX} className="av-x" data-role="avatar-x" data-on={showAvatar ? "1" : "0"}
                       tabIndex={showAvatar ? 0 : -1} aria-hidden={!showAvatar}
                       title={pending ? "إلغاء الصورة المختارة" : "حذف الصورة"} aria-label={pending ? "إلغاء الصورة المختارة" : "حذف الصورة"}>
-                      <X size={15} strokeWidth={2.75} />
+                      <X size={14} strokeWidth={2.5} />
                     </button>
                   )}
                   {isOwner && (

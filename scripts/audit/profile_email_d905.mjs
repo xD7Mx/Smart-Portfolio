@@ -1,8 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────
 // D905 — الملفُّ الشخصيّ والبريد باحترافية الشركات (المالك 2026-12-03: «تبريرٌ زائدٌ أنّ البريدَ للاستعادة وحدها وهو يصلح للدخول —
-//   كونوا محترفين كالشركات العالمية»، و«زرّا الحذف: الصورةُ بعلامة X حمراءَ أعلى يسارها، ومسحُ النصّ أيقونةٌ داخل الخانة في آخرها يساراً»).
+//   كونوا محترفين كالشركات العالمية»، و«زرّا الحذف: الصورةُ بعلامة X حمراء، ومسحُ النصّ أيقونةٌ داخل الخانة في آخرها يساراً»،
+//   ثمّ «الـX على اليمين — الكاميرا يسارَ الأسفل — سادةٌ: X حمراءُ صغيرةٌ أنيقةٌ بلا إضافات»).
 //   ١ لا زرَّ «حذف الاسم» ولا «حذف الصورة نهائيًا» تحت الخانة، ولا سطرَ يشرح غرضَ البريد
-//   ٢ علامةُ X حمراءُ في الزاوية العليا اليسرى من الصورة (المظهران)، تباينُها ≥ 4.5:1، وهدفُها ≥ 32px، تظهر وتختفي بحركة (ولا حركةَ مع تقليلها)
+//   ٢ علامةُ X حمراءُ صغيرةٌ سادةٌ في الزاوية العليا اليمنى (والكاميرا في السفلى اليسرى) — بلا خلفيةٍ ولا إطارٍ ولا ظلّ، تباينُها على البطاقة ≥ 3:1،
+//     وهدفُ لمسها ≥ 32px، تظهر وتختفي بحركة (ولا حركةَ مع تقليلها)
 //   ٣ الضغطُ عليها يُعلّق الحذفَ (تختفي الصورة، و«حفظ» يتفعّل، و«لم يُحفظ بعد»)، و«إلغاء التغييرات» يعيدها، و«حفظ» يرسل الحذف
 //   ٤ أيقونةُ المسح داخل خانة الاسم في آخرها يساراً، ≥ 32px، تمسح النصَّ وتُفعّل «حفظ» وتختفي بلا نصّ
 //   ٥ البريدُ القائمُ بحاله وزرِّ «تغيير»، والنموذجُ مطويٌّ خامل (inert) حتى يُطلب، وبلا بريدٍ ينفتح وحده
@@ -78,6 +80,9 @@ const geo = page => page.evaluate(() => {
   const cs = x ? getComputedStyle(x) : null;
   return {
     av: r('[data-role="profile-avatar"] > div'), x: r('[data-role="avatar-x"]'), xOn: x?.dataset.on, xBg: cs?.backgroundColor, xInk: cs?.color,
+    xBorder: cs?.borderTopStyle, xShadow: cs?.boxShadow, xSvg: x?.querySelector("svg")?.getBoundingClientRect().width,
+    cam: r('[data-role="profile-avatar"] button[aria-label="رفع صورة من الجهاز"]'),
+    cardBg: (() => { const c = document.querySelector(".set-pane .card"); return c ? getComputedStyle(c).backgroundColor : null; })(),
     xOp: cs ? +cs.opacity : null, xDur: cs?.transitionDuration, xProp: cs?.transitionProperty, input: r('[data-role="name-field"] input'), clr: r('[data-role="name-clear"]'),
     clrOn: c?.dataset.on, clrDur: c ? getComputedStyle(c).transitionDuration : null, clrProp: c ? getComputedStyle(c).transitionProperty : null, nameVal: document.querySelector('[data-role="name-field"] input')?.value,
     img: !!document.querySelector('[data-role="profile-avatar"] img'), text: document.querySelector(".set-pane")?.innerText || "",
@@ -96,10 +101,13 @@ for (const theme of ["light", "dark"]) {
   const g = await geo(page);
   say(!/حذف الاسم|حذف الصورة نهائي|رابطُ الاستعادة إن نسيت|إليه يصل رابط/.test(g.text),
       `١ (${theme}) لا زرَّ «حذف الاسم» ولا «حذف الصورة نهائيًا»، ولا سطرَ يشرح غرضَ البريد`);
-  const topLeft = g.x && g.av && (g.x.x + g.x.w / 2) < (g.av.x + g.av.w * 0.3) && (g.x.y + g.x.h / 2) < (g.av.y + g.av.h * 0.3);
-  say(g.xOn === "1" && g.xOp === 1 && topLeft && g.x.w >= 32 && g.x.h >= 32 && red(g.xBg) && contrast(g.xInk, g.xBg) >= 4.5 && parseFloat(g.xDur) > 0 && /opacity/.test(g.xProp),
-      `٢ (${theme}) علامةُ X حمراءُ في الزاوية العليا اليسرى من الصورة، ≥ 32px، بحركة`,
-      `x ${JSON.stringify(g.x)} · صورة ${JSON.stringify(g.av)} · خلفية ${g.xBg} · تباينُ العلامة ${contrast(g.xInk, g.xBg).toFixed(2)} · ${g.xDur}`);
+  const topRight = g.x && g.av && (g.x.x + g.x.w / 2) > (g.av.x + g.av.w * 0.7) && (g.x.y + g.x.h / 2) < (g.av.y + g.av.h * 0.3);
+  const camLeft = g.cam && g.av && (g.cam.x + g.cam.w / 2) < (g.av.x + g.av.w * 0.3) && (g.cam.y + g.cam.h / 2) > (g.av.y + g.av.h * 0.7);
+  const plain = /rgba\(0, 0, 0, 0\)|transparent/.test(g.xBg) && g.xBorder === "none" && g.xShadow === "none" && g.xSvg <= 16;
+  say(g.xOn === "1" && g.xOp === 1 && topRight && camLeft && plain && g.x.w >= 32 && g.x.h >= 32 && red(g.xInk) && contrast(g.xInk, g.cardBg) >= 3
+      && parseFloat(g.xDur) > 0 && /opacity/.test(g.xProp),
+      `٢ (${theme}) علامةُ X حمراءُ صغيرةٌ سادةٌ أعلى يمين الصورة والكاميرا أسفل يسارها — بلا خلفيةٍ ولا إطارٍ ولا ظلّ، وهدفُها ≥ 32px، بحركة`,
+      `x ${JSON.stringify(g.x)} · صورة ${JSON.stringify(g.av)} · لون ${g.xInk} · خلفية ${g.xBg} · رسم ${g.xSvg}px · تباين ${contrast(g.xInk, g.cardBg).toFixed(2)}`);
   await page.locator('[data-role="avatar-x"]').click();
   await page.waitForTimeout(450);
   const g2 = await geo(page);
@@ -177,8 +185,8 @@ for (const theme of ["light", "dark"]) {
   await ctx.close();
   const { ctx: c2, page: p2, errs } = await open({ width: 390, height: 844, theme: "dark" });
   const m = await geo(p2);
-  const topLeft = m.x && m.av && (m.x.x + m.x.w / 2) < (m.av.x + m.av.w * 0.3) && (m.x.y + m.x.h / 2) < (m.av.y + m.av.h * 0.3);
-  say(m.hs <= 0 && topLeft && m.clr && m.clr.x >= m.input.x && errs.length === 0,
+  const topRight = m.x && m.av && (m.x.x + m.x.w / 2) > (m.av.x + m.av.w * 0.7) && (m.x.y + m.x.h / 2) < (m.av.y + m.av.h * 0.3);
+  say(m.hs <= 0 && topRight && m.clr && m.clr.x >= m.input.x && errs.length === 0,
       "٦ الجوّال: العلامةُ في الزاوية نفسِها والمسحُ داخل الخانة، بلا تمريرٍ أفقيّ ولا خطأ", `hs ${m.hs} · ${errs[0] || ""}`);
   await c2.close();
 }
