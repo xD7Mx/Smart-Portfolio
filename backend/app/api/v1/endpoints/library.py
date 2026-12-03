@@ -153,11 +153,15 @@ async def upload_book(
     book.filename = f"{book.id}.pdf"
     await db.commit()
     await db.refresh(book)
+    dto, bid = _book_dto(book), book.id
+    # ‏D896: منذ FastAPI 0.118 تُغلَق جلسةُ الطلب بعد مهامّ الخلفية لا قبلها — فتبقى اتّصالةُ القاعدة محجوزةً
+    # «في معاملةٍ خاملة» طوالَ تجهيز الكتاب (دقائق مع OCR). نُطلقها هنا كما كانت تُطلَق قبل الترقية.
+    await db.close()
 
     # كل ما يطول (غلاف + استخراج + ضغط) في الخلفية — الرفع يعود فوراً بعد
     # حفظ البايتات، فلا يفشل «الحفظ» ولا يعلَق الوسيط.
-    background.add_task(_process_book, book.id)
-    return success_response(data=_book_dto(book), message="تمت إضافة الكتاب — يُجهَّز الآن.")
+    background.add_task(_process_book, bid)
+    return success_response(data=dto, message="تمت إضافة الكتاب — يُجهَّز الآن.")
 
 
 @router.post("/reorder")
