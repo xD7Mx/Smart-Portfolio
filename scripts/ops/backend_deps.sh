@@ -28,7 +28,8 @@ health() {   # ينتظر حتى يصحّ الخادم (فحصُ الحاوية 
 }
 
 swap_to() {   # يضع الصورةَ تحت اسم الخادم ويعيد إنشاء الحاوية منها (الربطُ والمنافذ كما في docker-compose.yml)
-  docker tag "$1" "$IMG" && docker compose up -d --no-deps backend 2>&1 | tail -2
+  # ‏--force-recreate: إعادةُ الإنشاء مضمونةٌ ولو لم ترَ compose فرقاً في الإعداد (الاسمُ نفسُه والصورةُ تحته تبدّلت)
+  docker tag "$1" "$IMG" && docker compose up -d --no-deps --force-recreate backend 2>&1 | tail -2
   # ‏nginx يحلّ اسمَ ‎backend‎ مرّةً عند تحميل إعداده (‏proxy_pass ثابت) — والحاويةُ المعادُ إنشاؤها قد تأخذ عنواناً آخر فيردّ 502.
   # فيُعاد تحميلُه بلطف (لا قطعَ للاتّصالات القائمة) ليحلّ الاسمَ من جديد.
   docker exec sp_nginx nginx -s reload >/dev/null 2>&1 || echo "  ⚠ تعذّر إعادةُ تحميل nginx — يُراجَع إن ردّ 502"
@@ -66,7 +67,8 @@ echo "— ١ البناء: طبقةٌ فوق الصورة العاملة نفس�
 cp backend/requirements.txt "$CTX/requirements.txt"
 printf 'FROM %s\nCOPY requirements.txt /tmp/sp-requirements.txt\nRUN pip install --no-cache-dir -r /tmp/sp-requirements.txt\nRUN pip uninstall -y %s\n' \
   "$PREV" "$REMOVED" > "$CTX/Dockerfile"
-if ! docker build --progress=plain -t "$NEXT" "$CTX" > "$LOG" 2>&1; then
+# ‏D897: بلا خياراتِ ‏buildx (كـ‏--progress) — دوكر الخادم بالبنّاء القديم وحده، فرفضها (قِيس: تشغيلة 47108232121)
+if ! docker build -t "$NEXT" "$CTX" > "$LOG" 2>&1; then
   echo "✘ تعذّر بناءُ الطبقة — الخادمُ كما هو"; tail -25 "$LOG"; exit 1
 fi
 
