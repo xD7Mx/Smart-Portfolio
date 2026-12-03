@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { settingsApi, backupApi, authApi, profileApi } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import { useAuthStore } from "../store/authStore";
-import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Trash2, Smartphone } from "lucide-react";
+import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Smartphone, X } from "lucide-react";
 import WidgetCard from "../components/settings/WidgetCard";   // ‏D791: ويدجت الآيفون
 import AccountsPanel from "../components/settings/AccountsPanel";   // ‏D879: لوحةُ الحسابات (للمالك)
 import EmailCard from "../components/settings/EmailCard";   // ‏D892: البريدُ وتأكيدُه — إليه رابطُ الاستعادة
@@ -160,12 +160,18 @@ export default function SettingsPage() {
   const [pending, setPending] = useState<{ kind: "preset" | "file"; url: string; file?: File; id?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const avatarRef = React.useRef<HTMLInputElement>(null);
+  const nameRef = React.useRef<HTMLInputElement>(null);
   const nameVal = displayName ?? profile?.name ?? "";
-  const hasAvatar = (profile?.has_avatar || avatarVer > 0);
+  // ‏D905: حالُ الصورة المحفوظة بعد آخر حفظٍ هنا (رفعٌ أو حذف) حتى يعود الملفّ من الخادم — لا يُستدلّ عليها من عدّاد الإصدار
+  const [avatarSaved, setAvatarSaved] = useState<boolean | null>(null);
+  const hasAvatar = avatarSaved ?? !!profile?.has_avatar;
+  // ‏D905 (المالك 2026-12-03): الحذفُ علامةٌ حمراءُ في زاوية الصورة وأيقونةُ مسحٍ داخل خانة الاسم — لا زرّان تحتهما.
+  // وحذفُ الصورة كاختيارها: معلَّقٌ حتى «حفظ» ويُلغى بـ«إلغاء التغييرات».
+  const [dropAvatar, setDropAvatar] = useState(false);
   // زرّ حفظ **واحد** لكل الملف الشخصي: يحفظ ما تغيّر فعلاً (الاسم و/أو
   // الصورة) في عملية واحدة — بدل زرّ منفصل لكل حقل.
   const nameDirty = displayName !== null && displayName.trim() !== (profile?.name ?? "").trim();
-  const dirty = nameDirty || !!pending;
+  const dirty = nameDirty || !!pending || dropAvatar;
   const saveProfile = async () => {
     if (!dirty || saving) return;
     setSaving(true); setProfileMsg("جارٍ الحفظ…");
@@ -175,7 +181,10 @@ export default function SettingsPage() {
       if (pending) {
         const blob = pending.kind === "file" ? pending.file! : await (await fetch(pending.url)).blob();
         await profileApi.uploadAvatar(new File([blob], "avatar", { type: (blob as Blob).type || "image/png" }));
-        setAvatarVer(v => v + 1); setPending(null); done.push("الصورة");
+        setAvatarVer(v => v + 1); setPending(null); setAvatarSaved(true); done.push("الصورة");
+      } else if (dropAvatar) {
+        await profileApi.removeAvatar();
+        setAvatarVer(v => v + 1); setDropAvatar(false); setAvatarSaved(false); done.push("حذف الصورة");
       }
       setProfileMsg(done.length ? `تم حفظ ${done.join(" و")}.` : null);
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -186,21 +195,18 @@ export default function SettingsPage() {
   const onAvatarPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = "";
     if (!f) return;
-    setPending({ kind: "file", url: URL.createObjectURL(f), file: f });
+    setPending({ kind: "file", url: URL.createObjectURL(f), file: f }); setDropAvatar(false);
     setProfileMsg("لم يُحفظ بعد");
   };
   const pickPreset = (url: string, id: string) => {
-    setPending({ kind: "preset", url, id });
+    setPending({ kind: "preset", url, id }); setDropAvatar(false);
     setProfileMsg("لم يُحفظ بعد");
   };
-  const removeAvatar = async () => {
-    setProfileMsg("جارٍ حذف الصورة…");
-    try { await profileApi.removeAvatar(); setPending(null); setAvatarVer(v => v + 1); setProfileMsg("حُذفت الصورة — عادت أيقونة المحفظة."); qc.invalidateQueries({ queryKey: ["profile"] }); }
-    catch (err: any) { setProfileMsg(err?.response?.data?.detail || "تعذّر حذف الصورة."); }
-  };
-  const removeName = async () => {
-    try { await profileApi.save(""); setDisplayName(""); setProfileMsg("حُذف الاسم."); qc.invalidateQueries({ queryKey: ["profile"] }); }
-    catch { setProfileMsg("تعذّر حذف الاسم."); }
+  // العلامةُ الحمراء: تُلغي الصورةَ المختارةَ قبل حفظها، وإلّا تُعلِّق حذفَ المحفوظة حتى «حفظ»
+  const showAvatar = !!pending || (hasAvatar && !dropAvatar);
+  const avatarX = () => {
+    if (pending) { setPending(null); setProfileMsg(nameDirty ? "لم يُحفظ بعد" : null); return; }
+    setDropAvatar(true); setProfileMsg("لم يُحفظ بعد");
   };
 
   /* ‏D888: الأقسامُ بأسمائها ورموزها — للتنقّل ولرأس القسم المفتوح */
@@ -230,27 +236,45 @@ export default function SettingsPage() {
               <h2 className="card-title mb-4">الملف الشخصي</h2>
               <div className="flex items-center gap-4">
                 {/* الصورة الرمزية */}
-                <div className="relative shrink-0">
+                <div className="relative shrink-0" data-role="profile-avatar">
                   <div className="w-20 h-20 rounded-full overflow-hidden panel border border-[var(--hairline)] flex items-center justify-center"
-                    style={pending ? { boxShadow: "0 0 0 2px var(--chart-1)" } : undefined}>
-                    {pending
-                      ? <img src={pending.url} alt="" className="w-full h-full object-cover rounded-full" />
-                      : hasAvatar
-                        ? <AvatarImg refreshKey={avatarVer} iconSize={30} />
-                        : <Briefcase size={30} className="text-[var(--ink-muted)]" />}
+                    style={pending || dropAvatar ? { boxShadow: "0 0 0 2px var(--chart-1)" } : undefined}>
+                    <span key={pending ? pending.url : showAvatar ? "saved" + avatarVer : "none"} className="av-face fade-in">
+                      {pending
+                        ? <img src={pending.url} alt="" className="w-full h-full object-cover rounded-full" />
+                        : showAvatar
+                          ? <AvatarImg refreshKey={avatarVer} iconSize={30} />
+                          : <Briefcase size={30} className="text-[var(--ink-muted)]" />}
+                    </span>
                   </div>
                   {isOwner && (
+                    <button type="button" onClick={avatarX} className="av-x" data-role="avatar-x" data-on={showAvatar ? "1" : "0"}
+                      tabIndex={showAvatar ? 0 : -1} aria-hidden={!showAvatar}
+                      title={pending ? "إلغاء الصورة المختارة" : "حذف الصورة"} aria-label={pending ? "إلغاء الصورة المختارة" : "حذف الصورة"}>
+                      <X size={15} strokeWidth={2.75} />
+                    </button>
+                  )}
+                  {isOwner && (
                     <button onClick={() => avatarRef.current?.click()}
-                      className="absolute -bottom-1 -end-1 w-7 h-7 rounded-full bg-[var(--brand)] hover:bg-[var(--brand)] flex items-center justify-center shadow-lg border-2"
+                      className="absolute -bottom-1 -end-1 w-8 h-8 rounded-full bg-[var(--brand)] hover:bg-[var(--brand)] flex items-center justify-center shadow-lg border-2"
                       style={{ borderColor: "var(--card)" }}
-                      title="رفع صورة من الجهاز"><Camera size={13} color="#fff" /></button>
+                      title="رفع صورة من الجهاز" aria-label="رفع صورة من الجهاز"><Camera size={14} color="#fff" /></button>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <label className="text-xs font-bold text-[var(--ink-muted)] mb-1.5 block">اسم العرض</label>
                   <div className="flex gap-2">
-                    <input className="input flex-1" placeholder="اكتب اسمك" value={nameVal} disabled={!isOwner}
-                      onChange={e => { setDisplayName(e.target.value); setProfileMsg(null); }} maxLength={40} />
+                    <div className="in-wrap flex-1" data-role="name-field">
+                      <input ref={nameRef} className="input" placeholder="اكتب اسمك" value={nameVal} disabled={!isOwner}
+                        onChange={e => { setDisplayName(e.target.value); setProfileMsg(null); }} maxLength={40} />
+                      {isOwner && (
+                        <button type="button" className="in-clear" data-role="name-clear" data-on={nameVal ? "1" : "0"}
+                          tabIndex={nameVal ? 0 : -1} aria-hidden={!nameVal} aria-label="مسح الاسم" title="مسح الاسم"
+                          onClick={() => { setDisplayName(""); setProfileMsg(null); nameRef.current?.focus(); }}>
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
                     {isOwner && (
                       <button className="btn-primary shrink-0" onClick={saveProfile} disabled={!dirty || saving}>
                         {saving ? "…" : "حفظ"}
@@ -258,23 +282,9 @@ export default function SettingsPage() {
                     )}
                   </div>
                   {isOwner && dirty && (
-                    <div className="mt-2">
-                      <button onClick={() => { setPending(null); setDisplayName(null); setProfileMsg(null); }}
+                    <div className="mt-2 fade-in">
+                      <button onClick={() => { setPending(null); setDropAvatar(false); setDisplayName(null); setProfileMsg(null); }}
                         className="text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink)]">إلغاء التغييرات</button>
-                    </div>
-                  )}
-                  {isOwner && !dirty && (
-                    <div className="mt-2 flex items-center gap-4">
-                      {(profile?.name || "").trim() && (
-                        <button onClick={removeName} className="inline-flex items-center gap-1.5 text-[11px] text-[var(--neg-ink)] hover:text-[var(--neg-ink)]">
-                          <Trash2 size={12} /> حذف الاسم
-                        </button>
-                      )}
-                      {hasAvatar && (
-                        <button onClick={removeAvatar} className="inline-flex items-center gap-1.5 text-[11px] text-[var(--neg-ink)] hover:text-[var(--neg-ink)]">
-                          <Trash2 size={12} /> حذف الصورة نهائيًا
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>

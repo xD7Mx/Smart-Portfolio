@@ -170,13 +170,21 @@ def link(path: str, token: str) -> str:
     return f"{(settings.PUBLIC_URL or 'https://mahfazati.org').rstrip('/')}{path}?token={token}"
 
 
+def _logo() -> str:
+    """‏D905: شعارُ التطبيق من موقعه نفسِه (أيقونةُ التثبيت) — رأسُ الرسالة كما تبدأ رسائلُ الشركات بشعارها."""
+    return f"{(settings.PUBLIC_URL or 'https://mahfazati.org').rstrip('/')}/icons/icon-192.png"
+
+
 def _layout(title: str, lead: str, button: str, url: str, foot: str) -> str:
     e = _html.escape
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;padding:24px;background:#f4f6f8;font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e3e7ec">
 <tr><td style="padding:28px 26px">
-<div style="font-size:13px;color:#5b6573;margin-bottom:14px">{e(BRAND)}</div>
+<table role="presentation" style="margin-bottom:18px"><tr>
+<td style="vertical-align:middle"><img src="{e(_logo())}" width="40" height="40" alt="{e(BRAND)}" style="display:block;border:0;border-radius:10px"></td>
+<td style="vertical-align:middle;padding-right:10px;font-size:15px;font-weight:700;color:#121821">{e(BRAND)}</td>
+</tr></table>
 <h1 style="margin:0 0 12px;font-size:20px;color:#121821">{e(title)}</h1>
 <p style="margin:0 0 22px;font-size:15px;line-height:1.8;color:#2c3540">{e(lead)}</p>
 <a href="{e(url)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1f6feb;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none">{e(button)}</a>
@@ -185,17 +193,19 @@ def _layout(title: str, lead: str, button: str, url: str, foot: str) -> str:
 </td></tr></table></body></html>"""
 
 
+# ‏D905 (المالك 2026-12-03: «تبريرٌ زائدٌ أنّ البريدَ للاستعادة وحدها وهو يصلح للدخول — كونوا محترفين كالشركات العالمية»):
+# جملةٌ تقول ما حدث، وزرٌّ يقول ما يفعل، وسطرٌ بمدّة الرابط وما يفعله من لم يطلبها — بلا شرحٍ لغرض البريد.
 def reset_message(url: str) -> tuple[str, str, str]:
-    subject = f"استعادة كلمة المرور — {BRAND}"
-    lead = "طلبتَ استعادةَ كلمة المرور. الرابطُ صالحٌ ساعةً واحدة ولمرّةٍ واحدة."
-    foot = "إن لم تطلبها فتجاهل هذه الرسالة — لا تتغيّر كلمةُ المرور بدونها."
+    subject = f"إعادة تعيين كلمة المرور — {BRAND}"
+    lead = "تلقّينا طلباً لإعادة تعيين كلمة مرور حسابك."
+    foot = "ينتهي الرابط خلال ساعة ويُستخدم مرةً واحدة. إن لم تطلب ذلك فتجاهل هذه الرسالة، ولن تتغيّر كلمة مرورك."
     text = f"{lead}\n\n{url}\n\n{foot}"
-    return subject, text, _layout("استعادة كلمة المرور", lead, "عيّن كلمةَ مرورٍ جديدة", url, foot)
+    return subject, text, _layout("إعادة تعيين كلمة المرور", lead, "إعادة تعيين كلمة المرور", url, foot)
 
 
 def verify_message(url: str) -> tuple[str, str, str]:
     subject = f"تأكيد البريد الإلكتروني — {BRAND}"
-    lead = "أكِّد بريدَك ليصلك عليه رابطُ الاستعادة إن نسيت كلمةَ المرور. الرابطُ صالحٌ يومين."
-    foot = "إن لم تُنشئ حساباً فتجاهل هذه الرسالة."
+    lead = "لإكمال إعداد حسابك، أكّد أن هذا البريد لك."
+    foot = "ينتهي الرابط خلال 48 ساعة. إن لم تطلب ذلك فتجاهل هذه الرسالة."
     text = f"{lead}\n\n{url}\n\n{foot}"
-    return subject, text, _layout("تأكيد البريد الإلكتروني", lead, "أكِّد البريد", url, foot)
+    return subject, text, _layout("تأكيد البريد الإلكتروني", lead, "تأكيد البريد الإلكتروني", url, foot)
