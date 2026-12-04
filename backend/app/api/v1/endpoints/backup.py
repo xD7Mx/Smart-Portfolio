@@ -7,13 +7,14 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.background import BackgroundTask
 from starlette.requests import ClientDisconnect
 
 from app.core.database import get_db
 from app.core.response import success_response
 from app.core.auth import require_owner
 from app.models.market import Backup
-from app.services.backup_service import (build_dump, write_backup_file, restore_dump,
+from app.services.backup_service import (build_download, write_backup_file, restore_dump,
                                          RESTORE_MAX_BYTES, restore_memory)
 
 router = APIRouter()
@@ -32,18 +33,22 @@ async def download_backup(db: AsyncSession = Depends(get_db)):
     as a real, downloadable file — also records it in the backups list."""
     # نسخة التنزيل تُضمّن ملفات الكتب (PDF/الغلاف/النصّ) كي تعود المكتبة كاملة
     # عند الاستعادة على سيرفر جديد — بخلاف النسخ الليلية الخفيفة على القرص.
-    dump = await build_dump(db, include_files=True)
-    payload = json.dumps(dump, ensure_ascii=False, indent=2).encode("utf-8")
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    name = f"smart-portfolio-backup-{stamp}.json"
-
-    db.add(Backup(backup_name=name, backup_type="FULL", file_size=len(payload), checksum=dump["checksum"]))
-    await db.commit()
+    # ‏D922 (التدقيق F-43): تتدفّق قطعةً قطعة بالصيغة نفسِها — لا تُبنى كلُّها في الذاكرة ولا تُضغط دفعةً تُوقف الخادم.
+    body, checksum = await build_download(db)
+    try:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        name = f"smart-portfolio-backup-{stamp}.json"
+        db.add(Backup(backup_name=name, backup_type="FULL", file_size=body.size, checksum=checksum))
+        await db.commit()
+    except BaseException:
+        body.close()
+        raise
 
     return StreamingResponse(
-        iter([payload]),
+        body,                                   # تكرارٌ متزامن ⇐ يُقرأ ويُرمَّز في خيطٍ جانبيّ لا في حلقة الأحداث
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Content-Length": str(body.size)},
+        background=BackgroundTask(body.close),
     )
 
 

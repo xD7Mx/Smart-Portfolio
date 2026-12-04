@@ -682,6 +682,7 @@ python3 scripts/audit/nginx_headers_d917.py || _note "$LINENO"   # ‏D917: «/�
 python3 scripts/audit/committee_build_d918.py || _note "$LINENO"   # ‏D918: الفحوصُ التي تفتح الواجهةَ مبنيّةً تأتي بعد بنائها — لا تخطّيَ صامتاً
 python3 scripts/audit/saqr_restart_d920.py || _note "$LINENO"   # ‏D920: تجربةُ صقرٍ جديدة تُبقي أوامرَ المالك والدفترَ القديمَ كاملاً في الأرشيف
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
+python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

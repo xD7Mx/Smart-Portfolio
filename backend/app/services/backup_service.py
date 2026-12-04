@@ -333,6 +333,123 @@ async def build_dump(db, include_files: bool = False, blob_dir: Path | None = No
     return dump
 
 
+# ── ‏D922 (التدقيق F-43): نسخةُ التنزيل تتدفّق ولا تُبنى كلُّها في الذاكرة ─────────────────────────
+# كان التنزيلُ يبني النسخةَ كاملةً: يقرأ ملفّاتِ المكتبة كلَّها ويرمّزها ‏base64 في قاموس، ثمّ ‏json.dumps ثمّ ‏encode —
+# ثلاثُ نسخٍ من المكتبة معاً (مكتبةٌ 82 م.ب ⇐ ذروةٌ نحو 330 م.ب على خادمٍ ذاكرتُه 2 ج.ب)، ثمّ يضغطها ‏GZip دفعةً واحدةً في
+# حلقة الأحداث فيتوقّف الخادمُ كلُّه ثوانيَ. الآن: رأسُ النسخة (الجداولُ وما معها) كما كان، ثمّ كلُّ ملفٍّ قطعةً قطعة — بالصيغة
+# نفسِها بايتاً ببايت، وطولُها محسوبٌ قبل أوّل بايت، والذاكرةُ قطعةٌ واحدة.
+_DL_CHUNK = 3 * 64 * 1024        # مضاعفُ 3: ترميزُ القطع المتتالية ‏base64 يتّصل بلا حشوٍ في وسطه
+_DL_MID = b'",\n      "data": "'
+_DL_CLOSE = b'"\n    }'
+_DL_SEP = b",\n"
+_DL_TAIL = b"\n  }\n}"
+
+
+def _b64_len(n: int) -> int:
+    return 4 * ((n + 2) // 3)
+
+
+class DownloadStream:
+    """جسمُ نسخة التنزيل: ‏size بالبايت قبل أوّل بايت، والتكرارُ يُخرج القطع. كلُّ ملفٍّ مفتوحٌ مرّةً واحدة قبل البدء —
+    فالحجمُ والمحتوى من الملفّ نفسِه وإن استُبدل الكتابُ أثناء التنزيل (الاستبدالُ بإعادة التسمية لا يمسّ ملفّاً مفتوحاً)."""
+
+    def __init__(self, head_bytes: bytes, prefix: bytes, files: list):
+        self.head_bytes, self.prefix, self.files = head_bytes, prefix, files
+        if not files:
+            self.size = len(head_bytes)
+        else:
+            self.size = len(prefix) + len(_DL_TAIL) + len(_DL_SEP) * (len(files) - 1) + sum(
+                len(op) + 64 + len(_DL_MID) + _b64_len(sz) + len(_DL_CLOSE) for _, op, _, sz in files)
+
+    def close(self) -> None:
+        for _, _, fh, _ in self.files:
+            try:
+                fh.close()
+            except OSError:
+                pass
+
+    def __iter__(self):
+        if not self.files:
+            yield self.head_bytes
+            return
+        try:
+            yield self.prefix
+            for i, (name, opener, fh, size) in enumerate(self.files):
+                h = hashlib.sha256()
+                for b in self._read(fh, size, name):
+                    h.update(b)
+                sha = h.hexdigest()
+                yield (_DL_SEP if i else b"") + opener + sha.encode("ascii") + _DL_MID
+                h2, carry = hashlib.sha256(), b""
+                for b in self._read(fh, size, name):
+                    h2.update(b)
+                    if carry:
+                        b = carry + b
+                    cut = len(b) - len(b) % 3
+                    if cut:
+                        yield base64.b64encode(b if cut == len(b) else b[:cut])
+                    carry = b[cut:]
+                if carry:
+                    yield base64.b64encode(carry)
+                if h2.hexdigest() != sha:
+                    # الملفُّ تغيّر في مكانه بين القراءتين: لا نُكمل نسخةً لا تطابق بصمتُها بياناتِها — ينقطع التنزيلُ ظاهراً
+                    raise OSError(f"تغيّر ملفُّ الكتاب {name} أثناء التنزيل — أعد المحاولة")
+                yield _DL_CLOSE
+            yield _DL_TAIL
+        finally:
+            self.close()
+
+    @staticmethod
+    def _read(fh, size: int, name: str):
+        fh.seek(0)
+        left = size
+        while left > 0:
+            b = fh.read(min(_DL_CHUNK, left))
+            if not b:
+                raise OSError(f"قصُر ملفُّ الكتاب {name} أثناء التنزيل — أعد المحاولة")
+            left -= len(b)
+            yield b
+
+
+def _open_library_files() -> list:
+    """[(الاسم, مقدّمةُ مدخله, الملفُّ المفتوح, حجمُه)] — ما كان ‏_collect_library_files يجمعه، مفتوحاً لا مقروءاً."""
+    from app.services.library_service import LIBRARY_DIR
+    out: list = []
+    if not LIBRARY_DIR.exists():
+        return out
+    for f in sorted(LIBRARY_DIR.glob("*")):
+        if f.name.endswith(".tmp") or not f.is_file():
+            continue
+        try:
+            fh = open(f, "rb", buffering=0)     # بلا مخزنٍ وسيط: القراءةُ الثانية من الملفّ نفسِه لا من بقايا الأولى
+        except OSError:            # حُذف بين السرد والفتح: كأنه لم يكن
+            continue
+        size = os.fstat(fh.fileno()).st_size
+        opener = ("    " + json.dumps(f.name, ensure_ascii=False) + ': {\n      "sha256": "').encode("utf-8")
+        out.append((f.name, opener, fh, size))
+    return out
+
+
+async def build_download(db) -> tuple[DownloadStream, str]:
+    """نسخةُ التنزيل المكتفيةُ ذاتياً — كـ‏build_dump(include_files=True) ثمّ ‏json.dumps(indent=2) بايتاً ببايت، متدفّقة.
+    يعيد (الجسم, بصمةُ الجداول)."""
+    head = await build_dump(db, include_files=False)
+    files = _open_library_files()
+    total = sum(sz for *_, sz in files)
+    if total > LIBRARY_FILES_CAP:
+        logger.warning(f"ملفات المكتبة ({total} بايت) تتجاوز حدّ التضمين — تُحفَظ الوصفية فقط.")
+        for _, _, fh, _ in files:
+            fh.close()
+        files = []
+        head["library_files_skipped"] = True
+    txt = json.dumps(head, ensure_ascii=False, indent=2)
+    if not files:
+        return DownloadStream(txt.encode("utf-8"), b"", []), head["checksum"]
+    # ‏json.dumps(indent=2) ينتهي بـ"\n}" — ومفتاحُ ‏library_files يأتي بعد ‏settings_files آخرَ ما في الرأس، كما كان
+    prefix = (txt[:-2] + ',\n  "library_files": {\n').encode("utf-8")
+    return DownloadStream(b"", prefix, files), head["checksum"]
+
+
 # ── Nightly file backup + retention ──────────────────────────────
 
 def _gc_library_blobs() -> None:
