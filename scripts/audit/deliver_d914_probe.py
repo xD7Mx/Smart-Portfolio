@@ -60,7 +60,8 @@ if host:
 # ٢ ‏D911
 from app.api.v1.endpoints import portfolio as PF  # noqa: E402
 src = inspect.getsource(PF)
-say("def _pv(prod, key)" in src and "return None if prod is None" in src, "٢ ‏D911 الشفرةُ المحمّلة: ما تعذّر حسابُه ‏None لا 0.0")
+import re as _re  # noqa: E402
+say(bool(_re.search(r"def _pv\(prod\b", src)) and "return None if prod is None" in src, "٢ ‏D911 الشفرةُ المحمّلة: ما تعذّر حسابُه ‏None لا 0.0")
 
 
 def raw_post(declared: int, timeout: float = 12.0, path: str = "/api/v1/backups/restore") -> tuple[str, float]:
