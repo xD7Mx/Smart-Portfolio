@@ -156,10 +156,13 @@ g_none = SA.gates(st, mid, clock, None, {"level": "منخفض"})
 g_open = SA.gates(st, clock[0] + timedelta(minutes=5), clock, REG, None)
 g_close = SA.gates(st, clock[1] - timedelta(minutes=10), clock, REG, None)
 f1, f2, f3, f4 = SA.size_factor(REG, {"level": "منخفض"}), SA.size_factor({**REG, "verdict": "عرضي"}, {"level": "منخفض"}), SA.size_factor(REG, None), SA.size_factor(REG, {"level": "متوسط"})
-check(not g_ok and any("تاسي هابط" in x for x in g_down) and any("هلع" in x for x in g_panic) and any("جيوسياسيّ" in x for x in g_geo)
-      and any("تاسي غيرُ متوفّر" in x for x in g_none) and g_open and g_close and f1[0] == 1.0 and f2[0] == 0.5 and f3[0] == 0.5 and f4[0] == 0.5,
-      "٧ بوّاباتُ السعوديّ: تاسي هابطٌ أو يومُ هلعٍ (−1.5٪) أو خطرٌ جيوسياسيّ مرتفع أو تاسي غيرُ مقروء ⇐ لا دخول، ولا في أطراف الجلسة؛ "
-      "وتاسي العرضيّ والخطرُ المتوسّط وتعذّرُ قراءة الأحداث ⇐ نصفُ الحجم", f"{g_down[:1]} · {f2[1]}")
+f5 = SA.size_factor({**REG, "verdict": "هابط"}, {"level": "منخفض"})
+# ‏D909 (المالك ‏D809: «هبوطُ تاسي تحفّظٌ — الشراءُ في الصاعد وحده وبحجمٍ أصغر — لا رفض»؛ وقِيس على الخادم 585 دورةً بلا صيدٍ واحد): تاسي الهابطُ نصفُ الحجم لا بوّابة
+check(not g_ok and not g_down and any("هلع" in x for x in g_panic) and any("جيوسياسيّ" in x for x in g_geo)
+      and any("تاسي غيرُ متوفّر" in x for x in g_none) and g_open and g_close and f1[0] == 1.0 and f2[0] == 0.5 and f3[0] == 0.5 and f4[0] == 0.5
+      and f5[0] == 0.5 and "الصاعدُ وحده" in f5[1],
+      "٧ بوّاباتُ السعوديّ: يومُ هلعٍ (−1.5٪) أو خطرٌ جيوسياسيّ مرتفع أو تاسي غيرُ مقروء ⇐ لا دخول، ولا في أطراف الجلسة؛ "
+      "وتاسي الهابطُ (‏D909) والعرضيّ والخطرُ المتوسّط وتعذّرُ قراءة الأحداث ⇐ نصفُ الحجم", f"{g_down[:1]} · {f5[1]} · {f2[1]}")
 
 # ٨ فرزُ الشركات
 base = {"price": 30.0, "bid": 29.98, "ask": 30.02, "turnover": 2e7, "change_pct": 1.0}

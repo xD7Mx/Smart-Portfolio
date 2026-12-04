@@ -5,7 +5,8 @@
 المؤشّر العامّ — مع أنه لا يمثّل الاقتصادَ السعوديّ القويّ، لكنّ الشركاتِ تتأثّر بتاسي».
 
 فاستراتيجيتُه من خبرة المالك نفسِها، وكلُّ ركنٍ من مصدرٍ في التطبيق:
-  ١ تاسي أوّلاً: مسارُه من شموعه اليومية — هابطٌ ⇐ لا دخول (الشركاتُ تتبعه)، وعرضيٌّ ⇐ نصفُ الحجم، ويومُ هلعٍ (−1.5٪) ⇐ لا دخولَ اليوم.
+  ١ تاسي أوّلاً: مسارُه من شموعه اليومية — هابطٌ أو عرضيٌّ ⇐ نصفُ الحجم والصاعدُ وحده (‏D809/‏D909: «السوقُ الهابطُ لا يمنع السهمَ الصاعد»)،
+     ويومُ هلعٍ (−1.5٪) ⇐ لا دخولَ اليوم.
   ٢ المخاطرُ الكلّية (داخليّةٌ لا تُعرض — ‏D767): النموذجُ يقرأ عناوينَ السوق في 36 ساعة ومعها حركةُ برنت ⇐ خطرٌ (منخفض · متوسّط · مرتفع) — المرتفعُ
      يمنع الدخولَ ويُخرج الخاسر، والمتوسّطُ (أو تعذُّرُ القراءة) نصفُ الحجم.
   ٣ النتائجُ الربعية (أرقام · إعلاناتُ تداول): نموُّ صافي الربح عن الربع المماثل 15٪ فأكثر بإعلانٍ حديث ⇐ محفّز؛ خسارةٌ أو تراجعٌ 15٪ ⇐
@@ -242,8 +243,9 @@ def gates(st: dict, now: datetime, clock: tuple[datetime, datetime] | None, reg:
     if reg is None:
         out.append("مسارُ تاسي غيرُ متوفّر — لا دخولَ بلا قراءة السوق العامّ.")
     else:
-        if reg["verdict"] == "هابط":
-            out.append(f"تاسي هابط ({reg['close']:,.0f} دون متوسّطيه) — الشركاتُ تتبعه: لا دخول.")
+        # ‏D909 (قِيس على الخادم 2026-12-04: 585 دورةً منذ 18 نوفمبر بلا صيدٍ واحد — «تاسي هابط: لا دخول» كلَّ دورة): المالك في ‏D809
+        # «هبوطُ تاسي تحفّظٌ يُنقص الدرجةَ — الشراءُ في الصاعد وحده وبحجمٍ أصغر — لا رفض»؛ فالهابطُ نصفُ الحجم (‏size_factor) لا بوّابة،
+        # والصاعدُ وحده يمرّ (المسارُ في شواهد صقر يرفض الهابطَ والعرضيَّ المائلَ إلى الهبوط، والخوارزميةُ تشترط اتّفاقَ مؤشّراتها)
         if isinstance(reg.get("chg"), (int, float)) and reg["chg"] <= TASI_PANIC:
             out.append(f"تاسي اليوم {reg['chg']:+.1f}٪ — يومُ هلع: لا دخولَ اليوم.")
     if g and g.get("level") == "مرتفع":
@@ -259,6 +261,8 @@ def gates(st: dict, now: datetime, clock: tuple[datetime, datetime] | None, reg:
 def size_factor(reg: dict | None, g: dict | None) -> tuple[float, str]:
     """نصفُ الحجم مع تاسي العرضيّ، أو الخطرِ المتوسّط، أو تعذّرِ قراءة الأحداث."""
     why = []
+    if reg and reg.get("verdict") == "هابط":
+        why.append("تاسي هابط — الصاعدُ وحده")                   # ‏D909
     if reg and reg.get("verdict") == "عرضي":
         why.append("تاسي عرضيّ")
     if g is None:
@@ -379,7 +383,8 @@ async def _review(st: dict, now: datetime, snap: dict, reg: dict | None, g: dict
         tr = await trend(p["symbol"])
         r = SQ.exit_rule(p, bid, last, 999, tr, None)
         losing = bid is not None and bid < p["entry_px"]
-        if not r and reg and reg.get("verdict") == "هابط" and losing:
+        # ‏D909: «انقلب» — هبط تاسي بعد الدخول؛ ومركزٌ اشتُري وتاسي هابطٌ أصلاً (الصاعدُ وحده بنصف الحجم) لا يُباع بخسارةِ فارقه لحظةَ الشراء
+        if not r and reg and reg.get("verdict") == "هابط" and losing and p.get("reg0") != "هابط":
             r = ("regime", f"تاسي انقلب هابطاً والمركزُ خاسر ({bid:.2f} دون {p['entry_px']:.2f}) — الشركاتُ تتبعه.")
         if not r and g and g.get("level") == "مرتفع" and bid is not None and bid <= p["entry_px"] * 0.98:
             r = ("geo", f"خطرٌ جيوسياسيّ مرتفع ({g.get('why') or ''}) والمركزُ خاسر — يُحمى رأسُ المال.")
@@ -544,6 +549,7 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
                    f"الوقف {best['stop']:.2f} ({best.get('stop_label') or ''}) والهدف {best['target']:,.2f} ({best['target_label']})." + (f" {fac_why}." if fac_why else "")]
             pos = SQ.buy(st, {k: v for k, v in best.items() if k not in ("board", "chart_read", "p_win", "algo", "fund")}, qty, why, kind="stock")
             pos["results_state"] = best["results_state"]
+            pos["reg0"] = reg.get("verdict")                      # ‏D909: حالُ تاسي لحظةَ الشراء — «انقلب» يُقاس عليها
             st["day"]["new"] = (st["day"].get("new") or 0) + 1
             for x in sig:
                 if x.get("contract") == best["contract"] and x["verdict"] == "accepted":
