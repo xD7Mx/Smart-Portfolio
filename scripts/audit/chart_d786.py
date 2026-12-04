@@ -325,7 +325,8 @@ check(all(x in door for x in ("earnings,earningsHistory,financialData,recommenda
 from app.scheduler import scheduler as SCH   # noqa: E402
 now_iso = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 CS.save("sa", {"market": "sa", "at": now_iso, "read": 260, "items": [{"symbol": "2222", "quality": 70}], "found": 1})
-CS.save("us", {"market": "us", "at": now_iso, "read": 150, "items": [{"symbol": "NVDA", "quality": 70, "council": CN.compact(b_ok)}], "found": 1})
+# ‏D908: المسحُ الذي حكم فيه المجلسُ يحمل الخوارزميةَ أيضاً — وإلا أعاده الإقلاعُ لأنّه سبقها (يحرسها ‏saqr_algo_d908 ٨)
+CS.save("us", {"market": "us", "at": now_iso, "read": 150, "items": [{"symbol": "NVDA", "quality": 70, "council": CN.compact(b_ok), "algo": {"grade": "full"}}], "found": 1})
 RUNS = []
 
 

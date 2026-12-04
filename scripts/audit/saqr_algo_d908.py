@@ -10,6 +10,7 @@
   ٥ المسحُ يحمل الخوارزميةَ في بند الفرصة ويعدّل بها الجودة، والمتعارضُ تحت العتبة لا يُعرض — والتباعدُ صار شاهداً في صوت RSI (‏D857)
   ٦ شارتُ العقد: قفزةٌ تنقلب تعاكس، والقاعُ يوافق، والقليلُ غيرُ متوفّر — والمتعاكسُ يمنع شراءَه آليّاً
   ٧ الدخولُ الآليُّ في السوقين يمرّ بالبابين (الأساس · الخوارزمية) قبل شواهد صقر، والخروجُ بانقلاب الخوارزمية (مؤشّران يعاكسان) لمراكز صقر وحدها
+  ٨ الإقلاع: مسحٌ حديثٌ قبل الخوارزمية يُعاد مرّةً — فلا يرفض الدخولُ الآليُّ كلَّ فرصةٍ حتى إغلاق الغد
 
     python3 scripts/audit/saqr_algo_d908.py
 """
@@ -235,6 +236,29 @@ check(e_long and e_long[0] == "algo" and "من 3" in e_long[1] and e_put is None
       and 'not p.get("owner") and not p.get("managed")' in rv_sa and "await SQ.algo_exit(p, \"sa\")" in rv_sa,
       "٧ب الخروج: مؤشّران يعاكسان مركزَ صقر ⇐ «انقلبت الخوارزمية» (والواحدُ لا يكفي)، في السوقين — وأوامرُ المالك ومراكزُه المُدارة بقواعدها هو",
       f"{e_long} · {e_put}")
+
+# ── ٨ الإقلاع: مسحٌ قبل الخوارزمية يُعاد مرّةً ─────────────────────────────────────────────────────
+import datetime as _dt  # noqa: E402
+
+from app.scheduler import scheduler as SCH  # noqa: E402
+
+now_iso = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+CNC = {"verdict": "يوافق", "veto": False}
+CS.save("sa", {"market": "sa", "at": now_iso, "read": 120, "found": 1, "items": [{"symbol": "2222", "quality": 70, "council": CNC}]})
+CS.save("us", {"market": "us", "at": now_iso, "read": 150, "found": 1, "items": [{"symbol": "NVDA", "quality": 70, "council": CNC,
+                                                                                 "algo": {"grade": "full"}}]})
+RUNS = []
+
+
+async def rec_scan(m):
+    RUNS.append(m)
+o_job = SCH.job_chart_scan
+SCH.job_chart_scan = rec_scan
+asyncio.run(SCH.job_chart_scan_boot())
+SCH.job_chart_scan = o_job
+check(RUNS == ["sa"],
+      "٨ الإقلاع: مسحٌ حديثٌ قبل الخوارزمية (فرصُه بلا أصواتها) يُعاد مرّةً فلا يرفض الدخولُ الآليُّ كلَّ فرصةٍ حتى إغلاق الغد — ومسحٌ بها لا يُعاد",
+      f"أُعيد {RUNS}")
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)
