@@ -831,7 +831,7 @@ async def job_idle_members():
 
 
 async def job_daily_portfolio_refresh():
-    """Precautionary safeguard, every day at 00:01: proactively refresh every
+    """Precautionary safeguard, every day at 03:10 Riyadh (= 00:10 UTC, D926): proactively refresh every
     holding's live price/market-value/P&L instead of waiting on the first
     real page view of the day to trigger it — so the portfolio never briefly
     shows blank/stale figures the moment the site opens each morning.
@@ -1187,12 +1187,14 @@ def start_scheduler():
         replace_existing=True,
     )
 
-    # Precautionary portfolio data refresh — every day at 00:01, so prices/
-    # market values are never left blank/stale waiting for the day's first
-    # visitor to trigger the refresh.
+    # Precautionary portfolio data refresh — so prices/market values are never
+    # left blank/stale waiting for the day's first visitor to trigger it.
+    # ‏D926 (التدقيق F-56): كان عند 00:01 بتوقيت الرياض — لكنّ كاشاتِ الذكاء التي يُسخّنها (‏ai:opinion/eval/risk/report)
+    # مفتاحُها ‏date.today() في حاويةٍ بالتوقيت العالميّ، فيومُها يبدأ 03:00 بالرياض: كان يُسخّن يوماً ينتهي بعد ثلاث ساعات،
+    # فيفتح المالكُ صباحاً على كاشٍ بارد. الآن بعد بدء يوم الكاش بعشر دقائق (03:10 الرياض = 00:10 عالميّ).
     _scheduler.add_job(
         job_daily_portfolio_refresh,
-        CronTrigger(hour=0, minute=1),
+        CronTrigger(hour=3, minute=10),
         id="daily_portfolio_refresh",
         replace_existing=True,
     )
