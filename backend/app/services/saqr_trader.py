@@ -1305,16 +1305,39 @@ async def close_limit(pid: str, limit, market: str = "us") -> dict:
         return {"closed": c, "position": None if c else p}
 
 
+def _archive(market: str) -> str | None:
+    """‏D920: الدفترُ كما هو قبل أن يُستبدل — نسخةٌ كاملةٌ في ‎saqr/archive/‎ (لا يُحذف شيء: الصفقاتُ والسجلُّ والإشاراتُ كلُّها)."""
+    src = _path(market)
+    if not os.path.exists(src):
+        return None
+    d = os.path.join(os.path.dirname(src), "archive")
+    os.makedirs(d, exist_ok=True)
+    name = f"{os.path.splitext(os.path.basename(src))[0]}-{_now().strftime('%Y%m%d-%H%M%S')}.json"
+    dst = os.path.join(d, name)
+    with open(src, "rb") as f_in, open(dst, "wb") as f_out:
+        f_out.write(f_in.read())
+    return name
+
+
 async def set_capital(amount: float, market: str = "us") -> dict:
-    """بدءُ تجربةٍ جديدة برأس مالٍ يحدّده المالك (والهدفُ مئةُ ضعفه) — والتجربةُ السابقة تُحفظ ملخّصةً في «التجارب»."""
+    """بدءُ تجربةٍ جديدة برأس مالٍ يحدّده المالك (والهدفُ مئةُ ضعفه) — والتجربةُ السابقة تُحفظ ملخّصةً في «التجارب».
+    ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): كانت التجربةُ الجديدة تمحو أوامرَ المالك أيضاً
+    (‏fresh() بلا إعدادات ⇐ التداولُ الآليُّ يُطفأ وحدُّ الصفقة والنمطُ يعودان افتراضيّين) والدفترُ القديمُ لا يبقى منه إلا سطرُ ملخّص.
+    فأوامرُه كما هي، والدفترُ القديمُ كاملاً في الأرشيف قبل الاستبدال."""
     market = _mk(market)
     async with _LOCK:
         old = load(market)
+        arch = _archive(market)
         st = fresh(amount, old.get("on", True), market)
+        st["settings"] = dict(old.get("settings") or {})
+        st["_d845"] = 1
         if old.get("closed") or old.get("positions"):
             st["runs"] = ([{"started": old["started"], "ended": _iso(), "capital": old["capital"], "equity": equity(old),
-                            "trades": len(old["closed"])}] + old.get("runs", []))[:20]
-        log(st, "info", f"بدأت تجربةٌ جديدة برأس مال {amount:,.2f} {st['ccy']} — والهدف {st['goal']:,.0f}.")
+                            "trades": len(old["closed"]), **({"archive": arch} if arch else {})}] + old.get("runs", []))[:20]
+        else:
+            st["runs"] = list(old.get("runs") or [])[:20]
+        log(st, "info", f"بدأت تجربةٌ جديدة برأس مال {amount:,.2f} {st['ccy']} — والهدف {st['goal']:,.0f}. أوامرُ المالك كما هي"
+                        + (f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
         save(st)
         return st
 

@@ -315,7 +315,7 @@ export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {
           {reset != null && (
             <form className="sp-addf" onSubmit={e => { e.preventDefault(); const a = Number(reset); if (a >= 10) cap.mutate(a); }}>
               <label><small>رأسُ المال</small><input className="sp-in" type="number" min={10} step={10} dir="ltr" value={reset} onChange={e => setReset(e.target.value)} /></label>
-              <span className="sp-warn">تُغلق التجربةُ الحالية (<Num v={usd(s.equity)} />) وتُحفظ ملخّصةً، وتبدأ أخرى من الصفر.</span>
+              <span className="sp-warn">تُغلق التجربةُ الحالية (<Num v={usd(s.equity)} />) وتُحفظ ملخّصةً والدفترُ كاملاً في الأرشيف، وتبدأ أخرى من الصفر — وأوامرُك كما هي.</span>
               <button type="submit" className="btn-primary sp-btn" disabled={cap.isPending} data-role="sp-reset-ok">ابدأ</button>
               <button type="button" className="btn-ghost sp-btn" onClick={() => setReset(null)}>تراجع</button>
             </form>

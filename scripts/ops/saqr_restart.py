@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""‏D920 — تجربةُ صقرٍ جديدة بميزانية التجربة الحاليّة نفسِها، بأمر المالك (2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»).
+
+    docker exec sp_backend python /app/scripts/ops/saqr_restart.py us        (مهمّةُ ‏ops: ‏saqr_restart)
+
+يمرّ بواجهة التطبيق نفسِها (‏POST /market/saqr/capital) — كزرّ «تجربةٌ جديدة» تماماً — فيكتب الدفترَ خادمُ التطبيق وحده تحت قفله:
+دورةُ صقرٍ تعمل كلَّ خمس دقائق والسوقُ مفتوح، وعمليّةٌ ثانيةٌ تكتب الملفَّ نفسَه قد تُسبَق فتُمحى كتابتُها. والتوكنُ للمالك قصيرُ العمر
+(خمسُ دقائق) يُبطَل بعد الطلب، ولا يُطبع. والدفترُ القديمُ كاملاً في الأرشيف، وأوامرُ المالك كما هي (‏saqr_trader.set_capital).
+"""
+import asyncio
+import os
+import sys
+
+for _p in ("/app", "backend", "."):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+API = os.environ.get("SP_API", "http://localhost:8000")
+UA = "sp-ops/saqr-restart (D920, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
+
+
+def _brief(s: dict) -> str:
+    st = s.get("settings") or {}
+    return (f"رأسُ المال {s.get('capital')} · الآن {s.get('equity')} · النقد {s.get('cash')} {s.get('ccy') or ''} · مراكز {len(s.get('positions') or [])}"
+            f" · مغلقة {len(s.get('closed') or [])} · آليّ {st.get('auto')} · حدُّ الصفقة {st.get('per_trade')} · يعمل {s.get('on')}")
+
+
+async def restart(client, market: str) -> dict:
+    """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — ويعيد (قبل، بعد). ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
+    from app.core.auth import create_access_token
+    tok = create_access_token(minutes=5)
+    H = {"Authorization": f"Bearer {tok}", "User-Agent": UA}
+    try:
+        r0 = await client.get("/api/v1/market/saqr", params={"market": market}, headers=H)
+        r0.raise_for_status()
+        before = r0.json()["data"]
+        amount = float(before.get("capital") or 0)
+        if not (10 <= amount <= 1_000_000):
+            raise SystemExit(f"✘ رأسُ مال التجربة الحاليّة غيرُ صالح ({amount}) — لم يتغيّر شيء")
+        r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market}, headers=H)
+        if r1.status_code != 200:
+            raise SystemExit(f"✘ رُفض الطلب ({r1.status_code}): {(r1.json() or {}).get('detail')} — لم يتغيّر شيء")
+        after = r1.json()["data"]
+        return {"before": before, "after": after, "amount": amount}
+    finally:
+        try:
+            await client.post("/api/v1/auth/logout", headers=H)          # التوكنُ يُبطَل فوراً — لا يبقى صالحاً بعد المهمّة
+        except Exception:                                             # noqa: BLE001
+            pass
+
+
+async def main(market: str) -> int:
+    import httpx
+    async with httpx.AsyncClient(base_url=API, timeout=60) as c:
+        res = await restart(c, market)
+    b, a = res["before"], res["after"]
+    print(f"قبل: {_brief(b)}")
+    print(f"بعد: {_brief(a)}")
+    runs = a.get("runs") or []
+    if runs:
+        print(f"التجربةُ السابقة محفوظة: {runs[0]}")
+    ok = (float(a.get("capital") or 0) == res["amount"] and not (a.get("positions") or [])
+          and (a.get("settings") or {}) == (b.get("settings") or {}))
+    print("✔ بدأت تجربةٌ جديدة بالميزانية نفسِها، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    m = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
+    if m not in ("us", "sa"):
+        print("السوق: us أو sa")
+        sys.exit(2)
+    sys.exit(asyncio.run(main(m)))
