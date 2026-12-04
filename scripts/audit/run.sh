@@ -685,6 +685,7 @@ python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: n
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار
 _node scripts/audit/lost_reply_d924.mjs || _note "$LINENO"   # ‏D924: حفظٌ انقطع ردُّه يُقال «ربما سُجّلت — راجعها» لا «حاول مرة أخرى»، وتُحدَّث الأرقام
+_node scripts/audit/riyadh_date_d925.mjs || _note "$LINENO"   # ‏D925: «اليوم» في نماذج الإدخال بتقويم الرياض — لا أمسَ بعد منتصف الليل
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

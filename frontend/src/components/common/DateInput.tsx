@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { riyadhToday } from "../../lib/riyadhDate";
 
 /* ‏D615: حقلُ تاريخٍ بأرقامٍ لاتينية دائماً. حقلُ المتصفّح الأصليّ (input[type=date]) يرسم
    أرقامه بلغة المتصفّح لا الصفحة — فيظهر ٠٧/١٠/٢٠٢٦ عند من متصفّحُه عربيّ، ولا يغيّره lang="en".
@@ -19,7 +20,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
 export default function DateInput({ value, onChange, min, max, className = "input" }: Props) {
   const [open, setOpen] = useState(false);
-  const base = /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? value : new Date().toISOString().slice(0, 10);
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? value : riyadhToday();
   const [y0, m0] = base.split("-").map(Number);
   const [view, setView] = useState({ y: y0, m: m0 - 1 });
   const box = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export default function DateInput({ value, onChange, min, max, className = "inpu
   const shift = (k: number) => setView(v => { const m = v.m + k; return { y: v.y + Math.floor(m / 12), m: ((m % 12) + 12) % 12 }; });
   const ok = (d: string) => (!min || d >= min) && (!max || d <= max);
   const pick = (d: string) => { if (ok(d)) { onChange({ target: { value: d } }); setOpen(false); } };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = riyadhToday();
 
   return (
     <div ref={box} className="relative">

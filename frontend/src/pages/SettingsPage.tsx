@@ -18,6 +18,7 @@ import { useT } from "../i18n";
 import { PAGES } from "../components/common/MainLayout";
 import DateInput from "../components/common/DateInput";
 import Toggle from "../components/common/Toggle";  // ‏D678: مفتاحُ التطبيق الواحد
+import { riyadhToday } from "../lib/riyadhDate";
 
 const SECTIONS = [
   { id: "general",   labelKey: "set.general",  icon: Settings },
@@ -66,7 +67,7 @@ function ProjectStartCard() {
         منه يُحسب «العائد المركّب» سنوياً. لا يغيّر أي رقمٍ آخر في المحفظة.
       </p>
       <div className="flex items-center gap-2 flex-wrap">
-        <DateInput className="input w-auto" value={val} max={new Date().toISOString().slice(0, 10)}
+        <DateInput className="input w-auto" value={val} max={riyadhToday()}
           onChange={e => setVal(e.target.value)} />
         <button className="btn-primary text-xs" disabled={save.isPending} onClick={() => save.mutate(val)}>حفظ</button>
         {val && <button className="btn-ghost text-xs" onClick={() => { setVal(""); save.mutate(""); }}>مسح</button>}

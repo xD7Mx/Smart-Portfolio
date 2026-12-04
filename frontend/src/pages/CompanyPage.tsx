@@ -29,6 +29,7 @@ import DateInput from "../components/common/DateInput";
 import CheckBox from "../components/common/CheckBox";
 import { useIsMember } from "../hooks/useMe";
 import { isLostReply, saveErrorText } from "../lib/saveError";
+import { riyadhToday } from "../lib/riyadhDate";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
 
 const fmt  = (n: number, dec = 2) => (n ?? 0).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -111,7 +112,7 @@ function Stat({ label, value, sub, icon: Icon, ic, color, cls = "" }: any) {
 function TxModal({ companyId, onClose }: { companyId: number; onClose: () => void }) {
   const qc = useQueryClient();
   const [type, setType] = useState("BUY");
-  const [f, setF] = useState({ shares: "", price: "", amount: "", factor: "2", date: new Date().toISOString().slice(0, 10) });
+  const [f, setF] = useState({ shares: "", price: "", amount: "", factor: "2", date: riyadhToday() });
   // ‏D730 (بأمر المالك): التمويلُ لا يُختار — يقسمه الخادمُ بين إعادة الاستثمار والسيولة بسعر التنفيذ
   const fs = useFundingSplit(companyId, type === "BUY", f.shares, f.price, f.date);
   const [preSplitOk, setPreSplitOk] = useState(false);
@@ -266,7 +267,7 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
               </span>
             </div>
           )}
-          <div><label className="label">التاريخ</label><DateInput className="input" max={new Date().toISOString().slice(0, 10)} value={f.date} onChange={set("date")} /></div>
+          <div><label className="label">التاريخ</label><DateInput className="input" max={riyadhToday()} value={f.date} onChange={set("date")} /></div>
           {/* ‏D730: التقسيمُ الآليّ بسعر التنفيذ — قبل التأكيد */}
           {type === "BUY" && <FundingSplit split={fs.split} pending={fs.pending} error={fs.error} />}
         </div>
@@ -441,7 +442,7 @@ function TxEditForm({ t, ed, all = [], usd = false }: { t: any; ed: any; all?: a
         {usd && t.type !== "SPLIT" && F("سعر الصرف — ريال لكل دولار", "fx")}
         <div>
           <label className="label">التاريخ</label>
-          <DateInput className="input" max={new Date().toISOString().slice(0, 10)}
+          <DateInput className="input" max={riyadhToday()}
             value={ed.f.date} onChange={ed.set("date")} />
         </div>
       </div>

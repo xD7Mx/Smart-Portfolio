@@ -22,6 +22,7 @@ import LivePrice, { LiveValue } from "../components/common/LivePrice";
 import LiquidityTab from "../components/portfolio/LiquidityTab";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
 import { isLostReply, saveErrorText } from "../lib/saveError";
+import { riyadhToday, riyadhDaysAgo } from "../lib/riyadhDate";
 import PortfolioNewsPage from "./PortfolioNewsPage";
 import PortfolioCalendarPage from "./PortfolioCalendarPage";
 import NotificationsPage from "./NotificationsPage";
@@ -568,7 +569,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
   const tr = useT();
   const qc = useQueryClient();
   const [type, setType] = useState("BUY");
-  const [f, setF] = useState({ shares: initial?.shares ?? "", price: initial?.price ?? "", amount: "", factor: "2", date: new Date().toISOString().split("T")[0] });
+  const [f, setF] = useState({ shares: initial?.shares ?? "", price: initial?.price ?? "", amount: "", factor: "2", date: riyadhToday() });
   /* ‏D789: السهمُ الأمريكيّ — السعرُ والعمولةُ ومبلغُ التوزيع بالدولار، وكلُّ ما يدخل المحفظةَ بالريال بسعر صرف العملية:
      يُملأ بسعر اليوم ويُعدَّل من كشف الوسيط، ويُحفظ مع العملية فلا يتحرّك بعدها. */
   const usd = isUsd(company);
@@ -807,7 +808,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
         )}
 
         {/* لا تاريخ مستقبلي: يُقفل في المتصفح أيضاً لا في الخادم وحده. */}
-        <Field label={tr("port.txDate")}><DateInput className="input" max={new Date().toISOString().slice(0, 10)} value={f.date} onChange={upd("date")} /></Field>
+        <Field label={tr("port.txDate")}><DateInput className="input" max={riyadhToday()} value={f.date} onChange={upd("date")} /></Field>
 
         {/* ‏D730: التقسيمُ الآليّ بسعر التنفيذ — قبل التأكيد */}
         {type === "BUY" && <FundingSplit split={fs.split} pending={fs.pending} error={fs.error} />}
@@ -850,8 +851,8 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
    مدينةً أو دائنةً بالرصيد الجاري بعدها، ورصيدٌ ختاميّ. يُصدَّر CSV ليُطابَق
    بكشف الوسيط للفترة نفسها سطراً بسطر. */
 function StatementModal({ onClose }: { onClose: () => void }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const today = riyadhToday();
+  const monthAgo = riyadhDaysAgo(30);
   const [from, setFrom] = useState(monthAgo);
   const [to, setTo] = useState(today);
   const { data: st, isLoading, isError } = useQuery({
@@ -933,7 +934,7 @@ function CashModal({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<"deposit" | "withdraw">("deposit");
   const [statementOpen, setStatementOpen] = useState(false);
   // تاريخُ الحركة الفعليّ كما في كشف الوسيط (D484)
-  const [valueDate, setValueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [valueDate, setValueDate] = useState(riyadhToday());
   const [amount, setAmount] = useState("");
   const { data: cash } = useQuery({ queryKey: ["cash"], queryFn: () => cashApi.get().then(r => r.data?.data) });
   const { data: history = [], isLoading: histLoading } = useQuery({
@@ -993,7 +994,7 @@ function CashModal({ onClose }: { onClose: () => void }) {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="المبلغ"><NumInput value={amount} onChange={setAmount} placeholder="0.00" /></Field>
-              <Field label="التاريخ"><DateInput className="input" value={valueDate} max={new Date().toISOString().slice(0, 10)} onChange={e => setValueDate(e.target.value)} /></Field>
+              <Field label="التاريخ"><DateInput className="input" value={valueDate} max={riyadhToday()} onChange={e => setValueDate(e.target.value)} /></Field>
             </div>
             <div className="flex gap-3">
               <button className="btn-primary flex-1" onClick={() => mutation.mutate()} disabled={mutation.isPending || !(Number(amount) > 0)}>تأكيد</button>
