@@ -79,11 +79,18 @@ self.addEventListener("fetch", (event) => {
 
   // التنقّل/المستند: الشبكة أولاً (ليصل أحدث إصدار)، والكاش شبكة أمان
   // عند الانقطاع فقط — فلا يعلق المستخدم على شاشة خطأ المتصفح.
+  // ‏D910 (التدقيق F-30): كان يُخزَّن أيُّ ردٍّ قشرةً للتطبيق — وصفحةُ 502/504 أثناء النشر تصير قشرتَه بلا شبكة. فلا يُخزَّن
+  // إلا مستندٌ سليم (‏200 · من نطاقنا · ‏text/html)، وخطأُ الخادم (‏5xx) يُقدَّم بدلَه آخرُ قشرةٍ سليمة إن وُجدت
   if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
       fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(SHELL_CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+        const html = (res.headers.get("content-type") || "").includes("text/html");
+        if (res.ok && res.type === "basic" && html) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+          return res;
+        }
+        if (res.status >= 500) return caches.match("/index.html").then((r) => r || res);
         return res;
       }).catch(() => caches.match("/index.html").then((r) => r || Response.error()))
     );

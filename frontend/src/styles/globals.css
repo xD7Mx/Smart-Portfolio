@@ -4548,6 +4548,18 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .so-card .sp-side[data-side="put"] { color: var(--neg-fill); }
 .so-btns { padding-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .so-card .so-code svg, .so-vote i { transition: none; } }
+/* ══ ‏D910 حاجزُ الأخطاء — بطاقةٌ في موضع الصفحة بدل الشاشة البيضاء: أيقونةٌ وعنوانٌ وسطرٌ وزرّان، بحركة ظهورٍ هادئة ══ */
+.eb { display: flex; align-items: flex-start; gap: 12px; padding: 16px; margin: 8px 0; border: 1px solid var(--hairline); border-radius: 14px;
+  animation: fadeUp .3s ease-out both; }
+.eb-app { max-width: 520px; margin: 18vh auto 0; }
+.eb-ic { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+  color: var(--warn-fill); background: color-mix(in srgb, var(--warn-ink) 13%, transparent); }
+.eb-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.eb-title { font-size: 15px; font-weight: 800; color: var(--ink); }
+.eb-text { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-muted); }
+.eb-btns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.eb-btn { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .eb { animation: none; } }
 
 /* ‏D791: ويدجت الآيفون في الإعدادات — أزرارٌ بلمسٍ ≥ 36 ورمزٌ يُعرض مرّةً بخطٍّ ثابت العرض */
 .widget-btn { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 700; }

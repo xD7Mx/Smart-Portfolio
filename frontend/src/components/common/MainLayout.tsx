@@ -1,5 +1,6 @@
 import React, { Suspense, useState, useEffect, useRef } from "react";
 import { Outlet, NavLink, useLocation, Navigate } from "react-router-dom";
+import ErrorBoundary from "./ErrorBoundary";
 import {
   Briefcase, TrendingUp, Brain,
   FileText, Bell, Settings, Calculator,
@@ -330,7 +331,8 @@ export default function MainLayout() {
             {/* D615: الانتقالُ بين الصفحات يتلاشى وينزلق انزلاقاً خفيفاً بدل القفز */}
             {/* ‏D814: الصفحةُ تُنزَّل حين تُفتح — والإطارُ (الشريطُ والقائمة) باقٍ، وما ينتظرها شريطٌ رفيعٌ يتحرّك لا شاشةٌ فارغة */}
             <ViewBanner />
-            <div key={location.pathname} className="route-in"><Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{ownerOnlyHere ? <Navigate to="/portfolio" replace /> : <Outlet />}</Suspense></div>
+            {/* ‏D910: حاجزُ الأخطاء حول الصفحة — خطؤها بطاقةٌ في موضعها والإطارُ باقٍ، ويُصفَّر بالتنقّل (مفتاحُ الحاوية مسارُها) */}
+            <div key={location.pathname} className="route-in"><ErrorBoundary scope="page"><Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{ownerOnlyHere ? <Navigate to="/portfolio" replace /> : <Outlet />}</Suspense></ErrorBoundary></div>
             <footer className="sp-footer">حقوق النشر محفوظة لـ D7M ©</footer>
           </div>
         </main>

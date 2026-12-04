@@ -1127,9 +1127,10 @@ function PortfolioMetricsCard() {
     // البداية تحته بمدّته بدل أن تختفي الخانة ويتزحزح الصفّ.
     { lbl: "العائد المركّب", val: pct(m.cagr_pct, 2) },
 
-    { lbl: "التصفية", val: s ? fmt(s.sale_gains ?? 0) : null, color: "var(--pos-ink)" },
-    { lbl: "التوزيعات", val: s ? fmt(s.dividends_received ?? 0) : null, color: "var(--pos-ink)" },
-    { lbl: "المنحة", val: s ? fmt(s.bonus_market_value ?? 0) : null, color: "var(--info-ink)" },
+    /* ‏D911 (التدقيق F-15): ما تعذّر حسابُه يصل ‏null فيُعرض شرطةً «غيرَ متوفّر» — لا صفراً مختلَقاً */
+    { lbl: "التصفية", val: s?.sale_gains != null ? fmt(s.sale_gains) : null, color: "var(--pos-ink)" },
+    { lbl: "التوزيعات", val: s?.dividends_received != null ? fmt(s.dividends_received) : null, color: "var(--pos-ink)" },
+    { lbl: "المنحة", val: s?.bonus_market_value != null ? fmt(s.bonus_market_value) : null, color: "var(--info-ink)" },
 
     // مكرر الربحية مقارناً بوسيط السوق: رقمٌ مجرّد لا يُعرف أمرتفعٌ هو أم
     // منخفض، والوسيط محسوبٌ سلفاً في صفوف الفرز المخزَّنة بلا نداء.

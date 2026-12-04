@@ -7,6 +7,11 @@ import { applyOfficialNames } from "./data/saudiCompanies";
 import { marketApi } from "./services/api";
 import { getToken } from "./store/authStore";
 import { bootIdentity } from "./lib/identity";
+import { reloadOnce } from "./components/common/ErrorBoundary";
+
+/* ‏D910 (التدقيق F-31): ملفُّ صفحةٍ غاب بعد نشرٍ جديد (‏vite:preloadError) ⇐ إعادةُ تحميلٍ واحدةٌ إلى النسخة الجديدة؛
+   وإن تكرّر قبل دقيقتين يُترك الخطأُ لحاجز الأخطاء فيعرض بطاقتَه — لا حلقة */
+window.addEventListener("vite:preloadError", (e) => { if (reloadOnce()) e.preventDefault(); });
 
 /* ‏D883: الجلسةُ القائمةُ تُوسَم صاحبةً لما في الجهاز — ووسمٌ لغيرها يُعيده إلى أصله قبل أوّل رسم */
 try { bootIdentity(localStorage.getItem("sp_token")); } catch { /* وضعُ التصفّح الخاصّ */ }

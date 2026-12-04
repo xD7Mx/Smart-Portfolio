@@ -1,3 +1,4 @@
+from loguru import logger
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
@@ -25,6 +26,11 @@ async def get_portfolio(db: AsyncSession = Depends(get_db)):
         return success_response(data={"id": 1, "name": "My Portfolio", "mode": "BUILD"})
     return success_response(data={"id": p.id, "name": p.name, "mode": p.mode})
 
+def _pv(prod: dict | None, key: str):
+    """قيمةٌ من المحصول — أو ‏None إن تعذّر حسابُه كلُّه (‏D911: لا صفرَ مختلَق)؛ والمحسوبُ بلا البند صفرٌ حقيقيّ كما كان."""
+    return None if prod is None else prod.get(key, 0.0)
+
+
 @router.get("/summary")
 async def get_portfolio_summary(db: AsyncSession = Depends(get_db)):
     holdings = await _get_holdings(db)
@@ -37,10 +43,13 @@ async def get_portfolio_summary(db: AsyncSession = Depends(get_db)):
     # مصدرٌ واحد (compute_production) يُغذّي «العائد المحقّق» هنا و«عائد
     # المحفظة» و«نمو العائد» و«الهدف الاستثماري» — أربعة وجوه لرقمٍ واحد،
     # فيستحيل تباعدها. وقد تباعدت ثلاث مرّات في هذا التطبيق قبل جمعها.
+    # ‏D911 (التدقيق F-15 · الخطُّ الأحمر «لا اختلاق»): كان تعذّرُ الحساب يُعرض صفراً (الحوضُ 0.0 وحصيلةُ التصفية والمنحة 0.0) — رقمٌ
+    # لا مصدرَ له. فما تعذّر حسابُه ‏None («غيرُ متوفّر» في الواجهة) ويُكتب سببُه في السجلّ
     try:
         from app.services.portfolio_return import compute_production
         prod = await compute_production(db)
-    except Exception:
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("ملخّصُ المحفظة/المحصول تعذّر: {}", type(e).__name__)
         prod = None
 
     try:
@@ -54,8 +63,9 @@ async def get_portfolio_summary(db: AsyncSession = Depends(get_db)):
     try:
         from app.services.portfolio_return import compute_reinvestment_pool
         reinvestment_pool = (await compute_reinvestment_pool(db))["pool"]
-    except Exception:
-        reinvestment_pool = 0.0
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("ملخّصُ المحفظة/الحوض تعذّر: {}", type(e).__name__)
+        reinvestment_pool = None
 
     # المقياس الموحّد — يغذّي باند الثروة والأهداف وعدّاد نموّ رأس المال.
     try:
@@ -77,22 +87,22 @@ async def get_portfolio_summary(db: AsyncSession = Depends(get_db)):
         "roi_pct": roi_pct,
         "annual_income": annual_income,
         "dividends_received": annual_income,
-        "realized_gains": (prod or {}).get("realized_gains", 0.0),
-        "sale_proceeds": (prod or {}).get("sale_proceeds", 0.0),
-        "bonus_value": (prod or {}).get("bonus_value", 0.0),
+        "realized_gains": _pv(prod, "realized_gains"),
+        "sale_proceeds": _pv(prod, "sale_proceeds"),
+        "bonus_value": _pv(prod, "bonus_value"),
         # ── مقياسان صريحان لا واحد ملتبس ──────────────────────────────
         # «الربح المحقّق»: ما كسبتَه فعلاً — توزيعات + **ربح** التصفية + منحة.
         # «المحصول» (DPI): ما عاد إلى يدك — توزيعات + **حصيلة** التصفية كاملةً
         #   + منحة. يشمل عودة رأس مالك عمداً، فهو مقياس سيولةٍ عائدة لا ربح.
         # كلاهما يُعرض باسمه، فلا يُقرأ أحدهما مكان الآخر: المحصول وحده
         # يُضخّم الإنجاز، والربح وحده يُخفي ما صار قابلاً لإعادة التوظيف.
-        "realized_profit": (prod or {}).get("realized_profit", 0.0),
-        "sale_gains": (prod or {}).get("sale_gains", 0.0),
-        "bonus_market_value": (prod or {}).get("bonus_market_value", 0.0),
+        "realized_profit": _pv(prod, "realized_profit"),
+        "sale_gains": _pv(prod, "sale_gains"),
+        "bonus_market_value": _pv(prod, "bonus_market_value"),
         # يبقى realized_income = المحصول (توافقاً مع ما تقرأه الواجهة اليوم).
-        "realized_income": (prod or {}).get("total", 0.0),
-        "harvest_total": (prod or {}).get("total", 0.0),
-        "paid_in_capital": (prod or {}).get("capital_base", 0.0),
+        "realized_income": _pv(prod, "total"),
+        "harvest_total": _pv(prod, "total"),
+        "paid_in_capital": _pv(prod, "capital_base"),
         "total_return_pct": total_return_pct,
         "reinvestment_pool": reinvestment_pool,
     })

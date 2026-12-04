@@ -9,6 +9,7 @@ import { applyOfficialNames } from "./data/saudiCompanies";
 
 // Layout
 import MainLayout from "./components/common/MainLayout";
+import ErrorBoundary from "./components/common/ErrorBoundary";
 import { useAuthStore, getToken } from "./store/authStore";
 import { useIdleLock } from "./hooks/useIdleLock";
 import { enableAutoEnglish, disableAutoEnglish } from "./i18n-auto";
@@ -225,6 +226,8 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <PlaceKeeper />
+        {/* ‏D910: وحاجزٌ للتطبيق كلِّه — الدخولُ وروابطُ البريد وتطبيقُ الرسم والإطارُ نفسُه — فلا شاشةَ بيضاء */}
+        <ErrorBoundary scope="app">
         <Suspense fallback={<div className="page-wait" data-role="page-wait" aria-busy="true" />}>{/* الدخول وما قبل الإطار */}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -259,6 +262,7 @@ function App() {
           </Route>
         </Routes>
         </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   );
