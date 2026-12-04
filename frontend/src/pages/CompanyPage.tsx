@@ -28,6 +28,7 @@ import clsx from "clsx";
 import DateInput from "../components/common/DateInput";
 import CheckBox from "../components/common/CheckBox";
 import { useIsMember } from "../hooks/useMe";
+import { isLostReply, saveErrorText } from "../lib/saveError";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
 
 const fmt  = (n: number, dec = 2) => (n ?? 0).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -160,7 +161,8 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
       return transactionsApi.add(payload).then(r => r.data);
     },
     onSuccess: () => { qc.invalidateQueries(); onClose(); },
-    onError: (e: any) => { if (e?.response?.status === 409) fs.refetch(); },
+    // ‏D924: لا ردَّ ⇒ ربما حُفظت — يُحدَّث السجلُّ والأرقامُ قبل أيّ إعادة
+    onError: (e: any) => { if (e?.response?.status === 409) fs.refetch(); else if (isLostReply(e)) qc.invalidateQueries(); },
   });
 
   const baseValid =
@@ -272,7 +274,7 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
         <button className="btn-primary w-full mt-4" disabled={!valid || mut.isPending} onClick={() => mut.mutate()}>
           {mut.isPending ? "جارٍ الحفظ…" : "تنفيذ العملية"}
         </button>
-        {mut.isError && <p className="text-[var(--neg-ink)] text-xs mt-2">{(mut.error as any)?.response?.data?.detail || "تعذّر الحفظ."}</p>}
+        {mut.isError && <p className="text-[var(--neg-ink)] text-xs mt-2 fade-in" data-role="save-error">{saveErrorText(mut.error, "تعذّر الحفظ.")}</p>}
       </div>
     </div>
   );

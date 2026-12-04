@@ -21,6 +21,7 @@ import FlashPrice from "../components/common/FlashPrice";
 import LivePrice, { LiveValue } from "../components/common/LivePrice";
 import LiquidityTab from "../components/portfolio/LiquidityTab";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
+import { isLostReply, saveErrorText } from "../lib/saveError";
 import PortfolioNewsPage from "./PortfolioNewsPage";
 import PortfolioCalendarPage from "./PortfolioCalendarPage";
 import NotificationsPage from "./NotificationsPage";
@@ -639,7 +640,8 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
       onClose();
     },
     // ‏409: تغيّر النصيبُ بين المعاينة والحفظ — تُعاد المعاينةُ فيرى المالكُ الرقمَ الجديد قبل أن يؤكّد ثانيةً
-    onError: (e: any) => { if (e?.response?.status === 409) fs.refetch(); },
+    // ‏D924: ولا ردَّ أصلاً ⇒ ربما حُفظت — يُحدَّث السجلُّ والأرقامُ فتظهر قبل أيّ إعادة
+    onError: (e: any) => { if (e?.response?.status === 409) fs.refetch(); else if (isLostReply(e)) qc.invalidateQueries(); },
   });
 
   // ما سيحدث فعلاً بالأرقام — يُحسب من مدخلاتك ومن حيازتك الحالية.
@@ -837,7 +839,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
           <button className="btn-ghost" onClick={onClose}>{tr("common.cancel")}</button>
         </div>
         {blockReason && baseValid && <p className="text-[var(--warn-ink)] text-xs">{blockReason}</p>}
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs">{(mutation.error as any)?.response?.data?.detail || tr("common.error")}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs fade-in" data-role="save-error">{saveErrorText(mutation.error, tr("common.error"))}</p>}
       </div>
     </Modal>
   );
@@ -943,15 +945,22 @@ function CashModal({ onClose }: { onClose: () => void }) {
       ? cashApi.deposit({ amount: Number(amount), date: valueDate })
       : cashApi.withdraw({ amount: Number(amount), date: valueDate })).then(r => r.data),
     onSuccess: () => { qc.invalidateQueries(); setAmount(""); },
+    onError: (e: any) => { if (isLostReply(e)) qc.invalidateQueries(); },    // ‏D924: ربما حُفظ الإيداع — يظهر في الكشف قبل أيّ إعادة
   });
+  // ‏D924: الحذفُ المرفوضُ كان صامتاً — والخادمُ يقول السببَ بالعربية (حذفٌ يجعل بيعاً لاحقاً بلا أسهم · إيداعٌ أُنفق) فيُقال تحت السجلّ
   const deleteLedgerMut = useMutation({
     mutationFn: (id: number) => cashApi.removeLedger(id).then(r => r.data),
+    onMutate: () => deleteTxMut.reset(),
     onSuccess: () => qc.invalidateQueries(),
+    onError: (e: any) => { if (isLostReply(e)) qc.invalidateQueries(); },
   });
   const deleteTxMut = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) => transactionsApi.remove(id, reason).then(r => r.data),
+    onMutate: () => deleteLedgerMut.reset(),
     onSuccess: () => qc.invalidateQueries(),
+    onError: (e: any) => { if (isLostReply(e)) qc.invalidateQueries(); },
   });
+  const deleteErr = deleteTxMut.error || deleteLedgerMut.error;
   const removeItem = (item: any) => {
     if (item.kind === "ledger") {
       if (confirm("حذف هذه الحركة النقدية؟")) deleteLedgerMut.mutate(item.id);
@@ -989,7 +998,7 @@ function CashModal({ onClose }: { onClose: () => void }) {
             <div className="flex gap-3">
               <button className="btn-primary flex-1" onClick={() => mutation.mutate()} disabled={mutation.isPending || !(Number(amount) > 0)}>تأكيد</button>
             </div>
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs">{(mutation.error as any)?.response?.data?.detail || "حدث خطأ"}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs fade-in" data-role="save-error">{saveErrorText(mutation.error, "حدث خطأ")}</p>}
           </>
         )}
 
@@ -1024,6 +1033,7 @@ function CashModal({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
+          {deleteErr && <p className="text-[var(--neg-ink)] text-xs mt-2 fade-in" data-role="delete-error">{saveErrorText(deleteErr, "تعذّر الحذف.")}</p>}
         </div>
         <button className="btn-ghost w-full" onClick={onClose}>إغلاق</button>
       </div>

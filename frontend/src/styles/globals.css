@@ -797,6 +797,8 @@ html.light .ticker-txt { color: var(--ink); }
 .card:hover { box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .fade-in { animation: fadeUp .32s ease-out; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* ‏D924: الظهورُ الانسيابيّ يسكن لمن يطلب تقليلَ الحركة — كان ‎.fade-in‎ خارجَ كلّ قاعدةِ تقليل */
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
 * { -webkit-tap-highlight-color: transparent; }
 
 /* Tables scroll horizontally on small screens instead of breaking the layout */
