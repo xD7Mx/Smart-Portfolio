@@ -138,6 +138,29 @@ _node() {
   return 0
 }
 
+# ‏D918 (التدقيق F-45): بناءُ الواجهة لفحوصٍ تفتحها مبنيّةً (‏frontend/build) — لم يكن في اللجنة بناءٌ، فكانت ثلاثةٌ منها تقول
+# «تعذّر الفحص: لا بناءَ للواجهة» وتخرج بنجاحٍ في كلّ جولةٍ محلّية (قِيس: الجولة 126 — ثلاثُ تخطّياتٍ صامتة). المجلّدُ متجاهَلٌ في
+# git وخارج بصمة ‏D792، والبناءُ يحمل وسمَ الجولة (‏D889) — وتعذّرُه عطبٌ لا تخطٍّ.
+_build_front() {
+  if ! command -v node >/dev/null 2>&1 || [ ! -x frontend/node_modules/.bin/vite ]; then
+    _SKIPPED=$((_SKIPPED + 1))
+    echo "… لم يُبنَ (لا node أو vite في هذه البيئة): الفحوصُ التي تفتح الواجهةَ مبنيّةً لا تقيس هنا"
+    return 0
+  fi
+  local _tag="sp-audit-$$-${RANDOM}${RANDOM}" _blog
+  _blog="$(mktemp -t sp-build-XXXXXX.log)"
+  if (cd frontend && SP_AUDIT_TAG="$_tag" ./node_modules/.bin/vite build --outDir build --emptyOutDir >"$_blog" 2>&1) \
+     && [ -f frontend/build/index.html ]; then
+    _reap "$_tag"
+    echo "PASS ‏D918 بُنيت الواجهةُ (‏frontend/build) فتُفتح مبنيّةً في الفحوص التالية — لا تخطّيَ صامتاً"
+  else
+    _reap "$_tag"
+    echo "FAIL ‏D918 تعذّر بناءُ الواجهة — الفحوصُ التي تفتحها مبنيّةً لن تقيس شيئاً"
+    tail -5 "$_blog"
+    return 1
+  fi
+}
+
 # ══ اللجنةُ تُحصي نفسَها ══ (البند ٣١)
 # يُنسَخ مخرَجُ التشغيلة إلى ملفٍّ ليُحصى في آخرها: فحصٌ سكت وهو يظنّ نفسه
 # يعمل لا يُكتشف إلا بعدّ ما نُفِّذ فعلاً ومقارنته بالمُسجَّل.
@@ -656,6 +679,7 @@ python3 scripts/audit/backend_tests_d914.py || _note "$LINENO"   # ‏D914: اخ
 _node scripts/audit/sw_trim_d915.mjs || _note "$LINENO"   # ‏D915: كاشُ الأصول في الجهاز يُقلَّم إلى الأحدث — لا تراكمَ لكلّ نسخةٍ منشورة
 python3 scripts/audit/upload_gate_d916.py || _note "$LINENO"   # ‏D916: الهويّةُ قبل جسم كلّ رفعٍ متعدّد الأجزاء — المجهولُ 401 قبل البايت الأوّل
 python3 scripts/audit/nginx_headers_d917.py || _note "$LINENO"   # ‏D917: «/» والأصولُ بترويسات الأمان — nginx لا يورّثها لموضعٍ عرّف ترويسته
+python3 scripts/audit/committee_build_d918.py || _note "$LINENO"   # ‏D918: الفحوصُ التي تفتح الواجهةَ مبنيّةً تأتي بعد بنائها — لا تخطّيَ صامتاً
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
@@ -968,6 +992,10 @@ _node scripts/audit/latin_digits_d615.mjs || _note "$LINENO"
 _node scripts/audit/motion_d616.mjs || _note "$LINENO"
 _node scripts/audit/selects_d617.mjs || _note "$LINENO"
 _node scripts/audit/event_card_d620.mjs || _note "$LINENO"
+
+# ‏D918: الفحوصُ الثلاثة التالية تفتح الواجهةَ مبنيّةً — فتُبنى هنا مرّةً (كانت تتخطّى نفسَها بصمتٍ في كلّ جولة)
+echo
+_build_front || _note "$LINENO"
 
 # D301: الفوريةُ تُقاس على شاشةٍ حقيقية — لا بالشيفرة ولا بالوعد. يُخدَم
 # بناءُ الواجهة ومجرًى يدفع، ويُلتقَط نصُّ الرقم فيُحسَب تغيّرُه وفجواته.
