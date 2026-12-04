@@ -2,7 +2,7 @@
 """حارسُ D857 — RSI السادة بمحرّك الترند ومكتشف التباعد (المالك 2026-12-01: «الـRSI السادة — ليس ستوك RSI — إعدادُه الافتراضيّ 20، وتضيف عليه
 محرّكَ الترند حتى نكتشف الدايفرجنس من الرسم ومن الـRSI… حتى تخرج لنا فرصٌ أنضج من صقر»).
   ١ التباعدُ (خادماً): قاعُ RSI أعلى وقاعُ السعر أدنى ⇒ إيجابيّ؛ قمّةُ RSI أدنى وقمّةُ السعر أعلى ⇒ سلبيّ — على محاورَ مكتملة، و‏RSI بطول 20.
-  ٢ صقر: التباعدُ شاهدٌ لا بوّابة — الموافقُ لجهة الفرصة +5 وسببٌ مذكور، والمعاكسُ −5 وتحذير، ويُحمل في بند الفرصة.
+  ٢ صقر: التباعدُ شاهدٌ لا بوّابة — ومنذ ‏D908 شاهدٌ في صوت «RSI والتباعد» من الخوارزمية (يعدّل الاتّفاقُ الجودةَ مرّةً واحدة)، ويُحمل في بند الفرصة.
   ٣ الرسم: مؤشّرٌ مستقلٌّ «RSI» (غيرُ Stoch RSI) ظاهرٌ افتراضاً بطول 20 وحدود 70·50·30، وخطوطُ ترنده وتباعداتُه على لوحته وعلى السعر، وإعداداتُه كاملة.
 
     python3 scripts/audit/rsi_div_d857.py
@@ -37,10 +37,15 @@ check(T.RSI_LEN == 20 and ds and ds[-1]["kind"] == "bull" and ds[-1]["p2"] < ds[
       and dn and dn[-1]["kind"] == "bear" and T.recent_divergence(bars) is not None,
       "١ التباعدُ الإيجابيّ والسلبيّ على محاورَ مكتملة — و‏RSI بطول 20")
 cs = (ROOT / "backend/app/services/chart_scan.py").read_text(encoding="utf-8")
-check('r["quality"] = max(0, min(100, r["quality"] + (5 if agree else -5)))' in cs and "يعاكس الفرصة" in cs
-      and '"rsi_div": r.get("rsi_div")' in cs and "T2.recent_divergence(bars)" in cs
-      and cs.index("T2.recent_divergence(bars)") > cs.index("if not r or not r.get(\"setup\") or r[\"quality\"] < MIN_Q:"),
-      "٢ صقر: التباعدُ شاهدٌ لا بوّابة — ±5 وسببٌ مذكور، ويُحمل في بند الفرصة")
+# ‏D908 (المالك 2026-12-03: «دحم + ستوكاستيك RSI المدمج + RSI المدمج مع الدايفرجنس»): التباعدُ صار شاهداً في صوت «RSI والتباعد» من خوارزمية صقر
+# (‏saqr_algo.rsi_vote) — والاتّفاقُ يعدّل الجودة مرّةً واحدة؛ ويبقى في بند الفرصة بجهته
+algo = (ROOT / "backend/app/services/saqr_algo.py").read_text(encoding="utf-8")
+from app.services import saqr_algo as AL  # noqa: E402
+rv = AL.rsi_vote(bars, "long")
+check('"rsi_div": r.get("rsi_div")' in cs and "T2.recent_divergence(bars)" in cs and "AL.evaluate(bars" in cs
+      and cs.index("T2.recent_divergence(bars)") > cs.index("if not r or not r.get(\"setup\") or r[\"quality\"] < MIN_Q:")
+      and "T.recent_divergence(bars)" in algo and rv["v"] == "agree" and "تباعدٌ إيجابيّ" in rv["say"],
+      "٢ صقر: التباعدُ شاهدٌ في صوت «RSI والتباعد» من الخوارزمية (‏D908) لا تعديلٌ ثانٍ — ويُحمل في بند الفرصة")
 lib = (ROOT / "frontend/src/lib/rsiTrend.ts").read_text(encoding="utf-8")
 pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
 st = (ROOT / "frontend/src/components/chart/IndSettings.tsx").read_text(encoding="utf-8")

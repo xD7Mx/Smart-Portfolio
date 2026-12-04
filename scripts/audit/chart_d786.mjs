@@ -2,6 +2,7 @@
 // D786 — بأمر المالك (2026-11-22): «التحليلُ الفنيّ خطوةٌ من بين الخطوات… يقرأ ويحلّل مثل الصفة البشرية ويربط بين كلّ شيء:
 // المسار والمستويات، والنتائج، والأخبار، والأحداث، وسلوكُ المستثمرين، والصفقاتُ غيرُ الاعتيادية، والحيتان أين يتمركزون».
 //   ١ بطاقةُ الفرصة تحمل مجلسَ صقر: حكمَه ودرجتَه وأعضاءه السبعة بالترتيب وحكمَ كلٍّ — و«لماذا» تُطوى وتُفتح بانسيابية بسطرِ كلّ عضو.
+//      ‏D907 (المالك 2026-12-03: «بطاقاتُ الفرص فيها ضوضاء — أنيقةً نظيفةً واضحة»): الحكمُ ودرجتُه على البطاقة، والشواهدُ أسطرٌ تحت «التفاصيل» باسمها وحكمها.
 //   ٢ «الرابط» يقرأ الأعضاءَ معاً: قرارُه وثقتُه وما يغيّر الحكم.
 //   ٣ ما رفضه عضوٌ يُعرض في «استبعدها مجلسُ صقر» مطويّاً بسببه، وعددُه في سطر المسح.
 //   ٤ بطاقةُ «عقود الخيارات» تقول حكمَ المجلس ودرجتَه.
@@ -123,13 +124,13 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   // ١ المجلسُ على البطاقة
   const c1 = await page.evaluate(() => { const card = document.querySelector('[data-role="so-card"]'); const box = card?.querySelector('[data-role="so-council"]');
     const v = box?.querySelector('[data-role="so-verdict"]');
-    return { verdict: v?.textContent || "", cls: v?.className || "", members: [...(box?.querySelectorAll('[data-role="so-member"]') || [])].map(li => [li.textContent.trim(), li.dataset.v]),
+    return { verdict: v?.textContent || "", cls: v?.className || "", members: [...(box?.querySelectorAll('[data-role="so-member"]') || [])].map(li => [li.dataset.k, li.dataset.v]),   /* ‏D907: الشاهدُ سطرٌ تحت «التفاصيل» باسمه وحكمه */
       score: box?.textContent.match(/(\d+)\/100/)?.[1], whyOpen: box?.querySelector('[data-role="so-why"]')?.open,
       card2: document.querySelectorAll('[data-role="so-card"]')[1]?.querySelector('[data-role="so-verdict"]')?.className || "" }; });
   const sum = page.locator('[data-role="so-card"]').first().locator('[data-role="so-why"] summary');
   await sum.click(); await page.waitForTimeout(350);
   const why = await page.evaluate(() => { const d = document.querySelector('[data-role="so-card"] [data-role="so-why"]');
-    return { open: d?.open, lines: [...(d?.querySelectorAll("ul li") || [])].map(li => li.textContent.trim()), h: d?.querySelector("summary")?.getBoundingClientRect().height }; });
+    return { open: d?.open, lines: [...(d?.querySelectorAll('[data-role="so-member"]') || [])].map(li => li.textContent.trim()), h: d?.querySelector("summary")?.getBoundingClientRect().height }; });
   if (SHOTS) await page.locator('[data-role="so-card"]').first().screenshot({ path: `${SHOTS}/d786-card-${vp.width}-${theme}.png` }).catch(() => {});
   const ok1 = c1.verdict === "صقر يوافق" &&   /* ‏D807: صقرٌ واحد */ /\bok\b/.test(c1.cls) && /\bwarn\b/.test(c1.card2) && c1.score === "86"
     && JSON.stringify(c1.members.map(x => x[0])) === JSON.stringify(ROLES) && c1.members.map(x => x[1]).join() === "ok,ok,ok,na,ok,ok,ok" && c1.whyOpen === false

@@ -35,6 +35,13 @@ def check(ok, label, det=""):
 from app.services import saqr_council as CN   # noqa: E402
 from app.services import research_desk as RD   # noqa: E402
 
+# ‏D908 (المالك 2026-12-03: «الأساسُ أوّلاً ثمّ دحم وستوكاستيك RSI وRSI مع الدايفرجنس»): الدخولُ الآليُّ السعوديُّ يمرّ ببابي الأساس والخوارزمية
+# قبل شواهد صقر — ففرصُ هذا الحارس تحمل اتّفاقاً «قويّاً» وأساساً مجتازاً (يحرسها ‏saqr_algo_d908)
+ALGO_OK = {"algo": {"grade": "strong", "grade_ar": "قويّة", "agree": 2, "oppose": 0, "auto": True,
+                    "votes": [{"key": "d7m", "name": "دحم", "v": "agree", "say": "ارتدادٌ من الدعم"},
+                              {"key": "stoch", "name": "ستوكاستيك RSI", "v": "agree", "say": "تقاطعٌ صاعد من 22"},
+                              {"key": "rsi", "name": "RSI والتباعد", "v": "neutral", "say": "RSI 48"}]}, "fund": 80.0}
+
 TRU = {"state": "صاعد", "close": 90, "sma50": 85, "sma200": 80, "ret3m": 14.0, "strength": 6, "hi52": 105}
 BASE = {"market": "sa", "side": "long", "tr": TRU, "rs3": 10, "cr_side": None, "cr_any": None, "stt": "neutral", "stxt": "صافي الربح +5٪.",
         "yf": None, "news": {"impact": "محايد", "strength": 0, "event": ""}, "reg": {"verdict": "صاعد", "close": 11500}, "geo": {"level": "منخفض"},
@@ -255,7 +262,7 @@ async def hunt(link_decision="شراء", yfs=None):
         return 0.25
     o = (SA.trend, SA.results_of, CN.chart_sa, CN.yf, CN.heads_sa, CN.events, RD._gemini, CN.opportunities, SA.vol_of)
     SA.trend, CN.chart_sa, CN.yf, CN.heads_sa, CN.events, RD._gemini = fake_trend, chart_flat, yf_by, fake_heads, no_events, gem
-    CN.opportunities, SA.vol_of = (lambda m: {s: {"symbol": s, "side": "long", **CH_BUY} for s in ("1120", "2010", "7010")}), vol
+    CN.opportunities, SA.vol_of = (lambda m: {s: {"symbol": s, "side": "long", **CH_BUY, **ALGO_OK} for s in ("1120", "2010", "7010")}), vol
     SA.results_of = lambda s, t: ("strong", "صافي الربح +28٪ عن الربع المماثل.", 28.0)
     try:
         snap = {s: {"price": 90.0, "bid": 89.98, "ask": 90.02, "turnover": 3e7, "change_pct": 1.2, "name_en": s} for s in ("1120", "2010", "7010")}

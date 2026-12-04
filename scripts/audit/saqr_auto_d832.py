@@ -48,6 +48,19 @@ from app.services import saqr_sa as SA   # noqa: E402
 from app.services import saqr_team as TEAM   # noqa: E402
 from app.services import saqr_trader as SQ   # noqa: E402
 
+# ‏D908 (المالك 2026-12-03: «تداولٌ خوارزميّ… الأساسُ أوّلاً ثمّ دحم وستوكاستيك RSI وRSI مع الدايفرجنس»): الدخولُ الآليُّ صار يمرّ ببابي الأساس
+# والخوارزمية قبل حكم صقر — ففرصُ هذا الحارس تحمل اتّفاقاً «قويّاً» وأساساً مجتازاً، وشارتُ العقد محايدٌ بلا شبكة (يحرسها ‏saqr_algo_d908)
+from app.services import saqr_algo as _AL   # noqa: E402
+ALGO_OK = {"algo": {"grade": "strong", "grade_ar": "قويّة", "agree": 2, "oppose": 0, "auto": True,
+                    "votes": [{"key": "d7m", "name": "دحم", "v": "agree", "say": "ارتدادٌ من الدعم"},
+                              {"key": "stoch", "name": "ستوكاستيك RSI", "v": "agree", "say": "تقاطعٌ صاعد من 22"},
+                              {"key": "rsi", "name": "RSI والتباعد", "v": "neutral", "say": "RSI 48"}]}, "fund": 80.0}
+
+
+async def _kv(contract, momentum=False):
+    return {"key": "contract", "name": "شارتُ العقد", "v": "neutral", "say": "سعرُ العقد في منتصف مداه — يوميّ", "frame": "يوميّ"}
+_AL.contract_chart = _kv
+
 REAL = {"collect": CN.collect, "judge": CN.judge}
 OK = {"verdict": "يوافق", "score": 84, "veto": False, "veto_why": [], "oks": 6, "warns": 0,
       "members": [{"role": "المسار", "v": "ok", "say": "مسارٌ صاعد"}, {"role": "الحجم", "v": "ok", "say": "الطريقُ مفتوحٌ من قاعدة حجم"}]}
@@ -112,8 +125,8 @@ async def fake_link(sym, name, market, side, bd, chart=None, price=None):
 SQ.contract_quote = fake_q
 CN.collect, CN.context, CN.link = fake_collect, fake_ctx, fake_link
 CN.judge = lambda ev: RES if ev["symbol"] == "RES" else OK
-CN.opportunities = lambda m: {"PUTX": {"symbol": "PUTX", "side": "long", "tr": {}, "close": 3}, "RES": {"symbol": "RES", "side": "long", "tr": {}, "close": 3},
-                              "WIN": {"symbol": "WIN", "side": "long", "tr": {}, "close": 3}} if m == "us" else {}
+CN.opportunities = lambda m: {"PUTX": {"symbol": "PUTX", "side": "long", "tr": {}, "close": 3, **ALGO_OK}, "RES": {"symbol": "RES", "side": "long", "tr": {}, "close": 3, **ALGO_OK},
+                              "WIN": {"symbol": "WIN", "side": "long", "tr": {}, "close": 3, **ALGO_OK}} if m == "us" else {}
 st = SQ.fresh(capital=1000)
 SQ.apply_settings(st, {"auto": True, "sides": "both", "per_trade": 150, "opt_stop": 40, "take_x": 2})
 pos = asyncio.run(SQ._hunt(st, SQ._now()))
@@ -176,7 +189,7 @@ async def sa_hunt(opps, chart=CH_BUY, floor=0, judge=None):
     SA.trend, CN.chart_sa, CN.yf, CN.heads_sa, CN.events, SA.vol_of, CN.link = fake_trend, fake_chart, yf, heads, no_events, vol, lk
     CN.collect = REAL["collect"]
     CN.judge = judge or REAL["judge"]
-    CN.opportunities = lambda m: {s: {"symbol": s, "side": "long"} for s in opps}
+    CN.opportunities = lambda m: {s: {"symbol": s, "side": "long", **ALGO_OK} for s in opps}
     SA.results_of = lambda s, t: ("strong", "صافي الربح +28٪ عن الربع المماثل.", 28.0)
     us = SQ.fresh(capital=1000)
     SQ.apply_settings(us, {"min_win": floor})

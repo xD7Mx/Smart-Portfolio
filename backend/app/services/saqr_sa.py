@@ -388,6 +388,8 @@ async def _review(st: dict, now: datetime, snap: dict, reg: dict | None, g: dict
             ann_after = stt == "weak" and p.get("results_state") != "weak"
             if ann_after:
                 r = ("results", f"صدرت نتائجُ مخيّبة بعد الدخول: {txt}")
+        if not r and not p.get("owner") and not p.get("managed"):
+            r = await SQ.algo_exit(p, "sa")                       # ‏D908: انقلابُ الخوارزمية — مؤشّران من الثلاثة يعاكسان المركز
         if not r:
             continue
         code, why = r
@@ -422,6 +424,7 @@ def vp_exits(ask: float, stop_pct: float, tgt: float, lbl: str, rd: dict | None)
 
 
 async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) -> dict | None:
+    from app.services import saqr_algo as AL
     from app.services import saqr_council as CN
     eq = SQ.equity(st)
     frac, seats = tier(eq)
@@ -446,6 +449,13 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
         if sym not in opps:
             continue
         row = {**row, "name_en": SYMBOL_TO_NAME.get(sym) or row.get("name_en")}
+        # ‏D908 (المالك: «أوّلاً تحليلٌ أساسيّ ثمّ تحليلٌ فنيّ… دحم وستوكاستيك RSI وRSI مع الدايفرجنس»): الأساسُ ثمّ اتّفاقُ المؤشّرات الثلاثة —
+        # بابان قبل كلّ شيءٍ سواهما، وسببُ الرفض في «قراراتُ صقر»
+        x = opps[sym]
+        why = AL.fund_gate(x.get("fund")) or AL.gate(x.get("algo"))
+        if why:
+            sig.append({"sym": sym, "name": row.get("name_en"), "verdict": "refused", "why": why, "algo": x.get("algo")})
+            continue
         why = screen(row, tasi_chg)
         if why:
             continue
@@ -497,12 +507,14 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
                         "why": f"صقر يوافق ({bd['score']}/100) لكنّ نسبةَ نجاحه {'غيرُ متوفّرة' if p_win is None else f'{p_win:.0f}٪'} دون حدّك {floor:.0f}٪"
                                f" (الهدف {tgt:,.2f} قبل الوقف {stop:,.2f})"})
             continue
+        x = opps.get(sym) or {}
         k = {"contract": sym, "symbol": sym, "name": row.get("name_en"), "type": "stock", "ask": ask, "bid": row.get("bid"), "price": row.get("price"),
+             "algo": x.get("algo"), "fund": x.get("fund"),
              "stop": stop, "stop_label": stop_lbl, "target": round(tgt, 2), "target_label": lbl, "score": round(score, 1),
              "vp": ({x: rd[x] for x in ("zone", "poc", "val", "vah", "wall", "next", "support", "window")} if rd else None),
              "results": cd["stxt"], "results_state": cd["stt"], "tr": tr, "rs3": rs3, "chg": row.get("change_pct"), "board": bd, "chart_read": cd["cr_side"], "p_win": p_win}
         good = next((m["say"] for m in bd["members"] if m["v"] == "ok" and m["role"] != "المسار"), None)
-        sig.append({"sym": sym, "name": row.get("name_en"), "verdict": "accepted", "contract": sym, "score": k["score"], "council": board,
+        sig.append({"sym": sym, "name": row.get("name_en"), "verdict": "accepted", "contract": sym, "score": k["score"], "council": board, "algo": k["algo"],
                     "why": f"صقر {bd['verdict']} ({bd['score']}/100 · {bd['oks']} شاهدٌ يؤيّد · {bd['warns']} تحفّظ)" + (f" · {good}" if good else "")})
         ok.append(k)
     # «الرابط» يقرأ أعلى ثلاثةٍ بالترتيب: أوّلُ من يقول «شراء» يُشترى، و«انتظار» أو «تجنّب» يُذكر سببُه — وتعذّرُه لا يمنع (قواعدُ المجلس وحدها)
@@ -521,7 +533,8 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
     if best:
         qty = shares(budget, best["ask"])
         if qty >= 1:
-            why = [f"تاسي {reg['verdict']}: {reg['close']:,.0f} و{'فوق' if reg['close'] >= reg['sma200'] else 'دون'} متوسّط 200" +
+            why = [f"الأساسُ أوّلاً: الجودةُ الماليةُ {best['fund']:.0f}/100 (حدُّ الخوارزمية {AL.FIN_MIN}).", AL.line(best.get("algo")),
+                   f"تاسي {reg['verdict']}: {reg['close']:,.0f} و{'فوق' if reg['close'] >= reg['sma200'] else 'دون'} متوسّط 200" +
                    (f"، واليوم {reg['chg']:+.1f}٪" if isinstance(reg.get("chg"), (int, float)) else "") + ".",
                    f"حكمُ صقر: {best['board']['verdict']} ({best['board']['score']}/100).",
                    *CN.lines(best["board"]),
@@ -529,7 +542,7 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
                    (f"نسبةُ النجاح {best['p_win']:.0f}٪: يبلغ هدفَه قبل وقفه خلال {TEAM.STOCK_DAYS} يوماً" + (f" — وحدُّك {floor:.0f}٪" if floor else "")
                     + " (تقديرٌ من تذبذبه لا وعد).") if best.get("p_win") is not None else "نسبةُ النجاح غيرُ متوفّرة لهذا السهم.",
                    f"الوقف {best['stop']:.2f} ({best.get('stop_label') or ''}) والهدف {best['target']:,.2f} ({best['target_label']})." + (f" {fac_why}." if fac_why else "")]
-            pos = SQ.buy(st, {k: v for k, v in best.items() if k not in ("board", "chart_read", "p_win")}, qty, why, kind="stock")
+            pos = SQ.buy(st, {k: v for k, v in best.items() if k not in ("board", "chart_read", "p_win", "algo", "fund")}, qty, why, kind="stock")
             pos["results_state"] = best["results_state"]
             st["day"]["new"] = (st["day"].get("new") or 0) + 1
             for x in sig:

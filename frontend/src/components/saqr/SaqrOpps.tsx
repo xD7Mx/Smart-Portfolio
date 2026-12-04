@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Crosshair, LineChart, Layers, RefreshCw, Sparkles, Check, AlertTriangle, X, Minus, Copy } from "lucide-react";
+import { Crosshair, LineChart, Layers, RefreshCw, Sparkles, Check, Copy } from "lucide-react";
 import { copyText } from "../../lib/symbols";
 import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
@@ -21,7 +21,11 @@ import { dday, hhmm, type Market } from "./saqr";
 export type Opp = { symbol: string; name?: string | null; setup: string; side: "long" | "short"; quality: number; horizon: string; horizon_n: number;
   entry: [number, number]; target: number; stop: number; rr: number; zone: string; where: string; close: number;
   trend: { word: string; level: string; strength: number }; liq: { word?: string | null; level?: string | null; strength?: number | null; tag?: string | null };
-  k: number | null; rsi: number | null; weekly?: string | null; reasons: string[]; council?: Council | null; link?: Link | null };
+  k: number | null; rsi: number | null; weekly?: string | null; reasons: string[]; council?: Council | null; link?: Link | null;
+  algo?: Algo | null; fund?: number | null };
+/** ‏D908 خوارزميةُ صقر: أصواتُ المؤشّرات الثلاثة على الرسم (دحم · ستوكاستيك RSI · RSI والتباعد) ودرجةُ اتّفاقها */
+export type Vote = { key: string; name: string; v: "agree" | "oppose" | "neutral" | "na"; say: string };
+export type Algo = { grade: "full" | "strong" | "weak" | "against"; grade_ar: string; agree: number; oppose: number; auto: boolean; votes: Vote[] };
 export type Member = { role: string; v: "ok" | "warn" | "veto" | "na"; say: string };
 export type Council = { verdict: string; score: number; veto: boolean; oks: number; warns: number; members: Member[]; veto_why?: string[] };
 export type Link = { decision: string; confidence: string; link: string; conflict?: string; watch?: string };
@@ -34,7 +38,6 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 const p2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sg = (v: number) => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
 const tier = (q: number) => (q >= 75 ? "hi" : q >= 60 ? "mid" : "lo");
-const V_ICON = { ok: Check, warn: AlertTriangle, veto: X, na: Minus } as const;
 const V_WORD = { ok: "يوافق", warn: "يتحفّظ", veto: "يرفض", na: "غير متوفّر" } as const;
 
 /** رمزُ البحث: السعوديُّ برقمه (‏TADAWUL:1120 في تريدنق فيو) والأمريكيُّ برمزه */
@@ -43,24 +46,71 @@ const codeOf = (x: Opp) => x.symbol.replace(".SR", "");
 const guideOf = (x: Opp): Guide => ({ side: x.side, setup: x.setup, entry: x.entry, target: x.target, stop: x.stop, close: x.close,
   horizon_n: x.horizon_n, horizon: x.horizon });
 
-/** ‏D807 (المالك 2026-11-24): «صقرٌ واحد — لا مجلسَ ولا أعضاء»: حكمُ صقر ودرجتُه، وشواهدُه الثمانية بحكم كلٍّ، و«لماذا» تفتح سطرَ كلّ شاهد */
-function CouncilBox({ c }: { c: Council }) {
+/** ‏D807 (المالك 2026-11-24): «صقرٌ واحد — لا مجلسَ ولا أعضاء»: حكمُ صقر ودرجتُه في سطر، والتفاصيلُ مطويّة.
+    ‏D907 (المالك 2026-12-03: «بطاقاتُ الفرص فيها ضوضاءٌ كثيرة — خلّها أنيقةً نظيفةً واضحة»): على البطاقة ما يُقرَّر به وحده — الحكمُ ودرجتُه وقرارُ
+    الرابط — وتحت «التفاصيل» المقاييسُ والمؤشّراتُ وأصواتُ الخوارزمية وسطرُ كلّ شاهدٍ وقراءةُ الرابط كاملة */
+function CouncilBox({ c, x }: { c: Council; x: Opp }) {
   return (
     <div className="so-council" data-role="so-council" data-verdict={c.verdict}>
       <div className="so-chead">
         <span className={"so-verdict " + (c.verdict === "يوافق" ? "ok" : "warn")} data-role="so-verdict">صقر {c.verdict}</span>
-        <span className="sq-muted">قراءةُ صقر <Num v={`${c.score}/100`} /></span>
+        <span className="so-score"><Num v={`${c.score}/100`} /></span>
+        {x.link?.decision && <span className="so-lkd" data-role="so-lkd"><Sparkles size={11} className="ai-star" aria-hidden /> {x.link.decision}</span>}
       </div>
-      <ul className="so-members" aria-label="شواهدُ صقر">
-        {c.members.map(m => {
-          const I = V_ICON[m.v] || Minus;
-          return <li key={m.role} data-v={m.v} data-role="so-member" title={`${m.role} — ${V_WORD[m.v]}: ${m.say}`}><I size={12} aria-hidden />{m.role}</li>;
-        })}
-      </ul>
-      <details className="so-why" data-role="so-why">
-        <summary>لماذا — شاهداً شاهداً</summary>
-        <ul>{c.members.map(m => <li key={m.role} data-v={m.v}><b>{m.role}</b> <small>{V_WORD[m.v]}</small> {m.say}</li>)}</ul>
-      </details>
+      <More x={x} c={c} />
+    </div>
+  );
+}
+
+/** التفاصيلُ المطويّة: المقاييسُ والمؤشّراتُ وأصواتُ الخوارزمية وسطرُ كلّ شاهدٍ وقراءةُ الرابط */
+function More({ x, c }: { x: Opp; c: Council | null }) {
+  return (
+    <details className="so-why" data-role="so-why">
+      <summary>التفاصيل</summary>
+      <div className="so-more">
+        <dl className="so-facts">
+          <div><dt>العائد ÷ المخاطرة</dt><dd><Num v={`${x.rr.toFixed(1)}×`} /></dd></div>
+          <div><dt>الاتجاه</dt><dd>{x.trend.word} <span className="so-lv">{x.trend.level}</span></dd></div>
+          <div><dt>السيولة</dt><dd>{x.liq.word || "غير متوفّرة"} {x.liq.level && <span className="so-lv">{x.liq.level}</span>}</dd></div>
+          {typeof x.fund === "number" && <div><dt>الجودةُ المالية</dt><dd><Num v={`${Math.round(x.fund)}/100`} /></dd></div>}
+        </dl>
+        <p className="so-ind sq-muted" data-role="so-ind">
+          {[x.k != null && <bdi key="k" dir="ltr" className="tabular-nums">Stoch RSI {x.k.toFixed(0)}</bdi>,
+            x.rsi != null && <bdi key="r" dir="ltr" className="tabular-nums">RSI {x.rsi.toFixed(0)}</bdi>,
+            x.weekly && <span key="w">الأسبوعيّ {x.weekly}</span>, x.liq.tag && <span key="t">{x.liq.tag}</span>, <span key="z">السعرُ {x.where}</span>]
+            .filter(Boolean).map((el, j) => <span key={j}>{j > 0 && " · "}{el}</span>)}
+        </p>
+        {x.algo && (
+          <ul className="so-votes" data-role="so-votes">
+            {x.algo.votes.map(v => <li key={v.key} data-v={v.v}><b>{v.name}</b> <small>{VOTE_WORD[v.v]}</small> {v.say}</li>)}
+          </ul>
+        )}
+        {c && (
+          <ul className="so-lines">
+            {c.members.map(m => <li key={m.role} data-v={m.v} data-k={m.role} data-role="so-member"><b>{m.role}</b> <small>{V_WORD[m.v]}</small> {m.say}</li>)}
+          </ul>
+        )}
+        {x.link?.link && (
+          <div className="so-ai" data-role="so-link">
+            <p><Sparkles size={13} className="ai-star" aria-hidden /> <b>الرابط: {x.link.decision}</b> <span className="sq-muted">· ثقةٌ {x.link.confidence}</span> — {x.link.link}</p>
+            {x.link.conflict && <p className="sq-muted">التعارض: {x.link.conflict}</p>}
+            {x.link.watch && <p className="sq-muted">ما يغيّر الحكم: {x.link.watch}</p>}
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+const VOTE_WORD = { agree: "يوافق", oppose: "يعاكس", neutral: "محايد", na: "غير متوفّر" } as const;
+const GRADE_TONE = { full: "pos", strong: "brand", weak: "muted", against: "neg" } as const;
+
+/** ‏D908: صفُّ الخوارزمية — نقطةٌ بلون صوت كلّ مؤشّر واسمُه، ودرجةُ الاتّفاق في آخره */
+function AlgoRow({ a }: { a: Algo }) {
+  return (
+    <div className="so-algo" data-role="so-algo" data-grade={a.grade} aria-label={`الخوارزمية: ${a.grade_ar} — ${a.agree} من 3`}>
+      {a.votes.map(v => <span key={v.key} className="so-vote" data-v={v.v} data-k={v.key} title={`${v.name} — ${VOTE_WORD[v.v]}: ${v.say}`}><i aria-hidden />{v.name}</span>)}
+      <span className="so-grade" data-tone={GRADE_TONE[a.grade]} data-role="so-grade">{a.grade_ar} <Num v={`${a.agree}/3`} /></span>
     </div>
   );
 }
@@ -126,48 +176,32 @@ export default function SaqrOpps({ market }: { market: Market }) {
           const tp = (x.target / x.close - 1) * 100, st = (x.stop / x.close - 1) * 100;
           return (
             <article key={x.symbol} className="so-card card-rise" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }} data-role="so-card" data-side={x.side} data-h={x.horizon_n}>
-              <header className="op-head">
-                <CompanyLogo symbol={sa ? `${x.symbol}.SR` : x.symbol} size={28} />
-                <span className="op-sym"><b><Num v={x.symbol} /></b>{x.name && <small>{x.name}</small>}</span>
-                {/* ‏D787: «رمزٌ أضغط عليه فأنسخه وألصقه في البحث فيظهر في الشاشة» — رمزُ السهم كما يُكتب في البحث وفي تريدنق فيو */}
-                <button type="button" className={"so-code" + (copied === codeOf(x) ? " ok" : "")} onClick={() => copy(codeOf(x))} data-role="so-code"
-                  title="انسخ الرمز" aria-label={`انسخ الرمز ${codeOf(x)}`}>
-                  {copied === codeOf(x) ? <Check size={12} /> : <Copy size={12} />}<bdi dir="ltr">{codeOf(x)}</bdi>
-                </button>
-                <span className="so-chips">
-                  <span className="sp-side" data-side={long ? "call" : "put"} data-role="so-side-chip">{long ? "شراء" : "بيع"}</span>
-                  <span className="so-hz" data-role="so-hz">{x.horizon}</span>
+              <header className="so-head">
+                <CompanyLogo symbol={sa ? `${x.symbol}.SR` : x.symbol} size={32} />
+                <span className="so-id">
+                  {/* ‏D787: «رمزٌ أضغط عليه فأنسخه» — الرمزُ نفسُه زرُّ النسخ (‏D907: بلا إطارٍ ولا رقاقةٍ ثانية) */}
+                  <button type="button" className={"so-code" + (copied === codeOf(x) ? " ok" : "")} onClick={() => copy(codeOf(x))} data-role="so-code"
+                    title="انسخ الرمز" aria-label={`انسخ الرمز ${codeOf(x)}`}>
+                    <bdi dir="ltr">{codeOf(x)}</bdi>{copied === codeOf(x) ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
+                  </button>
+                  {x.name && <small className="so-name">{x.name}</small>}
                 </span>
+                <span className="sp-side" data-side={long ? "call" : "put"} data-role="so-side-chip">{long ? "شراء" : "بيع"}</span>
               </header>
-              <p className="so-setup"><b data-role="so-setup">{x.setup}</b><span className="sq-muted"> · السعرُ {x.where}</span></p>
+              <p className="so-setup"><b data-role="so-setup">{x.setup}</b><span className="so-dot" aria-hidden>·</span><span className="so-hz" data-role="so-hz">{x.horizon}</span></p>
               <div className="so-q" data-tier={tier(x.quality)} data-role="so-q">
-                <small>الجودة</small>
+                <small>جودةُ الفرصة</small>
                 <span className="sp-bar"><i style={{ width: `${x.quality}%` }} /></span>
-                <b><bdi dir="ltr" className="tabular-nums">{x.quality}<small className="sq-muted">/100</small></bdi></b>
+                <b><bdi dir="ltr" className="tabular-nums">{x.quality}</bdi></b>
               </div>
-              <div className="op-m">
-                <span><small>منطقةُ الدخول</small><b><Num v={`${p2(x.entry[0])}–${p2(x.entry[1])}`} /></b></span>
-                <span><small>الهدف</small><b className="so-pos"><Num v={p2(x.target)} /> <Num v={sg(tp)} className="so-pct" /></b></span>
-                <span><small>الحدّ</small><b className="so-neg"><Num v={p2(x.stop)} /> <Num v={sg(st)} className="so-pct" /></b></span>
-                <span><small>العائد ÷ المخاطرة</small><b><Num v={`${x.rr.toFixed(1)}×`} /></b></span>
-                <span><small>الاتجاه</small><b>{x.trend.word} <span className="so-lv">{x.trend.level}</span></b></span>
-                <span><small>السيولة</small><b>{x.liq.word || "غير متوفّرة"} {x.liq.level && <span className="so-lv">{x.liq.level}</span>}</b></span>
-              </div>
-              <p className="so-ind sq-muted" data-role="so-ind">
-                {[x.k != null && <bdi key="k" dir="ltr" className="tabular-nums">Stoch RSI {x.k.toFixed(0)}</bdi>,
-                  x.rsi != null && <bdi key="r" dir="ltr" className="tabular-nums">RSI {x.rsi.toFixed(0)}</bdi>,
-                  x.weekly && <span key="w">الأسبوعيّ {x.weekly}</span>, x.liq.tag && <span key="t">{x.liq.tag}</span>]
-                  .filter(Boolean).map((el, j) => <span key={j}>{j > 0 && " · "}{el}</span>)}
-              </p>
-              {x.council && <CouncilBox c={x.council} />}
-              {x.link?.link && (
-                <div className="so-ai" data-role="so-link">
-                  <p><Sparkles size={13} className="ai-star" aria-hidden /> <b>الرابط: {x.link.decision}</b> <span className="sq-muted">· ثقةٌ {x.link.confidence}</span> — {x.link.link}</p>
-                  {x.link.conflict && <p className="sq-muted">التعارض: {x.link.conflict}</p>}
-                  {x.link.watch && <p className="sq-muted">ما يغيّر الحكم: {x.link.watch}</p>}
-                </div>
-              )}
-              <div className="op-btns">
+              {x.algo && <AlgoRow a={x.algo} />}
+              <dl className="so-lvls">
+                <div><dt>الدخول</dt><dd><Num v={`${p2(x.entry[0])}–${p2(x.entry[1])}`} /></dd></div>
+                <div><dt>الهدف</dt><dd className="so-pos"><Num v={p2(x.target)} /><Num v={sg(tp)} className="so-pct" /></dd></div>
+                <div><dt>الحدّ</dt><dd className="so-neg"><Num v={p2(x.stop)} /><Num v={sg(st)} className="so-pct" /></dd></div>
+              </dl>
+              {x.council ? <CouncilBox c={x.council} x={x} /> : <More x={x} c={null} />}
+              <div className="op-btns so-btns">
                 <button type="button" className="btn-ghost op-act" onClick={() => openChart(x.symbol)} data-role="so-open"><LineChart size={14} /> افتح الرسم</button>
                 {!sa && <button type="button" className="btn-ghost op-act" onClick={() => setChainFor(x)} data-role="so-chain"><Layers size={14} /> سلسلة العقود</button>}
               </div>

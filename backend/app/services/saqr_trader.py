@@ -65,7 +65,8 @@ STOCK_TRAIL = (1.08, 1.12, 0.94)              # من +8٪ إلى الدخول، 
 STOCK_TIME_DAYS, STOCK_TIME_GAIN = 42, 1.03   # سهمٌ لم يتقدّم 3٪ في ستّة أسابيع يُحرّر مالُه
 REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "تضاعف العقد — جنيُ الربح", "target": "بلغ السهمُ الهدف",
              "time": "اقترب الأجل", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
-             "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة"}
+             "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة",
+             "algo": "انقلبت الخوارزمية"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
 # ‏D767 (المالك): «أضف خيارَ تحديد الميزانية… خلّ فيه مرونة، أقدر أغيّر الخيارات — هو العقلُ المدبّر وأنا أضع الأوامر»
 DEFAULTS = {"per_trade": None, "max_positions": None, "instruments": "both", "sides": "both",
             "opt_stop": round((1 - STOP) * 100), "stock_stop": round((1 - STOCK_STOP) * 100), "take_x": TAKE, "mode": "balanced", "day_target": None}
@@ -736,6 +737,8 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         tr = cache.get(f"saqr:tr:{p['symbol']}") or (scan_tr or cache.get("optpicks:scan:v3") or {}).get(p["symbol"])
         news = cache.get(f"optpicks:news:{p['symbol']}")
         r = exit_rule(p, bid, S, dte, tr, news)
+        if not r and not p.get("owner") and not p.get("managed"):
+            r = await algo_exit(p, "us")
         if not r:
             continue
         code, why = r
@@ -756,6 +759,20 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     return out
 
 
+async def algo_exit(p: dict, market: str) -> tuple[str, str] | None:
+    """‏D908: انقلابُ الخوارزمية على مركزٍ لصقر — مؤشّران من الثلاثة يعاكسان جهتَه بإغلاقٍ يوميّ (الشموعُ مخبّأةٌ ستّ ساعات) ⇐ خروج؛
+    وأوامرُ المالك ومراكزُه المُدارة بقواعدها هو لا تُمسّ (‏D771)."""
+    from app.services import saqr_algo as AL
+    side = "long" if kind_of(p) == "stock" or p.get("type") == "call" else "short"
+    try:
+        a = await AL.of_symbol(p["symbol"], market, side)
+    except Exception as e:                                        # noqa: BLE001
+        logger.debug("صقر/الخوارزمية {}: {}", p.get("symbol"), type(e).__name__)
+        return None
+    why = AL.flipped(a)
+    return ("algo", f"{why} ({a['oppose']} من 3 تعاكس المركز).") if why else None
+
+
 def book_for(budget: float) -> tuple[int | None, list[dict]]:
     """دفترُ «عقود الخيارات» الذي يشتري منه التداولُ الآليّ (‏D779): دفترُ ميزانية العقد نفسِها، وإلا أكبرُ دفترٍ دونها — وتوصياتُه القائمةُ
     الأعلى درجةً أوّلاً."""
@@ -772,6 +789,7 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
     ‏D832 — بابُ صقر الواحد للسوقين (‏saqr_council.gate_why): العقدُ على فرصةٍ من فرص اليوم وافق عليها صقرٌ كاملاً وباتّجاهه، ثمّ حكمٌ جديدٌ
     لحظةَ الشراء «يوافق» وقراءتُه الأخيرة «شراء/بيع»، ونسبةُ نجاحه (‏saqr_team.odds بوقف المالك) لا تقلّ عن حدّ المالك الواحد للسوقين —
     وكلُّ مرشّحٍ يُكتب حكمُه وسببُه في «قراراتُ صقر» كالسعوديّ."""
+    from app.services import saqr_algo as AL
     from app.services import saqr_council as CN
     from app.services import saqr_team as TEAM
     eq = equity(st)
@@ -801,6 +819,11 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         if x.get("side") != side:
             no(it, f"فرصةُ اليوم {'صعود' if x.get('side') == 'long' else 'هبوط'} والعقدُ {'شراء' if side == 'long' else 'بيع'} — اتّجاهان مختلفان")
             continue
+        # ‏D908 (المالك: «تداولٌ خوارزميّ… نتفوّق في جودة الفرصة»): الدخولُ الآليُّ باتّفاق المؤشّرات الثلاثة على رسم السهم — «اكتمال» أو «قويّة»
+        why_a = AL.gate(x.get("algo"))
+        if why_a:
+            no(it, why_a)
+            continue
         cands.append((it, x, side))
     pos = None
     ctx = None
@@ -820,6 +843,11 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         if floor and (p30 is None or p30 < floor):
             no(it, f"نسبةُ نجاحه {'غيرُ متوفّرة' if p30 is None else f'{p30:.0f}٪'} دون حدّك {floor:.0f}٪")
             continue
+        # ‏D908 (المالك: «ويعتمد على… شارت العقود أيضاً»): المؤشّرات على سعر العقد نفسِه — لا يُشترى عقدٌ قفزت علاوتُه إلى تشبّعٍ ينقلب
+        kv = await AL.contract_chart(it["contract"], momentum=x.get("setup") in AL.MOMENTUM)
+        if kv["v"] == "oppose":
+            no(it, kv["say"])
+            continue
         if ctx is None:
             ctx = await CN.context("us")
         cand = {"symbol": it["symbol"], "name": it.get("name") or x.get("name"), "side": side, "price": q.get("price") or x.get("close"),
@@ -835,6 +863,7 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
              "delta": card.get("delta"), "iv": card.get("iv"), "ask": q["ask"], "bid": q["bid"], "price": q["price"], "dte": q["dte"],
              "stop": round(q["ask"] * (1 - c["opt_stop"] / 100), 4), "take_x": c["take_x"]}
         why = [f"من «عقود الخيارات» (دفترُ {bk}$ · توصيةٌ منذ {it.get('opened')}): درجةُ {card.get('score', 0):.0f} من 100.",
+               AL.line(x.get("algo")), f"{kv['name']}: {kv['say']}.",
                f"حكمُ صقر لحظةَ الشراء: {bd['verdict']} ({bd['score']}/100) · {bd['oks']} شاهدٌ يؤيّد · {bd['warns']} تحفّظ.",
                *CN.lines(bd),
                f"قراءةُ صقر الأخيرة ({lk['decision']} · ثقة {lk['confidence']}): {lk['link']}" + (f" التعارض: {lk['conflict']}" if lk.get("conflict") else ""),
@@ -844,7 +873,9 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         pos = buy(st, k, qty, why)
         st["day"]["new"] = (st["day"].get("new") or 0) + 1
         sig.append({"sym": it["symbol"], "name": it.get("name"), "verdict": "chosen", "contract": it["contract"], "council": board,
-                    "why": f"صقر يوافق ({bd['score']}/100) وقراءتُه «{lk['decision']}»" + (f" · نسبةُ النجاح {p30:.0f}٪" if p30 is not None else "")})
+                    "algo": x.get("algo"),
+                    "why": f"الخوارزمية «{(x.get('algo') or {}).get('grade_ar', '')}» · صقر يوافق ({bd['score']}/100) وقراءتُه «{lk['decision']}»"
+                           + (f" · نسبةُ النجاح {p30:.0f}٪" if p30 is not None else "")})
         log(st, "buy", f"شراءٌ آليٌّ من «عقود الخيارات»: {qty} × {_title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f}$) — "
                        f"الوقف {pos['stop']:.2f} والجني ×{pos['take_x']:g}.", pos["symbol"])
         break

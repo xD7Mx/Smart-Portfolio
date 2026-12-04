@@ -180,7 +180,7 @@ def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> 
            "trend": {"word": T_["word"], "level": T_["level"], "strength": T_["strength"]},
            "liq": {"side": L_.get("side"), "word": L_.get("word"), "level": L_.get("level"), "strength": L_.get("strength"), "tag": L_.get("tag")},
            "k": None if r.get("k") is None else round(r["k"], 1), "rsi": None if r.get("rsi") is None else round(r["rsi"], 1),
-           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")), "rsi_div": r.get("rsi_div"),
+           "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")), "rsi_div": r.get("rsi_div"), "algo": r.get("algo"), "fund": r.get("fund"),
            "zones": [{"name": z["name"], "lo": round(z["lo"], 4), "hi": round(z["hi"], 4)} for z in r["zones"]]}
     tr = OP.trend_of(bars)                                        # مسارُ صقر نفسُه (‏trend_of) — للمجلس، ولدفتر «عقود الخيارات» بلا جلبٍ ثانٍ
     if tr:
@@ -315,6 +315,14 @@ async def scan(market: str, ai: bool = True) -> dict:
             rows = await market_rows(market)
             uni = await universe(market, rows)
             sides = ("long",) if market == "sa" else ("long", "short")
+            fins = fin_scores() if market == "sa" else {}
+            # ‏D908 (المالك: «أوّلاً تحليلٌ أساسيّ ثمّ تحليلٌ فنيّ»): السعوديُّ لا يُقرأ رسمُه حتى تجتاز جودتُه الماليةُ (من صفحة الشركة) حدَّ
+            # الخوارزمية ‏FIN_MIN — وما لا درجةَ له لا يُعدّ مجتازاً؛ وإن تعذّر مصدرُ الدرجات كلُّه (الفرزُ لم يُحمَّل بعد) يُقرأ الرسمُ وتبقى البنودُ
+            # بلا أساسٍ فيمتنع عنها الدخولُ الآليّ (‏saqr_sa) — والأمريكيُّ اجتاز أساسَه في مجال صقر (‏saqr_universe)
+            from app.services import saqr_algo as AL0
+            fund_all = len(uni)
+            if market == "sa" and fins:
+                uni = {s: r for s, r in uni.items() if (fins.get(s) or 0) >= AL0.FIN_MIN}
             ranked: dict[str, float] = {}
             for s, r in uni.items():
                 sc = max((x for x in (pre_score(r, sd) for sd in sides) if x is not None), default=None)
@@ -324,7 +332,6 @@ async def scan(market: str, ai: bool = True) -> dict:
             job["msg"] = f"قراءةُ رسوم {len(pool)} شركةً بشموعها"
             sem = asyncio.Semaphore(CONC)
             ses = sa_session() if market == "sa" else None
-            fins = fin_scores() if market == "sa" else {}
             items, kept_bars, reads = [], {}, {}
 
             async def one(s):
@@ -345,19 +352,25 @@ async def scan(market: str, ai: bool = True) -> dict:
                     r = a
                     if fin is not None:
                         r["reasons"] = [f"الجودةُ المالية {fin:.0f}/100 — ممتازة", *r["reasons"]]
-                # ‏D857 (المالك 2026-12-01: «الـRSI السادة بمحرّك الترند — نكتشف الدايفرجنس… حتى تخرج لنا فرصٌ أنضج من صقر»): التباعدُ شاهدٌ يُضاف
-                # لا بوّابة — الموافقُ لجهة الفرصة يرفع جودتَها خمساً ويُذكر سبباً، والمعاكسُ ينقصها خمساً ويُذكر تحذيراً
+                # ‏D857: التباعدُ على RSI ‏20 يُحمل في بند الفرصة بجهته (موافقٌ أو معاكس) — وصار منذ ‏D908 شاهداً في صوت «RSI والتباعد» من الخوارزمية
                 from app.services import chart_tech as T2
                 dv = T2.recent_divergence(bars) if bars else None
                 if dv:
-                    agree = (dv["kind"] == "bull") == (r.get("side", "long") == "long")
-                    word = "إيجابيّ" if dv["kind"] == "bull" else "سلبيّ"
-                    r["reasons"] = [*r.get("reasons", []), f"تباعدٌ {word} على RSI {T2.RSI_LEN} ({dv['r1']:.0f} ← {dv['r2']:.0f})"
-                                    + ("" if agree else " — يعاكس الفرصة")]
-                    r["quality"] = max(0, min(100, r["quality"] + (5 if agree else -5)))
-                    r["rsi_div"] = {"kind": dv["kind"], "agree": agree}
-                    if r["quality"] < MIN_Q:                      # المعاكسُ قد ينزل بها تحت العتبة — فلا تُعرض فرصةً كسائر ما دونها
-                        return
+                    r["rsi_div"] = {"kind": dv["kind"], "agree": (dv["kind"] == "bull") == (r.get("side", "long") == "long")}
+                # ‏D908 (المالك 2026-12-03: «تداولٌ خوارزميّ قويّ… مؤشّرُ دحم بالإضافة لستوكاستيك RSI المدمج بالإضافة إلى RSI المدمج مع الدايفرجنس —
+                # وهكذا نتفوّق في جودة الفرصة لا فرصة الجودة»): المؤشّراتُ الثلاثةُ تصوّت على الرسم نفسِه، والاتّفاقُ يُعدّل الجودة
+                # (اكتمال +8 · قويّة +3 · ناقصة −5 · متعارضة −12) ويُحمل في بند الفرصة — والدخولُ الآليُّ لا يكون إلا باكتمالٍ أو قوّة
+                from app.services import saqr_algo as AL
+                a = AL.evaluate(bars, saudi=market == "sa", rd=r) if bars else None
+                if a:
+                    r["algo"] = AL.compact(a)
+                    r["quality"] = max(0, min(100, r["quality"] + a["adj"]))
+                    r["reasons"] = [*r.get("reasons", []), f"الخوارزمية «{a['grade_ar']}» ({a['agree']}/3)"]
+                if r["quality"] < MIN_Q:                          # المتعارضُ قد ينزل بها تحت العتبة — فلا تُعرض فرصةً كسائر ما دونها
+                    return
+                if fins and market == "sa":
+                    fv = fins.get(s)
+                    r["fund"] = fv
                 row = uni.get(s) or {}
                 it = item(s, (name_of(s) if market == "sa" else None) or row.get("description") or row.get("name"), r, bars, market)
                 if market == "us" and isinstance(row.get("sector"), str):
@@ -378,6 +391,8 @@ async def scan(market: str, ai: bool = True) -> dict:
                 dist[x["setup"]] = dist.get(x["setup"], 0) + 1
             data = {"market": market, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "universe": len(uni), "screened": len(ranked),
                     "read": len(reads), "found": len(items), "items": items, "dist": dist, "min_q": MIN_Q, "reads": reads, "rejected": rejected,
+                    # ‏D908: بابُ الأساس — كم شركةً في المجال، وكم اجتازت (السعوديّ)، وهل كان مصدرُ الدرجات حاضراً
+                    "fund": {"all": fund_all, "pass": len(uni), "min": AL0.FIN_MIN if market == "sa" else None, "src": bool(fins) if market == "sa" else True},
                     "secs": round(time.monotonic() - t0, 1),
                     # ‏D814: أين ذهب الوقت — القراءةُ (المُصفّي والرسوم) ثمّ المراجعة (الشواهد والذكاء)
                     "phases": {"read": round(t_read - t0, 1), "review": round(t_rev - t_read, 1)}}

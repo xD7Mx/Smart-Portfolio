@@ -4498,6 +4498,56 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   transform: rotate(-45deg) translateY(-2px); transition: transform .2s ease; }
 .so-why[open] summary::after { transform: rotate(135deg) translateY(-1px); }
 @media (prefers-reduced-motion: reduce) { .so-why[open] ul { animation: none; } .so-why summary::after { transition: none; } }
+/* ══ ‏D907 بطاقةُ الفرصة أنيقةٌ نظيفة (المالك 2026-12-03: «بطاقاتُ الفرص فيها ضوضاءٌ كثيرة — خلّها أنيقةً نظيفةً واضحة»): رأسٌ واحد
+   (الشعار · الرمزُ يُنسخ بلمسه · الاسم · الجهة)، ونوعُ الفرصة ومدّتُها نصّاً، وجودتُها رقماً كبيراً، وصفُّ الخوارزمية (‏D908)، والمستوياتُ الثلاثة
+   بلا صناديق، وحكمُ صقر في سطر — وما سواها تحت «التفاصيل» ══ */
+.so-card { gap: 10px; padding: 14px; }
+.so-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.so-id { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.2; }
+.so-card .so-code { align-self: flex-start; min-height: 32px; padding: 0 2px; gap: 6px; border: 0; background: transparent;
+  font-size: 15px; font-weight: 800; color: var(--ink); }
+.so-card .so-code svg { color: var(--ink-muted); opacity: .6; transition: opacity .2s ease, color .2s ease; }
+.so-card .so-code:hover svg, .so-card .so-code:focus-visible svg { opacity: 1; }
+.so-card .so-code.ok { color: var(--ink); background: transparent; }
+.so-card .so-code.ok svg { color: var(--pos-ink); opacity: 1; }
+.so-name { margin-top: -5px; font-size: 11.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.so-card .so-setup { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 13.5px; line-height: 1.5; }
+.so-dot { color: var(--ink-muted); }
+.so-card .so-hz { padding: 0; border-radius: 0; background: transparent; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.so-card .so-q > b { font-size: 18px; }
+.so-algo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.so-vote { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.so-vote i { width: 7px; height: 7px; border-radius: 999px; background: var(--ink-muted); opacity: .45; transition: background-color .3s ease, opacity .3s ease; }
+.so-vote[data-v="agree"] i { background: var(--pos-ink); opacity: 1; }
+.so-vote[data-v="oppose"] i { background: var(--neg-ink); opacity: 1; }
+.so-vote[data-v="na"] i { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-muted); }
+.so-grade { margin-inline-start: auto; font-weight: 800; white-space: nowrap; }
+.so-grade[data-tone="pos"] { color: var(--pos-fill); }   /* حبرُ النصّ الأعمق (‏-fill) — ‏-ink للنقاط والأشرطة (‏D014) */
+.so-grade[data-tone="brand"] { color: var(--brand-ink); }
+.so-grade[data-tone="muted"] { color: var(--ink-muted); }
+.so-grade[data-tone="neg"] { color: var(--neg-fill); }
+.so-lvls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0; margin: 0;
+  border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.so-lvls > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.so-lvls dt { font-size: 10.5px; font-weight: 600; color: var(--ink-muted); }
+.so-lvls dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; font-size: 13px; font-weight: 800; color: var(--ink); }
+.so-card .so-council { padding: 0; background: transparent; gap: 2px; }
+.so-score { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); }
+.so-lkd { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.so-more { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.so-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 6px; margin: 0; }
+.so-facts > div { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 9px; background: var(--field); min-width: 0; }
+.so-facts dt { font-size: 10px; font-weight: 600; color: var(--ink-muted); }
+.so-facts dd { margin: 0; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.so-why li[data-v="agree"] b, .so-why li[data-v="ok"] b { color: var(--pos-fill); }
+.so-why li[data-v="oppose"] b, .so-why li[data-v="veto"] b { color: var(--neg-fill); }
+.so-why li[data-v="warn"] b { color: var(--warn-fill); }
+.so-card .so-pos { color: var(--pos-fill) !important; }
+.so-card .so-neg { color: var(--neg-fill) !important; }
+.so-card .sp-side[data-side="call"] { color: var(--pos-fill); }
+.so-card .sp-side[data-side="put"] { color: var(--neg-fill); }
+.so-btns { padding-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .so-card .so-code svg, .so-vote i { transition: none; } }
 
 /* ‏D791: ويدجت الآيفون في الإعدادات — أزرارٌ بلمسٍ ≥ 36 ورمزٌ يُعرض مرّةً بخطٍّ ثابت العرض */
 .widget-btn { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 700; }

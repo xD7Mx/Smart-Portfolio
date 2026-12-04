@@ -310,6 +310,34 @@ def rsi_divergences(bars: list[dict], length: int = RSI_LEN, pp: int = DIV_PP, m
     return out
 
 
+def rsi_breaks(r: list[float | None], pp: int = DIV_PP, keep: int = 3) -> list[dict]:
+    """‏D908: كسورُ خطوط ترند RSI — نسخةُ ‏rsiTrend في الرسم (‏lib/rsiTrend.ts) بالحرف: كلُّ قمّتين محوريّتين هابطتين خطُّ مقاومة وكلُّ قاعين
+    صاعدين خطُّ دعم (بين 5 و80 شمعة)، يمتدّ حتى يكسره RSI؛ آخرُ ‏keep من كلّ جهة ⇐ ‏[{index, up}] — ‏up: كُسرت المقاومةُ صعوداً."""
+    n = len(r)
+    hi = [c for c in range(pp, n - pp) if _pivot(r, c, pp, True)]
+    lo = [c for c in range(pp, n - pp) if _pivot(r, c, pp, False)]
+    out: list[dict] = []
+    for ps, res in ((hi, True), (lo, False)):
+        got: list[dict | None] = []
+        for k in range(1, len(ps)):
+            a, b = ps[k - 1], ps[k]
+            ya, yb = r[a], r[b]
+            if b - a < 5 or b - a > 80 or (yb >= ya if res else yb <= ya):
+                continue
+            slope, brk = (yb - ya) / (b - a), None
+            for t in range(b + 1, n):
+                v = r[t]
+                if v is None:
+                    continue
+                at = ya + slope * (t - a)
+                if (v > at) if res else (v < at):
+                    brk = {"index": t, "up": res}
+                    break
+            got.append(brk)
+        out.extend(x for x in got[-keep:] if x)
+    return sorted(out, key=lambda x: x["index"])
+
+
 def recent_divergence(bars: list[dict]) -> dict | None:
     """آخرُ تباعدٍ اكتمل في آخر ‏DIV_RECENT شمعة (محورُه الثاني + ‏pp للتأكيد) — أو لا شيء."""
     if not bars or len(bars) < RSI_LEN + 3 * DIV_PP:

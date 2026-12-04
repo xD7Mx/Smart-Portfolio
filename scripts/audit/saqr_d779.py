@@ -55,7 +55,20 @@ SQ.contract_quote = fake_q
 # ‏D832: بابُ صقر الواحد (فرصُ اليوم · «يوافق» كاملةً لحظةَ الشراء · قراءتُه الأخيرة · حدُّ النجاح) يُختبر في saqr_auto_d832 — ويُفتح هنا
 # ليبقى هذا الحارسُ على ما وُضع له (الدفترُ والترتيبُ والاتّجاهُ والوقفُ والجني)
 from app.services import saqr_council as _CN   # noqa: E402
-_CN.opportunities = lambda m: {s: {"symbol": s, "side": ("short" if s in ("PUT",) else "long"), "tr": {}, "close": 10.0} for s in ("AAA", "LOW", "TOP", "PUT")}
+
+# ‏D908 (المالك 2026-12-03: «تداولٌ خوارزميّ… الأساسُ أوّلاً ثمّ دحم وستوكاستيك RSI وRSI مع الدايفرجنس»): الدخولُ الآليُّ صار يمرّ ببابي الأساس
+# والخوارزمية قبل حكم صقر — ففرصُ هذا الحارس تحمل اتّفاقاً «قويّاً» وأساساً مجتازاً، وشارتُ العقد محايدٌ بلا شبكة (يحرسها ‏saqr_algo_d908)
+from app.services import saqr_algo as _AL   # noqa: E402
+ALGO_OK = {"algo": {"grade": "strong", "grade_ar": "قويّة", "agree": 2, "oppose": 0, "auto": True,
+                    "votes": [{"key": "d7m", "name": "دحم", "v": "agree", "say": "ارتدادٌ من الدعم"},
+                              {"key": "stoch", "name": "ستوكاستيك RSI", "v": "agree", "say": "تقاطعٌ صاعد من 22"},
+                              {"key": "rsi", "name": "RSI والتباعد", "v": "neutral", "say": "RSI 48"}]}, "fund": 80.0}
+
+
+async def _kv(contract, momentum=False):
+    return {"key": "contract", "name": "شارتُ العقد", "v": "neutral", "say": "سعرُ العقد في منتصف مداه — يوميّ", "frame": "يوميّ"}
+_AL.contract_chart = _kv
+_CN.opportunities = lambda m: {s: {"symbol": s, "side": ("short" if s in ("PUT",) else "long"), "tr": {}, "close": 10.0, **ALGO_OK} for s in ("AAA", "LOW", "TOP", "PUT")}
 
 
 async def _ctx(market):
