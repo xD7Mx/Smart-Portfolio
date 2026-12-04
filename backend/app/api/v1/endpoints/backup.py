@@ -1,16 +1,20 @@
+import io
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import ClientDisconnect
 
 from app.core.database import get_db
 from app.core.response import success_response
 from app.core.auth import require_owner
 from app.models.market import Backup
-from app.services.backup_service import build_dump, write_backup_file, restore_dump
+from app.services.backup_service import (build_dump, write_backup_file, restore_dump,
+                                         RESTORE_MAX_BYTES, restore_memory)
 
 router = APIRouter()
 
@@ -51,17 +55,84 @@ async def create_backup(db: AsyncSession = Depends(get_db)):
     return success_response(message="Backup created.", data=info)
 
 
-@router.post("/restore")
-async def restore_backup(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
+class _TooLarge(Exception):
+    pass
+
+
+def _mb(n: int) -> str:
+    return f"{n / 1048576:,.0f}"
+
+
+def _too_big(n: int) -> str:
+    return (f"حجمُ الملفّ ({_mb(n)} م.ب) أكبرُ من حدّ الاستعادة ({_mb(RESTORE_MAX_BYTES)} م.ب) — لم يُلمس شيء"
+            if n > RESTORE_MAX_BYTES else f"الملفّ أكبرُ من حدّ الاستعادة ({_mb(RESTORE_MAX_BYTES)} م.ب) — لم يُلمس شيء")
+
+
+async def _read_dump(request: Request) -> dict:
+    """‏D912 (التدقيق F-11) — قراءةُ ملفّ النسخة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة.
+
+    كان المعاملُ ‎`file: UploadFile = File(...)`‎ يجعل FastAPI يقرأ الرفعَ كلَّه إلى قرص الحاوية **قبل** فحص التوكن — ‏nginx يقبل
+    هنا حتى 2 ج.ب — فأيُّ زائرٍ بلا حسابٍ يكتب ما شاء على قرص الخادم (قِيس: 64 م.ب تُقرأ كاملةً ثمّ 401). ثمّ ‎`await file.read()`‎
+    و‎`json.loads`‎ يحملان الملفَّ ثلاثاً في الذاكرة (قِيس: 3.0× حجمِه) على خادمٍ ذاكرتُه كلُّها 2 ج.ب.
+    الآن: لا معاملَ ملفٍّ فلا قراءةَ قبل الهويّة (‏require_owner)، والحجمُ المعلَن يُردّ قبل البايت الأوّل، والمقروءُ يُعدّ أثناء
+    الرفع فيُقطع عند السقف، والذاكرةُ المتاحةُ تُقاس قبل التحليل، والتحليلُ من الملفّ المؤقّت مباشرةً (2.0× بدل 3.0×)."""
+    cap = RESTORE_MAX_BYTES
+    try:
+        declared = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        declared = 0
+    if declared > cap:
+        raise HTTPException(status_code=413, detail=_too_big(declared))
+    seen = 0
+
+    async def capped():
+        nonlocal seen
+        msg = await request.receive()
+        if msg.get("type") == "http.request":
+            seen += len(msg.get("body") or b"")
+            if seen > cap:
+                raise _TooLarge()
+        return msg
+
+    try:
+        form = await Request(request.scope, capped).form(max_files=1, max_fields=4)
+    except _TooLarge:
+        raise HTTPException(status_code=413, detail=_too_big(seen))
+    except (StarletteHTTPException, ClientDisconnect):
+        raise HTTPException(status_code=400, detail="ملف النسخة الاحتياطية غير صالح أو انقطع رفعُه — لم يُلمس شيء")
+    try:
+        up = form.get("file")
+        if up is None or isinstance(up, str) or not hasattr(up, "file"):
+            raise HTTPException(status_code=400, detail="أرفق ملفَّ النسخة الاحتياطية")
+        size = int(up.size or 0)
+        ok, avail, need = restore_memory(size)
+        if not ok:
+            raise HTTPException(status_code=503, detail=(
+                f"الذاكرةُ المتاحةُ على الخادم الآن ({_mb(avail or 0)} م.ب) لا تكفي لقراءة نسخةٍ بحجم {_mb(size)} م.ب "
+                f"(تحتاج نحو {_mb(need)} م.ب) — لم يُلمس شيء. أعد المحاولة بعد قليل"))
+        up.file.seek(0)
+        text_in = io.TextIOWrapper(up.file, encoding="utf-8")
+        try:
+            dump = json.load(text_in)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="ملف النسخة الاحتياطية غير صالح")
+        finally:
+            text_in.detach()
+    finally:
+        await form.close()
+    if not isinstance(dump, dict):
+        raise HTTPException(status_code=400, detail="ملف النسخة الاحتياطية غير صالح")
+    return dump
+
+
+@router.post("/restore", dependencies=[Depends(require_owner)])
+async def restore_backup(request: Request, db: AsyncSession = Depends(get_db)):
     """Restore the portfolio's data from a JSON file produced by /download.
     Verifies the embedded checksum first (nothing is touched on failure),
     replaces all rows in one transaction, then resets the id sequences so
-    the next insert can't collide with a restored primary key."""
-    raw = await file.read()
-    try:
-        dump = json.loads(raw)
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="ملف النسخة الاحتياطية غير صالح")
+    the next insert can't collide with a restored primary key.
+    ‏D912: الملفُّ يُقرأ بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — ‏_read_dump."""
+    dump = await _read_dump(request)
 
     try:
         await restore_dump(db, dump)

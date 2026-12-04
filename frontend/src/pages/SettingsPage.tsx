@@ -603,7 +603,11 @@ export default function SettingsPage() {
                   setBackupMsg(t("set.restoreDone"));
                 } catch (err: any) {
                   const detail = err?.response?.data?.detail;
-                  setBackupMsg(detail ? `تعذّرت الاستعادة: ${detail}` : t("set.backupFailed"));
+                  // ‏D912: ردُّ الوسيط (‏nginx) على ملفٍّ فوق الحدّ صفحةٌ لا نصّ — فيُقال ما حدث بدل «تعذّر» العامّة
+                  const status = err?.response?.status;
+                  setBackupMsg(typeof detail === "string" && detail ? `تعذّرت الاستعادة: ${detail}`
+                    : status === 413 ? "تعذّرت الاستعادة: الملفّ أكبرُ من حدّ الاستعادة على الخادم — لم يُلمس شيء"
+                    : t("set.backupFailed"));
                 } finally {
                   setBackupBusy(null);
                 }

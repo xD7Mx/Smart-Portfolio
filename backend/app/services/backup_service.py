@@ -83,6 +83,51 @@ TABLES = [
 # حدّ إجمالي حجم ملفات الكتب المضمَّنة في نسخة التنزيل (حماية الذاكرة/الحجم).
 LIBRARY_FILES_CAP = int(os.environ.get("BACKUP_LIBRARY_CAP_MB", "1200")) * 1024 * 1024
 
+# ‏D912 (التدقيق F-11): سقفُ ملفّ الاستعادة المرفوع. أكبرُ نسخة تنزيلٍ يصنعها التطبيقُ اليوم = جداولُه + ملفّاتُ المكتبة
+# ‏base64 — والمكتبةُ مسقوفةٌ بـ256 م.ب (‏LIBRARY_MAX_TOTAL_MB) ⇒ نحو 342 م.ب؛ فـ512 تسعها بهامش. وكان ‏nginx يقبل 2 ج.ب
+# على خادمٍ ذاكرتُه كلُّها 2 ج.ب. (‏docker/nginx*.conf يتبعه: ‎520M‎ — والتطبيقُ يردّ بالعربية قبله.)
+RESTORE_MAX_BYTES = int(os.environ.get("RESTORE_MAX_MB", "512")) * 1024 * 1024
+# قِيس (‏D912): ‎json.load‎ من الملفّ يبلغ نحو 2.0× حجمه في الذاكرة (والطريقةُ القديمة 3.0×) — ويبقى للقاعدة وسائر الخادم هامش
+RESTORE_MEM_FACTOR = 2.2
+RESTORE_MEM_RESERVE = 256 * 1024 * 1024
+
+
+def mem_available() -> int | None:
+    """الذاكرةُ المتاحةُ فعلاً بالبايت: ‏MemAvailable للنظام، وأضيقُ منها حدُّ الحاوية إن كان لها حدّ (‏cgroup v2 أو v1).
+    ‏None إن تعذّرت القراءة (نظامٌ غيرُ لينكس) — فلا يُدّعى رقم."""
+    avail = None
+    try:
+        with open("/proc/meminfo", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    avail = int(line.split()[1]) * 1024
+                    break
+    except (OSError, ValueError):
+        avail = None
+    for lim_p, cur_p in (("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
+                         ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes")):
+        try:
+            with open(lim_p, encoding="ascii") as f:
+                lim = f.read().strip()
+            if lim == "max" or int(lim) >= 1 << 60:
+                break
+            with open(cur_p, encoding="ascii") as f:
+                room = int(lim) - int(f.read().strip())
+            avail = room if avail is None else min(avail, room)
+            break
+        except (OSError, ValueError):
+            continue
+    return avail
+
+
+def restore_memory(size: int) -> tuple[bool, int | None, int]:
+    """هل تتّسع الذاكرةُ الآن لقراءة نسخةٍ بهذا الحجم؟ ⇒ (نعم/لا، المتاح، المطلوب). تعذّرُ القياس لا يمنع (لا يُختلق نقص)."""
+    need = int(size * RESTORE_MEM_FACTOR) + (64 << 20)
+    avail = mem_available()
+    if avail is None:
+        return True, None, need
+    return avail >= need + RESTORE_MEM_RESERVE, avail, need
+
 KEEP_FILES = 14  # two weeks of nightly copies
 
 BACKUP_DIR = Path(
@@ -423,6 +468,8 @@ async def restore_dump(db, dump: dict) -> None:
                     raw = base64.b64decode(meta["data"])
                 except Exception:
                     raise ValueError(f"ملف مكتبة تالف داخل النسخة ({fname}) — لم يُلمس أي صف")
+                # ‏D912: نصُّ base64 يُحرَّر فورَ فكّه — وإلا اجتمع في الذاكرة النصُّ كلُّه والملفّاتُ مفكوكةً كلُّها معاً
+                meta["data"] = None
             elif sha:
                 # نسخة ليلية: مرجع إلى مخزن blob المشترك على السيرفر.
                 blob = LIBRARY_BLOB_DIR / sha

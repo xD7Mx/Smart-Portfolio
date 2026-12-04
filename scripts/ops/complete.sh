@@ -60,6 +60,35 @@ say "٢ · إعادةُ الخادم"
 docker compose up -d --no-deps backend >/dev/null 2>&1 || true
 docker restart "$C" >/dev/null 2>&1 && sleep 12 && echo "أُعيد $C" || \
   echo "⚠ تعذّرت إعادةُ $C — يُراجَع اسمُ الحاوية (SP_CONTAINER=…)"
+# ‏D913 (التدقيق F-28) — ‏nginx بعد إعادة الخادم:
+#  (أ) يحلّ اسمَ ‎backend‎ مرّةً عند تحميله، و‎`up -d`‎ أعلاه يُعيد إنشاءَ الحاوية إن تغيّر إعدادُها فتأخذ عنواناً جديداً ⇐ ‎502‎
+#      حتى يُعاد تحميلُه. فيُعاد تحميلُه بعد كلّ إعادة (كما في backend_deps.sh) — رشيقاً بلا انقطاع.
+#  (ب) ملفّا إعداده مربوطان ملفّاً ملفّاً (‏docker-compose.yml)، والتسويةُ أعلاه تستبدل الملفَّ (عقدةٌ جديدة) فتبقى الحاويةُ
+#      تقرأ القديم وإعادةُ التحميل لا ترى الجديد — قِيس: ملفٌّ فُتح قبل ‎git checkout‎ بقي على محتواه القديم بلا روابط.
+#      فإن اختلف ما تقرؤه الحاويةُ عمّا على القرص: يُختبر الجديدُ (‎nginx -t‎) في حاويةٍ عابرةٍ بمرابطها وشبكتها نفسِها، فإن
+#      اجتاز أُعيدت الحاويةُ (ثانيتان) فقرأته، وإلا بقي القديمُ يعمل وقيل ذلك — لا إعادةَ بإعدادٍ لم يجتز.
+NGX=sp_nginx
+ngx_stale() {
+  docker exec "$NGX" cat /etc/nginx/conf.d/default.conf 2>/dev/null | cmp -s - docker/nginx.conf || return 0
+  docker exec "$NGX" cat /etc/nginx/sp-app.conf 2>/dev/null | cmp -s - docker/nginx-app.conf || return 0
+  return 1
+}
+if ngx_stale; then
+  NIMG="$(docker inspect -f '{{.Config.Image}}' "$NGX" 2>/dev/null)"
+  if [ -n "$NIMG" ] && docker run --rm --network "container:$NGX" --volumes-from "$NGX" --entrypoint nginx "$NIMG" -t >/dev/null 2>&1; then
+    docker restart "$NGX" >/dev/null 2>&1; sleep 2
+    if docker exec "$NGX" nginx -t >/dev/null 2>&1 && ! ngx_stale; then
+      echo "أُعيد nginx بإعداده الجديد (تغيّر في الفرع)"
+    else
+      echo "  ✘ nginx بعد إعادته لا يجتاز الفحص أو لا يقرأ الجديد — يُراجَع فوراً (docker logs $NGX)"
+    fi
+  else
+    echo "  ⚠ إعدادُ nginx الجديد لم يجتز ‎nginx -t‎ في حاويةٍ عابرة — بقي القديمُ يعمل، ويُراجَع"
+    docker exec "$NGX" nginx -s reload >/dev/null 2>&1 && echo "أُعيد تحميلُ nginx (بإعداده القديم)" || echo "  ⚠ تعذّر إعادةُ تحميل nginx — يُراجَع إن ردّ 502"
+  fi
+else
+  docker exec "$NGX" nginx -s reload >/dev/null 2>&1 && echo "أُعيد تحميلُ nginx" || echo "  ⚠ تعذّر إعادةُ تحميل nginx — يُراجَع إن ردّ 502"
+fi
 
 say "٢ب · الواجهة — هل تغيّرت منذ آخر بناء؟ (D715 · D716)"
 # ‏D715: كانت الدورةُ تُعيد الخادمَ وحدَه فلم تُرَ تعديلاتُ الواجهة («لم أجد التحديثات»)، فصارت تبنيها هنا.
