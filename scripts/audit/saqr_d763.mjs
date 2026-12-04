@@ -311,7 +311,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(sa.mk === "sa" && /السعوديّ/.test(sa.head) && ["results", "tasi", "breadth"].every(k => sa.nodes.includes(k)) && !sa.nodes.includes("geo") && !sa.nodes.includes("broker")
       && sa.nodes.length === 7 && ["ok", "warn"].includes(sa.br) && /141/.test(sa.read) && !sa.geoTxt && /11,500/.test(sa.tasi) && !sa.spy
       && /اتّساعُ السوق/.test(sa.read) && /5\.24 مليار ريال/.test(sa.read) && /البنوك/.test(sa.read) && /88 قوية/.test(sa.read) && /برنت/.test(sa.read)
-      && /اتجاهُ المؤشّر العامّ أوّلاً/.test(saRules) && /النتائجُ الربعية/.test(saRules)
+      /* ‏D908/‏D909: «الأساسُ أوّلاً» صار للخوارزمية (المالك: «أوّلاً تحليلٌ أساسيّ ثمّ فنيّ»)، واتجاهُ تاسي نصفُ الحجم والصاعدُ وحده لا بوّابة (‏D809) */
+      && /الأساسُ أوّلاً/.test(saRules) && /اتجاهُ المؤشّر العامّ/.test(saRules) && /نصفُ الحجم والصاعدُ وحده/.test(saRules) && /النتائجُ الربعية/.test(saRules)
       && saPf.mk === "sa" && /1,002\.40 ر\.س/.test(saPf.sum) && /سهم/.test(saPf.card) && /1120/.test(saPf.card) && /Al Rajhi/.test(saPf.card),
       `${label}: ١١ السوقُ السعوديّ: محفظةٌ بالريال وأسهمُ شركات، ولوحةُ صقر بأنظمتها (النتائجُ الربعية · تاسي · اتّساعُ السوق) ونبضُ السوق (الاتّساعُ · التداول · القطاعات · النتائج · برنت) بلا «الأحداث الجيوسياسية» (‏D767)، وقواعدُه بصياغةٍ احترافية`,
       JSON.stringify({ ...sa, read: sa.read.slice(0, 40), saPf: saPf.sum.slice(0, 40) }));
