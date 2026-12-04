@@ -68,7 +68,8 @@ if base:
     c1, _ = req(base + "/api/v1/library/upload", data=form, headers={"Content-Type": f"multipart/form-data; boundary={b}"})
     many = "".join(f"--{b}\r\nContent-Disposition: form-data; name=\"f{i}\"\r\n\r\nv\r\n" for i in range(1200)) + f"--{b}--\r\n"
     c2, body2 = req(base + "/api/v1/library/upload", data=many.encode(), headers={"Content-Type": f"multipart/form-data; boundary={b}"})
-    say(c1 == 401 and c2 == 400, "٢ محلِّلُ النماذج قبل المصادقة: نموذجٌ سليمٌ بلا رمزٍ 401، و1200 حقلٍ 400",
+    # ‏D916: بوّابةُ الهويّة قبل جسم الرفع — المجهولُ يُردّ 401 قبل أن يصل المحلِّلَ أصلاً (كان 1200 حقلٍ بلا رمزٍ يُحلَّل فيُردّ 400)
+    say(c1 == 401 and c2 in (400, 401), "٢ محلِّلُ النماذج: نموذجٌ بلا رمزٍ 401، و1200 حقلٍ بلا رمزٍ لا يُقبل (401 منذ ‏D916، و400 قبله)",
         f"{c1} · {c2} {body2[:70]}")
     c3, _ = req(base + "/api/v1/auth/me", headers={"Authorization": "Bearer e30.e30.AAAA"})
     say(c3 == 401, "٣ رمزٌ معطوبٌ يُرفض", str(c3))

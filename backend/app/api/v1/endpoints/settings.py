@@ -169,6 +169,10 @@ async def save_profile(payload: dict, _: None = Depends(require_auth)):
 
 @router.post("/avatar")
 async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_auth)):
+    # ‏D916: الحجمُ قبل القراءة — كانت الصورةُ تُقرأ كلُّها إلى الذاكرة (حتى 80 م.ب يقبلها nginx) ثمّ يُرفض ما فوق 5
+    if (file.size or 0) > 5 * 1024 * 1024:
+        from fastapi import HTTPException
+        raise HTTPException(400, "حجم الصورة كبير (الحدّ ٥ ميجابايت).")
     raw = await file.read()
     if len(raw) > 5 * 1024 * 1024:
         from fastapi import HTTPException

@@ -376,6 +376,10 @@ app = FastAPI(
 )
 
 # ── Middleware ────────────────────────────────────────────────
+# ‏D916 (التدقيق F-46): الهويّةُ قبل جسم الرفع — FastAPI يقرأ الرفعَ متعدّدَ الأجزاء قبل فحص التوكن (‏app/core/upload_gate.py).
+# يُضاف أوّلاً فيكون أعمقَ من ‏CORS وGZip: ردُّه 401 يمرّ بهما كسائر الردود.
+from app.core.upload_gate import UploadAuthGate  # noqa: E402
+app.add_middleware(UploadAuthGate)
 # allow_origins="*" + allow_credentials=True is an invalid combination
 # (browsers reject it) and unnecessary here anyway — auth is a Bearer
 # token in the Authorization header, not a cookie, so no credentials

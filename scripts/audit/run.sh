@@ -654,6 +654,7 @@ python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: ر�
 python3 scripts/audit/nginx_reload_d913.py || _note "$LINENO"   # ‏D913: دورةُ النشر تُعيد تحميلَ nginx بعد إعادة الخادم، وتُطبّق إعدادَه إن تغيّر (بعد ‎nginx -t‎ في حاويةٍ عابرة)
 python3 scripts/audit/backend_tests_d914.py || _note "$LINENO"   # ‏D914: اختباراتُ الخادم (حسابُ المال وإعادةُ البناء والنسخ) تجتاز بأرقامها، والفشلُ يُقال لا يُعلّق
 _node scripts/audit/sw_trim_d915.mjs || _note "$LINENO"   # ‏D915: كاشُ الأصول في الجهاز يُقلَّم إلى الأحدث — لا تراكمَ لكلّ نسخةٍ منشورة
+python3 scripts/audit/upload_gate_d916.py || _note "$LINENO"   # ‏D916: الهويّةُ قبل جسم كلّ رفعٍ متعدّد الأجزاء — المجهولُ 401 قبل البايت الأوّل
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
