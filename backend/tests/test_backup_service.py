@@ -15,6 +15,11 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# ‏D914 (‏D160): مخزنُ الحالة إلى مجلّدٍ مؤقّت **قبل** أيّ استيرادٍ من ‎app‎ — وإلا كتب الاختبارُ في ‎backend/lastgood.json‎ المتتبَّع
+import tempfile as _tf  # noqa: E402
+_SB = _tf.mkdtemp(prefix="sp_tests_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 os.environ["BACKUP_DIR"] = tempfile.mkdtemp()
 
 
@@ -32,6 +37,13 @@ async def main():
     logger.remove()
 
     eng = create_async_engine("sqlite+aiosqlite://")
+    # ‏D914: سببُ التغيير في سجلّ التدقيق (‏D481) يُكتب بدالّة Postgres ‎set_config‎ — ولا مثيلَ لها في SQLite؛
+    # فتُعرَّف هنا بمعناها (تُعيد القيمة) لتجري الاستعادةُ نفسُها في قاعدة الاختبار الذاكريّة
+    from sqlalchemy import event
+
+    @event.listens_for(eng.sync_engine, "connect")
+    def _pg_shims(dbapi_conn, _rec):
+        dbapi_conn.create_function("set_config", 3, lambda _k, v, _local: v)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     S = async_sessionmaker(eng, expire_on_commit=False)
@@ -80,12 +92,14 @@ async def main():
     print("3. round-trip restore ok — datetime/Decimal coercion verified")
 
     # 4) file backups are written atomically and are readable
+    #    (‏D914: الاستعادةُ في ٣ تكتب قبلها نسخةَ أمان — ‏D894 — فيُعدّ ما كتبته هذه الخطوةُ وحدها)
+    bdir = pathlib.Path(os.environ["BACKUP_DIR"])
+    before = set(bdir.glob("smart-portfolio-backup-*.json"))
     async with S() as db:
         for _ in range(3):
             await bs.write_backup_file(db)
-    bdir = pathlib.Path(os.environ["BACKUP_DIR"])
-    files = sorted(bdir.glob("smart-portfolio-backup-*.json"))
-    assert len(files) == 3
+    files = sorted(set(bdir.glob("smart-portfolio-backup-*.json")) - before)
+    assert len(files) == 3, len(files)
     data = json.loads(files[-1].read_text())
     assert data["checksum"] and data["tables"]["companies"][0]["symbol"] == "2222"
     assert not list(bdir.glob("*.tmp"))
@@ -105,4 +119,10 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        # ‏D914: خيطُ aiosqlite ليس خلفيّاً — فشلٌ قبل ‎eng.dispose()‎ كان يُعلّق العمليةَ إلى الأبد بدل أن يُقال
+        os._exit(1)

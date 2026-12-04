@@ -12,6 +12,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# ‏D914 (‏D160): مخزنُ الحالة إلى مجلّدٍ مؤقّت **قبل** أيّ استيرادٍ من ‎app‎ — وإلا كتب الاختبارُ في ‎backend/lastgood.json‎ المتتبَّع
+import tempfile as _tf  # noqa: E402
+_SB = _tf.mkdtemp(prefix="sp_tests_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 
 
 async def main():
@@ -31,6 +36,13 @@ async def main():
 
     eng = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool,
                               connect_args={"check_same_thread": False})
+    # ‏D914: سببُ التغيير في سجلّ التدقيق (‏D481) يُكتب بدالّة Postgres ‎set_config‎ — ولا مثيلَ لها في SQLite؛
+    # فتُعرَّف هنا بمعناها (تُعيد القيمة) ليجري الحذفُ نفسُه في قاعدة الاختبار الذاكريّة
+    from sqlalchemy import event
+
+    @event.listens_for(eng.sync_engine, "connect")
+    def _pg_shims(dbapi_conn, _rec):
+        dbapi_conn.create_function("set_config", 3, lambda _k, v, _local: v)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     S = async_sessionmaker(eng, expire_on_commit=False)
@@ -49,7 +61,16 @@ async def main():
         return c.id
 
     async def add(db, cid, day, **kw):
+        if kw.get("transaction_type") == "SPLIT":
+            # ‏D914: السيناريوهاتُ تُدخل الكمياتِ قبل التجزئة عمداً — فالإقرارُ نفسُه الذي تطلبه الواجهة (‏confirm_prior_pre_split)
+            kw.setdefault("confirm_prior_pre_split", True)
         return await add_transaction(TransactionCreate(company_id=cid, executed_at=D + timedelta(days=day), **kw), db)
+
+    # ‏D914 (التدقيق F-16): حارسُ السيولة يرفض الشراءَ بلا نقد (422) — فضخٌّ أوّليٌّ بنقطة الإيداع نفسِها يسبق كلَّ السيناريوهات
+    # (النقدُ رصيدٌ واحدٌ للمحفظة، والسيناريو ٥ يقيس الفروقَ حوله كما كان)
+    from app.api.v1.endpoints.cash import deposit_cash, CashDeposit
+    async with S() as db:
+        await deposit_cash(CashDeposit(amount=1_000_000, date="2025-12-01"), db)
 
     # ── 1) multiple historical splits + a sell ──────────────────────────
     async with S() as db:
@@ -76,7 +97,7 @@ async def main():
         # delete the FIRST buy (pre-split). Correct result: only the day-3 buy
         # survives → 100 shares, invested 3000 (NOT the naive 200 the old
         # reverse-from-current-state logic produced).
-        await delete_transaction(r1["data"]["id"], db)
+        await delete_transaction(r1["data"]["id"], db=db)
         h = await holding(db, cid)
         assert float(h.quantity) == 100, f"delete-before-split miscount: {h.quantity}"
         assert float(h.invested_amount) == 3000, h.invested_amount
@@ -102,7 +123,7 @@ async def main():
         s = await add(db, cid, 2, transaction_type="SPLIT", factor=2)   # →100
         await add(db, cid, 3, transaction_type="SPLIT", factor=4)       # →400
         assert float((await holding(db, cid)).quantity) == 400
-        await delete_transaction(s["data"]["id"], db)                    # remove the ×2
+        await delete_transaction(s["data"]["id"], db=db)                    # remove the ×2
         h = await holding(db, cid)
         assert float(h.quantity) == 200, f"delete middle split: {h.quantity}"  # 50 ×4
     print("4. delete one split among several — remaining split re-applied exactly (200)")
@@ -120,8 +141,8 @@ async def main():
         c = await cash(db)
         assert abs((float(c.available_cash) - base) - (-3010 + 150 + 1395)) < 1e-9, c.available_cash
         # delete the dividend and the sell → net cash effect back to just the buy
-        await delete_transaction(rd["data"]["id"], db)
-        await delete_transaction(rs["data"]["id"], db)
+        await delete_transaction(rd["data"]["id"], db=db)
+        await delete_transaction(rs["data"]["id"], db=db)
         c = await cash(db); h = await holding(db, cid)
         assert abs((float(c.available_cash) - base) - (-3010)) < 1e-9, c.available_cash
         assert float(h.quantity) == 100 and float(h.total_dividends_received) == 0
@@ -150,4 +171,10 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        # ‏D914: خيطُ aiosqlite ليس خلفيّاً — فشلٌ قبل ‎eng.dispose()‎ كان يُعلّق العمليةَ إلى الأبد بدل أن يُقال
+        os._exit(1)

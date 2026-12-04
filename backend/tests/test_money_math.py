@@ -18,6 +18,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# ‏D914 (‏D160): مخزنُ الحالة إلى مجلّدٍ مؤقّت **قبل** أيّ استيرادٍ من ‎app‎ — وإلا كتب الاختبارُ في ‎backend/lastgood.json‎ المتتبَّع
+import tempfile as _tf  # noqa: E402
+_SB = _tf.mkdtemp(prefix="sp_tests_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 
 
 async def main():
@@ -44,7 +49,11 @@ async def main():
         await db.refresh(c)
         cid = c.id
 
-        # 1) BUY 100 @ 27.50 + 10 fees → invested 2760, avg 27.60, cash -2760
+        # ‏D914 (التدقيق F-16): حارسُ السيولة يرفض الشراءَ بلا نقد (422) — فضخٌّ أوّليٌّ 10,000 بنقطة الإيداع نفسِها يسبق الشراء
+        from app.api.v1.endpoints.cash import deposit_cash, CashDeposit
+        await deposit_cash(CashDeposit(amount=10000, date="2025-12-01"), db)
+
+        # 1) BUY 100 @ 27.50 + 10 fees → invested 2760, avg 27.60, cash 10000 − 2760 = 7240
         await _apply(db, TransactionCreate(company_id=cid, transaction_type="BUY",
                                            quantity=100, price=27.5, fees=10))
         await db.commit()
@@ -52,7 +61,7 @@ async def main():
         cash = (await db.execute(select(Cash))).scalars().one()
         assert float(h.quantity) == 100 and float(h.invested_amount) == 2760
         assert abs(float(h.average_cost) - 27.6) < 1e-9
-        assert float(cash.available_cash) == -2760
+        assert float(cash.available_cash) == 10000 - 2760
         print("1. BUY math ok (qty/invested/avg-cost/cash incl. fees)")
 
         # 2) Second BUY 50 @ 30 (no fees) → invested 4260, avg 28.40
@@ -133,4 +142,10 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        # ‏D914: خيطُ aiosqlite ليس خلفيّاً — فشلٌ قبل ‎eng.dispose()‎ كان يُعلّق العمليةَ إلى الأبد بدل أن يُقال
+        os._exit(1)

@@ -652,6 +652,7 @@ _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا
 python3 scripts/audit/no_fabrication_d911.py || _note "$LINENO"   # ‏D911: ما تعذّر حسابُه في ملخّص المحفظة «غيرُ متوفّر» لا صفرٌ مختلَق
 python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: رفعُ الاستعادة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — لا قراءةَ قبل التوكن ولا 2 ج.ب على خادمٍ ذاكرتُه 2 ج.ب
 python3 scripts/audit/nginx_reload_d913.py || _note "$LINENO"   # ‏D913: دورةُ النشر تُعيد تحميلَ nginx بعد إعادة الخادم، وتُطبّق إعدادَه إن تغيّر (بعد ‎nginx -t‎ في حاويةٍ عابرة)
+python3 scripts/audit/backend_tests_d914.py || _note "$LINENO"   # ‏D914: اختباراتُ الخادم (حسابُ المال وإعادةُ البناء والنسخ) تجتاز بأرقامها، والفشلُ يُقال لا يُعلّق
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
