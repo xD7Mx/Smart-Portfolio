@@ -4,6 +4,7 @@ import { Check, ChevronDown, Plus, X, Pencil, Trash2 } from "lucide-react";
 import { portfoliosApi } from "../../services/api";
 import { usePortfolioStore } from "../../store/portfolioStore";
 import { useAuthStore } from "../../store/authStore";
+import { saveErrorText } from "../../lib/saveError";
 
 interface Portfolio {
   id: number;
@@ -69,11 +70,15 @@ export default function PortfolioSwitcher() {
   const [editColor, setEditColor] = useState(SWATCHES[0]);
   const renameMut = useMutation({
     mutationFn: ({ id, name, color }: { id: number; name: string; color: string }) => portfoliosApi.update(id, { name, color }),
+    onMutate: () => { removeMut.reset(); createMut.reset(); },
     onSuccess: () => { setEditId(null); qc.invalidateQueries({ queryKey: ["portfolios"] }); },
   });
 
+  // ‏D927: كان رفضُ الخادم صامتاً هنا — «لا يمكن حذف المحفظة الوحيدة» و«اسم المحفظة مطلوب» يصلان ولا يُريان؛
+  // فالسببُ يُقال تحت القائمة، وكلُّ محاولةٍ جديدة تمحو رسالةَ ما قبلها
   const removeMut = useMutation({
     mutationFn: (id: number) => portfoliosApi.remove(id),
+    onMutate: () => { createMut.reset(); renameMut.reset(); },
     onSuccess: (_r, id) => {
       // إن حُذفت المحفظة النشطة، ننتقل للافتراضية/الأولى المتبقية.
       if (String(id) === String(active?.id)) setActive(null);
@@ -83,6 +88,7 @@ export default function PortfolioSwitcher() {
 
   const createMut = useMutation({
     mutationFn: () => portfoliosApi.create({ name: name.trim(), color }),
+    onMutate: () => { removeMut.reset(); renameMut.reset(); },
     onSuccess: (r) => {
       const created = r.data.data as Portfolio;
       setName("");
@@ -92,6 +98,8 @@ export default function PortfolioSwitcher() {
       switchTo(created.id);
     },
   });
+
+  const opErr = removeMut.error || createMut.error || renameMut.error;
 
   if (portfolios.length === 0) return null;
 
@@ -233,6 +241,7 @@ export default function PortfolioSwitcher() {
                   </button>
                 </div>
               )}
+              {opErr && <p className="px-3 pb-3 text-[11px] text-[var(--neg-ink)] fade-in" data-role="portfolio-error">{saveErrorText(opErr, "تعذّر الحفظ.")}</p>}
             </div>
           )}
         </div>

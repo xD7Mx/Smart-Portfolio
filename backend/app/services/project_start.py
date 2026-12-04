@@ -39,7 +39,10 @@ def set_project_start(value: str | None) -> date | None:
     parsed = None
     if value:
         parsed = date.fromisoformat(str(value)[:10])
-        if parsed > date.today():
+        # ‏D927: «المستقبل» بتقويم الرياض كالعمليات والإيداع — كان ‏date.today() (حاويةٌ بالتوقيت العالميّ) فيُرفض «اليوم» بين
+        # منتصف الليل والثالثة فجراً بالرياض، والواجهةُ تقترحه (‏D925)
+        from datetime import datetime, timedelta, timezone
+        if parsed > datetime.now(timezone(timedelta(hours=3))).date():
             raise ValueError("تاريخ البداية في المستقبل")
     os.makedirs(os.path.dirname(_p()), exist_ok=True)
     with open(_p(), "w", encoding="utf-8") as f:

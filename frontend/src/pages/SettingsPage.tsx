@@ -19,6 +19,7 @@ import { PAGES } from "../components/common/MainLayout";
 import DateInput from "../components/common/DateInput";
 import Toggle from "../components/common/Toggle";  // ‏D678: مفتاحُ التطبيق الواحد
 import { riyadhToday } from "../lib/riyadhDate";
+import { saveErrorText } from "../lib/saveError";
 
 const SECTIONS = [
   { id: "general",   labelKey: "set.general",  icon: Settings },
@@ -73,6 +74,8 @@ function ProjectStartCard() {
         {val && <button className="btn-ghost text-xs" onClick={() => { setVal(""); save.mutate(""); }}>مسح</button>}
         {msg && <span className="text-[11px] text-[var(--pos-ink)]">{msg}</span>}
       </div>
+      {/* ‏D927: الرفضُ كان صامتاً — «تاريخ غير صالح أو في المستقبل» يصل ولا يُرى، فيظنّ المالكُ أنه حُفظ */}
+      {save.isError && <p className="text-[11px] text-[var(--neg-ink)] mt-2 fade-in" data-role="save-error">{saveErrorText(save.error, "تعذّر الحفظ.")}</p>}
     </div>
   );
 }
