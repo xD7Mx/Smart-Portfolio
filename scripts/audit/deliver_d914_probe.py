@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""كاشفُ تسليم D910–D914 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً.
+"""كاشفُ تسليم D910–D916 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً.
 
     docker exec sp_backend python /app/scripts/audit/deliver_d914_probe.py
 
   ١ ‏D910 الواجهةُ المنشورة: عاملُ الخدمة يخزّن المستندَ السليمَ وحده، والحزمةُ تحمل حاجزَ الأخطاء (مفتاحُ إعادة التحميل الواحدة)
   ٢ ‏D911 الشفرةُ المحمّلة: ما تعذّر حسابُه في الملخّص ‏None لا 0.0
   ٣ ‏D912 عبر nginx كما يصل الزائر: رفعٌ يعلن 100 م.ب بلا توكن يُردّ 401 فوراً — دون انتظار جسمٍ لم يُرسل (القديمُ ينتظره)
+  ٣ب ‏D916 والصورةُ الشخصيّة ورفعُ كتابٍ كذلك: 401 فوراً بلا توكن
   ٤ ‏D913 إعدادُ nginx الجديد مطبَّق: رفعٌ يعلن 600 م.ب يردّه nginx نفسُه 413 قبل الخادم (حدُّه 520M لا 2048M)
   ٥ ‏D912 الذاكرةُ الآن وأكبرُ نسخةٍ تُستعاد، وحجمُ المكتبة وآخرُ نسخ التنزيل — قراءة
 """
@@ -62,12 +63,12 @@ src = inspect.getsource(PF)
 say("def _pv(prod, key)" in src and "return None if prod is None" in src, "٢ ‏D911 الشفرةُ المحمّلة: ما تعذّر حسابُه ‏None لا 0.0")
 
 
-def raw_post(declared: int, timeout: float = 12.0) -> tuple[str, float]:
+def raw_post(declared: int, timeout: float = 12.0, path: str = "/api/v1/backups/restore") -> tuple[str, float]:
     """طلبٌ يعلن حجماً ولا يُرسل إلا رأسَه — ويُقاس متى جاء الردّ."""
     t0 = time.monotonic()
     s = socket.create_connection((host, 80), timeout=timeout)
     try:
-        head = (f"POST /api/v1/backups/restore HTTP/1.1\r\nHost: {host}\r\nContent-Type: multipart/form-data; boundary=pb\r\n"
+        head = (f"POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: multipart/form-data; boundary=pb\r\n"
                 f"Content-Length: {declared}\r\nConnection: close\r\n\r\n").encode()
         s.sendall(head + b"--pb\r\nContent-Disposition: form-data; name=\"file\"; filename=\"p.json\"\r\n\r\n{")
         s.settimeout(timeout)
@@ -85,6 +86,10 @@ if host:
     # ٣ ‏D912: بلا توكن ⇒ 401 فوراً
     line, dt = raw_post(100 * 1024 * 1024)
     say(" 401" in line and dt < 5, "٣ ‏D912 رفعٌ يعلن 100 م.ب بلا توكن ⇒ 401 فوراً، لا يُقرأ قبل الهويّة", f"{line} · بعد {dt:.1f} ث")
+    # ٣ب ‏D916: كلُّ نقطة رفعٍ أخرى كذلك — الصورةُ الشخصيّة ورفعُ كتابٍ يعلنان 50 م.ب بلا توكن ⇒ 401 فوراً
+    for pth in ("/api/v1/settings/avatar", "/api/v1/library/upload"):
+        line, dt = raw_post(50 * 1024 * 1024, path=pth)
+        say(" 401" in line and dt < 5, f"٣ب ‏D916 ‏{pth.split('/api/v1/')[1]}: 50 م.ب بلا توكن ⇒ 401 فوراً، قبل قراءة الجسم", f"{line} · بعد {dt:.1f} ث")
     # ٤ ‏D913: nginx الجديد يردّ 600 م.ب بنفسه
     line, dt = raw_post(600 * 1024 * 1024)
     say(" 413" in line and dt < 5, "٤ ‏D913 إعدادُ nginx الجديد مطبَّق: 600 م.ب يردّها nginx نفسُه 413 (حدُّه 520M)", f"{line} · بعد {dt:.1f} ث")
