@@ -1011,6 +1011,8 @@ _node scripts/audit/deals_screen.mjs || _note "$LINENO"
 # والنوعُ بالعربية، وحبرُ الورقة من لوحها لا من مظهر التطبيق.
 echo
 _node scripts/audit/reports_screen.mjs || _note "$LINENO"
+# ‏D919: سياسةُ المحتوى لا تكسر صفحةً — كلُّ المسارات في متصفّحٍ تحت السياسة نفسِها على البناء المنشور
+_node scripts/audit/csp_d919.mjs || _note "$LINENO"
 
 # D332: وهويّةُ التصميم — لا مبدِّلَ مكتوباً باليد ينافس `seg`.
 echo
