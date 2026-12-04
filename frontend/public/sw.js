@@ -23,6 +23,21 @@ const ASSET_CACHE = `${VERSION}-assets`;
 // الحدّ الأدنى الذي يجعل التطبيق يُقلع بلا شبكة.
 const SHELL = ["/", "/index.html", "/manifest.webmanifest"];
 
+// ‏D915 (التدقيق F-19): كاشُ الأصول لا يُقلَّم أبداً — ‏VERSION ثابتٌ فلا يحذف التفعيلُ شيئاً، وكلُّ نشرٍ يضيف ملفّاتٍ بأسماءٍ
+// جديدة (بصمةُ البناء) وتبقى القديمةُ إلى الأبد في تخزين الجهاز. فيبقى الأحدثُ وحده (بترتيب الإضافة)، وما حُذف يُجلب من
+// الشبكة إن طُلب — لا يتعطّل شيء. والتقليمُ لا يرمي خطأً أبداً.
+const ASSET_MAX = 300;
+let trimming = null;
+function trimAssets() {
+  if (trimming) return trimming;
+  trimming = caches.open(ASSET_CACHE)
+    .then((c) => c.keys().then((keys) =>
+      Promise.all(keys.slice(0, Math.max(0, keys.length - ASSET_MAX)).map((k) => c.delete(k)))))
+    .catch(() => undefined)
+    .then(() => { trimming = null; });
+  return trimming;
+}
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(SHELL_CACHE)
@@ -38,6 +53,7 @@ self.addEventListener("activate", (e) => {
       .then((keys) => Promise.all(
         keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))
       ))
+      .then(trimAssets)
       .then(() => self.clients.claim())
   );
 });
@@ -69,7 +85,7 @@ self.addEventListener("fetch", (event) => {
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const copy = res.clone();
-          caches.open(ASSET_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          caches.open(ASSET_CACHE).then((c) => c.put(req, copy)).then(trimAssets).catch(() => {});
         }
         return res;
       }).catch(() => hit))
