@@ -26,7 +26,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import math
 import os
 import time
@@ -547,10 +546,8 @@ def _book_path() -> str:
 
 
 def book_load(budget: float) -> dict:
-    try:
-        all_ = json.load(open(_book_path(), encoding="utf-8"))
-    except Exception:                                             # noqa: BLE001
-        all_ = {}
+    from app.core.state_file import load_json                     # ‏D923: التالفُ يُنقل جانباً، والعابرُ يُرفع
+    all_ = load_json(_book_path())
     b = all_.get(str(int(budget))) or {}
     b.setdefault("open", [])
     b.setdefault("closed", [])
@@ -558,20 +555,18 @@ def book_load(budget: float) -> dict:
 
 
 def book_save(budget: float, b: dict) -> None:
-    try:
-        all_ = json.load(open(_book_path(), encoding="utf-8"))
-    except Exception:                                             # noqa: BLE001
-        all_ = {}
+    # ‏D923: كانت قراءةٌ فاشلةٌ تُعيد {} فيُكتب دفترُ هذه الميزانيّة وحده فوق الملفّ — وتضيع دفاترُ الميزانيّات الأخرى
+    from app.core.state_file import load_json, save_json
+    all_ = load_json(_book_path())
     all_[str(int(budget))] = b
-    tmp = _book_path() + ".tmp"
-    json.dump(all_, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-    os.replace(tmp, _book_path())
+    save_json(_book_path(), all_)
 
 
 def book_budgets() -> list[int]:
+    from app.core.state_file import load_json
     try:
-        return sorted(int(k) for k in json.load(open(_book_path(), encoding="utf-8")))
-    except Exception:                                             # noqa: BLE001
+        return sorted(int(k) for k in load_json(_book_path()))
+    except ValueError:                                            # مفتاحٌ ليس رقماً: قراءةٌ فقط، لا كتابة
         return []
 
 

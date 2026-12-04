@@ -129,8 +129,13 @@ def fresh(capital: float | None = None, on: bool = True, market: str = "us") -> 
 
 
 def load(market: str = "us") -> dict:
+    # ‏D923: غائبٌ ⇒ دفترٌ جديد · تالفٌ ⇒ يُنقل جانباً ولا يُمحى · خطأُ قراءةٍ عابرٌ ⇒ يُرفع فلا يُكتب دفترٌ فارغٌ فوق الحقيقيّ
+    from app.core.state_file import load_json, quarantine
+    path = _path(market)
+    st = load_json(path)
+    if not st:
+        return fresh(market=market)
     try:
-        st = json.load(open(_path(market), encoding="utf-8"))
         base = fresh(st.get("capital"), st.get("on", True), market)
         out = {**base, **st, "market": _mk(market), "ccy": MARKETS[_mk(market)]["ccy"]}
         # ‏D845 (المالك 2026-11-30: «يجد الفرصَ ولا يطبّقها — والسببُ نسبةُ النجاح التي جعلناها 90٪. لا، ما يحتاج»): حدُّ النجاح يُرفع مرّةً
@@ -139,15 +144,14 @@ def load(market: str = "us") -> dict:
             out["settings"] = {**(out.get("settings") or {}), "min_win": 0}
             out["_d845"] = 1
         return out
-    except Exception:                                             # noqa: BLE001
+    except Exception as e:                                        # noqa: BLE001 — بياناتٌ لا تُفهم: تُحفظ جانباً لا تُمحى
+        quarantine(path, e)
         return fresh(market=market)
 
 
 def save(st: dict) -> None:
-    path = _path(st.get("market", "us"))
-    tmp = path + ".tmp"
-    json.dump(st, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-    os.replace(tmp, path)
+    from app.core.state_file import save_json
+    save_json(_path(st.get("market", "us")), st)
 
 
 def log(st: dict, kind: str, text: str, sym: str | None = None) -> None:

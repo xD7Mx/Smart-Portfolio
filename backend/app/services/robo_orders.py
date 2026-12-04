@@ -28,7 +28,6 @@
 """
 from __future__ import annotations
 
-import json
 import math
 import os
 from datetime import date, datetime, timedelta
@@ -58,10 +57,8 @@ def _path() -> str:
 
 
 def load(pid: int | None = None) -> dict:
-    try:
-        all_ = json.load(open(_path(), encoding="utf-8"))
-    except Exception:                                             # noqa: BLE001
-        all_ = {}
+    from app.core.state_file import load_json                     # ‏D923: التالفُ يُنقل جانباً، والعابرُ يُرفع
+    all_ = load_json(_path())
     st = all_.get(str(pid or 0)) or {}
     st.setdefault("paused", False)
     st.setdefault("orders", [])
@@ -70,14 +67,11 @@ def load(pid: int | None = None) -> dict:
 
 
 def save(st: dict, pid: int | None = None) -> None:
-    try:
-        all_ = json.load(open(_path(), encoding="utf-8"))
-    except Exception:                                             # noqa: BLE001
-        all_ = {}
+    # ‏D923: كانت قراءةٌ فاشلةٌ تُعيد {} فتُكتب أوامرُ هذه المحفظة وحدها فوق الملفّ — وتضيع أوامرُ المحافظ الأخرى
+    from app.core.state_file import load_json, save_json
+    all_ = load_json(_path())
     all_[str(pid or 0)] = st
-    tmp = _path() + ".tmp"
-    json.dump(all_, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-    os.replace(tmp, _path())
+    save_json(_path(), all_)
 
 
 # ── وحدةُ التداول: السعرُ المحدَّد على درجات السوق السعودية ──
