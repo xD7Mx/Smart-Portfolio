@@ -100,6 +100,13 @@ async def main():
         algo_no = sum(1 for x in sig if "الخوارزمية" in str(x.get("why") or "") and x.get("verdict") == "refused")
         print(f"    {m}: يعمل {st.get('on')} · آليّ {c.get('auto')} · مراكز {len(st.get('positions') or [])} · قراراتٌ {len(sig)} "
               f"(رفضتها الخوارزمية {algo_no}) · آخرُ صيد {(st.get('hunt_meta') or st.get('scan_meta') or {}).get('at')}")
+        print(f"       بدأ {st.get('started')} · دورات {st.get('cycles')} · آخرُ دورة {st.get('last_cycle')} · آخرُ فحص {st.get('last_check')} · "
+              f"آخرُ مسح {st.get('last_scan')} · الجلسة {(st.get('session') or {}).get('label')}")
+        print(f"       البوّابات: {st.get('gates')}")
+        reg = st.get("regime") or {}
+        print(f"       السوقُ العامّ: {reg.get('verdict')} · إغلاق {reg.get('close')} · 50={reg.get('sma50')} · 200={reg.get('sma200')} · اليوم {reg.get('chg')}")
+        for x in (st.get("log") or [])[:6]:
+            print(f"       سجلّ {x.get('at')} [{x.get('kind')}] {str(x.get('text'))[:140]}")
 
     print(f"\nالخلاصة: {'سليم ✔' if not bad else f'{bad} ملاحظة ✘'}")
 
