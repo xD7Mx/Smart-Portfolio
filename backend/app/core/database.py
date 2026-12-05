@@ -105,6 +105,19 @@ class Base(DeclarativeBase):
     pass
 
 
+async def release(session: AsyncSession) -> None:
+    """‏D937: يُنهي معاملةَ القراءة فيعود اتّصالُها إلى المجمّع — قبل انتظار مصدرٍ خارجيّ (ياهو · تداول · نموذج الذكاء).
+
+    كلُّ طلبٍ محميٍّ يسأل القاعدةَ عن المحفظة النشطة (‏scope_portfolio) فتبدأ معاملةٌ تحجز اتّصالاً، وFastAPI ‏≥0.118 يُغلق جلسةَ
+    ‏get_db **بعد** إرسال الردّ (‏F-27) — فكان الاتّصالُ محجوزاً طولَ الطلب ومنه انتظارُ المصادر: أربعون طلباً بطيئاً حجزت الثلاثين كلَّها
+    (قِيس)، ومجمّعُ العضو أربعة. والجلسةُ تبدأ معاملةً جديدةً تلقائيّاً متى سُئلت بعدها؛ و‏expire_on_commit=False فلا يُفقد ما قُرئ."""
+    try:
+        if session.in_transaction():
+            await session.commit()
+    except Exception:                                             # noqa: BLE001 — معاملةٌ فاشلةٌ تُطوى ولا تُسقط الطلب
+        await session.rollback()
+
+
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency: provides an async DB session."""
     async with AsyncSessionLocal() as session:

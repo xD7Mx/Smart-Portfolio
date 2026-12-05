@@ -68,7 +68,10 @@ async def scope_portfolio(
       بها القراءة.
     - ترويسة X-Portfolio-Aggregate=1 → وضع التوحيد: تُجمَع القراءة عبر كل
       المحافظ (بلا ترشيح)، والإدخال يبقى للمحفظة النشطة."""
+    from app.core.database import release
     from app.core.portfolio_scope import set_scope
     pid = await active_portfolio_id(request, db)
     read_all = request.headers.get("X-Portfolio-Aggregate") == "1"
     set_scope(pid, read_all)
+    # ‏D937: لا يبقى اتّصالُ هذا السؤال محجوزاً طولَ الطلب — نقاطٌ كثيرةٌ لا تمسّ القاعدةَ بعده وتنتظر مصدراً خارجيّاً (الشموعُ والقوائمُ والذكاء)
+    await release(db)

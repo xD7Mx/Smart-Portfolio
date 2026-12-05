@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from loguru import logger
-from app.core.database import get_db
+from app.core.database import get_db, release
 from app.core.response import success_response
 from app.core.auth import require_owner
 from app.models.market import AIResult
@@ -167,6 +167,7 @@ async def _weekly_context(db: AsyncSession, holdings: list[dict], performance: d
         pf_week = None
     if pf_week is not None:
         ctx["portfolio_week_pct"] = pf_week
+    await release(db)                                             # ‏D937: ما بعده مصدرٌ خارجيّ (تاسي) — لا يُحجز له اتّصال
 
     # TASI weekly move over the same window.
     tasi_week = None
@@ -207,6 +208,7 @@ async def get_evaluation(db: AsyncSession = Depends(get_db)):
     if not any((h.get("mv") or 0) > 0 for h in holdings):
         return success_response(data=data)
     weekly = await _weekly_context(db, holdings, performance)
+    await release(db)                                             # ‏D937: لا اتّصالَ محجوزٌ أثناء انتظار النموذج
     # Same pattern as the governance score's description: ONE positive line —
     # Gemini first, deterministic rule text as the fallback.
     try:
@@ -239,6 +241,7 @@ async def get_risk(db: AsyncSession = Depends(get_db)):
     from app.services.ai_content import portfolio_risk
     holdings, cash = await _portfolio_snapshot(db)
     data = portfolio_analytics.risk(holdings, cash)
+    await release(db)                                             # ‏D937
     try:
         ai = await portfolio_risk(holdings, cash)
         if ai and ai.get("summary"):
@@ -315,6 +318,7 @@ async def get_portfolio_insight(db: AsyncSession = Depends(get_db)):
         hs, cash = await _snap(db)
         tgts = await _tgts(db)
         advice = portfolio_analytics.evaluate(hs, cash, tgts).get("summary")  # rule-based, always
+        await release(db)                                         # ‏D937
         ai = await portfolio_evaluation(hs, cash)
         if ai and ai.get("summary"):
             advice = ai["summary"]
@@ -440,6 +444,7 @@ async def get_stock_opinion(symbol: str, name: str = "", db: AsyncSession = Depe
         select(MarketNews.headline).where(MarketNews.company_symbol == s)
         .order_by(MarketNews.published_at.desc().nullslast()).limit(5)
     )).scalars().all()
+    await release(db)                                             # ‏D937: ما بعده شواهدُ خارجيّة ونموذجُ الذكاء — لا يُحجز لهما اتّصال
     # شواهدُ «أرقام» — تُجمع بمهلةٍ قصيرة، وغيابُها لا يمنع الرأي (D218).
     _ev_lines: list[str] = []
     try:
