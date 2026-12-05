@@ -417,6 +417,9 @@ async def ask_portfolio_autopilot(payload: dict, db: AsyncSession = Depends(get_
                                            history=payload.get("history") or []))
 
 
+MEMBER_OPINIONS_PER_DAY = 15    # ‏D934: آراءٌ جديدةٌ بالذكاء لكلّ عضوٍ يومياً (المخزَّنُ لا يُعدّ) — خمسةُ حساباتٍ × 15 = 75 من 1450
+
+
 @router.get("/stock-opinion/{symbol}")
 async def get_stock_opinion(symbol: str, name: str = "", db: AsyncSession = Depends(get_db)):
     """One-click "رأي الذكاء" card for any single stock — same fixed prompt
@@ -451,7 +454,27 @@ async def get_stock_opinion(symbol: str, name: str = "", db: AsyncSession = Depe
     except Exception:                                             # noqa: BLE001
         _mind = {}
     opinion = None
+    # ‏D934: العضوُ يقرأ رأيَ اليوم المخزَّن نفسَه (عقلٌ واحد)؛ ورأيٌ لم يُكتب بعد يُكتب له بالذكاء حتى حدٍّ يوميٍّ لكلّ حساب
+    # (‏MEMBER_OPINIONS_PER_DAY) — وفوقه الرأيُ القاعديُّ من الأرقام نفسِها، فلا تُستنزف حصّةُ الخادم المشتركة.
+    _member_ai_ok = True
     try:
+        from app.core.tenancy import member_uid
+        _uid = member_uid()
+    except Exception:                                             # noqa: BLE001
+        _uid = None
+    if _uid:
+        from datetime import date
+        from app.services import cache as _cache
+        from app.services.ai_content import opinion_key
+        if _cache.get(opinion_key(symbol, len(_mind.get("files") or []))) is None:
+            _ck = f"ai:member-opinions:{int(_uid)}:{date.today().isoformat()}"
+            _n = int(_cache.get(_ck) or 0)
+            _member_ai_ok = _n < MEMBER_OPINIONS_PER_DAY
+            if _member_ai_ok:
+                _cache.set(_ck, _n + 1, 26 * 3600)
+    try:
+        if not _member_ai_ok:
+            raise RuntimeError("member-daily-cap")
         opinion = await stock_opinion(symbol, name or analysis.get("name") or symbol, analysis,
                                       headlines=list(rows), evidence_lines_ar=_ev_lines,
                                       mind_lines=(_mind.get("engines") or []) + (_mind.get("research") or []),

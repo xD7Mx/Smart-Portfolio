@@ -36,6 +36,11 @@ MEMBER_MARKET = frozenset({
     "symbol-search", "sessions", "live", "options", "econ-events", "logo", "stream",
 })
 
+# ‏D934 (المالك 2026-12-05: «الحساباتُ كلُّها تستفيد من حسابي الرئيسيّ لمسح السوق وتحليل الذكاء بدل أن يكون كلٌّ منفرداً»): عقلٌ واحد —
+# ما يُحسب مرّةً للسوق يقرؤه العضو: فرصُ زخم السوق (مخزَّنةٌ كلَّ ساعة) ورأيُ الذكاء في الشركة (مخزَّنٌ لكلّ رمزٍ يوماً، من أرقام
+# التطبيق وملفّات الشركة الرسميّة وفريق الأبحاث — لا مكتبةَ المالك ولا محفظتَه). وحالةُ المزوّد وتقريرُ المحفظة وتقييمُها له وحده.
+MEMBER_AI = frozenset({"opportunities", "stock-opinion"})
+
 
 def member_allowed(path: str) -> bool:
     """مسارُ الطلب (بلا معاملات) ⇒ هل يصل إليه العضو؟ الأصلُ الرفض."""
@@ -54,6 +59,8 @@ def member_allowed(path: str) -> bool:
         return sub in MEMBER_AUTH
     if head == "market":
         return sub in MEMBER_MARKET
+    if head == "ai":
+        return sub in MEMBER_AI
     return False
 
 

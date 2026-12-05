@@ -7,6 +7,7 @@ import { Brain, AlertTriangle, TrendingUp, Sparkles, Zap, Briefcase } from "luci
 import { PortfolioHealthW } from "../widgets/Widgets";
 import CompanyLogo from "../components/common/CompanyLogo";
 import { FairValueBar, fairValueTier, safeColor } from "../components/common/ValueBars";
+import { useIsMember } from "../hooks/useMe";
 
 
 // ── Portfolio insight — fair value + safety per holding ──
@@ -148,7 +149,10 @@ const AI_TABS = [["portfolio", "محفظتي", Briefcase], ["opportunities", "ا
 export default function AIPage() {
   const [params, setParams] = useSearchParams();
   const _t = params.get("tab");
-  const tab = _t === "opportunities" ? _t : "portfolio";
+  /* ‏D934: العضوُ يرى ما يُحسب مرّةً للسوق — «الفرص» — وتقييمُ المحفظة ومخاطرُها للمالك حتى يُفصل مخزنُها لكلّ حساب */
+  const member = useIsMember();
+  const tabs = member ? AI_TABS.filter(([id]) => id === "opportunities") : AI_TABS;
+  const tab = member || _t === "opportunities" ? "opportunities" : "portfolio";
   const navigate = useNavigate();
   useEffect(() => {
     if (_t === "lab") navigate("/watchlist?tab=lab", { replace: true });
@@ -163,10 +167,12 @@ export default function AIPage() {
     queryKey: ["ai-status"],
     queryFn: () => aiApi.status().then(r => r.data.data),
     refetchInterval: 30000,
+    enabled: !member,
   });
   const { data: evaluation } = useQuery({
     queryKey: ["ai-evaluation"],
     queryFn: () => aiApi.evaluation().then(r => r.data.data),
+    enabled: !member,
   });
   const { data: opportunities } = useQuery({
     queryKey: ["ai-opportunities"],
@@ -175,6 +181,7 @@ export default function AIPage() {
   const { data: risk } = useQuery({
     queryKey: ["ai-risk"],
     queryFn: () => aiApi.risk().then(r => r.data.data),
+    enabled: !member,
   });
 
   // فلتر الحوكمة للفرص — «المبخّسة فقط» (أرخص من متوسط القطاع)، والفرز إمّا
@@ -220,7 +227,7 @@ export default function AIPage() {
       </div>
 
       <nav className="flex gap-2 pb-1" aria-label="أقسام تحليل الذكاء">
-        {AI_TABS.map(([id, label, Icon]) => (
+        {tabs.map(([id, label, Icon]) => (
           <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
             className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 flex-1 min-w-0 px-1.5 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] md:text-sm transition-colors duration-200"
             style={tab === id

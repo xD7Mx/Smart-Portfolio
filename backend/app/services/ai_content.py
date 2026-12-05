@@ -702,6 +702,11 @@ def value_lines(analysis: dict) -> list[str]:
     return out
 
 
+def opinion_key(symbol: str, n_files: int) -> str:
+    """مفتاحُ رأي اليوم المخزَّن — واحدٌ للمالك والأعضاء (‏D934: عقلٌ واحد)."""
+    return f"ai:opinion:v7:{date.today().isoformat()}:{symbol}:{int(n_files or 0)}"
+
+
 async def stock_opinion(symbol: str, name: str, analysis: dict,
                         headlines: list[str] | None = None,
                         evidence_lines_ar: list[str] | None = None,
@@ -722,7 +727,7 @@ async def stock_opinion(symbol: str, name: str, analysis: dict,
     # كُتب به يحمل الخلطَ نفسَه — يُبطَل ولا يُخدَم بقيّةَ اليوم.
     # ‏v6 (D557): صوتُ المستشار، ومعرفةُ ملفّات الشركة المقروءة بصرياً — وبصمتُها في المفتاح
     # ‏v7 (D584 بأمر المالك): «كثيرُ الفقرات ويردّ كأنه محامٍ» — صار حكماً في سطر ونقاطاً قصيرةً بصوت مستشارٍ صريح
-    key = f"ai:opinion:v7:{date.today().isoformat()}:{symbol}:{len(file_lines or [])}"
+    key = opinion_key(symbol, len(file_lines or []))
     f = analysis.get("fundamentals") or {}
     t = analysis.get("technical") or {}
     lines = [

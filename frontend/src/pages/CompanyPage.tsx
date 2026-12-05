@@ -27,7 +27,6 @@ import StockOpinion from "../components/analysis/StockOpinion";
 import clsx from "clsx";
 import DateInput from "../components/common/DateInput";
 import CheckBox from "../components/common/CheckBox";
-import { useIsMember } from "../hooks/useMe";
 import { isLostReply, saveErrorText } from "../lib/saveError";
 import { riyadhToday } from "../lib/riyadhDate";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
@@ -753,7 +752,6 @@ function DividendRow({ d, usd = false }: { d: any; usd?: boolean }) {
 }
 
 export default function CompanyPage() {
-  const member = useIsMember();   // ‏D879: رأيُ الذكاء للمالك وحده
   const { id } = useParams<{ id: string }>();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -1080,7 +1078,8 @@ export default function CompanyPage() {
 
       {tab === "opinion" && (
         <div className="card">
-          {!member && <StockOpinion symbol={company.symbol} name={nameAr} />}
+          {/* ‏D934: رأيُ الذكاء لكلّ حساب — رأيُ اليوم المخزَّن نفسُه (عقلٌ واحد) */}
+          <StockOpinion symbol={company.symbol} name={nameAr} />
         </div>
       )}
 

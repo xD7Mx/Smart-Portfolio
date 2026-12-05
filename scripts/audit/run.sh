@@ -695,6 +695,8 @@ _node scripts/audit/perf_net_ui_d930.mjs || _note "$LINENO"   # ‏D930: بطا�
 _node scripts/audit/ai_tabs_d931.mjs || _note "$LINENO"   # ‏D931: المستشارُ الآليّ محذوف — تحليلُ الذكاء «محفظتي» (القرارُ أوّلاً) و«الفرص»
 python3 scripts/audit/mem_trim_d932.py || _note "$LINENO"   # ‏D932: ساحتا ‏glibc، والخادمُ يقلّم ذاكرتَه كلَّ عشر دقائق — نحو نصفِ الذاكرة متاحاً
 python3 scripts/audit/accounts_cap_d933.py || _note "$LINENO"   # ‏D933: حدُّ الحسابات الأعلى خمسة — والمحفوظُ فوقه يُقرأ خمسة بلا كتابة
+python3 scripts/audit/members_ai_d934.py || _note "$LINENO"   # ‏D934: عقلٌ واحد — العضوُ يقرأ ذكاءَ السوق المحسوبَ مرّةً، وحدٌّ يوميٌّ لما يُكتب له
+_node scripts/audit/members_ai_ui_d934.mjs || _note "$LINENO"   # ‏D934: «تحليل الذكاء» للعضو بـ«الفرص» وحدها، ورأيُ الشركة لكلّ حساب
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
