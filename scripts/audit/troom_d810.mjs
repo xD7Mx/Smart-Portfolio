@@ -77,6 +77,7 @@ for (const [label, vp, theme, touch, motion] of RUNS) {
     localStorage.removeItem("sp_room_sizes"); localStorage.removeItem("sp_room_presets");
     localStorage.setItem("sp_room_panes", JSON.stringify([null, "1120", "2010", null])); localStorage.setItem("sp_chart_tf", "1d");
     localStorage.setItem("sp_chart_ind_v3", JSON.stringify({ vol: true, stochrsi: true, cvd: true, macd: false, d7m: true }));
+    localStorage.setItem("sp_chart_ind_d929", "1");   // ‏D929: ‏CVD ظاهرٌ هنا اختياراً بعد الترحيل لا افتراضاً
     localStorage.setItem("sp_stochrsi_cfg", JSON.stringify({ dOn: false }));   // ‏D813: خطُّ ‏D مخفيٌّ من الإعدادات
     localStorage.setItem("sp_chart_ind_v3_s1", JSON.stringify({ vol: true, stochrsi: true, cvd: false, macd: true, d7m: true }));
   } catch { /* */ } });

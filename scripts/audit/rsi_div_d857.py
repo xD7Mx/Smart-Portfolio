@@ -9,6 +9,7 @@
 """
 import os
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -50,7 +51,7 @@ lib = (ROOT / "frontend/src/lib/rsiTrend.ts").read_text(encoding="utf-8")
 pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
 st = (ROOT / "frontend/src/components/chart/IndSettings.tsx").read_text(encoding="utf-8")
 check("len: 20, src: \"close\", upper: 70, middle: 50, lower: 30" in lib and "export function rsiDivergences(" in lib and "export function rsiTrend(" in lib
-      and '["rsi", "RSI", "--brand-ink"]' in pc and "rsi: true, cvd: true" in pc and 'const OSC: IndKey[] = ["stochrsi", "rsi", "cvd", "macd"];' in pc
+      and '["rsi", "RSI", "--brand-ink"]' in pc and re.search(r"rsi: true, cvd: (true|false)", pc) is not None and 'const OSC: IndKey[] = ["stochrsi", "rsi", "cvd", "macd"];' in pc
       and "rsiOverlay.current?.set({ segments: segs" in pc and "st.rsiCfg.div && st.rsiCfg.divOnPrice" in pc and "out.RSI = {" in pc
       and 'kind === "rsi" ? (' in st and 'data-role="rsi-trend"' in st and 'data-role="rsi-div"' in st,
       "٣ الرسم: RSI مستقلٌّ ظاهرٌ بطول 20 — ترندُه وتباعداتُه على لوحته وعلى السعر، وإعداداتُه كاملة، ويقرؤه «تحليلُ الرسم»")

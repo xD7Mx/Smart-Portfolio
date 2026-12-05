@@ -197,19 +197,40 @@ async def get_portfolio_history(days: int = 365, db: AsyncSession = Depends(get_
         select(PortfolioSnapshot).order_by(PortfolioSnapshot.snapshot_date.desc()).limit(days)
     )
     rows = list(result.scalars().all())[::-1]
+    # ‏D930 (المالك 2026-12-05: «اجعل أداء المحفظة يعتمد على صافي الربح وليس فارق القيمة»): صافي الربح لكلّ لقطةٍ بالتعريف الموحّد
+    # (‏portfolio_return.compute_net_profit) — (السوقيةُ + النقد) − صافي الضخّ حتى تاريخ اللقطة من سجلّ الضخّ نفسِه. كانت البطاقةُ
+    # تعرض «السوقية − تكلفة المراكز» وحده: لا نقدَ ولا ربحَ محقَّقاً ولا توزيعات، فتحمرّ أشهرٌ وصافي الربح موجب.
+    from datetime import timedelta as _td, timezone as _tz, date as _date
+    from app.models.transaction import CashLedger, CashLedgerKind
+    _ry = _tz(_td(hours=3))
+    # وكلُّ لقطةٍ تُقاس بضخّ محفظتها هي — ففي وضع التوحيد تأتي لقطاتُ المحافظ كلِّها، ولا تُطرح ضخّاتُ غيرها من ثروتها.
+    ledger = (await db.execute(select(CashLedger))).scalars().all()
+    flows: dict = {}
+    for l in ledger:
+        d = (l.created_at.astimezone(_ry).date() if l.created_at is not None and l.created_at.tzinfo else
+             (l.created_at.date() if l.created_at is not None else _date.min))
+        flows.setdefault(l.portfolio_id, []).append((d, float(l.amount or 0) * (1 if l.kind == CashLedgerKind.DEPOSIT else -1)))
+    for v in flows.values():
+        v.sort(key=lambda x: x[0])
+    upto = []
+    for r in rows:
+        upto.append(round(sum(a for d, a in flows.get(r.portfolio_id, ()) if d <= r.snapshot_date), 2))
     return success_response(data=[
         {
             "date": r.snapshot_date.isoformat(),
             "market_value": float(r.market_value or 0),
             "invested_amount": float(r.invested_amount or 0),
             "cash_balance": float(r.cash_balance or 0),
+            "contributed": upto[i] if r.portfolio_id in flows else None,
+            # بلا سجلّ ضخٍّ لا مرجع — None لا صفرٌ يُقرأ «لا ربح» (كالمقياس الموحّد)
+            "net_profit": round(float(r.market_value or 0) + float(r.cash_balance or 0) - upto[i], 2) if r.portfolio_id in flows else None,
             "unrealized_profit": float(r.unrealized_profit or 0),
             "governance_score": float(r.governance_score) if r.governance_score is not None else None,
             # درجة التقييم العام — تبقى None في اللقطات المسجَّلة قبل إضافة
             # العمود، فتعرف الواجهة أن الخطّ يبدأ من هنا لا أنّ الدرجة صفر.
             "evaluation_score": float(r.evaluation_score) if r.evaluation_score is not None else None,
         }
-        for r in rows
+        for i, r in enumerate(rows)
     ])
 
 @router.post("/snapshot")

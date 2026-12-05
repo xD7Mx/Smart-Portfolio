@@ -58,8 +58,10 @@ check('role="switch"' in tg and "switch inline-block" in tg and "min-h-[32px]" i
       "٧ والمفتاحُ وصندوقُ الاختيار مكوّنان واحدان بدورَي الوصول وهدفِ لمسٍ ≥ 32px")
 # ── D679 ──
 ai, gv, ap = rd("pages/AIPage.tsx"), rd("pages/GovernancePage.tsx"), rd("components/governance/AutopilotCard.tsx")
-check("<AutopilotCard />" in ai and ">التقرير الشامل<" not in ai and "ai-full-report" not in ai and "fullReport" not in ai and "<AutopilotCard />" not in gv,
-      "٨ المستشارُ في «تحليل الذكاء» مكانَ «التقرير الشامل»، ولا يتكرّر في الحوكمة")
+# ‏D931 (المالك 2026-12-05): «احذف المستشار الآليّ» — فلا مستشارَ في «تحليل الذكاء» ولا الحوكمة، ولا يعود «التقرير الشامل» مكانه
+check("<AutopilotCard />" not in ai and "AutopilotCard" not in ai and ">التقرير الشامل<" not in ai and "ai-full-report" not in ai and "fullReport" not in ai
+      and "<AutopilotCard />" not in gv,
+      "٨ لا «تقريرَ شاملاً» في «تحليل الذكاء»، والمستشارُ محذوفٌ منه بأمر المالك (‏D931) ولا يظهر في الحوكمة")
 check("md:grid-cols-2" in ap and "rounded-2xl" in ap and "<GoalPlan />" in ap and "<AutopilotChat />" in ap,
       "٩ وتصميمُه بلغة التطبيق: لوحةُ حكمٍ، ونقاطٌ وبطاقاتٌ في عمودين على الحاسوب، والهدفُ والحوار")
 apy = (ROOT / "backend/app/services/autopilot.py").read_text(encoding="utf-8")

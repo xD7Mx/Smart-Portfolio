@@ -7,7 +7,6 @@ import { Brain, AlertTriangle, TrendingUp, Sparkles, Zap, Briefcase } from "luci
 import { PortfolioHealthW } from "../widgets/Widgets";
 import CompanyLogo from "../components/common/CompanyLogo";
 import { FairValueBar, fairValueTier, safeColor } from "../components/common/ValueBars";
-import AutopilotCard from "../components/governance/AutopilotCard";
 
 
 // ── Portfolio insight — fair value + safety per holding ──
@@ -141,15 +140,21 @@ function PortfolioInsight() {
    المحفظة وغرفة التداول، والتنقّلُ بينهما بحركة؛ ورابطاه القديمان (/stars · /portfolio?tab=lab) يفتحانه هنا. */
 // ‏D697 (بأمر المالك): «المستشار» تبويبٌ ثالثٌ بجانب المختبر — كان بطاقةً في آخر «التحليل»؛ وأيقونتُه حقيبتُه نفسُها
 // ‏D736 (المالك 2026-11-15): «مختبر الأبحاث» انتقل إلى غرفة التداول تبويباً بجانب «الرسم البياني» — ورابطُه القديم هنا يفتحه هناك
-const AI_TABS = [["analysis", "التحليل", Brain], ["advisor", "المستشار", Briefcase]] as const;
+/* ‏D931 (المالك 2026-12-05): «احذف المستشار الآليّ وأعد هيكلة قسم تحليل AI بشكلٍ أفضل». فلا «مستشار»، والتحليلُ تبويبان بما
+   يخصّ كلّاً: «محفظتي» — القرارُ أوّلاً (تقييمُ المحفظة)، ثمّ مخاطرُها، ثمّ رؤيةُ كلّ شركة — و«الفرص» — فرصُ زخم السوق وهي
+   عن السوق لا عن المحفظة. ورابطُ المستشار القديم (‏?tab=advisor) يفتح «محفظتي». */
+const AI_TABS = [["portfolio", "محفظتي", Briefcase], ["opportunities", "الفرص", Zap]] as const;
 
 export default function AIPage() {
   const [params, setParams] = useSearchParams();
   const _t = params.get("tab");
-  const tab = _t === "advisor" ? _t : "analysis";
+  const tab = _t === "opportunities" ? _t : "portfolio";
   const navigate = useNavigate();
-  useEffect(() => { if (_t === "lab") navigate("/watchlist?tab=lab", { replace: true }); }, [_t]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const setTab = (t: string) => setParams(t === "analysis" ? {} : { tab: t }, { replace: true });
+  useEffect(() => {
+    if (_t === "lab") navigate("/watchlist?tab=lab", { replace: true });
+    else if (_t && _t !== "opportunities") setParams({}, { replace: true });   // ‏D931: ‏advisor وما لا تبويبَ له ⇒ «محفظتي»
+  }, [_t]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const setTab = (t: string) => setParams(t === "portfolio" ? {} : { tab: t }, { replace: true });
   const qc = useQueryClient();
   // بطاقة الشركة تُفتح فوق صفحة الذكاء نفسها — يبقى المستخدم في سياقه.
   const [sheet, setSheet] = useState<string | null>(null);
@@ -227,16 +232,89 @@ export default function AIPage() {
         ))}
       </nav>
 
-      {tab === "advisor" ? (
-          /* ‏D679 (بأمر المالك): المستشارُ الآليّ مكانَ «التقرير الشامل» — يقرأ التطبيقَ كلَّه: التحليلَ والسعرَ العادل وثقتَه، ومستوياتِ
-             D7M، وآراءَ بيوت الخبرة، والأحداثَ الجوهرية، والمفكرةَ والإفصاحات، والخطوطَ الحمراء، والأهدافَ والسيولة، ونبضَ السوق
-             وانتباهَ الحوكمة، ومبادئَ المكتبة — ‏D697: في تبويبه */
-          <div key="advisor" className="fade-in"><AutopilotCard /></div>
-        ) : (
-      <div key="analysis" className="space-y-5 fade-in">
-      {/* Portfolio insight — fair value + safety per holding */}
-      <PortfolioInsight />
+      {tab === "opportunities" ? (
+      <div key="opportunities" className="space-y-5 fade-in" data-role="ai-tab-opportunities">
+      {/* Opportunities — top-momentum companies not already held, re-ranked
+          by the same real ai_score used on every company's own page (never
+          AI-generated text): computed hourly alongside the market-wide
+          movers scan, so this list only refreshes then. */}
+      <div className="card">
+          <div className="flex items-center gap-2 mb-3">
+            <Zap size={16} className="text-[var(--warn-ink)]" />
+            <h2 className="card-title">فرص من زخم السوق</h2>
+            <span className="text-[10px] text-[var(--ink-muted)] ms-auto">فرز آلي حسب الحوكمة</span>
+          </div>
 
+          {!opportunities ? (
+            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center">جارٍ التحميل…</p>
+          ) : opportunities.length === 0 ? (
+            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center" data-role="ai-opp-empty">لا توجد فرصٌ من زخم السوق الآن.</p>
+          ) : (<>
+
+          {/* فلتر الحوكمة: «المبخّسة فقط» + فرز حسب الحوكمة/عائد التوزيع */}
+          <div className="flex items-center gap-2 flex-wrap mb-3">
+            <button onClick={() => setOppUnderOnly(v => !v)}
+              className={oppUnderOnly
+                ? "px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--pos-ink)]"
+                : "px-3 py-1.5 rounded-lg text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"}
+              style={oppUnderOnly
+                ? {background:"transparent", border: "1px solid var(--hairline)"}
+                : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
+              مبخّسة فقط
+            </button>
+            <div className="flex items-center gap-1 ms-auto">
+              <span className="text-[10px] text-[var(--ink-muted)]">الفرز:</span>
+              {([["governance","الحوكمة"],["dividend","عائد التوزيع"]] as const).map(([k, lbl]) => (
+                <button key={k} onClick={() => setOppSort(k)}
+                  className={oppSort === k
+                    ? "px-2.5 py-1 rounded-lg text-[11px] font-bold text-[var(--brand-ink)]"
+                    : "px-2.5 py-1 rounded-lg text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]"}
+                  style={oppSort === k
+                    ? {background:"transparent", border: "1px solid var(--hairline)"}
+                    : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredOpps.length === 0 ? (
+            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center">لا توجد فرص مطابقة للفلتر الحالي.</p>
+          ) : (
+          <div className="space-y-2">
+            {filteredOpps.map((op: any) => (
+              <button key={op.symbol} onClick={() => setSheet(op.symbol)}
+                className="w-full flex items-center justify-between gap-3 p-3 bg-[var(--field)] rounded-xl border border-[var(--hairline)] hover:border-[var(--brand)] transition-colors text-start">
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <CompanyLogo symbol={op.symbol} size={28} />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[var(--ink)] font-semibold text-sm truncate">{op.name}</span>
+                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize:9}}>مبخّس</span>}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+                      <span className="tag-b" style={{fontSize:10}}>{op.symbol}</span>
+                      <span className={op.change_pct >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]"}>
+                        {(op.change_pct ?? 0) >= 0 ? "+" : ""}{(op.change_pct ?? 0).toFixed(2)}%
+                      </span>
+                      {op.dividend_yield != null && (
+                        <span className="text-[var(--warn-ink)]">توزيع {op.dividend_yield}%</span>
+                      )}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="tag-g" title="درجة الجودة المالية">{op.governance_score ?? op.ai_score}/100</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          )}
+          </>)}
+        </div>
+      </div>
+      ) : (
+      <div key="portfolio" className="space-y-5 fade-in" data-role="ai-tab-portfolio">
       {/* Portfolio evaluation — the fair analysis-based bar, plus a textual (no-numbers) decision + analysis */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
@@ -313,80 +391,6 @@ export default function AIPage() {
         )}
       </div>
 
-      {/* Opportunities — top-momentum companies not already held, re-ranked
-          by the same real ai_score used on every company's own page (never
-          AI-generated text): computed hourly alongside the market-wide
-          movers scan, so this list only refreshes then. */}
-      {opportunities && opportunities.length > 0 && (
-        <div className="card">
-          <div className="flex items-center gap-2 mb-3">
-            <Zap size={16} className="text-[var(--warn-ink)]" />
-            <h2 className="card-title">فرص من زخم السوق</h2>
-            <span className="text-[10px] text-[var(--ink-muted)] ms-auto">فرز آلي حسب الحوكمة</span>
-          </div>
-
-          {/* فلتر الحوكمة: «المبخّسة فقط» + فرز حسب الحوكمة/عائد التوزيع */}
-          <div className="flex items-center gap-2 flex-wrap mb-3">
-            <button onClick={() => setOppUnderOnly(v => !v)}
-              className={oppUnderOnly
-                ? "px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--pos-ink)]"
-                : "px-3 py-1.5 rounded-lg text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"}
-              style={oppUnderOnly
-                ? {background:"transparent", border: "1px solid var(--hairline)"}
-                : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
-              مبخّسة فقط
-            </button>
-            <div className="flex items-center gap-1 ms-auto">
-              <span className="text-[10px] text-[var(--ink-muted)]">الفرز:</span>
-              {([["governance","الحوكمة"],["dividend","عائد التوزيع"]] as const).map(([k, lbl]) => (
-                <button key={k} onClick={() => setOppSort(k)}
-                  className={oppSort === k
-                    ? "px-2.5 py-1 rounded-lg text-[11px] font-bold text-[var(--brand-ink)]"
-                    : "px-2.5 py-1 rounded-lg text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]"}
-                  style={oppSort === k
-                    ? {background:"transparent", border: "1px solid var(--hairline)"}
-                    : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredOpps.length === 0 ? (
-            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center">لا توجد فرص مطابقة للفلتر الحالي.</p>
-          ) : (
-          <div className="space-y-2">
-            {filteredOpps.map((op: any) => (
-              <button key={op.symbol} onClick={() => setSheet(op.symbol)}
-                className="w-full flex items-center justify-between gap-3 p-3 bg-[var(--field)] rounded-xl border border-[var(--hairline)] hover:border-[var(--brand)] transition-colors text-start">
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <CompanyLogo symbol={op.symbol} size={28} />
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-[var(--ink)] font-semibold text-sm truncate">{op.name}</span>
-                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize:9}}>مبخّس</span>}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
-                      <span className="tag-b" style={{fontSize:10}}>{op.symbol}</span>
-                      <span className={op.change_pct >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]"}>
-                        {(op.change_pct ?? 0) >= 0 ? "+" : ""}{(op.change_pct ?? 0).toFixed(2)}%
-                      </span>
-                      {op.dividend_yield != null && (
-                        <span className="text-[var(--warn-ink)]">توزيع {op.dividend_yield}%</span>
-                      )}
-                    </span>
-                  </span>
-                </span>
-                <span className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="tag-g" title="درجة الجودة المالية">{op.governance_score ?? op.ai_score}/100</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          )}
-        </div>
-      )}
-
       {/* Risk */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
@@ -435,6 +439,9 @@ export default function AIPage() {
         </>
         )}
       </div>
+
+      {/* Portfolio insight — fair value + safety per holding */}
+      <PortfolioInsight />
 
       </div>
       )}

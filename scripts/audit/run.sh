@@ -414,7 +414,7 @@ _node scripts/audit/ui_d694.mjs || _note "$LINENO"
 # D695: بطاقاتُ التوزيع النسبي بهويّة التطبيق — شريطُ وزنٍ ينزلق، والفائضُ بأسهمه
 _node scripts/audit/ui_d695.mjs || _note "$LINENO"
 # D697: المستشارُ الآليّ تبويبٌ ثالثٌ في تحليل الذكاء بجانب المختبر
-_node scripts/audit/ui_d697.mjs || _note "$LINENO"
+# ‏D931 (المالك 2026-12-05: «احذف المستشار الآليّ»): تبويبُ المستشار محذوف — يحلّ محلّه ‏ai_tabs_d931.mjs · _node scripts/audit/ui_d697.mjs || _note "$LINENO"
 _node scripts/audit/ui_d710.mjs || _note "$LINENO"
 _node scripts/audit/ui_d712.mjs || _note "$LINENO"
 _node scripts/audit/ui_d713.mjs || _note "$LINENO"
@@ -686,9 +686,15 @@ python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تن
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار
 _node scripts/audit/lost_reply_d924.mjs || _note "$LINENO"   # ‏D924: حفظٌ انقطع ردُّه يُقال «ربما سُجّلت — راجعها» لا «حاول مرة أخرى»، وتُحدَّث الأرقام
 _node scripts/audit/riyadh_date_d925.mjs || _note "$LINENO"   # ‏D925: «اليوم» في نماذج الإدخال بتقويم الرياض — لا أمسَ بعد منتصف الليل
-python3 scripts/audit/warmup_day_d926.py || _note "$LINENO"   # ‏D926: تسخينُ كاشات الذكاء بعد بدء يوم الكاش (03:10 الرياض) لا قبله
+python3 scripts/audit/warmup_day_d926.py || _note "$LINENO"   # ‏D926/D928: تسخينُ كاشات الذكاء في الدقيقة الأولى من يوم الكاش (00:01 — العمليةُ بتوقيت الرياض)
 python3 scripts/audit/project_start_d927.py || _note "$LINENO"   # ‏D927: «المستقبل» في تاريخ بداية المشروع بتقويم الرياض
 _node scripts/audit/silent_refusal_d927.mjs || _note "$LINENO"   # ‏D927: رفضُ الخادم يُقال — تاريخُ البداية ومبدّلُ المحافظ
+_node scripts/audit/troom_touch_cvd_d929.mjs || _note "$LINENO"   # ‏D929: غرفةُ التداول — ‏CVD ليس افتراضاً، وإصبعُ الجوال العموديُّ يحرّك الأسعارَ داخل الرسم
+python3 scripts/audit/perf_net_d930.py || _note "$LINENO"   # ‏D930: تاريخُ المحفظة يحمل صافيَ الربح لكلّ لقطة (السوقيةُ + النقد − الضخّ)
+_node scripts/audit/perf_net_ui_d930.mjs || _note "$LINENO"   # ‏D930: بطاقةُ أداء المحفظة على صافي الربح لا فارق القيمة
+_node scripts/audit/ai_tabs_d931.mjs || _note "$LINENO"   # ‏D931: المستشارُ الآليّ محذوف — تحليلُ الذكاء «محفظتي» (القرارُ أوّلاً) و«الفرص»
+python3 scripts/audit/mem_trim_d932.py || _note "$LINENO"   # ‏D932: ساحتا ‏glibc، والخادمُ يقلّم ذاكرتَه كلَّ عشر دقائق — نحو نصفِ الذاكرة متاحاً
+python3 scripts/audit/accounts_cap_d933.py || _note "$LINENO"   # ‏D933: حدُّ الحسابات الأعلى خمسة — والمحفوظُ فوقه يُقرأ خمسة بلا كتابة
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
@@ -704,7 +710,7 @@ _node scripts/audit/chart_colors_d772.mjs || _note "$LINENO"   # ‏D772: الر
 _node scripts/audit/saqr_d763.mjs || _note "$LINENO"   # ‏D763: المفكرةُ بالتقرير، وتبويباتُ المختبر الثلاثة، والمحفظةُ ولوحةُ صقر في المظهرين
 python3 scripts/audit/research_archive_d749.py || _note "$LINENO"   # ‏D749: أرشيفُ التقارير لجميع الجلسات — كلُّ جلسةٍ بأرقامها هي
 python3 scripts/audit/robo_orders_d750.py || _note "$LINENO"   # ‏D750: أوامرُ المستشار الآليّ — بأرقامها وبوّاباتها واعتماد المالك
-_node scripts/audit/robo_d750.mjs || _note "$LINENO"   # ‏D750: أوامرُ المستشار في بطاقته — الاعتمادُ والإيقافُ والحدود
+# ‏D931 (المالك 2026-12-05: «احذف المستشار الآليّ»): تبويبُ المستشار محذوف — يحلّ محلّه ‏ai_tabs_d931.mjs · _node scripts/audit/robo_d750.mjs || _note "$LINENO"   # ‏D750: أوامرُ المستشار في بطاقته — الاعتمادُ والإيقافُ والحدود
 python3 scripts/audit/options_chain_d747.py || _note "$LINENO"   # ‏D747: البحثُ في السوق الأمريكي كلِّه وسلسلةُ عقود الخيارات
 _node scripts/audit/options_d747.mjs || _note "$LINENO"   # ‏D747: الخياراتُ في غرفة التداول — الآجالُ بأيامها وفتحُ رسم العقد وإضافتُه
 

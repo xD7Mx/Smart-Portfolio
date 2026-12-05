@@ -51,7 +51,20 @@ const IND: [IndKey, string, string][] = [
   ["d7m", "D7M", "--brand-ink"]];
 const OSC: IndKey[] = ["stochrsi", "rsi", "cvd", "macd"];
 /* ‏D857 (المالك 2026-12-01): «الـRSI السادة — إعدادُه الافتراضيّ 20 — ومعه محرّكُ الترند لنكتشف الدايفرجنس» — ظاهرٌ افتراضاً في الرسم الرئيس */
-const IND_DEF: Record<IndKey, boolean> = { vol: true, stochrsi: true, rsi: true, cvd: true, macd: false, d7m: true };
+/* ‏D929 (المالك 2026-12-05: «في غرفة التداول ألغِ مؤشّر CVD من أن يكون افتراضياً»): ‏cvd مطفأٌ افتراضاً، ويبقى في قائمة المؤشّرات.
+   والمحفوظُ في المتصفّح كان يحمله ظاهراً لأنّه الافتراضُ لا اختيارٌ — فيُرحَّل مرّةً واحدة (‏IND_MIGRATE)، وما يختاره المالكُ بعدها يبقى. */
+const IND_DEF: Record<IndKey, boolean> = { vol: true, stochrsi: true, rsi: true, cvd: false, macd: false, d7m: true };
+const IND_MIGRATE = "sp_chart_ind_d929";
+/** المحفوظُ للرسم الرئيس، بعد ترحيل ‏D929 مرّةً: ‏cvd الظاهرُ بالافتراض القديم يُطفأ، ويُعلَّم الترحيلُ فلا يتكرّر */
+const readMainInd = (k: string): Record<IndKey, boolean> => {
+  const v = lsJson(k, IND_DEF);
+  if (lsGet(IND_MIGRATE)) return v;
+  lsSet(IND_MIGRATE, "1");
+  if (!v.cvd || !lsGet(k)) return v;
+  const n = { ...v, cvd: false };
+  lsSet(k, JSON.stringify(n));
+  return n;
+};
 type ChartType = "candles" | "hollow" | "bars" | "line" | "area";
 const TYPES: [ChartType, string, any][] = [["candles", "شموع", CandlestickChart], ["hollow", "شموعٌ مفرَّغة", CandlestickChart],
   ["bars", "أعمدة", BarChart3], ["line", "خطّ", LineChart], ["area", "منطقة", AreaChart]];
@@ -231,7 +244,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const [customTfs, setCustomTfs] = useState<string[]>(() => { try { return (JSON.parse(lsGet("sp_chart_tf_custom") || "[]") as string[]).filter(x => parseTf(x)).slice(0, 4); } catch { return []; } });
   const [ctype, setCtypeState] = useState<ChartType>(() => (TYPES.some(t => t[0] === lsGet("sp_chart_type")) ? lsGet("sp_chart_type") as ChartType : "candles"));
   const setCtype = (v: ChartType) => { setCtypeState(v); lsSet("sp_chart_type", v); };
-  const [ind, setIndState] = useState<Record<IndKey, boolean>>(() => lsJson(KI, preset || slot ? IND_STOCK : IND_DEF));
+  const [ind, setIndState] = useState<Record<IndKey, boolean>>(() => (preset || slot ? lsJson(KI, IND_STOCK) : readMainInd(KI)));
   const toggleInd = (k: IndKey) => setIndState(s => { const n = { ...s, [k]: !s[k] }; lsSet(KI, JSON.stringify(n)); return n; });
   const [cvdCfg, setCvdState] = useState<CvdCfg>(() => lsJson("sp_cvd_cfg", CVD_DEFAULTS));
   const setCvd = (p: Partial<CvdCfg>) => setCvdState(c => { const n = { ...c, ...p }; lsSet("sp_cvd_cfg", JSON.stringify(n)); return n; });
@@ -644,8 +657,11 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       timeScale: { borderVisible: false, rightOffset: 6, barSpacing: 9, minBarSpacing: 0.5, secondsVisible: false,
                    tickMarkFormatter: (t: any, type: number) => tickLabel(t, type), lockVisibleTimeRangeOnResize: true },
       crosshair: { mode: CrosshairMode.Normal },
-      /* كتريدنق فيو: السحبُ يحرّك، والعجلةُ والقرصُ يكبّران، والمحوران يُسحبان؛ وعلى اللمس الإصبعُ العموديُّ للصفحة لا للرسم */
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      /* كتريدنق فيو: السحبُ يحرّك، والعجلةُ والقرصُ يكبّران، والمحوران يُسحبان.
+         ‏D929 (المالك 2026-12-05: «على الجوال لا يمكن تحريك قائمة الأسعار للأعلى أو للأسفل — التحريكُ يحرّك الصفحة كلَّها لا لوحةَ الرسم
+         كتريدنق فيو»): في غرفة التداول الإصبعُ العموديُّ للرسم (‏.chart-own-touch)، والصفحةُ تُمرَّر من خارجه؛ وفي صفحة السهم — رسمٌ داخل
+         صفحةٍ طويلة — يبقى للصفحة كما أمر المالكُ قبلُ. */
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: !preset },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } },
       kineticScroll: { touch: true, mouse: true },
       localization: { locale: "en-US", timeFormatter: (t: any) => crossLabel(t) },
@@ -702,7 +718,29 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       if (key) setSolo(s => (s === key ? null : key));
     };
     chart.subscribeDblClick(onDbl);
+    /* ‏D929: المكتبةُ لا تحرّك الأسعارَ بسحبٍ عموديٍّ في اللوحة ما دام المقياسُ تلقائياً (‏priceScale.startScroll يعود فارغاً) — وتريدنق فيو
+       يطفئ التلقائيّ متى تحرّك الإصبعُ عمودياً. فأوّلُ حركةٍ للإصبع في اللوحة الرئيسة: إن غلب العموديُّ أُطفئ التلقائيّ قبل أن تبدأ المكتبةُ
+       سحبَها (الالتقاطُ على الحاوية يسبقها)، فتتحرّك الأسعار؛ وزرُّ «تلقائي» يعيده كما كان. للغرفة وحدها — صفحةُ السهم إصبعُها للصفحة. */
+    let t0: { x: number; y: number } | null = null;
+    const onT0 = (e: TouchEvent) => {
+      const r = box.getBoundingClientRect(), t = e.touches[0];
+      let h0 = 0; try { h0 = chart.paneSize(0).height; } catch { /* لم يُرسم بعد */ }
+      t0 = !preset && e.touches.length === 1 && t && t.clientY - r.top < h0 ? { x: t.clientX, y: t.clientY } : null;
+    };
+    const onT1 = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t0 || !t || e.touches.length !== 1) return;
+      const dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+      if (dx === 0 && dy === 0) return;
+      t0 = null;
+      const ps = chart.priceScale("right");
+      if (Math.abs(dy) > Math.abs(dx) && ps.options().autoScale !== false) { ps.applyOptions({ autoScale: false }); readLayout(); }
+    };
+    box.addEventListener("touchstart", onT0, { capture: true, passive: true });
+    box.addEventListener("touchmove", onT1, { capture: true, passive: true });
     return () => {
+      box.removeEventListener("touchstart", onT0, { capture: true } as any);
+      box.removeEventListener("touchmove", onT1, { capture: true } as any);
       window.clearTimeout(clickT); cancelAnimationFrame(soloAnim.current);
       chart.remove();
       chartRef.current = null; mainRef.current = null; markRef.current = null;
@@ -1355,7 +1393,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         )}
 
         <div className="pc-main">
-        <div className="pc-stage chart-lock" style={{ height: stageH }} data-role="pc-stage" data-noswipe>
+        <div className={`pc-stage chart-lock${preset ? "" : " chart-own-touch"}`} style={{ height: stageH }} data-role="pc-stage" data-noswipe>
           <div ref={boxRef} className="pc-box" />
           {evTip && !evPop && <div className="pc-evtip" role="tooltip" data-role="pc-evtip" style={{ left: evTip.x, top: Math.max(4, evTip.y - 14) }}>{evTip.text}</div>}
           {evPop && (

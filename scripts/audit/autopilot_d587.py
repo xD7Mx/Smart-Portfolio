@@ -106,10 +106,12 @@ check("digest_visual" in lw and "MIN_FREE_MB" in lw and "_upload(path" in lw and
 fe = (ROOT / "frontend/src/components/governance/AutopilotCard.tsx").read_text()
 gp = (ROOT / "frontend/src/pages/GovernancePage.tsx").read_text()
 _ai = (ROOT / "frontend/src/pages/AIPage.tsx").read_text()
-check("<AutopilotCard />" in _ai and "<AutopilotCard />" not in gp and "\"trader\"" not in fe and "setMode" not in fe,
-      "١٣ المستشارُ برأيٍ واحدٍ بلا مفتاح (D591)، في «تحليل الذكاء» لا الحوكمة (‏D679)")
+# ‏D931 (المالك 2026-12-05): «احذف المستشار الآليّ» — لا يُعرض في «تحليل الذكاء» ولا الحوكمة، ومكوّنُه باقٍ على قاعدته (D591)
+check("AutopilotCard" not in _ai and "<AutopilotCard />" not in gp and "\"trader\"" not in fe and "setMode" not in fe,
+      "١٣ المستشارُ برأيٍ واحدٍ بلا مفتاح (D591)، ولا يُعرض في «تحليل الذكاء» ولا الحوكمة بعد حذفه (‏D931)")
 sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text()
-check('id="autopilot_close"' in sch and 'id="library_wisdom_dawn"' in sch, "١٤ يُحسب بعد الإغلاق، والمكتبةُ تُدرَس فجراً")
+check('id="autopilot_close"' not in sch and "async def job_autopilot" in sch and 'id="library_wisdom_dawn"' in sch,
+      "١٤ رأيُ الطيار لا يُحسب بعد الإغلاق بعد حذف المستشار (‏D931 — الدالّةُ باقية)، والمكتبةُ تُدرَس فجراً")
 # ── D589: الحوار ──
 from app.services.autopilot import mentioned, _ask_rules
 pos = [{"symbol": "2270", "name": "الشركة السعودية لمنتجات الألبان والأغذية"}, {"symbol": "4340", "name": "صندوق الراجحي ريت"},

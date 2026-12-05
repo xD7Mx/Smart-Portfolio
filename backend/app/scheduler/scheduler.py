@@ -346,6 +346,35 @@ async def job_split_watch():
         logger.error(f"كاشفُ التجزئة: {e}")
 
 
+def _rss_mb() -> int:
+    try:
+        with open("/proc/self/status") as fh:
+            return next((int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:")), -1)
+    except OSError:
+        return -1
+
+
+async def job_mem_trim():
+    """‏D932 (المالك 2026-12-05: «أريد الخادمَ ألّا يستهلك كاملَ الذاكرة، بل يُبقي نصفَها متاحاً قدر الإمكان — حمايةً للمشروع
+    ورفعاً للاستجابة والثبات»). ما تحرّره بايثون من الكتل المتوسّطة يبقى محجوزاً في كومة ‏glibc حتى يُطلب تقليمُها — فيُعاد إلى
+    النظام كلَّ عشر دقائق. في خيطٍ جانبيّ فلا تُحبس الحلقة، وبلا ‏gc.collect (جمعٌ كاملٌ على كومةٍ كبيرةٍ يحبسها)."""
+    import asyncio
+
+    def _trim() -> int:
+        try:
+            import ctypes
+            return int(ctypes.CDLL("libc.so.6").malloc_trim(0))
+        except Exception:                                         # noqa: BLE001
+            return -1
+
+    before = _rss_mb()
+    released = await asyncio.to_thread(_trim)
+    after = _rss_mb()
+    if before > 0 and after > 0 and before - after >= 16:
+        logger.info(f"تقليمُ الذاكرة: {before} ← {after} م.ب")
+    return {"released": released, "before_mb": before, "after_mb": after}
+
+
 async def job_advisor_watch():
     """متابعةُ نصائح صقر (D569): ما نُفّذ، وما تحقّق شرطُه، وما يوقفها — ويُبلَّغ الجديدُ وحده."""
     try:
@@ -1034,7 +1063,9 @@ def start_scheduler():
     _scheduler.add_job(job_stock_warm, CronTrigger(hour=16, minute=10), id="stock_warm_close", replace_existing=True)
     _scheduler.add_job(job_stock_warm, CronTrigger(hour=21, minute=30), id="stock_warm_evening", replace_existing=True)
     _scheduler.add_job(job_market_warm, CronTrigger(hour=6, minute=50), id="market_warm_dawn", replace_existing=True)
-    _scheduler.add_job(job_autopilot, CronTrigger(hour=16, minute=35), id="autopilot_close", replace_existing=True)
+    # ‏D931 (المالك 2026-12-05: «احذف المستشار الآليّ»): رأيُ الطيار الآليّ وأوامرُ المستشار بعد الإغلاق لا تُبنى — كانت تغذّي تبويبَ
+    # «المستشار» وحده (وإشعاراتِ أوامره)، فتستهلك حصّةَ الذكاء والذاكرة بلا قارئ. الدالّةُ وملفّاتُ بياناتها باقية؛ ومتابعةُ نصائح
+    # صقر (‏advisor_watch) ومراجعتُه الأسبوعيّة على حالهما.
     _scheduler.add_job(job_library_wisdom, CronTrigger(hour=6, minute=40), id="library_wisdom_dawn", replace_existing=True)
     _scheduler.add_job(job_tadawul_financials, CronTrigger(hour=19, minute=50), id="tadawul_financials_night", replace_existing=True)
     _scheduler.add_job(job_close_digest, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=35), id="close_digest", replace_existing=True)
@@ -1198,6 +1229,8 @@ def start_scheduler():
         id="daily_portfolio_refresh",
         replace_existing=True,
     )
+    # ‏D932: ما حرّرته بايثون يعود إلى النظام كلَّ عشر دقائق (الدقيقةُ الثالثة — بعيداً عن جولات الخمس والعشر)
+    _scheduler.add_job(job_mem_trim, CronTrigger(minute="3-59/10"), id="mem_trim", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D880: اتّصالاتُ الحسابات الخاملة (نصف ساعةٍ بلا طلب) تُغلق كلَّ عشر دقائق — الحسابُ الساكنُ لا يحجز ذاكرة
     _scheduler.add_job(
         job_idle_members,

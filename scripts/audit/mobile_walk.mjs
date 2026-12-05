@@ -91,7 +91,10 @@ for (const [name, path] of STOPS) {
       if (scroller) continue;
       if (r.right > W + 1 || r.left < -1) over.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} [${Math.round(r.left)},${Math.round(r.right)}]`);
     }
-    const lock = [...document.querySelectorAll(".chart-lock, canvas")].filter(e => getComputedStyle(e).touchAction === "none").length;
+    /* ‏D929 (المالك 2026-12-05): رسمُ غرفة التداول (‏.chart-own-touch) يأخذ الإصبعَ العموديَّ عمداً كتريدنق فيو — فلا يُعدّ أسراً،
+       بشرط أن تبقى للصفحة مساحةٌ تُمرَّر منها (لا يتجاوز ثلاثةَ أرباع الشاشة). وكلُّ رسمٍ غيرِه يأسر اللمسةَ عطب. */
+    const lock = [...document.querySelectorAll(".chart-lock, canvas")].filter(e => getComputedStyle(e).touchAction === "none" && !e.closest(".chart-own-touch")).length
+      + [...document.querySelectorAll(".chart-own-touch")].filter(e => e.getBoundingClientRect().height > innerHeight * 0.75).length;
     const cv = [...document.querySelectorAll(".chart-lock, .recharts-responsive-container")].map(e => {
       const r = e.getBoundingClientRect(); return Math.round(Math.abs(r.left - (W - r.right)));
     });

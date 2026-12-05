@@ -99,7 +99,7 @@ for (const [label, vp, cols] of [["الجوال", { width: 390, height: 844, isM
   say(lab.tab && lab.title && lab.inRoom && lab.url === "/watchlist?tab=lab", `${label}: «مختبر الأبحاث» تبويبٌ في غرفة التداول (‏D736)، والرابطُ القديم يفتحه`, lab.url);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `lab_${vp.width}.png`) });
 
-  // ٤ · المستشارُ في تحليل الذكاء مكانَ التقرير الشامل (‏D697: في تبويبه الثالث)
+  // ٤ · ‏D931 (المالك 2026-12-05): «احذف المستشار الآليّ» — رابطُه القديم يفتح «محفظتي» بلا مستشارٍ ولا «تقريرٍ شامل»
   await page.goto(`http://localhost:${PORT}/ai?tab=advisor`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2500);
   const ai = await page.evaluate(() => {
@@ -107,10 +107,10 @@ for (const [label, vp, cols] of [["الجوال", { width: 390, height: 844, isM
     const main = document.querySelector(".app-main");
     const sw = Math.max(document.documentElement.scrollWidth, main ? main.scrollWidth : 0);
     const t = document.body.textContent;
-    return { adv: t.includes("المستشار الآلي") && t.includes("اشترِ الآن"), rep: t.includes("التقرير الشامل"), W, sw };
+    return { adv: t.includes("المستشار الآلي"), rep: t.includes("التقرير الشامل"), mine: !!document.querySelector('[data-role="ai-tab-portfolio"]'), W, sw };
   });
-  say(ai.adv && !ai.rep, `${label}: «المستشار الآلي» في تحليل الذكاء ولا «تقريرَ شاملاً»`);
-  say(ai.sw <= ai.W + 1, `${label}: المستشارُ بلا فيضٍ أفقيّ`, `محتوى ${ai.sw} · شاشة ${ai.W}`);
+  say(!ai.adv && !ai.rep && ai.mine, `${label}: رابطُ المستشار القديم يفتح «محفظتي» — لا مستشارَ ولا «تقريرَ شاملاً» (‏D931)`);
+  say(ai.sw <= ai.W + 1, `${label}: تحليلُ الذكاء بلا فيضٍ أفقيّ`, `محتوى ${ai.sw} · شاشة ${ai.W}`);
   if (SHOTS) {
     const h = await page.$("text=المستشار الآلي");
     if (h) await h.scrollIntoViewIfNeeded().catch(() => {});
