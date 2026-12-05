@@ -83,7 +83,7 @@ periods = [{"shares_outstanding": 1000} for _ in range(4)]
 m = build({}, periods, OWN, RAISE)
 keys = [x["key"] for x in m["reads"]]
 dil = next((x for x in m["reads"] if x["key"] == "share_dilution"), {})
-check(dil.get("source") != "أرقام" and "٣ سنوات" in str(dil.get("label")),
+check(dil.get("source") != "أرقام" and "3 سنوات" in str(dil.get("label")),
       "٦ حيث توجد سلسلةُ الأسهم لا يُقرأ الشاهد", str(dil.get("label")))
 
 # ── ٧ · والصفُّ المحايدُ يُعرض ولا يُحتسَب ─────────────────────────
