@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 // ‏D934 (المالك 2026-12-05): «الحساباتُ كلُّها تستفيد من حسابي الرئيسيّ لمسح السوق وتحليل الذكاء بدل أن يكون الكلُّ منفرداً».
 // يُفتح التطبيقُ الحقيقيّ (‏vite) والخادمُ مُحاكًى، بحسابٍ آخر (عضو) ثمّ بالمالك:
-//   ١ العضو: «تحليل الذكاء» في قائمته، وفيه «الفرص» وحدها بفرص السوق — ولا يُطلب تقييمُ محفظةٍ ولا مخاطرُها ولا حالةُ المزوّد
+//   ١ العضو: «تحليل الذكاء» في قائمته، وفيه «محفظتي» من محفظته هو (‏D936) و«الفرص» بفرص السوق — ولا تُطلب حالةُ المزوّد ولا تقريرُ المالك
 //   ٢ العضو: «رأي الذكاء بهذا السهم» في صفحة الشركة، ويُعرض الرأي
 //   ٣ المالك: التبويبان «محفظتي» · «الفرص» كما كانا
 //    node scripts/audit/members_ai_ui_d934.mjs
@@ -66,12 +66,17 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     await page.goto(`http://localhost:${PORT}/ai`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const t = await tabs(page), url = await page.evaluate(() => location.pathname);
-    const rows = await page.locator('[data-role="ai-tab-opportunities"] button', { hasText: "سابك" }).count();
+    const mine = await page.locator('[data-role="ai-tab-portfolio"]').count();
     const navAi = await page.evaluate(() => [...document.querySelectorAll("nav a[href]")].some(a => a.getAttribute("href") === "/ai"));
-    const owner = asked.filter(p => /^\/ai\/(evaluation|risk|status|portfolio-insight|report)/.test(p));
-    say(url === "/ai" && t.join("|") === "الفرص" && rows === 1 && owner.length === 0 && (vp.width < 1024 || navAi),
-        `${label}: ١ العضو: «تحليل الذكاء» فيه «الفرص» وحدها بفرص السوق — ولا يُطلب ما للمالك`,
-        `${url} · تبويبات ${t.join(" · ") || "—"} · صفوف ${rows} · طلباتُ المالك ${owner.join(",") || "لا شيء"}${vp.width >= 1024 ? ` · في القائمة ${navAi ? "نعم" : "لا"}` : ""}`);
+    // ‏D936: «محفظتي» للعضو من محفظته هو — فيُطلب تقييمُها ومخاطرُها ورؤيةُ شركاتها، ولا تُطلب حالةُ المزوّد ولا تقريرُ المالك
+    const own = ["/ai/evaluation", "/ai/risk", "/ai/portfolio-insight"].filter(x => asked.includes(x));
+    const owner = asked.filter(p => /^\/ai\/(status|report|quota|run)/.test(p));
+    await page.locator("nav button[aria-pressed]", { hasText: "الفرص" }).first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    const rows = await page.locator('[data-role="ai-tab-opportunities"] button', { hasText: "سابك" }).count();
+    say(url === "/ai" && t.join("|") === "محفظتي|الفرص" && mine === 1 && own.length === 3 && rows === 1 && owner.length === 0 && (vp.width < 1024 || navAi),
+        `${label}: ١ العضو: «تحليل الذكاء» بـ«محفظتي» من محفظته و«الفرص» بفرص السوق — ولا يُطلب ما للمالك`,
+        `${url} · تبويبات ${t.join(" · ") || "—"} · محفظتي ${mine} · طلباتُه ${own.join(",") || "لا شيء"} · صفوف ${rows} · طلباتُ المالك ${owner.join(",") || "لا شيء"}${vp.width >= 1024 ? ` · في القائمة ${navAi ? "نعم" : "لا"}` : ""}`);
     // ٢ رأيُ الشركة
     await page.goto(`http://localhost:${PORT}/portfolio/17`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);

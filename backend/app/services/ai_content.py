@@ -473,7 +473,7 @@ async def evaluation_narrative(overall_score: int, div_score: int, risk_score: i
     cached = cache.get(key)
     if cached is not None:
         return cached
-    if not settings.AI_API_KEY:
+    if not settings.AI_API_KEY or not _member_budget(key):        # ‏D936: المفتاحُ مشتركٌ لأنّ مُدخلاتِه كلَّها فيه — والجديدُ يُعدّ للعضو
         return None
     prompt = f"""أنت مستشار محافظ استثمارية سعودي محترف. صِف الحالة العامة لهذه المحفظة في **سطر واحد فقط** (جملة أو جملتين قصيرتين، لا أكثر) بنبرة إيجابية بنّاءة تُبرز القوة والاستقرار.
 التقييم العام: {overall_score}/100. التوازن: {div_score}/100. إدارة المخاطر: {risk_score}/100. الأداء: {perf_score}/100.{(' مؤشرات حقيقية: ' + wk + '.') if wk else ''}
@@ -523,6 +523,36 @@ async def economic_news() -> list:
 
 
 ANALYSIS_TTL = 24 * 60 * 60  # portfolio analysis refreshes daily
+
+MEMBER_PORTFOLIO_AI_PER_DAY = 6   # ‏D936: تحليلاتُ محفظةٍ جديدةٌ بالذكاء لكلّ عضوٍ يومياً (المخزَّنُ لا يُعدّ) — وفوقه التقييمُ القاعديُّ نفسُه
+
+
+def _tp() -> str:
+    """‏D936: بادئةُ الحساب لمخازن تحليل المحفظة — المالكُ بلا بادئة (مفاتيحُه كما كانت)، والعضوُ ‏u<رقمه>:.
+    كان مفتاحُ التقييم والمخاطر بصمةَ التكوين وحدها (الرموزُ والكمّيات) والسردُ يُكتب من النقد والقيم أيضاً — فحسابٌ نُسخت إليه
+    محفظةُ المالك (‏D880) كان سيقرأ سردَ المالك بنقده هو."""
+    try:
+        from app.core.tenancy import tenant_prefix
+        return tenant_prefix()
+    except Exception:                                             # noqa: BLE001
+        return ""
+
+
+def _member_budget(key: str) -> bool:
+    """‏D936: هل يُكتب للعضو تحليلٌ جديدٌ بالذكاء؟ المالكُ دائماً، والمخزَّنُ دائماً (لا يُعدّ)، وما سواه حتى الحدّ اليوميّ."""
+    try:
+        from app.core.tenancy import member_uid
+        uid = member_uid()
+    except Exception:                                             # noqa: BLE001
+        uid = None
+    if not uid or cache.get(key) is not None:
+        return True
+    ck = f"ai:member-portfolio:{int(uid)}:{date.today().isoformat()}"
+    n = int(cache.get(ck) or 0)
+    if n >= MEMBER_PORTFOLIO_AI_PER_DAY:
+        return False
+    cache.set(ck, n + 1, 26 * 3600)
+    return True
 
 
 def _extract_json_obj(text: str):
@@ -644,7 +674,9 @@ async def portfolio_evaluation(holdings: list[dict], cash: float, weekly: dict |
     ctx = _portfolio_context(holdings, cash)
     week = _weekly_story(weekly)
     wk_fp = str(weekly.get("portfolio_week_pct")) if weekly else "-"
-    key = f"ai:eval:{date.today().isoformat()}:{_portfolio_fingerprint(holdings)}:{wk_fp}"
+    key = f"{_tp()}ai:eval:{date.today().isoformat()}:{_portfolio_fingerprint(holdings)}:{wk_fp}"
+    if not _member_budget(key):
+        return None
     prompt = f"""أنت مستشار محافظ استثمارية سعودي محترف — نبرتك أنيقة واثقة وإيجابية بصدق (تُبرز القوة والتقدّم دون مبالغة أو تجميل، وتذكر الضعف بلباقة عند وجوده).
 حلّل المحفظة التالية اعتماداً حصرياً على الأرقام المعطاة أدناه، بدون افتراضات خارجية:
 {ctx}{week}
@@ -666,7 +698,9 @@ async def portfolio_risk(holdings: list[dict], cash: float) -> dict | None:
     if not holdings:
         return None
     ctx = _portfolio_context(holdings, cash)
-    key = f"ai:risk:{date.today().isoformat()}:{_portfolio_fingerprint(holdings)}"
+    key = f"{_tp()}ai:risk:{date.today().isoformat()}:{_portfolio_fingerprint(holdings)}"
+    if not _member_budget(key):
+        return None
     prompt = f"""أنت محلل مخاطر مالية للسوق السعودي. حلّل مخاطر هذه المحفظة:
 {ctx}
 أعد النتيجة بصيغة JSON فقط بدون أي شرح، كائن بهذا الشكل بالضبط:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""كاشفُ تسليم D934–D935 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً ولا دفتراً.
+"""كاشفُ تسليم D934–D936 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً ولا دفتراً.
 
     docker exec sp_backend python /app/scripts/audit/deliver_d934_probe.py      (مهمّةُ ‏ops: ‏probe)
 
-  ١ ‏D934 القائمةُ المحمّلة: فرصُ السوق ورأيُ الشركة للعضو، وما للمالك مغلق؛ وحدُّ الآراء اليوميّ معلوم
+  ١ ‏D934 · ‏D936 القائمةُ المحمّلة: فرصُ السوق ورأيُ الشركة وتحليلُ محفظته للعضو بمخزنٍ بمفتاحه، وما للمالك مغلق؛ والحدّان معلومان
   ٢ ‏D935 صقرُ الأعضاء: دفاترُهم ومجلّدُها، والنسخُ موصولٌ بدورة صقر السعوديّ
   ٣ الواجهةُ المنشورة: «صقري» وتبويبُ «الفرص» للعضو
 """
@@ -40,11 +40,15 @@ def get(u, t=20):
 try:
     from app.core.tenancy import member_allowed
     from app.api.v1.endpoints import ai as AI
-    opened = all(member_allowed(p) for p in ("/api/v1/ai/opportunities", "/api/v1/ai/stock-opinion/2222", "/api/v1/market/saqr-mine"))
-    closed = not any(member_allowed(p) for p in ("/api/v1/ai/status", "/api/v1/ai/evaluation", "/api/v1/ai/report", "/api/v1/market/saqr",
+    opened = all(member_allowed(p) for p in ("/api/v1/ai/opportunities", "/api/v1/ai/stock-opinion/2222", "/api/v1/market/saqr-mine",
+                                             "/api/v1/ai/evaluation", "/api/v1/ai/risk", "/api/v1/ai/portfolio-insight"))
+    closed = not any(member_allowed(p) for p in ("/api/v1/ai/status", "/api/v1/ai/run", "/api/v1/ai/report", "/api/v1/market/saqr",
                                                  "/api/v1/market/saqr/run", "/api/v1/library"))
-    say(opened and closed and getattr(AI, "MEMBER_OPINIONS_PER_DAY", None) == 15,
-        "١ ‏D934 · ‏D935 القائمةُ: فرصُ السوق ورأيُ الشركة وصقري للعضو — وما للمالك مغلق", f"حدُّ الآراء {getattr(AI, 'MEMBER_OPINIONS_PER_DAY', '؟')}")
+    from app.services import ai_content as AC
+    keyed = "_tp()}ai:eval:" in inspect.getsource(AC.portfolio_evaluation) and "_tp()}ai:risk:" in inspect.getsource(AC.portfolio_risk)
+    say(opened and closed and keyed and getattr(AI, "MEMBER_OPINIONS_PER_DAY", None) == 15 and getattr(AC, "MEMBER_PORTFOLIO_AI_PER_DAY", None) == 6,
+        "١ ‏D934–D936 القائمةُ: فرصُ السوق ورأيُ الشركة وتحليلُ محفظته (بمخزنٍ بمفتاحه) وصقري للعضو — وما للمالك مغلق",
+        f"حدُّ الآراء {getattr(AI, 'MEMBER_OPINIONS_PER_DAY', '؟')} · حدُّ تحليل المحفظة {getattr(AC, 'MEMBER_PORTFOLIO_AI_PER_DAY', '؟')}")
 except Exception as e:                                           # noqa: BLE001
     say(False, "١ قراءةُ القائمة", f"{type(e).__name__}: {str(e)[:100]}")
 

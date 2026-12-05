@@ -149,10 +149,11 @@ const AI_TABS = [["portfolio", "محفظتي", Briefcase], ["opportunities", "ا
 export default function AIPage() {
   const [params, setParams] = useSearchParams();
   const _t = params.get("tab");
-  /* ‏D934: العضوُ يرى ما يُحسب مرّةً للسوق — «الفرص» — وتقييمُ المحفظة ومخاطرُها للمالك حتى يُفصل مخزنُها لكلّ حساب */
+  /* ‏D934: العضوُ يرى ما يُحسب مرّةً للسوق — «الفرص». و‏D936: و«محفظتي» لكلّ حسابٍ من محفظته هو، ومخزنُها بمفتاح الحساب؛
+     وحالةُ المزوّد للمالك وحده */
   const member = useIsMember();
-  const tabs = member ? AI_TABS.filter(([id]) => id === "opportunities") : AI_TABS;
-  const tab = member || _t === "opportunities" ? "opportunities" : "portfolio";
+  const tabs = AI_TABS;
+  const tab = _t === "opportunities" ? "opportunities" : "portfolio";
   const navigate = useNavigate();
   useEffect(() => {
     if (_t === "lab") navigate("/watchlist?tab=lab", { replace: true });
@@ -172,7 +173,6 @@ export default function AIPage() {
   const { data: evaluation } = useQuery({
     queryKey: ["ai-evaluation"],
     queryFn: () => aiApi.evaluation().then(r => r.data.data),
-    enabled: !member,
   });
   const { data: opportunities } = useQuery({
     queryKey: ["ai-opportunities"],
@@ -181,7 +181,6 @@ export default function AIPage() {
   const { data: risk } = useQuery({
     queryKey: ["ai-risk"],
     queryFn: () => aiApi.risk().then(r => r.data.data),
-    enabled: !member,
   });
 
   // فلتر الحوكمة للفرص — «المبخّسة فقط» (أرخص من متوسط القطاع)، والفرز إمّا
