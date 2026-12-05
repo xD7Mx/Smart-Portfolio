@@ -831,7 +831,7 @@ async def job_idle_members():
 
 
 async def job_daily_portfolio_refresh():
-    """Precautionary safeguard, every day at 03:10 Riyadh (= 00:10 UTC, D926): proactively refresh every
+    """Precautionary safeguard, every day at 00:01 (Riyadh — the process zone set in main.py): proactively refresh every
     holding's live price/market-value/P&L instead of waiting on the first
     real page view of the day to trigger it — so the portfolio never briefly
     shows blank/stale figures the moment the site opens each morning.
@@ -1189,12 +1189,12 @@ def start_scheduler():
 
     # Precautionary portfolio data refresh — so prices/market values are never
     # left blank/stale waiting for the day's first visitor to trigger it.
-    # ‏D926 (التدقيق F-56): كان عند 00:01 بتوقيت الرياض — لكنّ كاشاتِ الذكاء التي يُسخّنها (‏ai:opinion/eval/risk/report)
-    # مفتاحُها ‏date.today() في حاويةٍ بالتوقيت العالميّ، فيومُها يبدأ 03:00 بالرياض: كان يُسخّن يوماً ينتهي بعد ثلاث ساعات،
-    # فيفتح المالكُ صباحاً على كاشٍ بارد. الآن بعد بدء يوم الكاش بعشر دقائق (03:10 الرياض = 00:10 عالميّ).
+    # ‏D928: 00:01 — الدقيقةُ الأولى من يوم الكاش. مفاتيحُ كاشات الذكاء (‏ai:opinion/eval/risk/report) ‏date.today()، وعمليةُ الخادم
+    # بتوقيت الرياض (‏main.py يفرض ‏TZ=Asia/Riyadh قبل كلّ استيراد) فيومُ الكاش يبدأ منتصفَ ليل الرياض. (نقلَه ‏D926 إلى 03:10
+    # ظنّاً أنّ الحاويةَ بالتوقيت العالميّ لأنّ ‏docker-compose بلا ‏TZ — وكشف سجلُّ الإقلاع على الخادم «إزاحة +3» فأُعيد.)
     _scheduler.add_job(
         job_daily_portfolio_refresh,
-        CronTrigger(hour=3, minute=10),
+        CronTrigger(hour=0, minute=1),
         id="daily_portfolio_refresh",
         replace_existing=True,
     )

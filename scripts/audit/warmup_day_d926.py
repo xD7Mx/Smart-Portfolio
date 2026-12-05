@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""حارسُ D926 — التدقيق F-56: تسخينُ منتصف الليل يُسخّن يوماً غيرَ يوم الكاش.
+"""حارسُ D926/D928 — التسخينُ اليوميُّ في الدقيقة الأولى من يوم الكاش، ويومُ الكاش بتوقيت عملية الخادم.
+
+‏D928: كان هذا الحارسُ يقرأ منطقةَ الحاوية من ‏docker-compose وحده (لا ‏TZ ⇒ «عالميّ») فبُني عليه ‏D926 (نقلُ التسخين إلى 03:10)؛ والعمليةُ
+بتوقيت الرياض لأنّ ‏main.py يفرض ‏TZ=Asia/Riyadh — كشفه سجلُّ الإقلاع على الخادم («إزاحة +3»). فيُقرأ ‏main.py أوّلاً.
+(النصُّ أدناه وصفُ ‏D926 كما كُتب، وفرضيّتُه عن الحاوية خاطئة.)
 
 ‏job_daily_portfolio_refresh يُسخّن كاشاتِ الذكاء اليوميّة (رأيُ كلّ شركة، وتقييمُ المحفظة ومخاطرُها، والتقرير) «في الدقيقة
 الأولى من اليوم الجديد حين تبرد». وكان مجدوَلاً 00:01 بتوقيت الرياض (المجدوِلُ بتوقيتها)، ومفاتيحُ تلك الكاشات ‏date.today()
@@ -36,16 +40,19 @@ ai = (B / "app/services/ai_content.py").read_text(encoding="utf-8")
 keys = re.findall(r'key = f"ai:(opinion:v\d+|eval|risk|report):\{([^}]+)\}', ai)
 uses_container_date = bool(keys) and all("date.today()" in expr for _, expr in keys)
 compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-tz_set = re.search(r"^\s*-?\s*TZ\s*[:=]", compose, re.M) is not None
-if uses_container_date and not tz_set:
-    cache_tz, cache_label = timezone.utc, "منتصفُ الليل العالميّ (03:00 بالرياض)"
-elif uses_container_date and tz_set:
-    m = re.search(r"TZ\s*[:=]\s*\"?([A-Za-z_/]+)", compose)
-    cache_tz, cache_label = (RIYADH if m and m.group(1) == "Asia/Riyadh" else timezone.utc), f"منتصفُ الليل بتوقيت ‏{m.group(1) if m else '؟'}"
+main = (B / "main.py").read_text(encoding="utf-8")
+# ‏D928: منطقةُ العملية تُقرأ من حيث تُضبط فعلاً — ‏main.py يفرض ‏TZ قبل كلّ استيراد (‏D926 قرأ ‏docker-compose وحده فأخطأ)
+m_main = re.search(r'^os\.environ\["TZ"\]\s*=\s*"([^"]+)"', main, re.M)
+m_comp = re.search(r"TZ\s*[:=]\s*\"?([A-Za-z_/+\-0-9]+)", compose)
+proc_tz = m_main.group(1) if m_main else (m_comp.group(1) if m_comp else "UTC")
+riyadh_proc = proc_tz in ("Asia/Riyadh", "UTC-3")
+if uses_container_date:
+    cache_tz = RIYADH if riyadh_proc else timezone.utc
+    cache_label = f"منتصفُ الليل بتوقيت العملية ‏{proc_tz} ({'الرياض' if riyadh_proc else 'العالميّ'})"
 else:
     cache_tz, cache_label = RIYADH, "منتصفُ الليل بالرياض"
 check(bool(keys), "١ مفاتيحُ الكاش اليوميّة تُقرأ من الشفرة وساعتُها معلومة",
-      f"{len(keys)} مفاتيح · {'date.today()' if uses_container_date else 'تقويمٌ صريح'} · ‏TZ في الحاوية: {'نعم' if tz_set else 'لا'} ⇒ {cache_label}")
+      f"{len(keys)} مفاتيح · {'date.today()' if uses_container_date else 'تقويمٌ صريح'} ⇒ {cache_label}")
 
 # ٢ موعدُ التسخين
 sch = (B / "app/scheduler/scheduler.py").read_text(encoding="utf-8")

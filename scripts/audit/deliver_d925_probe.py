@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""كاشفُ تسليم D925–D927 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً.
+"""كاشفُ تسليم D925–D928 على الخادم — قارئٌ فقط: لا يكتب في القاعدة ولا في الملفّات، ولا يستعمل توكناً، ولا يمسّ حساباً.
 
     docker exec sp_backend python /app/scripts/audit/deliver_d925_probe.py      (مهمّةُ ‏ops: ‏probe)
 
-  ١ ‏D926 الشفرةُ المحمّلة: تسخينُ كاشات الذكاء 03:10 بالرياض — بعد بدء يوم الكاش (الحاويةُ بالتوقيت العالميّ)
+  ١ ‏D928 الشفرةُ المحمّلة: تسخينُ كاشات الذكاء 00:01 — الدقيقةُ الأولى من يوم الكاش (العمليةُ بتوقيت الرياض)
   ٢ ‏D927 الشفرةُ المحمّلة: «المستقبل» في تاريخ بداية المشروع بتقويم الرياض
   ٣ ‏D925 · ‏D927 الواجهةُ المنشورة: «اليوم» بتقويم الرياض، وسطرُ رفض المحافظ
 """
@@ -38,16 +38,18 @@ def get(u, t=20):
 
 print(f"    ساعةُ الحاوية: {time.strftime('%Z %z')} · ‏date.today() = {__import__('datetime').date.today()}")
 
-# ١ ‏D926
+# ١ ‏D926/D928 — التسخينُ 00:01 والعمليةُ بتوقيت الرياض (‏main.py يفرضه؛ هذا الكاشفُ عمليةٌ منفصلة فلا يُقاس بساعته)
 try:
     from app.scheduler import scheduler as S
     src = inspect.getsource(S.start_scheduler)
     m = re.search(r"job_daily_portfolio_refresh,\s*CronTrigger\(hour=(\d+), minute=(\d+)\),\s*id=\"daily_portfolio_refresh\"", src)
     hm = (int(m.group(1)), int(m.group(2))) if m else None
-    say(hm == (3, 10) and time.strftime("%z") == "+0000", "١ ‏D926 التسخينُ اليوميُّ 03:10 بالرياض = 00:10 عالميّ — بعد بدء يوم الكاش",
-        f"الموعد {hm} · الحاوية {time.strftime('%z')}")
+    main_src = open("/app/main.py", encoding="utf-8").read() if __import__("os").path.exists("/app/main.py") else open("backend/main.py", encoding="utf-8").read()
+    tz_riyadh = re.search(r'^os\.environ\["TZ"\]\s*=\s*"Asia/Riyadh"', main_src, re.M) is not None
+    say(hm == (0, 1) and tz_riyadh, "١ ‏D928 التسخينُ اليوميُّ 00:01 — الدقيقةُ الأولى من يوم الكاش (العمليةُ بتوقيت الرياض)",
+        f"الموعد {hm} · ‏main.py يفرض الرياض: {'نعم' if tz_riyadh else 'لا'}")
 except Exception as e:                                           # noqa: BLE001
-    say(False, "١ ‏D926 قراءةُ المجدوِل", f"{type(e).__name__}: {str(e)[:100]}")
+    say(False, "١ ‏D928 قراءةُ المجدوِل", f"{type(e).__name__}: {str(e)[:100]}")
 
 # ٢ ‏D927
 try:
