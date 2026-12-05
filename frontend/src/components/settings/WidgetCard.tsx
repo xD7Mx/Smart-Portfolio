@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, Check, KeyRound, Trash2, CandlestickChart, ExternalLink } from "lucide-react";
 import { marketApi, widgetApi } from "../../services/api";
-import { widgetScript } from "../../lib/widgetScript";
+import { widgetScript, WIDGET_RELEASE, WIDGET_VERSION } from "../../lib/widgetScript";
 import { copyText } from "../../lib/symbols";
 import { useIsMember } from "../../hooks/useMe";
 
@@ -58,6 +58,8 @@ export default function WidgetCard() {
   const used = ago(st?.used);
   /* ‏D900: الويدجت على الشاشة يطلب كلَّ ربع ساعةٍ تقريباً — فسكوتُه نصفَ يومٍ يعني أنّه لا يصل إلى هذا الخادم (سكربتٌ قديم) */
   const quiet = active && !!st?.used && Date.now() - new Date(st.used).getTime() > 12 * 3600e3;
+  /* ‏D951: «current» الإصدارُ المنشور · «behind» إصدارٌ يتحدّث بضغطة لكنّه أقدم · «legacy» سكربتٌ قبل التحديث الذاتيّ */
+  const verState = st?.ver === WIDGET_VERSION ? "current" : st?.ver && st.ver !== "legacy" ? "behind" : "legacy";
 
   /* ‏D942 (المالك 2026-12-05: «ضع للحسابات الأخرى قسمَ ويدجت الآيفون بعد إعادة تصميمه وترتيبه»): لكلّ حسابٍ رمزُه وويدجتُه
      بأرقام محفظته هو؛ والبطاقةُ أقسامٌ مرتّبة — الحال، ثمّ خطواتُ الإعداد وكلُّ خطوةٍ بزرّها في موضعها، ثمّ القوائم، ثمّ تطبيقُ الرسم. */
@@ -81,6 +83,24 @@ export default function WidgetCard() {
           <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm">
             <span className="text-[var(--ink-muted)]">آخر تحديث للويدجت</span>
             <span className={quiet ? "text-[var(--warn-ink)]" : "text-[var(--ink)]"}>{used || "لم يُستخدم بعد"}</span>
+          </div>
+        )}
+        {active && !!st?.used && (
+          /* ‏D951: إصدارُ السكربت الذي على الجوّال (يرسله الويدجت مع كلّ طلب) مقابلَ آخر إصدارٍ منشور */
+          <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm gap-3">
+            <span className="text-[var(--ink-muted)] shrink-0">إصدار الويدجت على جوّالك</span>
+            <span data-role="widget-ver" data-state={verState}
+                  className={verState === "current" ? "tag-g" : "text-[var(--warn-ink)] text-left"}>
+              {verState === "current" ? <>محدَّث · <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span></>
+                : verState === "behind" ? <>يتوفّر الإصدار <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span> — اضغط «تحديث متاح» في الويدجت</>
+                : "إصدارٌ لا يتحدّث بضغطة — انسخ السكربت مرّةً أخيرة (الخطوة 2)"}
+            </span>
+          </div>
+        )}
+        {active && !!st?.used && verState !== "current" && (
+          <div className="widget-quiet fade-in" data-role="widget-notes">
+            <b>الجديد في الإصدار <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span></b>
+            <ul className="list-disc pr-5 mt-1 space-y-0.5">{WIDGET_RELEASE.notes.map(n => <li key={n}>{n}</li>)}</ul>
           </div>
         )}
         {quiet && (

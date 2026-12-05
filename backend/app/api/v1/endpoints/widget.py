@@ -56,7 +56,7 @@ async def token_status(db: AsyncSession = Depends(get_db)):
     """هل للويدجت رمزٌ نافذ؟ (تلميحُ آخر أربعة أحرف وتاريخُه — لا الرمزُ نفسُه)"""
     m = _meta(await _row(db))
     return success_response(data={"active": bool(m), "hint": (m or {}).get("hint"), "created": (m or {}).get("created"),
-                                  "used": (m or {}).get("used")})
+                                  "used": (m or {}).get("used"), "ver": (m or {}).get("ver")})
 
 
 @router.post("/token")
@@ -111,6 +111,29 @@ async def _check(db: AsyncSession, token: str | None) -> None:
         raise HTTPException(401, "رمزُ الويدجت غيرُ صالح — أنشئ رمزاً من الإعدادات في التطبيق.")
 
 
+_VER = _re.compile(r"^[0-9a-f]{8}$")
+
+
+def ver_of(h: str | None) -> str:
+    """‏D951: إصدارُ السكربت كما أرسله الويدجت (بصمةٌ من ثمانية أحرف) — وغيابُه سكربتٌ أقدمُ من التحديث الذاتيّ («legacy»)."""
+    v = (h or "").strip().lower()
+    return v if _VER.match(v) else "legacy"
+
+
+async def _stamp(db: AsyncSession, ver: str | None) -> None:
+    """آخرُ استعمالٍ للرمز وإصدارُ السكربت الذي استعمله — يراهما المالكُ في الإعدادات."""
+    try:
+        row = await _row(db)
+        m = _meta(row)
+        if m is not None:
+            m["used"] = datetime.now(timezone.utc).isoformat()
+            m["ver"] = ver_of(ver)
+            row.value = json.dumps(m)
+            await db.commit()
+    except Exception:                                                  # noqa: BLE001
+        await db.rollback()
+
+
 async def _snapshot(db: AsyncSession, pid: int) -> dict:
     """ملخّصُ محفظةٍ واحدة بمرشِّحها — الأرقامُ من مصادرها في التطبيق."""
     from sqlalchemy.orm import selectinload
@@ -129,7 +152,7 @@ async def _snapshot(db: AsyncSession, pid: int) -> dict:
 
 @public_router.get("/summary")
 async def widget_summary(pf: str | None = None, x_widget_token: str | None = Header(default=None),
-                         db: AsyncSession = Depends(get_db)):
+                         x_widget_version: str | None = Header(default=None), db: AsyncSession = Depends(get_db)):
     """ملخّصٌ للويدجت: الثروةُ وتغيّرُ اليوم وصافي الربح وعائدُ المحفظة والحيازاتُ الأكثر تحرّكاً وتاسي.
 
     ‏pf: فارغٌ = المحفظةُ الافتراضية · ‏all = كلُّ المحافظ المضمومة إلى التوحيد (تُجمع أرقامُ كلٍّ من مرشِّحها) · رقمٌ = محفظةٌ بعينها."""
@@ -184,15 +207,7 @@ async def widget_summary(pf: str | None = None, x_widget_token: str | None = Hea
     except Exception:                                                  # noqa: BLE001 — المؤشّرُ «غيرُ متوفّر» لا يُسقط الملخّص
         tasi = None
     # آخرُ استعمالٍ للرمز — يراه المالكُ في الإعدادات (يعرف أنّ الويدجت يعمل)
-    try:
-        row = await _row(db)
-        m = _meta(row)
-        if m is not None:
-            m["used"] = datetime.now(timezone.utc).isoformat()
-            row.value = json.dumps(m)
-            await db.commit()
-    except Exception:                                                  # noqa: BLE001
-        await db.rollback()
+    await _stamp(db, x_widget_version)
     return success_response(data={
         "at": datetime.now(timezone.utc).isoformat(), "portfolio": label, "currency": "SAR",
         "wealth": wealth, "market_value": mv, "cash": round(wealth - mv, 2), "net_profit": net_profit, "return_pct": ret_pct,
@@ -211,7 +226,7 @@ async def _default_pid(db: AsyncSession) -> int | None:
 
 @public_router.get("/watchlist")
 async def widget_watchlist(list: str | None = None, x_widget_token: str | None = Header(default=None),  # noqa: A002
-                           db: AsyncSession = Depends(get_db)):
+                           x_widget_version: str | None = Header(default=None), db: AsyncSession = Depends(get_db)):
     """‏D800 (المالك 2026-11-24): «أريد في الويدجت — بجانب المحفظة — الشركاتِ اللي حاطّها في القائمة، مثل ويدجت تريدنق فيو: عشرُ شركاتٍ أو أكثر،
     مقاسَ منتصف الشاشة تقريباً، تتوزّع يميناً ويساراً». قائمةٌ من قوائم التطبيق بأسعارها — من الباب نفسِه الذي تقرأ منه غرفةُ التداول قوائمَها
     (‏market_service.get_prices)، وشعارُ كلٍّ من بابنا العامّ (‏/market/logo).
@@ -279,13 +294,5 @@ async def widget_watchlist(list: str | None = None, x_widget_token: str | None =
             market = {"status": (await market_state()).get("status")}
         except Exception:                                              # noqa: BLE001
             market = None
-    try:
-        row = await _row(db)
-        m = _meta(row)
-        if m is not None:
-            m["used"] = datetime.now(timezone.utc).isoformat()
-            row.value = json.dumps(m)
-            await db.commit()
-    except Exception:                                                  # noqa: BLE001
-        await db.rollback()
+    await _stamp(db, x_widget_version)
     return success_response(data={"at": datetime.now(timezone.utc).isoformat(), "list": name, "lists": lists, "items": items, "market": market})

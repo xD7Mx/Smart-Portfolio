@@ -22,7 +22,7 @@ const m = /const SCRIPT = String\.raw`([\s\S]*?)`;\n/.exec(ts);
 if (!m) { say(false, "٠ السكربتُ لم يُستخرج من widgetScript.ts"); process.exit(1); }
 const ORIGIN = "https://app.example";
 const script = m[1].replace("__ORIGIN__", JSON.stringify(ORIGIN)).replace("__API__", JSON.stringify(ORIGIN + "/api/v1"))
-  .replace("__ROOM__", JSON.stringify("/watchlist?tab=lab")).replace("__VERSION__", JSON.stringify("test"));   // ‏D942 · D950: كما يملؤها widgetScript
+  .replace("__ROOM__", JSON.stringify("/watchlist?tab=lab")).replace("__VERSION__", JSON.stringify("test")).replace("__LABEL__", JSON.stringify("test"));   // ‏D942 · D950 · D951: كما يملؤها widgetScript
 const TOKEN = "spw_" + "z".repeat(43), KEY = "smart_portfolio_widget_token";
 const lum = hex => {
   const n = parseInt(String(hex).replace("#", ""), 16);

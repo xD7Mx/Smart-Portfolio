@@ -10,11 +10,16 @@
 //     ورسالةٌ «تم تحديث الويدجت»؛ وقالبٌ تالفٌ لا يُكتب («تعذّر التحديث»)، ونسخةٌ حاضرةٌ «الويدجت محدَّث» بلا كتابة
 //   ٤ السكربتُ المحدَّث يعمل: يرسم الملخّصَ بلا خطأ
 //
+//   ‏D951 («احترافيةٌ عالية»): الشارةُ «تحديث متاح» في الرأس محلَّ الوقت، ونافذةُ «تحديث الويدجت» بالإصدار وما الجديد و«تحديث الآن» · «لاحقاً»،
+//   والويدجتُ يرسل إصدارَه مع كلّ طلبٍ فتعرض الإعداداتُ «محدَّث» أو «يتوفّر» أو «انسخ مرّةً أخيرة»
+//   ٥ الخادمُ يحفظ إصدارَ ما على الجوّال ويعيده في حال الرمز، والإعداداتُ تعرض حالاتِه الثلاث
+//
 //   node scripts/audit/widget_update_d950.mjs
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -28,14 +33,17 @@ const src = readFileSync(join(FRONT, "src", "lib", "widgetScript.ts"), "utf8");
 const js = esbuild.transformSync(src, { loader: "ts", format: "cjs" }).code;
 const mod = { exports: {} };
 new Function("module", "exports", js)(mod, mod.exports);
-const { WIDGET_TEMPLATE, WIDGET_VERSION, widgetScript } = mod.exports;
+const { WIDGET_TEMPLATE, WIDGET_VERSION, WIDGET_RELEASE, widgetScript } = mod.exports;
+const REL = { v: WIDGET_VERSION, ...WIDGET_RELEASE };
 
 // ١
 const vc = readFileSync(join(FRONT, "vite.config.ts"), "utf8");
 const built = join(FRONT, "build", "widget");
 const builtOk = !existsSync(built) || (readFileSync(join(built, "template.txt"), "utf8") === WIDGET_TEMPLATE
-  && JSON.parse(readFileSync(join(built, "version.json"), "utf8")).v === WIDGET_VERSION);
-say(typeof WIDGET_TEMPLATE === "string" && /^[0-9a-f]{8}$/.test(WIDGET_VERSION || "") && vc.includes('fileName: "widget/template.txt"')
+  && JSON.parse(readFileSync(join(built, "version.json"), "utf8")).v === WIDGET_VERSION
+  && JSON.parse(readFileSync(join(built, "version.json"), "utf8")).label === WIDGET_RELEASE.label);
+say(typeof WIDGET_TEMPLATE === "string" && /^[0-9a-f]{8}$/.test(WIDGET_VERSION || "") && /^\d{4}\.\d{2}\.\d{2}$/.test(WIDGET_RELEASE?.label || "")
+    && (WIDGET_RELEASE?.notes || []).length > 0 && vc.includes("...WIDGET_RELEASE") && vc.includes('fileName: "widget/template.txt"')
     && vc.includes('fileName: "widget/version.json"') && vc.includes("widgetUpdate") && builtOk,
     "١ كلُّ بناءٍ ينشر القالبَ ونسختَه، والنسخةُ بصمةُ القالب", `النسخة ${WIDGET_VERSION} · البناء ${existsSync(built) ? "مطابق" : "لم يُبنَ — يُكتفى بالإعداد"}`);
 
@@ -54,17 +62,21 @@ const DATA = { at: "2026-12-05T10:00:00+00:00", portfolio: "الرئيسية", c
                return_pct: 9.5, day_change: -34, day_change_pct: -0.59, holdings: [], movers: [], count: 0, tasi: { price: 11500, change_pct: 0.5 } };
 
 async function run(script, o) {
-  const env = { alerts: [], files: { ...(o.files || {}) }, keychain: { [KEY]: "spw_tok" }, widget: null, reqs: [] };
+  const env = { alerts: [], files: { ...(o.files || {}) }, keychain: { [KEY]: "spw_tok" }, widget: null, reqs: [], heads: [], opened: [] };
   class Color { constructor(h) { this.h = h; } static dynamic(l) { return l; } }
   const mk = () => s => ({ s });
   const Font = { systemFont: mk(), boldSystemFont: mk(), semiboldSystemFont: mk(), mediumSystemFont: mk() };
   class ListWidget extends WStack { async presentSmall() { env.widget = this; } async presentMedium() { env.widget = this; } async presentLarge() { env.widget = this; } }
   class Size { constructor(w, h) { this.w = w; this.h = h; } }
   class DateFormatter { string(d) { return new Date(d).toISOString().slice(11, 16); } }
-  class Alert { constructor() { env.alerts.push(this); } addAction() {} addCancelAction() {} addSecureTextField() {} async present() { return 0; } textFieldValue() { return ""; } }
+  class Alert {
+    constructor() { this.actions = []; env.alerts.push(this); }
+    addAction(a) { this.actions.push(a); } addCancelAction(a) { this.cancel = a; } addSecureTextField() {}
+    async present() { return o.cancel && this.cancel ? -1 : 0; } textFieldValue() { return ""; }
+  }
   class Request {
     constructor(url) { this.url = url; this.headers = {}; env.reqs.push(url); }
-    _r() { const r = o.server(this.url); this.response = { statusCode: r.status || 200 }; if (r.throw) throw new Error(r.throw); return r.body; }
+    _r() { env.heads.push(this.headers); const r = o.server(this.url); this.response = { statusCode: r.status || 200 }; if (r.throw) throw new Error(r.throw); return r.body; }
     async loadJSON() { return this._r(); }
     async loadString() { return this._r(); }
     async loadImage() { throw new Error("no image"); }
@@ -73,6 +85,7 @@ async function run(script, o) {
                writeString: (p, s) => { env.files[p] = s; }, isDirectory: () => false, createDirectory: () => {}, writeImage: () => {}, readImage: () => null };
   const ctx = vm.createContext({
     Color, Font, ListWidget, Size, DateFormatter, Alert, Request, Image: { fromData: () => null }, Data: {},
+    Safari: { open: u => env.opened.push(u) }, SFSymbol: { named: () => ({ image: {} }) },
     Keychain: { contains: k => k in env.keychain, get: k => env.keychain[k], set: (k, v) => { env.keychain[k] = v; } },
     FileManager: { local: () => fm, iCloud: () => fm }, module: { filename: PATH },
     config: { runsInWidget: !!o.inWidget, widgetFamily: o.family || "medium" }, args: { widgetParameter: null, queryParameters: o.query || {} },
@@ -81,12 +94,13 @@ async function run(script, o) {
   try { await vm.runInContext("(async () => {\n" + script + "\n})()", ctx, { timeout: 5000 }); } catch (e) { env.error = String(e).split("\n")[0]; }
   return env;
 }
-const server = (ver, tpl) => url => url.includes("/widget/version.json") ? (ver === "throw" ? { throw: "offline" } : { body: { v: ver } })
+const server = (ver, tpl) => url => url.includes("/widget/version.json") ? (ver === "throw" ? { throw: "offline" } : { body: { ...REL, v: ver } })
   : url.includes("/widget/template.txt") ? { body: tpl ?? WIDGET_TEMPLATE } : { body: { success: true, data: DATA } };
 const current = widgetScript(ORIGIN, "/api/v1", { room: "/watchlist?tab=saqr" });
 const old = current.replace(JSON.stringify(WIDGET_VERSION), JSON.stringify("00000000"));
 const link = "scriptable:///run/" + encodeURIComponent(NAME) + "?update=1";
-const bar = env => all(env.widget).find(x => x.url === link && x.items?.some(t => t.text?.includes("تحديثٌ جديد للويدجت")));
+// ‏D951: الشارةُ في الرأس — أوّلُ صفٍّ أفقيٍّ في الويدجت، ومعها لا وقت
+const bar = env => all(env.widget).find(x => x.url === link && x.items?.some(t => t.text === "تحديث متاح"));
 
 // ٢
 const m1 = await run(old, { inWidget: true, family: "medium", server: server(WIDGET_VERSION) });
@@ -94,21 +108,50 @@ const s1 = await run(old, { inWidget: true, family: "small", server: server(WIDG
 const m2 = await run(current, { inWidget: true, family: "medium", server: server(WIDGET_VERSION) });
 const m3 = await run(old, { inWidget: true, family: "medium", server: server("throw") });
 const drew = e => !e.error && all(e.widget).some(x => x.text && x.text.includes("10,500"));
-say(!!bar(m1) && drew(m1) && !!bar(s1) && s1.widget?.url === link && !bar(m2) && drew(m2) && !bar(m3) && drew(m3),
-    "٢ نسخةٌ أقدم ⇒ سطرُ التحديث برابط تشغيله (والصغيرُ رابطُه كلُّه)؛ ونسخةٌ حاضرةٌ أو خادمٌ لا يردّ ⇒ لا سطر والرسمُ كما كان",
+const noClock = e => !all(e.widget).some(x => typeof x.text === "string" && /^\d{2}:\d{2}$/.test(x.text));
+say(!!bar(m1) && drew(m1) && noClock(m1) && !noClock(m2) && !!bar(s1) && s1.widget?.url === link && !bar(m2) && drew(m2) && !bar(m3) && drew(m3),
+    "٢ نسخةٌ أقدم ⇒ شارةُ «تحديث متاح» محلَّ الوقت برابط التحديث (والصغيرُ رابطُه كلُّه)؛ ونسخةٌ حاضرةٌ أو خادمٌ لا يردّ ⇒ الوقتُ والرسمُ كما كانا",
     JSON.stringify({ old: !!bar(m1), small: s1.widget?.url === link, same: !!bar(m2), offline: !!bar(m3), err: m1.error || m3.error || null }));
 
 // ٣
 const u1 = await run(old, { query: { update: "1" }, server: server(WIDGET_VERSION), files: { [PATH]: old } });
 const u2 = await run(old, { query: { update: "1" }, server: server(WIDGET_VERSION, "<html>not found</html>"), files: { [PATH]: old } });
 const u3 = await run(current, { query: { update: "1" }, server: server(WIDGET_VERSION), files: { [PATH]: current } });
-say(u1.files[PATH] === current && u1.keychain[KEY] === "spw_tok" && u1.alerts[0]?.title === "تم تحديث الويدجت"
-    && u2.files[PATH] === old && u2.alerts[0]?.title === "تعذّر التحديث" && u3.files[PATH] === current && u3.alerts[0]?.title === "الويدجت محدَّث",
-    "٣ الضغطةُ تكتب فوق السكربت ما يُنسخ من الإعدادات حرفاً بحرف (بعنوانه وقسمه) والرمزُ باقٍ؛ والتالفُ لا يُكتب، والحاضرُ لا يُعاد",
-    JSON.stringify({ same: u1.files[PATH] === current, alert: u1.alerts[0]?.title, broken: u2.alerts[0]?.title, fresh: u3.alerts[0]?.title, err: u1.error || null }));
+const u4 = await run(old, { query: { update: "1" }, cancel: true, server: server(WIDGET_VERSION), files: { [PATH]: old } });
+const ask = u1.alerts[0] || {};
+say(u1.files[PATH] === current && u1.keychain[KEY] === "spw_tok" && ask.title === "تحديث الويدجت" && ask.actions?.[0] === "تحديث الآن" && ask.cancel === "لاحقاً"
+    && ask.message?.includes(WIDGET_RELEASE.label) && WIDGET_RELEASE.notes.every(n => ask.message.includes(n))
+    && u1.alerts[1]?.title === "تم تحديث الويدجت" && u1.opened[0] === "scriptable:///run/" + encodeURIComponent(NAME)
+    && u2.files[PATH] === old && u2.alerts[1]?.title === "تعذّر التحديث" && u3.files[PATH] === current && u3.alerts[0]?.title === "الويدجت محدَّث"
+    && u4.files[PATH] === old && u4.alerts.length === 1,
+    "٣ الضغطة: نافذةُ «تحديث الويدجت» بالإصدار وما الجديد — «تحديث الآن» يكتب ما يُنسخ من الإعدادات حرفاً بحرف والرمزُ باقٍ ثمّ يعرض الجديد، و«لاحقاً» لا يكتب؛ والتالفُ لا يُكتب، والحاضرُ لا يُعاد",
+    JSON.stringify({ same: u1.files[PATH] === current, ask: ask.title, done: u1.alerts[1]?.title, show: u1.opened[0] || null, broken: u2.alerts[1]?.title,
+                     fresh: u3.alerts[0]?.title, later: u4.files[PATH] === old, err: u1.error || null }));
 
 // ٤
 const r4 = await run(u1.files[PATH], { inWidget: true, family: "large", server: server(WIDGET_VERSION) });
-say(drew(r4) && !bar(r4) && u1.files[PATH].includes('"/watchlist?tab=saqr"'), "٤ السكربتُ المحدَّث يعمل ويرسم الملخّص، وقسمُ العضو باقٍ", r4.error || "");
+const sent = r4.heads.find(h => h && h["X-Widget-Token"]);
+say(drew(r4) && !bar(r4) && u1.files[PATH].includes('"/watchlist?tab=saqr"') && u1.files[PATH].includes(JSON.stringify(WIDGET_RELEASE.label))
+    && sent?.["X-Widget-Version"] === WIDGET_VERSION,
+    "٤ السكربتُ المحدَّث يعمل ويرسم الملخّص، وقسمُ العضو وإصدارُه باقيان، ويرسل إصدارَه مع طلبه", r4.error || JSON.stringify(sent || {}));
+
+// ٥ الخادمُ والإعدادات
+const py = spawnSync("python3", ["-c", `
+import inspect, json
+from app.api.v1.endpoints import widget as W
+print(json.dumps({"ok": W.ver_of("${WIDGET_VERSION}"), "up": W.ver_of("ABCDEF12"), "none": W.ver_of(None), "bad": W.ver_of("x;drop"),
+                  "status": '"ver"' in inspect.getsource(W.token_status),
+                  "stamped": inspect.getsource(W.widget_summary).count("_stamp(db, x_widget_version)") == 1
+                             and inspect.getsource(W.widget_watchlist).count("_stamp(db, x_widget_version)") == 1}))
+`], { cwd: join(ROOT, "backend"), env: { ...process.env, PYTHONPATH: join(ROOT, "backend"), JWT_SECRET: "d951", APP_PASSWORD: "pw-d951",
+       SCHEDULER_ENABLED: "false", TELEGRAM_ENABLED: "false" }, encoding: "utf8" });
+let B = {};
+try { B = JSON.parse((py.stdout || "").trim().split("\n").pop()); } catch { B = { err: (py.stderr || "").split("\n").filter(Boolean).pop() }; }
+const card = readFileSync(join(FRONT, "src", "components", "settings", "WidgetCard.tsx"), "utf8");
+say(B.ok === WIDGET_VERSION && B.up === "abcdef12" && B.none === "legacy" && B.bad === "legacy" && B.status && B.stamped
+    && card.includes('data-role="widget-ver"') && card.includes('st?.ver === WIDGET_VERSION ? "current"') && card.includes("انسخ السكربت مرّةً أخيرة")
+    && card.includes("WIDGET_RELEASE.notes.map"),
+    "٥ الخادمُ يحفظ إصدارَ ما على الجوّال (وما ليس بصمةً «قديم»)، وحالُ الرمز تحمله، والإعداداتُ تعرض: محدَّث · يتوفّر · انسخ مرّةً أخيرة — وما الجديد",
+    JSON.stringify(B));
 console.log("\nالنتيجة: " + (bad ? "عطب ✖" : "نظيف ✔"));
 process.exit(bad);

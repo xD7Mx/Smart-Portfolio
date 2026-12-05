@@ -1,13 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { WIDGET_TEMPLATE, WIDGET_VERSION } from "./src/lib/widgetScript";
+import { WIDGET_RELEASE, WIDGET_TEMPLATE, WIDGET_VERSION } from "./src/lib/widgetScript";
 
 // ‏D950: كلُّ بناءٍ ينشر آخرَ قالبٍ لسكربت ويدجت الآيفون ونسختَه — فيحدّث الويدجتُ نفسَه بضغطة (‏.txt و‏.json لا تُخبَّأ أسبوعاً كالـ‏.js)
 const widgetUpdate = {
   name: "widget-update",
   generateBundle(this: { emitFile: (f: { type: "asset"; fileName: string; source: string }) => void }) {
     this.emitFile({ type: "asset", fileName: "widget/template.txt", source: WIDGET_TEMPLATE });
-    this.emitFile({ type: "asset", fileName: "widget/version.json", source: JSON.stringify({ v: WIDGET_VERSION }) });
+    this.emitFile({ type: "asset", fileName: "widget/version.json", source: JSON.stringify({ v: WIDGET_VERSION, ...WIDGET_RELEASE }) });
   },
 };
 
