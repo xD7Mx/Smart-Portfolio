@@ -282,7 +282,7 @@ function PerfW() {
     const by = new Map<string, any>();
     for (const p of points) by.set(String(p.date).slice(0, 7), p);  // آخر يومٍ يغلب
     /* ‏D930 (المالك 2026-12-05: «آخرُ ثلاثة أشهرٍ أحمر مع أنّ صافي الربح موجب — اجعل الأداءَ على صافي الربح لا فارق القيمة»):
-       الرقمُ واللونُ صافي الربح بالتعريف الموحّد — (السوقيةُ + النقد) − صافي الضخّ حتى ذلك الشهر — والعمودان رأسُ المال المضخوخ
+       الرقمُ واللونُ صافي الربح بالتعريف الموحّد — (السوقيةُ + النقد) − صافي الضخّ حتى ذلك الشهر — والعمودان رأسُ المال
        والثروة، فالفرقُ بينهما هو الرقمُ نفسُه. كان «السوقيةُ − تكلفةُ المراكز» وحده: لا نقدَ ولا ربحَ محقَّقاً ولا توزيعات.
        ولقطةٌ بلا سجلّ ضخٍّ تبقى على ما كانت (لا مرجعَ لصافي الربح فيها). */
     return [...by.entries()].slice(-8).map(([k, p]) => {
@@ -329,7 +329,7 @@ function PerfW() {
                         وهو الآن من درجة بيج التطبيق أعمقَ منها قليلاً كي
                         يُرى (انظر --paid-a في globals.css)، ويبقى النصف
                         الآخر (السوقية) دلالياً بلون الربح أو الخسارة. */}
-                    <div className="rounded-t-[3px]" title={`${m.net ? "رأس المال المضخوخ" : "المدفوع"} ${fmt(m.inv)}`}
+                    <div className="rounded-t-[3px]" title={`رأس المال ${fmt(m.inv)}`}
                       style={{ width: "42%", height: `${(m.inv / peak) * 100}%`,
                                background: "linear-gradient(180deg, var(--paid-a), var(--paid-b))" }} />
                     <div className="rounded-t-[3px]" title={`${m.net ? "الثروة" : "القيمة السوقية"} ${fmt(m.mv)} · صافي الربح ${m.gap >= 0 ? "+" : "−"}${fmt(Math.abs(m.gap))}`}
@@ -342,10 +342,10 @@ function PerfW() {
           </div>
           <div className="flex items-center gap-3 mt-2 shrink-0" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
             <span className="flex items-center gap-1.5">
-              <i style={{ width: 11, height: 3, borderRadius: 2, background: "var(--pos-ink)" }} />{months.some(m => m.net) ? "الثروة (سوقيةٌ + نقد)" : "القيمة السوقية"}</span>
+              <i style={{ width: 11, height: 3, borderRadius: 2, background: "var(--pos-ink)" }} />صافي الربح</span>
             <span className="flex items-center gap-1.5">
               <i style={{ width: 11, height: 3, borderRadius: 2,
-                          background: "linear-gradient(90deg, var(--paid-b), var(--paid-a))" }} />{months.some(m => m.net) ? "رأس المال المضخوخ" : "المدفوع"}</span>
+                          background: "linear-gradient(90deg, var(--paid-b), var(--paid-a))" }} />رأس المال</span>
           </div>
         </div>
       ) : points.length >= 2 ? (
@@ -365,7 +365,7 @@ function PerfW() {
                 contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 }}
                 labelStyle={{ color: "var(--tip-text)", fontWeight: 300, marginBottom: 4 }}
                 itemStyle={{ color: "var(--tip-text)" }}
-                formatter={(v: any, name: any) => [fmt2(v) + "", name === "market_value" ? "القيمة السوقية" : "المدفوع"]}
+                formatter={(v: any, name: any) => [fmt2(v) + "", name === "market_value" ? "القيمة السوقية" : "رأس المال"]}
                 cursor={{ stroke: "rgba(255,255,255,.18)", strokeWidth: 1 }}
               />
               <Area

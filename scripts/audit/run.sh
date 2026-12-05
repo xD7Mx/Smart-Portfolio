@@ -707,6 +707,7 @@ _node scripts/audit/a11y_names_d940.mjs || _note "$LINENO"   # ‏D940: لا ع�
 python3 scripts/audit/widget_members_d942.py || _note "$LINENO"   # ‏D942: ويدجتُ الآيفون لكلّ حساب، والأقسامُ مفعّلةٌ افتراضيّاً للعضو
 python3 scripts/audit/copy_style_d943.py || _note "$LINENO"   # ‏D943: دليلُ الصياغة من صميم المشروع — لا عاميّةَ ولا ضميرَ تملّكٍ لصقر، واسمُ القسم واحد
 python3 scripts/audit/saqr_research_d944.py || _note "$LINENO"   # ‏D944: صقر يتعلّم من مفكرة السوق كاملةً — قراءةُ العالم وشاهدُ القرار وجوابُ تيليجرام
+python3 scripts/audit/perf_legend_d945.py || _note "$LINENO"   # ‏D945: مفتاحُ «أداء المحفظة» — «صافي الربح» و«رأس المال»
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
