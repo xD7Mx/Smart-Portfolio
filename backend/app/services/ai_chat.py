@@ -701,7 +701,7 @@ async def answer(db, question: str, history: list | None = None,
         rules += saqr_brief.RULES
         try:                                                      # ‏D833: علمُ صقر من المكتبة — منهجٌ يحلّل به، لا بياناتٌ ولا مصدرٌ يُذكر
             from app.services import library_wisdom as LW
-            lib, _ = LW.saqr_block(18)
+            lib, _ = LW.saqr_block()                            # ‏D947: علمُه كلُّه — لا ثمانيةَ عشرَ مبدأً
             if lib:
                 rules += ("\n— " + lib + "وهذا منهجٌ تحلّل به لا بياناتٌ تُجيب منها: الأرقامُ والوقائعُ من «بيانات التطبيق» وحدها، "
                           "ولا تذكر كتاباً ولا المكتبةَ ولا مؤلّفاً في جوابك إلا إن سألك المالكُ عن مكتبته.")

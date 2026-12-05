@@ -63,16 +63,46 @@ async def fake_gen(prompt, key, ttl):
     return {"principles": [{"p": "لا تخاطر بأكثر من 2٪ من رأس المال في صفقة", "page": 9, "kind": "مخاطر"}]}
 AC._generate_obj = fake_gen
 
-# ── ١ الدراسة ──
+# ── ١ الدراسة — ‏D947: الكتابُ كلُّه قطعاً وكلُّ مبدأٍ فيه، والقراءةُ تُستأنف من حيث وقفت ──
+import re as _re   # noqa: E402
+from app.services import research_desk as RD   # noqa: E402
+LS._read_pages = lambda bid: [PAGE] * 150                      # نحو مئةٍ وخمسين ألفَ حرف ⇒ ثلاثُ قطع
+gem_calls: list[int] = []
+FAIL_AT = {"n": None}
+
+
+async def fake_gem(parts, max_tokens, temperature=0.1, deadline=0):
+    t = parts[0]["text"]
+    pg = [int(x) for x in _re.findall(r"\[صفحة (\d+)\]", t)]
+    k = int(_re.search(r"هذا الجزءُ (\d+) من", t).group(1))
+    gem_calls.append(k)
+    if FAIL_AT["n"] == k:
+        return None
+    return {"principles": [{"p": f"مبدأُ الجزء {k}: لا تشترِ سهماً مسارُه هابط", "page": pg[0], "kind": "مسار"},
+                           {"p": f"مبدأُ الجزء {k}: ضع الوقفَ تحت قاعدة الحجم", "page": pg[-1], "kind": "حجم"},
+                           {"p": "مبدأٌ بصفحةٍ مختلَقة", "page": 9999, "kind": "مخاطر"},
+                           {"p": " ".join(["كلمة"] * 30), "page": pg[0], "kind": "سلوك"}]}
+RD._gemini = fake_gem
 b = Book(1, "فنُّ المضاربة", "مؤلّفٌ ما")
 r1 = asyncio.run(LW.saqr_digest(b))
-n1 = len(calls)
+n1 = len(gem_calls)
 r2 = asyncio.run(LW.saqr_digest(b))
 stored = lastgood.load("lib:saqr:1") or {}
-check(r1 and [p["page"] for p in r1["principles"]] == [7, 12] and stored.get("principles") == r1["principles"] and n1 == 1 and len(calls) == 1 and r2["principles"] == r1["principles"]
-      and calls[0].startswith("ai:libsaqr:v1:1"),
-      "١ صقرٌ يدرس الكتابَ بعين المتداول: مبادئُ من نصّه برقم صفحةٍ موجودة (المختلَقةُ صفحتُها والطويلةُ تسقط)، تُحفظ مرّةً ولا يُعاد طلبُها",
-      f"{[p['page'] for p in (r1 or {}).get('principles', [])]} · نداءات {len(calls)}")
+# كتابٌ ثانٍ تنقطع قراءتُه عند الجزء الثاني ثمّ تُستأنف منه
+FAIL_AT["n"] = 2
+gem_calls.clear()
+b5 = Book(5, "كتابٌ طويل")
+p1 = asyncio.run(LW.saqr_digest(b5))
+first = list(gem_calls)
+FAIL_AT["n"] = None
+gem_calls.clear()
+p2 = asyncio.run(LW.saqr_digest(b5))
+check(r1 and r1.get("complete") and r1.get("chunks") == 3 and n1 == 3 and len(r1["principles"]) == 6 and stored.get("principles") == r1["principles"]
+      and n1 == 3 and r2["principles"] == r1["principles"] and all(p["page"] != 9999 for p in r1["principles"])
+      and first == [1, 2] and p1 and not p1.get("complete") and p1.get("done") == 1 and gem_calls == [2, 3] and p2.get("complete") and len(p2["principles"]) == 6,
+      "١ صقرٌ يدرس الكتابَ كلَّه قطعاً بعين المتداول — كلُّ مبدأٍ بصفحةٍ من قطعته (المختلَقةُ والطويلةُ تسقط)، يُحفظ ولا يُعاد طلبُه، والمنقطعُ يُستأنف من قطعته",
+      f"قطع {r1 and r1.get('chunks')} · مبادئ {len((r1 or {}).get('principles', []))} · نداءات {n1} ثمّ إعادةٌ بلا نداء · الانقطاع {first} ثمّ الاستئناف {gem_calls}")
+LS._read_pages = lambda bid: [PAGE] * 30
 
 # ── ٢ الفجرُ وبعد الإقلاع ──
 lw_src = (ROOT / "backend/app/services/library_wisdom.py").read_text(encoding="utf-8")
@@ -82,7 +112,11 @@ check("await saqr_digest(b)" in da and 'id="library_wisdom_dawn"' in sch and 'id
       and "job_library_wisdom, DateTrigger(" in sch,
       "٢ دراسةُ الفجر تشمل صقراً (الكتابُ نفسُه بعين المتداول)، وتعمل أيضاً بعد الإقلاع فلا ينتظر الفجر")
 
-# ── ٣ العلم ──
+# ── ٣ العلم ── (سجلّا البندِ الأوّل يُستبدلان بكتابٍ ثابتٍ فيُقاس الترتيبُ وحده)
+lastgood.save("lib:saqr:1", {"book_id": 1, "title": "فنُّ المضاربة", "v": 2, "complete": True, "principles": [
+    {"p": "لا تشترِ سهماً مسارُه هابطٌ مهما بدا رخيصاً", "page": 7, "kind": "مسار"},
+    {"p": "ضع الوقفَ تحت قاعدة الحجم لا عند رقمٍ مستدير", "page": 12, "kind": "حجم"}]})
+lastgood.save("lib:saqr:5", {"book_id": 5, "principles": []})
 asyncio.run(LW.digest(Book(1, "فنُّ المضاربة")))
 lastgood.save("lib:saqr:2", {"book_id": 2, "title": "الخيارات للمحترفين", "principles": [
     {"p": "اشترِ العقدَ الطويلَ الأجل فالتآكلُ يتسارع قرب الانتهاء", "page": 40, "kind": "خيارات"},
@@ -92,6 +126,10 @@ txt, v1 = LW.saqr_block()
 lastgood.save("lib:saqr:3", {"book_id": 3, "title": "سيكولوجيا السوق", "principles": [{"p": "التزم بخطّتك ولا تلاحق الخسارة", "page": 5, "kind": "سلوك"}]})
 _, v2 = LW.saqr_block()
 order = [k["p"] for k in ks]
+all_now = LW.saqr_knowledge()                                  # ‏D947: بلا حدٍّ — كلُّ مبدأٍ من كلّ كتاب
+blk_all, _ = LW.saqr_block()
+check(len(all_now) == 5 and "التزم بخطّتك" in blk_all and all(f"• {k['p']}" in blk_all for k in all_now),
+      "٣ب علمُه كلُّه بلا حدّ: كلُّ مبدأٍ من كلّ كتابٍ في كتلته (لا أربعةٌ وعشرون)", f"{len(all_now)} مبادئ من خمسة")
 check(len(order) == len(set(order)) == 4 and order[0] == "لا تشترِ سهماً مسارُه هابطٌ مهما بدا رخيصاً" and order[1].startswith("اشترِ العقدَ الطويل")
       and "لا تخاطر بأكثر من 2٪" in order[2] and order[3].startswith("ضع الوقفَ") and all(k.get("book") for k in ks)
       and txt and "فنُّ المضاربة" not in txt and "الخيارات للمحترفين" not in txt and "صفحة" not in txt and "• لا تشترِ سهماً" in txt and v1 and v2 != v1,
@@ -136,7 +174,7 @@ chat = (ROOT / "backend/app/services/ai_chat.py").read_text(encoding="utf-8")
 blk = chat[chat.index("rules = SYSTEM_RULES"):chat.index("prompt = (f\"{rules}")]
 fin = chat[chat.index('text = _strip_markup(text)\n        if lib_titles'):chat.index('return {"reply": text, "grounded": True, "source": "ai"}')]
 kept = LW.scrub("سطرٌ أوّل.\n- بندٌ ثانٍ", ["فنُّ المضاربة"])
-check("LW.saqr_block(18)" in blk and "منهجٌ تحلّل به لا بياناتٌ" in blk and 're.search(r"كتاب|كتب|مكتب", question)' in blk and "LW.scrub(text" in fin
+check("LW.saqr_block()" in blk and "منهجٌ تحلّل به لا بياناتٌ" in blk and 're.search(r"كتاب|كتب|مكتب", question)' in blk and "LW.scrub(text" in fin
       and kept == "سطرٌ أوّل.\n- بندٌ ثانٍ",
       "٥ جوابُ صقر للمالك: العلمُ منهجٌ في توجيهه لا بيانات، ولا يخرج في الجواب (إلا إن سأل المالكُ عن مكتبته)، والأسطرُ تبقى كما هي")
 

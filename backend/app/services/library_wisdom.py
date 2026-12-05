@@ -122,7 +122,8 @@ async def digest_all() -> dict:
 VISUAL_MAX_MB = 45                 # حدُّ «ملفّات» النموذج للـPDF خمسون — ويُترك هامش
 
 
-async def digest_visual(book, n_pages: int = 0, prompt: str | None = None, store: str = STORE, keep: int = 20) -> dict | None:
+async def digest_visual(book, n_pages: int = 0, prompt: str | None = None, store: str = STORE, keep: int | None = 20,
+                        max_tokens: int = 3000) -> dict | None:
     """قراءةٌ بصريةٌ لكتابٍ مصوَّرٍ أو نصُّه طلاسم — بطريقة القارئ البصريّ الخفيفة نفسِها (D565):
     يُرفع الملفُّ من القرص قطعاً فلا يُحمَل في الذاكرة، ويُحذف بعد القراءة، ولا يبدأ إن ضاقت الذاكرة."""
     import os
@@ -154,7 +155,7 @@ async def digest_visual(book, n_pages: int = 0, prompt: str | None = None, store
               "كلُّ مبدأٍ من الكتاب وحده، جملةٌ قصيرةٌ (عشرون كلمةً على الأكثر) بصيغة قاعدة، برقم صفحته في الملفّ. "
               'أعد JSON فقط: {"principles": [{"p": "المبدأ", "page": 12, "kind": "قيمة|توقيت|مخاطر|سلوك|محفظة|توزيعات"}]}')
     body = {"contents": [{"parts": [{"file_data": {"mime_type": "application/pdf", "file_uri": uri}}, {"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 3000}}
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": max_tokens}}
     obj = None
     try:
         record("gemini")
@@ -215,60 +216,114 @@ _SAQR_ASK = ("استخلص منه المبادئَ التي يعمل بها مت
 _SAQR_FMT = ('أعد JSON فقط:\n{"principles": [{"p": "المبدأ", "page": 12, "kind": "' + "|".join(SAQR_KINDS) + '"}]}')
 
 
-async def saqr_digest(book) -> dict | None:
-    """مبادئُ كتابٍ واحدٍ لصقر — تُستخلص مرّةً وتُحفظ (‏lib:saqr:{id})، أو يعاد المحفوظ."""
-    from app.services import lastgood
-    from app.services.library_service import _looks_garbled, _read_pages
-    key = SAQR_STORE.format(book.id)
-    old = lastgood.load(key)
-    if old and old.get("principles"):
-        return old
-    pages = _read_pages(book.id)
-    good = [p for p in pages if len((p or "").strip()) > 200 and not _looks_garbled(p)]
-    by = f" لـ{book.author}" if book.author else ""
-    if not pages or len(good) < 0.3 * max(1, len(pages)) or sum(len(p) for p in good) < 20_000:
-        vp = (f"اقرأ كتاب «{book.title}»{by} (الملفّ المرفق) قراءةَ متداولٍ محترف. {_SAQR_ASK} "
-              "كلُّ مبدأٍ من الكتاب وحده، جملةٌ قصيرةٌ (عشرون كلمةً على الأكثر) بصيغة قاعدةٍ تُطبَّق، برقم صفحته في الملفّ؛ "
-              f"وما لم يتناوله الكتابُ من الأصناف فلا تكتب له شيئاً. بين اثني عشر وأربعةٍ وعشرين مبدأ، الأهمُّ أوّلاً. {_SAQR_FMT}")
-        return await digest_visual(book, len(pages), prompt=vp, store=SAQR_STORE, keep=SAQR_KEEP)
-    pages = [p if (p in good) else "" for p in pages]
-    text = _sample(pages)
-    if len(text) < 2000:
-        return None
-    from app.services.ai_content import _generate_obj
-    prompt = f"""أنت «صقر» — متداولٌ ومحلّلٌ محترف — تدرس كتاب «{book.title}»{by} ليصير علماً تعمل به.
-{_SAQR_ASK}
+SAQR_V = 2                         # ‏D946/D947: الكتابُ كلُّه قطعاً لا عيّنة، وكلُّ مبدأٍ فيه لا اثنا عشر إلى أربعةٍ وعشرين
+CHUNK_CHARS = 60_000               # نحو ثلاثين صفحة — ومبادئُها تسعها مخرجاتُ النداء الواحد فلا يُقطع الجواب
+CHUNK_TOKENS = 8192
 
-قواعدُ ملزمة:
-- كلُّ مبدأ من نصّ الكتاب أدناه وحده، لا من معرفتك العامة. وإن لم تجد في النصّ مبدأً لصنفٍ فلا تكتب له شيئاً.
-- كلُّ مبدأ جملةٌ واحدةٌ قصيرة (لا تزيد على عشرين كلمة)، بصيغة قاعدةٍ تُطبَّق: «لا تدخل…»، «اخرج حين…».
-- اذكر رقمَ الصفحة التي جاء منها كما في علامة [صفحة N].
-- بين اثني عشر وأربعةٍ وعشرين مبدأ، الأهمُّ أوّلاً.
 
-النصّ:
-{text}
+def chunks(pages: list[str], size: int = CHUNK_CHARS) -> list[tuple[str, set[int]]]:
+    """الكتابُ كلُّه قطعاً متتالية بعلامات صفحاتها — لا صفحةَ تُسقط ولا عيّنة؛ وصفحةٌ أطولُ من القطعة قطعةٌ وحدها."""
+    out, buf, nums, size_now = [], [], set(), 0
+    for i, t in enumerate(pages):
+        t = " ".join((t or "").split())
+        if len(t) <= 200:
+            continue
+        piece = f"[صفحة {i + 1}] {t}"
+        if buf and size_now + len(piece) > size:
+            out.append(("\n".join(buf), nums))
+            buf, nums, size_now = [], set(), 0
+        buf.append(piece)
+        nums.add(i + 1)
+        size_now += len(piece)
+    if buf:
+        out.append(("\n".join(buf), nums))
+    return out
 
-{_SAQR_FMT}"""
-    obj = await _generate_obj(prompt, f"ai:libsaqr:v1:{book.id}", 365 * 24 * 3600)
-    valid_pages = {i + 1 for i, p in enumerate(pages) if len((p or "").strip()) > 200}
-    clean = []
+
+def _clean_principles(obj, valid) -> list[dict]:
+    out = []
     for it in (obj or {}).get("principles") or []:
         p = " ".join(str((it or {}).get("p") or "").split())
         try:
             pg = int((it or {}).get("page"))
         except (TypeError, ValueError):
             continue
-        if p and pg in valid_pages and len(p.split()) <= 26:
-            clean.append({"p": p, "page": pg, "kind": (it or {}).get("kind") or ""})
-    if not clean:
+        if p and valid(pg) and len(p.split()) <= 26:
+            out.append({"p": p, "page": pg, "kind": (it or {}).get("kind") or ""})
+    return out
+
+
+def _merge(base: list[dict], new: list[dict]) -> list[dict]:
+    seen = {x["p"] for x in base}
+    return base + [x for x in new if x["p"] not in seen and not seen.add(x["p"])]
+
+
+async def saqr_digest(book) -> dict | None:
+    """مبادئُ كتابٍ لصقر — ‏D947 (المالك: «تعلّمُه بلا حدود… فهل نسيتَ المكتبة»): يُقرأ الكتابُ كلُّه قطعةً قطعة ويُستخلص كلُّ مبدأٍ فيه
+    بلا عدد، وتُحفظ كلُّ قطعةٍ فور تمامها فما لم يُكمَل يُستأنف الليلةَ التالية من حيث وقف؛ وما استُخلص قبلُ (عيّنةُ ‏v1) يبقى ويُضمّ."""
+    from app.services import lastgood
+    from app.services.library_service import _looks_garbled, _read_pages
+    from app.services.usage_tracker import can_call
+    key = SAQR_STORE.format(book.id)
+    old = lastgood.load(key) or {}
+    if old.get("v") == SAQR_V and old.get("complete"):
+        return old
+    pages = _read_pages(book.id)
+    good = [p for p in pages if len((p or "").strip()) > 200 and not _looks_garbled(p)]
+    by = f" لـ{book.author}" if book.author else ""
+    base = old.get("principles") or []
+    if not pages or len(good) < 0.3 * max(1, len(pages)) or sum(len(p) for p in good) < 20_000:
+        vp = (f"اقرأ كتاب «{book.title}»{by} (الملفّ المرفق) كلَّه قراءةَ متداولٍ محترف. {_SAQR_ASK} "
+              "استخلص **كلَّ** مبدأٍ يرد في الكتاب كلِّه — لا عددَ أدنى ولا أعلى — كلُّ مبدأٍ من الكتاب وحده، جملةٌ قصيرةٌ (عشرون كلمةً على الأكثر) "
+              f"بصيغة قاعدةٍ تُطبَّق، برقم صفحته في الملفّ؛ وما لم يتناوله الكتابُ من الأصناف فلا تكتب له شيئاً. {_SAQR_FMT}")
+        rec = await digest_visual(book, len(pages), prompt=vp, store=SAQR_STORE, keep=None, max_tokens=32768)
+        if rec:
+            rec = {**rec, "principles": _merge(base, rec["principles"]), "v": SAQR_V, "complete": True}
+            lastgood.save(key, rec)
+        return rec or (old if base else None)
+    pages = [p if (p in good) else "" for p in pages]
+    parts = chunks(pages)
+    if not parts:
+        return old if base else None
+    from app.services import research_desk as RD
+    rec = old if old.get("v") == SAQR_V else {"book_id": book.id, "title": book.title, "author": book.author, "principles": base,
+                                              "v": SAQR_V, "done": 0}
+    rec["chunks"] = len(parts)
+    for i in range(int(rec.get("done") or 0), len(parts)):
+        if not can_call("gemini"):
+            break
+        text, nums = parts[i]
+        prompt = f"""أنت «صقر» — متداولٌ ومحلّلٌ محترف — تدرس كتاب «{book.title}»{by} كلَّه ليصير علماً تعمل به. هذا الجزءُ {i + 1} من {len(parts)}.
+{_SAQR_ASK}
+
+قواعدُ ملزمة:
+- استخلص **كلَّ** مبدأٍ يرد في هذا الجزء — لا عددَ أدنى ولا أعلى؛ وإن خلا الجزءُ من مبدأٍ فالقائمةُ فارغة.
+- كلُّ مبدأ من نصّ الجزء أدناه وحده، لا من معرفتك العامة.
+- كلُّ مبدأ جملةٌ واحدةٌ قصيرة (لا تزيد على عشرين كلمة)، بصيغة قاعدةٍ تُطبَّق: «لا تدخل…»، «اخرج حين…».
+- اذكر رقمَ الصفحة التي جاء منها كما في علامة [صفحة N].
+
+النصّ:
+{text}
+
+{_SAQR_FMT}"""
+        obj = await RD._gemini([{"text": prompt}], max_tokens=CHUNK_TOKENS, temperature=0.2, deadline=150.0)
+        if not isinstance(obj, dict):
+            break                                                 # يُستأنف من هذه القطعة في الدورة التالية
+        rec["principles"] = _merge(rec["principles"], _clean_principles(obj, lambda pg, n=nums: pg in n))
+        rec["done"] = i + 1
+        lastgood.save(key, rec)
+    rec["complete"] = int(rec.get("done") or 0) >= len(parts)
+    if rec["principles"]:
+        lastgood.save(key, rec)
+        if rec["complete"]:
+            logger.info(f"المكتبة/صقر: «{book.title}» دُرس كلُّه — {len(rec['principles'])} مبدأً من {len(parts)} قطعة")
+        return rec
+    if rec["complete"]:
         logger.warning(f"المكتبة/صقر: لم يُستخلص مبدأٌ موثَّقٌ من «{book.title}»")
-        return None
-    rec = {"book_id": book.id, "title": book.title, "author": book.author, "principles": clean[:SAQR_KEEP]}
-    lastgood.save(key, rec)
-    return rec
+    return None
 
 
-def saqr_knowledge(limit: int = 24) -> list[dict]:
+def saqr_knowledge(limit: int | None = None) -> list[dict]:
     """علمُ صقر من المكتبة كلِّها بالتناوب بين الكتب — الأهمُّ من كلّ كتابٍ أوّلاً، وفي كلّ دورةٍ مبادئُه بعين المتداول قبل مبادئ الاستثمار —
     كلٌّ بكتابه وصفحته (داخلياً)."""
     from app.services import lastgood
@@ -279,9 +334,10 @@ def saqr_knowledge(limit: int = 24) -> list[dict]:
             if b.get("principles"):
                 books.append(b)
     out, seen, i = [], set(), 0
-    while len(out) < limit and any(i < len(b["principles"]) for b in books):
+    room = lambda: limit is None or len(out) < limit              # noqa: E731 — ‏D947: بلا حدٍّ افتراضاً
+    while room() and any(i < len(b["principles"]) for b in books):
         for b in books:
-            if i < len(b["principles"]) and len(out) < limit:
+            if i < len(b["principles"]) and room():
                 p = b["principles"][i]
                 if p["p"] not in seen:
                     seen.add(p["p"])
@@ -302,7 +358,7 @@ def saqr_titles() -> list[str]:
     return sorted(ts)
 
 
-def saqr_block(limit: int = 24) -> tuple[str, str]:
+def saqr_block(limit: int | None = None) -> tuple[str, str]:
     """كتلةُ المعرفة في توجيه النموذج ⇐ (النصّ، بصمتُه) — والنصُّ فارغٌ إن لم يدرس صقرٌ كتاباً بعد. داخليةٌ: لا كتبَ ولا صفحاتٍ فيها."""
     import hashlib
     ks = saqr_knowledge(limit)
