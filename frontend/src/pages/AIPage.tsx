@@ -296,7 +296,7 @@ export default function AIPage() {
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
                       <span className="text-[var(--ink)] font-semibold text-sm truncate">{op.name}</span>
-                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize:9}}>مبخّس</span>}
+                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize:9.5}}>مبخّس</span>}
                     </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
                       <span className="tag-b" style={{fontSize:10}}>{op.symbol}</span>

@@ -16,6 +16,7 @@ connection timed out» — والصفحاتُ كلُّها تسقط بخطأ ‎
   ٢ وكلُّها تنجح (‏200) في نحو زمن الانتظار — لا طابورَ على المجمّع
   ٣ والعزلُ باقٍ: الطلبُ بترويسة محفظةٍ ثانية يقرأ حيازاتِها هي، وبلا ترويسةٍ يقرأ الافتراضية
   ٤ ونقاطُ تحليل الذكاء للمحفظة تُنهي معاملةَ القراءة قبل انتظار النموذج (لا اتّصالَ محجوزٌ أثناءه)
+  ٥ والطيُّ لا يُسقط الطلبَ أبداً — ولو كانت الجلسةُ بديلةً أو فشل الحفظُ والتراجعُ معاً
 
     SP_PG_PORT=55432 SP_PG_HOST=/var/tmp/sppg python3 scripts/audit/db_pool_hold_d937.py
 """
@@ -123,6 +124,19 @@ async def main():
         r2 = await c.get("/api/v1/ai/risk", headers=H)
         R["ai_codes"] = [r1.status_code, r2.status_code]
         R["eval_held"], R["risk_held"] = probe.get("eval_held"), probe.get("risk_held")
+    # ٥ الطيُّ لا يُسقط الطلبَ أبداً — ولو كانت الجلسةُ بديلةً بلا commit ولا rollback (قِيس في اللجنة 139: حارسُ D934)
+    from app.core.database import release
+    class Bare:
+        pass
+    class Broken:
+        def in_transaction(self): return True
+        async def commit(self): raise RuntimeError("commit failed")
+        async def rollback(self): raise RuntimeError("rollback failed")
+    try:
+        await release(Bare()); await release(Broken())
+        R["release_safe"] = True
+    except Exception as e:
+        R["release_safe"] = f"{type(e).__name__}: {e}"
     print("RESULT " + json.dumps(R, ensure_ascii=False))
 asyncio.run(main())
 '''
@@ -151,5 +165,6 @@ else:
           f"الافتراضيّة {R['h_default']} · الثانية {R['h_second']}")
     check(R["ai_codes"] == [200, 200] and R["eval_held"] == 0 and R["risk_held"] == 0,
           "٤ تحليلُ المحفظة يُنهي معاملةَ القراءة قبل انتظار النموذج", f"الرموز {R['ai_codes']} · المحجوزُ أثناء الانتظار {R['eval_held']} · {R['risk_held']}")
+    check(R.get("release_safe") is True, "٥ طيُّ المعاملة لا يُسقط الطلبَ أبداً — ولو فشل الحفظُ والتراجعُ معاً", str(R.get("release_safe")))
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

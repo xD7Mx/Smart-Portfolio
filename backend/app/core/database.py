@@ -115,7 +115,10 @@ async def release(session: AsyncSession) -> None:
         if session.in_transaction():
             await session.commit()
     except Exception:                                             # noqa: BLE001 — معاملةٌ فاشلةٌ تُطوى ولا تُسقط الطلب
-        await session.rollback()
+        try:
+            await session.rollback()
+        except Exception:                                         # noqa: BLE001 — والطيُّ نفسُه لا يُسقط الطلبَ أبداً (قِيس: جلسةٌ بديلةٌ بلا rollback في حارس D934)
+            pass
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

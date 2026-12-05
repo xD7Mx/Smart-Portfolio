@@ -172,11 +172,11 @@ async def upload_avatar(file: UploadFile = File(...), _: None = Depends(require_
     # ‏D916: الحجمُ قبل القراءة — كانت الصورةُ تُقرأ كلُّها إلى الذاكرة (حتى 80 م.ب يقبلها nginx) ثمّ يُرفض ما فوق 5
     if (file.size or 0) > 5 * 1024 * 1024:
         from fastapi import HTTPException
-        raise HTTPException(400, "حجم الصورة كبير (الحدّ ٥ ميجابايت).")
+        raise HTTPException(400, "حجم الصورة كبير (الحدّ 5 ميجابايت).")
     raw = await file.read()
     if len(raw) > 5 * 1024 * 1024:
         from fastapi import HTTPException
-        raise HTTPException(400, "حجم الصورة كبير (الحدّ ٥ ميجابايت).")
+        raise HTTPException(400, "حجم الصورة كبير (الحدّ 5 ميجابايت).")
     try:
         os.makedirs(os.path.dirname(user_path(_AVATAR_PATH)), exist_ok=True)
         with open(user_path(_AVATAR_PATH), "wb") as f:

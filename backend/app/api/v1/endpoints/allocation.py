@@ -343,7 +343,7 @@ class ThresholdUpdate(BaseModel):
     @classmethod
     def _t(cls, v):
         if v is not None and (v < 0 or v > 500):
-            raise ValueError("العتبة يجب أن تكون بين صفر و٥٠٠٪.")
+            raise ValueError("العتبة يجب أن تكون بين صفر و500٪.")
         return v
 
 

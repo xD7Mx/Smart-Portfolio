@@ -893,12 +893,12 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
               <div>
                 <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">الاتجاه الفنّي</p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] text-[var(--ink-muted)]">السعر فوق متوسّط ٥٠</span>
+                  <span className="text-[10px] text-[var(--ink-muted)]">السعر فوق متوسّط 50</span>
                   <Seg value={ma50} set={setMa50} opts={[["above", "فوق"], ["below", "تحت"]]} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">فوق متوسّط ٢٠٠</span>
+                  <span className="text-[10px] text-[var(--ink-muted)]">فوق متوسّط 200</span>
                   <Seg value={ma200} set={setMa200} opts={[["above", "فوق"], ["below", "تحت"]]} />
                   {/* المصطلح مشروحٌ في مكانه لا في حاشيةٍ أسفل الشاشة. */}
-                  <span className="text-[10px] text-[var(--ink-muted)]" title="متوسّط ٥٠ يوماً مقابل متوسّط ٢٠٠ يوم">
+                  <span className="text-[10px] text-[var(--ink-muted)]" title="متوسّط 50 يوماً مقابل متوسّط 200 يوم">
                     تقاطع المتوسّطين
                   </span>
                   <Seg value={trend} set={setTrend} opts={[["golden", "صاعد"], ["death", "هابط"]]} />
@@ -1093,7 +1093,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                             <ShariaBadge status={r.sharia} size={12} />
                             <div className="text-[var(--ink)] text-[12px] font-semibold truncate max-w-[140px]">{r.name}</div>
                           </div>
-                          <span className="tag-b" style={{ fontSize: 9 }}>{r.symbol}</span>
+                          <span className="tag-b" style={{ fontSize: 9.5 }}>{r.symbol}</span>
                         </div>
                       </div>
                     </td>
@@ -1132,7 +1132,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                       style={{ color: r.finance_score == null ? "var(--ink-muted)" : safeColor(r.finance_score) }}>
                       {r.finance_score == null ? "—" : Math.round(r.finance_score)}
                       {r.finance_score != null && (r.stmt_age_days ?? 0) > 200 && (
-                        <span className="align-super text-[8px]"
+                        <span className="align-super text-[9.5px]"
                           style={{ color: "var(--warn-ink)" }}>•</span>
                       )}
                     </td>

@@ -256,7 +256,7 @@ function IpoValueCalc() {
         <Field label="عدد الأسهم بعد الطرح">
           <input className="input" type="text" inputMode="decimal" lang="en" placeholder="0" value={shares} onChange={e => setShares(e.target.value)} />
         </Field>
-        <Field label="صافي الربح (آخر ١٢ شهراً)">
+        <Field label="صافي الربح (آخر 12 شهراً)">
           <input className="input" type="text" inputMode="decimal" lang="en" placeholder="0" value={profit} onChange={e => setProfit(e.target.value)} />
         </Field>
         <Field label="حقوق الملكية بعد الطرح">

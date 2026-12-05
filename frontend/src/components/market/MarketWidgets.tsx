@@ -227,7 +227,7 @@ export function ReturnDistributionCard({ movers }: { movers: any }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={dist} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 9, fill: "var(--ink-muted)" }} interval={0} />
+              <XAxis dataKey="label" tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} interval={0} />
               <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={32} />
               <Tooltip {...TIP} cursor={{ fill: "rgba(148,163,184,.08)" }} formatter={(v: any) => [v + " شركة", "العدد"]} />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
@@ -411,11 +411,11 @@ export function LiquidityCard({ movers }: { movers?: any }) {
             <div style={{ height: 120 }} dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bars} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="date" tick={{ fontSize: 9, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={18} />
+                  <XAxis dataKey="date" tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={18} />
                   {/* مستويات القياس على اليسار: الرقم مجرّداً بالمليار (خانة
                       أفراد/عشرات) بلا كلمة «مليار» — الوحدة مفهومة من العنوان.
                       عرض كافٍ + هامش يسار صفري حتى لا يُقصّ الرقم الصحيح. */}
-                  <YAxis tick={{ fontSize: 9, fill: "var(--ink-muted)" }} width={34}
+                  <YAxis tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} width={34}
                     tickFormatter={(v: number) => {
                       const b = v / 1e9;
                       return b >= 10 ? b.toFixed(0) : b.toFixed(1);

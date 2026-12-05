@@ -244,7 +244,7 @@ export default function MainLayout() {
             <div className="relative shrink-0">
               <Icon size={18} />
               {id === "notifications" && unread > 0 && (
-                <span className="notif-count absolute -top-1 -right-1 min-w-[16px] h-4 px-[3px] bg-[var(--neg-ink)] text-[10px] rounded-full flex items-center justify-center leading-none">
+                <span className="notif-count absolute -top-1 -right-1 min-w-[16px] h-4 px-[3px] bg-[var(--badge-neg)] text-[10px] rounded-full flex items-center justify-center leading-none">
                   {unread}
                 </span>
               )}
@@ -283,7 +283,7 @@ export default function MainLayout() {
         <div className="flex-1 flex items-center justify-end">
           <NavLink to="/notifications" className="press relative shrink-0 text-[var(--ink)] hover:text-[var(--ink)] p-1">
             <Bell size={20} />
-            {unread > 0 && <span className="notif-count absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-[3px] bg-[var(--neg-ink)] text-[10px] rounded-full flex items-center justify-center leading-none">{unread}</span>}
+            {unread > 0 && <span className="notif-count absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-[3px] bg-[var(--badge-neg)] text-[10px] rounded-full flex items-center justify-center leading-none">{unread}</span>}
           </NavLink>
         </div>
       </div>

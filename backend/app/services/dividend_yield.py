@@ -72,7 +72,7 @@ def resolve(symbol: str, price: float | None,
     dps = (store_row or {}).get("dps_ttm")
     if (isinstance(dps, (int, float)) and not isinstance(dps, bool) and dps > 0
             and isinstance(price, (int, float)) and price > 0):
-        return round(dps / price * 100, 2), "توزيعات ١٢ شهراً ÷ السعر"
+        return round(dps / price * 100, 2), "توزيعات 12 شهراً ÷ السعر"
 
     # ══ لا توزيعَ رقمٌ لا فراغ (بأمر المالك · D505) ══ «لا أريد خليةً فارغة»: من
     # لجدول «تداول» سجلٌّ محفوظٌ له ولم يوزّع في اثني عشر شهراً فعائدُه صفرٌ مقيس

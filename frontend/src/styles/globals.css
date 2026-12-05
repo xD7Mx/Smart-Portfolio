@@ -420,6 +420,9 @@ html.light .wb-v { background: transparent; color: #6d28d9; }
    background regardless of theme (the general .text-white light-mode
    override doesn't apply here). */
 .notif-count { color: #fff !important; }
+/* ‏D938: أرضيةُ عدّاد الإشعارات — كانت ‎--neg-ink‎ وهو في الداكن ‎#f87171‎: الأبيضُ عليه ‎2.77:1‎ (قِيس على كلّ شاشة).
+   أحمرٌ مصمَتٌ واحدٌ للمظهرين يحمل الأبيضَ ‎4.83:1‎ */
+:root { --badge-neg: #dc2626; }
 .notif-msg { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
 .notif-time { font-size: 11px; color: var(--ink); margin-top: 6px; }
 
@@ -2955,6 +2958,8 @@ html.light { --ev-orange: #c2410c; }
   color: var(--ink-muted); background: transparent; border: 0;
 }
 .inline-search-btn:hover { color: var(--ink); }
+/* ‏D938: هدفُ لمسٍ ‎32px‎ على شاشات اللمس — كان ‎26×26‎ في صفحة السوق (أصغرُ هدفٍ في الميثاق ‎32px‎) */
+@media (pointer: coarse) { .inline-search-btn { width: 32px; height: 32px; flex-basis: 32px; } }
 .inline-search-input {
   flex: 1 1 auto; min-width: 0; height: 26px;
   background: transparent; border: 0; outline: none;

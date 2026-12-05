@@ -135,7 +135,7 @@ def build(features: dict, periods: list[dict] | None,
             else:
                 sc, tone = 85.0, "green"
                 verdict = "عددُ الأسهم مستقرّ — لا تخفيف"
-            reads.append({"key": "share_dilution", "label": "تخفيفُ الحصّة (٣ سنوات)",
+            reads.append({"key": "share_dilution", "label": "تخفيفُ الحصّة (3 سنوات)",
                           "value": round(chg, 1), "unit": "%", "score": sc,
                           "tone": tone, "verdict": verdict})
     else:

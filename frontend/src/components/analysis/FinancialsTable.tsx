@@ -219,7 +219,7 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
                               إلى اليمين فتغلب الوراثة من الأب المُوسَّط.
                               قِيس الانحراف قبلها: ‏28px في كل خانة —
                               والرقم تحته على المحور، فيبدو العمود مائلاً. */}
-                          <div className="text-center text-[9px] text-[var(--ink-muted)] leading-tight tabular-nums"
+                          <div className="text-center text-[9.5px] text-[var(--ink-muted)] leading-tight tabular-nums"
                             dir="ltr">{head}</div>
                           <div className="text-center text-[12px] tabular-nums text-[var(--ink)] leading-tight mt-0.5">
                             {v == null ? "—" : row.pct ? pctOf(v) : row.ratio ? v.toFixed(2) : brief(v)}

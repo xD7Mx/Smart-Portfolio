@@ -254,8 +254,8 @@ function ScoreTrend({ score, color }: { score: number; color: string }) {
       {/* العتبتان مكتوبتان: الخطّ يقول الاتجاه، وهذه تقول أين تقف منه. */}
       <div className="flex items-center justify-between text-[10px] mt-1" style={{ color: "var(--ink-muted)" }}>
         {/* «جيّدة» يميناً و«متوسّطة» يساراً — بأمر المالك. */}
-        <span>جيّدة عند ٧٠</span>
-        <span>متوسّطة عند ٤٥</span>
+        <span>جيّدة عند 70</span>
+        <span>متوسّطة عند 45</span>
       </div>
     </div>
   );

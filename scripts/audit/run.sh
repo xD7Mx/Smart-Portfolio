@@ -701,6 +701,8 @@ python3 scripts/audit/saqr_mirror_d935.py || _note "$LINENO"   # ‏D935: صقر
 _node scripts/audit/saqr_mirror_ui_d935.mjs || _note "$LINENO"   # ‏D935: «صقري» في غرفة التداول للعضو — والمختبرُ للمالك
 python3 scripts/audit/members_portfolio_ai_d936.py || _note "$LINENO"   # ‏D936: «محفظتي» لكلّ حسابٍ من محفظته — مخزنُ التحليل بمفتاح الحساب وحدٌّ يوميٌّ للعضو
 python3 scripts/audit/db_pool_hold_d937.py || _note "$LINENO"   # ‏D937: طلبٌ محميٌّ لا يحجز اتّصالاً بالقاعدة وهو ينتظر مصدراً خارجيّاً (ولا نموذجَ الذكاء)
+python3 scripts/audit/ui_floor_d938.py || _note "$LINENO"   # ‏D938: أرضيّةُ الخطّ ‎9.5px‎ · عدّادُ الإشعارات في الداكن · هدفُ لمس البحث · صفحةُ الشركة بلا «تداول»
+python3 scripts/audit/latin_digits_d939.py || _note "$LINENO"   # ‏D939: لا رقمَ هنديّاً في نصٍّ يراه المستخدم
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

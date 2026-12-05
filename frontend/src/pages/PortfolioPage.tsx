@@ -1150,7 +1150,7 @@ function PortfolioMetricsCard() {
     // الخانة التاسعة: أين حيازاتك من قمّتها السنوية — سؤال «أأضخّ الآن؟»،
     // وهو القرار الذي يتكرّر شهرياً في محفظةٍ أغلبها نقدٌ ينتظر.
     // تتلوّن دائماً بتدرّج معناها: كلما ابتعدت عن القمّة اتّسعت مسافة الصعود.
-    { lbl: "عن قمّة ٥٢ أسبوعاً", val: pct(m.off_high_pct, 1),
+    { lbl: "عن قمّة 52 أسبوعاً", val: pct(m.off_high_pct, 1),
       /* قيمٌ سداسية مصمَّمة للمظهر الداكن كانت 1.75:1 على الورق الفاتح —
          أضعف نصٍّ في الشاشة. الرموز مضبوطة للمظهرين. */
       color: m.off_high_pct == null ? undefined
@@ -1695,7 +1695,7 @@ export function RebalanceCard() {
                     <div className="leading-tight"
                          title={"دخلُ توزيعاتٍ سنويٌّ متوقَّع بأسعار اليوم"
                                 + (income.unknown ? ` — ${income.unknown} شركة بلا عائد معلوم، خارج الحساب` : "")}>
-                      <div className="text-[9px] text-[var(--ink-muted)]">توزيعات الآن</div>
+                      <div className="text-[9.5px] text-[var(--ink-muted)]">توزيعات الآن</div>
                       <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">
                         {fmt(Math.round(income.now))}
                       </span>
@@ -1708,7 +1708,7 @@ export function RebalanceCard() {
                     <div className="leading-tight"
                          title={"معدّل عائد التوزيعات مرجّحاً بالوزن المستهدف، ودخلُه بعد توظيف النقد"
                                  + (dyAgg.unknown ? ` — ${dyAgg.unknown} شركة بلا عائد معلوم` : "")}>
-                      <div className="text-[9px] text-[var(--ink-muted)]">
+                      <div className="text-[9.5px] text-[var(--ink-muted)]">
                         عند الهدف · {dyWeighted.toFixed(2)}%
                       </div>
                       <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">

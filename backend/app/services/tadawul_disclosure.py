@@ -34,7 +34,12 @@ async def _endpoint() -> str | None:
     if hit:
         return hit
     from app.services.tadawul_http import fetch
-    st, page = await fetch(PAGE)
+    try:
+        st, page = await fetch(PAGE)
+    except Exception as e:                                          # noqa: BLE001
+        # ‏D938: «تداول» لا يُصاب (شبكةٌ أو وسيط) ⇒ لا نقطة — كان الاستثناءُ يصعد إلى صفحة الشركة خطأً ‎500‎ بدل «غير متوفّر»
+        logger.debug("اكتشافُ نقطة الإفصاحات تعذّر: {}", type(e).__name__)
+        return None
     if st != 200 or not page:
         return None
     mb = _BASE.search(page)
