@@ -709,6 +709,7 @@ python3 scripts/audit/copy_style_d943.py || _note "$LINENO"   # ‏D943: دلي�
 python3 scripts/audit/saqr_research_d944.py || _note "$LINENO"   # ‏D944: صقر يتعلّم من مفكرة السوق كاملةً — قراءةُ العالم وشاهدُ القرار وجوابُ تيليجرام
 python3 scripts/audit/perf_legend_d945.py || _note "$LINENO"   # ‏D945: مفتاحُ «أداء المحفظة» — «صافي الربح» و«رأس المال»
 python3 scripts/audit/saqr_unlimited_d946.py || _note "$LINENO"   # ‏D946: تعلّمُ صقر من مفكرة السوق غيرُ محدود — حفظاً وقراءةً واستخلاصاً وعرضاً
+python3 scripts/audit/saqr_appmind_d948.py || _note "$LINENO"   # ‏D948: صقر يقرأ عقلَ التطبيق — السعرُ العادل والدرجة والمكرّر ونموذجُ الأبحاث
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

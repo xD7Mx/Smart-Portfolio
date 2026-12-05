@@ -89,7 +89,7 @@ R["world"] = {"prompt_research": "خلاصةُ تقارير الأبحاث" in p
 # ٥ المجلس وتيليجرام
 from app.services import saqr_council as SC
 ev = {"side": "long", "market": "sa", "ccy": "ريال", "price": 95.0, "research": SR.for_symbol(D, "1120", "البنوك")}
-R["judge_sa"] = [m["role"] for m in SC.judge(ev)["members"]][-1]
+R["judge_sa"] = next((m["role"] for m in SC.judge(ev)["members"] if m["role"] == "تقارير الأبحاث"), None)   # ‏D948: ولها تاليٌ «محرّكات التطبيق»
 R["judge_us"] = "تقارير الأبحاث" in [m["role"] for m in SC.judge({**ev, "market": "us", "ccy": "$"})["members"]]
 from app.services import saqr_brief as SB
 R["brief"] = "قراءة تقارير الأبحاث" in SB.knowledge()
@@ -125,6 +125,6 @@ else:
           "٤ قراءةُ العالم بالعناوين والتقارير معاً — أرقامُ التقارير مقبولة، واسمُ البيت لا يرد في كلام صقر", json.dumps(w, ensure_ascii=False))
     check(R["judge_sa"] == "تقارير الأبحاث" and R["judge_us"] is False and R["brief"],
           "٥ المجلسُ السعوديُّ يحمل شاهدَ التقارير والأمريكيُّ لا، وجوابُ تيليجرام يعرفها",
-          f"آخرُ شاهدٍ سعوديّ «{R['judge_sa']}» · الأمريكيّ {R['judge_us']} · تيليجرام {R['brief']}")
+          f"شاهدُ السعوديّ «{R['judge_sa']}» · الأمريكيّ {R['judge_us']} · تيليجرام {R['brief']}")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

@@ -29,7 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from loguru import logger
 
 ROLES = ("المسار", "الرسم", "الحجم", "النتائج", "الأخبار", "الأحداث", "الحيتان", "المحلّلون")   # ‏D818: «الحجم» — الفوليوم بروفايل
-ROLES_SA = ROLES + ("تقارير الأبحاث",)                            # ‏D944: مفكرةُ السوق — للسوق السعوديّ وحده (التقاريرُ سعودية)
+ROLES_SA = ROLES + ("تقارير الأبحاث", "محرّكات التطبيق")         # ‏D944: مفكرةُ السوق · ‏D948: عقلُ التطبيق — للسوق السعوديّ وحده
 W = {"ok": 9, "na": 0, "warn": -7}
 ORD = {2: "الثاني", 3: "الثالث", 4: "الرابع", 5: "الخامس"}
 BUY_W = ("شراء", "زيادة", "تجميع", "متفوق", "تفوق")
@@ -333,6 +333,8 @@ def judge(ev: dict) -> dict:
     if market == "sa":                                            # ‏D944: تقاريرُ مفكرة السوق — رأيُها في الشركة أو اتّفاقُها على قطاعها
         from app.services import saqr_research as SR
         mem.append(SR.member(side, ev.get("research"), ev.get("price")))
+        from app.services import saqr_appmind as AM                # ‏D948: محرّكاتُ التطبيق — السعرُ العادل والدرجةُ والمكرّر
+        mem.append(AM.member(side, ev.get("app")))
     veto = [m for m in mem if m["v"] == "veto"]
     oks, warns = sum(1 for m in mem if m["v"] == "ok"), sum(1 for m in mem if m["v"] == "warn")
     score = 50 + sum(W.get(m["v"], 0) for m in mem)
@@ -341,7 +343,7 @@ def judge(ev: dict) -> dict:
     score = int(max(0, min(100, round(score))))
     verdict = "يرفض" if veto else "يوافق" if score >= 70 and warns <= 1 else "يوافق بتحفّظ"
     return {"members": mem, "veto": bool(veto), "veto_why": [f"{m['role']}: {m['say']}" for m in veto], "oks": oks, "warns": warns,
-            "score": score, "verdict": verdict}
+            "score": score, "verdict": verdict, **({"app_lines": (ev.get("app") or {}).get("lines") or []} if market == "sa" else {})}
 
 
 def lines(bd: dict) -> list[str]:
@@ -387,6 +389,8 @@ async def link(sym: str, name: str | None, market: str, side: str, bd: dict, cha
            "evidence": [{"role": m["role"], "verdict": {"ok": "يوافق", "warn": "يتحفّظ", "veto": "يرفض", "na": "غير متوفّر"}[m["v"]], "say": m["say"]}
                         for m in bd["members"]],
            "saqr": {"verdict": bd["verdict"], "score": bd["score"]}}
+    if bd.get("app_lines"):                                      # ‏D948: ملفُّ الشركة من محرّكات التطبيق كلّه — يزنه مع الشواهد
+        ctx["app_engines"] = bd["app_lines"]
     if chart:
         ctx["chart"] = {k: chart.get(k) for k in ("setup", "where", "entry", "target", "stop", "rr", "horizon") if chart.get(k) is not None}
         ctx["zones"] = [{"name": z.get("name"), "lo": z.get("lo"), "hi": z.get("hi")} for z in chart.get("zones") or []]
@@ -774,6 +778,11 @@ async def collect(market: str, cands: list[dict], ctx: dict, conc: int = 4, flow
                 ev["research"] = SR.for_symbol(SR.current(), s, SM.sector_of(s, market, c.get("sector")))
             except Exception:                                     # noqa: BLE001
                 ev["research"] = None
+            try:                                                  # ‏D948: عقلُ التطبيق — من مخازنه وحدها
+                from app.services import saqr_appmind as AM
+                ev["app"] = AM.facts(s, c.get("price"))
+            except Exception:                                     # noqa: BLE001
+                ev["app"] = None
         evs[s] = ev
     await asyncio.gather(*(one(c) for c in cands))
     news = await read_news(market, heads, names)
