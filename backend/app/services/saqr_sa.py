@@ -549,6 +549,8 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
                     + " (تقديرٌ من تذبذبه لا وعد).") if best.get("p_win") is not None else "نسبةُ النجاح غيرُ متوفّرة لهذا السهم.",
                    f"الوقف {best['stop']:.2f} ({best.get('stop_label') or ''}) والهدف {best['target']:,.2f} ({best['target_label']})." + (f" {fac_why}." if fac_why else "")]
             pos = SQ.buy(st, {k: v for k, v in best.items() if k not in ("board", "chart_read", "p_win", "algo", "fund")}, qty, why, kind="stock")
+            from app.services import saqr_learn as SL              # ‏D949: حكمُ كلِّ شاهدٍ يومَ الدخول — مادّةُ تعلّمه
+            SL.stamp(pos, best["board"])
             pos["results_state"] = best["results_state"]
             pos["reg0"] = reg.get("verdict")                      # ‏D909: حالُ تاسي لحظةَ الشراء — «انقلب» يُقاس عليها
             st["day"]["new"] = (st["day"].get("new") or 0) + 1

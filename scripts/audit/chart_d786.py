@@ -140,7 +140,7 @@ CALLS = []
 async def fake_gemini(parts, max_tokens=0, temperature=0, **k):   # ‏D806: ومهلةُ النداء
     t = parts[-1]["text"]
     CALLS.append(t)
-    if "شواهدَك الثمانيةَ" in t:   # ‏D807: صقرٌ واحدٌ يقرأ شواهده
+    if "تقرأ شواهدَك عن سهمٍ واحد" in t:   # ‏D807: صقرٌ واحدٌ يقرأ شواهده (‏D949: بلا عدٍّ — عشرةٌ في السعوديّ)
         return {"decision": "شراء", "confidence": "متوسطة", "link": "المسارُ والنتائجُ يجتمعان عند منطقة الدعم.", "conflict": "",
                 "watch": "إغلاقٌ دون 77.77 يُبطلها"}
     return {"S2": {"impact": "سلبي", "strength": 3, "event": "إقالةُ الرئيس التنفيذيّ"}}
@@ -256,7 +256,7 @@ async def hunt(link_decision="شراء", yfs=None):
 
     async def gem(parts, max_tokens=0, temperature=0, **k):
         t = parts[-1]["text"]
-        if "شواهدَك الثمانيةَ" in t:   # ‏D807: صقرٌ واحدٌ يقرأ شواهده
+        if "تقرأ شواهدَك عن سهمٍ واحد" in t:   # ‏D807: صقرٌ واحدٌ يقرأ شواهده (‏D949: بلا عدٍّ — عشرةٌ في السعوديّ)
             return {"decision": link_decision, "confidence": "متوسطة", "link": "قراءةٌ تربط الأعضاء.", "conflict": "", "watch": ""}
         return {"2010": {"impact": "سلبي", "strength": 3, "event": "إقالةُ الرئيس التنفيذيّ"}}
     async def vol(sym):

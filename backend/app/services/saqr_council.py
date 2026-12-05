@@ -337,7 +337,12 @@ def judge(ev: dict) -> dict:
         mem.append(AM.member(side, ev.get("app")))
     veto = [m for m in mem if m["v"] == "veto"]
     oks, warns = sum(1 for m in mem if m["v"] == "ok"), sum(1 for m in mem if m["v"] == "warn")
-    score = 50 + sum(W.get(m["v"], 0) for m in mem)
+    try:                                                          # ‏D949: وزنٌ متكيّفٌ لكلّ شاهدٍ من صدقه في صفقات صقر (بين نصفٍ ومرّةٍ ونصف)
+        from app.services import saqr_learn as SL
+        fac = SL.factors(market)
+    except Exception:                                             # noqa: BLE001
+        fac = {}
+    score = 50 + sum(W.get(m["v"], 0) * fac.get(m["role"], 1.0) for m in mem)
     if mem[1]["v"] == "ok" and cr_side:
         score += ((cr_side.get("quality") or 50) - 50) / 5
     score = int(max(0, min(100, round(score))))
@@ -353,8 +358,10 @@ def lines(bd: dict) -> list[str]:
 
 
 # ══ الرابط — النموذجُ يقرأ الأعضاءَ معاً ═══════════════════════════════════════════════════════════════
-LINK_PROMPT = """أنت صقر — محلّلٌ استثماريٌّ واحدٌ محترف — تقرأ شواهدَك الثمانيةَ عن سهمٍ واحد قبل قرار {what}: المسار · الرسم · الحجم (الفوليوم بروفايل) · النتائج · الأخبار ·
-الأحداث · الحيتان · المحلّلون — لكلٍّ حكمُه (يوافق · يتحفّظ · يرفض · غير متوفّر) وشاهدُه بأرقامه.
+LINK_PROMPT = """أنت صقر — محلّلٌ استثماريٌّ واحدٌ محترف — تقرأ شواهدَك عن سهمٍ واحد قبل قرار {what}: المسار · الرسم · الحجم (الفوليوم بروفايل) · النتائج · الأخبار ·
+الأحداث · الحيتان · المحلّلون — وفي السعوديّ: تقارير الأبحاث · محرّكات التطبيق — لكلٍّ حكمُه (يوافق · يتحفّظ · يرفض · غير متوفّر) وشاهدُه بأرقامه.
+ومعها ملفُّ الشركة من محرّكات التطبيق (‏app_engines) وسجلُّك أنت (‏my_record): كم صدق كلُّ شاهدٍ في صفقاتك السابقة، وما جرى لك في هذا السهم —
+فزِن الشاهدَ بصدقه عندك، ولا تكرّر خطأً سجّلته.
 اربط بينها كما يربط المحلّلُ البشريّ لا كما يجمعها الحاسوب: ما الذي يجتمع؟ وما الذي يتعارض (نتائجُ قويةٌ وخبرٌ جوهريٌّ سلبيّ، أو رسمٌ يدعو للشراء
 وحيتانٌ تخرج، أو مسارٌ صاعدٌ وحدثٌ عالي الأثر غداً)؟ وأيُّها أثقلُ الآن ولماذا؟
 القواعدُ الصارمة:
@@ -389,6 +396,13 @@ async def link(sym: str, name: str | None, market: str, side: str, bd: dict, cha
            "evidence": [{"role": m["role"], "verdict": {"ok": "يوافق", "warn": "يتحفّظ", "veto": "يرفض", "na": "غير متوفّر"}[m["v"]], "say": m["say"]}
                         for m in bd["members"]],
            "saqr": {"verdict": bd["verdict"], "score": bd["score"]}}
+    try:                                                          # ‏D949: سجلُّه — صدقُ كلِّ شاهدٍ في صفقاته، وسجلُّه في السهم نفسه
+        from app.services import saqr_learn as SL
+        rec = SL.text(SL.lessons(market), sym)
+        if rec:
+            ctx["my_record"] = rec
+    except Exception:                                             # noqa: BLE001
+        pass
     if bd.get("app_lines"):                                      # ‏D948: ملفُّ الشركة من محرّكات التطبيق كلّه — يزنه مع الشواهد
         ctx["app_engines"] = bd["app_lines"]
     if chart:

@@ -316,7 +316,13 @@ async def ingest(budget: int | None = 6, days: int | None = 10) -> dict:
     today = date.today()
     k = knowledge()
     items = await _all_items()
-    todo = queue(items, k["read"], today, days)[:budget]          # ‏[:None] = كلُّه
+    q = queue(items, k["read"], today, days)
+    try:                                                          # ‏D949: تقاريرُ الشركات التي يتابعها صقر ولا يعرف رأيَ الأبحاث فيها — أوّلاً
+        from app.services import saqr_learn as SL
+        q = SL.prioritize(q, set(SL.gaps("sa")["no_research"]))
+    except Exception:                                             # noqa: BLE001
+        pass
+    todo = q[:budget]                                             # ‏[:None] = كلُّه
     done = 0
     for it in todo:
         if not can_call("gemini"):

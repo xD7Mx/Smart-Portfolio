@@ -173,6 +173,11 @@ def knowledge() -> dict:
         out["قراءة تقارير الأبحاث"] = SR.brief()
     except Exception:                                             # noqa: BLE001
         pass
+    try:                                                          # ‏D949: ما تعلّمه من صفقاته، وما ينقصه
+        from app.services import saqr_learn as SL
+        out.update(SL.brief())
+    except Exception:                                             # noqa: BLE001
+        pass
     return out
 
 

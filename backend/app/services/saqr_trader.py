@@ -875,6 +875,8 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
                 + " (تقديرٌ من تذبذب السوق لا وعد).") if p30 is not None else "نسبةُ النجاح غيرُ متوفّرة لهذا العقد."] \
             + list(card.get("reasons") or [])[:3]
         pos = buy(st, k, qty, why)
+        from app.services import saqr_learn as SL                  # ‏D949: حكمُ كلِّ شاهدٍ يومَ الدخول — مادّةُ تعلّمه
+        SL.stamp(pos, bd)
         st["day"]["new"] = (st["day"].get("new") or 0) + 1
         sig.append({"sym": it["symbol"], "name": it.get("name"), "verdict": "chosen", "contract": it["contract"], "council": board,
                     "algo": x.get("algo"),
