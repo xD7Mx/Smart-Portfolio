@@ -22,6 +22,11 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[2]
+# مخزنُ الحالة في مجلّدٍ مؤقّت قبل أيّ استيرادٍ من ‏app (‏audit_sandbox — لا فحصَ يكتب في بيانات المالك)
+import tempfile as _tf
+_SANDBOX = _tf.mkdtemp(prefix="sp-d930-")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SANDBOX, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SANDBOX
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ.setdefault("JWT_SECRET", "d930-test-secret")
 os.environ.setdefault("APP_PASSWORD", "pw-d930")

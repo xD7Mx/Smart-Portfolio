@@ -86,7 +86,8 @@ for (const [label, vp, mobile] of [["الجوال", { width: 390, height: 844 },
   say((await overflow()) <= 1, `${label}: المختبرُ في غرفة التداول بلا فيضٍ أفقيّ`);
   await go("/ai");
   const ai = (await tabs()).map(x => x.t);
-  say(ai.includes("التحليل") && ai.includes("المستشار") && !ai.some(t => t.includes("المختبر") || t.includes("مختبر")),
+  // ‏D931 (المالك 2026-12-05: «احذف المستشار الآليّ»): التبويبان «محفظتي» و«الفرص» — والمختبرُ في غرفة التداول وحدها
+  say(ai.includes("محفظتي") && ai.includes("الفرص") && !ai.includes("المستشار") && !ai.some(t => t.includes("المختبر") || t.includes("مختبر")),
       `${label}: وتحليلُ الذكاء بلا تبويب مختبر — مكانٌ واحد`, ai.join(" · "));
 
   // ٤ · الروابطُ القديمة للمختبر تصل مكانَه الجديد
