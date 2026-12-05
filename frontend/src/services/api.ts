@@ -326,6 +326,11 @@ export const marketApi = {
   optionPicksRun: (budget: number) => api.post<APIResponse>("/market/options-picks/run", { budget }),
   /* ‏D763: صقر — وكيلُ التداول الآليّ ومحفظتُه المستقلّة */
   saqr: (market: "us" | "sa" = "us") => api.get<APIResponse>("/market/saqr", { params: { market } }),
+  // ‏D935: صقرُ الحساب السعوديّ — دفترُه وحده، يتبع صقرَ المالك
+  saqrMine: () => api.get<APIResponse>("/market/saqr-mine"),
+  saqrMineStart: (capital?: number) => api.post<APIResponse>("/market/saqr-mine/start", capital != null ? { capital } : {}),
+  saqrMineStop: () => api.post<APIResponse>("/market/saqr-mine/stop", {}),
+  saqrMineCapital: (amount: number) => api.post<APIResponse>("/market/saqr-mine/capital", { amount }),
   saqrRun: (market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/run", { market }),
   saqrSettings: (upd: Record<string, any>, market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/settings", { ...upd, market }),
   saqrToggle: (on: boolean, market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/toggle", { on, market }),

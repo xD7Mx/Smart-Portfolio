@@ -34,6 +34,8 @@ MEMBER_MARKET = frozenset({
     "sectors", "drawings", "events", "economic-news", "feedstock", "results", "watchlist", "recommendations",
     "fair-value-coverage", "ipo-sectors", "ipo-value", "depth", "special-deals", "fx", "saudi-directory",
     "symbol-search", "sessions", "live", "options", "econ-events", "logo", "stream",
+    # ‏D935: صقرُ العضو السعوديّ — دفترُه وحده (‏saqr_mirror)؛ وصقرُ المالك (‏saqr) مغلقٌ عليه كما كان
+    "saqr-mine",
 })
 
 # ‏D934 (المالك 2026-12-05: «الحساباتُ كلُّها تستفيد من حسابي الرئيسيّ لمسح السوق وتحليل الذكاء بدل أن يكون كلٌّ منفرداً»): عقلٌ واحد —

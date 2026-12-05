@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
-import { CandlestickChart, FlaskConical } from "lucide-react";
+import { CandlestickChart, FlaskConical, Bird } from "lucide-react";
 import TradeRoom from "../components/market/TradeRoom";
+import MemberSaqr from "../components/market/MemberSaqr";
 import ResearchLab from "./ResearchLab";
 import { useIsMember } from "../hooks/useMe";
 
@@ -9,14 +10,17 @@ import { useIsMember } from "../hooks/useMe";
    «الرسم البياني» (الرسمُ الاحترافيُّ وقوائمُ المراقبة) و«مختبر الأبحاث» — قسمُ الأبحاث (‏D745: تقريرٌ يوميٌّ وتوصياتٌ ومكتبة؛ كان في «تحليل الذكاء» — وروابطُه القديمة
    /stars · /ai?tab=lab · /portfolio?tab=lab تفتحه هنا). والتنقّلُ بينهما بحركةٍ لا قفزة. */
 const TABS = [["chart", "الرسم البياني", CandlestickChart], ["lab", "مختبر الأبحاث", FlaskConical]] as const;
+/* ‏D935 (المالك 2026-12-05: «لكلّ حسابٍ صقر — ولكن سعوديٌّ فقط»): للحساب الآخر «صقري» مكانَ المختبر — دفترُه وحده يتبع صقرَ المالك */
+const MEMBER_TABS = [["chart", "الرسم البياني", CandlestickChart], ["saqr", "صقري", Bird]] as const;
 
 export default function WatchlistPage() {
   const [params, setParams] = useSearchParams();
   // ‏D879: «مختبرُ الأبحاث» (صقر وتوصياتُ الخيارات وقسمُ الأبحاث) للمالك وحده
   const member = useIsMember();
-  const tabs = member ? TABS.filter(([id]) => id !== "lab") : TABS;
-  const tab = !member && params.get("tab") === "lab" ? "lab" : "chart";
-  const setTab = (t: string) => setParams(t === "lab" ? { tab: "lab" } : {}, { replace: true });
+  const tabs: readonly (readonly [string, string, typeof CandlestickChart])[] = member ? MEMBER_TABS : TABS;
+  const want = params.get("tab");
+  const tab = member ? (want === "saqr" ? "saqr" : "chart") : (want === "lab" ? "lab" : "chart");
+  const setTab = (t: string) => setParams(t === "chart" ? {} : { tab: t }, { replace: true });
   return (
     <div className="space-y-3 fade-in">
       <h1 className="text-2xl font-medium text-[var(--ink)] flex items-center gap-2">
@@ -35,7 +39,7 @@ export default function WatchlistPage() {
         ))}
       </nav>
       <div key={tab} className="fade-in">
-        {tab === "chart" ? <TradeRoom /> : <ResearchLab />}
+        {tab === "chart" ? <TradeRoom /> : tab === "saqr" ? <MemberSaqr /> : <ResearchLab />}
       </div>
     </div>
   );

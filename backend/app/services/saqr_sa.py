@@ -408,6 +408,7 @@ async def _review(st: dict, now: datetime, snap: dict, reg: dict | None, g: dict
         c = SQ.sell(st, p["id"], bid, code, why)
         if c:
             out.append(c)
+            _mirror("on_sell", c)                                 # ‏D935: نُسخُه في دفاتر الأعضاء تُباع معه
             SQ.log(st, "sell", f"بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {bid:.2f} — {SQ.REASON_AR[code]}: {why} · النتيجة {c['pl']:+,.2f} ريال "
                                f"({c['pl_pct']:+.1f}٪) بعد العمولات.", c["symbol"])
     return out
@@ -556,6 +557,7 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
                     x["verdict"] = "chosen"
             SQ.log(st, "buy", f"شراء {qty} سهم من {SQ._title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f} ريال) — "
                               f"الوقف {pos['stop']:.2f} والهدف {pos['target']:,.2f}.", pos["symbol"])
+            _mirror("on_buy", st, pos)                           # ‏D935: ويُنسخ إلى دفاتر الأعضاء بالنسبة نفسها من الثروة
         else:
             sig.append({"sym": best["symbol"], "verdict": "refused", "why": f"ميزانيةُ الصفقة {budget:,.0f} ريال لا تتّسع لسهمٍ واحد بـ{best['ask']:.2f}"})
     order = {"chosen": 0, "accepted": 1, "refused": 2}
@@ -563,6 +565,15 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
     st["scan_meta"] = {"at": SQ._iso(), "universe": len(snap), "movers": 0, "pool": len(pool), "deep": min(len(pool), POOL), "opps": len(opps), "floor": floor,
                        "budget": round(budget, 2), "tier": {"frac": frac, "seats": seats}, "factor": fac}
     return pos
+
+
+def _mirror(fn: str, *args) -> None:
+    """‏D935: صقرُ الأعضاء يتبع صقرَ المالك — وخطأٌ في دفتر عضوٍ لا يمسّ دورةَ المالك ولا دفترَه."""
+    try:
+        from app.services import saqr_mirror as MR
+        getattr(MR, fn)(*args)
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("صقرُ الأعضاء ({}): {}", fn, type(e).__name__)
 
 
 def _reg_view(reg: dict | None) -> dict | None:
@@ -629,6 +640,7 @@ async def cycle(force: bool = False) -> dict:
             st["cycles"] = (st.get("cycles") or 0) + 1
             SQ._point(st)
             SQ.save(st)
+            _mirror("sync", st)                                   # ‏D935: علاماتُ الأسعار إلى نُسخ الأعضاء — بلا طلب سعر
             return {"ran": True, "exits": len(exits), "bought": pos["symbol"] if pos else None, "gates": gt, "equity": SQ.equity(st)}
         except Exception as e:                                    # noqa: BLE001
             logger.warning("صقر السعوديّ: {}", type(e).__name__)

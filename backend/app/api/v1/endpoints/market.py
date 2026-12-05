@@ -2517,6 +2517,58 @@ def _mkt(v) -> str:
     return "sa" if str(v or "").lower() == "sa" else "us"
 
 
+# ══ ‏D935: صقرُ العضو السعوديّ — دفترُه وحده، يتبع قراراتِ صقر المالك الآليّة بالنسبة نفسها من الثروة («عقلٌ واحد ومحافظُ كثيرة») ══
+def _mine_uid() -> int:
+    from fastapi import HTTPException
+    from app.core.tenancy import member_uid
+    uid = member_uid()
+    if not uid:
+        raise HTTPException(409, "صقرُ المالك في «مختبر الأبحاث» — هذا دفترُ الحساب الآخر.")
+    return int(uid)
+
+
+@router.get("/saqr-mine")
+async def saqr_mine():
+    from app.services import saqr_mirror as MR
+    return success_response(data=MR.view(_mine_uid()))
+
+
+@router.post("/saqr-mine/start")
+async def saqr_mine_start(payload: dict | None = None):
+    from fastapi import HTTPException
+    from app.services import saqr_mirror as MR
+    uid = _mine_uid()
+    cap = (payload or {}).get("capital")
+    try:
+        if cap is not None and MR.load(uid) is None:
+            MR.set_capital(uid, float(cap))
+        else:
+            MR.start(uid)
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, str(e) or "رأسُ مالٍ غيرُ صالح.")
+    return success_response(data=MR.view(uid))
+
+
+@router.post("/saqr-mine/stop")
+async def saqr_mine_stop():
+    from app.services import saqr_mirror as MR
+    uid = _mine_uid()
+    MR.stop(uid)
+    return success_response(data=MR.view(uid))
+
+
+@router.post("/saqr-mine/capital")
+async def saqr_mine_capital(payload: dict):
+    from fastapi import HTTPException
+    from app.services import saqr_mirror as MR
+    uid = _mine_uid()
+    try:
+        MR.set_capital(uid, float((payload or {}).get("amount")))
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, str(e) or "رأسُ مالٍ غيرُ صالح.")
+    return success_response(data=MR.view(uid))
+
+
 @router.get("/saqr")
 async def saqr_state(market: str = "us"):
     """حالُ صقر ومحفظتِه في سوقٍ: الملخّصُ والمراكزُ والمغلقةُ والمنحنى والإشاراتُ والسجلّ وحالُ الأنظمة."""
