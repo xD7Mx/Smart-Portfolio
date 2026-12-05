@@ -168,6 +168,11 @@ def knowledge() -> dict:
         out["التقرير اليومي"] = daily()
     except Exception:                                             # noqa: BLE001
         pass
+    try:                                                          # ‏D944: ما تقوله مفكرةُ السوق — القطاعاتُ المستهدفة والاقتصاد
+        from app.services import saqr_research as SR
+        out["قراءة تقارير الأبحاث"] = SR.brief()
+    except Exception:                                             # noqa: BLE001
+        pass
     return out
 
 

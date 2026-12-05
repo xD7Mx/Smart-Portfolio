@@ -57,14 +57,16 @@ def sector_of(sym: str, market: str, tv_sector: str | None = None) -> str | None
     return US_SECTORS.get(tv_sector or "")
 
 
-WORLD_PROMPT = """أنت «صقر» — محلّلٌ واحدٌ للسوقين السعوديّ والأمريكيّ. أمامك عناوينُ الأخبار في آخر 36 ساعة (محليةٌ وعالمية) وحقائقُ السوق.
-اقرأها وحدها — لا تُضف حدثاً ولا رقماً غيرَ مذكور — واستخرج المحاورَ التي تحرّك الأسهمَ الآن: النفطُ وأوبك، الفائدةُ والفيدراليّ، الجيوسياسيةُ
+WORLD_PROMPT = """أنت «صقر» — محلّلٌ واحدٌ للسوقين السعوديّ والأمريكيّ. أمامك عناوينُ الأخبار في آخر 36 ساعة (محليةٌ وعالمية) وحقائقُ السوق،
+وخلاصةُ تقارير الأبحاث في ثلاثة أسابيع (تقاريرُ بيوت الأبحاث وتقريرُنا اليوميّ) — هي الاتجاهُ الأعمق: أين يمضي الاقتصاد وأيُّ القطاعات مستهدفةٌ
+أو متحفَّظٌ عليها؛ والعناوينُ حدثُ اليوم. فاجمع بينهما: محورٌ تسنده التقاريرُ والعناوينُ معاً أقوى، وما خالف التقاريرَ فاذكر سببَه.
+اقرأها وحدها — لا تُضف حدثاً ولا رقماً غيرَ مذكور، ولا تذكر اسمَ بيتِ أبحاثٍ ولا مصدرٍ في كلامك — واستخرج المحاورَ التي تحرّك الأسهمَ الآن: النفطُ وأوبك، الفائدةُ والفيدراليّ، الجيوسياسيةُ
 والممرّاتُ البحرية، أشباهُ الموصلات والتقنية، الصين، الدولار، السلع، قطاعٌ بعينه… ولكلّ محورٍ أثرُه على قطاعات السوقين — من القائمتين وحدهما.
 قطاعاتُ السوق السعودي: {sa}
 قطاعاتُ السوق الأمريكي: {us}
 ثمّ نبرةُ كلّ سوقٍ من هذه المحاور وحقائقه (إيجابي · محايد · سلبي) بجملةٍ تذكر السبب. وإن خلت العناوينُ من محورٍ مؤثّرٍ فالقائمةُ فارغةٌ والنبرةُ «محايد».
 أعد JSON فقط:
-{{"themes": [{{"name": "اسمُ المحور بكلمتين", "dir": "إيجابي" أو "سلبي", "strength": 1 أو 2 أو 3, "why": "جملةٌ من العناوين نفسها",
+{{"themes": [{{"name": "اسمُ المحور بكلمتين", "dir": "إيجابي" أو "سلبي", "strength": 1 أو 2 أو 3, "why": "جملةٌ من العناوين أو التقارير نفسها",
    "sa": ["قطاعٌ سعوديٌّ من القائمة"], "us": ["قطاعٌ أمريكيٌّ من القائمة"]}}],
  "tone_sa": "إيجابي" أو "محايد" أو "سلبي", "why_sa": "جملة", "tone_us": "إيجابي" أو "محايد" أو "سلبي", "why_us": "جملة"}}
 
@@ -73,6 +75,9 @@ WORLD_PROMPT = """أنت «صقر» — محلّلٌ واحدٌ للسوقين �
 
 العناوين:
 {heads}
+
+خلاصةُ تقارير الأبحاث:
+{research}
 """
 
 
@@ -134,17 +139,18 @@ def facts_text(f: dict) -> str:
     return "\n".join(f"- {x}" for x in L) or "- غيرُ متوفّرة"
 
 
-def _pool(heads: list[tuple[str, str]], f: dict) -> list[float]:
+def _pool(heads: list[tuple[str, str]], f: dict, research: str = "") -> list[float]:
     from app.services.saqr_council import _numbers
-    return _numbers([h for h, _ in heads]) + _numbers(f)
+    return _numbers([h for h, _ in heads]) + _numbers(f) + (_numbers([research]) if research else [])
 
 
-def validate(obj: dict | None, heads: list[tuple[str, str]], f: dict) -> dict | None:
+def validate(obj: dict | None, heads: list[tuple[str, str]], f: dict, research: str = "") -> dict | None:
     """قراءةُ النموذج محروسة: المحورُ باتجاهٍ وقوّةٍ معروفين، وقطاعاتُه من القائمتين وحدهما، وجملتُه بلا رقمٍ ليس في العناوين والحقائق."""
     from app.services.chart_read import clean_text
     if not isinstance(obj, dict):
         return None
-    pool, sa_ok, dropped = _pool(heads, f), set(sa_sectors()), 0
+    from app.services.research_desk import _HOUSES
+    pool, sa_ok, dropped = _pool(heads, f, research), set(sa_sectors()), 0
     themes = []
     for t in obj.get("themes") or []:
         if not isinstance(t, dict) or t.get("dir") not in DIRS:
@@ -154,6 +160,8 @@ def validate(obj: dict | None, heads: list[tuple[str, str]], f: dict) -> dict | 
         except (TypeError, ValueError):
             continue
         why = clean_text(t.get("why"), pool)
+        if why and _HOUSES.search(why):                           # ‏D944: يعتمد التقاريرَ ولا ينسب إليها
+            why = " ".join(_HOUSES.sub("", why).split())
         if not (1 <= k <= 3) or not why:
             dropped += 1
             continue
@@ -176,18 +184,26 @@ async def world(force: bool = False) -> dict | None:
         if hit is not None:
             return hit or None
     heads, f = await _headlines(), await facts()
+    try:                                                          # ‏D944: مفكرةُ السوق كاملةً — بيوتُ الأبحاث وتقريرُنا اليوميّ
+        from app.services import saqr_research as SR
+        rd = SR.current()
+        research = SR.text_block(rd)
+    except Exception as e:                                        # noqa: BLE001
+        logger.debug("عقلُ صقر/الأبحاث: {}", type(e).__name__)
+        rd, research = {}, "- لا تقاريرَ مقروءةً في النافذة"
     out = None
-    if heads or f.get("brent") or f.get("tasi"):
+    if heads or f.get("brent") or f.get("tasi") or rd.get("n"):
         prompt = WORLD_PROMPT.format(sa="، ".join(sa_sectors()), us="، ".join(US_LIST), facts=facts_text(f),
-                                     heads="\n".join(f"- {h} ({p})" for h, p in heads) or "- لا عناوين")
+                                     heads="\n".join(f"- {h} ({p})" for h, p in heads) or "- لا عناوين", research=research)
         try:
             got = await RD._gemini([{"text": prompt}], max_tokens=1800, temperature=0.1)
         except Exception as e:                                    # noqa: BLE001
             logger.debug("عقلُ صقر/النموذج: {}", type(e).__name__)
             got = None
-        v = validate(got, heads, f)
+        v = validate(got, heads, f, research)
         if v:
-            out = {**v, "facts": f, "n_heads": len(heads), "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            out = {**v, "facts": f, "n_heads": len(heads), "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                   "research": {"n": rd.get("n", 0), "to": rd.get("to"), "pos": rd.get("pos", [])[:6], "neg": rd.get("neg", [])[:6]}}
             lastgood.save(KEY, out)
     if out is None:
         old = lastgood.load(KEY)

@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from loguru import logger
 
 ROLES = ("المسار", "الرسم", "الحجم", "النتائج", "الأخبار", "الأحداث", "الحيتان", "المحلّلون")   # ‏D818: «الحجم» — الفوليوم بروفايل
+ROLES_SA = ROLES + ("تقارير الأبحاث",)                            # ‏D944: مفكرةُ السوق — للسوق السعوديّ وحده (التقاريرُ سعودية)
 W = {"ok": 9, "na": 0, "warn": -7}
 ORD = {2: "الثاني", 3: "الثالث", 4: "الرابع", 5: "الخامس"}
 BUY_W = ("شراء", "زيادة", "تجميع", "متفوق", "تفوق")
@@ -329,6 +330,9 @@ def judge(ev: dict) -> dict:
            m_events(market, side, ev.get("reg"), ev.get("geo"), ev.get("events"), ev.get("earn_days"), ev.get("world"), ev.get("tone")),
            m_whales(side, ev.get("liq"), ev.get("deals"), ev.get("flow"), ccy),
            m_analysts(side, ev.get("ops"), ev.get("yf"), ev.get("price"), ccy)]
+    if market == "sa":                                            # ‏D944: تقاريرُ مفكرة السوق — رأيُها في الشركة أو اتّفاقُها على قطاعها
+        from app.services import saqr_research as SR
+        mem.append(SR.member(side, ev.get("research"), ev.get("price")))
     veto = [m for m in mem if m["v"] == "veto"]
     oks, warns = sum(1 for m in mem if m["v"] == "ok"), sum(1 for m in mem if m["v"] == "warn")
     score = 50 + sum(W.get(m["v"], 0) for m in mem)
@@ -764,6 +768,12 @@ async def collect(market: str, cands: list[dict], ctx: dict, conc: int = 4, flow
         if market == "sa":
             ev["deals"] = deals_of(SD.for_symbol(s), c.get("price"))
             ev["ops"] = ops_of(AO.for_symbol(s))
+            try:                                                  # ‏D944: ما تقوله تقاريرُ الأبحاث عن الشركة وقطاعها
+                from app.services import saqr_mind as SM
+                from app.services import saqr_research as SR
+                ev["research"] = SR.for_symbol(SR.current(), s, SM.sector_of(s, market, c.get("sector")))
+            except Exception:                                     # noqa: BLE001
+                ev["research"] = None
         evs[s] = ev
     await asyncio.gather(*(one(c) for c in cands))
     news = await read_news(market, heads, names)

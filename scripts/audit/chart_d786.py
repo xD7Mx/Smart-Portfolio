@@ -128,9 +128,10 @@ check(not j_down["veto"] and mem(j_down, "الأحداث")["v"] == "warn" and "�
 b_ok = J(yf=YP, stt="strong", stxt="صافي الربح +28٪.", cr_side=CH_BUY, cr_any=CH_BUY, ops=ops,
          liq={"side": "up", "strength": 60, "word": "داخلةٌ للصعود", "level": "قويّة", "tag": None})
 ls = CN.lines(b_ok)
-check(b_ok["verdict"] == "يوافق" and b_ok["score"] >= 80 and len(b_ok["members"]) == 8 and [m["role"] for m in b_ok["members"]] == list(CN.ROLES)
-      and len(ls) == 8 and ls[0].startswith("المسار (يوافق)") and b_down["verdict"] == "يرفض",
-      "٧ الحكم: ثمانيةُ أعضاءٍ بالترتيب (والحجمُ ثالثُهم — ‏D818)، ورفضُ عضوٍ يُسقط، والتحفّظاتُ تُنقص الدرجة — وأسطرُ المجلس في أسباب الشراء", f"{b_ok['verdict']} {b_ok['score']}")
+b_ok_market = BASE.get("market", "us")
+check(b_ok["verdict"] == "يوافق" and b_ok["score"] >= 80 and [m["role"] for m in b_ok["members"]] == list(CN.ROLES_SA if b_ok_market == "sa" else CN.ROLES)
+      and len(ls) == len(b_ok["members"]) and ls[0].startswith("المسار (يوافق)") and b_down["verdict"] == "يرفض",
+      "٧ الحكم: الشواهدُ بالترتيب (والحجمُ ثالثُهم — ‏D818، و«تقارير الأبحاث» تاسعُها في السعوديّ — ‏D944)، ورفضُ عضوٍ يُسقط، والتحفّظاتُ تُنقص الدرجة — وأسطرُ المجلس في أسباب الشراء", f"{b_ok['verdict']} {b_ok['score']}")
 
 # ٨ «الرابط» محروس: لا رقمَ إلّا من الشواهد، ولا شراءَ رفضه عضو، وتعذّرُ النموذج None (لا قراءةَ بديلة)
 CALLS = []
@@ -283,7 +284,7 @@ pos_w, sg_w = asyncio.run(hunt(link_decision="انتظار", yfs={"7010": YL}))
 check(pos and pos["symbol"] == "1120" and any(w.startswith("المسار (يوافق)") for w in pos["why"]) and any("الرسم (يوافق)" in w for w in pos["why"])
       and any(w.startswith("قراءةُ صقر الأخيرة (شراء") for w in pos["why"])
       and sg["2010"]["verdict"] == "refused" and "إقالةُ الرئيس" in sg["2010"]["why"] and sg["7010"]["verdict"] == "refused" and "الثاني على التوالي" in sg["7010"]["why"]
-      and pos_w is None and "قراءةُ صقر الأخيرة: انتظار" in sg_w["1120"]["why"] and len(sg["1120"]["council"]["members"]) == 8,
+      and pos_w is None and "قراءةُ صقر الأخيرة: انتظار" in sg_w["1120"]["why"] and [m["role"] for m in sg["1120"]["council"]["members"]] == list(CN.ROLES_SA),
       "١٠ صقرٌ السعوديّ يصطاد بالمجلس من فرص اليوم: فرصةٌ بموافقته الكاملة يشتريها (وفي أسبابه سطرُ كلّ شاهدٍ وقراءتُه الأخيرة)، ويرفض خبرَ إقالة الرئيس "
       "وثاني ربعِ خسارةٍ بسببهما — وقراءتُه الأخيرة إن قالت انتظر لا يشتري ويذكر لماذا", json.dumps({k: (v["verdict"], v["why"][:50]) for k, v in sg.items()}, ensure_ascii=False))
 SA.results_of = o_res
