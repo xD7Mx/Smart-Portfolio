@@ -59,7 +59,7 @@ notes = [
    "companies": [], "macro": [], "risks": []},
 ]
 report = {"date": d(0), "headline": "تاسي يرتفع بدعم البنوك", "watch": [{"text": "بياناتُ التضخّم الأمريكية"}], "market": {"saqr": {"themes": [{"name": "الفائدة"}]}}}
-D = SR.digest(notes, T, report)
+D = SR.digest(notes, T, report, days=21)              # ‏D944 يختبر منطقَ النافذة؛ والافتراضيُّ بلا نافذة (‏D946)
 b, pc, ra = D["sectors"].get("البنوك", {}), D["sectors"].get("المواد الأساسية", {}), D["companies"].get("1120", {})
 R["dig"] = {"n": D["n"], "banks": [b.get("pos"), b.get("neg"), b.get("n")], "petro": [pc.get("pos"), pc.get("neg")], "rajhi": [ra.get("pos"), ra.get("target")],
             "pos": D["pos"], "neg": D["neg"], "daily": (D.get("daily") or {}).get("headline"), "macro": len(D["macro"])}

@@ -63,7 +63,8 @@ k = RD.knowledge()
 k["notes"] = [{"key": "a", "date": "2025-10-01"}, {"key": "b", "date": "2026-11-01"}]
 k["read"] = {"a": {"date": "2025-10-01"}, "b": {"date": "2026-11-01"}, "c": {"date": "2025-01-01"}}
 p = RD.prune(k, T)
-check([x["key"] for x in p["notes"]] == ["b"] and set(p["read"]) == {"b"}, "٨ والسياقُ التاريخيُّ سنةٌ تُحفظ وما قبلها يُطوى")
+# ‏D946 (المالك: «تعلّمُ صقر غيرُ محدود»): لا تُطوى خلاصةٌ مقروءةٌ ولا سجلُّ قراءةٍ — كانت سنةً
+check([x["key"] for x in p["notes"]] == ["a", "b"] and set(p["read"]) == {"a", "b", "c"}, "٨ والسياقُ التاريخيُّ كلُّه يُحفظ — لا يُطوى شيءٌ (‏D946)")
 
 sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text(encoding="utf-8")
 mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")

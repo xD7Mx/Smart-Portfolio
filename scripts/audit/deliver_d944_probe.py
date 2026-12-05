@@ -4,7 +4,7 @@
     docker exec sp_backend python /app/scripts/audit/deliver_d944_probe.py      (مهمّةُ ‏ops: ‏probe)
 
   ١ المحمَّل: صقر يقرأ مفكرةَ السوق في قراءة العالم وفي قرار السهم السعوديّ وفي جواب تيليجرام
-  ٢ الأبحاثُ المقروءة فعلاً: خلاصاتٌ في نافذة ثلاثة أسابيع بجهاتها، وتقريرُنا اليوميّ
+  ٢ الأبحاثُ المقروءة فعلاً: خلاصاتٌ في كلّ ما قُرئ بجهاتها، وتقريرُنا اليوميّ
   ٣ أسماءُ القطاعات عند البيوت: ما طابق دليلَنا وما لم يطابق (فيُضاف اسمُه إن كان قطاعاً)
   ٤ ما يراه صقر الآن: القطاعاتُ المستهدفة والمتحفَّظ عليها، وعددُ الشركات ذات الرأي
 """
@@ -32,12 +32,13 @@ try:
     say(ok, "١ المحمَّل: قراءةُ العالم وقرارُ السهم وجوابُ تيليجرام تقرأ مفكرةَ السوق")
     notes = RD.knowledge().get("notes") or []
     today = date.today()
-    floor = (today - timedelta(days=SR.WINDOW_DAYS)).isoformat()
+    floor = (today - timedelta(days=SR.WINDOW_DAYS)).isoformat() if SR.WINDOW_DAYS else ""
     win = [n for n in notes if floor <= str(n.get("date") or "") <= today.isoformat()]
     by = Counter(str(n.get("source") or "؟") for n in win)
     d = SR.current()
     dl = d.get("daily") or {}
-    say(bool(win), "٢ خلاصاتُ الأبحاث في النافذة", f"{len(win)} من {len(notes)} محفوظة · " + " · ".join(f"{k} {v}" for k, v in by.most_common())
+    oldest = min((str(n.get("date") or "") for n in win), default="—")
+    say(bool(win), "٢ خلاصاتُ الأبحاث التي يقرؤها صقر", f"{len(win)} من {len(notes)} محفوظة · أقدمُها {oldest} · " + " · ".join(f"{k} {v}" for k, v in by.most_common())
         + f" · تقريرُنا اليوميّ {dl.get('date') or 'غير متوفّر'}")
     names = Counter(s.get("name") for n in win for s in (n.get("sectors") or []) if s.get("name"))
     miss = [k for k in names if SR.sector_key(k) is None]

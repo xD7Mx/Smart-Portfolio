@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-WINDOW_DAYS = 21                     # ثلاثةُ أسابيع — اتجاهٌ لا خبرُ يوم، ولا رأيٌ قديمٌ تجاوزه السوق
+WINDOW_DAYS = None                   # ‏D946 (المالك: «تعلّمُ صقر غيرُ محدود»): كلُّ ما قُرئ — ولكلّ بيتٍ آخرُ رأيٍ له بتاريخه، فالأحدثُ يَنسخ الأقدم
 VIEW = {"إيجابي": 1, "سلبي": -1, "محايد": 0}
 _TASH = re.compile("[ً-ْـ]")
 
@@ -73,9 +73,9 @@ def sector_key(name: str) -> str | None:
     return None
 
 
-def digest(notes: list[dict], today: date, report: dict | None = None, days: int = WINDOW_DAYS) -> dict:
-    """خلاصةُ التقارير المقروءة في نافذة ‏days — لكلّ قطاعٍ وشركة: آخرُ رأيٍ لكلّ بيت (فتقريرٌ يوميٌّ مكرَّر لا يطغى بتكراره)."""
-    floor = (today - timedelta(days=days)).isoformat()
+def digest(notes: list[dict], today: date, report: dict | None = None, days: int | None = WINDOW_DAYS) -> dict:
+    """خلاصةُ التقارير المقروءة (‏days=None: كلُّها) — لكلّ قطاعٍ وشركة: آخرُ رأيٍ لكلّ بيت (فتقريرٌ يوميٌّ مكرَّر لا يطغى بتكراره)."""
+    floor = (today - timedelta(days=days)).isoformat() if days is not None else ""
     sel = sorted((n for n in notes or [] if str(n.get("date") or "") >= floor and str(n.get("date") or "") <= today.isoformat()),
                  key=lambda n: str(n.get("date") or ""), reverse=True)
     sec_by: dict[str, dict[str, dict]] = {}
@@ -89,22 +89,22 @@ def digest(notes: list[dict], today: date, report: dict | None = None, days: int
             k = sector_key(s.get("name") or "")
             v = str(s.get("view") or "")
             if k and v in VIEW and house not in sec_by.setdefault(k, {}):
-                sec_by[k][house] = {"date": d, "view": v, "note": str(s.get("note") or "")[:220]}
+                sec_by[k][house] = {"date": d, "view": v, "note": str(s.get("note") or "")}
         for c in n.get("companies") or []:
             sym, v = c.get("symbol"), str(c.get("view") or "")
             if sym and v in VIEW and house not in co_by.setdefault(sym, {}):
-                co_by[sym][house] = {"date": d, "view": v, "target": c.get("target"), "note": str(c.get("note") or "")[:220],
+                co_by[sym][house] = {"date": d, "view": v, "target": c.get("target"), "note": str(c.get("note") or ""),
                                      "name": str(c.get("name") or "")}
         for m in n.get("macro") or []:
             key = _norm(m)[:60]
-            if key and key not in seen_m and len(macro) < 10:
+            if key and key not in seen_m:
                 seen_m.add(key)
-                macro.append({"date": d, "text": str(m)[:240]})
+                macro.append({"date": d, "text": str(m)})
         for r in n.get("risks") or []:
             key = _norm(r)[:60]
-            if key and key not in seen_r and len(risks) < 8:
+            if key and key not in seen_r:
                 seen_r.add(key)
-                risks.append({"date": d, "text": str(r)[:240]})
+                risks.append({"date": d, "text": str(r)})
 
     def agg(by: dict[str, dict]) -> dict:
         vs = list(by.values())
@@ -122,8 +122,8 @@ def digest(notes: list[dict], today: date, report: dict | None = None, days: int
     if isinstance(report, dict):
         sq = ((report.get("market") or {}).get("saqr") or {})
         out["daily"] = {"date": report.get("date"), "headline": str(report.get("headline") or ""),
-                        "watch": [str(w.get("text") or "") for w in (report.get("watch") or []) if isinstance(w, dict)][:4],
-                        "themes": [t.get("name") if isinstance(t, dict) else str(t) for t in (sq.get("themes") or [])][:6]}
+                        "watch": [str(w.get("text") or "") for w in (report.get("watch") or []) if isinstance(w, dict)],
+                        "themes": [t.get("name") if isinstance(t, dict) else str(t) for t in (sq.get("themes") or [])]}
     return out
 
 
@@ -161,23 +161,30 @@ def _clean(t: str) -> str:
     return " ".join(_HOUSES.sub("", str(t or "")).split())
 
 
-def text_block(d: dict, sec_limit: int = 10) -> str:
+def text_block(d: dict, sec_limit: int | None = None) -> str:
     """القراءةُ نصّاً لنموذج صقر — اتجاهُ القطاعات بعدد البيوت، والمؤشّراتُ والمخاطر، وتقريرُنا اليوميّ."""
     if not d or not (d.get("n") or d.get("daily")):
         return "- لا تقاريرَ مقروءةً في النافذة"
     rows = []
     secs = sorted(d.get("sectors", {}).items(), key=lambda kv: (-kv[1]["n"], -abs(kv[1]["net"])))[:sec_limit]
     if secs:
-        rows.append(f"اتجاهُ القطاعات في {d['n']} تقريراً ({d.get('from')} — {d.get('to')}):")
+        rows.append(f"اتجاهُ القطاعات في {d['n']} تقريراً ({d.get('from')} — {d.get('to')}) — لكلّ بيتٍ آخرُ رأيه، وتاريخُ أحدثِها بين القوسين:")
         for k, a in secs:
             tone = "إيجابي" if a["net"] > 0 else "سلبي" if a["net"] < 0 else "متباين/محايد"
-            rows.append(f"- {k}: {tone} (إيجابي {a['pos']} · سلبي {a['neg']} · محايد {a['neu']})" + (f" — {_clean(a['note'])[:160]}" if a.get("note") else ""))
+            rows.append(f"- {k}: {tone} (إيجابي {a['pos']} · سلبي {a['neg']} · محايد {a['neu']} · {a.get('last')})"
+                        + (f" — {_clean(a['note'])}" if a.get("note") else ""))
+        cos = sorted(sorted(d.get("companies", {}).items(), key=lambda kv: str(kv[1].get("last") or ""), reverse=True), key=lambda kv: -kv[1]["n"])
+        if cos:
+            rows.append("رأيُها في الشركات (لكلّ بيتٍ آخرُ رأيه):")
+            for sym, a in cos:
+                tone = "إيجابي" if a["net"] > 0 else "سلبي" if a["net"] < 0 else "محايد"
+                rows.append(f"- {a.get('name') or sym} ({sym}): {tone} · {a.get('last')}" + (f" · المستهدف {a['target']}" if a.get("target") else ""))
     if d.get("macro"):
         rows.append("مؤشّراتٌ اقتصادية وردت فيها:")
-        rows += [f"- [{m['date']}] {_clean(m['text'])}" for m in d["macro"][:6]]
+        rows += [f"- [{m['date']}] {_clean(m['text'])}" for m in d["macro"]]
     if d.get("risks"):
         rows.append("مخاطرُ ذكرتها:")
-        rows += [f"- {_clean(r['text'])}" for r in d["risks"][:4]]
+        rows += [f"- [{r['date']}] {_clean(r['text'])}" for r in d["risks"]]
     dl = d.get("daily") or {}
     if dl.get("headline"):
         rows.append(f"تقريرُنا اليوميّ ({dl.get('date')}): {_clean(dl['headline'])}")
@@ -189,38 +196,41 @@ def for_symbol(d: dict | None, sym: str, sector: str | None) -> dict:
     """ما تقوله التقاريرُ عن سهمٍ سعوديّ: رأيُها في الشركة، وفي قطاعها."""
     d = d or {}
     return {"co": (d.get("companies") or {}).get(str(sym).replace(".SR", "")), "sector": sector,
-            "sec": (d.get("sectors") or {}).get(sector) if sector else None, "days": d.get("days") or WINDOW_DAYS}
+            "sec": (d.get("sectors") or {}).get(sector) if sector else None, "days": d.get("days")}
 
 
 def member(side: str, rv: dict | None, price: float | None = None) -> dict:
     """شاهدُ «تقارير الأبحاث» في مجلس صقر — رأيُ البيوت في الشركة أوّلاً؛ وإلّا اتّفاقُ بيتين فأكثر على قطاعها بلا مخالف."""
     from app.services.saqr_council import _m
     rv = rv or {}
-    co, sec, days = rv.get("co"), rv.get("sec"), rv.get("days") or WINDOW_DAYS
+    co, sec, days = rv.get("co"), rv.get("sec"), rv.get("days")
+    span = f"خلال {days} يوماً" if days else "في كلّ ما قُرئ"
     long_ = side == "long"
     role = "تقارير الأبحاث"
     if co and co.get("n"):
         up = (co["target"] / price - 1) * 100 if co.get("target") and price else None
-        say = (f"رأيُ تقارير الأبحاث في الشركة خلال {days} يوماً: إيجابي {co['pos']} · سلبي {co['neg']} · محايد {co['neu']}"
+        say = (f"رأيُ تقارير الأبحاث في الشركة {span}: إيجابي {co['pos']} · سلبي {co['neg']} · محايد {co['neu']} (أحدثُها {co.get('last')})"
                + (f" — متوسّطُ المستهدف {co['target']:,.2f} ({up:+.0f}٪)" if up is not None else ""))
         good = co["net"] > 0 and (up is None or up >= 0)
         bad = co["net"] < 0 or (up is not None and up <= -5)
         v = ("ok" if good else "warn" if bad else "na") if long_ else ("ok" if bad else "warn" if good else "na")
         return _m(role, v, say)
     if sec and sec.get("n"):
-        say = (f"رأيُ تقارير الأبحاث في قطاع {rv.get('sector')} خلال {days} يوماً: إيجابي {sec['pos']} · سلبي {sec['neg']} · محايد {sec['neu']}")
+        say = (f"رأيُ تقارير الأبحاث في قطاع {rv.get('sector')} {span}: إيجابي {sec['pos']} · سلبي {sec['neg']} · محايد {sec['neu']} (أحدثُها {sec.get('last')})")
         agree_pos = sec["pos"] >= 2 and sec["neg"] == 0
         agree_neg = sec["neg"] >= 2 and sec["pos"] == 0
         v = ("ok" if agree_pos else "warn" if agree_neg else "na") if long_ else ("ok" if agree_neg else "warn" if agree_pos else "na")
         return _m(role, v, say)
-    return _m(role, "na", "لا رأيَ لتقارير الأبحاث في الشركة ولا في قطاعها خلال النافذة")
+    return _m(role, "na", f"لا رأيَ لتقارير الأبحاث في الشركة ولا في قطاعها {span}")
 
 
 def brief(d: dict | None = None) -> dict:
     """للجواب في تيليجرام: القطاعاتُ المستهدفة والمتحفَّظ عليها، والمؤشّراتُ، وتقريرُنا اليوميّ — بلا أسماء البيوت."""
     d = d or current()
-    return {"نافذة": f"{d.get('n', 0)} تقريراً في {d.get('days', WINDOW_DAYS)} يوماً",
-            "قطاعات مستهدفة": d.get("pos", [])[:6], "قطاعات متحفَّظ عليها": d.get("neg", [])[:6],
-            "مؤشرات اقتصادية": [_clean(m["text"]) for m in (d.get("macro") or [])[:5]],
-            "مخاطر": [_clean(r["text"]) for r in (d.get("risks") or [])[:4]],
+    return {"ما قرأه": f"{d.get('n', 0)} تقريراً ({d.get('from')} — {d.get('to')})",
+            "قطاعات مستهدفة": d.get("pos", []), "قطاعات متحفَّظ عليها": d.get("neg", []),
+            "رأيها في الشركات": {s: {"الرأي": "إيجابي" if a["net"] > 0 else "سلبي" if a["net"] < 0 else "محايد", "أحدثه": a.get("last"),
+                                    **({"المستهدف": a["target"]} if a.get("target") else {})} for s, a in (d.get("companies") or {}).items()},
+            "مؤشرات اقتصادية": [f"[{m['date']}] {_clean(m['text'])}" for m in (d.get("macro") or [])],
+            "مخاطر": [f"[{r['date']}] {_clean(r['text'])}" for r in (d.get("risks") or [])],
             "التقرير اليومي": {k: v for k, v in (d.get("daily") or {}).items() if k in ("date", "headline", "watch")}}

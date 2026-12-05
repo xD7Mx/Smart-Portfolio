@@ -252,12 +252,12 @@ def arc_graph_items(raw: str) -> tuple[list[dict], dict]:
     return out, (srch.get("pageInfo") or {})
 
 
-async def _arc() -> list[dict]:
+async def _arc(full: bool = False) -> list[dict]:
     """قائمةُ بحوث الراجحي المالية من نداء صفحتها (‏D733): المفتاحُ والجذرُ من الصفحة وسكربتاتها، ثمّ صفحاتُ القائمة
-    خمسين خمسين حتى تجاوز السنة."""
+    خمسين خمسين حتى تجاوز السنة — و‏full (‏D946، تعلّمُ صقر): الأرشيفُ كلُّه حتى آخر صفحة."""
     from datetime import date as _d, timedelta as _td
     from app.services.tadawul_http import smart_flow
-    floor = (_d.today() - _td(days=WINDOW_DAYS)).isoformat()
+    floor = "" if full else (_d.today() - _td(days=WINDOW_DAYS)).isoformat()
 
     def plan():
         st, page = yield {"url": ARC_PAGE, "timeout": 40}
@@ -280,8 +280,8 @@ async def _arc() -> list[dict]:
             return []
         root, tpl = disc.get("root") or ARC_ROOT_MEASURED, disc.get("template") or ARC_TEMPLATE_MEASURED
         out: list[dict] = []
-        after = None
-        for _ in range(12):
+        after, seen = None, set()
+        for _ in range(400 if full else 12):                      # ‏D946: حتى آخر صفحة — والحدُّ حارسٌ من حلقةٍ لا تنتهي لا سقفٌ للتعلّم
             st3, raw = yield {"url": ARC_GRAPH, "method": "POST", "params": {"sc_apikey": key}, "referer": ARC_PAGE,
                               "data": json.dumps({"query": arc_query(root, tpl, 50, after)}),
                               "headers": {"Content-Type": "application/json", "Accept": "application/json"}}
@@ -290,6 +290,9 @@ async def _arc() -> list[dict]:
             got, info = arc_graph_items(raw)
             out += got
             after = info.get("endCursor")
+            if after in seen:
+                break
+            seen.add(after)
             oldest = min((x["date"] for x in got), default="")
             if not info.get("hasNext") or not after or (oldest and oldest < floor):
                 break

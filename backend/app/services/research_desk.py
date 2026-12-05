@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta
 
 from loguru import logger
 
-KEEP_NOTES_DAYS = 365
+KEEP_NOTES_DAYS = None                                            # ‏D946 (المالك: «تعلّمُ صقر غيرُ محدود»): لا تُحذف خلاصةٌ مقروءةٌ أبداً
 BACKFILL_V = 2                                                     # نسخةُ تقرير الأرشيف — ما كُتب بنسخةٍ أقدم يُعاد (‏D749: كُتبت الأولى بلا إغلاقات الشركات)
 ALL = "all"                                                      # ‏D788: مفتاحُ تقرير المحافظ مجتمعةً
 KEEP_REPORTS = 850                                                # تقريرٌ لكلّ محفظةٍ لكلّ جلسة — أرشيفٌ يتّسع لنحو سنة (‏D885: ومعه تقريرُ السوق)
@@ -120,9 +120,9 @@ def item_key(it: dict) -> str:
     return str(it.get("url") or f"{it.get('source')}|{it.get('title')}|{it.get('date')}")
 
 
-def queue(items: list[dict], read: dict, today: date, days: int) -> list[dict]:
-    """ما يُقرأ: غيرُ المقروء بملفٍّ ضمن المدى — اليوميُّ الأحدثُ أوّلاً، ثمّ الاقتصاديُّ والقطاعيّ والدوريّ، ثمّ الشركات."""
-    floor = (today - timedelta(days=days)).isoformat()
+def queue(items: list[dict], read: dict, today: date, days: int | None) -> list[dict]:
+    """ما يُقرأ: غيرُ المقروء بملفٍّ ضمن المدى (‏None: الأرشيفُ كلُّه — ‏D946) — اليوميُّ الأحدثُ أوّلاً، ثمّ الاقتصاديُّ والقطاعيّ والدوريّ، ثمّ الشركات."""
+    floor = (today - timedelta(days=days)).isoformat() if days is not None else ""
 
     def due(it):                                                  # ‏D806: ما فشلت قراءتُه يُعاد (حتى ‏MAX_TRIES) — لا يُعلَّم مقروءاً من أوّل فشل
         r = read.get(item_key(it))
@@ -133,6 +133,8 @@ def queue(items: list[dict], read: dict, today: date, days: int) -> list[dict]:
 
 
 def prune(k: dict, today: date) -> dict:
+    if KEEP_NOTES_DAYS is None:                                   # ‏D946: ذاكرةُ صقر من التقارير بلا سقف
+        return k
     floor = (today - timedelta(days=KEEP_NOTES_DAYS)).isoformat()
     k["notes"] = [n for n in k.get("notes", []) if str(n.get("date") or "") >= floor]
     keep = {n.get("key") for n in k["notes"]}
@@ -141,11 +143,12 @@ def prune(k: dict, today: date) -> dict:
 
 
 def _clean_note(obj: dict) -> dict:
-    lst = lambda v, n: [str(x).strip() for x in (v or []) if str(x).strip()][:n]   # noqa: E731
+    lst = lambda v, n: [str(x).strip() for x in (v or []) if str(x).strip()][:n]   # noqa: E731 — ‏n=None: كلُّه
+    # ‏D946: كلُّ قطاعٍ وشركةٍ ذكرها التقرير — لا أوّلُ اثني عشر ولا عشرين
     secs = [{"name": str(s.get("name") or "").strip(), "view": str(s.get("view") or "").strip(), "note": str(s.get("note") or "").strip()}
-            for s in (obj.get("sectors") or []) if isinstance(s, dict) and s.get("name")][:12]
+            for s in (obj.get("sectors") or []) if isinstance(s, dict) and s.get("name")]
     cos = []
-    for c in (obj.get("companies") or [])[:20]:
+    for c in (obj.get("companies") or []):
         if not isinstance(c, dict) or not c.get("name"):
             continue
         sym = str(c.get("symbol") or "").strip()
@@ -155,8 +158,8 @@ def _clean_note(obj: dict) -> dict:
     m = obj.get("market") if isinstance(obj.get("market"), dict) else {}
     return {"headline": str(obj.get("headline") or "").strip(), "points": lst(obj.get("points"), 8),
             "market": {k: str(m.get(k) or "").strip() for k in ("tasi", "turnover", "summary")},
-            "local_news": lst(obj.get("local_news"), 8), "global_news": lst(obj.get("global_news"), 8), "macro": lst(obj.get("macro"), 6),
-            "sectors": secs, "companies": cos, "risks": lst(obj.get("risks"), 6), **_clean_tables(obj)}
+            "local_news": lst(obj.get("local_news"), 8), "global_news": lst(obj.get("global_news"), 8), "macro": lst(obj.get("macro"), None),
+            "sectors": secs, "companies": cos, "risks": lst(obj.get("risks"), None), **_clean_tables(obj)}
 
 
 def _num(v):
@@ -299,7 +302,7 @@ async def _all_items() -> list[dict]:
     """كلُّ ما تنشره الجهات (لا آخرُ خمسةٍ يوميّة فقط كما في «التوقعات») — فالسياقُ التاريخيّ يُبنى من الماضي أيضاً."""
     import asyncio
     from app.services import research_reports as R
-    res = await asyncio.gather(R._ajc(), R._jadwa(), R._arc(), return_exceptions=True)
+    res = await asyncio.gather(R._ajc(), R._jadwa(), R._arc(full=True), return_exceptions=True)   # ‏D946: أرشيفُ الراجحي كلُّه
     out: list[dict] = []
     for r in res:
         if isinstance(r, list):
@@ -307,13 +310,13 @@ async def _all_items() -> list[dict]:
     return out
 
 
-async def ingest(budget: int = 6, days: int = 10) -> dict:
-    """يقرأ ما لم يُقرأ — ‏budget ملفّاتٍ على الأكثر، بالتتابع."""
+async def ingest(budget: int | None = 6, days: int | None = 10) -> dict:
+    """يقرأ ما لم يُقرأ — ‏budget ملفّاتٍ على الأكثر، بالتتابع (‏None: حتى يفرغ الطابور أو تنفد حصّةُ النموذج اليوميّة — ‏D946)."""
     from app.services.usage_tracker import can_call
     today = date.today()
     k = knowledge()
     items = await _all_items()
-    todo = queue(items, k["read"], today, days)[:budget]
+    todo = queue(items, k["read"], today, days)[:budget]          # ‏[:None] = كلُّه
     done = 0
     for it in todo:
         if not can_call("gemini"):
@@ -346,7 +349,9 @@ async def ingest_cli() -> None:
     """للمجدول في عمليةٍ منفصلة: صباحاً اليوميُّ الجديد، وليلاً يتّسع المدى فيكتمل السياقُ التاريخيّ."""
     import sys
     night = "night" in sys.argv
-    await ingest(budget=16 if night else 6, days=90 if night else 10)
+    # ‏D946 (المالك: «تعلّمُ صقر غيرُ محدود على التقارير»): ليلاً الأرشيفُ كلُّه بلا عدد — ما لم يُقرأ يُكمَل الليلةَ التالية من حيث
+    # وقف (تُحفظ كلُّ قراءةٍ فور تمامها)، والحاجزُ الوحيدُ حصّةُ النموذج اليوميّة؛ ونهاراً الجديدُ أوّلاً بلا حدِّ تاريخ
+    await ingest(budget=None if night else 6, days=None)
 
 
 # ── التقرير ─────────────────────────────────────────────────────────────────────
