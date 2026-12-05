@@ -319,7 +319,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       const cs = getComputedStyle(e), fg = parse(cs.color);
       const c = Math.min(...bgsOf(e).map(bg => ratio([fg[0] * fg[3] + bg[0] * (1 - fg[3]), fg[1] * fg[3] + bg[1] * (1 - fg[3]), fg[2] * fg[3] + bg[2] * (1 - fg[3])], bg)));
       return { t: e.textContent.trim().slice(0, 24), tag: e.tagName, fs: parseFloat(cs.fontSize), dir: cs.direction, ta: cs.textAlign,
-               cr: +c.toFixed(2), primary: e.closest("h2, [data-role='widget-steps']") !== null };
+               cr: +c.toFixed(2), primary: e.closest("h2, [data-role='widget-steps']") !== null && !e.closest("button") };   // ‏D942: زرُّ الخطوة بتعبئته — نصُّ تحكّمٍ ≥ 4.5 لا نصُّ قراءة
     });
     const btns = [...cardEl.querySelectorAll("button")].map(b => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width }; });
     const blocks = [...cardEl.querySelectorAll("h2, p, li")].map(e => ({ dir: getComputedStyle(e).direction, ta: getComputedStyle(e).textAlign }));

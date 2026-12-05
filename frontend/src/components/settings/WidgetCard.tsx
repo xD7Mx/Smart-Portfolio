@@ -13,7 +13,7 @@ import { Copy, Check, KeyRound, Trash2, CandlestickChart, ExternalLink } from "l
 import { marketApi, widgetApi } from "../../services/api";
 import { widgetScript } from "../../lib/widgetScript";
 import { copyText } from "../../lib/symbols";
-import { useAuthStore } from "../../store/authStore";
+import { useIsMember } from "../../hooks/useMe";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
 
@@ -31,7 +31,7 @@ const ago = (iso?: string | null) => {
 
 export default function WidgetCard() {
   const qc = useQueryClient();
-  const { isOwner } = useAuthStore();
+  const member = useIsMember();
   const { data: st } = useQuery({ queryKey: ["widget-token"], queryFn: () => widgetApi.status().then(r => r.data?.data) });
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export default function WidgetCard() {
   const create = useMutation({
     mutationFn: () => widgetApi.create().then(r => r.data?.data),
     onSuccess: (d: any) => { setFresh(d?.token || null); setErr(null); qc.invalidateQueries({ queryKey: ["widget-token"] }); },
-    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر إنشاءُ الرمز."),
+    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر إنشاء الرمز، يُرجى المحاولة مرة أخرى."),
   });
   const revoke = useMutation({
     mutationFn: () => widgetApi.revoke(),
@@ -59,68 +59,86 @@ export default function WidgetCard() {
   /* ‏D900: الويدجت على الشاشة يطلب كلَّ ربع ساعةٍ تقريباً — فسكوتُه نصفَ يومٍ يعني أنّه لا يصل إلى هذا الخادم (سكربتٌ قديم) */
   const quiet = active && !!st?.used && Date.now() - new Date(st.used).getTime() > 12 * 3600e3;
 
+  /* ‏D942 (المالك 2026-12-05: «ضع للحسابات الأخرى قسمَ ويدجت الآيفون بعد إعادة تصميمه وترتيبه»): لكلّ حسابٍ رمزُه وويدجتُه
+     بأرقام محفظته هو؛ والبطاقةُ أقسامٌ مرتّبة — الحال، ثمّ خطواتُ الإعداد وكلُّ خطوةٍ بزرّها في موضعها، ثمّ القوائم، ثمّ تطبيقُ الرسم. */
+  const scriptFor = () => widgetScript(window.location.origin, API_BASE, member ? { room: "/watchlist?tab=saqr" } : undefined);
   return (
-    <div className="card" data-role="widget-card">
+    <div className="card widget-card" data-role="widget-card">
       <h2 className="card-title mb-1">ويدجت الآيفون</h2>
       <p className="text-xs text-[var(--ink-muted)] mb-4">
-        الثروةُ وتغيّرُ اليوم وصافي الربح وعائدُ المحفظة وتاسي على شاشة الآيفون الرئيسية وشاشةِ القفل — بالأرقام نفسِها التي في التطبيق؛
-        وفي الحجمين المتوسّط والكبير زرُّ «صقر» يفتح مكتبَه.
+        يعرض على الشاشة الرئيسية وشاشة القفل الثروةَ وتغيّرَ اليوم وصافي الربح وعائدَ المحفظة ومؤشرَ تاسي، بالأرقام ذاتها المعتمدة في التطبيق؛
+        وفي الحجمين المتوسط والكبير زرُّ «صقر» يفتح قسمَ التداول الآلي.
       </p>
 
-      <div className="space-y-2 text-sm mb-4">
-        <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)]">
+      <section className="widget-sec" aria-label="حالة الرمز">
+        <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm">
           <span className="text-[var(--ink-muted)]">رمز الويدجت</span>
           <span className={active ? "tag-g widget-on" : "tag-n"} data-role="widget-status">
             {active ? <>نافذ · ينتهي بـ <span dir="ltr" className="tabular-nums">{st?.hint}</span></> : "لا رمز"}
           </span>
         </div>
         {active && (
-          <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)]">
-            <span className="text-[var(--ink-muted)]">آخرُ تحديثٍ للويدجت</span>
-            <span className={quiet ? "text-[var(--warn-ink)]" : "text-[var(--ink)]"}>{used || "لم يُستعمل بعد"}</span>
+          <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm">
+            <span className="text-[var(--ink-muted)]">آخر تحديث للويدجت</span>
+            <span className={quiet ? "text-[var(--warn-ink)]" : "text-[var(--ink)]"}>{used || "لم يُستخدم بعد"}</span>
           </div>
         )}
         {quiet && (
           <p className="widget-quiet fade-in" data-role="widget-quiet">
-            لم يتّصل الويدجت بهذا الخادم {used}. إن كان على شاشتك فانسخ السكربت من جديد والصقه مكان القديم في Scriptable.
+            لم يتّصل الويدجت بهذا الخادم {used}. إن كان مضافاً إلى شاشتك فانسخ السكربت من جديد والصقه مكان السابق في Scriptable.
           </p>
         )}
-      </div>
+      </section>
 
-      <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-1.5 mb-4" data-role="widget-steps">
+      <section className="widget-sec mt-4" aria-label="خطوات الإعداد">
+        <h3 className="widget-h">خطوات الإعداد</h3>
+        <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-2.5" data-role="widget-steps">
         <li>ثبّت تطبيق <b>Scriptable</b> من متجر التطبيقات (مجاني).</li>
-        <li>اضغط «نسخ سكربت الويدجت» هنا، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية» — وإن كان عندك سكربتُه من قبل فامحُ نصَّه والصق الجديد مكانه.</li>
-        <li>اضغط «إنشاء رمز» هنا وانسخه، ثمّ شغّل السكربت مرّةً في Scriptable والصق الرمز حين يُطلب.</li>
-        <li>اضغط مطوّلاً على الشاشة الرئيسية ← <b>+</b> ← Scriptable ← اختر الحجم وأضفه؛ ثمّ اضغط مطوّلاً على الويدجت ← «تعديل الويدجت» ← <b dir="ltr">Script</b> ← «المحفظة الذكية». قبل هذا يعرض الويدجت نصّاً بالإنجليزية.</li>
-        <li>اختياريّ: في خانة <b>Parameter</b> اكتب <span dir="ltr">all</span> لكلّ المحافظ — أو قيمةَ قائمةٍ من «قوائمُ المراقبة» أدناه لتظهر شركاتُها بأسعارها في عمودين.</li>
-      </ol>
-
-      <div className="flex items-center gap-2 flex-wrap">
-        <button type="button" className="btn-ghost widget-btn" data-role="widget-copy-script"
-          onClick={() => copy("script", widgetScript(window.location.origin, API_BASE))}>
-          {copied === "script" ? <Check size={15} /> : <Copy size={15} />}
-          <span>{copied === "script" ? "نُسخ السكربت" : "نسخ سكربت الويدجت"}</span>
-        </button>
-        {isOwner && (
-          <button type="button" className="btn-primary widget-btn" data-role="widget-create" disabled={create.isPending}
-            onClick={() => {
-              if (active && !window.confirm("رمزٌ جديد يُبطل الحاليّ، ويتوقّف الويدجت حتى تلصق الجديد في Scriptable. أتابع؟")) return;
-              create.mutate();
-            }}>
-            <KeyRound size={15} /><span>{active ? "رمزٌ جديد" : "إنشاء رمز"}</span>
-          </button>
+        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه.
+          <span className="widget-act">
+            <button type="button" className="btn-ghost widget-btn" data-role="widget-copy-script" onClick={() => copy("script", scriptFor())}>
+              {copied === "script" ? <Check size={15} /> : <Copy size={15} />}
+              <span>{copied === "script" ? "نُسخ السكربت" : "نسخ سكربت الويدجت"}</span>
+            </button>
+          </span>
+        </li>
+        <li>أنشئ رمزاً وانسخه، ثمّ شغّل السكربت مرّةً واحدة في Scriptable والصق الرمز عند طلبه.
+          <span className="widget-act">
+            <button type="button" className="btn-primary widget-btn" data-role="widget-create" disabled={create.isPending}
+              onClick={() => {
+                if (active && !window.confirm("إنشاء رمز جديد يُلغي الرمز الحالي، ويتوقّف الويدجت حتى يُلصق الجديد في Scriptable. هل تريد المتابعة؟")) return;
+                create.mutate();
+              }}>
+              <KeyRound size={15} /><span>{active ? "رمزٌ جديد" : "إنشاء رمز"}</span>
+            </button>
+            {active && (
+              <button type="button" className="btn-ghost widget-btn widget-revoke" data-role="widget-revoke" disabled={revoke.isPending}
+                onClick={() => { if (window.confirm("إلغاء الرمز يوقف الويدجت فوراً. هل تريد المتابعة؟")) revoke.mutate(); }}>
+                <Trash2 size={15} /><span>إلغاء الرمز</span>
+              </button>
+            )}
+          </span>
+        </li>
+        <li>اضغط مطوّلاً على الشاشة الرئيسية ← <b>+</b> ← Scriptable ← اختر الحجم وأضفه؛ ثمّ اضغط مطوّلاً على الويدجت ← «تعديل الويدجت» ← <b dir="ltr">Script</b> ← «المحفظة الذكية». وقبل ذلك يعرض الويدجت نصّاً بالإنجليزية.</li>
+        <li>اختياري: في خانة <b>Parameter</b> اكتب <span dir="ltr">all</span> لعرض المحافظ مجتمعة، أو قيمة إحدى قوائم المراقبة أدناه لعرض شركاتها بأسعارها في عمودين.</li>
+        </ol>
+        {err && <p className="text-xs text-[var(--neg-ink)] mt-2" role="alert">{err}</p>}
+        {fresh && (
+          <div className="widget-token fade-in mt-3" data-role="widget-token">
+            <p className="text-[12px] text-[var(--ink-muted)] mb-2">انسخ الرمز الآن والصقه في Scriptable؛ لن يُعرض مرّة أخرى.</p>
+            <div className="flex items-center gap-2">
+              <code className="widget-token-val flex-1 min-w-0 truncate" dir="ltr" data-role="widget-token-val">{fresh}</code>
+              <button type="button" className="btn-ghost widget-btn shrink-0" data-role="widget-copy-token" onClick={() => copy("token", fresh)}>
+                {copied === "token" ? <Check size={15} /> : <Copy size={15} />}<span>{copied === "token" ? "نُسخ" : "نسخ الرمز"}</span>
+              </button>
+            </div>
+          </div>
         )}
-        {isOwner && active && (
-          <button type="button" className="btn-ghost widget-btn widget-revoke" data-role="widget-revoke" disabled={revoke.isPending}
-            onClick={() => { if (window.confirm("إلغاءُ الرمز يوقف الويدجت فوراً. أتابع؟")) revoke.mutate(); }}>
-            <Trash2 size={15} /><span>إلغاء الرمز</span>
-          </button>
-        )}
-      </div>
-      {err && <p className="text-xs text-[var(--neg-ink)] mt-2">{err}</p>}
+      </section>
 
       <div className="widget-lists mt-4" data-role="widget-lists">
-        <span className="widget-lcap">قوائمُ المراقبة في الويدجت — انسخ القيمةَ والصقها في خانة <b>Parameter</b></span>
+        <h3 className="widget-h">قوائم المراقبة في الويدجت</h3>
+        <span className="widget-lcap">انسخ القيمة والصقها في خانة <b>Parameter</b></span>
         {([["list", "محفظتي"], ...groups.map((g: any) => [`list:${g.name}`, g.name])] as [string, string][]).map(([v, name]) => (
           <button key={v} type="button" className="widget-param" onClick={() => copy(v, v)} data-role="widget-param" data-param={v}>
             <span className="widget-pname">{name}</span>
@@ -149,17 +167,6 @@ export default function WidgetCard() {
         </div>
       </div>
 
-      {fresh && (
-        <div className="widget-token fade-in mt-4" data-role="widget-token">
-          <p className="text-[12px] text-[var(--ink-muted)] mb-2">انسخ الرمزَ الآن والصقه في Scriptable — لا يُعرض مرّةً ثانية.</p>
-          <div className="flex items-center gap-2">
-            <code className="widget-token-val flex-1 min-w-0 truncate" dir="ltr" data-role="widget-token-val">{fresh}</code>
-            <button type="button" className="btn-ghost widget-btn shrink-0" data-role="widget-copy-token" onClick={() => copy("token", fresh)}>
-              {copied === "token" ? <Check size={15} /> : <Copy size={15} />}<span>{copied === "token" ? "نُسخ" : "نسخ الرمز"}</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

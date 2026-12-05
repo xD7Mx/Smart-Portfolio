@@ -47,7 +47,20 @@ async def set_project_start_ep(payload: dict, _: None = Depends(require_auth)):
 async def get_layout():
     try:
         with open(user_path(_LAYOUT_PATH), encoding="utf-8") as f:
-            return success_response(data=json.load(f))
+            data = json.load(f)
+        # ‏D942 (المالك 2026-12-05: «الأقسامُ مفعّلةٌ كاملةً افتراضيّاً للحسابات الأخرى»): ترتيبُ عضوٍ محفوظٌ يُخفي «الإشعارات» وحدها —
+        # وهو الافتراضيُّ القديم لا اختيارُه — يُظهرها مرّةً واحدة (‏_d942)؛ وما يُخفيه بعدها يبقى مخفيّاً. والمالكُ لا يُمسّ.
+        from app.core.tenancy import member_uid
+        if member_uid() and isinstance(data, dict) and not data.get("_d942"):
+            if data.get("hiddenPages") == ["notifications"]:
+                data["hiddenPages"] = []
+            data["_d942"] = True
+            try:
+                with open(user_path(_LAYOUT_PATH), "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+            except OSError:
+                pass
+        return success_response(data=data)
     except Exception:
         return success_response(data=None)
 

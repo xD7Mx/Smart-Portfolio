@@ -96,9 +96,9 @@ const bgOf = el => { let e = el; while (e) { const c = getComputedStyle(e).backg
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load" });
   await page.waitForTimeout(2000);
   const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-role="room-tab"]')].map(b => b.textContent.trim()));
-  // ‏D935 (المالك 2026-12-05: «لكلّ حسابٍ صقر — ولكن سعوديٌّ فقط»): «صقري» للحساب الآخر مكانَ المختبر — والمختبرُ (صقرُ المالك) مغلق
+  // ‏D935 (المالك 2026-12-05: «لكلّ حسابٍ صقر — ولكن سعوديٌّ فقط»): «صقر» للحساب الآخر مكانَ المختبر — والمختبرُ (صقرُ المالك) مغلق
   say(tabs.length === 2 && tabs.some(t => t.includes("التداول الآلي")) && true,
-      "١ وغرفةُ التداول بلا «مختبر الأبحاث» (صقر المالك) — وفيها «صقري» (‏D935)", tabs.join(" | "));
+      "١ وغرفةُ التداول بلا «مختبر الأبحاث» (صقر المالك) — وفيها «صقر» (‏D935)", tabs.join(" | "));
   await page.goto(`http://localhost:${PORT}/settings`, { waitUntil: "load" });
   await page.waitForTimeout(1500);
   const secs = await page.evaluate(() => [...document.querySelectorAll("nav button[aria-pressed]")].map(b => b.textContent.trim()));

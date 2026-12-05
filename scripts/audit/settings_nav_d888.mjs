@@ -174,8 +174,8 @@ for (const theme of ["light", "dark"]) {
   const m = await page.evaluate(() => ({ items: [...document.querySelectorAll(".set-item")].map(b => b.dataset.sec),
     groups: [...document.querySelectorAll(".set-gcap")].map(x => x.textContent), head: document.querySelector(".set-head-title")?.textContent,
     me: document.querySelector('[data-role="set-me"]')?.textContent || "" }));
-  say(m.items.join() === "general,customize,language,about" && m.groups.join("·") === "التطبيق·عن التطبيق" && m.head === "عام" && m.me.includes("حسابٌ مستقلّ"),
-      "٥ الحسابُ الآخر: ما يخصّه وحده (وملفُّه في بطاقته) — ورابطُ قسمٍ للمالك لا يفتحه له", JSON.stringify(m));
+  say(m.items.join() === "general,customize,language,widget,about" && m.groups.join("·") === "التطبيق·الربط والتنبيه·عن التطبيق" && m.head === "عام" && m.me.includes("حسابٌ مستقلّ"),
+      "٥ الحسابُ الآخر: ما يخصّه وحده — وويدجتُ الآيفون له (‏D942) (وملفُّه في بطاقته) — ورابطُ قسمٍ للمالك لا يفتحه له", JSON.stringify(m));
   await ctx.close();
 }
 

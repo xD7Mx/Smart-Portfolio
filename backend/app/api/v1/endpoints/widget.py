@@ -28,6 +28,10 @@ router = APIRouter()          # محميّ (جلسةُ المالك): إنشاء
 public_router = APIRouter()   # عامّ برمز الويدجت وحده: الملخّص
 
 KEY = "widget_token"
+# ‏D942 (المالك 2026-12-05: «ضع للحسابات الأخرى قسمَ ويدجت الآيفون»): لكلّ حسابٍ رمزُه في قاعدته — ورمزُ العضو يحمل رقمَه
+# (‏spw_u<رقمه>_…) فتعرف النقطةُ العامّةُ قاعدتَه قبل أن تقرأ شيئاً؛ والرقمُ وحده لا يفتح شيئاً: الرمزُ يُطابَق مُجزَّأً في قاعدته هو.
+import re as _re
+_MEMBER_TOK = _re.compile(r"^spw_u(\d{1,9})_")
 
 
 def _hash(token: str) -> str:
@@ -59,7 +63,12 @@ async def token_status(db: AsyncSession = Depends(get_db)):
 async def token_create(db: AsyncSession = Depends(get_db)):
     """رمزٌ جديد — يُعرض **مرّةً واحدة** ويُبطل ما قبله. يُخزَّن مُجزَّأً لا نصّاً."""
     from app.models.market import Settings
-    token = "spw_" + secrets.token_urlsafe(32)
+    from app.core.tenancy import member_uid
+    uid = member_uid()
+    while True:                                                    # ‏D942: رمزُ المالك لا يُشبه رمزَ عضوٍ أبداً
+        token = (f"spw_u{int(uid)}_" if uid else "spw_") + secrets.token_urlsafe(32)
+        if uid or not _MEMBER_TOK.match(token):
+            break
     meta = {"hash": _hash(token), "hint": token[-4:], "created": datetime.now(timezone.utc).isoformat(), "used": None}
     row = await _row(db)
     if row is None:
@@ -81,7 +90,22 @@ async def token_revoke(db: AsyncSession = Depends(get_db)):
     return success_response(data={"active": False}, message="أُلغي رمزُ الويدجت.")
 
 
+async def _route(token: str | None) -> None:
+    """‏D942: رمزُ عضوٍ ⇒ قاعدتُه (ما دام حسابُه نشِطاً)، وإلا فقاعدةُ المالك. قبل أيّ سؤالٍ للقاعدة."""
+    from app.core.database import set_db_route
+    m = _MEMBER_TOK.match((token or "").strip())
+    if not m:
+        set_db_route(None)
+        return
+    from app.core import users as _U
+    st = await _U.member_state(int(m.group(1)))
+    if not st or not st[0]:
+        raise HTTPException(401, "رمزُ الويدجت غيرُ صالح — أنشئ رمزاً من الإعدادات في التطبيق.")
+    set_db_route(int(m.group(1)))
+
+
 async def _check(db: AsyncSession, token: str | None) -> None:
+    await _route(token)
     m = _meta(await _row(db))
     if not token or not m or not hmac.compare_digest(_hash(token.strip()), str(m["hash"])):
         raise HTTPException(401, "رمزُ الويدجت غيرُ صالح — أنشئ رمزاً من الإعدادات في التطبيق.")

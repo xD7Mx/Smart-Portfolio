@@ -5,7 +5,7 @@
 
   ١ ‏D934 · ‏D936 القائمةُ المحمّلة: فرصُ السوق ورأيُ الشركة وتحليلُ محفظته للعضو بمخزنٍ بمفتاحه، وما للمالك مغلق؛ والحدّان معلومان
   ٢ ‏D935 صقرُ الأعضاء: دفاترُهم ومجلّدُها، والنسخُ موصولٌ بدورة صقر السعوديّ
-  ٣ الواجهةُ المنشورة: «صقري» وتبويبُ «الفرص» للعضو
+  ٣ الواجهةُ المنشورة: «صقر» وتبويبُ «الفرص» للعضو
 """
 import inspect
 import os
@@ -47,7 +47,7 @@ try:
     from app.services import ai_content as AC
     keyed = "_tp()}ai:eval:" in inspect.getsource(AC.portfolio_evaluation) and "_tp()}ai:risk:" in inspect.getsource(AC.portfolio_risk)
     say(opened and closed and keyed and getattr(AI, "MEMBER_OPINIONS_PER_DAY", None) == 15 and getattr(AC, "MEMBER_PORTFOLIO_AI_PER_DAY", None) == 6,
-        "١ ‏D934–D936 القائمةُ: فرصُ السوق ورأيُ الشركة وتحليلُ محفظته (بمخزنٍ بمفتاحه) وصقري للعضو — وما للمالك مغلق",
+        "١ ‏D934–D936 القائمةُ: فرصُ السوق ورأيُ الشركة وتحليلُ محفظته (بمخزنٍ بمفتاحه) وصقر للعضو — وما للمالك مغلق",
         f"حدُّ الآراء {getattr(AI, 'MEMBER_OPINIONS_PER_DAY', '؟')} · حدُّ تحليل المحفظة {getattr(AC, 'MEMBER_PORTFOLIO_AI_PER_DAY', '؟')}")
 except Exception as e:                                           # noqa: BLE001
     say(False, "١ قراءةُ القائمة", f"{type(e).__name__}: {str(e)[:100]}")
@@ -83,7 +83,7 @@ else:
             n = "/assets/" + m.decode()
             if n not in seen:
                 todo.append(n)
-    say(all(need.values()), "٣ الواجهةُ المنشورة: «صقري» وتبويبُ «الفرص» للعضو", f"{ {k.decode(): v for k, v in need.items()} } · أجزاء {len(seen)}")
+    say(all(need.values()), "٣ الواجهةُ المنشورة: «صقر» وتبويبُ «الفرص» للعضو", f"{ {k.decode(): v for k, v in need.items()} } · أجزاء {len(seen)}")
 
 print(f"\nالنتيجة: {'سليم ✔' if not bad else f'{bad} ✘'}")
 sys.exit(1 if bad else 0)

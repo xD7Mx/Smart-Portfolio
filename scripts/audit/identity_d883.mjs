@@ -114,8 +114,9 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
       "٢ ولا يُحفظ ترتيبُ المالك تخطيطاً للحساب الجديد — يُبذر له الترتيبُ الافتراضيّ", JSON.stringify(mSaves.map(s => s.body?.pageOrder)));
   const hrefs = await navHrefs(page);
   // ‏D934 (المالك 2026-12-05: «الحساباتُ كلُّها تستفيد من حسابي الرئيسيّ لمسح السوق وتحليل الذكاء»): «تحليل الذكاء» للعضو في مكانه الافتراضيّ
-  say(JSON.stringify(hrefs) === JSON.stringify(["/portfolio", "/market", "/watchlist", "/reports", "/ai", "/calculators", "/settings"]),
-      "٣ ‏D886 · D887 · D934: قائمةُ الحساب الجديد بالترتيب الافتراضيّ — وفيها «التقارير» و«تحليل الذكاء» بلا المكتبة", hrefs.join(" "));
+  // ‏D942 (المالك 2026-12-05: «اجعل الأقسامَ مفعّلةً كاملةً بشكلٍ افتراضيّ للحسابات الأخرى»): «الإشعارات» ظاهرةٌ أيضاً
+  say(JSON.stringify(hrefs) === JSON.stringify(["/portfolio", "/market", "/watchlist", "/reports", "/ai", "/calculators", "/notifications", "/settings"]),
+      "٣ ‏D886 · D887 · D934 · D942: قائمةُ الحساب الجديد كاملةٌ بالترتيب الافتراضيّ — وفيها «التقارير» و«تحليل الذكاء» و«الإشعارات» بلا المكتبة", hrefs.join(" "));
   // ٤ التقريرُ اليوميّ للحساب الآخر — بلا اختيار محفظةٍ ولا زرّ كتابة
   await page.evaluate(() => sessionStorage.setItem("sp:market:tab", "calendar"));
   await page.goto(`http://localhost:${PORT}/market`, { waitUntil: "load" });

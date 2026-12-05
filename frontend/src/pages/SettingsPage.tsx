@@ -35,7 +35,8 @@ const SECTIONS = [
   { id: "about",     labelKey: "set.about",    icon: Info },
 ] as const;
 // ‏D879: للحساب الآخر ما يخصّه وحده — مظهرُه وملفُّه وكلمةُ مروره ولغتُه؛ والباقي (الربطُ والتلغرامُ والنسخُ والأمانُ والحسابات) للمالك
-const MEMBER_SECTIONS = new Set(["general", "profile", "customize", "language", "about"]);
+// ‏D942: وويدجتُ الآيفون لكلّ حساب — برمزه وأرقام محفظته هو
+const MEMBER_SECTIONS = new Set(["general", "profile", "customize", "language", "widget", "about"]);
 
 
 /* تاريخ بداية المشروع — مقام الزمن في «العائد المركّب» وحده.

@@ -698,12 +698,14 @@ python3 scripts/audit/accounts_cap_d933.py || _note "$LINENO"   # ‏D933: حد�
 python3 scripts/audit/members_ai_d934.py || _note "$LINENO"   # ‏D934: عقلٌ واحد — العضوُ يقرأ ذكاءَ السوق المحسوبَ مرّةً، وحدٌّ يوميٌّ لما يُكتب له
 _node scripts/audit/members_ai_ui_d934.mjs || _note "$LINENO"   # ‏D934: «تحليل الذكاء» للعضو بـ«الفرص» وحدها، ورأيُ الشركة لكلّ حساب
 python3 scripts/audit/saqr_mirror_d935.py || _note "$LINENO"   # ‏D935: صقرٌ سعوديٌّ لكلّ حساب يتبع صقرَ المالك بالنسبة نفسها من الثروة
-_node scripts/audit/saqr_mirror_ui_d935.mjs || _note "$LINENO"   # ‏D935: «صقري» في غرفة التداول للعضو — والمختبرُ للمالك
+_node scripts/audit/saqr_mirror_ui_d935.mjs || _note "$LINENO"   # ‏D935: «التداول الآلي» في غرفة التداول للعضو — والمختبرُ للمالك
 python3 scripts/audit/members_portfolio_ai_d936.py || _note "$LINENO"   # ‏D936: «محفظتي» لكلّ حسابٍ من محفظته — مخزنُ التحليل بمفتاح الحساب وحدٌّ يوميٌّ للعضو
 python3 scripts/audit/db_pool_hold_d937.py || _note "$LINENO"   # ‏D937: طلبٌ محميٌّ لا يحجز اتّصالاً بالقاعدة وهو ينتظر مصدراً خارجيّاً (ولا نموذجَ الذكاء)
 python3 scripts/audit/ui_floor_d938.py || _note "$LINENO"   # ‏D938: أرضيّةُ الخطّ ‎9.5px‎ · عدّادُ الإشعارات في الداكن · هدفُ لمس البحث · صفحةُ الشركة بلا «تداول»
 python3 scripts/audit/latin_digits_d939.py || _note "$LINENO"   # ‏D939: لا رقمَ هنديّاً في نصٍّ يراه المستخدم
 _node scripts/audit/a11y_names_d940.mjs || _note "$LINENO"   # ‏D940: لا عنصرَ تحكّمٍ بلا اسمٍ ولا حقلَ بلا تسمية
+python3 scripts/audit/widget_members_d942.py || _note "$LINENO"   # ‏D942: ويدجتُ الآيفون لكلّ حساب، والأقسامُ مفعّلةٌ افتراضيّاً للعضو
+python3 scripts/audit/copy_style_d943.py || _note "$LINENO"   # ‏D943: دليلُ الصياغة من صميم المشروع — لا عاميّةَ ولا ضميرَ تملّكٍ لصقر، واسمُ القسم واحد
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

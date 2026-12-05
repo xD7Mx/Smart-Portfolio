@@ -364,7 +364,9 @@ catch (e) {
 `;
 
 /** السكربتُ بعنوان التطبيق الذي فُتح منه — بلا رمزٍ فيه. */
-export function widgetScript(origin: string, apiBase: string): string {
+/** ‏D942: ‏room — قسمُ التداول الآلي لصاحب الرمز (العضو: ‎/watchlist?tab=saqr‎)؛ الافتراضيُّ قسمُ المالك */
+export function widgetScript(origin: string, apiBase: string, opts?: { room?: string }): string {
   const api = /^https?:/i.test(apiBase) ? apiBase : origin.replace(/\/$/, "") + (apiBase.startsWith("/") ? apiBase : "/" + apiBase);
-  return SCRIPT.replace("__ORIGIN__", JSON.stringify(origin.replace(/\/$/, ""))).replace("__API__", JSON.stringify(api.replace(/\/$/, "")));
+  const out = SCRIPT.replace("__ORIGIN__", JSON.stringify(origin.replace(/\/$/, ""))).replace("__API__", JSON.stringify(api.replace(/\/$/, "")));
+  return opts?.room ? out.replace('ORIGIN + "/watchlist?tab=lab"', `ORIGIN + ${JSON.stringify(opts.room)}`) : out;
 }

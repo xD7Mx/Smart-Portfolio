@@ -69,7 +69,9 @@ const userLayoutDefaults = () => ({
   activeLayout: "default",
   layouts: DEFAULT_LAYOUTS,
   pageOrder: [...DEFAULT_PAGE_ORDER],
-  hiddenPages: ["notifications"],   // الإشعارات مطفأة افتراضياً
+  /* ‏D942 (المالك 2026-12-05: «اجعل الأقسامَ مفعّلةً كاملةً بشكلٍ افتراضيّ للحسابات الأخرى، والمستخدمُ يرى ما يريده ويُبقيه»):
+     الافتراضيُّ لحسابٍ بلا ترتيبٍ محفوظ — كلُّ الأقسام ظاهرةٌ بترتيب ‏D886 (طويلٌ فقصير). وترتيبُ المالك المحفوظ لا يُمسّ. */
+  hiddenPages: [] as string[],
   startPage: "portfolio",
   roomSymbols: [...DEFAULT_ROOM_SYMBOLS],
   portfolioCols: { ...DEFAULT_COLS },

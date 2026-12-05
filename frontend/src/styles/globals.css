@@ -4578,6 +4578,10 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 /* حالُ الرمز «نافذ»: ‏--pos-ink الفاتح (#16a34a) 3.3:1 على البطاقة — دون 4.5 لنصٍّ صغير؛ فأخضرُ الحالة (‏#15803d ‏5:1 · الداكن #22c55e) */
 .tag-g.widget-on { color: var(--st-open); }
 .widget-steps { list-style: decimal; padding-inline-start: 1.25rem; line-height: 1.75; }
+/* ‏D942: البطاقةُ أقسامٌ مرتّبة — عنوانُ كلّ قسمٍ صغيرٌ هادئ، وزرُّ الخطوة تحتها مباشرة */
+.widget-sec + .widget-sec { padding-top: 14px; border-top: 1px solid var(--hairline); }
+.widget-h { font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+.widget-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .widget-steps li::marker { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .widget-token { padding: 12px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--surface); }
 /* ‏D900: ويدجتٌ سكت نصفَ يوم — حبرُ التنبيه (‏--warn-ink يجتاز 4.5:1 على البطاقة في المظهرين) */

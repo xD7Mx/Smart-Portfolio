@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────
 // ‏D935 (المالك 2026-12-05): «لكلّ حسابٍ صقر — ولكن سعوديٌّ فقط؛ أنا لي الأمريكيّ والسعوديّ كلاهما».
 // يُفتح التطبيقُ الحقيقيّ (‏vite) والخادمُ مُحاكًى:
-//   ١ العضو: غرفةُ التداول «الرسم البياني» · «صقري» — بلا مختبر الأبحاث
-//   ٢ العضو: صقرٌ لم يبدأ ⇒ رأسُ المال وزرُّ «شغّل صقري»، والتشغيلُ يرسل رأسَ المال ويعرض الدفتر (الثروة والنتيجة والمراكز)
+//   ١ العضو: غرفةُ التداول «الرسم البياني» · «صقر» — بلا مختبر الأبحاث
+//   ٢ العضو: صقرٌ لم يبدأ ⇒ رأسُ المال وزرُّ «شغّل صقر»، والتشغيلُ يرسل رأسَ المال ويعرض الدفتر (الثروة والنتيجة والمراكز)
 //   ٣ العضو: «إيقاف» يُرسل الإيقافَ ويقول «موقوف»؛ والخطأُ يُقال لا يُبلع
-//   ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقري»
+//   ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقر»
 //    node scripts/audit/saqr_mirror_ui_d935.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -68,7 +68,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const t = await tabs(page);
-    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ١ العضو: غرفةُ التداول «الرسم البياني» · «صقري» — بلا مختبر`, t.join(" · "));
+    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ١ العضو: غرفةُ التداول «الرسم البياني» · «صقر» — بلا مختبر`, t.join(" · "));
     await page.locator('[data-role="room-tab"]', { hasText: "التداول الآلي" }).first().click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(1200);
     const url = await page.evaluate(() => location.pathname + location.search);
@@ -80,7 +80,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     const posRows = await page.locator('[data-role="saqr-mine-positions"] > div').count();
     const sent = posts.find(p => p[0] === "start");
     say(url === "/watchlist?tab=saqr" && startBtn === 1 && sent && sent[1].capital === 5000 && /5,150\.50/.test(stats) && /\+150\.50/.test(stats) && posRows === 1,
-        `${label}: ٢ صقرٌ لم يبدأ ⇒ رأسُ المال و«شغّل صقري»، والتشغيلُ يرسل رأسَ المال ويعرض الدفتر`,
+        `${label}: ٢ صقرٌ لم يبدأ ⇒ رأسُ المال و«شغّل صقر»، والتشغيلُ يرسل رأسَ المال ويعرض الدفتر`,
         `${url} · زرّ ${startBtn} · أُرسل ${JSON.stringify(sent?.[1] || null)} · مراكز ${posRows} · ${stats.replace(/\s+/g, " ").slice(0, 80)}`);
     await page.locator('[data-role="saqr-mine-toggle"]').click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(900);
@@ -106,7 +106,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const t = await tabs(page);
-    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقري»`, t.join(" · "));
+    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقر»`, t.join(" · "));
     say(errs.length === 0, `${label}: المالك — لا خطأ`, errs[0] || "");
     await ctx.close();
   }

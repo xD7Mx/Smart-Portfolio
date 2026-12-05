@@ -65,6 +65,9 @@ def member_allowed(path: str) -> bool:
         return sub in MEMBER_MARKET
     if head == "ai":
         return sub in MEMBER_AI
+    # ‏D942: ويدجتُ الآيفون — رمزُه في قاعدته هو (إنشاءٌ وإلغاءٌ وحال)
+    if head == "widget":
+        return sub == "token"
     return False
 
 
