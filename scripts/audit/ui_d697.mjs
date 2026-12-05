@@ -72,7 +72,7 @@ for (const [label, vp, mobile] of [["الجوال", { width: 390, height: 844 },
   await go("/ai?tab=advisor");
   say((await tabs()).find(x => x.t === "المستشار")?.on && (await advisorShown()), `${label}: /ai?tab=advisor يفتح المستشارَ مباشرة`);
   await go("/ai?tab=lab");
-  say((await tabs()).find(x => x.t === "مختبر الأبحاث")?.on && !(await advisorShown()), `${label}: والمختبرُ في تبويبه (غرفة التداول) بلا مستشار`);
+  say((await tabs()).find(x => x.t === "التداول الآلي")?.on && !(await advisorShown()), `${label}: والمختبرُ في تبويبه (غرفة التداول) بلا مستشار`);
   say(errs.length === 0, `${label}: لا خطأَ في الصفحات`, errs[0] || "");
   await ctx.close();
 }

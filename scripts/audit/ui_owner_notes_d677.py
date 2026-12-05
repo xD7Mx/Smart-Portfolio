@@ -31,7 +31,7 @@ check('GRID = "grid grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3"' in wl and "ال�
 check('dir="ltr"' in wl, "٢ والنسبُ بإشارتها في موضعها (لا «%15.0-»)")
 # ‏D736 (المالك 2026-11-15): «ألغِ الشركات، ما أشوف لها داعي» — شبكةُ البطاقات لم تعد موصولةً بالغرفة (مكوّنُها باقٍ في الشيفرة
 # غيرَ معروض)، والغرفةُ «الرسم البياني» و«مختبر الأبحاث»
-check("WatchlistTab" not in wp and '["lab", "مختبر الأبحاث", FlaskConical]' in wp and "WatchlistTab" not in pp and "<GovernancePage embedded />" in pp,
+check("WatchlistTab" not in wp and '["lab", "التداول الآلي", Bot]' in wp and "WatchlistTab" not in pp and "<GovernancePage embedded />" in pp,
       "٣ الغرفةُ قسمٌ بتبويبَي «الرسم البياني» و«مختبر الأبحاث» بلا شبكة بطاقات (‏D736)، وليست تبويباً في المحفظة؛ ومكانُها فيها الحوكمة")
 # ── D678 ──
 native = []

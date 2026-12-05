@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { CandlestickChart, FlaskConical, Bird } from "lucide-react";
+import { CandlestickChart, Bot } from "lucide-react";
 import TradeRoom from "../components/market/TradeRoom";
 import MemberSaqr from "../components/market/MemberSaqr";
 import ResearchLab from "./ResearchLab";
@@ -9,9 +9,11 @@ import { useIsMember } from "../hooks/useMe";
    ‏D736 (المالك 2026-11-15): «خلّها الرسم البياني الآن ومختبر الأبحاث… وألغِ الشركات، ما أشوف لها داعي». فالتبويبان:
    «الرسم البياني» (الرسمُ الاحترافيُّ وقوائمُ المراقبة) و«مختبر الأبحاث» — قسمُ الأبحاث (‏D745: تقريرٌ يوميٌّ وتوصياتٌ ومكتبة؛ كان في «تحليل الذكاء» — وروابطُه القديمة
    /stars · /ai?tab=lab · /portfolio?tab=lab تفتحه هنا). والتنقّلُ بينهما بحركةٍ لا قفزة. */
-const TABS = [["chart", "الرسم البياني", CandlestickChart], ["lab", "مختبر الأبحاث", FlaskConical]] as const;
+/* ‏D941 (المالك 2026-12-05: «لم تجعل التبويبَ باسم التداول الآلي… ولو كان حساباً آخر خلِّ التبويبَ نفسَ الاسم، والعباراتُ احترافيّةٌ رسميّةٌ أنيقة»):
+   التبويبُ «التداول الآلي» للمالك وللعضو بالاسم والأيقونة نفسيهما — والمحتوى لكلٍّ بحسابه. */
+const TABS = [["chart", "الرسم البياني", CandlestickChart], ["lab", "التداول الآلي", Bot]] as const;
 /* ‏D935 (المالك 2026-12-05: «لكلّ حسابٍ صقر — ولكن سعوديٌّ فقط»): للحساب الآخر «صقري» مكانَ المختبر — دفترُه وحده يتبع صقرَ المالك */
-const MEMBER_TABS = [["chart", "الرسم البياني", CandlestickChart], ["saqr", "صقري", Bird]] as const;
+const MEMBER_TABS = [["chart", "الرسم البياني", CandlestickChart], ["saqr", "التداول الآلي", Bot]] as const;
 
 export default function WatchlistPage() {
   const [params, setParams] = useSearchParams();

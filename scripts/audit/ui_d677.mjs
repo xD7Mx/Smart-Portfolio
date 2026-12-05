@@ -77,7 +77,7 @@ for (const [label, vp, cols] of [["الجوال", { width: 390, height: 844, isM
     return { W, sw, tabs, h1, grid: document.querySelectorAll("div.grid > [data-sort-key]").length, room: !!document.querySelector('[data-role="troom"]'),
              minTab: Math.min(...[...document.querySelectorAll('[data-role="room-tab"]')].map(b => Math.round(b.getBoundingClientRect().height))) };
   });
-  say(wl.h1 && JSON.stringify(wl.tabs) === JSON.stringify(["الرسم البياني", "مختبر الأبحاث"]),
+  say(wl.h1 && JSON.stringify(wl.tabs) === JSON.stringify(["الرسم البياني", "التداول الآلي"]),
       `${label}: «غرفة التداول» تبويبان: «الرسم البياني» و«مختبر الأبحاث» (‏D736)`, wl.tabs.join(" · "));
   say(wl.grid === 0 && wl.room, `${label}: ولا تبويبَ «الشركات» ولا شبكةَ بطاقات — والرابطُ القديم يفتح الرسم`, `${wl.grid} بطاقة`);
   say(wl.sw <= wl.W + 1 && wl.minTab >= 32, `${label}: لا فيضَ أفقيّ، والتبويبُ هدفُ لمسٍ ≥ 32px`, `محتوى ${wl.sw} · شاشة ${wl.W} · ${wl.minTab}px`);
@@ -92,8 +92,8 @@ for (const [label, vp, cols] of [["الجوال", { width: 390, height: 844, isM
   await page.waitForTimeout(2500);
   const lab = await page.evaluate(() => ({
     url: location.pathname + location.search,
-    tab: [...document.querySelectorAll("nav button")].some(b => b.textContent.trim() === "مختبر الأبحاث" && b.getAttribute("aria-pressed") === "true"),
-    title: document.body.textContent.includes("مختبر الأبحاث"),
+    tab: [...document.querySelectorAll("nav button")].some(b => b.textContent.trim() === "التداول الآلي" && b.getAttribute("aria-pressed") === "true"),
+    title: document.body.textContent.includes("التداول الآلي"),
     inRoom: [...document.querySelectorAll("h1")].some(h => h.textContent.trim() === "غرفة التداول"),
   }));
   say(lab.tab && lab.title && lab.inRoom && lab.url === "/watchlist?tab=lab", `${label}: «مختبر الأبحاث» تبويبٌ في غرفة التداول (‏D736)، والرابطُ القديم يفتحه`, lab.url);

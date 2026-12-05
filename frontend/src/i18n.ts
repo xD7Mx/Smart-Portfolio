@@ -9,7 +9,7 @@ export const STRINGS: Dict = {
   "nav.portfolio":   { ar: "المحفظة", en: "Portfolio" },
   "nav.market":      { ar: "السوق", en: "Market" },
   "nav.chart":       { ar: "الرسم البياني", en: "Chart" },
-  "nav.stars":       { ar: "مختبر الأبحاث", en: "Research Lab" },
+  "nav.stars":       { ar: "التداول الآلي", en: "Automated Trading" },
   "nav.watchlist":   { ar: "غرفة التداول", en: "Trading room" },
   "nav.governance":  { ar: "الحوكمة", en: "Governance" },
   "nav.ai":          { ar: "تحليل AI", en: "AI Analysis" },

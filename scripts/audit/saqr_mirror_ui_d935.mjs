@@ -68,8 +68,8 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const t = await tabs(page);
-    say(t.join("|") === "الرسم البياني|صقري", `${label}: ١ العضو: غرفةُ التداول «الرسم البياني» · «صقري» — بلا مختبر`, t.join(" · "));
-    await page.locator('[data-role="room-tab"]', { hasText: "صقري" }).first().click({ timeout: 5000 }).catch(() => {});
+    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ١ العضو: غرفةُ التداول «الرسم البياني» · «صقري» — بلا مختبر`, t.join(" · "));
+    await page.locator('[data-role="room-tab"]', { hasText: "التداول الآلي" }).first().click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(1200);
     const url = await page.evaluate(() => location.pathname + location.search);
     const startBtn = await page.locator('[data-role="saqr-mine-start"]').count();
@@ -106,7 +106,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const t = await tabs(page);
-    say(t.join("|") === "الرسم البياني|مختبر الأبحاث", `${label}: ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقري»`, t.join(" · "));
+    say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقري»`, t.join(" · "));
     say(errs.length === 0, `${label}: المالك — لا خطأ`, errs[0] || "");
     await ctx.close();
   }

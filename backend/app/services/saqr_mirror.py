@@ -68,7 +68,7 @@ def start(uid: int, capital: float | None = None) -> dict:
     st = load(uid)
     if st is None:
         st = SQ.fresh(capital, True, "sa")
-        SQ.log(st, "start", f"بدأ صقرُك السعوديّ برأس مالٍ تجريبيّ {st['capital']:,.0f} ريال — يتبع قراراتِ صقر الآليّة بالنسبة نفسِها من ثروتك.")
+        SQ.log(st, "start", f"تم تفعيل التداول الآلي برأس مال تجريبي قدره {st['capital']:,.0f} ريال، وتُنفَّذ صفقات النظام بالنسبة ذاتها من رأس المال.")
     else:
         st["on"] = True
     save(uid, st)
@@ -80,7 +80,7 @@ def stop(uid: int) -> dict | None:
     if st is None:
         return None
     st["on"] = False
-    SQ.log(st, "stop", "أوقفتَ صقرَك — لا تُنسخ صفقاتٌ جديدة، ومراكزُك القائمةُ تُدار حتى خروجها.")
+    SQ.log(st, "stop", "تم إيقاف التداول الآلي؛ لن تُفتح صفقات جديدة، وتُدار المراكز القائمة حتى إغلاقها.")
     save(uid, st)
     return st
 
@@ -95,7 +95,7 @@ def set_capital(uid: int, amount: float) -> dict:
         from app.core.state_file import save_json
         save_json(path(uid).replace(".json", f"-{SQ._iso()[:19].replace(':', '')}.json"), {k: v for k, v in old.items() if k != "uid"})
     st = SQ.fresh(amount, True, "sa")
-    SQ.log(st, "start", f"دفترٌ جديدٌ برأس مال {amount:,.0f} ريال.")
+    SQ.log(st, "start", f"بدء محفظة تجريبية جديدة برأس مال قدره {amount:,.0f} ريال.")
     save(uid, st)
     return st
 
@@ -127,7 +127,7 @@ def on_buy(owner_st: dict, pos: dict) -> int:
             px = float(pos["entry_px"])
             q = _qty(frac, SQ.equity(st), st["cash"], px)
             if q < 1:
-                SQ.log(st, "skip", f"لم يُنسخ شراءُ {SQ._title(pos)} بسعر {px:.2f}: نصيبُه من ثروتك ({frac * 100:.0f}٪) لا يتّسع لسهمٍ واحد.", pos["symbol"])
+                SQ.log(st, "skip", f"لم تُنفَّذ صفقة شراء {SQ._title(pos)} بسعر {px:.2f}: الحصة المخصّصة ({frac * 100:.0f}٪ من رأس المال) لا تكفي لسهم واحد.", pos["symbol"])
                 save(uid, st)
                 continue
             k = {f: pos.get(f) for f in ("contract", "symbol", "name", "type", "strike", "expiry", "t", "stop", "take_x", "trail", "exit_dte",
@@ -137,7 +137,7 @@ def on_buy(owner_st: dict, pos: dict) -> int:
             mine["mirror_of"] = pos["id"]
             st["day"] = {**(st.get("day") or {}), "new": int((st.get("day") or {}).get("new") or 0) + 1}
             SQ.log(st, "buy", f"شراء {q} سهم من {SQ._title(mine)} بسعر {px:.2f} (الكلفة مع العمولة {mine['cost']:,.2f} ريال) — "
-                              f"تبعاً لصقر بالنسبة نفسها من الثروة ({frac * 100:.0f}٪).", mine["symbol"])
+                              f"وفق صفقة النظام الآليّة، بنسبة {frac * 100:.0f}٪ من رأس المال.", mine["symbol"])
             SQ._point(st)
             save(uid, st)
             n += 1
@@ -160,7 +160,7 @@ def on_sell(closed: dict) -> int:
             for p in mine:
                 c = SQ.sell(st, p["id"], float(closed["exit_px"]), closed.get("reason") or "exit", closed.get("note") or "")
                 if c:
-                    SQ.log(st, "sell", f"بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {c['exit_px']:.2f} تبعاً لصقر — {c.get('reason_ar') or ''} · "
+                    SQ.log(st, "sell", f"بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {c['exit_px']:.2f} وفق صفقة النظام الآليّة — {c.get('reason_ar') or ''} · "
                                        f"النتيجة {c['pl']:+,.2f} ريال ({c['pl_pct']:+.1f}٪) بعد العمولات.", c["symbol"])
                     n += 1
             if mine:
@@ -190,7 +190,7 @@ def sync(owner_st: dict) -> int:
                 px = float((c0 or {}).get("exit_px") or p.get("bid") or p.get("entry_px"))
                 c = SQ.sell(st, p["id"], px, (c0 or {}).get("reason") or "manual", "أُغلق أصلُه في دفتر صقر")
                 if c:
-                    SQ.log(st, "sell", f"بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {px:.2f} — أُغلق مركزُ صقر الأصليّ · "
+                    SQ.log(st, "sell", f"بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {px:.2f} — أُغلق المركز المقابل في النظام · "
                                        f"النتيجة {c['pl']:+,.2f} ريال.", c["symbol"])
             for p in st["positions"]:
                 o = marks.get(p.get("mirror_of"))

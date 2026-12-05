@@ -70,12 +70,12 @@ for (const [label, vp, mobile] of [["الجوال", { width: 390, height: 844 },
   //     والتبديلُ بحركةٍ لا قفزة، والمختبرُ يحمل رابطَه؛ وتحليلُ الذكاء «التحليل · المستشار» بلا مختبر
   await go("/watchlist");
   const at = await tabs();
-  say(at.map(x => x.t).join("|") === "الرسم البياني|مختبر الأبحاث" && at.find(x => x.t === "الرسم البياني")?.on,
+  say(at.map(x => x.t).join("|") === "الرسم البياني|التداول الآلي" && at.find(x => x.t === "الرسم البياني")?.on,
       `${label}: غرفةُ التداول تفتح على «الرسم البياني» وبجانبه «مختبر الأبحاث»`, at.map(x => x.t).join(" · "));
-  await page.locator("nav button", { hasText: "مختبر الأبحاث" }).first().click({ timeout: 5000 }).catch(() => {});
+  await page.locator("nav button", { hasText: "التداول الآلي" }).first().click({ timeout: 5000 }).catch(() => {});
   await sleep(60);
   const moving = await page.evaluate(() => {
-    const nav = [...document.querySelectorAll("nav")].find(n => [...n.querySelectorAll("button")].some(b => b.textContent.trim() === "مختبر الأبحاث"));
+    const nav = [...document.querySelectorAll("nav")].find(n => [...n.querySelectorAll("button")].some(b => b.textContent.trim() === "التداول الآلي"));
     let n = 0;
     for (let el = nav?.nextElementSibling; el; el = el.nextElementSibling) n += el.getAnimations({ subtree: true }).length;
     return n;
@@ -98,7 +98,7 @@ for (const [label, vp, mobile] of [["الجوال", { width: 390, height: 844 },
     for (let i = 0; i < 24 && !(u === "/watchlist?tab=lab" && on); i++) {
       if (i) await page.waitForTimeout(250);
       u = await page.evaluate(() => location.pathname + location.search);
-      on = !!(await tabs()).find(x => x.t === "مختبر الأبحاث")?.on;
+      on = !!(await tabs()).find(x => x.t === "التداول الآلي")?.on;
     }
     say(u === "/watchlist?tab=lab" && on, `${label}: الرابطُ القديم ${old} يفتح المختبرَ في غرفة التداول`, u);
   }

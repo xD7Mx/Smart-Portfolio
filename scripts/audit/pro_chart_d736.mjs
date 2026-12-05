@@ -133,7 +133,7 @@ const clickBody = (code.match(/const onClick = \(p: MouseEventParams\) => \{[\s\
 say((code.match(/subscribeClick\(/g) || []).length <= 1 && !/draw/i.test(clickBody) && /onPointerDown=\{drawDown\}/.test(code) && /<Brush /.test(code) && /<Activity /.test(code) && /data-role="pc-draw"/.test(code),
     "٨ أدواتُ الرسم تلتقط الإصبعَ بنفسها (نقرةُ المكتبة تبتلع الثانيةَ السريعة)، وللرسم أيقونةُ فرشاةٍ وللمؤشّرات أيقونة");
 say(/import ProChart from "\.\.\/chart\/ProChart"/.test(room) && !/key=\{symbol\}/.test(room) && !/NativeChart/.test(room)
-    && /\["chart", "الرسم البياني", CandlestickChart\], \["lab", "مختبر الأبحاث", FlaskConical\]/.test(wp) && !/WatchlistTab|الشركات"/.test(wp),
+    && /\["chart", "الرسم البياني", CandlestickChart\], \["lab", "التداول الآلي", Bot\]/.test(wp) && !/WatchlistTab|الشركات"/.test(wp),
     "٩ الغرفةُ على الرسم الاحترافيّ يبقى قائماً حين يتبدّل الرمز، وتبويباها «الرسم البياني» و«مختبر الأبحاث» بلا «الشركات»");
 const css = rd("src/styles/globals.css");
 say(/\.pc-btn, \.pc-tf \{ min-width: 32px; min-height: 32px;/.test(css) && /prefers-reduced-motion: reduce\) \{\s*\.pc-btn/.test(css)
@@ -235,7 +235,7 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
     const tabs = [...document.querySelectorAll('[data-role="room-tab"]')].map(b => b.textContent.trim());
     return c && l ? { listRight: l.left >= c.right - 1 && Math.abs(c.top - l.top) < 4, below: l.top >= c.bottom - 1, tabs, stageBottom: document.querySelector('[data-role="pc-foot"]').getBoundingClientRect().bottom, H: innerHeight } : null;
   });
-  say(!!lay && (desk ? lay.listRight : lay.below) && JSON.stringify(lay.tabs) === JSON.stringify(["الرسم البياني", "مختبر الأبحاث"]),
+  say(!!lay && (desk ? lay.listRight : lay.below) && JSON.stringify(lay.tabs) === JSON.stringify(["الرسم البياني", "التداول الآلي"]),
       `${label}: ${desk ? "الشركاتُ يمينَ الشاشة والرسمُ يسارَها" : "الرسمُ أوّلاً والقوائمُ تحته"}، والتبويبان «الرسم البياني» و«مختبر الأبحاث»`, JSON.stringify(lay?.tabs));
   if (desk) say(lay.stageBottom <= lay.H + 1, `${label}: الرسمُ كلُّه داخل الشاشة بشريطه السفليّ — لا لوحةَ ولا شريطَ تحت الطيّ`, `${Math.round(lay.stageBottom)} ≤ ${lay.H}`);
 
@@ -499,7 +499,7 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `pro_${vp.width}_${theme}.png`) });
 
   // ١٨ مختبرُ الأبحاث تبويبٌ هنا (‏D763: عقودُ الخيارات · المحفظة · صقر)، وروابطُه القديمة تصله — والتقريرُ اليوميّ انتقل إلى مفكرة السوق
-  await page.locator('[data-role="room-tab"]', { hasText: "مختبر الأبحاث" }).click();
+  await page.locator('[data-role="room-tab"]', { hasText: "التداول الآلي" }).click();
   await page.waitForTimeout(1200);
   const labHere = await page.evaluate(() => ({ url: location.pathname + location.search, chart: !!document.querySelector('[data-role="pro-chart"]'), lab: !!document.querySelector('[data-role="research-lab"]'),
     tabs: [...document.querySelectorAll('[data-role="sq-nav"] [role="tab"]')].map(b => b.textContent.trim()), views: document.querySelectorAll('[data-role="rl-views"]').length,

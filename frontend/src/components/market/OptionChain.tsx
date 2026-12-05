@@ -420,7 +420,7 @@ function Smart({ q, onClose, onOpen, onAdd, budget }: { q: any; onClose: () => v
               <p>{d.fit.text}</p>
               {d.fit.alt && <p><b>{d.fit.alt.text}</b></p>}
               {d.fit.alt_none && <p>{d.fit.alt_none}</p>}
-              {d.fit.lab && <p>بدائلُ ضمن ميزانيتك من مختبر الأبحاث: {d.fit.lab.map((x: any) => `${x.symbol} ($${Math.round(x.cost)} · ${Math.round(x.pop)}%)`).join(" · ")}</p>}
+              {d.fit.lab && <p>بدائلُ ضمن ميزانيتك من التداول الآلي: {d.fit.lab.map((x: any) => `${x.symbol} ($${Math.round(x.cost)} · ${Math.round(x.pop)}%)`).join(" · ")}</p>}
             </div>
           )}
           {(d.best || []).length > 0 && <h4 className="ocx-h">{d.abstain ? "إن أصررت — بحذر" : d.best.some((c: Card) => c.verdict === "ok") ? "الأنسب" : "الأقرب — بحذر"}</h4>}

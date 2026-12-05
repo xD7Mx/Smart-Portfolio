@@ -12,7 +12,7 @@ page, app, nav, store = rd("components", "research", "DailyReport.tsx"), rd("App
 checks = [
     # ‏D677 ← D694 ← D736 (بأمر المالك 2026-11-15): المختبرُ تبويبٌ في غرفة التداول بجانب «الرسم البياني» (كان في تحليل الذكاء،
     # وقبله في المحفظة) — ورابطاه القديمان يصلانه، ولا نسخةَ ثانيةً منه في تحليل الذكاء
-    ('["lab", "مختبر الأبحاث", FlaskConical]' in rd("pages", "WatchlistPage.tsx") and "<ResearchLab />" in rd("pages", "WatchlistPage.tsx")
+    ('["lab", "التداول الآلي", Bot]' in rd("pages", "WatchlistPage.tsx") and "<ResearchLab />" in rd("pages", "WatchlistPage.tsx")
      and "StarsPage" not in rd("pages", "AIPage.tsx") and 'navigate("/watchlist?tab=lab"' in rd("pages", "AIPage.tsx")
      and 'path="/stars"' in app and 'Navigate to="/watchlist?tab=lab"' in app,
      "١ المختبرُ تبويبٌ في غرفة التداول (‏D736)، ورابطاه القديمان /stars و/ai?tab=lab يصلان تبويبَه"),
