@@ -219,7 +219,7 @@ export default function MainLayout() {
     // force a full page reload; NavLink keeps it an instant in-app transition.
     // وفي الوضع المضغوط كان الهدف 30×30 — دون أرضية اللمس (32). حدٌّ أدنى
     // للهدف بلا تكبير الشعار نفسه.
-    <NavLink to="/portfolio" onClick={() => setDrawer(false)}
+    <NavLink to="/portfolio" onClick={() => setDrawer(false)} aria-label={t("app.name")}
       className="press flex items-center gap-3" style={{ minWidth: 32, minHeight: 32 }}>
       <Logo size={compact ? 30 : 36} />
       {!compact && (
@@ -239,7 +239,7 @@ export default function MainLayout() {
       {navIds.map(id => {
         const { to, icon: Icon, key } = PAGES[id];
         return (
-          <NavLink key={to} to={to} onClick={() => setDrawer(false)}
+          <NavLink key={to} to={to} onClick={() => setDrawer(false)} aria-label={t(key)}
             className={({ isActive }) => "nav-link" + (isActive ? " nav-active" : "")}>
             <div className="relative shrink-0">
               <Icon size={18} />
@@ -271,7 +271,7 @@ export default function MainLayout() {
           الأيسر بصريًّا (نهاية الاتجاه في RTL). */}
       <div className="app-topbar flex items-center gap-3 px-4 shrink-0 panel border-b border-[var(--hairline)]">
         <div className="flex-1 flex items-center gap-3 min-w-0">
-          <button onClick={() => setDrawer(true)} className="md:hidden text-[var(--ink)] hover:text-[var(--ink)] p-1"><Menu size={22} /></button>
+          <button onClick={() => setDrawer(true)} aria-label="القائمة" className="md:hidden text-[var(--ink)] hover:text-[var(--ink)] p-1"><Menu size={22} /></button>
           {/* الشعار يُخفى على الجوال — كان يزاحم زر القائمة (الخطوط الثلاثة)؛
               يبقى ظاهراً على الشاشات المتوسطة فما فوق وداخل درج الجوال نفسه. */}
           <div className="hidden md:block"><Brand compact /></div>
@@ -281,7 +281,7 @@ export default function MainLayout() {
         <LiveClock />
 
         <div className="flex-1 flex items-center justify-end">
-          <NavLink to="/notifications" className="press relative shrink-0 text-[var(--ink)] hover:text-[var(--ink)] p-1">
+          <NavLink to="/notifications" aria-label={unread > 0 ? `الإشعارات — ${unread} غير مقروءة` : "الإشعارات"} className="press relative shrink-0 text-[var(--ink)] hover:text-[var(--ink)] p-1">
             <Bell size={20} />
             {unread > 0 && <span className="notif-count absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-[3px] bg-[var(--badge-neg)] text-[10px] rounded-full flex items-center justify-center leading-none">{unread}</span>}
           </NavLink>

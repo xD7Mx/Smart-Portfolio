@@ -2293,6 +2293,7 @@ export default function PortfolioPage() {
         <Search size={15} className="absolute end-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
         <input
           className="input px-9"
+          aria-label={t("port.searchCompany")}
           placeholder={t("port.searchCompany")}
           value={search}
           onChange={e => setSearch(e.target.value)}

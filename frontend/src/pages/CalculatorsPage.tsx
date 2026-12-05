@@ -10,8 +10,10 @@ import Select from "../components/common/Select";
 const money = (n: number) => (isFinite(n) ? Math.round(n) : 0).toLocaleString("en-US");
 const money2 = (n: number) => (isFinite(n) ? n : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><label className="label">{label}</label>{children}</div>;
+/* ‏D940: الحقلُ داخل تسميته — كانت التسميةُ عنصراً مجاوراً لا يربطه شيءٌ بالحقل، فقارئُ الشاشة لا يقول ما يُكتب فيه.
+   وصفوفُ الحاسبة بعد الأولى بلا عنوانٍ ظاهر، فتُسمّى للقارئ وحده (‏sr). */
+function Field({ label, sr, children }: { label: string; sr?: string; children: React.ReactNode }) {
+  return <label className="block"><span className="label">{label}</span>{!label && sr && <span className="sr-only">{sr}</span>}{children}</label>;
 }
 function Result({ label, value, color, big = false }: { label: string; value: string; color?: string; big?: boolean }) {
   return (
@@ -47,9 +49,9 @@ function AverageCostCalc() {
       <div className="space-y-2">
         {lots.map((l, i) => (
           <div key={i} className="flex gap-2 items-end">
-            <Field label={i === 0 ? "عدد الأسهم" : ""}><input className="input" type="text" inputMode="decimal" lang="en" placeholder="0" value={l.shares} onChange={set(i, "shares")} /></Field>
-            <Field label={i === 0 ? "سعر الشراء" : ""}><input className="input" type="text" inputMode="decimal" lang="en" placeholder="0.00" value={l.price} onChange={set(i, "price")} /></Field>
-            {lots.length > 1 && <button className="text-[var(--ink-muted)] hover:text-[var(--neg-ink)] pb-2.5" onClick={() => setLots(ls => ls.filter((_, j) => j !== i))}><X size={15} /></button>}
+            <Field label={i === 0 ? "عدد الأسهم" : ""} sr="عدد الأسهم"><input className="input" type="text" inputMode="decimal" lang="en" placeholder="0" value={l.shares} onChange={set(i, "shares")} /></Field>
+            <Field label={i === 0 ? "سعر الشراء" : ""} sr="سعر الشراء"><input className="input" type="text" inputMode="decimal" lang="en" placeholder="0.00" value={l.price} onChange={set(i, "price")} /></Field>
+            {lots.length > 1 && <button aria-label="حذف الدفعة" title="حذف الدفعة" className="text-[var(--ink-muted)] hover:text-[var(--neg-ink)] min-w-[32px] min-h-[32px] inline-flex items-center justify-center mb-1" onClick={() => setLots(ls => ls.filter((_, j) => j !== i))}><X size={15} /></button>}
           </div>
         ))}
         <button className="btn-ghost text-xs" onClick={() => setLots(ls => [...ls, { shares: "", price: "" }])}><Plus size={13} /> إضافة عملية شراء</button>
