@@ -266,7 +266,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.waitForTimeout(250);
   const sc = await page.evaluate(() => window.__copied.at(-1) || "");
   const scOk = sc.includes(`const ORIGIN = "${ORIGIN}";`) && sc.includes(`const API = "${ORIGIN}/api/v1";`) && sc.includes('"X-Widget-Token": t')
-    && !sc.includes("__ORIGIN__") && !sc.includes("__API__") && !sc.replace('"spw_…"', "").includes("spw_");
+    && !sc.includes("__ORIGIN__") && !sc.includes("__API__") && !sc.includes("__ROOM__") && !sc.includes("__VERSION__") && !sc.replace('"spw_…"', "").includes("spw_");
   say(scOk && (await txt('[data-role="widget-copy-script"]')).includes("نُسخ السكربت"),
       `${label}: ٢ «نسخ سكربت الويدجت» ينسخ سكربتاً بعنوان هذا التطبيق — ولا رمزَ فيه — ويقول «نُسخ السكربت»`, `${sc.length} حرفاً`);
   if (scOk && !copiedScript) copiedScript = sc;

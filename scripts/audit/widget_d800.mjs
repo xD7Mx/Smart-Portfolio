@@ -20,7 +20,8 @@ const ts = readFileSync(join(ROOT, "frontend/src/lib/widgetScript.ts"), "utf8");
 const m = /const SCRIPT = String\.raw`([\s\S]*?)`;\n/.exec(ts);
 if (!m) { say(false, "٠ السكربتُ لم يُستخرج من widgetScript.ts"); process.exit(1); }
 const ORIGIN = "https://app.example";
-const script = m[1].replace("__ORIGIN__", JSON.stringify(ORIGIN)).replace("__API__", JSON.stringify(ORIGIN + "/api/v1"));
+const script = m[1].replace("__ORIGIN__", JSON.stringify(ORIGIN)).replace("__API__", JSON.stringify(ORIGIN + "/api/v1"))
+  .replace("__ROOM__", JSON.stringify("/watchlist?tab=lab")).replace("__VERSION__", JSON.stringify("test"));   // ‏D942 · D950: كما يملؤها widgetScript
 const TOKEN = "spw_" + "x".repeat(43), KEY = "smart_portfolio_widget_token";
 
 class WText { constructor(t) { this.text = t; this.align = "natural"; } rightAlignText() { this.align = "right"; } leftAlignText() {} centerAlignText() {} }

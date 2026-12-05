@@ -32,7 +32,9 @@ const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشا
 
 const ORIGIN = __ORIGIN__;
 const API = __API__;
-const SAQR = ORIGIN + "/watchlist?tab=lab";                // ‏D900: مكتبُ صقر في التطبيق
+const ROOM = __ROOM__;                                     // ‏D942: قسمُ التداول الآلي لصاحب الرمز
+const VERSION = __VERSION__;                               // ‏D950: نسخةُ هذا السكربت — يُقارَن بنسخة الخادم
+const SAQR = ORIGIN + ROOM;                                // ‏D900: مكتبُ صقر في التطبيق
 const HOST = ORIGIN.replace(/^https?:\/\//, "");          // ‏D900: الخادمُ الذي يقرؤه هذا السكربت — يُذكر في كلّ رسالة
 const KEY = "smart_portfolio_widget_token";
 const CACHE = "smart_portfolio_widget.json";
@@ -76,6 +78,52 @@ async function token(ask) {
 function cachePath(k) { const fm = FileManager.local(); return fm.joinPath(fm.documentsDirectory(), k ? "smart_portfolio_list_" + k.replace(/[^\w\u0600-\u06FF]/g, "_") + ".json" : CACHE); }
 function saveCache(d, k) { try { FileManager.local().writeString(cachePath(k), JSON.stringify(d)); } catch (e) {} }
 function readCache(k) { try { const fm = FileManager.local(); return fm.fileExists(cachePath(k)) ? JSON.parse(fm.readString(cachePath(k))) : null; } catch (e) { return null; } }
+
+// ‏D950 (المالك 2026-12-05: «نجعل الويدجت بشكله الجديد بعد ضغط زرّ التحديث عندما يكون هناك تحديثٌ جديد»):
+// الخادمُ ينشر مع كلّ بناءٍ آخرَ قالبٍ للسكربت ونسختَه؛ فإن كانت أحدث ظهر في الويدجت «تحديثٌ جديد — اضغط للتحديث»، والضغطةُ
+// تشغّل السكربتَ في Scriptable فيُنزل القالبَ ويكتبه فوق نفسه بعنوانه وقسمه ونسخته — والرمزُ في سلسلة المفاتيح لا يُمسّ.
+const PH = n => "__" + n + "__";
+async function latest() {
+  try {
+    const r = new Request(ORIGIN + "/widget/version.json?t=" + Date.now());
+    r.timeoutInterval = 8;
+    const j = await r.loadJSON();
+    return j && j.v ? String(j.v) : null;
+  } catch (e) { return null; }
+}
+function updateLink() { return "scriptable:///run/" + encodeURIComponent(Script.name()) + "?update=1"; }
+async function selfUpdate(v) {
+  const r = new Request(ORIGIN + "/widget/template.txt?v=" + encodeURIComponent(v));
+  r.timeoutInterval = 20;
+  const t = await r.loadString();
+  if (!t || t.indexOf(PH("ORIGIN")) < 0 || t.indexOf("Script.setWidget") < 0) throw new Error("النسخةُ المنزَّلة غيرُ صالحة");
+  const code = t.replace(PH("ORIGIN"), JSON.stringify(ORIGIN)).replace(PH("API"), JSON.stringify(API))
+                .replace(PH("ROOM"), JSON.stringify(ROOM)).replace(PH("VERSION"), JSON.stringify(v));
+  try { FileManager.local().writeString(module.filename, code); }
+  catch (e) { FileManager.iCloud().writeString(module.filename, code); }
+}
+async function doUpdate() {
+  const v = await latest();
+  const a = new Alert();
+  if (!v) { a.title = "تعذّر التحديث"; a.message = "لا اتصال بالخادم " + HOST + " الآن، يُرجى المحاولة مرة أخرى."; }
+  else if (v === VERSION) { a.title = "الويدجت محدَّث"; a.message = "تعمل أحدثُ نسخة."; }
+  else {
+    try { await selfUpdate(v); a.title = "تم تحديث الويدجت"; a.message = "يظهر الشكلُ الجديد على الشاشة خلال دقائق."; }
+    catch (e) { a.title = "تعذّر التحديث"; a.message = String((e && e.message) || e).slice(0, 140); }
+  }
+  a.addAction("حسناً");
+  await a.present();
+}
+function updateBar(w) {
+  const b = w.addStack();
+  b.url = updateLink();
+  b.layoutHorizontally();
+  b.centerAlignContent();
+  b.setPadding(4, 0, 0, 0);
+  b.addSpacer();
+  const t = b.addText("تحديثٌ جديد للويدجت — اضغط للتحديث");
+  t.font = Font.semiboldSystemFont(10); t.textColor = COL.brand; t.lineLimit = 1; t.minimumScaleFactor = 0.7;
+}
 
 async function load(t, pf, list) {
   const r = new Request(API + (list != null ? "/widget/watchlist" + (list ? "?list=" + encodeURIComponent(list) : "") : "/widget/summary" + (pf ? "?pf=" + encodeURIComponent(pf) : "")));
@@ -325,6 +373,7 @@ function accessoryMsg(s) {
 }
 
 async function main() {
+  if (!config.runsInWidget && (args.queryParameters || {}).update) { await doUpdate(); Script.complete(); return; }   // ‏D950
   const family = config.widgetFamily || "medium";
   const acc = String(family).indexOf("accessory") === 0;     // شاشةُ القفل
   const P = (args.widgetParameter || "").trim();
@@ -346,7 +395,14 @@ async function main() {
     w = c ? await view(c, true)
           : (acc ? accessoryMsg("تعذّر التحديث") : message("تعذّر التحديث", "لا اتصال بالخادم الآن، وستُعاد المحاولةُ تلقائياً — وإن دام فانسخ السكربتَ من جديد من إعدادات التطبيق."));
   }
-  if (config.runsInWidget) Script.setWidget(w);
+  if (config.runsInWidget) {                                 // ‏D950: نسخةٌ أحدث على الخادم ⇐ سطرُ التحديث، والضغطةُ تحدّث
+    const v = await latest();
+    if (v && v !== VERSION) {
+      if (acc || family === "small") w.url = updateLink();
+      if (!acc) updateBar(w);
+    }
+    Script.setWidget(w);
+  }
   else if (family === "small") await w.presentSmall();
   else if (family === "large") await w.presentLarge();
   else await w.presentMedium();
@@ -363,10 +419,20 @@ catch (e) {
 }
 `;
 
+/** ‏D950: بصمةُ القالب (‏FNV-1a) — نسخةُ السكربت؛ تتبدّل بتبدّل أيّ حرفٍ فيه ولا تُكتب باليد */
+function fnv(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+/** القالبُ كما يُنشر للتحديث الذاتيّ (‏/widget/template.txt) ونسختُه (‏/widget/version.json) */
+export const WIDGET_TEMPLATE = SCRIPT;
+export const WIDGET_VERSION = fnv(SCRIPT);
+
 /** السكربتُ بعنوان التطبيق الذي فُتح منه — بلا رمزٍ فيه. */
 /** ‏D942: ‏room — قسمُ التداول الآلي لصاحب الرمز (العضو: ‎/watchlist?tab=saqr‎)؛ الافتراضيُّ قسمُ المالك */
 export function widgetScript(origin: string, apiBase: string, opts?: { room?: string }): string {
   const api = /^https?:/i.test(apiBase) ? apiBase : origin.replace(/\/$/, "") + (apiBase.startsWith("/") ? apiBase : "/" + apiBase);
-  const out = SCRIPT.replace("__ORIGIN__", JSON.stringify(origin.replace(/\/$/, ""))).replace("__API__", JSON.stringify(api.replace(/\/$/, "")));
-  return opts?.room ? out.replace('ORIGIN + "/watchlist?tab=lab"', `ORIGIN + ${JSON.stringify(opts.room)}`) : out;
+  return SCRIPT.replace("__ORIGIN__", JSON.stringify(origin.replace(/\/$/, ""))).replace("__API__", JSON.stringify(api.replace(/\/$/, "")))
+    .replace("__ROOM__", JSON.stringify(opts?.room || "/watchlist?tab=lab")).replace("__VERSION__", JSON.stringify(WIDGET_VERSION));
 }

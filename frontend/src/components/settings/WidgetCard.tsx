@@ -94,7 +94,7 @@ export default function WidgetCard() {
         <h3 className="widget-h">خطوات الإعداد</h3>
         <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-2.5" data-role="widget-steps">
         <li>ثبّت تطبيق <b>Scriptable</b> من متجر التطبيقات (مجاني).</li>
-        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه.
+        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه. وبعدها يحدّث الويدجتُ نفسَه: إذا صدرت نسخةٌ جديدة ظهر فيه «تحديثٌ جديد — اضغط للتحديث».
           <span className="widget-act">
             <button type="button" className="btn-ghost widget-btn" data-role="widget-copy-script" onClick={() => copy("script", scriptFor())}>
               {copied === "script" ? <Check size={15} /> : <Copy size={15} />}
