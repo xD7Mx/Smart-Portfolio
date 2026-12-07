@@ -243,7 +243,7 @@ p1, p2 = (pgs + ["", ""])[:2]
 old = RP.render({**rep, "market": {k: v for k, v in m.items() if k not in ("dividends", "foreign")}}, "market")
 empty = RP.render({**rep, "market": {**m, "dividends": {"rows": []}, "foreign": {"by_value": [], "by_pct": [], "count": 40, "universe": 255}}}, "market")
 check("أفضل أسهم التوزيعات المنتظمة" in p1 and p1.count("الشركة السعودية للاتصالات") == 10 and "قادمة" in p1 and "6.10" in p1
-      and "التملّك الأجنبي — كما في 2 ديسمبر" in p2 and p2.count("مصرف الراجحي") == 10 and p2.count("شركة رسن لتقنية المعلومات") == 10 and "289.40" in p2
+      and "الأعلى بقيمة التملّك الأجنبي — كما في 2 ديسمبر" in p2 and p2.count("مصرف الراجحي") == 10 and p2.count("شركة رسن لتقنية المعلومات") == 10 and "289.40" in p2
       and p2.index("الأسواق العالمية") < p2.index("التملّك الأجنبي")
       and not any(x in html for x in ("معدّل القيم", "الإحصاءات المجمّعة للسوق", "أسعار الفائدة"))
       and p1.count("محليّ ") == 10 and p2.count("عالميّ ") == 10
@@ -253,6 +253,17 @@ check("أفضل أسهم التوزيعات المنتظمة" in p1 and p1.count
       "مكانَ «أسعار الفائدة»؛ والأخبارُ عشرٌ وعشر؛ والتقريرُ القديمُ بلا القسمين لا يدّعي غيابهما، والفارغُ «غيرُ متوفّرٍ اليوم» بعدد ما قُرئ",
       f"أولى: توزيعات {p1.count('الشركة السعودية للاتصالات')} · أخبار {p1.count('محليّ ')} · ثانية: ملكية {p2.count('مصرف الراجحي')}/{p2.count('شركة رسن')} · "
       f"عالمية {p2.count('عالميّ ')}")
+# ‏D953 (المالك 2026-12-06: «لا حاجةَ لوضع الإضافات الجديدة بالخطّ العريض تمييزاً عن البقية، وعنوانُ الجدول غيرُ مصفوفٍ بشكلٍ صحيح كبقيّة
+# الجداول»): القسمان كأقرانهما — لكلّ جدولٍ شريطُ عنوانه يليه الجدولُ مباشرةً ورأسُه «الشركة»، ولا خطَّ عريضاً في صفوفهما، والإجماليُّ صفٌّ أخير
+_dv = re.search(r'<div class="band">أفضل أسهم التوزيعات المنتظمة</div>(<div class="tw">.*?</table></div>)', p1, re.S)
+_fo_html = p2[p2.index('data-k="foreign"'):p2.index('data-k="foreign"') + 20000].split('</table></div>', 2)
+_sec = (_dv.group(1) if _dv else "") + "".join(x + "</table></div>" for x in _fo_html[:2])
+_bands = re.findall(r'<div class="band">([^<]+)</div><div class="tw"><table class=""><thead><tr><th>([^<]+)</th>', "".join(_fo_html[:2]))
+check(bool(_dv) and "<b" not in _sec and "<strong" not in _sec and 'class="fsum"' not in p2 and 'class="fgap"' not in p2
+      and _bands == [("الأعلى بقيمة التملّك الأجنبي — كما في 2 ديسمبر", "الشركة"), ("الأعلى بنسبة التملّك الأجنبي", "الشركة")]
+      and "<td>إجمالي السوق — 241 شركة</td>" in _fo_html[0],
+      "٧ج ‏D953: القسمان الجديدان كبقيّة الجداول — شريطُ عنوانٍ لكلّ جدولٍ يليه مباشرةً ورأسُه «الشركة»، بلا خطٍّ عريضٍ في الصفوف، والإجماليُّ صفٌّ أخير",
+      f"أشرطة: {_bands} · عريض: {'<b' in _sec}")
 body = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
 check(not re.search(r"[٠-٩]", body) and not any(x in body for x in ("«تداول»", "المصدر", "None", "nan")),
       "٧ب ولا رقمَ هنديّاً ولا اسمَ مصدرٍ ولا «None» في القسمين الجديدين")

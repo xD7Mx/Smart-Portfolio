@@ -1433,8 +1433,6 @@ p{{margin:0 0 6px}} .para{{text-align:justify;background:#fff;border:1px solid {
 ul.bul{{list-style:none;margin:0;padding:0}}
 ul.bul li{{position:relative;padding-inline-start:13px;margin-bottom:6px;text-align:justify}}
 .gnews{{margin:0 0 12px}}
-.fown .fgap{{height:8px}}
-.fsum{{margin:4px 0 4px;color:{NAVY}}}
 .gnews .band{{margin-top:0}}
 ul.bul.two{{columns:2;column-gap:22px}}
 .sqw{{margin-top:6px;font-size:9.5px;line-height:1.55}}
@@ -1487,7 +1485,8 @@ def _dividends_html(m: dict) -> str:
     """‏D902: أفضلُ أسهم التوزيعات المنتظمة — ربعيةٌ أو نصفيةٌ بلا انقطاعٍ ولا خفض، بعائد سنتها على إغلاق اليوم. وتقريرٌ كُتب قبل الجدول لا يدّعي غيابه."""
     if "dividends" not in m:
         return ""
-    rows = [[f'<b>{_e(x["name"])}</b>', _e(x.get("freq_ar") or "—"), _num(x.get("last")),
+    # ‏D953 (المالك 2026-12-06: «لا حاجةَ لوضع الإضافات الجديدة بالخطّ العريض تمييزاً عن البقية»): اسمُ الشركة كأقرانه في بقيّة الجداول
+    rows = [[_e(x["name"]), _e(x.get("freq_ar") or "—"), _num(x.get("last")),
              _e(short_day(x["eligibility"])) + (' <span class="mut">قادمة</span>' if x.get("upcoming") else ""), _num(x.get("yield"))]
             for x in (m.get("dividends") or {}).get("rows") or []]
     return _band("أفضل أسهم التوزيعات المنتظمة") + (
@@ -1499,18 +1498,23 @@ def _foreign_html(m: dict) -> str:
     if "foreign" not in m:
         return ""
     fo = m.get("foreign") or {}
-    title = _band("التملّك الأجنبي" + (f" — كما في {short_day(fo['as_of'])}" if fo.get("as_of") else ""))
+    asof = f" — كما في {short_day(fo['as_of'])}" if fo.get("as_of") else ""
     bv, bp = fo.get("by_value") or [], fo.get("by_pct") or []
     if not (bv or bp):
         n, u = fo.get("count") or 0, fo.get("universe") or 0
-        return (f'<div class="fown" data-k="foreign">{title}<p class="empty">غيرُ متوفّرٍ اليوم'
+        return (f'<div class="fown" data-k="foreign">{_band("التملّك الأجنبي" + asof)}<p class="empty">غيرُ متوفّرٍ اليوم'
                 + (f" — قُرئت ملكيةُ {n} من {u} شركة" if u else "") + ".</p></div>")
+    # ‏D953 (المالك 2026-12-06: «عنوانُ الجدول غيرُ مصفوفٍ بشكلٍ صحيح كبقيّة الجداول»): كان للقسم شريطٌ واحد، ثمّ سطرُ الإجماليّ بلا حاشية
+    # الجداول وبأرقامٍ عريضة، ثمّ عنوانا الجدولين في رأس عمودهما الأوّل — فصار لكلّ جدولٍ شريطُه كأقرانه ورأسُه «الشركة»، والإجماليُّ صفٌّ
+    # أخيرٌ في جدول القيمة، ولا خطَّ عريضاً
     bil = lambda v: _num(v / 1e9 if v else None)   # noqa: E731
-    tv = _tbl(["الأعلى بقيمة ملكية الأجانب", "القيمة (مليار ريال)", "النسبة %"], [[f'<b>{_e(x["name"])}</b>', bil(x.get("value")), _num(x.get("pct"))] for x in bv])
-    tp = _tbl(["الأعلى بنسبة التملّك الأجنبي", "النسبة %", "القيمة (مليار ريال)"], [[f'<b>{_e(x["name"])}</b>', _num(x.get("pct")), bil(x.get("value"))] for x in bp])
-    head = (f'<p class="fsum">إجماليُّ ملكية الأجانب <b class="n">{n2(fo["total"] / 1e9)}</b> مليار ريال في <b class="n">{n0(fo.get("with_value"))}</b> شركة</p>'
-            if fo.get("total") else "")
-    return f'<div class="fown" data-k="foreign">{title}{head}{tv}<div class="fgap"></div>{tp}</div>'
+    rv = [[_e(x["name"]), bil(x.get("value")), _num(x.get("pct"))] for x in bv]
+    if fo.get("total") and rv:
+        rv.append([f'إجمالي السوق — {n0(fo.get("with_value"))} شركة', bil(fo["total"]), "—"])
+    tv = (_band("الأعلى بقيمة التملّك الأجنبي" + asof) + _tbl(["الشركة", "القيمة (مليار ريال)", "النسبة %"], rv)) if rv else ""
+    tp = (_band("الأعلى بنسبة التملّك الأجنبي" + ("" if rv else asof))
+          + _tbl(["الشركة", "النسبة %", "القيمة (مليار ريال)"], [[_e(x["name"]), _num(x.get("pct")), bil(x.get("value"))] for x in bp])) if bp else ""
+    return f'<div class="fown" data-k="foreign">{tv}{tp}</div>'
 
 
 def render(r: dict, part: str = "all") -> str:
