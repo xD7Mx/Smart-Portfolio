@@ -14,6 +14,10 @@
 //   والويدجتُ يرسل إصدارَه مع كلّ طلبٍ فتعرض الإعداداتُ «محدَّث» أو «يتوفّر» أو «انسخ مرّةً أخيرة»
 //   ٥ الخادمُ يحفظ إصدارَ ما على الجوّال ويعيده في حال الرمز، والإعداداتُ تعرض حالاتِه الثلاث
 //
+//   ‏D952 (المالك: «تمنّيتُ لو أنّ التحديثَ حقيقيٌّ يظهر على آيفوني بلا هذا التعب، مباشرةً وتلقائياً مثل التطبيقات الأصلية»):
+//   ٦ تحديثُ الويدجت نفسُه يكتب الإصدارَ الأحدث فوق السكربت صامتاً — بلا نافذةٍ ولا شارة — ويطلب تحديثاً بعد دقيقة؛ وإن تعذّرت الكتابةُ
+//     فالشارةُ وحدها والسكربتُ كما هو؛ وأوّلُ ظهورٍ للجديد يقول «حُدِّث إلى الإصدار …» ثمّ يعود الوقت
+//
 //   node scripts/audit/widget_update_d950.mjs
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -45,7 +49,7 @@ const builtOk = !existsSync(built) || (readFileSync(join(built, "template.txt"),
 say(typeof WIDGET_TEMPLATE === "string" && /^[0-9a-f]{8}$/.test(WIDGET_VERSION || "") && /^\d{4}\.\d{2}\.\d{2}$/.test(WIDGET_RELEASE?.label || "")
     && (WIDGET_RELEASE?.notes || []).length > 0 && vc.includes("...WIDGET_RELEASE") && vc.includes('fileName: "widget/template.txt"')
     && vc.includes('fileName: "widget/version.json"') && vc.includes("widgetUpdate") && builtOk,
-    "١ كلُّ بناءٍ ينشر القالبَ ونسختَه، والنسخةُ بصمةُ القالب", `النسخة ${WIDGET_VERSION} · البناء ${existsSync(built) ? "مطابق" : "لم يُبنَ — يُكتفى بالإعداد"}`);
+    "١ كلُّ بناءٍ ينشر القالبَ ونسختَه، والنسخةُ بصمةُ القالب", `النسخة ${WIDGET_VERSION} · البناء ${!existsSync(built) ? "لم يُبنَ — يُكتفى بالإعداد" : builtOk ? "مطابق" : "أقدمُ من المصدر — أعد البناء"}`);
 
 // المحاكي
 class WText { constructor(t) { this.text = t; } rightAlignText() {} leftAlignText() {} centerAlignText() {} }
@@ -82,7 +86,7 @@ async function run(script, o) {
     async loadImage() { throw new Error("no image"); }
   }
   const fm = { documentsDirectory: () => "/docs", joinPath: (a, b) => a + "/" + b, fileExists: p => p in env.files, readString: p => env.files[p],
-               writeString: (p, s) => { env.files[p] = s; }, isDirectory: () => false, createDirectory: () => {}, writeImage: () => {}, readImage: () => null };
+               writeString: (p, s) => { if (o.readonly && p === PATH) throw new Error("read-only"); env.files[p] = s; }, isDirectory: () => false, createDirectory: () => {}, writeImage: () => {}, readImage: () => null };
   const ctx = vm.createContext({
     Color, Font, ListWidget, Size, DateFormatter, Alert, Request, Image: { fromData: () => null }, Data: {},
     Safari: { open: u => env.opened.push(u) }, SFSymbol: { named: () => ({ image: {} }) },
@@ -103,8 +107,9 @@ const link = "scriptable:///run/" + encodeURIComponent(NAME) + "?update=1";
 const bar = env => all(env.widget).find(x => x.url === link && x.items?.some(t => t.text === "تحديث متاح"));
 
 // ٢
-const m1 = await run(old, { inWidget: true, family: "medium", server: server(WIDGET_VERSION) });
-const s1 = await run(old, { inWidget: true, family: "small", server: server(WIDGET_VERSION) });
+// ‏D952: الشارةُ حين تتعذّر الكتابةُ الصامتة وحدها
+const m1 = await run(old, { inWidget: true, family: "medium", readonly: true, server: server(WIDGET_VERSION), files: { [PATH]: old } });
+const s1 = await run(old, { inWidget: true, family: "small", readonly: true, server: server(WIDGET_VERSION), files: { [PATH]: old } });
 const m2 = await run(current, { inWidget: true, family: "medium", server: server(WIDGET_VERSION) });
 const m3 = await run(old, { inWidget: true, family: "medium", server: server("throw") });
 const drew = e => !e.error && all(e.widget).some(x => x.text && x.text.includes("10,500"));
@@ -153,5 +158,24 @@ say(B.ok === WIDGET_VERSION && B.up === "abcdef12" && B.none === "legacy" && B.b
     && card.includes("WIDGET_RELEASE.notes.map"),
     "٥ الخادمُ يحفظ إصدارَ ما على الجوّال (وما ليس بصمةً «قديم»)، وحالُ الرمز تحمله، والإعداداتُ تعرض: محدَّث · يتوفّر · انسخ مرّةً أخيرة — وما الجديد",
     JSON.stringify(B));
+
+// ٦ ‏D952: التحديثُ الصامت
+const MK = "/docs/smart_portfolio_widget_ver.json";
+const t0 = Date.now();
+const a1 = await run(old, { inWidget: true, family: "medium", server: server(WIDGET_VERSION), files: { [PATH]: old, [MK]: JSON.stringify({ v: "00000000" }) } });
+const ra = a1.widget?.refreshAfterDate ? new Date(a1.widget.refreshAfterDate).getTime() - t0 : null;
+const a2 = await run(a1.files[PATH], { inWidget: true, family: "medium", server: server(WIDGET_VERSION), files: { ...a1.files } });
+const a3 = await run(a1.files[PATH], { inWidget: true, family: "medium", server: server(WIDGET_VERSION), files: { ...a2.files } });
+const a4 = await run(old, { inWidget: true, family: "medium", readonly: true, server: server(WIDGET_VERSION), files: { [PATH]: old } });
+const a5 = await run(old, { inWidget: true, family: "medium", server: server(WIDGET_VERSION, "<html>not found</html>"), files: { [PATH]: old } });
+// الجدولُ المعتاد يضع موعدَه هو — والدقيقةُ للتحديث الصامت وحده
+const soon = e => !!e.widget?.refreshAfterDate && new Date(e.widget.refreshAfterDate).getTime() - Date.now() <= 120000;
+const justTxt = e => all(e.widget).some(x => typeof x.text === "string" && x.text === "حُدِّث إلى الإصدار " + WIDGET_RELEASE.label);
+say(a1.files[PATH] === current && a1.alerts.length === 0 && !bar(a1) && drew(a1) && ra !== null && ra > 0 && ra <= 120000 && a1.keychain[KEY] === "spw_tok"
+    && justTxt(a2) && drew(a2) && !bar(a2) && !soon(a2) && !justTxt(a3) && !noClock(a3)
+    && a4.files[PATH] === old && !!bar(a4) && !soon(a4) && a5.files[PATH] === old && !!bar(a5),
+    "٦ الويدجتُ يحدّث نفسَه صامتاً في تحديثه (بلا نافذةٍ ولا شارة، وتحديثٌ بعد دقيقة) ثمّ «حُدِّث إلى الإصدار …» مرّةً ثمّ الوقت؛ والكتابةُ المتعذّرة أو القالبُ التالف ⇒ الشارةُ والسكربتُ كما هو",
+    JSON.stringify({ wrote: a1.files[PATH] === current, alerts: a1.alerts.length, refreshMs: ra, just: justTxt(a2), clockAfter: !noClock(a3),
+                     ro: a4.files[PATH] === old && !!bar(a4), broken: a5.files[PATH] === old && !!bar(a5), err: a1.error || a2.error || null }));
 console.log("\nالنتيجة: " + (bad ? "عطب ✖" : "نظيف ✔"));
 process.exit(bad);

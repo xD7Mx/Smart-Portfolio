@@ -119,7 +119,8 @@ async function scriptSuite(script) {
 say(dayT?.textColor?.light === "#b91c1c" && netT?.textColor?.light === "#15803d" && dayT?.textColor?.dark === "#ff453a" && netT?.textColor?.dark === "#30d158",
       "ب٣ الخسارةُ بلون الخسارة والربحُ بلون الربح في المظهرين", JSON.stringify({ day: dayT?.textColor, net: netT?.textColor }));
   const rf = s1.widget?.refreshAfterDate ? (new Date(s1.widget.refreshAfterDate).getTime() - Date.now()) / 60000 : null;
-  const cached = Object.values(s1.files)[0];
+  // ‏D952: علامةُ الإصدار ملفٌّ ثانٍ في المستندات — والملخّصُ المحفوظُ ما سواها
+  const cached = Object.entries(s1.files).filter(([k]) => !k.endsWith("smart_portfolio_widget_ver.json")).map(([, v]) => v)[0];
   say(s1.widget?.url === `${ORIGIN}/portfolio` && rf != null && rf > 14 && rf <= 15.1 && s1.done && cached && JSON.parse(cached).wealth === 10500,
       "ب٤ الضغطُ يفتح المحفظةَ في التطبيق، والتحديثُ كلَّ ربع ساعة، ويُحفظ آخرُ ملخّصٍ لانقطاع الشبكة", `${s1.widget?.url} · ${rf?.toFixed(1)} دقيقة`);
 

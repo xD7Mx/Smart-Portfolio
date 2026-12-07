@@ -92,7 +92,7 @@ export default function WidgetCard() {
             <span data-role="widget-ver" data-state={verState}
                   className={verState === "current" ? "tag-g" : "text-[var(--warn-ink)] text-left"}>
               {verState === "current" ? <>محدَّث · <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span></>
-                : verState === "behind" ? <>يتوفّر الإصدار <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span> — اضغط «تحديث متاح» في الويدجت</>
+                : verState === "behind" ? <>يتوفّر الإصدار <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span> — يُحدَّث تلقائياً خلال دقائق</>
                 : "إصدارٌ لا يتحدّث بضغطة — انسخ السكربت مرّةً أخيرة (الخطوة 2)"}
             </span>
           </div>
@@ -114,7 +114,7 @@ export default function WidgetCard() {
         <h3 className="widget-h">خطوات الإعداد</h3>
         <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-2.5" data-role="widget-steps">
         <li>ثبّت تطبيق <b>Scriptable</b> من متجر التطبيقات (مجاني).</li>
-        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه. وبعدها يحدّث الويدجتُ نفسَه: إذا صدرت نسخةٌ جديدة ظهر فيه «تحديثٌ جديد — اضغط للتحديث».
+        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه. وبعدها يحدّث الويدجتُ نفسَه تلقائياً في الخلفية كلّما صدر إصدارٌ جديد — بلا نسخٍ ولا ضغطة.
           <span className="widget-act">
             <button type="button" className="btn-ghost widget-btn" data-role="widget-copy-script" onClick={() => copy("script", scriptFor())}>
               {copied === "script" ? <Check size={15} /> : <Copy size={15} />}

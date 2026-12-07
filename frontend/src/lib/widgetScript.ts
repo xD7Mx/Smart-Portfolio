@@ -85,7 +85,18 @@ function readCache(k) { try { const fm = FileManager.local(); return fm.fileExis
 // محلَّ الوقت، والضغطةُ تفتح نافذةَ «تحديث الويدجت» بالإصدار وما الجديد — «تحديث الآن» يُنزل القالبَ ويكتبه فوق السكربت بعنوانه وقسمه
 // ونسخته، والرمزُ في سلسلة المفاتيح لا يُمسّ؛ ثمّ يُعرض الويدجتُ الجديدُ فوراً.
 const PH = n => "__" + n + "__";
-let NEW = null;                                            // ‏D951: إصدارٌ أحدثُ على الخادم — يُرسم شارةً في الرأس
+let NEW = null;                                            // ‏D951: إصدارٌ أحدثُ تعذّرت كتابتُه صامتاً — يُرسم شارةً في الرأس
+let UPDATED = null;                                        // ‏D952: كُتب الإصدارُ الأحدثُ صامتاً — يعمل من التحديث التالي (بعد دقيقة)
+let JUST = false;                                          // ‏D952: أوّلُ ظهورٍ لإصدارٍ جديد — «حُدِّث إلى الإصدار …» محلَّ الوقت
+const MARK = "smart_portfolio_widget_ver.json";
+function justUpdated() {
+  try {
+    const fm = FileManager.local(), p = fm.joinPath(fm.documentsDirectory(), MARK);
+    const prev = fm.fileExists(p) ? (JSON.parse(fm.readString(p)) || {}).v : null;
+    if (prev !== VERSION) fm.writeString(p, JSON.stringify({ v: VERSION, at: Date.now() }));
+    return !!prev && prev !== VERSION;
+  } catch (e) { return false; }
+}
 async function latest() {
   try {
     const r = new Request(ORIGIN + "/widget/version.json?t=" + Date.now());
@@ -148,6 +159,7 @@ function updatePill(parent) {
 }
 function stamp(parent, d, stale) {
   if (NEW) return updatePill(parent);
+  if (JUST) { const j = parent.addText("حُدِّث إلى الإصدار " + (LABEL || VERSION)); j.font = Font.semiboldSystemFont(10); j.textColor = COL.brand; j.lineLimit = 1; return j; }
   const tm = parent.addText((stale ? "آخر تحديث " : "") + hhmm(d.at)); tm.font = Font.systemFont(10); tm.textColor = COL.muted;
   return tm;
 }
@@ -411,7 +423,16 @@ async function main() {
   if (!t) { Script.setWidget(acc ? accessoryMsg("أدخل الرمز في Scriptable") : message("رمزُ الويدجت غيرُ مُدخَل", "افتح Scriptable وشغّل السكربت مرّةً والصق الرمز.")); Script.complete(); return; }
   let r = await load(t, P, list);
   if (r.error === "auth" && !config.runsInWidget) { t = await token(true); if (t) r = await load(t, P, list); }
-  if (config.runsInWidget) { const rel = await latest(); NEW = rel && rel.v !== VERSION ? rel : null; }   // ‏D951
+  if (config.runsInWidget) {
+    // ‏D952 (المالك: «تمنّيتُ لو أنّ التحديثَ حقيقيٌّ يظهر على آيفوني بلا هذا التعب، مباشرةً وتلقائياً مثل التطبيقات الأصلية»):
+    // الإصدارُ الأحدثُ يُكتب فوق السكربت **صامتاً** في تحديث الويدجت نفسِه، ويُطلب تحديثٌ بعد دقيقة فيظهر الجديد بلا ضغطة؛
+    // والشارةُ وحدها إن تعذّرت الكتابة. وأوّلُ ظهورٍ للجديد يقول «حُدِّث إلى الإصدار …».
+    JUST = justUpdated();
+    const rel = await latest();
+    if (rel && rel.v !== VERSION) {
+      try { await selfUpdate(rel); UPDATED = rel; } catch (e) { NEW = rel; }
+    }
+  }
   const view = async (d, stale) => list != null ? (acc ? accessoryList(d, family) : await buildList(d, stale, family))
     : (acc ? accessory(d, stale, family) : build(d, stale, family));
   let w;
@@ -425,6 +446,7 @@ async function main() {
   }
   if (config.runsInWidget) {                                 // ‏D951: الصغيرُ وشاشةُ القفل هدفٌ واحد — فرابطُهما كلُّه التحديثُ ما دام متاحاً
     if (NEW && (acc || family === "small")) w.url = updateLink();
+    if (UPDATED) w.refreshAfterDate = new Date(Date.now() + 60 * 1000);   // ‏D952: الإصدارُ الجديدُ يُرسم في التحديث التالي — بعد دقيقة
     Script.setWidget(w);
   }
   else if (family === "small") await w.presentSmall();
@@ -454,9 +476,9 @@ export const WIDGET_TEMPLATE = SCRIPT;
 export const WIDGET_VERSION = fnv(SCRIPT);
 /** ‏D951: إصدارُ القالب كما يُعرض وما الجديدُ فيه — يُحدَّث مع كلّ تغييرٍ في القالب (والحارسُ يربط البصمةَ بالإصدار) */
 export const WIDGET_RELEASE = {
-  label: "2026.12.05",
+  label: "2026.12.06",
   notes: [
-    "تحديثٌ بضغطة: تظهر شارةُ «تحديث متاح» في الويدجت حين يصدر إصدارٌ جديد.",
+    "تحديثٌ تلقائيّ: يحدّث الويدجتُ نفسَه في الخلفية حين يصدر إصدارٌ جديد، بلا نسخٍ ولا ضغطة.",
     "خلفيةٌ سوداءُ تامّة في الوضع الداكن، وألوانٌ مشبعةٌ للربح والخسارة.",
     "شعاراتُ الشركات وحالةُ السوق، وزرُّ «صقر» في الحجمين المتوسط والكبير.",
   ],
