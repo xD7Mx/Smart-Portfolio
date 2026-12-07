@@ -716,6 +716,7 @@ python3 scripts/audit/sharia_enum_d957.py || _note "$LINENO"   # ‏D957 (‏F-6
 python3 scripts/audit/tx_idem_d958.py || _note "$LINENO"   # ‏D958 (‏F-14 · ‏F-53): لا عمليةَ تُسجَّل مرّتين بإعادة الحفظ، ولا تحريرَ يكتب فوق أحدثَ منه
 python3 scripts/audit/chaos_api_d959.py || _note "$LINENO"   # ‏D959 (المرحلة 13): مدخلاتٌ تالفةٌ في كلّ نقاط كتابة المال — لا ‎500‎ ولا أثرَ في الأرقام
 python3 scripts/audit/metrics_parallel_d960.py || _note "$LINENO"   # ‏D960 (المرحلة 12): مؤشّراتُ المحفظة تجلب الشركاتِ معاً لا تتابعاً، ومصدرٌ يفشل لا يُسقطها
+_node scripts/audit/english_d961.mjs || _note "$LINENO"   # ‏D961 (المرحلة 11): الرأسُ والتاريخان والقطاعاتُ والإعداداتُ بالإنجليزية، ولا جملةَ نصفُها عربيّ
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق
