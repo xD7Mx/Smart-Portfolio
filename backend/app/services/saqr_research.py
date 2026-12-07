@@ -80,7 +80,25 @@ def sector_key(name: str) -> str | None:
     for key, sec in ALIASES:
         if key in n:
             return sec
+    # ‏D955: نصُّ ملفّات PDF عند بعض البيوت يفكّ رابطةَ «لا» مقلوبةً (‏«األعالم» = الإعلام · «اإلتصاالت» = الاتصالات) — قِيس على الخادم
+    # 2026-12-07: 233 من 5356 ذكراً لم تُطابَق بها؛ فيُرمَّم أوّلُ الكلمة («اإل» ← «الإ») وتُقارَن الصيغتان بعد توحيد «لا» و«ال» في الطرفين
+    n2 = _canon(_norm(_LIG.sub(r"ال\1", str(name or ""))))
+    if n2 != n:
+        own2 = {_canon(k): v for k, v in own.items()}
+        if n2 in own2:
+            return own2[n2]
+        for key, sec in ALIASES:
+            if _canon(key) in n2:
+                return sec
     return None
+
+
+_LIG = re.compile(r"(?<!\S)ا([أإآا])ل")
+
+
+def _canon(t: str) -> str:
+    """«لا» و«ال» صيغةٌ واحدةٌ للمقارنة وحدها — فلا يفرّق الرابطُ المقلوبُ بين الاسم وصورته."""
+    return t.replace("لا", "ال")
 
 
 def digest(notes: list[dict], today: date, report: dict | None = None, days: int | None = WINDOW_DAYS) -> dict:
