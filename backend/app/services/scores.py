@@ -488,6 +488,14 @@ def financial_strengths_weaknesses(periods: list) -> tuple[list[str], list[str]]
     return strengths[:6], weaknesses[:6]
 
 
+
+def sharia_value(r: dict | None) -> str | None:
+    """‏D957 (‏F-60): حكمُ «مقاصد» يُكتب في العمود إن كان من قيمه وحدها — «مختلطة» (‏MIXED) ليست من نوع ‎shariastatus‎ في القاعدة،
+    وكتابتُها تُفشل حفظَ درجات الشركات كلِّها في الدفعة نفسها (قِيس على قاعدةٍ جديدة: «درجاتُ الشركات تعذّرت»). فيبقى الحكمُ السابقُ كما هو."""
+    from app.models.portfolio import ShariaStatus
+    st = str((r or {}).get("status") or "")
+    return st if st in {x.value for x in ShariaStatus} else None
+
 async def refresh_company_scores(db: AsyncSession) -> int:
     from app.services.market_data import market_service
     from app.services import sahmak_library
@@ -532,8 +540,9 @@ async def refresh_company_scores(db: AsyncSession) -> int:
             # skipping the rest of that company's score update (price/
             # finance/technical) in the same try block.
             r = maqasid.rating(c.symbol)
-            if r and r.get("status"):
-                c.sharia_status = r["status"]
+            sv = sharia_value(r)
+            if sv:
+                c.sharia_status = sv
 
             # Sector fallback for symbols NOT in our curated directory and
             # still without any sector: use Yahoo's (coarse) classification —
