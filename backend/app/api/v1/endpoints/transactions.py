@@ -9,7 +9,7 @@ conceptually came from. (REINVESTMENT used to be a separate type with
 special skip-cash/deduct-cash rules per source; that's been retired in favor
 of this simpler, exception-free model — see backfill migration in database.py.)
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, text
 from app.core.database import get_db
@@ -548,6 +548,7 @@ async def get_transactions(company_id: int | None = None, limit: int = 500, offs
         # هو رأس ماله عائداً إليه، وخلطهما أخطر التباسٍ في التطبيق كلّه.
         "realized_gain": (float(t.realized_gain) if t.realized_gain is not None else None),
         "date": t.executed_at.isoformat() if t.executed_at else None,
+        "version": _ver(t),                                       # ‏D958 (‏F-53): بصمةُ حقولها — يُرسلها التحريرُ فيُرفض ما تغيّر من جهازٍ آخر
     } for t in txs]
     # القائمة تبقى مصفوفةً كما كانت (لا تكسر أي مستهلك حالي)، والعدّاد يُرفَق
     # في الرسالة — الواجهة تقرأه إن احتاجته وتتجاهله إن لم تحتج.
@@ -599,8 +600,53 @@ async def resolve_fx(db: AsyncSession, company_id: int, typ: str, given: float |
     return float(given)
 
 
+# ‏D958 (‏F-14): مفتاحُ عدم التكرار — ردٌّ ضاع والمالكُ أعاد الحفظ ⇒ عمليتان. فالنموذجُ يرسل مفتاحاً واحداً لكلّ عمليةٍ يُدخلها
+# (‏Idempotency-Key)، والمفتاحُ نفسُه في الحساب نفسِه خلال عشر دقائق يعيد الردَّ الأوّل ولا يكتب ثانيةً؛ ومفتاحٌ بحمولةٍ أخرى يُرفض.
+# والطلبان المتزامنان بالمفتاح نفسِه يمرّان واحداً بعد واحد. والفشلُ لا يُحفظ — فالإعادةُ بعد خطأٍ تحاول من جديد. عاملٌ واحد (‏uvicorn)
+# فالذاكرةُ تكفي؛ وبلا مفتاحٍ كما كان حرفاً.
+IDEM_TTL = 600
+_IDEM: dict = {}
+_IDEM_LOCKS: dict = {}
+
+
+def _idem_slot(key: str | None):
+    import re as _re
+    k = (key or "").strip()
+    if not k or not _re.fullmatch(r"[A-Za-z0-9_\-:.]{8,80}", k):
+        return None
+    from app.core.database import _db_route
+    return (_db_route.get(), k)
+
+
 @router.post("")
-async def add_transaction(data: TransactionCreate, db: AsyncSession = Depends(get_db)):
+async def add_transaction(data: TransactionCreate, db: AsyncSession = Depends(get_db),
+                          idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key")):
+    import asyncio as _aio
+    import hashlib as _hl
+    import time as _t
+    # نداءٌ مباشرٌ من خدمةٍ أو اختبار (لا من HTTP) يحمل قيمةَ ‎Header‎ الافتراضيّة لا نصّاً ⇒ بلا مفتاح، كما كان
+    slot = _idem_slot(idempotency_key if isinstance(idempotency_key, str) else None)
+    if slot is None:
+        return await _add_transaction(data, db)
+    now = _t.monotonic()
+    for k in [k for k, v in _IDEM.items() if v[0] < now]:
+        _IDEM.pop(k, None)
+    body = _hl.sha256(data.model_dump_json().encode()).hexdigest()
+    lock = _IDEM_LOCKS.setdefault(slot, _aio.Lock())
+    async with lock:
+        hit = _IDEM.get(slot)
+        if hit is not None:
+            if hit[1] != body:
+                raise HTTPException(409, "هذه العمليةُ حُفظت من قبل بقيمٍ أخرى — راجع سجلّ العمليات قبل إدخالها ثانيةً. لم يُحفظ شيء.")
+            return {**hit[2], "data": {**(hit[2].get("data") or {}), "replayed": True},
+                    "message": "Transaction already recorded."}
+        resp = await _add_transaction(data, db)
+        _IDEM[slot] = (now + IDEM_TTL, body, resp)
+    _IDEM_LOCKS.pop(slot, None)
+    return resp
+
+
+async def _add_transaction(data: TransactionCreate, db: AsyncSession):
     # ── الشركة يجب أن تكون موجودة ─────────────────────────────────────────
     # رقمٌ عشوائي في company_id كان يُقبل بحالة 200 ويُنشئ عمليةً يتيمة: صفٌّ
     # في سجلّ العمليات بلا شركة، يدخل حسابات رأس المال ولا يظهر في أي حيازة —
@@ -951,6 +997,17 @@ class TransactionPatch(BaseModel):
     funding_source: Optional[str] = None    # "" أو null ⇒ إزالة الوسم
     set_funding_source: bool = False        # علامةٌ صريحة: عالِج الوسم أعلاه
     reason: Optional[str] = None            # سبب التعديل — يُقيَّد في سجلّ التدقيق (D481)
+    version: Optional[str] = None           # ‏D958 (‏F-53): بصمةُ العملية كما قرأها النموذج — تغيّرت ⇒ ‎409‎ لا كتابةَ فوق الأحدث
+
+
+def _ver(t) -> str:
+    """بصمةُ العملية كما هي الآن — من حقولها القابلة للتحرير (لا عمودَ «آخر تعديل» في جدول العمليات، فلا ترحيلَ للقاعدة):
+    تغيّر أيٌّ منها من جهازٍ آخر ⇒ تغيّرت البصمة."""
+    import hashlib as _hl
+    f = lambda v: "" if v is None else (v.isoformat() if hasattr(v, "isoformat") else format(float(v), ".6f") if isinstance(v, (int, float)) or hasattr(v, "as_tuple") else str(v))   # noqa: E731
+    raw = "|".join(f(getattr(t, k, None)) for k in ("transaction_type", "quantity", "price", "fees", "total_amount", "executed_at",
+                                                   "funding_source", "fx_rate", "notes", "reinvest_qty"))
+    return _hl.sha1(raw.encode()).hexdigest()[:16]
 
 
 @router.patch("/{tx_id}")
@@ -959,6 +1016,8 @@ async def patch_transaction(tx_id: int, data: TransactionPatch,
     tx = (await db.execute(select(Transaction).where(Transaction.id == tx_id))).scalar_one_or_none()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found.")
+    if data.version is not None and data.version != _ver(tx):
+        raise HTTPException(409, "تغيّرت هذه العمليةُ من جهازٍ آخر بعد فتحك لها — أُعيد تحميلُها، راجعها ثمّ احفظ. لم يُحفظ شيء.")
     await _audit_reason(db, data.reason)
     _before = await _ledger_state(db, tx.company_id)
 

@@ -194,7 +194,8 @@ export const transactionsApi = {
      الواجهة، فتختفي عمليات الشركة القديمة بلا أثر متى تجاوز المجموع المئة. */
   list:   (companyId?: number, limit = 500) =>
     api.get<APIResponse>("/transactions" + (companyId ? `?company_id=${companyId}&limit=${limit}` : `?limit=${limit}`)),
-  add:    (data: any) => api.post<APIResponse>("/transactions", data),
+  // ‏D958 (‏F-14): مفتاحُ عدم التكرار — واحدٌ لكلّ عمليةٍ يُدخلها المالك، يُعاد مع كلّ إعادةٍ لها فلا تُسجَّل مرّتين
+  add:    (data: any, key?: string) => api.post<APIResponse>("/transactions", data, key ? { headers: { "Idempotency-Key": key } } : undefined),
   // ‏D730: معاينةُ تقسيم الشراء بين إعادة الاستثمار والسيولة — الدالّةُ نفسُها التي تحسب عند الحفظ
   // ‏D789: وللسهم الأمريكيّ سعرُ صرف العملية — السعرُ بالدولار والتمويلُ بالريال
   fundingPreview: (p: { company_id: number; quantity: number; price: number; transaction_date?: string; fx_rate?: number }) =>
@@ -215,6 +216,7 @@ export const transactionsApi = {
     quantity?: number; price?: number; fees?: number; amount?: number;
     executed_at?: string; notes?: string;
     funding_source?: string; set_funding_source?: boolean;
+    version?: string | null;              // ‏D958 (‏F-53): بصمةُ العملية كما قُرئت — تغيّرت من جهازٍ آخر ⇒ ‎409‎
   }) => api.patch<APIResponse>(`/transactions/${id}`, data),
 };
 
@@ -580,3 +582,8 @@ export const liquidityApi = {
   save: (items: any[], tranche_value?: number) =>
     api.put<APIResponse>("/liquidity", { items, tranche_value }),
 };
+
+/** ‏D958: مفتاحٌ جديدٌ لعمليةٍ جديدة — يبقى هو نفسُه لكلّ إعادة حفظٍ لها حتى تنجح */
+export const newTxKey = (): string =>
+  "tx-" + (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
+    : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12));

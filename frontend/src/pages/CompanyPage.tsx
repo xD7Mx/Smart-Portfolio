@@ -7,8 +7,7 @@ import {
   ArrowRight, Plus, X, TrendingUp, TrendingDown, Coins, Activity, Layers, Pencil, Trash2, Check, Sparkles, Star
 } from "lucide-react";
 import {
-  companiesApi, holdingsApi, dividendsApi, transactionsApi, marketApi, allocationApi, cashApi
-} from "../services/api";
+  companiesApi, holdingsApi, dividendsApi, transactionsApi, marketApi, allocationApi, cashApi, newTxKey } from "../services/api";
 import { lookupCompany } from "../data/saudiCompanies";
 import { useAuthStore } from "../store/authStore";
 import CompanyLogo from "../components/common/CompanyLogo";
@@ -147,6 +146,8 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
     setF(v => ({ ...v, shares: "", price: "", amount: "", factor: "2" }));
   };
 
+  // ‏D958 (‏F-14): مفتاحُ هذه العملية — يبقى لكلّ إعادة حفظٍ حتى تنجح
+  const txKey = React.useRef(newTxKey());
   const mut = useMutation({
     mutationFn: () => {
       const payload: any = { company_id: companyId, transaction_type: type, transaction_date: f.date };
@@ -158,7 +159,7 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
         if (Number(f.price) > 0) payload.price_per_share = Number(f.price);
       }
       if (type === "SPLIT") { payload.factor = Number(f.factor); payload.confirm_prior_pre_split = preSplitOk; }
-      return transactionsApi.add(payload).then(r => r.data);
+      return transactionsApi.add(payload, txKey.current).then(r => r.data);
     },
     onSuccess: () => { qc.invalidateQueries(); onClose(); },
     // ‏D924: لا ردَّ ⇒ ربما حُفظت — يُحدَّث السجلُّ والأرقامُ قبل أيّ إعادة
@@ -378,7 +379,7 @@ function useTxEdit(t: any, usd = false) {
   const mut = useMutation({
     mutationFn: (payload: any) => transactionsApi.patch(t.id, payload).then(r => r.data),
     onSuccess: () => { qc.invalidateQueries(); setEditing(false); setErr(null); },
-    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ."),
+    onError: (e: any) => { if (e?.response?.status === 409) qc.invalidateQueries(); setErr(e?.response?.data?.detail || "تعذّر الحفظ."); },
   });
 
   const save = () => {
@@ -389,6 +390,7 @@ function useTxEdit(t: any, usd = false) {
     if (f.date) p.executed_at = f.date;
     if (t.type === "BUY") { p.set_funding_source = true; p.funding_source = f.funding_source; }
     if (usd && t.type !== "SPLIT" && Number(f.fx) > 0) p.fx_rate = Number(f.fx);
+    if (t.version) p.version = t.version;           // ‏D958 (‏F-53): تغيّرت من جهازٍ آخر ⇒ ‎409‎ لا كتابةَ فوق الأحدث
     mut.mutate(p);
   };
 

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, TrendingUp, TrendingDown, ShoppingCart, X, SlidersHorizontal, Wallet, Scale, Columns3, RefreshCw, Coins, LayoutGrid, Briefcase, Newspaper, CalendarDays, GripVertical, Star, Shield, ChevronDown, AlertTriangle, Droplets, Save, RotateCcw } from "lucide-react";
 import { GridLayout, useContainerWidth, verticalCompactor } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
-import { companiesApi, holdingsApi, transactionsApi, cashApi, allocationApi, portfolioApi, profileApi, goalsApi, marketApi } from "../services/api";
+import { newTxKey, companiesApi, holdingsApi, transactionsApi, cashApi, allocationApi, portfolioApi, profileApi, goalsApi, marketApi } from "../services/api";
 import { yearsToGoal, yearsLabel } from "../utils/goal";
 import { useT } from "../i18n";
 import { searchCompanies, lookupCompany, SaudiCompany } from "../data/saudiCompanies";
@@ -610,6 +610,8 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
     setF(s => ({ ...s, shares: "", price: "", amount: "", factor: "2" }));
   };
 
+  // ‏D958 (‏F-14): مفتاحُ هذه العملية — يبقى لكلّ إعادة حفظٍ حتى تنجح (والنافذةُ تُغلق بعدها فيأتي الجديدُ مفتاحاً جديداً)
+  const txKey = useRef(newTxKey());
   const mutation = useMutation({
     mutationFn: () => {
       const payload: any = { company_id: company.id, transaction_type: type, transaction_date: f.date };
@@ -624,7 +626,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
       }
       if (type === "SPLIT") { payload.factor = Number(f.factor); payload.confirm_prior_pre_split = preSplitOk; }
       if (usd && type !== "SPLIT") payload.fx_rate = fxRate;
-      return transactionsApi.add(payload).then(r => r.data);
+      return transactionsApi.add(payload, txKey.current).then(r => r.data);
     },
     onSuccess: () => {
       /* **إبطالٌ شامل بعد كل عملية** — لا قائمةٌ موجَّهة.
