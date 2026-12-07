@@ -2678,7 +2678,7 @@ export default function PortfolioPage() {
                             يُقال «—» في موضعه: البنية واحدة، والنقص مُعلَن. */}
                         <span className="hold-price-chg tabular-nums whitespace-nowrap flex items-center justify-center gap-0.5"
                           dir="ltr" style={{ color: c == null ? "var(--ink-muted)" : ink }}>
-                          {c == null ? "—" : (c > 0 ? "+" : "") + c.toFixed(2) + "%"}
+                          {c == null ? "—" : (c > 0 ? "+" : "") + c.toFixed(Math.abs(c) >= 100 ? 0 : Math.abs(c) >= 10 ? 1 : 2) + "%"}
                           {c == null || flat ? null : c > 0 ? <TrendingUp size={8} className="shrink-0" /> : <TrendingDown size={8} className="shrink-0" />}
                         </span>
                       </div>

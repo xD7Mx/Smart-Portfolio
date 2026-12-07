@@ -32,7 +32,6 @@ def check(ok, label, detail=""):
 # ١ أرضيّةُ الخطّ
 # مستثنًى باسمه وسببه — لا يُضاف إليه إلا بقرارٍ يُذكر هنا
 ALLOW = {
-    ("styles/globals.css", ".hold-price-chg"): "مربّعُ السعر ‎48×48‎ بأمر المالك (صُغّر مرّتين) والخطُّ يتبع الضلع — قِيس: «‎-10.00%‎» مع سهمه ‎42px‎ عند ‎8.5‎ و‎45px‎ عند ‎9.5‎ والمتاحُ ‎42‎؛ القرارُ معروضٌ على المالك (‏F-63)",
 }
 PATS = [
     (re.compile(r"text-\[(\d+(?:\.\d+)?)px\]"), "صنف"),
@@ -109,5 +108,10 @@ else:
     R = json.loads(line[7:])
     check(R["err"] is None and R.get("ep") is None and R.get("list") == [] and R.get("view") == 0,
           "٤ «تداول» لا يُصاب ⇒ الأحداثُ الجوهريّةُ فارغةٌ لا خطأ", R["err"] or f"نقطة {R.get('ep')} · قائمة {R.get('list')} · عرض {R.get('view')}")
+# ‏D956 (‏F-63): مربّعُ السعر بالأرضيّة ‎9.5px‎ — والنسبةُ تتّسع في ضلعه (قِيس: ‎+9.99%‎ 41 · ‎+10.0%‎ 40 من ‎42px‎)
+_pp = (F / "pages" / "PortfolioPage.tsx").read_text(encoding="utf-8")
+_gc = (F / "styles" / "globals.css").read_text(encoding="utf-8")
+check(".hold-price-chg { font-size: 9.5px" in _gc and "c.toFixed(Math.abs(c) >= 100 ? 0 : Math.abs(c) >= 10 ? 1 : 2)" in _pp,
+      "٥ ‏D956: نسبةُ مربّع السعر بالأرضيّة ‎9.5px‎ وتتّسع في ضلعه — ذاتُ الخانتين بعشريٍّ واحد وذاتُ الثلاث بلا عشريّ")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

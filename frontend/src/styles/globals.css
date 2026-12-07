@@ -2165,7 +2165,9 @@ html.light .chat-bubble-ai {
    300 بـ!important، فوضعُ `font-bold` على العنصر **يُخفّفه** بدل أن
    يُثقله — قِيس ذلك فعلاً من قبل: خرج 300 لا 700. */
 .hold-price-val { font-size: 11px !important; font-weight: 800 !important; }
-.hold-price-chg { font-size: 8.5px !important; font-weight: 800 !important; }
+/* ‏D956 (‏F-63): أرضيّةُ الميثاق ‎9.5px‎ — والمتاحُ في الضلع ‎42px‎: قِيس بالصندوق الحقيقيّ «‎-10.00%‎» مع سهمه ‎45px‎ ففاض،
+   فالنسبةُ ذاتُ الخانتين تُكتب بعشريٍّ واحد («‎+10.0%‎» ‎40px‎) وذاتُ الثلاث بلا عشريّ، وما دونها بعشريّين (‎«+9.99%» 41px‎) */
+.hold-price-chg { font-size: 9.5px !important; font-weight: 800 !important; }
 
 /* ٤) شعار الشركة: مربّعٌ أبيض حول كل شعار على ورقٍ رمليّ — إطارٌ لم يطلبه
       أحد. الشعارات شفّافة أصلاً، فتُترك بلا خلفية. */
