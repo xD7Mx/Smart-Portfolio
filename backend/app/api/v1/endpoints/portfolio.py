@@ -253,10 +253,20 @@ async def get_portfolio_metrics(db: AsyncSession = Depends(get_db)):
     from app.api.v1.endpoints.holdings import yahoo_symbol
     holdings = await _get_holdings(db)
     rows, total_w = [], 0.0
-    for h in holdings:
-        if not h.company or float(h.market_value or 0) <= 0:
-            continue
-        info = await market_service.get_company_info(yahoo_symbol(h.company.symbol)) or {}
+    # ‏D960 (المرحلة 12 — التحمّل): بياناتُ الشركات كانت تُجلب واحدةً بعد واحدة — قِيس بعشرين مركزاً ومصدرٍ لا يردّ: ‎14–24‎ ثانية
+    # للمؤشّرات (كلُّ مركزٍ ينتظر مهلتَه)، وفي الإنتاج كذلك متى برد المخبأ. فتُجلب معاً بحدٍّ عشرة، والنتيجةُ هي هي بترتيبها
+    import asyncio as _aio
+    live = [h for h in holdings if h.company and float(h.market_value or 0) > 0]
+    gate = _aio.Semaphore(10)
+
+    async def _info(h):
+        async with gate:
+            try:
+                return await market_service.get_company_info(yahoo_symbol(h.company.symbol)) or {}
+            except Exception:                                     # noqa: BLE001
+                return {}
+    infos = await _aio.gather(*[_info(h) for h in live])
+    for h, info in zip(live, infos):
         w = float(h.market_value or 0)
         rows.append((w, info, float(h.last_price or 0)))
         total_w += w
