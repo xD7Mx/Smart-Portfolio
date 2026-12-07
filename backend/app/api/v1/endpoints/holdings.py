@@ -218,7 +218,7 @@ async def get_holdings(db: AsyncSession = Depends(get_db)):
     return success_response(data=[_serialize(h, fxs.get(h.company_id)) for h in holdings])
 
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 
 
@@ -252,6 +252,15 @@ class HoldingUpdate(BaseModel):
     quantity: Optional[float] = None
     average_cost: Optional[float] = None
 
+    # ‏D959 (المرحلة 13 — كسرُ التطبيق): كميةٌ أو متوسّطٌ سالبٌ أو لا نهائيّ أو خياليّ يُرفض بسببه — لا يُكتب في المركز
+    @field_validator("quantity", "average_cost")
+    @classmethod
+    def _sane(cls, v):
+        import math
+        if v is not None and (not math.isfinite(v) or v < 0 or v > 1e12):
+            raise ValueError("قيمةٌ غيرُ صالحة — الكميةُ والمتوسّطُ رقمان موجبان معقولان")
+        return v
+
 
 @router.patch("/{company_id}")
 async def update_holding(company_id: int, data: HoldingUpdate, db: AsyncSession = Depends(get_db)):
@@ -269,6 +278,10 @@ async def update_holding(company_id: int, data: HoldingUpdate, db: AsyncSession 
     )
     h = result.scalar_one_or_none()
     if not h:
+        # ‏D959: شركةٌ غيرُ موجودة كانت تُنشئ مركزاً يتيماً فينهار الحفظُ بقيد المفتاح (‎500‎) — يُقال «غيرُ موجودة» (‎404‎)
+        if not (await db.execute(select(Company.id).where(Company.id == company_id))).scalar():
+            from fastapi import HTTPException
+            raise HTTPException(404, "الشركةُ غيرُ موجودةٍ في المحفظة — لم يُحفظ شيء.")
         h = Holding(company_id=company_id, quantity=0, average_cost=0, invested_amount=0, market_value=0)
         db.add(h)
     # ‏D789: الأمريكيّ — المالكُ يقرأ متوسّطَ تكلفته بالدولار من كشف وسيطه، فيُرسَل بالدولار: تكلفتُه بالدولار كما كتبها،
