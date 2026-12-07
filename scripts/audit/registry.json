@@ -6838,8 +6838,8 @@
       "id": "D957",
       "title": "‏F-60: حكمُ «مقاصد» «مختلطة» (‏MIXED) يُكتب في عمود نوعُه بلا هذه القيمة فيُسقط تحديثَ درجات الشركات كلِّها",
       "root_cause": "scores.refresh_company_scores يكتب ‎maqasid.rating().status‎ خاماً في ‎sharia_status‎ (نوعُ ‎shariastatus‎ في Postgres بلا ‎MIXED‎)، والحفظُ دفعةٌ واحدة — على الخادم كامنٌ اليوم (لا مختلطة)",
-      "fix": "scores.sharia_value: يُكتب الحكمُ إن كان من قيم النوع وحدها، وإلّا بقي السابق — والدرجاتُ تُحفظ",
-      "guard": "scripts/audit/sharia_enum_d957.py (على Postgres حقيقيّ بنوع العمود نفسِه)"
+      "fix": "حارسٌ في النموذج (‏Company.sharia_status ‏@validates): قيمةٌ ليست من قيم النوع لا تُكتب ويبقى الحكمُ السابق — والدرجاتُ تُحفظ. ولا يُمسّ ‏scores.py (ملفُّ محرّكٍ مجمَّد: ‏D635 · ‏D669) — قيس: محاولةُ الإصلاح فيه أسقطت اللجنة 154 بحارسَي التجميد والشرعية",
+      "guard": "scripts/audit/sharia_enum_d957.py (حارسُ النموذج + Postgres حقيقيّ + ‏scores.py لم يُمسّ)"
     },
     {
       "id": "D958",

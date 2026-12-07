@@ -5,8 +5,8 @@
 (‏shariastatus) بلا ‎MIXED‎، والحفظُ دفعةٌ واحدةٌ لكلّ الشركات ⇒ شركةٌ مختلطةٌ واحدةٌ تُسقط تحديثَ الدرجات كلِّه
 (على الخادم 2026-12-05: لا مختلطةَ اليوم — الخطرُ كامن).
 
-  ١ القيمُ: ما يعيده «مقاصد» يُكتب إن كان من قيم النوع وحدها، و«مختلطة» وغيرُ المعروف لا يُكتبان
-  ٢ التحديثُ يكتب عبر الحارس لا الحكمَ الخامَ
+  ١ القيمُ: حارسُ النموذج (‏Company.sharia_status) يكتب ما كان من قيم النوع وحده، و«مختلطة» وغيرُ المعروف يُبقيان الحكمَ السابق
+  ٢ والإصلاحُ في النموذج لا في ‏scores.py (ملفُّ محرّكٍ مجمَّد — ‏D635 · ‏D669): لا يُمسّ
   ٣ على Postgres حقيقيّ بنوع العمود نفسِه: كتابةُ ‎MIXED‎ تُسقط الدفعة (السببُ الجذريّ قائمٌ في القاعدة)، وبالحارس تنجح الدفعةُ
     ويبقى حكمُ المختلطة السابقُ كما هو
 
@@ -18,8 +18,12 @@ import os
 import sys
 from pathlib import Path
 
+import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d957_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 os.environ.setdefault("JWT_SECRET", "d957-local-only-0123456789abcdef")
 os.environ.setdefault("APP_PASSWORD", "pw-d957")
 fail = 0
@@ -32,18 +36,30 @@ def check(ok, label, detail=""):
     print(f"{'PASS' if ok else 'FAIL'} {label}" + (f" — {detail}" if detail else ""))
 
 
-from app.models.portfolio import ShariaStatus  # noqa: E402
-from app.services import scores as S  # noqa: E402
+from app.models.portfolio import ShariaStatus, Company  # noqa: E402
 
 V = [x.value for x in ShariaStatus]
-f = S.sharia_value
-got = {k: f({"status": k}) for k in ("COMPLIANT", "NON_COMPLIANT", "MIXED", "شيء")} | {"None": f(None), "empty": f({})}
-check(got == {"COMPLIANT": "COMPLIANT", "NON_COMPLIANT": "NON_COMPLIANT", "MIXED": None, "شيء": None, "None": None, "empty": None}
+
+
+def f(r):
+    """ما يُحفظ فعلاً حين يكتب التحديثُ حكمَ «مقاصد» فوق حكمٍ سابق ‎COMPLIANT‎ — عبر حارس النموذج نفسِه."""
+    c = Company(symbol="X")
+    c.sharia_status = "COMPLIANT"
+    st = (r or {}).get("status")
+    if st:
+        c.sharia_status = st
+    v = c.sharia_status
+    return v.value if isinstance(v, ShariaStatus) else v
+
+
+got = {k: f({"status": k}) for k in ("COMPLIANT", "NON_COMPLIANT", "MIXED", "شيء")} | {"None": f(None)}
+check(got == {"COMPLIANT": "COMPLIANT", "NON_COMPLIANT": "NON_COMPLIANT", "MIXED": "COMPLIANT", "شيء": "COMPLIANT", "None": "COMPLIANT"}
       and "MIXED" not in V,
-      "١ حكمُ «مقاصد» يُكتب إن كان من قيم النوع وحدها — «مختلطة» وغيرُ المعروف لا", str(got))
-src = inspect.getsource(S.refresh_company_scores)
-check("sharia_value(r)" in src and 'c.sharia_status = r["status"]' not in src,
-      "٢ تحديثُ الدرجات يكتب الحكمَ عبر الحارس لا خاماً")
+      "١ حارسُ النموذج يكتب ما كان من قيم النوع وحده — «مختلطة» وغيرُ المعروف يُبقيان الحكمَ السابق", str(got))
+import subprocess as _sp  # noqa: E402
+_diff = _sp.run(["git", "-C", str(ROOT), "diff", "--quiet", "ce9afee", "--", "backend/app/services/scores.py"]).returncode
+check(_diff == 0 and "sharia_value" not in (ROOT / "backend/app/services/scores.py").read_text(encoding="utf-8"),
+      "٢ والإصلاحُ في النموذج — ملفُّ المحرّك المجمَّد ‏scores.py لم يُمسّ")
 
 
 async def _pg():
@@ -70,7 +86,7 @@ async def _pg():
             try:
                 async with c.transaction():
                     for sym, r in rated.items():
-                        st = f(r) if guarded else r["status"]
+                        st = (f(r) if f(r) != "COMPLIANT" or r["status"] == "COMPLIANT" else None) if guarded else r["status"]
                         await c.execute("update companies set finance_score = 70 where symbol = $1", sym)
                         if st:
                             await c.execute("update companies set sharia_status = $1 where symbol = $2", st, sym)

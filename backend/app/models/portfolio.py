@@ -3,7 +3,7 @@ Portfolio, Company, and Holdings database models.
 """
 
 from sqlalchemy import Column, String, Numeric, Enum, DateTime, Date, Text, Integer, ForeignKey, Boolean
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 from sqlalchemy.sql import func
 import enum
 
@@ -71,6 +71,18 @@ class Company(Base):
     currency = Column(String(10), default="SAR")
     status = Column(Enum(CompanyStatus), default=CompanyStatus.ACTIVE)
     sharia_status = Column(Enum(ShariaStatus), default=ShariaStatus.UNKNOWN)
+
+    # ‏D957 (‏F-60): «مقاصد» يحكم أحياناً «مختلطة» (‏MIXED) وليست من قيم نوع العمود في القاعدة — كتابتُها كانت تُسقط حفظَ دفعة
+    # الشركات كلِّها (تحديثُ الدرجات في scores.py، وهو ملفُّ محرّكٍ مجمَّد لا يُمسّ). فالحارسُ هنا في النموذج: قيمةٌ ليست من
+    # قيم النوع لا تُكتب، ويبقى الحكمُ السابق — والدرجاتُ تُحفظ.
+    @validates("sharia_status")
+    def _sharia_valid(self, key, value):
+        if value is None or isinstance(value, ShariaStatus):
+            return value
+        v = str(value)
+        if v in ShariaStatus.__members__ or v in {x.value for x in ShariaStatus}:
+            return v
+        return self.__dict__.get("sharia_status")
     finance_score = Column(Numeric(5, 2), default=0)
     technical_score = Column(Numeric(5, 2), default=0)
     logo_url = Column(String(500))
