@@ -61,6 +61,10 @@ if not (SR.chrome_path() and _os.path.exists(out) and shutil.which("pdftotext"))
           "١ (ساكن) الطابعُ بعرض الحاسوب، والملاءمةُ بتخطيط الورقة لا برقم العرض")
 else:
     html = open(out, encoding="utf-8").read().replace("للصناعة</td>", "للصناعة والتجارة والاستثمار والتطوير العقاري المحدودة</td>")
+    # ‏D954: الأسواقُ صارت جدولاً واحداً فاتّسعت الصفحةُ الثانية — فتُضاعَف صفوفُ الإجراءات حتى تفيض حقّاً ويُختبر التصغير
+    import re as _re
+    html = _re.sub(r'(<div class="band">إجراءات الشركات السعودية</div><div class="tw"><table class=""><thead>.*?</thead><tbody>)(.*?)(</tbody>)',
+                   lambda mm: mm.group(1) + mm.group(2) * 2 + mm.group(3), html, count=1, flags=_re.S)
     probe = ('<script>window.addEventListener("load",function(){setTimeout(function(){var p=document.querySelectorAll(".page")[1],pg=p.getBoundingClientRect(),'
              'lim=p.querySelector(".pf").getBoundingClientRect().top,b=0,L=1e9,R=0;p.querySelectorAll(".pb tr,.pb li,.pb p").forEach(function(r){var q=r.getBoundingClientRect();'
              'b=Math.max(b,q.bottom);L=Math.min(L,q.left);R=Math.max(R,q.right)});var d=document.createElement("div");d.style.cssText="position:fixed;top:0;left:0;font-size:9px;background:#fff";'
