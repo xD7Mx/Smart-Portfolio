@@ -57,7 +57,8 @@ const browser = await chromium.launch({ executablePath: CHROME });
   const acts = await page.evaluate(() => {
     const band = [...document.querySelectorAll(".band")].find(b => b.textContent.trim() === "إجراءات الشركات السعودية"); if (!band) return null;
     const tw = band.nextElementSibling, rows = [...tw.querySelectorAll("tbody tr")], lim = band.closest(".page").querySelector(".pf").getBoundingClientRect().top;
-    const fxb = [...document.querySelectorAll(".band")].find(b => /العملات والعملات المشفّرة/.test(b.textContent)), fxt = fxb?.nextElementSibling;
+    /* ‏D954: العملاتُ في جدول «الأسواق العالمية والإقليمية والعملات» الموحّد */
+    const fxb = [...document.querySelectorAll(".band")].find(b => /الأسواق العالمية والإقليمية والعملات/.test(b.textContent)), fxt = fxb?.nextElementSibling;
     return { n: rows.length, cut: rows.filter(r => r.getBoundingClientRect().bottom > lim).length, head: [...tw.querySelectorAll("th")].map(x => x.textContent).join(),
              same: tw.className === fxt?.className && tw.querySelector("table")?.className === fxt?.querySelector("table")?.className,
              afterFx: band.previousElementSibling === fxt, old: !!document.querySelector(".acts, .act, .acts-grid, [data-k=actions]") }; });

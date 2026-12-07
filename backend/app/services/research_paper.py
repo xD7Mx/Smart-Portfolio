@@ -1517,6 +1517,33 @@ def _foreign_html(m: dict) -> str:
     return f'<div class="fown" data-k="foreign">{tv}{tp}</div>'
 
 
+# ‏D954: المهمُّ وحده في جدول الأسواق الموحّد — بالترتيب: تاسي، ثمّ الخليج، ثمّ كبرى المؤشّرات الدولية، ثمّ الدولارُ واليورو وكبرى المشفّرة
+BRIEF_REGIONAL = ("دبي", "أبو ظبي", "قطر", "الكويت")
+BRIEF_GLOBAL = ("إس آند بي 500 (أمريكا)", "ناسداك (أمريكا)", "داو جونز (أمريكا)", "داكس (ألمانيا)", "نيكاي 225 (اليابان)", "شنغهاي المركّب (الصين)")
+BRIEF_FX = ("مؤشر الدولار", "اليورو", "بيتكوين", "إيثيريوم")
+
+
+def _fx_px(v) -> str:
+    return _num(v, (lambda x: f"{x:,.4f}") if _f(v) is not None and _f(v) < 10 else n2)
+
+
+def brief_rows(m: dict, reg: dict, t: dict, tech: dict) -> list[list[str]]:
+    """‏D954: صفوفُ الجدول الموحّد — ما وُجد من المهمّ بترتيبه، وما غاب يغيب (لا صفَّ فارغاً يُختلق)."""
+    rows = [["السعودية (تاسي)", _num(t.get("close")), _pc(t.get("pct")), _pc(tech.get("mtd")), _pc(tech.get("ytd"))]]
+    rg = {str(x.get("market") or ""): x for x in reg.get("rows") or []}
+    for want in BRIEF_REGIONAL:
+        x = next((v for k, v in rg.items() if want in k), None)
+        if x:
+            rows.append([_e(x["market"]), _num(x.get("close")), _pc(x.get("d1")), _pc(x.get("mtd")), _pc(x.get("ytd"))])
+    for src, names, px in ((m.get("global") or [], BRIEF_GLOBAL, _num), (m.get("fx") or [], BRIEF_FX, _fx_px)):
+        by = {str(q.get("name")): q for q in src}
+        for nm in names:
+            q = by.get(nm)
+            if q and _f(q.get("close")) is not None:
+                rows.append([_e(nm), px(q.get("close")), _pc(q.get("d1")), _pc(q.get("mtd")), _pc(q.get("ytd"))])
+    return rows
+
+
 def render(r: dict, part: str = "all") -> str:
     """الورقةُ كاملةً (‏all) أو صفحاتُ السوق (‏market) أو صفحةُ المحفظة (‏portfolio) — وثيقةٌ واحدةٌ للشاشة والطباعة وتلغرام."""
     m = r.get("market") or {}
@@ -1562,28 +1589,24 @@ def render(r: dict, part: str = "all") -> str:
         f = _bp if bp else _pc
         return [[_e(q["name"]), _num(q.get("close"), unit), f(q.get("d1")), f(q.get("mtd")), f(q.get("ytd"))] for q in rows]
     reg = r.get("regional") or {}
-    reg_rows = [["السعودية (تاسي)", _num(t.get("close")), _pc(t.get("pct")), _pc(tech.get("mtd")), _pc(tech.get("ytd"))]]
-    reg_rows += [[_e(x["market"]), _num(x.get("close")), _pc(x.get("d1")), _pc(x.get("mtd")), _pc(x.get("ytd"))] for x in reg.get("rows") or []
-                 if "سعود" not in str(x.get("market"))]
     act = [[_e(short_day(a["date"])), _e(a["company"]), _e(a["type"])] for a in m.get("actions") or []]
+    # ‏D954 (المالك 2026-12-07: «جدولُ العملات المشفّرة والأسواق الدولية والإقليمية — اختصرها في جدولٍ واحد، المهمّ فقط لا كلّ شيء،
+    # لتوفير مساحةٍ نظيفةٍ مرتّبة»): كانت ثلاثةَ جداول بأربعةٍ وثلاثين صفّاً (ثمانيةُ أسواقٍ إقليمية · خمسةَ عشرَ مؤشّراً دولياً · إحدى عشرةَ
+    # عملة)؛ فصارت جدولاً واحداً بالمهمّ وحده (‏BRIEF) — والبياناتُ كاملةٌ في الورقة المحفوظة لمن يقرؤها غيرُ الجدول (صقر وقسمُ الأبحاث)
     hd = ["الإغلاق", "يوميّ %", "شهريّ %", "منذ بداية العام %"]
-    l2 = (_band("الأسواق الإقليمية" + (f" — كما في {short_day(reg['date'])}" if reg.get("rows") and reg.get("date") else ""))
-          + _tbl(["السوق"] + hd, reg_rows)
-          + _band("الأسواق العالمية") + _tbl(["المؤشّر"] + hd, qrows(m.get("global") or [])))
-    # ‏D902: «أسعار الفائدة» ← «التملّك الأجنبي» تحت الأسواق العالمية — قِيس بأقصى المحتوى: العمودُ الأيسرُ في الثانية أقصرُ من الأيمن بثلث
-    # صفحة (549 · 885)، وفي الأولى لا متّسع (تحت العمودين صغّرها إلى 0.76)
-    l2 += _foreign_html(m)
+    rd = f" — الإقليمية كما في {short_day(reg['date'])}" if reg.get("rows") and reg.get("date") and str(reg["date"]) != str(day) else ""
+    l2 = _band("الأسواق العالمية والإقليمية والعملات" + rd) + _tbl(["السوق / العملة"] + hd, brief_rows(m, reg, t, tech))
+    l2_left = _band("أسواق السلع (دولار أمريكي)") + _tbl(["السلعة", "السعر", "يوميّ %", "شهريّ %", "منذ بداية العام %"], qrows(m.get("commodities") or [])) + _foreign_html(m)
     # ‏D822 (المالك 2026-11-24): «إجراءاتُ الشركات غيّرتَ تصميمها فصار مختلفاً عن أقرانه — أرجِعه كما كان شكلاً ومحتوى، لم أطلب إلّا المساحةَ
     # الكافية»: جدولٌ كأقرانه في مكانه تحت العملات؛ والمساحةُ: لا حدَّ يقصّ إجراءات الأسبوع، والصفحةُ تُصغَّر بنسبتها إن طالت (‏FIT)
-    r2 = (_band("أسواق السلع (دولار أمريكي)") + _tbl(["السلعة", "السعر", "يوميّ %", "شهريّ %", "منذ بداية العام %"], qrows(m.get("commodities") or []))
-          + _band("العملات والعملات المشفّرة") + _tbl(["العملة / الدولار", "السعر", "يوميّ %", "شهريّ %", "منذ بداية العام %"], qrows(m.get("fx") or [], unit=lambda v: "—" if _f(v) is None else (f"{_f(v):,.4f}" if _f(v) < 10 else f"{_f(v):,.2f}")))
+    r2 = (l2
           + (_band("إجراءات الشركات السعودية") + _tbl(["التاريخ", "الشركة", "نوع الحدث"], act) if act else ""))
     # ‏D788 (المالك 2026-11-23): «الأخبارُ العالمية مكانُها ضيّقٌ جدّاً داخل التقرير — خلِّ لها مكاناً خاصّاً في أوّل الصفحة، ورتّب ترتيباً أنيقاً»:
     # كانت آخرَ العمود الأيمن تحت السلع والعملات وإجراءات الشركات؛ فصارت رأسَ الصفحة بعرضها كلِّه في عمودين، والجداولُ تحتها
     gn = (r.get("global") or [])[:NEWS_MAX]
     news = ('<section class="gnews" data-k="global-news">' + _band("الأخبار العالمية")
             + (_bul(gn).replace('<ul class="bul">', '<ul class="bul two">', 1) if gn else '<p class="empty">لا أخبارَ عالميةً جديدة.</p>') + "</section>")
-    pages.append(("الأخبار والأسواق العالمية", f'{news}<div class="cols"><div class="blk">{r2}</div><div class="blk">{l2}</div></div>', "market"))
+    pages.append(("الأخبار والأسواق العالمية", f'{news}<div class="cols"><div class="blk">{r2}</div><div class="blk">{l2_left}</div></div>', "market"))
 
     # ═══ ٣ النظرة الفنية اليومية ═══
     if tech:

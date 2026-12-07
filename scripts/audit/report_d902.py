@@ -214,6 +214,9 @@ mfund = {s: {"shares": 1e8 + i * 1e7, "verified": True, "ni": 5e7, "eq": 9e8} fo
 tb = RP.market_tables(mrows, mnames, msecs, mfund, {})
 LONG = "شركة الاختبار الوطنية للصناعة والتجارة والاستثمار والتطوير العقاري المحدودة"
 q = lambda n, nm: [{"name": f"{nm} {i}", "close": 1000 + i, "d1": .4, "mtd": 1.2, "ytd": 8.5} for i in range(n)]   # noqa: E731
+# ‏D954: أسماءُ المؤشّرات والعملات الحقيقية — فيختار الجدولُ الموحّدُ المهمَّ منها
+_GN = [nm for _, nm in RP.GLOBAL]
+_FN = [nm for _, nm in RP.FX]
 DV = {"rows": [{"symbol": str(7000 + i), "name": f"الشركة السعودية للاتصالات {i}", "freq_ar": "ربعي", "last": .55, "eligibility": "2026-11-13",
                 "upcoming": i == 0, "yield": 6.1 - i * .2} for i in range(10)], "regular": 31, "scanned": 240, "as_of": T.isoformat()}
 FO = {"by_value": [{"symbol": str(1100 + i), "name": f"مصرف الراجحي {i}", "pct": 14.04, "value": 51.51e9 - i * 4e9} for i in range(10)],
@@ -226,7 +229,8 @@ m = {"date": T.isoformat(), "tasi": {"close": t["close"], "high": t["high"], "lo
      "breadth": {"up": 120, "down": 110, "unch": 20, "value": 5.1e9, "volume": 2.3e8, "trades": 410000}, **tb,
      "intraday": [{"t": f"{10 + i // 12:02d}:{(i % 12) * 5:02d}", "c": 11000 + i, "v": 1e6} for i in range(61)],
      "daily": [{"d": b["date"], "o": b["open"], "h": b["high"], "l": b["low"], "c": b["close"], "v": b["volume"]} for b in bars[-260:]],
-     "global": q(15, "مؤشّرٌ دوليّ"), "commodities": q(10, "سلعة"), "fx": q(11, "عملة"), "rates": q(3, "عائد"),
+     "global": [{**x, "name": _GN[i]} for i, x in enumerate(q(15, "مؤشّرٌ دوليّ"))], "commodities": q(10, "سلعة"),
+     "fx": [{**x, "name": _FN[i]} for i, x in enumerate(q(11, "عملة"))], "rates": q(3, "عائد"),
      "actions": [{"date": "2026-12-0" + str(1 + i % 7), "company": LONG, "type": "أحقية أرباح نقدية — الربع الثالث"} for i in range(18)],
      "dividends": DV, "foreign": FO}
 st = {}
@@ -234,8 +238,9 @@ for i in range(25):
     st = RP.history_append(st, (T - timedelta(days=i)).isoformat(), {"value": 5e9, "volume": 2e8, "trades": 4e5, "src": "app"})
 av = RP.averages(st, T.isoformat())
 rep = {"date": T.isoformat(), "portfolio_name": "محفظتي", "headline": "تاسي يرتفع بدعم البنوك والمواد الأساسية", "market": m, "averages": av,
-       "analysis": RP.market_analysis(m, av), "regional": {"rows": [{"market": f"سوقٌ خليجي {i}", "close": 9000 + i, "d1": .2, "mtd": 1.0, "ytd": 5.0}
-                                                                   for i in range(8)], "date": T.isoformat()},
+       "analysis": RP.market_analysis(m, av), "regional": {"rows": [{"market": nm, "close": 9000 + i, "d1": .2, "mtd": 1.0, "ytd": 5.0}
+                                                                   for i, nm in enumerate(("دبي", "أبو ظبي", "قطر", "الكويت (السوق الأول)", "مصر", "عُمان", "البحرين", "الأردن"))],
+                                    "date": T.isoformat()},
        "saibor": [], "positions": [], "portfolio": [], "picks": [], "local": news(12, "محليّ"), "global": news(12, "عالميّ"), "watch": []}
 html = RP.render(rep, "all")
 pgs = html.split('<section class="page">')[1:]
@@ -264,6 +269,16 @@ check(bool(_dv) and "<b" not in _sec and "<strong" not in _sec and 'class="fsum"
       and "<td>إجمالي السوق — 241 شركة</td>" in _fo_html[0],
       "٧ج ‏D953: القسمان الجديدان كبقيّة الجداول — شريطُ عنوانٍ لكلّ جدولٍ يليه مباشرةً ورأسُه «الشركة»، بلا خطٍّ عريضٍ في الصفوف، والإجماليُّ صفٌّ أخير",
       f"أشرطة: {_bands} · عريض: {'<b' in _sec}")
+# ‏D954 (المالك 2026-12-07: «جدولُ العملات المشفّرة والأسواق الدولية والإقليمية — اختصرها في جدولٍ واحد، المهمّ فقط»): جدولٌ واحدٌ بشريطه
+# ورأسِه كأقرانه، بالمهمّ وحده بترتيبه (تاسي · الخليج · كبرى المؤشّرات · الدولار واليورو وكبرى المشفّرة)، ولا جدولَ إقليميّاً ولا عملاتٍ منفصلاً
+_bands2 = re.findall(r'<div class="band">([^<]+)</div>', p2)
+_one = re.search(r'<div class="band">الأسواق العالمية والإقليمية والعملات</div><div class="tw"><table class=""><thead><tr><th>السوق / العملة</th>.*?<tbody>(.*?)</tbody>', p2, re.S)
+_names = re.findall(r"<tr><td>([^<]+)</td>", _one.group(1)) if _one else []
+_want = ["السعودية (تاسي)", "دبي", "أبو ظبي", "قطر", "الكويت (السوق الأول)", "إس آند بي 500 (أمريكا)", "ناسداك (أمريكا)", "داو جونز (أمريكا)",
+         "داكس (ألمانيا)", "نيكاي 225 (اليابان)", "شنغهاي المركّب (الصين)", "مؤشر الدولار", "اليورو", "بيتكوين", "إيثيريوم"]
+check(_names == _want and not any(b.startswith(("الأسواق الإقليمية", "العملات والعملات المشفّرة")) or b == "الأسواق العالمية" for b in _bands2),
+      "٧د ‏D954: الأسواقُ الإقليميةُ والعالميةُ والعملاتُ جدولٌ واحدٌ بالمهمّ وحده بترتيبه — لا ثلاثةُ جداولَ بأربعةٍ وثلاثين صفّاً",
+      f"صفوف {len(_names)} · أشرطة الثانية: {_bands2}")
 body = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
 check(not re.search(r"[٠-٩]", body) and not any(x in body for x in ("«تداول»", "المصدر", "None", "nan")),
       "٧ب ولا رقمَ هنديّاً ولا اسمَ مصدرٍ ولا «None» في القسمين الجديدين")
