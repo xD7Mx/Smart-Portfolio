@@ -132,6 +132,13 @@ if [ "$RUN_ID" = "$NEXT_ID" ] && health 48; then
   echo "✔ الخادمُ يعمل بالتبعيّات الجديدة — والسابقةُ محفوظة: $PREV (رجوعٌ بمهمّة deps_rollback)"
 else
   echo "✘ لم يصحّ الخادمُ بالصورة الجديدة — رجوعٌ تلقائيٌّ إلى $PREV"; errors
+  # ‏D974: ما يكفي لمعرفة السبب قبل الرجوع — آخرُ فحوص الصحّة، وآخرُ سطور السجلّ مُقنَّعة، والعمليّاتُ في الحاوية
+  echo "  آخرُ فحوص الصحّة:"; docker inspect -f '{{range .State.Health.Log}}{{.ExitCode}} {{printf "%.160s" .Output}}{{println}}{{end}}' "$C" 2>/dev/null | tail -3 | sed 's/^/    /'
+  echo "  آخرُ السجلّ:"; docker logs --tail 40 "$C" 2>&1 \
+    | sed -E 's#bot[0-9]+:[A-Za-z0-9_-]+#bot***#g; s#://[^/@ ]+@#://***@#g; s#((key|token|password|secret|pass)[A-Za-z_]*[=:] *)[^ &,]+#\1***#Ig' \
+    | cut -c1-170 | sed 's/^/    /'
+  echo "  العمليّات:"; docker top "$C" -o pid,etime,rss,args 2>/dev/null | cut -c1-150 | sed 's/^/    /'
+  echo "  الردّ مباشرةً: $(curl -s -o /dev/null -m 10 -w '%{http_code} %{time_total}s' http://127.0.0.1:8000/api/v1/health || echo لا ردّ)"
   swap_to "$PREV"
   if health 48; then echo "↩ عاد الخادمُ إلى صورته السابقة ويعمل"; else echo "✘ لم يصحّ بعد الرجوع — يُراجَع فوراً (مهمّة health)"; fi
   exit 1
