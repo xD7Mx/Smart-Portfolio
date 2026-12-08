@@ -688,7 +688,7 @@ async def run(budget: float) -> dict:
         plan, skipped = [], []
         # ‏D840 (المالك: «تكاملٌ في القرار — صقر والعقود والتحليل الذكيّ — لرفع نسبة النجاح»): التوصيةُ الجديدةُ من فرص اليوم التي وافق عليها
         # صقرٌ موافقةً كاملةً وحدها — كالدخول الآليّ؛ وما تحفّظ عليه لا يدخل، ولا تدخل القائمةُ الثابتةُ بمسارها وحده بعد اليوم
-        approved = CN.opportunities("us")
+        approved = CN.opportunities("us", wide=True)       # ‏D977: «اكتمال/قويّة» بتحفّظ صقر تدخل الدفترَ أيضاً
         for s, x in list(opps.items())[:CHART_MAX]:
             if s in held:
                 continue

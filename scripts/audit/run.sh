@@ -674,6 +674,7 @@ _node scripts/audit/widget_look_d906.mjs || _note "$LINENO"   # ‏D906: الو�
 python3 scripts/audit/saqr_algo_d908.py || _note "$LINENO"   # ‏D908: خوارزميةُ صقر — الأساسُ أوّلاً ثمّ دحم وستوكاستيك RSI وRSI مع التباعد على الرسم، وشارتُ العقد، والخروجُ بانقلابها
 _node scripts/audit/opps_card_d907.mjs || _note "$LINENO"   # ‏D907: بطاقةُ الفرصة أنيقةٌ نظيفة — ما يُقرَّر به على سطحها وصفُّ الخوارزمية، والباقي تحت «التفاصيل»
 python3 scripts/audit/saqr_sa_d909.py || _note "$LINENO"   # ‏D909: تاسي الهابطُ نصفُ الحجم والصاعدُ وحده لا بوّابة (‏D809)، و«انقلب» بعد الدخول وحده
+python3 scripts/audit/saqr_active_d977.py || _note "$LINENO"   # ‏D977: صقر الأمريكيّ يملأ مقاعدَ ميزانيته بالفرص القويّة — لا خمول
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
 python3 scripts/audit/no_fabrication_d911.py || _note "$LINENO"   # ‏D911: ما تعذّر حسابُه في ملخّص المحفظة «غيرُ متوفّر» لا صفرٌ مختلَق
 python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: رفعُ الاستعادة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — لا قراءةَ قبل التوكن ولا 2 ج.ب على خادمٍ ذاكرتُه 2 ج.ب

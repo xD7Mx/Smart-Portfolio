@@ -869,16 +869,23 @@ def gate_why(bd: dict, lk: dict | None, side: str, need_link: bool = True) -> st
     return None
 
 
-def opportunities(market: str) -> dict[str, dict]:
+WIDE_VERDICT = "يوافق بتحفّظ"
+
+
+def opportunities(market: str, wide: bool = False) -> dict[str, dict]:
     """فرصُ اليوم التي وافق عليها صقرٌ موافقةً كاملة — منبعُ الدخول الآليّ في السوقين؛ وما قالت قراءتُه الأخيرةُ فيه غيرَ الشراء لا يدخل.
-    ‏{رمز: الفرصة} — ولا مسحَ حديث ⇒ لا شيء (فلا دخولَ آليّ)."""
+    ‏{رمز: الفرصة} — ولا مسحَ حديث ⇒ لا شيء (فلا دخولَ آليّ).
+    ‏D977 (المالك 2026-12-08: «الخمولُ يسكن صقر… أريده نشاطاً متفاعلاً بالفرص القويّة»؛ قِيس: 27 فرصةً في المسح، 21 منها «اكتمال/قويّة»،
+    والموافَقُ عليها كاملاً 5): ‏wide يضمّ «يوافق بتحفّظ» متى اتّفقت مؤشّراتُ الخوارزمية الثلاثة على الرسم («اكتمال» أو «قويّة») — بلا نقضٍ
+    ولا قراءةٍ معاكسة. والحكمُ النهائيُّ لحظةَ الشراء باقٍ كما هو."""
     from app.services import chart_scan as CS
     d = CS.fresh(market) or {}
     out = {}
     for x in d.get("items") or []:
         cn, lk = x.get("council") or {}, x.get("link") or {}
         buy = "شراء" if x.get("side") == "long" else "بيع"
-        if cn.get("verdict") == AUTO_VERDICT and not cn.get("veto") and (not lk or lk.get("decision") == buy):
+        ok_v = cn.get("verdict") == AUTO_VERDICT or (wide and cn.get("verdict") == WIDE_VERDICT and (x.get("algo") or {}).get("auto"))
+        if ok_v and not cn.get("veto") and (not lk or lk.get("decision") == buy):
             out[x["symbol"]] = x
     return out
 

@@ -459,9 +459,25 @@ def gates(st: dict, now: datetime, clock: tuple[datetime, datetime] | None, even
     eq, d = equity(st), st.get("day") or {}
     if d.get("start_eq") and eq <= d["start_eq"] * (1 - pf["day_loss"]):
         out.append(f"قاطعُ اليوم: الخسارةُ اليوم {(1 - eq / d['start_eq']) * 100:.0f}٪ — لا دخولَ حتى الغد.")
-    if (d.get("new") or 0) >= pf["max_new"]:
-        out.append(f"بلغ صقرٌ {pf['max_new']} صفقاتٍ اليوم — حدُّه اليوميّ.")
+    mx = day_cap(st, pf)
+    if (d.get("new") or 0) >= mx:
+        out.append(f"بلغ صقرٌ {mx} صفقاتٍ اليوم — حدُّه اليوميّ.")
     return out
+
+
+def day_cap(st: dict, pf: dict | None = None) -> int:
+    """‏D977: حدُّ الصفقات الجديدة في اليوم يتّسع لمقاعد الميزانية — فميزانيةٌ لثلاثة مقاعد لا يحبسها حدُّ الوضع."""
+    pf = pf or profile(st)
+    try:
+        eq = equity(st)
+        frac, seats = tier(eq)
+        seats, _b = seats_budget(st, eq, frac, seats)
+    except Exception:                                             # noqa: BLE001
+        seats = 0
+    return max(int(pf["max_new"]), int(seats))
+
+
+BOOK_REFRESH_S = 3600
 
 
 def cooling(st: dict, sym: str, now: datetime) -> bool:
@@ -802,9 +818,23 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
     c = cfg(st)
     if len(st["positions"]) >= seats:
         return None
+    need = seats - len(st["positions"]) - len(st.get("orders") or [])
+    if need <= 0:
+        return None
     bk, recs = book_for(budget)
     held = {p["symbol"] for p in st["positions"]} | {o["symbol"] for o in st.get("orders") or []}
-    opps = CN.opportunities("us")
+    opps = CN.opportunities("us", wide=True)                      # ‏D977
+    # ‏D977: الدفترُ يُراجَع مرّةً في اليوم — فإن قلّت توصياتُه القابلةُ للشراء عن المقاعد الشاغرة جُدِّد في الجلسة (مرّةً في الساعة على الأكثر)
+    ready = [it for it in recs if it["symbol"] in opps and it["symbol"] not in held]
+    last = st.get("book_refresh")
+    if len(ready) < need and (not last or (now - datetime.fromisoformat(last)).total_seconds() >= BOOK_REFRESH_S):
+        st["book_refresh"] = _iso()
+        try:
+            await OP.run(float(int(budget)))
+            bk, recs = book_for(budget)
+            log(st, "info", f"جُدِّد دفترُ العقود ({len(recs)} توصية) — المقاعدُ الشاغرة {need}")
+        except Exception as e:                                    # noqa: BLE001
+            logger.warning("صقر: تجديدُ الدفتر تعذّر ({})", type(e).__name__)
     floor = win_floor()
     sig: list[dict] = []
 
@@ -818,7 +848,7 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         x = opps.get(it["symbol"])
         side = "long" if it["type"] == "call" else "short"
         if not x:
-            no(it, "ليس في فرص اليوم بموافقة صقر الكاملة — لا دخولَ آليّ")
+            no(it, "ليس في فرص اليوم بموافقة صقر (كاملةً، أو بتحفّظٍ مع اكتمال الخوارزمية) — لا دخولَ آليّ")
             continue
         if x.get("side") != side:
             no(it, f"فرصةُ اليوم {'صعود' if x.get('side') == 'long' else 'هبوط'} والعقدُ {'شراء' if side == 'long' else 'بيع'} — اتّجاهان مختلفان")
@@ -831,7 +861,12 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         cands.append((it, x, side))
     pos = None
     ctx = None
-    for it, x, side in cands[:3]:
+    bought = 0
+    cap = day_cap(st) - (st["day"].get("new") or 0)
+    for it, x, side in cands[:max(3, 3 * need)]:
+        if bought >= need or bought >= cap or st["cash"] <= 0:
+            break
+        budget = min(budget, st["cash"])
         q = await contract_quote(it["contract"])
         if not q or not q["live"] or not q["ask"]:
             no(it, "لا عرضَ حيٌّ للعقد الآن")
@@ -884,10 +919,12 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
                            + (f" · نسبةُ النجاح {p30:.0f}٪" if p30 is not None else "")})
         log(st, "buy", f"شراءٌ آليٌّ من «عقود الخيارات»: {qty} × {_title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f}$) — "
                        f"الوقف {pos['stop']:.2f} والجني ×{pos['take_x']:g}.", pos["symbol"])
-        break
+        bought += 1                                               # ‏D977: لا يكتفي بواحدة — يملأ المقاعدَ الشاغرةَ كلَّها في الدورة نفسِها
+        held.add(it["symbol"])
     order = {"chosen": 0, "accepted": 1, "refused": 2}
     st["signals"] = [{"at": _iso(), **y} for y in sorted(sig, key=lambda y: order[y["verdict"]])][:60]
-    st["hunt_meta"] = {"at": _iso(), "book": bk, "recs": len(recs), "opps": len(opps), "floor": floor, "budget": round(budget, 2)}
+    st["hunt_meta"] = {"at": _iso(), "book": bk, "recs": len(recs), "opps": len(opps), "floor": floor, "budget": round(budget, 2),
+                       "seats": seats, "need": need, "bought": bought}
     return pos
 
 
