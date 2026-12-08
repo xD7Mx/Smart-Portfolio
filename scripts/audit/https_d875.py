@@ -43,8 +43,9 @@ def check(ok, label, det=""):
 
 # ── ١ مواقعٌ واحدة
 lines = ng.split("\n")
-end = lines.index("}")
-http_body = [l for l in lines[1:end] if not re.match(r"\s*(listen |server_name |location /\.well-known/acme-challenge/)", l)
+start = lines.index("server {")                       # ‏D976: قبله ‏map ‏$sp_hsts (سياقُ http)
+end = lines.index("}", start)
+http_body = [l for l in lines[start + 1:end] if not re.match(r"\s*(listen |server_name |location /\.well-known/acme-challenge/)", l)
              and not l.strip().startswith("# ‏D875") and "منسوخةٌ حرفيّاً في docker/nginx-app.conf" not in l]
 app_body = [l for l in app.split("\n") if not l.startswith("# ")]
 
@@ -67,10 +68,20 @@ check("./docker/nginx-app.conf:/etc/nginx/sp-app.conf:ro" in dc and "./docker/ce
 # ── ٣ القالب
 check("return 301 https://@DOMAIN@$request_uri;" in tpl and tpl.count("location /.well-known/acme-challenge/ { root /var/www/certbot; }") == 1
       and "server_name www.@DOMAIN@;" in tpl and "ssl_protocols TLSv1.2 TLSv1.3;" in tpl
-      and 'add_header Strict-Transport-Security "max-age=31536000" always;' in tpl and "max-age=604800" not in tpl and "includeSubDomains" not in tpl.split("# ")[0] + "".join(
+      and "Strict-Transport-Security" not in "".join(l for l in tpl.splitlines() if not l.lstrip().startswith("#")) and "max-age=604800" not in tpl and "includeSubDomains" not in tpl.split("# ")[0] + "".join(
           l for l in tpl.splitlines() if not l.lstrip().startswith("#"))
       and "include /etc/nginx/sp-app.conf;" in tpl and "/etc/nginx/ssl/live/@DOMAIN@/fullchain.pem" in tpl and "http2 on" not in tpl,
-      "٣ القالب: http بالاسم → https عدا التحدّي، وwww → المجرّد، وTLS 1.2/1.3، وHSTS سنةً (‏D967) بلا أسماءٍ فرعيّة")
+      "٣ القالب: http بالاسم → https عدا التحدّي، وwww → المجرّد، وTLS 1.2/1.3 — و‏HSTS ليس فيه (يُرسل من المواقع)")
+
+# ‏٣ب (‏D967 · ‏D976): ‏HSTS سنةً على https وحده وبلا أسماءٍ فرعيّة، وفي كلّ موضعٍ يعرّف ‏add_header (الموضعُ لا يرث ترويساتِ الخادم —
+# فكان في خادم https وحده ولم يُرسل قطّ: قِيس بعد ‏https_setup 2026-12-08 «HSTS: » فارغاً)
+import re as _re
+mp = _re.search(r'map \$scheme \$sp_hsts \{\s*https\s+"max-age=31536000";\s*default\s+"";\s*\}', ng)
+def blocks_ok(txt):
+    xf = txt.count('add_header X-Frame-Options "SAMEORIGIN" always;')
+    return xf >= 4 and txt.count("add_header Strict-Transport-Security $sp_hsts always;") == xf and "includeSubDomains" not in txt.replace("# ", "")
+check(bool(mp) and ng.index("map $scheme") < ng.index("server {") and blocks_ok(app) and blocks_ok(ng),
+      "٣ب ‏HSTS سنةً على https وحده (‏map بالبروتوكول)، في كلّ موضعٍ يعرّف ترويساته — بلا أسماءٍ فرعيّة")
 
 # ── ٤ nginx -t حقيقيّ
 NGINX = shutil.which("nginx")

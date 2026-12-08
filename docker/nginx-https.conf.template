@@ -36,9 +36,8 @@ server {
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
 
-    # ‏HSTS سنةً (‏D967): المتصفّحُ لا يرجع إلى http بعد أوّل زيارةٍ ناجحة. كان أسبوعاً حتى يثبت التجديد — وسكربتُ الإعداد لا يضع
-    # هذا الملفَّ إلا بعد أن تنجح تجربةُ التجديد (‏certbot renew --dry-run). ولا includeSubDomains: اسمٌ فرعيٌّ يُضاف لاحقاً قد لا تكون له شهادةٌ يومَه
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # ‏HSTS سنةً (‏D967): يُرسل من مواقع التطبيق نفسِها بقيمة ‏$sp_hsts (‏docker/nginx.conf — ‏D976)، لا هنا: ترويسةُ الخادم لا يرثها
+    # موضعٌ يعرّف ‏add_header فلم تكن تُرسل. وسكربتُ الإعداد لا يضع هذا الملفَّ إلا بعد أن تنجح تجربةُ التجديد. ولا includeSubDomains
 
     include /etc/nginx/sp-app.conf;
 }
