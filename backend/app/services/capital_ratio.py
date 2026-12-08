@@ -16,6 +16,7 @@ from app.services.capital_events import events_of, effective
 # ثمّ نسبةُ المنحة، ثمّ القيمةُ الاسمية — وما لا يُقرأ لا يُخمَّن («غير متوفّر»).
 RATIO_TTL = 90 * 24 * 3600          # النسبةُ لا تتغيّر — تُحفظ ثلاثة أشهر في الكاش (وتُقرأ من جديد إن مُسح)
 RATIO_YEARS = 3
+_RICH = re.compile(r"recommend|results?\s+of\s+(the\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+assembly|توصي|نتائج", re.I)
 _DIAC = re.compile(r"[ً-ْـ]")
 _WORDS = {"واحد": 1, "واحده": 1, "سهمين": 2, "سهمان": 2, "اثنين": 2, "ثلاثه": 3, "ثلاث": 3, "اربعه": 4, "اربع": 4, "خمسه": 5, "خمس": 5,
           "سته": 6, "ست": 6, "سبعه": 7, "سبع": 7, "ثمانيه": 8, "ثماني": 8, "تسعه": 9, "تسع": 9, "عشره": 10, "عشر": 10}
@@ -69,6 +70,8 @@ def parse_ratio(text: str | None) -> dict | None:
                 _qty(m.group(2)) if not m.group(2).isascii() else int(m.group(2)) if m.group(2).isdigit() else _EN.get(m.group(2).lower()))
         if a and b:
             out["bonus"] = [a, b]
+            if re.search(r"تقريب|approximately", t[m.end():m.end() + 30], re.I):   # قِيس: الفرنسيّ 2024 «1 سهم لكل 1 سهم مملوك تقريباً»
+                out["approx"] = True
     m = _NOM_AR.search(t) or _NOM_EN.search(t)
     if m:
         old, new = float(m.group(1)), float(m.group(2))
@@ -113,10 +116,17 @@ async def fill_ratios(symbol: str, limit: int = 3) -> int:
     if not todo or cache.get(f"capev:ratio:try:{s}"):
         return 0
     cache.set(f"capev:ratio:try:{s}", True, 6 * 3600)              # محاولةٌ في كلّ ستّ ساعات على الأكثر للشركة
-    todo = sorted(todo, key=lambda e: (effective(e.get("t")), e["d"]), reverse=True)[:limit]
+    # قِيس على الخادم (بنك الرياض 2026): النسبةُ في التوصية ونتائجِ الجمعية — والإيداعُ والتصويتُ والدعوةُ بلا نسبة، وكانت تُقرأ أوّلاً فتنفد
+    # المحاولاتُ الثلاث قبل التوصية. فالغنيُّ أوّلاً (النتائجُ ثمّ التوصية)، وما جاور حدثاً قُرئت نسبتُه (‏240 يوماً) لا يُقرأ — عمليّتُه عُرفت
+    have = [e["d"] for e in events_of(s) if ratio_cached(s, e)]
+    near = lambda d: any(abs((date.fromisoformat(d) - date.fromisoformat(h)).days) <= 240 for h in have)
+    todo = sorted((e for e in todo if not near(e["d"])), key=lambda e: (bool(_RICH.search(str(e.get("t") or ""))), effective(e.get("t")), e["d"]),
+                  reverse=True)[:limit]
     rows = await list_for(s, 80)
     n = 0
     for e in todo:
+        if near(e["d"]):
+            continue
         t = str(e.get("t") or "")
         url = next((r.get("url") for r in rows if r.get("date") == e["d"] and str(r.get("title") or "").startswith(t[:150])), None)
         if not url:
@@ -124,6 +134,9 @@ async def fill_ratios(symbol: str, limit: int = 3) -> int:
         d = await detail(url)
         if not d:
             continue
-        cache.set(f"capev:ratio:{s}:{ev_key(e)}", parse_ratio(d.get("text")) or {}, RATIO_TTL)
+        r = parse_ratio(d.get("text")) or {}
+        cache.set(f"capev:ratio:{s}:{ev_key(e)}", r, RATIO_TTL)
+        if r:
+            have.append(e["d"])
         n += 1
     return n

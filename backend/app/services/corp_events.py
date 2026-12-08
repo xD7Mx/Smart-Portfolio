@@ -38,9 +38,11 @@ def is_saudi(symbol: str) -> bool:
 # ‏D983: إعلاناتُ العمليّة الواحدة مراحلُ لحدثٍ واحد — قِيس على الخادم: منحةُ التعاونية (‏8010) سبعةُ إفصاحاتٍ بين التوصية (2026-04-23) وإيداع
 # مبالغ الكسور (2026-09-30)، فرسمت «S» مرّتين وعدّتها القائمةُ ثمانياً بلا نسبة. والمرحلةُ تُسمّى من عنوان إفصاحها
 GROUP_DAYS = 200
+# قِيس: «Extra Ordinary» كلمتين في عناوين العربيّ الوطنيّ 2024 — فنتائجُ جمعيّته كانت «إعلاناً» بلا مرحلة
+_RESULTS = re.compile(r"results?\s+of\s+(the\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+(assembly|meeting)|نتائج\s+(اجتماع\s+)?الجمعية", re.I)
 STEPS = [(re.compile(r"recommend|توصي", re.I), "توصيةُ مجلس الإدارة"),
          (re.compile(r"electronic\s+voting|التصويت", re.I), "التصويتُ الإلكترونيّ"),
-         (re.compile(r"results?\s+of\s+(the\s+)?(extraordinary\s+|ordinary\s+)?general\s+assembly|نتائج\s+(اجتماع\s+)?الجمعية", re.I), "إقرارُ الجمعية"),
+         (_RESULTS, "إقرارُ الجمعية"),
          (re.compile(r"invit|call\w*\s+(for|to)|دعوة", re.I), "دعوةُ الجمعية"),
          (re.compile(r"capital\s+market\s+authority|\bcma\b|هيئة\s+السوق", re.I), "موافقةُ هيئة السوق"),
          (re.compile(r"fraction|كسور", re.I), "إيداعُ مبالغ الكسور"),
@@ -59,7 +61,23 @@ def _family(k: str | None) -> str:
 
 
 def _mil(n: int) -> str:
-    return f"{n / 1e6:g} مليون" if n >= 1e6 and n % 100_000 == 0 else f"{n:,}"
+    # صيغةٌ واحدة — قِيس: «1025 مليون إلى 1,281,250,000» في سطرٍ واحد
+    return (f"{n / 1e6:,.2f}".rstrip("0").rstrip(".") + " مليون") if n >= 1e6 else f"{n:,}"
+
+
+def _done(x: dict) -> bool:
+    """نافذٌ للعرض: ما يعدّه المحرّكُ نافذاً، ونتائجُ الجمعية بأيّ تهجئة (‏Extra Ordinary) — والمحرّكُ المجمَّد لا يُمسّ."""
+    from app.services import capital_events as CE
+    t = x.get("t")
+    return CE.effective(t) or bool(_RESULTS.search(str(t or "")))
+
+
+def _joins(g: list[dict], e: dict, k: str) -> bool:
+    """يلحق الإفصاحُ بعمليّةٍ قائمة إن كان من جنسها وقريباً من آخر إفصاحٍ فيها — والتوصيةُ بعد عمليّةٍ نافذةٍ عمليّةٌ جديدة.
+    قِيس: الفرنسيّ 2024 — التوصية 05-30 ثمّ الإقرار 12-24 (‏208 أيّام من الأولى) فانقسمت عمليّتين حين كان المدى من أوّل إفصاح."""
+    if _family(g[-1]["k"]) != _family(k) or (date.fromisoformat(e["d"]) - date.fromisoformat(g[-1]["d"])).days > GROUP_DAYS:
+        return False
+    return not (step_of(e.get("t")) == "توصيةُ مجلس الإدارة" and any(_done(x) for x in g))
 
 
 def _shares_word(n: int) -> str:
@@ -73,7 +91,7 @@ def explain(k: str, r: dict | None) -> str:
     parts = []
     if k in ("bonus", "split") and r.get("bonus"):
         a, b = r["bonus"]
-        parts.append(f"بمنح {'سهمٍ مجانيٍّ' if a == 1 else f'{a} أسهمٍ مجانية'} لكلّ {_shares_word(b)}")
+        parts.append(f"بمنح {'سهمٍ مجانيٍّ' if a == 1 else f'{a} أسهمٍ مجانية'} لكلّ {_shares_word(b)}" + (" تقريباً" if r.get("approx") else ""))
     elif r.get("nominal"):
         old, new = r["nominal"]
         parts.append(f"بتجزئة القيمة الاسمية للسهم من {old:g} إلى {new:g} ريال")
@@ -91,9 +109,8 @@ def capital(symbol: str) -> list[dict]:
         if k == "bonus" and _SPLIT.search(str(e.get("t") or "")):
             k = "split"
         e = {**e, "k": k}
-        g = next((g for g in reversed(groups) if _family(g[0]["k"]) == _family(k)
-                  and (date.fromisoformat(e["d"]) - date.fromisoformat(g[0]["d"])).days <= GROUP_DAYS), None)
-        if g is None:
+        g = next((g for g in reversed(groups) if _family(g[0]["k"]) == _family(k)), None)
+        if g is None or not _joins(g, e, k):
             groups.append([e])
         else:
             g.append(e)
@@ -101,8 +118,8 @@ def capital(symbol: str) -> list[dict]:
     for g in groups:
         ks = {x["k"] for x in g}
         k = "split" if "split" in ks else "bonus" if "bonus" in ks else g[-1]["k"]
-        eff = [x for x in g if CE.effective(x.get("t"))]
-        r = next((rc for x in sorted(g, key=lambda x: not CE.effective(x.get("t"))) if (rc := CR.ratio_cached(symbol, x))), None)
+        eff = [x for x in g if _done(x)]
+        r = next((rc for x in sorted(g, key=lambda x: not _done(x)) if (rc := CR.ratio_cached(symbol, x))), None)
         steps, seen = [], set()
         for x in g:                                               # المرحلةُ بأوّل تاريخها — التصحيحُ والإعلانُ التكميليّ لا يكرّرانها
             st = step_of(x.get("t"))

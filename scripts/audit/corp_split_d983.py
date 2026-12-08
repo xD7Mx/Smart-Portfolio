@@ -15,6 +15,8 @@
   ٤ الواجهة: المعاملُ بجانب الاسم في القائمة وبطاقة الرسم (أو «المعاملُ غير متوفّر»)، والمراحلُ سطرٌ بتواريخها، والتوزيعُ «كذا ريال للسهم»
   ٥ والرسمُ يضع «S» واحدةً للعمليّة الواحدة (حدثٌ واحدٌ نافذ)
   ٦ والمعاملُ في وحدة العرض — ملفُّ المحرّك المجمَّد (‏capital_events · D635) لا يُمسّ
+  ٧–٩ ممّا قِيس على الخادم بعد النشر: النسبةُ في التوصية وحدَها (الرياض) · عمليّةٌ امتدّت 208 أيّام و«Extra Ordinary» و«تقريباً» (الفرنسيّ)
+    · وعددُ الأسهم بصيغةٍ واحدة
 
     python3 scripts/audit/corp_split_d983.py
 """
@@ -110,10 +112,11 @@ n1, c1, n2, c2 = asyncio.run(run3())
 full = CE.capital("8010")
 f26 = next((e for e in full if e["d"].startswith("2026")), {})
 src_ce = (ROOT / "backend/app/services/corp_events.py").read_text(encoding="utf-8")
-check(n1 == 3 and c1["detail"] == 3 and n2 == 0 and c2["detail"] == 3 and f26.get("factor") == "3:2"
+check(n1 == 1 and c1["detail"] == 1 and n2 == 0 and c2["detail"] == 1 and f26.get("factor") == "3:2"
       and f26.get("title") == "بمنح سهمٍ مجانيٍّ لكلّ سهمين · عددُ الأسهم من 150 مليون إلى 225 مليون"
       and cache.get("capev:ratio:try:8010") and "lastgood.save" not in src_ce and "CR.fill_ratios(sym)" in src_ce,
-      "٣ المعاملُ يُقرأ من الإفصاح (العنوانُ المخزَّن المقطوع يطابق رابطَه) إلى الكاش وحده، ولا يُعاد في الطلب التالي ولا يتجاوز حدَّه — "
+      "٣ المعاملُ يُقرأ من الإفصاح (العنوانُ المخزَّن المقطوع يطابق رابطَه) — نتائجُ الجمعية أوّلاً، وما جاورها لا يُقرأ بعد أن عُرفت النسبة — "
+      "إلى الكاش وحده، ولا يُعاد في الطلب التالي — "
       "فتصير «تجزئة 3:2» بسطرها", f"قُرئ {n1} · ثمّ {n2} · تفاصيل {c2['detail']} · {f26.get('factor')} · {f26.get('title')}")
 
 # ٤ الواجهة
@@ -129,6 +132,57 @@ check('data-role="ce-factor"' in ce and 'data-role="ce-factor-na"' in ce and "ا
 # ٥ «S» واحدةٌ للعمليّة على الرسم: حدثٌ نافذٌ واحدٌ في 2026 (‏corpBadges يرسم النافذَ وحدَه)
 done26 = [e for e in full if e["d"].startswith("2026") and e["done"] and e["letter"] == "S"]
 check(len(done26) == 1 and "!e.done && e.k !== \"earnings\"" in pc, "٥ الرسمُ يضع «S» واحدةً لمنحة 2026 لا اثنتين", f"{[e['d'] for e in done26]}")
+
+# ٧ ‏بنك الرياض 2026 (قِيس على الخادم): النسبةُ في التوصية وحدَها — نتائجُ الجمعية والإيداعُ والتصويتُ بلا نسبة — فتُقرأ في المرّة الأولى
+RB = [("bonus", "2026-02-02", "Riyad Bank announces the Board of Directors recommendation to increase capital through granting bonus shares"),
+      ("bonus", "2026-03-15", "Riyad Bank invites its shareholders to attend the Extraordinary General Assembly Meeting including the capital increase"),
+      ("bonus", "2026-03-31", "Riyad Bank announces the start of electronic voting on the Extraordinary General Assembly Meeting"),
+      ("bonus", "2026-04-06", "Riyad Bank announces the results of the Extraordinary General Assembly Meeting including the capital increase"),
+      ("bonus", "2026-04-23", "Riyad Bank announces the deposit of sums resulting from selling fractional shares following the capital increase")]
+CAP._store = lambda: {"1010": {"h": "2026-12-01", "ev": [{"k": k, "d": d, "t": t} for k, d, t in RB]}}
+TXT = {"2026-02-02": "عدد الاسهم الممنوحة لكل سهم | سهم واحد لكل ثلاثة أسهم.", "2026-04-23": "متوسط سعر البيع لكل سهم | 21.56"}
+
+
+async def run7():
+    from app.services import tadawul_disclosure as TD
+    seen = []
+
+    async def list_for(sym, size=40):
+        return [{"date": d, "title": t, "url": f"https://www.saudiexchange.sa/r/{i}"} for i, (k, d, t) in enumerate(RB)]
+
+    async def detail(url):
+        d = RB[int(url.rsplit("/", 1)[1])][1]
+        seen.append(d)
+        return {"title": "", "text": TXT.get(d, "إعلانٌ بلا نسبة.")}
+    TD.list_for, TD.detail = list_for, detail
+    await CR.fill_ratios("1010")
+    return seen
+seen = asyncio.run(run7())
+rb = next((e for e in CE.capital("1010")), {})
+check(rb.get("factor") == "4:3" and seen[:2] == ["2026-04-06", "2026-02-02"] and "2026-04-23" not in seen and rb.get("d") == "2026-04-06",
+      "٧ النسبةُ في التوصية وحدَها (بنك الرياض): نتائجُ الجمعية ثمّ التوصية تُقرآن أوّلاً — لا الإيداعُ ولا التصويت — فتصير «تجزئة 4:3» في المرّة الأولى",
+      f"قُرئ {seen} · {rb.get('factor')}")
+
+# ٨ ‏الفرنسيّ 2024 (قِيس): التوصيةُ 05-30 ثمّ الإقرار 12-24 بعد 208 أيّام عمليّةٌ واحدة (المدى بين الإفصاحين المتتاليين)، و«Extra Ordinary» نتائجُ
+# جمعيّة؛ والتوصيةُ بعد عمليّةٍ نافذةٍ عمليّةٌ جديدة؛ و«1 سهم لكل 1 سهم مملوك تقريباً» ‏2:1 «تقريباً»
+BSF = [("bonus", "2024-05-30", "Banque Saudi Fransi announces the Board of Directors recommendation to increase its capital by granting bonus shares"),
+       ("bonus", "2024-10-14", "Banque Saudi Fransi invites its shareholders to attend the Extraordinary General Assembly Meeting"),
+       ("bonus", "2024-12-02", "Banque Saudi Fransi invites its shareholders to attend the Extraordinary General Assembly Meeting (Second Meeting)"),
+       ("bonus", "2024-12-24", "Banque Saudi Fransi announces the results of the Extra Ordinary General Assembly Meeting which includes the capital increase"),
+       ("bonus", "2025-01-13", "Banque Saudi Fransi announces the deposit of sums resulting from selling fractional shares"),
+       ("bonus", "2025-04-01", "Banque Saudi Fransi announces the Board of Directors recommendation to increase its capital by granting bonus shares")]
+CAP._store = lambda: {"1050": {"h": "2026-12-01", "ev": [{"k": k, "d": d, "t": t} for k, d, t in BSF]}}
+e24 = [x for x in CAP.events_of("1050") if x["d"] == "2024-12-24"][0]
+cache.set(f"capev:ratio:1050:{CR.ev_key(e24)}", CR.parse_ratio("عدد الاسهم الممنوحة لكل سهم | 1 سهم لكل 1 سهم مملوك تقريباً."), 60)
+bs = CE.capital("1050")
+b24 = next((e for e in bs if e["d"] == "2024-12-24"), {})
+check(len(bs) == 2 and b24.get("done") and b24.get("factor") == "2:1" and "تقريباً" in (b24.get("title") or "")
+      and [x["s"] for x in b24.get("steps") or []] == ["توصيةُ مجلس الإدارة", "دعوةُ الجمعية", "إقرارُ الجمعية", "إيداعُ مبالغ الكسور"]
+      and bs[1].get("d") == "2025-04-01" and not bs[1].get("done"),
+      "٨ عمليّةُ الفرنسيّ 2024 واحدةٌ (المدى بين الإفصاحين المتتاليين) بإقرار «Extra Ordinary» ومعاملِها 2:1 «تقريباً» — والتوصيةُ بعد النافذة عمليّةٌ جديدة",
+      f"{[(e['d'], e.get('factor'), e['done']) for e in bs]} · {b24.get('title')}")
+check(CE._mil(1_025_000_000) == "1,025 مليون" and CE._mil(1_281_250_000) == "1,281.25 مليون" and CE._mil(150_000_000) == "150 مليون",
+      "٩ عددُ الأسهم بصيغةٍ واحدة («1,025 مليون إلى 1,281.25 مليون» لا «1025 مليون إلى 1,281,250,000»)")
 
 # ٦ ملفُّ المحرّك المجمَّد لا يُمسّ (‏D635 — قِيس في اللجنة 176: كان المعاملُ في capital_events فتغيّرت بصمةُ المحرّك بلا تقرير بوابة)
 src_cap = (ROOT / "backend/app/services/capital_events.py").read_text(encoding="utf-8")
