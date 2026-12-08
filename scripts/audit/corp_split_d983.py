@@ -14,6 +14,7 @@
     قراءتُها في الطلب التالي، ولا تتجاوز حدَّها في المرّة
   ٤ الواجهة: المعاملُ بجانب الاسم في القائمة وبطاقة الرسم (أو «المعاملُ غير متوفّر»)، والمراحلُ سطرٌ بتواريخها، والتوزيعُ «كذا ريال للسهم»
   ٥ والرسمُ يضع «S» واحدةً للعمليّة الواحدة (حدثٌ واحدٌ نافذ)
+  ٦ والمعاملُ في وحدة العرض — ملفُّ المحرّك المجمَّد (‏capital_events · D635) لا يُمسّ
 
     python3 scripts/audit/corp_split_d983.py
 """
@@ -42,6 +43,7 @@ def check(ok, label, detail=""):
 
 from app.services import capital_events as CAP  # noqa: E402
 from app.services import corp_events as CE  # noqa: E402
+from app.services import capital_ratio as CR  # noqa: E402
 from app.services import cache  # noqa: E402
 
 # ١ المعاملُ من النصّ — نصوصُ التعاونية كما جُلبت من الخادم، وصيغٌ أخرى
@@ -57,9 +59,9 @@ CASES = [(REC, (3, 2)), (EGM, (3, 2)), ("تجزئة القيمة الاسمية 
          ("عدد الاسهم الممنوحة لكل سهم | غير محدد", None), ("رأس المال 1,000,000", None), ("", None)]
 got = []
 for t, want in CASES:
-    r = CAP.parse_ratio(t)
+    r = CR.parse_ratio(t)
     got.append(((r["to"], r["from"]) if r else None) == want)
-r2 = CAP.parse_ratio(EGM) or {}
+r2 = CR.parse_ratio(EGM) or {}
 check(all(got) and r2.get("how") == "shares" and r2.get("before") == 150_000_000 and r2.get("after") == 225_000_000,
       "١ المعاملُ من نصّ الإفصاح: الأسهمُ قبل وبعد (3:2) · المنحة (5:4 · 13:10 · 11:10) · القيمةُ الاسمية (10:1 · 5:1) · التخفيض (2:3) — ولا تخمين",
       str([i for i, ok in enumerate(got) if not ok] or "كلُّها"))
@@ -100,9 +102,9 @@ async def run3():
         d = EV[i][1]
         return {"title": "", "text": EGM if d == "2026-09-06" else REC if d == "2026-04-23" else "إعلانٌ بلا نسبة."}
     TD.list_for, TD.detail = list_for, detail
-    n1 = await CAP.fill_ratios("8010")
+    n1 = await CR.fill_ratios("8010")
     c1 = dict(calls)
-    n2 = await CAP.fill_ratios("8010")
+    n2 = await CR.fill_ratios("8010")
     return n1, c1, n2, dict(calls)
 n1, c1, n2, c2 = asyncio.run(run3())
 full = CE.capital("8010")
@@ -110,7 +112,7 @@ f26 = next((e for e in full if e["d"].startswith("2026")), {})
 src_ce = (ROOT / "backend/app/services/corp_events.py").read_text(encoding="utf-8")
 check(n1 == 3 and c1["detail"] == 3 and n2 == 0 and c2["detail"] == 3 and f26.get("factor") == "3:2"
       and f26.get("title") == "بمنح سهمٍ مجانيٍّ لكلّ سهمين · عددُ الأسهم من 150 مليون إلى 225 مليون"
-      and cache.get("capev:ratio:try:8010") and "lastgood.save" not in src_ce and "CE.fill_ratios(sym)" in src_ce,
+      and cache.get("capev:ratio:try:8010") and "lastgood.save" not in src_ce and "CR.fill_ratios(sym)" in src_ce,
       "٣ المعاملُ يُقرأ من الإفصاح (العنوانُ المخزَّن المقطوع يطابق رابطَه) إلى الكاش وحده، ولا يُعاد في الطلب التالي ولا يتجاوز حدَّه — "
       "فتصير «تجزئة 3:2» بسطرها", f"قُرئ {n1} · ثمّ {n2} · تفاصيل {c2['detail']} · {f26.get('factor')} · {f26.get('title')}")
 
@@ -127,6 +129,12 @@ check('data-role="ce-factor"' in ce and 'data-role="ce-factor-na"' in ce and "ا
 # ٥ «S» واحدةٌ للعمليّة على الرسم: حدثٌ نافذٌ واحدٌ في 2026 (‏corpBadges يرسم النافذَ وحدَه)
 done26 = [e for e in full if e["d"].startswith("2026") and e["done"] and e["letter"] == "S"]
 check(len(done26) == 1 and "!e.done && e.k !== \"earnings\"" in pc, "٥ الرسمُ يضع «S» واحدةً لمنحة 2026 لا اثنتين", f"{[e['d'] for e in done26]}")
+
+# ٦ ملفُّ المحرّك المجمَّد لا يُمسّ (‏D635 — قِيس في اللجنة 176: كان المعاملُ في capital_events فتغيّرت بصمةُ المحرّك بلا تقرير بوابة)
+src_cap = (ROOT / "backend/app/services/capital_events.py").read_text(encoding="utf-8")
+check("parse_ratio" not in src_cap and "fill_ratios" not in src_cap and "from app.services.capital_events import events_of, effective"
+      in (ROOT / "backend/app/services/capital_ratio.py").read_text(encoding="utf-8"),
+      "٦ المعاملُ في وحدة العرض (‏capital_ratio) تقرأ أحداثَ المحرّك ولا تغيّره — ملفُّ المحرّك المجمَّد (‏capital_events) لا يُمسّ")
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

@@ -84,6 +84,7 @@ def explain(k: str, r: dict | None) -> str:
 
 def capital(symbol: str) -> list[dict]:
     from app.services import capital_events as CE
+    from app.services import capital_ratio as CR   # ‏D983: وحدةُ العرض — لا ملفَّ المحرّك المجمَّد
     groups: list[list[dict]] = []
     for e in CE.events_of(symbol):
         k = e.get("k")
@@ -101,7 +102,7 @@ def capital(symbol: str) -> list[dict]:
         ks = {x["k"] for x in g}
         k = "split" if "split" in ks else "bonus" if "bonus" in ks else g[-1]["k"]
         eff = [x for x in g if CE.effective(x.get("t"))]
-        r = next((rc for x in sorted(g, key=lambda x: not CE.effective(x.get("t"))) if (rc := CE.ratio_cached(symbol, x))), None)
+        r = next((rc for x in sorted(g, key=lambda x: not CE.effective(x.get("t"))) if (rc := CR.ratio_cached(symbol, x))), None)
         steps, seen = [], set()
         for x in g:                                               # المرحلةُ بأوّل تاريخها — التصحيحُ والإعلانُ التكميليّ لا يكرّرانها
             st = step_of(x.get("t"))
@@ -206,7 +207,8 @@ async def for_symbol(symbol: str) -> dict:
     if sa:
         from app.services import capital_events as CE
         if CE.harvested(sym):
-            await _safe(CE.fill_ratios(sym), "معامل التجزئة")           # ‏D983: من نصّ الإفصاح إلى الكاش — مرّةً لكلّ حدث
+            from app.services import capital_ratio as CR
+            await _safe(CR.fill_ratios(sym), "معامل التجزئة")           # ‏D983: من نصّ الإفصاح إلى الكاش — مرّةً لكلّ حدث
             ev += capital(sym)
         else:
             missing.append("أحداث رأس المال")
