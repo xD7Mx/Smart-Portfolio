@@ -39,7 +39,10 @@ def is_saudi(symbol: str) -> bool:
 # مبالغ الكسور (2026-09-30)، فرسمت «S» مرّتين وعدّتها القائمةُ ثمانياً بلا نسبة. والمرحلةُ تُسمّى من عنوان إفصاحها
 GROUP_DAYS = 200
 # قِيس: «Extra Ordinary» كلمتين في عناوين العربيّ الوطنيّ 2024 — فنتائجُ جمعيّته كانت «إعلاناً» بلا مرحلة
-_RESULTS = re.compile(r"results?\s+of\s+(the\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+(assembly|meeting)|نتائج\s+(اجتماع\s+)?الجمعية", re.I)
+# وقِيس بعد النشر: عنوانُه في «تداول» نفسِه مقطوعٌ «Announces the Results of its» — فالنتائجُ بلا ما يليها في عمليّة منحةٍ نتائجُ جمعيّتها
+_RESULTS = re.compile(r"results?\s+of\s+(the\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+(assembly|meeting)|announces?\s+the\s+results?\s+of\s+its\s*$|"
+                      r"نتائج\s+(اجتماع\s+)?الجمعية", re.I)
+_FRACTION = re.compile(r"fraction|كسور", re.I)   # إيداعُ مبالغ الكسور لا يكون إلا بعد التنفيذ — وعنوانُ العربيّ الوطنيّ لا يطابق نمطَ المحرّك
 STEPS = [(re.compile(r"recommend|توصي", re.I), "توصيةُ مجلس الإدارة"),
          (re.compile(r"electronic\s+voting|التصويت", re.I), "التصويتُ الإلكترونيّ"),
          (_RESULTS, "إقرارُ الجمعية"),
@@ -69,7 +72,7 @@ def _done(x: dict) -> bool:
     """نافذٌ للعرض: ما يعدّه المحرّكُ نافذاً، ونتائجُ الجمعية بأيّ تهجئة (‏Extra Ordinary) — والمحرّكُ المجمَّد لا يُمسّ."""
     from app.services import capital_events as CE
     t = x.get("t")
-    return CE.effective(t) or bool(_RESULTS.search(str(t or "")))
+    return CE.effective(t) or bool(_RESULTS.search(str(t or ""))) or bool(_FRACTION.search(str(t or "")))
 
 
 def _joins(g: list[dict], e: dict, k: str) -> bool:
@@ -98,6 +101,15 @@ def explain(k: str, r: dict | None) -> str:
     if r.get("before") and r.get("after"):
         parts.append(f"عددُ الأسهم من {_mil(r['before'])} إلى {_mil(r['after'])}")
     return " · ".join(parts)
+
+
+def factor_text(r: dict) -> str:
+    """المعاملُ كتريدنق فيو: «3:2» حين يكون كسراً صغيراً، وعشريّاً «2.074:1» حين لا يكون — قِيس: الفرنسيّ 2024 من 1,205.36 مليون سهم إلى
+    2,500 مليون، وكسرُها الدقيق «56:27» لا يُقرأ."""
+    a, b = int(r["to"]), int(r["from"])
+    if max(a, b) <= 20:
+        return f"{a}:{b}"
+    return f"{a / b:.4g}:1" if a >= b else f"1:{b / a:.4g}"
 
 
 def capital(symbol: str) -> list[dict]:
@@ -129,7 +141,7 @@ def capital(symbol: str) -> list[dict]:
         ev = {"d": (eff[0] if eff else g[-1])["d"], "k": k, "label": LABEL.get(k, k), "title": explain(k, r),
               "done": bool(eff), "letter": LETTER.get(k), "steps": steps}
         if k in ("bonus", "split", "reduction"):
-            ev["factor"] = f"{r['to']}:{r['from']}" if r else None    # ‏«غير متوفّر» في الواجهة — لا معاملَ يُخمَّن
+            ev["factor"] = factor_text(r) if r else None              # ‏«غير متوفّر» في الواجهة — لا معاملَ يُخمَّن
         out.append(ev)
     return out
 

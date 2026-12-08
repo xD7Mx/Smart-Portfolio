@@ -15,7 +15,7 @@
   ٤ الواجهة: المعاملُ بجانب الاسم في القائمة وبطاقة الرسم (أو «المعاملُ غير متوفّر»)، والمراحلُ سطرٌ بتواريخها، والتوزيعُ «كذا ريال للسهم»
   ٥ والرسمُ يضع «S» واحدةً للعمليّة الواحدة (حدثٌ واحدٌ نافذ)
   ٦ والمعاملُ في وحدة العرض — ملفُّ المحرّك المجمَّد (‏capital_events · D635) لا يُمسّ
-  ٧–٩ ممّا قِيس على الخادم بعد النشر: النسبةُ في التوصية وحدَها (الرياض) · عمليّةٌ امتدّت 208 أيّام و«Extra Ordinary» و«تقريباً» (الفرنسيّ)
+  ٧–١٠ ممّا قِيس على الخادم بعد النشر: النسبةُ في التوصية وحدَها (الرياض) · عمليّةٌ امتدّت 208 أيّام و«Extra Ordinary» و«تقريباً» (الفرنسيّ)
     · وعددُ الأسهم بصيغةٍ واحدة
 
     python3 scripts/audit/corp_split_d983.py
@@ -183,6 +183,22 @@ check(len(bs) == 2 and b24.get("done") and b24.get("factor") == "2:1" and "تق�
       f"{[(e['d'], e.get('factor'), e['done']) for e in bs]} · {b24.get('title')}")
 check(CE._mil(1_025_000_000) == "1,025 مليون" and CE._mil(1_281_250_000) == "1,281.25 مليون" and CE._mil(150_000_000) == "150 مليون",
       "٩ عددُ الأسهم بصيغةٍ واحدة («1,025 مليون إلى 1,281.25 مليون» لا «1025 مليون إلى 1,281,250,000»)")
+
+# ١٠ بعد نشر ‏D985 (قِيس على الخادم): عنوانُ نتائج العربيّ الوطنيّ في «تداول» مقطوعٌ «…Announces the Results of its»، وإيداعُ كسوره لا يطابق
+# نمطَ المحرّك — فيُعرفان نافذَين في العرض؛ ومعاملُ الفرنسيّ الدقيق «56:27» يُعرض «2.074:1»
+ANB = [("bonus", "2024-02-07", "The Arab National Bank Announces the Board of Directors' Recommendation to Increase the Capital by Granting Bonus Shares to the Shareholders"),
+       ("bonus", "2024-04-28", "The Arab National Bank invites its shareholders to attend the Extraordinary General Assembly Meeting which includes the Capital Increase (First Meeting) by Means of Modern Technology."),
+       ("bonus", "2024-05-21", "The Arab National Bank Announces the Results of its "),
+       ("bonus", "2024-06-03", "The Arab National Bank Announces the Deposit of the Fractions Shares Sale Proceeds Arising out of the Capital Increase into the Eligible Shareholders’ Accounts")]
+CAP._store = lambda: {"1080": {"h": "2026-12-01", "ev": [{"k": k, "d": d, "t": t} for k, d, t in ANB]}}
+an = CE.capital("1080")
+a0 = an[0] if an else {}
+check(len(an) == 1 and a0.get("done") and a0.get("d") == "2024-05-21" and "إقرارُ الجمعية" in [x["s"] for x in a0.get("steps") or []]
+      and "إعلان" not in [x["s"] for x in a0.get("steps") or []]
+      and CE.factor_text({"to": 56, "from": 27}) == "2.074:1" and CE.factor_text({"to": 3, "from": 2}) == "3:2" and CE.factor_text({"to": 2, "from": 3}) == "2:3"
+      and CE.factor_text({"to": 27, "from": 56}) == "1:2.074",
+      "١٠ نتائجُ جمعيّةٍ بعنوانٍ مقطوع («Results of its») وإيداعُ كسورٍ خارجَ نمط المحرّك نافذان في العرض، والمعاملُ الدقيقُ غيرُ الصغير عشريّ («2.074:1»)",
+      f"{[(e['d'], e['done'], [x['s'] for x in e['steps']]) for e in an]}")
 
 # ٦ ملفُّ المحرّك المجمَّد لا يُمسّ (‏D635 — قِيس في اللجنة 176: كان المعاملُ في capital_events فتغيّرت بصمةُ المحرّك بلا تقرير بوابة)
 src_cap = (ROOT / "backend/app/services/capital_events.py").read_text(encoding="utf-8")
