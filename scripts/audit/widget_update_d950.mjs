@@ -154,9 +154,9 @@ let B = {};
 try { B = JSON.parse((py.stdout || "").trim().split("\n").pop()); } catch { B = { err: (py.stderr || "").split("\n").filter(Boolean).pop() }; }
 const card = readFileSync(join(FRONT, "src", "components", "settings", "WidgetCard.tsx"), "utf8");
 say(B.ok === WIDGET_VERSION && B.up === "abcdef12" && B.none === "legacy" && B.bad === "legacy" && B.status && B.stamped
-    && card.includes('data-role="widget-ver"') && card.includes('st?.ver === WIDGET_VERSION ? "current"') && card.includes("يلزم نسخ السكربت مرّةً واحدة")
-    && card.includes("WIDGET_RELEASE.notes.map"),
-    "٥ الخادمُ يحفظ إصدارَ ما على الجوّال (وما ليس بصمةً «قديم»)، وحالُ الرمز تحمله، والإعداداتُ تعرض: محدَّث · يتوفّر · انسخ مرّةً أخيرة — وما الجديد",
+    && card.includes('data-role="widget-ver"') && card.includes("{WIDGET_RELEASE.label}</span>")
+    && !card.includes("warn-ink") && !card.includes("WIDGET_RELEASE.notes.map") && !card.includes("verState"),
+    "٥ الخادمُ يحفظ إصدارَ ما على الجوّال (وما ليس بصمةً «قديم») وحالُ الرمز تحمله؛ والإعداداتُ تعرض رقمَ الإصدار وحده بلا حالٍ ولا ملاحظاتٍ صفراء (‏D965)",
     JSON.stringify(B));
 
 // ٦ ‏D952: التحديثُ الصامت

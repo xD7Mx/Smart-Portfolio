@@ -231,11 +231,8 @@ for (const [k, usedH] of [["stale", 49], ["fresh", 0.1], ["never", null], ["edge
 await browser.close();
 stop();
 const s = res.stale || {};
-say(s.n === 1 && /لم يتّصل الويدجت منذ يومين/.test(s.text || "") && /انسخ السكربت/.test(s.text || "")
-    && [s.light, s.dark].every(x => x && x.cr >= 4.5 && x.fs >= 9.5 && x.dir === "rtl" && (x.ta === "start" || x.ta === "right"))
-    && s.light?.anim && s.light.anim !== "none",
-    "٧ب ويدجتٌ سكت نصفَ يوم: «لم يتّصل الويدجت منذ …» ودليلُ النسخ — يميناً بخطٍّ ≥ 9.5 وتباينٍ ≥ 4.5:1 في المظهرين، بحركة",
-    JSON.stringify({ t: (s.text || "").slice(0, 60), light: s.light, dark: s.dark }));
+// ‏D965 (المالك: «وجدتُ تبريراتٍ باللون الأصفر — ضع فقط رقم الإصدار»): لا تنبيهَ أصفرَ عن سكوت الويدجت — «آخر تحديث» يقول وقتَه
+say(s.n === 0 && !s.err, "٧ب ‏D965 ويدجتٌ سكت يومين: لا تنبيهَ أصفر — «آخر تحديث» يعرض وقتَه وحده", JSON.stringify({ n: s.n }));
 say(res.fresh?.n === 0 && res.never?.n === 0 && res.edge?.n === 0,
     "٧ج ولا تنبيهَ لويدجتٍ يتحدّث (قبل نصف يوم) ولا لرمزٍ لم يُستعمل بعد", JSON.stringify({ fresh: res.fresh?.n, never: res.never?.n, edge: res.edge?.n }));
 const allErrs = Object.values(res).flatMap(r => r.errs || []);
