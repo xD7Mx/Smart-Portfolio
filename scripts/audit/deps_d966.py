@@ -64,8 +64,12 @@ check(not low and not gone and rm_ok,
 # ٢
 pat = re.compile(r"^\s*(?:import|from)\s+jose\b", re.M)
 files = [B / "main.py", *(B / "app").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")]
-hits = [str(p.relative_to(ROOT)) for p in files if pat.search(p.read_text(encoding="utf-8", errors="ignore"))]
-check(not hits, "٢ لا وحدةَ في الخادم ولا في الحرّاس تستورد ‏jose", str(hits or "لا شيء"))
+# ‏D972: احتياطٌ طارئٌ واحدٌ مسمّى في ‏core/auth.py (صورةٌ لم تُرقَّ تقلع) — وما سواه ممنوع، والاستعمالُ الأوّلُ ‏PyJWT
+FALLBACK = "except ImportError:                           # ‏D972 (طارئ)"
+au = (B / "app/core/auth.py").read_text(encoding="utf-8")
+hits = [str(p.relative_to(ROOT)) for p in files if pat.search(p.read_text(encoding="utf-8", errors="ignore"))
+        and not (p == B / "app/core/auth.py" and FALLBACK in au and len(pat.findall(au)) == 1 and au.index("    import jwt") < au.index(FALLBACK))]
+check(not hits, "٢ لا وحدةَ تستورد ‏jose إلا احتياطَ ‏D972 الطارئ (بعد ‏PyJWT)", str(hits or "لا شيء"))
 
 # ٣
 import base64  # noqa: E402

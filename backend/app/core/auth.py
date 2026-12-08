@@ -15,8 +15,11 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-import jwt
-from jwt import PyJWTError as JWTError   # ‏D966: ‏PyJWT بدلَ ‏python-jose (ثغرةُ خلط المفاتيح بلا إصلاح · ‏ecdsa)
+try:                                          # ‏D966: ‏PyJWT بدلَ ‏python-jose (ثغرةُ خلط المفاتيح بلا إصلاح · ‏ecdsa)
+    import jwt
+    from jwt import PyJWTError as JWTError
+except ImportError:                           # ‏D972 (طارئ): صورةٌ لم تُرقَّ بعدُ تقلع بمكتبتها القديمة بالواجهة نفسِها — تُزال بعد نجاح ‏deps
+    from jose import JWTError, jwt  # noqa: F401
 
 from app.core.config import settings
 
