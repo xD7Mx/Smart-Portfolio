@@ -2893,6 +2893,28 @@ html.light {
   --gauge-edge: transparent;
 }
 
+/* ══ ‏D982 مقبضُ الأشرطة ══ (المالك 2026-12-08 بصورةٍ مرفقة: «الدائرةُ البيضاءُ على خطّ التدرّج صامتة — أريدها كهذه: قلبٌ أبيضُ في طوقٍ داكنٍ
+   عريضٍ بحدٍّ فاتحٍ رفيع، بتصميمنا وألواننا، وبلا توهّج»). الطوقُ أرضيةُ الداكن (‎#0d0d0d) وحبرُ الفاتح (‎#111111) — يفصل القلبَ عن أيّ لونٍ
+   في التدرّج؛ والحدُّ الفاتحُ الرفيع يفصل الطوقَ عن المسار؛ وظلٌّ خفيفٌ جدّاً (‏2px · ≤0.25) لا وهج. */
+:root {
+  --knob-core:  #ffffff;
+  --knob-ring:  #0d0d0d;
+  --knob-edge:  rgba(255, 255, 255, .9);
+  --knob-shade: rgba(0, 0, 0, .25);
+}
+html.light {
+  --knob-core:  #ffffff;
+  --knob-ring:  #111111;
+  --knob-edge:  #ffffff;
+  --knob-shade: rgba(17, 17, 17, .18);
+}
+.vb-knob { position: absolute; top: 50%; width: var(--knob, 16px); height: var(--knob, 16px); box-sizing: border-box; border-radius: 50%;
+  background: var(--knob-core); border: var(--knob-w, 4px) solid var(--knob-ring);
+  box-shadow: 0 0 0 1.25px var(--knob-edge), 0 1px 2px var(--knob-shade); pointer-events: none;
+  transition: left .45s cubic-bezier(.2, .8, .2, 1), right .45s cubic-bezier(.2, .8, .2, 1); }
+.fp-mg .vb-knob { --knob: 12px; --knob-w: 3px; }
+@media (prefers-reduced-motion: reduce) { .vb-knob { transition: none; } }
+
 /* ══ ‏D864 برتقاليُّ أحداث الشركة ══ (المالك 2026-12-01: «منحةُ الأسهم أو التجزئة برتقاليّ مثل تريدنق فيو»)
    رمزُه الخاصّ لا `--gauge-warn`: ذاك لمساحاتٍ ملوّنة (‏#d97706 يقيس 3.2:1 على الأبيض — لا يكفي حرفاً)، وهذا حرفٌ وحدُّ دائرة.
    الداكن ‎#fb923c (‏7.69 على البطاقة الداكنة) · الفاتح ‎#c2410c (‏4.6–5.2 على أرضياتنا الثلاث). */
@@ -3916,6 +3938,21 @@ button.ocx-side:hover { background: color-mix(in srgb, var(--brand) 9%, transpar
 .sq-nav { flex-wrap: wrap; }
 .sq-pane { animation: fadeUp .26s ease-out both; }
 .sq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+/* ‏D979 · ‏D980: الميزانيةُ المناسبة، وعنوانُ «حالُ صقر» بعد المحفظة في التبويب الواحد */
+.sq-sec-h { display: flex; align-items: center; gap: 6px; margin: 18px 2px 8px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.sq-budget { margin-bottom: 12px; }
+.sq-bud-lead { font-size: 13px; line-height: 1.7; color: var(--ink); margin: 2px 0 8px; }
+.sq-bud-lv { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sq-bud-lv li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--hairline);
+  background: var(--raised); transition: border-color .3s ease, background-color .3s ease; }
+.sq-bud-lv li.ok { border-color: var(--brand-ink); }
+.sq-bud-lv li span { font-size: 12px; color: var(--ink-muted); }
+.sq-bud-lv li b { font-size: 16px; font-weight: 800; color: var(--ink); }
+.sq-bud-lv li small { font-size: 11px; color: var(--ink-muted); }
+.sq-bud-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12.5px; color: var(--ink-muted); }
+.sq-bud-foot b { color: var(--ink); font-weight: 800; }
+.sq-bud-foot b.neg { color: var(--neg-ink); }
+.sq-bud-foot small { font-weight: 600; color: var(--ink-muted); }
 .sq-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sq-card.wide { grid-column: 1 / -1; }
 .sq-card h4 { font-size: 13px; font-weight: 800; color: var(--ink); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -4652,6 +4689,36 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .troom-layitem.on { color: var(--brand-ink); font-weight: 700; }
 .troom-laycheck { margin-inline-start: auto; }
 .troom-chart.troom-wide .troom-mhead { position: sticky; top: 0; z-index: 6; background: var(--bg); }
+/* ‏D981: «إخفاءُ الشريط» في التكبير — الرسمُ وحده، وزرّا الإظهار والتصغير عائمان في الزاوية */
+.troom-chart.troom-bare .troom-mhead { display: none; }
+/* فوق الأسطوانة في زاوية الرسم اليسرى السفلى — لا فوق صفّ أدوات الرسم (يغطّي زرّاً أو يدفعه سطراً) ولا فوق سلّم السعر */
+.troom-float { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(56px, calc(env(safe-area-inset-bottom) + 48px)) + 104px);
+  z-index: 8; display: flex; gap: 6px;
+  animation: fadeUp .2s ease-out both; }
+.troom-float .troom-icon { min-width: 34px; min-height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--card) 88%, transparent);
+  border: 1px solid var(--hairline); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* ‏D981: أسطوانةُ الرموز — ثلاثةُ أسطرٍ ظاهرة، والأوسطُ في العدسة، وما فوقه وتحته يخفت نحو الحافّتين (كعدّاد التاريخ) */
+/* على يسار الرسم فعلاً (لا بحسب الاتّجاه): سلّمُ السعر وأحدثُ الشموع يمينَه فلا تغطّيهما الأسطوانة */
+.swh { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); z-index: 8; width: 132px; height: 96px;
+  border-radius: 14px; background: color-mix(in srgb, var(--card) 86%, transparent); border: 1px solid var(--hairline);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 40%, transparent);
+  animation: fadeUp .22s ease-out both; }
+.swh-track { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-y;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; outline: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34%, #000 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 34%, #000 66%, transparent 100%); }
+.swh-track::-webkit-scrollbar { display: none; }
+.swh-pad { height: 32px; }
+.swh-item { height: 32px; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px;
+  font-size: 12.5px; color: var(--ink-muted); cursor: pointer; white-space: nowrap; overflow: hidden; transition: color .2s ease, transform .2s ease; }
+.swh-item.on { color: var(--ink); font-weight: 800; font-size: 13.5px; }
+.swh-code { font-variant-numeric: tabular-nums; }
+.swh-sub { font-size: 10.5px; color: var(--ink-muted); max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
+.swh-lens { position: absolute; inset-inline: 6px; top: 32px; height: 32px; border-radius: 8px; pointer-events: none;
+  border-top: 1px solid color-mix(in srgb, var(--brand-ink) 45%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--brand-ink) 45%, transparent);
+  background: color-mix(in srgb, var(--brand-ink) 8%, transparent); }
+.swh-track:focus-visible + .swh-lens { box-shadow: 0 0 0 2px var(--brand-ink); }
+@media (prefers-reduced-motion: reduce) { .swh, .troom-float { animation: none; } .swh-item { transition: none; } }
 .troom-one { min-width: 0; }
 @media (max-width: 767px) {
   .troom-mhead .troom-wide-btn { order: 3; }
@@ -4849,6 +4916,12 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .ce-tag { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--field); color: var(--warn-ink); }
 .ce-date { margin-inline-start: auto; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .ce-title { font-size: 12px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+/* ‏D983: معاملُ التجزئة بجانب اسمها (‏3:2 كتريدنق فيو) بلون أيقونتها، ومراحلُ العمليّة سطرٌ واحدٌ بتواريخها */
+.ce-factor, .pc-evpop-factor { font-weight: 800; color: var(--ev-orange); font-variant-numeric: tabular-nums; }
+.ce-factor { font-size: 12.5px; }
+.ce-steps, .pc-evpop-steps { display: flex; flex-wrap: wrap; gap: 2px 0; font-size: 11px; line-height: 1.7; color: var(--ink-muted); }
+.ce-steps > span + span::before, .pc-evpop-steps > span + span::before { content: "·"; margin-inline: 6px; }
+.ce-steps bdi, .pc-evpop-steps bdi { font-variant-numeric: tabular-nums; }
 .ce-link { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px; color: var(--ink-muted); }
 .ce-link:hover, .ce-link:focus-visible { color: var(--brand-ink); background: var(--field); }
 .ce-empty, .ce-miss { font-size: 12.5px; color: var(--ink-muted); padding: 8px 2px; }
@@ -4913,6 +4986,11 @@ html.light .ocx-k.vp-lvn .ocx-vptag { color: var(--pos-fill); }   /* الأخض�
 .pc-evpop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pc-evpop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pc-evpop-top b { font-size: 12.5px; font-weight: 800; color: var(--fg-strong); }
+.pc-evpop-lab { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pc-evpop-top b.pc-evpop-factor { color: var(--ev-orange); }
+.pc-evpop-na { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+.pc-evpop-steps { font-size: 10.5px; flex-direction: column; gap: 0; margin-top: 2px; padding-inline-start: 8px; border-inline-start: 2px solid var(--hairline); }
+.pc-evpop-steps > span + span::before { content: none; }   /* في البطاقة الضيّقة مرحلةٌ لكلّ سطر — خطٌّ زمنيٌّ لا فواصل */
 .pc-evpop-chip { font-size: 10.5px; font-weight: 800; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; color: var(--ink-muted); }
 .pc-evpop-d { flex: none; font-size: 11px; font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .pc-evpop-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; line-height: 1.6; color: var(--ink-muted);

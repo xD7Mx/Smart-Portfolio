@@ -1473,7 +1473,62 @@ def view(market: str = "us") -> dict:
         "regime": st.get("regime"), "geo": st.get("geo"),
         "rules": _sa_rules() if market == "sa" else _us_rules(st),
         "opps": _opps(market),                                    # ‏D784: خلاصةُ آخر مسحٍ للرسم (وقتُه وأعدادُه) لعقدة «الفرص»
+        "budget_advice": budget_advice(st, eq, seats) if market == "us" else None,   # ‏D979
     }
+
+
+ADVICE_MIN_CLOSED = 30      # ‏D979: دون ثلاثين صفقةً مغلقة لا يُقال ربحٌ متوقّع — يُقال «غير متوفّر»
+ADVICE_MAX_AGE_H = 72
+
+
+def budget_advice(st: dict, eq: float, seats: int) -> dict:
+    """‏D979 (المالك 2026-12-08: «يقول لنا صقر بعد التحليل والمسح: أحتاج 300 لا 150»):
+    المرحلةُ الأولى — مقاسةٌ من السوق: كلفةُ أرخصِ عقدٍ صالحٍ لكلّ فرصةٍ قويّةٍ اليوم (من سلسلتها الحيّة عند آخر تجديدٍ للدفتر)، والميزانيةُ التي
+    تتّسع لأقواها واحدةً فواحدة، وما تتّسع له الميزانيةُ الآن، وأقصى خسارة اليوم بقاطعه.
+    المرحلةُ الثانية — من سجلّ صقر وحدَه: متوسّطُ عائد الصفقة على كلفتها ومداه — ولا تُعرض قبل ثلاثين صفقةً مغلقة (لا اختلاق)."""
+    c = cfg(st)
+    unit = float(c.get("per_trade") or 0) or None
+    pf = profile(st)
+    out: dict = {"per_trade": unit, "seats": seats, "equity": round(eq, 2), "day_loss_cap": round(eq * pf["day_loss"], 2),
+                 "levels": [], "fits_now": 0, "measured": None, "record": None}
+    try:
+        data = OP.load_costs()
+    except Exception:                                             # noqa: BLE001
+        data = {}
+    items = data.get("items") or []
+    age_h = None
+    if data.get("at"):
+        try:
+            age_h = (_now() - datetime.fromisoformat(data["at"])).total_seconds() / 3600
+        except ValueError:
+            age_h = None
+    if items and age_h is not None and age_h <= ADVICE_MAX_AGE_H:
+        out["measured"] = data["at"]
+        one = lambda x: round(x["min_cost"] + FEE, 2)             # عقدٌ واحد بعمولته
+        total = 0.0
+        for k, x in enumerate(items[:6], 1):
+            total += one(x)
+            out["levels"].append({"k": k, "symbol": x["symbol"], "side": x.get("side"), "grade": x.get("grade"), "cost": one(x),
+                                  "budget": round(total, 2), "per_trade": round(max(one(y) for y in items[:k]), 2)})
+        room, n = eq, 0
+        for x in items:
+            if (unit is None or one(x) <= unit) and one(x) <= room and n < seats:
+                room -= one(x)
+                n += 1
+        out["fits_now"] = n
+        out["strong"] = len(items)
+        out["cheapest"] = min(one(x) for x in items)
+    closed = st.get("closed") or []
+    if len(closed) >= ADVICE_MIN_CLOSED:
+        rets = sorted(c_["pl"] / c_["cost"] for c_ in closed if c_.get("cost"))
+        if rets:
+            q = lambda f: rets[min(len(rets) - 1, max(0, int(round(f * (len(rets) - 1)))))]
+            out["record"] = {"n": len(closed), "mean": round(sum(rets) / len(rets) * 100, 1), "p25": round(q(0.25) * 100, 1),
+                             "p75": round(q(0.75) * 100, 1), "win": round(sum(1 for r in rets if r > 0) / len(rets) * 100, 1)}
+    else:
+        out["record_need"] = ADVICE_MIN_CLOSED
+        out["record_have"] = len(closed)
+    return out
 
 
 def _opps(market: str) -> dict | None:

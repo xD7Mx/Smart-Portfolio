@@ -41,10 +41,12 @@ CAP._store = lambda: {"1234": {"h": "2026-11-01", "ev": [
 cap = CE.capital("1234.SR")
 CAP._store = _orig
 ks = {c["d"]: c for c in cap}
-check(ks["2025-03-01"]["k"] == "split" and ks["2025-03-01"]["label"] == "تقسيمُ السهم" and not ks["2025-03-01"]["done"]
-      and ks["2025-06-01"]["k"] == "bonus" and ks["2025-06-01"]["done"] and ks["2024-01-10"]["letter"] == "S"
-      and all(c["title"] == "" for c in cap),
-      "١ التجزئةُ «تقسيم» والمنحةُ «منحة» والتخفيضُ حرفُه (‏S · D854) — والمعلَنُ غيرُ النافذ معلَّم، ولا عنوانَ إنجليزيّ")
+# ‏D983 (المالك 2026-12-08: «التجزئةُ باسم تجزئة وبجانبها معاملُها»): التوصيةُ (03-01) ونتائجُ الجمعية (06-01) عمليّةٌ واحدةٌ نافذةٌ بتاريخ إقرارها
+# ومرحلتَيها — اسمُها «تجزئة» (والعنوانُ تجزئة) — والتخفيضُ حرفُه (‏S · D854)، ولا عنوانَ إنجليزيّ
+check(len(cap) == 2 and ks["2025-06-01"]["k"] == "split" and ks["2025-06-01"]["label"] == "تجزئة" and ks["2025-06-01"]["done"]
+      and [x["s"] for x in ks["2025-06-01"]["steps"]] == ["توصيةُ مجلس الإدارة", "إقرارُ الجمعية"] and ks["2024-01-10"]["letter"] == "S"
+      and not any("Board" in c["title"] or "Results" in c["title"] for c in cap),
+      "١ التوصيةُ ونتائجُ الجمعية حدثٌ واحدٌ «تجزئة» بمرحلتَيه (‏D983)، والتخفيضُ حرفُه (‏S · D854) — ولا عنوانَ إنجليزيّ")
 mat = CE.material({"events": [{"date": "2025-02-02", "kind_ar": "قضاء", "negative": True, "title": "x", "url": "u"}, {"title": "بلا تاريخ"}]})
 check(len(mat) == 1 and mat[0]["negative"] and mat[0]["letter"] is None, "١ الجوهريّةُ في القائمة بلا حرفٍ على الرسم، والسلبيّةُ معلَّمة")
 src = (ROOT / "backend/app/services/corp_events.py").read_text(encoding="utf-8")

@@ -75,7 +75,7 @@ for (const [label, vp, theme, reduce] of [["الحاسوب · فاتح", { width
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   await sleep(900);
-  await page.locator('[data-role="sq-nav"] [data-view="portfolio"]').click().catch(() => {});
+  await page.locator('[data-role="sq-nav"] [data-view="dash"]').click().catch(() => {});   // ‏D980: المحفظةُ في «المحفظة والمتابعة»
   await sleep(2200);
   const card = page.locator('[data-role="sp-pos"]').first();
   const m1 = await card.evaluate(c => {

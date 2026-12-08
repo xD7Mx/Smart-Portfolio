@@ -17,7 +17,9 @@ from loguru import logger
 # ‏D854 (المالك 2026-12-01): الحرفُ في دائرةٍ على الحافّة السفلى كتريدنق فيو — ‏D توزيع · ‏S تقسيمٌ أو منحةٌ أو تخفيض (تغيّرُ عدد الأسهم) ·
 # ‏E أرباح. والزيادةُ بمقابل لا أيقونةَ لها على الرسم (في القائمة وحدها)
 LETTER = {"dividend": "D", "bonus": "S", "split": "S", "reduction": "S", "earnings": "E"}
-LABEL = {"dividend": "توزيعٌ نقديّ", "bonus": "منحةُ أسهم", "split": "تقسيمُ السهم", "paid": "زيادةُ رأس المال بمقابل",
+# ‏D983 (المالك 2026-12-08: «يجب أن يوضّح التجزئةَ باسم تجزئة وبجانبها معاملُها الرسميّ مثل تريدنق فيو»): المنحةُ والتجزئةُ كلتاهما «تجزئة»
+# بمعاملها (كتريدنق فيو)، والطريقُ — منحةُ أسهمٍ أو تجزئةُ القيمة الاسمية — في سطرها
+LABEL = {"dividend": "توزيعٌ نقديّ", "bonus": "تجزئة", "split": "تجزئة", "paid": "زيادةُ رأس المال بمقابل",
          "reduction": "تخفيضُ رأس المال", "increase": "زيادةُ رأس المال", "earnings": "إعلانُ النتائج"}
 _SPLIT = re.compile(r"stock\s+split|share\s+split|تجزئة|تقسيم\s+(ال)?سهم", re.I)
 TIMEOUT = 8.0
@@ -33,17 +35,84 @@ def is_saudi(symbol: str) -> bool:
     return s.endswith(".SR") or (s.isdigit() and len(s) == 4)
 
 
+# ‏D983: إعلاناتُ العمليّة الواحدة مراحلُ لحدثٍ واحد — قِيس على الخادم: منحةُ التعاونية (‏8010) سبعةُ إفصاحاتٍ بين التوصية (2026-04-23) وإيداع
+# مبالغ الكسور (2026-09-30)، فرسمت «S» مرّتين وعدّتها القائمةُ ثمانياً بلا نسبة. والمرحلةُ تُسمّى من عنوان إفصاحها
+GROUP_DAYS = 200
+STEPS = [(re.compile(r"recommend|توصي", re.I), "توصيةُ مجلس الإدارة"),
+         (re.compile(r"electronic\s+voting|التصويت", re.I), "التصويتُ الإلكترونيّ"),
+         (re.compile(r"results?\s+of\s+(the\s+)?(extraordinary\s+|ordinary\s+)?general\s+assembly|نتائج\s+(اجتماع\s+)?الجمعية", re.I), "إقرارُ الجمعية"),
+         (re.compile(r"invit|call\w*\s+(for|to)|دعوة", re.I), "دعوةُ الجمعية"),
+         (re.compile(r"capital\s+market\s+authority|\bcma\b|هيئة\s+السوق", re.I), "موافقةُ هيئة السوق"),
+         (re.compile(r"fraction|كسور", re.I), "إيداعُ مبالغ الكسور"),
+         (re.compile(r"listing\s+of\s+(the\s+)?new\s+shares|إدراج", re.I), "إدراجُ الأسهم الجديدة"),
+         (re.compile(r"allo(cation|tment)|تخصيص", re.I), "التخصيص"),
+         (re.compile(r"update|مستجد", re.I), "مستجدّات")]
+
+
+def step_of(title: str | None) -> str:
+    t = str(title or "")
+    return next((name for rx, name in STEPS if rx.search(t)), "إعلان")
+
+
+def _family(k: str | None) -> str:
+    return "S" if k in ("bonus", "split", "increase") else str(k)
+
+
+def _mil(n: int) -> str:
+    return f"{n / 1e6:g} مليون" if n >= 1e6 and n % 100_000 == 0 else f"{n:,}"
+
+
+def _shares_word(n: int) -> str:
+    return "سهم" if n == 1 else "سهمين" if n == 2 else f"{n} أسهم" if n <= 10 else f"{n} سهماً"
+
+
+def explain(k: str, r: dict | None) -> str:
+    """سطرُ الحدث بالعربية: الطريقُ والنسبة وعددُ الأسهم — ممّا في الإفصاح وحده."""
+    if not r:
+        return ""
+    parts = []
+    if k in ("bonus", "split") and r.get("bonus"):
+        a, b = r["bonus"]
+        parts.append(f"بمنح {'سهمٍ مجانيٍّ' if a == 1 else f'{a} أسهمٍ مجانية'} لكلّ {_shares_word(b)}")
+    elif r.get("nominal"):
+        old, new = r["nominal"]
+        parts.append(f"بتجزئة القيمة الاسمية للسهم من {old:g} إلى {new:g} ريال")
+    if r.get("before") and r.get("after"):
+        parts.append(f"عددُ الأسهم من {_mil(r['before'])} إلى {_mil(r['after'])}")
+    return " · ".join(parts)
+
+
 def capital(symbol: str) -> list[dict]:
     from app.services import capital_events as CE
-    out = []
+    groups: list[list[dict]] = []
     for e in CE.events_of(symbol):
         k = e.get("k")
         if k == "bonus" and _SPLIT.search(str(e.get("t") or "")):
             k = "split"
-        t = str(e.get("t") or "")
-        # النصُّ عربيٌّ فصيح: عنوانُ الإفصاح الإنجليزيّ لا يُعرض — يكفي الوصفُ العربيّ وحالُ التنفيذ
-        out.append({"d": e["d"], "k": k, "label": LABEL.get(k, k), "title": t if _AR.search(t) else "",
-                    "done": CE.effective(e.get("t")), "letter": LETTER.get(k)})
+        e = {**e, "k": k}
+        g = next((g for g in reversed(groups) if _family(g[0]["k"]) == _family(k)
+                  and (date.fromisoformat(e["d"]) - date.fromisoformat(g[0]["d"])).days <= GROUP_DAYS), None)
+        if g is None:
+            groups.append([e])
+        else:
+            g.append(e)
+    out = []
+    for g in groups:
+        ks = {x["k"] for x in g}
+        k = "split" if "split" in ks else "bonus" if "bonus" in ks else g[-1]["k"]
+        eff = [x for x in g if CE.effective(x.get("t"))]
+        r = next((rc for x in sorted(g, key=lambda x: not CE.effective(x.get("t"))) if (rc := CE.ratio_cached(symbol, x))), None)
+        steps, seen = [], set()
+        for x in g:                                               # المرحلةُ بأوّل تاريخها — التصحيحُ والإعلانُ التكميليّ لا يكرّرانها
+            st = step_of(x.get("t"))
+            if st not in seen:
+                seen.add(st)
+                steps.append({"d": x["d"], "s": st})
+        ev = {"d": (eff[0] if eff else g[-1])["d"], "k": k, "label": LABEL.get(k, k), "title": explain(k, r),
+              "done": bool(eff), "letter": LETTER.get(k), "steps": steps}
+        if k in ("bonus", "split", "reduction"):
+            ev["factor"] = f"{r['to']}:{r['from']}" if r else None    # ‏«غير متوفّر» في الواجهة — لا معاملَ يُخمَّن
+        out.append(ev)
     return out
 
 
@@ -109,7 +178,7 @@ async def for_symbol(symbol: str) -> dict:
     from app.services import cache
     from app.services.market_data import market_service
     sym = str(symbol or "").strip().upper()
-    ck = f"corpev:v3:{sym}"
+    ck = f"corpev:v4:{sym}"                                         # ‏D983: الحدثُ بمراحله ومعامله
     hit = cache.get(ck)
     if hit is not None:
         return hit
@@ -137,6 +206,7 @@ async def for_symbol(symbol: str) -> dict:
     if sa:
         from app.services import capital_events as CE
         if CE.harvested(sym):
+            await _safe(CE.fill_ratios(sym), "معامل التجزئة")           # ‏D983: من نصّ الإفصاح إلى الكاش — مرّةً لكلّ حدث
             ev += capital(sym)
         else:
             missing.append("أحداث رأس المال")

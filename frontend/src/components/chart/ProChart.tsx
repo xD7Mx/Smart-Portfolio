@@ -35,7 +35,7 @@ import {
 import D7MPanel from "../analysis/D7MPanel";
 import ForcePanels from "./ForcePanels";
 import { type ReadFrame } from "./ChartRead";
-import { corpEventsQuery, ltrNums, type CorpEvent } from "./CorpEvents";
+import { corpEventsQuery, ltrNums, perShare, type CorpEvent } from "./CorpEvents";
 import { rsiSeries, rsiTrend, rsiDivergences, RSI_DEFAULTS, type RsiCfg } from "../../lib/rsiTrend";
 import { trendForce, liquidityForce } from "../analysis/pulse";
 import LiveQuote, { useLive } from "./LiveQuote";
@@ -191,8 +191,8 @@ export function evChip(e: CorpEvent, sa: boolean): string {
   if (e.tone === "down") return /^صافي خسارة/.test(e.title || "") ? "خسارة" : "تراجعٌ عن الربع المماثل";
   return { up: "نموٌّ عن الربع المماثل", flat: "مستقرّةٌ عن الربع المماثل" }[e.tone];
 }
-export function evSub(e: CorpEvent): string {
-  if (e.k === "dividend") return e.amount != null ? `${e.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} للسهم` : "";
+export function evSub(e: CorpEvent, sa = true): string {
+  if (e.k === "dividend") return e.amount != null ? perShare(e.amount, sa) : "";
   return e.title || "";
 }
 export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | number }[]): Badge[] {
@@ -214,7 +214,7 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
     const cut = k === "S" && es.every(e => e.k === "reduction");
     const v = (ern && TONE_TOK[ern.tone as string]) || (cut ? "--neg-ink" : BADGE_TOK[k]) || "--ink-muted";
     return { x, text: letters.join(""), color: tokv(v), items: es.map(e => ({ ...e, color: tokv(evTok(e)) }) as EvItem),
-      tip: es.map(e => `${e.label} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}${e.title && e.k === "earnings" ? `\n${e.title}` : ""}`).join("\n") };
+      tip: es.map(e => `${e.label}${e.factor ? ` ${e.factor}` : ""} · ${e.d}${e.amount != null ? ` · ${e.amount}` : ""}${e.title && e.k === "earnings" ? `\n${e.title}` : ""}`).join("\n") };
   });
 }
 
@@ -1408,19 +1408,29 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
               </div>
               <ul className="pc-evpop-list">
                 {evPop.items.map((e, i) => {
-                  const chip = evChip(e, /^\d{4}(\.SR)?$/.test(symbol)), sub = evSub(e);
+                  const sa = /^\d{4}(\.SR)?$/.test(symbol), chip = evChip(e, sa), sub = evSub(e, sa);
                   return (
                     <li key={`${e.d}-${e.k}-${i}`} className="pc-evpop-row" data-k={e.k} data-role="pc-evpop-row">
                       <span className="pc-evpop-ic" style={{ color: e.color }} aria-hidden="true">{e.letter}</span>
                       <span className="pc-evpop-main">
                         <span className="pc-evpop-top">
-                          <b>{e.label}</b>
+                          <span className="pc-evpop-lab">
+                            <b>{e.label}</b>
+                            {e.factor !== undefined && (e.factor
+                              ? <b className="pc-evpop-factor" dir="ltr" data-role="pc-evpop-factor">{e.factor}</b>
+                              : <span className="pc-evpop-na">المعاملُ غير متوفّر</span>)}
+                          </span>
                           <span className="pc-evpop-d" dir="ltr">{e.d}</span>
                         </span>
                         {(chip || sub) && (
                           <span className="pc-evpop-sub">
                             {chip && <span className="pc-evpop-chip" style={{ color: e.upcoming ? undefined : e.color }}>{chip}</span>}
                             {sub && <span dir="auto">{ltrNums(sub)}</span>}
+                          </span>
+                        )}
+                        {(e.steps?.length ?? 0) > 1 && (
+                          <span className="pc-evpop-steps" data-role="pc-evpop-steps">
+                            {e.steps!.map((st, j) => <span key={j}>{st.s} <bdi dir="ltr">{st.d}</bdi></span>)}
                           </span>
                         )}
                       </span>

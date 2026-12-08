@@ -66,6 +66,8 @@ async def main() -> None:
     store = CE._store()
     sample = []
     for s, v in sorted(store.items()):
+        if not isinstance(v, dict):                                 # مفاتيحُ وصفيّةٌ في المخزن (قِيس: نصٌّ لا قاموس)
+            continue
         ks = [e for e in (v or {}).get("ev") or [] if e.get("k") in ("bonus", "reduction") and str(e.get("d")) >= "2024-01-01"]
         if ks and s != "8010":
             sample.append(s)

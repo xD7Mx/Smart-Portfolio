@@ -7,11 +7,11 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Radar, ShieldCheck, Cpu, ShieldAlert, Target, Newspaper, Sparkles, Play, Pause, RefreshCw,
-  LayoutDashboard, Crosshair, ScrollText, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Info, BellRing, Hand, LineChart, FileText, Filter, BarChart3, Check, Flame, Wallet, Layers } from "lucide-react";
+  LayoutDashboard, Crosshair, ScrollText, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Info, BellRing, Hand, LineChart, FileText, Filter, BarChart3, Check, Wallet, Layers } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useLive, useSessions } from "../chart/LiveQuote";
-import { useSaqr, useSaqrMarket, money, smoney, spct, hhmm, dday, tone, type SaqrState, type Market } from "./saqr";
+import { useSaqr, useSaqrMarket, money, smoney, spct, hhmm, dday, tone, type SaqrState, type Market, type BudgetAdvice } from "./saqr";
 import MarketSwitch from "./MarketSwitch";
 import SaqrEmblem from "./SaqrEmblem";
 import SaqrPortfolio from "./SaqrPortfolio";
@@ -22,7 +22,8 @@ const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="l
 type Tab = "dash" | "portfolio" | "opps" | "options" | "log" | "rules";
 /* ‏D769 (المالك): «المحفظةُ داخل صقر — بجانب لوحة المعلومات والسجل»؛ و‏D777: «خلِّ عقود الخيارات داخل صقر» — للسوق الأمريكيّ */
 /* ‏D784 (المالك): «في السوق السعوديّ بدلَ الإشارات الفرص» — و«يُطلع لي قائمة، سواءٌ السوقُ الأمريكيّ أو السعوديّ»: فرصُ مسح الرسم للسوقين */
-const TABS: [Tab, string, any][] = [["dash", "لوحة المتابعة", LayoutDashboard], ["portfolio", "المحفظة", Wallet], ["opps", "الفرص", Crosshair],
+/* ‏D980 (المالك 2026-12-08: «اجعل لوحةَ المتابعة والمحفظة في تبويبٍ واحد بشكلٍ مرتّبٍ وواضح»): المحفظةُ ثمّ حالُ صقر في تبويبٍ واحد */
+const TABS: [Tab, string, any][] = [["dash", "المحفظة والمتابعة", Wallet], ["opps", "الفرص", Crosshair],
   ["options", "عقود الخيارات", Layers], ["log", "السجل", ScrollText], ["rules", "الإعدادات", SlidersHorizontal]];
 type NState = "ok" | "warn" | "off";
 
@@ -159,6 +160,43 @@ function Hub({ s, sesOpen }: { s: SaqrState; sesOpen: boolean }) {
       <div className="sq-core" data-role="sq-core">
         <span className="sq-halo" aria-hidden />
         <SaqrEmblem size={186} live={live} rich />
+      </div>
+    </div>
+  );
+}
+
+/* ‏D979 (المالك 2026-12-08: «يقول لنا صقر بعد التحليل والمسح: أحتاج 300 لا 150»): الميزانيةُ المناسبة — كلفةُ دخول فرص اليوم القويّة مقاسةً من
+   سلاسلها الحيّة، وما تتّسع له ميزانيتُك الآن، وأقصى خسارة اليوم؛ والعائدُ المتوقّع من سجلّ صقر وحدَه — «غيرُ متوفّر» حتى ثلاثين صفقةً مغلقة */
+/* العددُ ومعدودُه بالعربية: فرصةٌ واحدة · فرصتان · 3–10 فرصٍ · 11 فما فوق فرصةً */
+const oppsN = (n: number, gen = false) => n === 1 ? (gen ? "فرصةٍ واحدة" : "فرصةٌ واحدة") : n === 2 ? (gen ? "فرصتين" : "فرصتان")
+  : n >= 3 && n <= 10 ? `${n} فرصٍ` : `${n} فرصةً`;
+function BudgetCard({ a, usd }: { a: BudgetAdvice; usd: (v: number | null | undefined, d?: number) => string }) {
+  const lv = a.levels || [];
+  return (
+    <div className="sq-card card card-rise wide sq-budget" data-role="sq-budget">
+      <h4><Wallet size={14} aria-hidden /> الميزانيةُ المناسبة لفرص اليوم
+        {a.measured && <span className="sq-muted">قياس <Num v={`${dday(a.measured)} ${hhmm(a.measured)}`} /></span>}</h4>
+      {lv.length ? <>
+        <p className="sq-bud-lead" data-role="sq-budget-lead">
+          اليومَ {oppsN(a.strong ?? 0)} قويّة؛ أرخصُ عقدٍ صالحٍ فيها <Num v={usd(a.cheapest)} />. ميزانيتُك (<Num v={usd(a.equity)} />
+          {a.per_trade ? <> · للصفقة <Num v={usd(a.per_trade, 0)} /></> : null}) {a.fits_now
+            ? <>تتّسع الآن لـ<b>{oppsN(a.fits_now, true)}</b>.</> : <>لا تتّسع الآن لأيٍّ منها.</>}
+        </p>
+        <ol className="sq-bud-lv" data-role="sq-budget-levels">
+          {lv.map(l => (
+            <li key={l.k} className={l.budget <= a.equity && (!a.per_trade || l.per_trade <= a.per_trade) ? "ok" : ""} data-k={l.k}>
+              <span>{l.k === 1 ? "لأقواها" : <>لأقوى {oppsN(l.k, true)}</>}</span>
+              <b><Num v={usd(l.budget, 0)} /></b>
+              <small>للصفقة حتى <Num v={usd(l.per_trade, 0)} /> · آخرُها <bdi dir="ltr">{l.symbol}</bdi>{l.grade ? ` · ${l.grade}` : ""}</small>
+            </li>
+          ))}
+        </ol>
+      </> : <p className="sq-muted" data-role="sq-budget-none">غير متوفّر — يُقاس عند أوّل تجديدٍ لدفتر العقود في الجلسة.</p>}
+      <div className="sq-bud-foot">
+        <span>أقصى خسارة اليوم بقاطعه: <b className="neg"><Num v={usd(a.day_loss_cap)} /></b></span>
+        <span data-role="sq-budget-record">العائدُ المتوقّع للصفقة: {a.record
+          ? <b><Num v={`${a.record.mean > 0 ? "+" : ""}${a.record.mean}%`} /> <small>(بين <Num v={`${a.record.p25}%`} /> و<Num v={`${a.record.p75}%`} /> · من <Num v={`${a.record.n}`} /> صفقة)</small></b>
+          : <b>غير متوفّر <small>(من سجلّ صقر بعد <Num v={`${a.record_need ?? 30}`} /> صفقةً مغلقة — الآن <Num v={`${a.record_have ?? 0}`} />)</small></b>}</span>
       </div>
     </div>
   );
@@ -407,7 +445,7 @@ export default function SaqrDesk() {
   const usd = money(s?.ccy), susd = smoney(s?.ccy);
   const [tab0, setTab] = useState<Tab>(() => { try { return (localStorage.getItem("sp_saqr_tab") as Tab) || "dash"; } catch { return "dash"; } });
   // عقودُ الخيارات للسوق الأمريكيّ وحده (‏D778)، و«الفرص» للسوقين (‏D784 — وكانت «الإشارات» للسعوديّ وحده فتُقرأ «الفرص»)
-  const tab: Tab = sa && tab0 === "options" ? "dash" : (tab0 as string) === "signals" ? "opps" : tab0;
+  const tab: Tab = (sa && tab0 === "options") || tab0 === "portfolio" ? "dash" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980: «المحفظة» صارت في «المحفظة والمتابعة»
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrToggle(on, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   /* ‏D771 (المالك): «زرٌّ أوقف التداولَ الآليّ — وهو يطلع العقودَ ويشتغل مثل السكرتير»: الأمريكيُّ ينفّذ أوامرَ المالك، وآلياً من قائمته إن شغّله */
@@ -471,16 +509,11 @@ export default function SaqrDesk() {
       {nav}
 
       <div key={tab} className="sq-pane">
+        {tab === "dash" && !sa && s.budget_advice && <BudgetCard a={s.budget_advice} usd={usd} />}
+        {tab === "dash" && <SaqrPortfolio market={market} />}
+        {tab === "dash" && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}
         {tab === "dash" && (
           <div className="sq-grid">
-            {s.day?.target ? (
-              <div className="sq-card card card-rise wide" data-role="sq-day">
-                <h4><Flame size={14} aria-hidden /> هدفُ اليوم <span className="sq-muted"><Num v={usd(s.day.target, 0)} />{s.settings?.mode === "attack" ? " · النمطُ الهجوميّ" : ""}</span></h4>
-                <div className="sq-ses"><b className={tone(s.day.pl)}><Num v={susd(s.day.pl)} /></b>
-                  <span className="sq-muted">{s.day.hit ? <>بلغه <Num v={hhmm(s.day.hit)} /> — الرابحاتُ محميّةٌ عند دخولها والصيدُ مستمرّ</> : <>صفقاتُ اليوم <Num v={`${s.day.new}`} /></>}</span></div>
-                <span className="sp-bar"><i style={{ width: `${s.day.progress ?? 0}%` }} /></span>
-              </div>
-            ) : null}
             <div className="sq-card card card-rise" data-role="sq-health">
               <h4>حالة الأنظمة</h4>
               <ul className="sq-list">
@@ -571,7 +604,6 @@ export default function SaqrDesk() {
           </details>
         )}
 
-        {tab === "portfolio" && <SaqrPortfolio market={market} />}
         {tab === "options" && !sa && <OptionPicks />}
 
         {tab === "log" && (

@@ -362,6 +362,7 @@ python3 scripts/audit/stock_page_prewarm.py || _note "$LINENO"
 python3 scripts/audit/decision_uses_shown_fv.py || _note "$LINENO"
 python3 scripts/audit/sector_weights_applied.py || _note "$LINENO"
 python3 scripts/audit/gauge_dot_plain.py || _note "$LINENO"
+_node scripts/audit/gauge_knob_d982.mjs || _note "$LINENO"   # ‏D982: مقبضُ الأشرطة قلبٌ أبيضُ في طوقٍ داكنٍ بحدٍّ فاتح — بلا توهّجٍ ولا قصّ، وينتقل بانسياب
 python3 scripts/audit/screener_fv_from_store.py || _note "$LINENO"
 _node scripts/audit/d7m_logic.mjs || _note "$LINENO"
 python3 scripts/audit/saudi_weekly_sunday.py || _note "$LINENO"
@@ -628,6 +629,7 @@ python3 scripts/audit/perf_d843.py || _note "$LINENO"   # ‏D843: رقيبُ ا
 python3 scripts/audit/liquidity_d847.py || _note "$LINENO"   # ‏D847: الدفعةُ إجماليُّ الخطّة ÷ N، والشركةُ رابطٌ إلى صفحتها
 python3 scripts/audit/screens_sync_d849.py || _note "$LINENO"   # ‏D849: تقسيمُ الشاشات واحدٌ بين الأجهزة، وزرُّه في الصفّ الأوّل
 python3 scripts/audit/corp_events_d848.py || _note "$LINENO"   # ‏D848: أحداثُ الشركة في الصفّ الأوّل وعلى شموع الرسم
+python3 scripts/audit/corp_split_d983.py || _note "$LINENO"   # ‏D983: «تجزئة» بمعاملها الرسميّ من نصّ الإفصاح، والعمليّةُ الواحدة حدثٌ واحدٌ بمراحله
 python3 scripts/audit/chart_app_d850.py || _note "$LINENO"   # ‏D850: تطبيقُ الرسم المستقلّ للشاشة الرئيسية
 python3 scripts/audit/advisor_tabs_d851.py || _note "$LINENO"   # ‏D851: المستشارُ الآليّ — القرارُ أوّلاً والباقي في تبويبات
 python3 scripts/audit/price_sync_d852.py || _note "$LINENO"   # ‏D852: رقمٌ واحدٌ في الرسم والقائمة، وتاسي من «تداول»
@@ -675,6 +677,8 @@ python3 scripts/audit/saqr_algo_d908.py || _note "$LINENO"   # ‏D908: خوار
 _node scripts/audit/opps_card_d907.mjs || _note "$LINENO"   # ‏D907: بطاقةُ الفرصة أنيقةٌ نظيفة — ما يُقرَّر به على سطحها وصفُّ الخوارزمية، والباقي تحت «التفاصيل»
 python3 scripts/audit/saqr_sa_d909.py || _note "$LINENO"   # ‏D909: تاسي الهابطُ نصفُ الحجم والصاعدُ وحده لا بوّابة (‏D809)، و«انقلب» بعد الدخول وحده
 python3 scripts/audit/saqr_active_d977.py || _note "$LINENO"   # ‏D977: صقر الأمريكيّ يملأ مقاعدَ ميزانيته بالفرص القويّة — لا خمول
+python3 scripts/audit/saqr_budget_d979.py || _note "$LINENO"   # ‏D979: الميزانيةُ المناسبة لفرص اليوم — مقاسةٌ من السوق، والعائدُ من سجلّ صقر بعد ثلاثين صفقة
+_node scripts/audit/tab_wheel_d980.mjs || _note "$LINENO"   # ‏D980 · D981: «المحفظة والمتابعة» تبويبٌ واحد، وأسطوانةُ الرموز و«إخفاء الشريط» في الرسم المكبَّر
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
 python3 scripts/audit/no_fabrication_d911.py || _note "$LINENO"   # ‏D911: ما تعذّر حسابُه في ملخّص المحفظة «غيرُ متوفّر» لا صفرٌ مختلَق
 python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: رفعُ الاستعادة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — لا قراءةَ قبل التوكن ولا 2 ج.ب على خادمٍ ذاكرتُه 2 ج.ب

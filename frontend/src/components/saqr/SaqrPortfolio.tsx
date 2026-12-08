@@ -10,7 +10,7 @@ import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import CompanyLogo from "../common/CompanyLogo";
 import { optionTitle, parseOption, dayMonth, daysTo } from "../../lib/options";
-import { useSaqr, useSaqrMarket, money, smoney, spct, px, dday, stamp, held, tone, type SPos, type SOrder, type Market } from "./saqr";
+import { useSaqr, useSaqrMarket, money, smoney, spct, px, dday, hhmm, stamp, held, tone, type SPos, type SOrder, type Market } from "./saqr";
 import MarketSwitch from "./MarketSwitch";
 import ContractPicker from "./ContractPicker";
 import { ExitFields, exitInit, exitPayload, type Exit, type Att } from "./OrderForm";
@@ -226,8 +226,10 @@ export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {
         </div>
         <div className="sp-kpi"><small>المحقَّق</small><b className={tone(s.realized)}><Num v={susd(s.realized)} /></b><span>العمولات <Num v={usd(s.fees)} /></span></div>
         {s.day?.target ? (
+          /* ‏D980: بطاقةُ اليوم الوحيدة في «المحفظة والمتابعة» — فيها ما كان في بطاقة اللوحة: وقتُ بلوغ الهدف وصفقاتُ اليوم والنمط */
           <div className="sp-kpi" data-role="sp-day"><small>ربحُ اليوم</small><b className={tone(s.day.pl)}><Num v={susd(s.day.pl)} /></b>
-            <span>الهدف <Num v={usd(s.day.target, 0)} />{s.day.hit ? " — بلغه ✓" : ""}</span>
+            <span>هدفُ اليوم <Num v={usd(s.day.target, 0)} />{s.settings?.mode === "attack" ? " · النمطُ الهجوميّ" : ""}
+              {s.day.hit ? <> · بلغه <Num v={hhmm(s.day.hit)} /> ✓</> : <> · صفقاتُ اليوم <Num v={`${s.day.new}`} /></>}</span>
             <span className="sp-bar"><i style={{ width: `${s.day.progress ?? 0}%` }} /></span></div>
         ) : null}
         <div className="sp-goal" data-role="sp-goal">

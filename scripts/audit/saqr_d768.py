@@ -142,7 +142,8 @@ desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="
 ts = (ROOT / "frontend/src/components/saqr/saqr.ts").read_text(encoding="utf-8")
 check('data-role="sp-opened"' in pf_src and "stamp(p.opened)" in pf_src and "held(p.opened)" in pf_src and 'data-role="sp-closed-time"' in pf_src
       and "stamp(c.opened)" in pf_src and "held(c.opened, c.closed)" in pf_src and "<Dur v={held(p.opened)} />" in pf_src and 'data-role="sp-day"' in pf_src
-      and 'data-role="sq-day"' in desk and 'k="mode"' in desk and 'data-role="sq-day-target"' in desk and "export const stamp" in ts and "export const held" in ts,
+      and 'data-role="sq-day"' not in desk and "hhmm(s.day.hit)" in pf_src and "صفقاتُ اليوم" in pf_src   # ‏D980: بطاقةُ اليوم واحدةٌ في التبويب الموحَّد
+      and 'k="mode"' in desk and 'data-role="sq-day-target"' in desk and "export const stamp" in ts and "export const held" in ts,
       "٨ الواجهة: «فُتحت 19/11 17:42 · منذ 3 س» لكلّ مركز، والمغلقةُ بوقتَي دخولها وخروجها ومدّتها، وهدفُ اليوم في اللوحة والمحفظة، والنمطُ وهدفُ اليوم في الأوامر")
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")

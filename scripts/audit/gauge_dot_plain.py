@@ -19,9 +19,15 @@ def check(ok, label):
     fail |= not ok
     print(f"{'PASS' if ok else 'FAIL'} {label}")
 check(bool(blk), "٠ دائرةُ الأشرطة مكوّنٌ واحدٌ مشترك")
-check("animate-pulse" not in blk and "blur(" not in blk, "١ بلا وهجٍ ولا وميض")
-check("#ffffff" in blk.lower(), "٢ بيضاءُ طوالَ الوقت")
-check(len(re.findall(r"absolute rounded-full", vb)) == 1, "٣ ولا دائرةَ ثانيةً بطبقة وهجٍ في أيّ شريط")
+# ‏D982 (المالك 2026-12-08): المقبضُ قلبٌ أبيضُ في طوقٍ داكنٍ بحدٍّ فاتح — صنفٌ واحدٌ (‏.vb-knob) ألوانُه رموزٌ في المظهرين
+css = (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8")
+kn = re.search(r"\.vb-knob \{[^}]*\}", css)
+kcss = kn.group(0) if kn else ""
+core = re.findall(r"--knob-core:\s*([^;]+);", css)
+check("animate-pulse" not in blk and "blur(" not in blk and "animation" not in kcss and "blur(" not in kcss and "filter" not in kcss, "١ بلا وهجٍ ولا وميض")
+check('className="vb-knob"' in blk and "background: var(--knob-core)" in kcss and len(core) >= 2 and all(c.strip().lower() == "#ffffff" for c in core),
+      "٢ قلبُها أبيضُ طوالَ الوقت في المظهرين")
+check(vb.count('className="vb-knob"') == 1 and "absolute rounded-full" not in vb, "٣ ولا دائرةَ ثانيةً بطبقة وهجٍ في أيّ شريط — مقبضٌ واحد")
 btn = re.search(r"onClick=\{\(\) => setShowTx\(true\)\}.*?</button>", cp, re.S)
 check(bool(btn) and "عملية جديدة</" not in (btn.group(0) if btn else "") and "<Plus" in (btn.group(0) if btn else ""),
       "٤ زرُّ العملية علامةُ زائدٍ بلا نصّ")

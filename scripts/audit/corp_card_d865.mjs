@@ -37,7 +37,9 @@ const bars = Array.from({ length: 150 }, (_, i) => {
 const EV = { missing: [], events: [
   { d: "2026-08-22", k: "earnings", label: "إعلانُ النتائج", title: "صافي ربح 1,250.4 مليون · +12.3٪ عن الربع المماثل", done: true, letter: "E", tone: "up" },
   { d: "2026-08-20", k: "dividend", label: "توزيعٌ نقديّ", title: "", amount: 0.5, done: true, letter: "D" },
-  { d: "2026-07-01", k: "bonus", label: "منحةُ أسهم", title: "", done: true, letter: "S" },
+  /* ‏D983: العمليّةُ الواحدة حدثٌ «تجزئة» بمعاملها وسطرها ومراحلها — كما يُرجعها الخادم للتعاونية */
+  { d: "2026-07-01", k: "bonus", label: "تجزئة", title: "بمنح سهمٍ مجانيٍّ لكلّ سهمين · عددُ الأسهم من 150 مليون إلى 225 مليون", done: true, letter: "S",
+    factor: "3:2", steps: [{ d: "2026-04-23", s: "توصيةُ مجلس الإدارة" }, { d: "2026-07-01", s: "إقرارُ الجمعية" }, { d: "2026-07-20", s: "إيداعُ مبالغ الكسور" }] },
   { d: "2026-05-20", k: "earnings", label: "إعلانُ النتائج", title: "", done: true, letter: "E", tone: "down" },
 ] };
 
@@ -92,7 +94,7 @@ for (const [vp, theme] of [[{ width: 1440, height: 900 }, "dark"], [{ width: 390
     if (b) { const t = b.firstChild, rg = document.createRange(); const at = i => { rg.setStart(t, i); rg.setEnd(t, i + 1); return rg.getBoundingClientRect().x; };
       order = at(0) < at(t.length - 1); }
     return { ks: rows.map(x => x.getAttribute("data-k")), inside: r.left >= st.left - 1 && r.right <= st.right + 1 && r.top >= st.top - 1 && r.bottom <= st.bottom + 1,
-      chip: !!p.querySelector(".pc-evpop-chip") && p.textContent.includes("نموٌّ عن الربع المماثل"), amount: p.textContent.includes("0.5 للسهم"), order,
+      chip: !!p.querySelector(".pc-evpop-chip") && p.textContent.includes("نموٌّ عن الربع المماثل"), amount: /0\.5 ريال للسهم/.test(p.textContent), order,
       dates: rows.map(x => x.querySelector(".pc-evpop-d")?.textContent) };
   });
   say(pop && JSON.stringify(pop.ks) === JSON.stringify(["earnings", "dividend"]) && pop.inside,
@@ -111,6 +113,20 @@ for (const [vp, theme] of [[{ width: 1440, height: 900 }, "dark"], [{ width: 390
   await page.waitForTimeout(450);
   const afterOut = await page.locator('[data-role="pc-evpop"]').count();
   say(afterEsc === 0 && reopened === 1 && afterOut === 0, `٤ ${tag}: وتُغلق بـEsc وبالضغط خارجها`, `${afterEsc} · ${reopened} · ${afterOut}`);
+  /* ٥ ‏D983: «S» تفتح «تجزئة» بمعاملها الرسميّ (‏3:2) بجانبها، وسطرُها يقول كيف، ومراحلُها بتواريخها */
+  const sv = hits.find(h => /تجزئة/.test(h.t));
+  let sp = null;
+  if (sv) { await page.mouse.click(sv.x, yb); await page.waitForTimeout(450);
+    sp = await page.evaluate(() => { const r = document.querySelector('[data-role="pc-evpop"] [data-role="pc-evpop-row"][data-k="bonus"]'); if (!r) return null;
+      const f = r.querySelector('[data-role="pc-evpop-factor"]'), lab = r.querySelector(".pc-evpop-lab b");
+      return { lab: lab?.textContent, f: f?.textContent, beside: !!(f && lab && Math.abs(f.getBoundingClientRect().top - lab.getBoundingClientRect().top) < 8),
+        sub: r.textContent.includes("بمنح سهمٍ مجانيٍّ لكلّ سهمين"), steps: [...r.querySelectorAll('[data-role="pc-evpop-steps"] > span')].map(x => x.textContent.trim()) }; });
+    if (SHOTS) { const bb = await page.locator('[data-role="pc-evpop"]').boundingBox(); if (bb) await page.screenshot({ path: join(SHOTS, `d983_${vp.width}.png`),
+      clip: { x: Math.max(0, bb.x - 16), y: Math.max(0, bb.y - 16), width: Math.min(vp.width - Math.max(0, bb.x - 16), bb.width + 32), height: bb.height + 48 } }); }
+    await page.keyboard.press("Escape"); await page.waitForTimeout(400); }
+  say(!!sv && /تجزئة 3:2/.test(sv.t) && sp && sp.lab === "تجزئة" && sp.f === "3:2" && sp.beside && sp.sub && sp.steps.length === 3 && /توصيةُ مجلس الإدارة 2026-04-23/.test(sp.steps[0]),
+    `٥ ${tag}: «S» تفتح «تجزئة» ومعاملُها 3:2 بجانبها، وسطرُها «بمنح سهمٍ مجانيٍّ لكلّ سهمين…»، ومراحلُها بتواريخها (‏D983)`,
+    JSON.stringify({ tip: sv?.t, sp }).slice(0, 260));
   say(errs.length === 0, `${tag}: لا خطأ`, errs[0] || "");
   await ctx.close();
 }

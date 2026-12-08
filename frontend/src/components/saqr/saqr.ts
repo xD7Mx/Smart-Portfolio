@@ -39,6 +39,12 @@ export type Pulse = { at: string; adv: number; dec: number; unch: number; turnov
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
   opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
+export type BudgetAdvice = {
+  per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
+  levels: { k: number; symbol: string; side?: string; grade?: string; cost: number; budget: number; per_trade: number }[];
+  record: { n: number; mean: number; p25: number; p75: number; win: number } | null; record_need?: number; record_have?: number;
+};
+
 export type SaqrState = {
   market: Market; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
@@ -58,6 +64,8 @@ export type SaqrState = {
   running: { on: boolean; msg: string; at: string | null };
   rules: any;
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم
+  /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
+  budget_advice?: BudgetAdvice | null;
 };
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";

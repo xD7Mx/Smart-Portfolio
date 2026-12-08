@@ -137,8 +137,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   let st = JSON.parse(JSON.stringify(STATE));
   // ‏D769: المحفظةُ تبويبٌ داخل صقر — لا تبويبٌ في المختبر
   // ‏D777: المختبرُ صقرٌ وحده — لا تبويبَ فوقه
+  // ‏D980: المحفظةُ واللوحةُ تبويبٌ واحد («المحفظة والمتابعة»)
   const toPf = async () => { await page.waitForTimeout(300);
-    await page.locator('[data-role="sq-nav"] [data-view="portfolio"]').click(); };
+    await page.locator('[data-role="sq-nav"] [data-view="dash"]').click(); };
   const toDash = async () => { await page.waitForTimeout(300);
     await page.locator('[data-role="sq-nav"] [data-view="dash"]').click(); };
   await page.route("**/api/v1/**", async r => {
@@ -248,7 +249,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const logs = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-log-row"]')].map(x => x.dataset.kind));
   await page.locator('[data-role="sq-nav"] [data-view="rules"]').click(); await page.waitForTimeout(500);
   const rules = await page.locator('[data-role="sq-rules"]').textContent().catch(() => "");
-  say(!navUs.includes("signals") && navUs.includes("options") && navUs.includes("portfolio") && await page.locator('[data-role="sl"]').count() === 0
+  say(!navUs.includes("signals") && navUs.includes("options") && navUs[0] === "dash" && !navUs.includes("portfolio") /* ‏D980: المحفظةُ في «المحفظة والمتابعة» */ && await page.locator('[data-role="sl"]').count() === 0
       && JSON.stringify(logs) === JSON.stringify(["buy", "sell", "alert", "info"]) && /150–430/.test(rules) && /10%/.test(rules) && !/هجوميّ/.test(rules),
       `${label}: ٥ لا «قائمةَ عقود» في صقر الأمريكيّ (‏D778 — «نكتفي بعقود الخيارات»)، والسجلُّ بأنواعه، والقواعدُ بأرقام العقود الطويلة`,
       JSON.stringify({ navUs, rules: (rules || "").slice(0, 50) }).slice(0, 240));
@@ -342,18 +343,19 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       JSON.stringify({ pBud, last: pSet[1], ms }).slice(0, 220));
   /* ١٣ ‏D768: «بعد إيقاف تلغرام ضع تاريخ الصفقة ووقتَ بدئها»، و«صقرٌ متحفّظٌ جداً — يجب أن يكون وحشاً شرساً… 100 دولار للعقد… وأقلُّ شيءٍ 100 دولار ربحاً يومياً» */
   await page.locator('[data-role="sq-nav"] [data-view="dash"]').click(); await page.waitForTimeout(500);
-  const d13 = await page.evaluate(() => ({ day: document.querySelector('[data-role="sq-day"]')?.textContent || "" }));
+  // ‏D980: بطاقةُ اليوم واحدةٌ في التبويب الموحَّد (‏sp-day) — لا ثانيةَ مكرّرة (‏sq-day)
+  const d13 = await page.evaluate(() => ({ day: document.querySelector('[data-role="sp-day"]')?.textContent || "", dup: document.querySelectorAll('[data-role="sq-day"]').length }));
   /* ‏D787: ميزانيةُ العقد لم تعد على أنوار صقر (لا تفضح قوّته) — تُقرأ من «القواعد» */
   await page.locator('[data-role="sq-nav"] [data-view="rules"]').click(); await page.waitForTimeout(400);
   d13.risk = await page.locator('[data-role="sq-unit"]').first().textContent().catch(() => "") || "";
   await page.locator('[data-role="sq-nav"] [data-view="dash"]').click(); await page.waitForTimeout(400);
-  if (SHOTS) await page.locator('[data-role="sq-day"]').screenshot({ path: `${SHOTS}/sq-day-${vp.width}-${theme}.png` }).catch(() => {});
+  if (SHOTS) await page.locator('[data-role="sp-day"]').screenshot({ path: `${SHOTS}/sq-day-${vp.width}-${theme}.png` }).catch(() => {});
   await toPf(); await page.waitForTimeout(900);
   const p13 = await page.evaluate(() => ({ when: [...document.querySelectorAll('[data-role="sp-opened"]')].map(e => e.textContent || ""),
     ct: [...document.querySelectorAll('[data-role="sp-closed-time"]')].map(e => e.textContent || ""), kday: document.querySelector('[data-role="sp-day"]')?.textContent || "" }));
   if (SHOTS) await page.locator('[data-role="sp-pos"]').first().screenshot({ path: `${SHOTS}/sp-when-${vp.width}-${theme}.png` }).catch(() => {});
   const ST = /\d{2}\/\d{2} \d{2}:\d{2}/, DUR = /\d+ ي( \d+ س)?|\d+ س( \d+ د)?|\d+ د/;
-  say(/هدفُ اليوم/.test(d13.day) && /\$100/.test(d13.day) && /\+\$37\.20/.test(d13.day) && !/الهجوميّ/.test(d13.day) && /\$150/.test(d13.risk)
+  say(/هدفُ اليوم/.test(d13.day) && /\$100/.test(d13.day) && /\+\$37\.20/.test(d13.day) && !/الهجوميّ/.test(d13.day) && d13.dup === 0 && /\$150/.test(d13.risk)
       && p13.when.length >= 1 && p13.when.every(t => /فُتحت/.test(t) && ST.test(t) && /منذ/.test(t) && DUR.test(t))
       && p13.ct.length === 3 && p13.ct.every(t => (t.match(/\d{2}\/\d{2} \d{2}:\d{2}/g) || []).length === 2 && DUR.test(t))
       && /ربحُ اليوم/.test(p13.kday) && /\$100/.test(p13.kday),
@@ -398,7 +400,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       `${label}: ١٥ الأوامرُ المعلّقةُ في المحفظة بسعرها وسببِ انتظارها وتُلغى، وأمرا كلّ مركزٍ يضبطهما المالك (+30٪ · −25٪) — بالأمر المرفق كالوسيط (‏D777)`,
       JSON.stringify({ pend: pend.slice(0, 60), ordTxt: ordTxt.slice(0, 40), po: po?.[1] }).slice(0, 240));
   /* ١٧ ‏D780 (المالك): «عند الضغط على إغلاق المركز: أغلق الآن كما هو، وخيارُ أغلق بسعرٍ محدَّد» */
-  await page.locator('[data-role="sq-nav"] [data-view="portfolio"]').click(); await page.waitForTimeout(600);
+  await page.locator('[data-role="sq-nav"] [data-view="dash"]').click(); await page.waitForTimeout(600);
   const pos1 = page.locator('[data-role="sp-pos"]').first();
   await pos1.locator('[data-role="sp-close"]').click(); await page.waitForTimeout(300);
   const hows = (await pos1.locator('[data-role="sp-close-how"] [data-v]').allTextContents()).map(t => t.trim());

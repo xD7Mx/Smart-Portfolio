@@ -12,7 +12,13 @@ export type CorpEvent = {
   amount?: number; negative?: boolean; url?: string; upcoming?: boolean;
   /* ‏D855: نتيجةُ إعلان الأرباح — فاقت (up) · دون (down) · في حدود (flat) — ولا لونَ بلا رقم */
   tone?: "up" | "down" | "flat" | null;
+  /* ‏D983 (المالك 2026-12-08: «التجزئةُ باسم تجزئة وبجانبها معاملُها الرسميّ مثل تريدنق فيو… والكلامُ غيرُ مفهوم — لازم توضيح»):
+     معاملُ التجزئة «3:2» من نصّ الإفصاح (‏null = غيرُ متوفّر)، ومراحلُ العمليّة الواحدة بتواريخها بدلَ حدثٍ لكلّ إعلان */
+  factor?: string | null;
+  steps?: { d: string; s: string }[];
 };
+/* مبلغُ التوزيع بعملته للسهم — «1.5 ريال للسهم» لا رقمٌ وحده */
+export const perShare = (amount: number, sa: boolean) => `${amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${sa ? "ريال" : "دولار"} للسهم`;
 export const corpEventsQuery = (symbol: string) => ({
   queryKey: ["corp-events", symbol],
   queryFn: () => marketApi.corpEvents(symbol).then(r => r.data?.data as { events: CorpEvent[]; missing: string[] } | null),
@@ -39,6 +45,7 @@ export function CorpEventsList({ symbol }: { symbol: string }) {
   const q = useQuery({ ...corpEventsQuery(symbol), enabled: !!symbol });
   useEffect(() => { setF("all"); }, [symbol]);
   const all = q.data?.events || [];
+  const sa = /^\d{4}(\.SR)?$/i.test(symbol);
   const pick = FILTERS.find(x => x[0] === f)![2];
   const rows = all.filter(pick);
   return (
@@ -64,11 +71,19 @@ export function CorpEventsList({ symbol }: { symbol: string }) {
                   <span className="ce-main">
                     <span className="ce-top">
                       <b className="ce-label">{e.label}</b>
-                      {e.amount != null && <b className="ce-amt" dir="ltr">{e.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })}</b>}
+                      {e.factor !== undefined && (e.factor
+                        ? <b className="ce-factor" dir="ltr" data-role="ce-factor">{e.factor}</b>
+                        : <span className="ce-tag" data-role="ce-factor-na">المعاملُ غير متوفّر</span>)}
+                      {e.amount != null && <b className="ce-amt" data-role="ce-amt">{ltrNums(perShare(e.amount, sa))}</b>}
                       {!e.done && <span className="ce-tag">{e.upcoming ? "قادم" : "معلَنٌ لم يُنفَّذ"}</span>}
                       <span className="ce-date" dir="ltr">{e.d}</span>
                     </span>
                     {e.title && e.k !== "dividend" && <span className="ce-title" dir="auto">{ltrNums(e.title)}</span>}
+                    {(e.steps?.length ?? 0) > 1 && (
+                      <span className="ce-steps" data-role="ce-steps">
+                        {e.steps!.map((st, j) => <span key={j}>{st.s} <bdi dir="ltr">{st.d}</bdi></span>)}
+                      </span>
+                    )}
                   </span>
                   {e.url && (
                     <a className="ce-link" href={e.url} target="_blank" rel="noopener noreferrer" aria-label="الإفصاحُ في تداول" title="الإفصاحُ في تداول">

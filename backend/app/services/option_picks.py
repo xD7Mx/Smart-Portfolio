@@ -706,6 +706,8 @@ async def run(budget: float) -> dict:
         _JOB["msg"] = "البحثُ في العقود"
         sem = asyncio.Semaphore(4)
 
+        costs: list[dict] = []                                    # ‏D979: كلفةُ أرخصِ عقدٍ صالحٍ لكلّ فرصةٍ قويّة — مقاسةً من السلسلة الحيّة
+
         async def one(p):
             s, tr, side, note = p
             async with sem:
@@ -713,6 +715,10 @@ async def run(budget: float) -> dict:
                     k, low = await asyncio.wait_for(contracts_for(s, side == "call", budget, tr), 90)
                 except Exception:                                 # noqa: BLE001
                     k, low = None, None
+            if low:
+                x = opps.get(s) or {}
+                costs.append({"symbol": s, "side": side, "min_cost": round(float(low), 2),
+                              "quality": x.get("quality"), "grade": (x.get("algo") or {}).get("grade_ar")})
             if not k:
                 kind = "شراء" if side == "call" else "بيع"
                 skipped.append({"symbol": s, "min_cost": low, "why": (f"أرخصُ عقد {kind} يستوفي الشروط كلفتُه {low:,.0f} دولار — فوق الميزانية"
@@ -768,9 +774,27 @@ async def run(budget: float) -> dict:
                                  if scan_us else "لا مسحَ حديثٌ لصقر — لا توصيةَ جديدةَ حتى يمسح السوق.")},
                "limits": {"min_dte": MIN_DTE, "max_dte": MAX_DTE, "min_oi": MIN_OI, "max_spread": int(MAX_SPREAD * 100)}}
         cache.set(f"optpicks:res2:{int(budget)}", res, RES_TTL)
+        save_costs(costs)
         return res
     finally:
         _JOB.update(on=False, msg="")
+
+
+def _costs_path() -> str:
+    return os.path.join(os.path.dirname(_book_path()), "costs.json")
+
+
+def save_costs(costs: list[dict]) -> None:
+    """‏D979: آخرُ قياسٍ لكلفة الدخول في فرص اليوم القويّة — يُحفظ مع وقته (لا يُحسب الربح منه: كلفةٌ لا وعد)."""
+    from app.core.state_file import save_json
+    if costs:
+        save_json(_costs_path(), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                  "items": sorted(costs, key=lambda c: -(c.get("quality") or 0))})
+
+
+def load_costs() -> dict:
+    from app.core.state_file import load_json
+    return load_json(_costs_path()) or {}
 
 
 def cached(budget: float) -> dict | None:
