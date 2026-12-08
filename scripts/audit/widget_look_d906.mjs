@@ -3,7 +3,7 @@
 // والألوانُ مشبعةٌ جميلة — أمّا حقّنا فدون المستوى، ولم أجد صقر في الويدجت». سكربتُ Scriptable نفسُه (من ‏widgetScript.ts) في محاكيه:
 //   ١ الداكنُ أسودُ تامّ (#000000) في القائمة والملخّص، والربحُ والخسارةُ بألوان النظام المشبعة (#30d158 · #ff453a)، والفاتحُ كما كان
 //   ٢ الشعارُ يُطلب صورةً (‏?fmt=png) — لا SVG لا يقرؤه Scriptable
-//   ٣ الرأس: زرُّ صقر، وحالةُ السوق بنقطةٍ بلونها وكلمتِها (مفتوح · قبل الافتتاح · مزاد الإغلاق · مغلق · عطلة)، والوقت، واسمُ القائمة —
+//   ٣ الرأس (‏D962: بلا زرّ صقر): حالةُ السوق بنقطةٍ بلونها وكلمتِها (مفتوح · قبل الافتتاح · مزاد الإغلاق · مغلق · عطلة)، والوقت، واسمُ القائمة —
 //      وبلا حالةٍ من الخادم لا نقطة، والصغيرُ بلا زرٍّ ولا حالة
 //   ٤ الصفّ كتريدنق فيو: شعارٌ ‏30 دائريّ، ورمزٌ عريض 14، وسعرٌ وتغيّرٌ بلونه — بلا اسمٍ مبتور؛ وفاصلٌ تحت النصّ إلّا في الصفّ الأخير
 //   ٥ كلُّ خطٍّ ≥ 9.5، وكلُّ نصٍّ ≥ 4.5:1 على الأسود
@@ -105,14 +105,14 @@ for (const [st, [word, dot]] of Object.entries(LBL)) {
   const h = e.widget?.items?.[0];
   const ht = walk(h).t, hs = walk(h).s;
   const d = ht.find(t => t.text === "●");
-  heads.push(st + ":" + (ht.some(t => t.text === word) && d?.textColor?.dark === dot && hs.some(s => s.url === `${ORIGIN}/watchlist?tab=lab`)
+  heads.push(st + ":" + (ht.some(t => t.text === word) && d?.textColor?.dark === dot && !hs.some(s => s.url) && !ht.some(t => t.text === "صقر")
     && ht.some(t => t.text === "21:55") && ht.some(t => t.text === "السوق السعودي" && t.font?.w === "b")));
 }
 const none = await run({ family: "medium", param: "list", server: ok(DATA(null)) });
 const small = await run({ family: "small", param: "list", server: ok(DATA("open")) });
 say(heads.every(x => x.endsWith("true")) && !walk(none.widget?.items?.[0]).t.some(t => t.text === "●")
     && !walk(small.widget).t.some(t => t.text === "●" || t.text === "صقر"),
-    "٣ الرأس: صقر وحالةُ السوق بنقطةٍ بلونها وكلمتِها والوقتُ واسمُ القائمة — وبلا حالةٍ لا نقطة، والصغيرُ بلا زرٍّ ولا حالة", heads.join(" · "));
+    "٣ الرأس: حالةُ السوق بنقطةٍ بلونها وكلمتِها والوقتُ واسمُ القائمة، بلا زرّ صقر (‏D962) — وبلا حالةٍ لا نقطة، والصغيرُ بلا حالة", heads.join(" · "));
 
 // ٤ الصفّ
 const rows = (L.widget?.items || []).filter(x => x instanceof WStack && x.dir === "h" && x.items.filter(y => y instanceof WStack).length === 2);

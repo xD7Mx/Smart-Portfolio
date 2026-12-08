@@ -10,8 +10,7 @@
    والأرقامُ لاتينية، والنصُّ عربيّ، والمحاذاةُ يمين.
 
    ‏D900 (المالك 2026-12-03: «ضع زرّاً في الويدجت لصقر أيضاً — … ظهر لي بالنصّ عندما استخدمته»):
-     · في المتوسّط والكبير زرُّ «صقر» يفتح مكتبَه (‏/watchlist?tab=lab): في سطر الثروة بالملخّص فلا يزيد الويدجتَ طولاً، وفي رأس القائمة.
-       والصغيرُ وشاشةُ القفل هدفٌ واحدٌ في iOS (رابطُ الويدجت كلِّه) فلا زرَّ فيهما. وأرضيّتُه ‏--field وإطارُه ‏--hairline وكلمتُه ‏--brand-ink.
+     · كان في المتوسّط والكبير زرُّ «صقر» — أُزيل بأمر المالك (‏D962، 2026-12-08: «لا أريد زرّ صقر في الويدجت»).
      · كلُّ رسالةٍ تذكر الخادمَ الذي يقرؤه السكربت: السكربتُ يحمل عنوانَ التطبيق الذي نُسخ منه، فإن نُسخ قبل نقل التطبيق بقي يطلب
        الخادمَ السابق ورسم «تعذّر التحديث» نصّاً — فيُعرف السببُ من الويدجت نفسه، والرسالةُ تدلّ على نسخه من جديد.
      · وخطأٌ غيرُ متوقَّع يرسمه Scriptable نصّاً أحمرَ بالإنجليزية — فيُعرض رسالةً عربيةً «تعذّر العرض» بسببه وبالخادم.
@@ -21,7 +20,7 @@
      · الخلفيةُ في الداكن سوداءُ تماماً (#000000)، والربحُ والخسارةُ بألوان النظام المشبعة (#30d158 · #ff453a) — والفاتحُ كما كان.
      · الشعارُ صورةٌ من الخادم (‏?fmt=png): شعاراتُنا رسومُ SVG لا يقرؤها Scriptable فكان يرسم دائرةً برقم الرمز.
      · الصفُّ كتريدنق فيو: الشعارُ ثمّ الرمزُ، وتحته السعرُ وتغيّرُه بلونه — بلا اسمٍ مبتورٍ بنقاط؛ وفاصلٌ رفيعٌ يبدأ بعد الشعار.
-     · رأسُ القائمة: زرُّ صقر، وحالةُ السوق بنقطةٍ ملوّنة (مفتوح · قبل الافتتاح · مزاد الإغلاق · مغلق · عطلة)، ووقتُ التحديث، واسمُ القائمة. */
+     · رأسُ القائمة: حالةُ السوق بنقطةٍ ملوّنة (مفتوح · قبل الافتتاح · مزاد الإغلاق · مغلق · عطلة)، ووقتُ التحديث، واسمُ القائمة. */
 
 const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشاشة الرئيسية (Scriptable)
 // يقرأ ملخّصَ محفظتك من خادم التطبيق برمز الويدجت (من الإعدادات ← ويدجت الآيفون).
@@ -32,10 +31,9 @@ const SCRIPT = String.raw`// المحفظة الذكية — ويدجت الشا
 
 const ORIGIN = __ORIGIN__;
 const API = __API__;
-const ROOM = __ROOM__;                                     // ‏D942: قسمُ التداول الآلي لصاحب الرمز
+const ROOM = __ROOM__;                                     // ‏D942 — يبقى ليحمله التحديثُ الذاتيّ إلى القالب كما هو (‏D962: لا زرَّ لصقر)
 const VERSION = __VERSION__;                               // ‏D950: نسخةُ هذا السكربت — يُقارَن بنسخة الخادم
 const LABEL = __LABEL__;                                   // ‏D951: إصدارُه كما يُعرض (تاريخُ صدوره)
-const SAQR = ORIGIN + ROOM;                                // ‏D900: مكتبُ صقر في التطبيق
 const HOST = ORIGIN.replace(/^https?:\/\//, "");          // ‏D900: الخادمُ الذي يقرؤه هذا السكربت — يُذكر في كلّ رسالة
 const KEY = "smart_portfolio_widget_token";
 const CACHE = "smart_portfolio_widget.json";
@@ -46,7 +44,7 @@ const COL = {
   bg: C("#ffffff", "#000000"), ink: C("#111111", "#ffffff"), muted: C("#4a4a4a", "#b3b3b3"),   // ‏D906: أسودُ تامٌّ في الداكن
   brand: C("#4f46e5", "#a5b4fc"), line: C("#e6e6e6", "#242424"),
   pos: C("#15803d", "#30d158"), neg: C("#b91c1c", "#ff453a"),                                  // ‏D906: ألوانُ النظام المشبعة
-  field: C("#f7f3ec", "#1a1a1a"),                          // ‏--field: الحقولُ والأزرارُ الشبحية (‏D900: زرُّ صقر)
+  field: C("#f7f3ec", "#1a1a1a"),                          // ‏--field: أرضيّةُ شارة «تحديث متاح»
   warn: C("#b45309", "#ffd60a"),
 };
 // ‏D906: حالةُ السوق من الخادم (‏market_state) ← كلمتُها ولونُ نقطتها
@@ -141,7 +139,7 @@ async function doUpdate() {
                        ["عرض الويدجت", "تمّ"]);
   if (go === 0) { try { Safari.open(runLink(false)); } catch (e) {} }
 }
-// ‏D951: شارةُ «تحديث متاح» — محلَّ الوقت في الرأس، بأرضيّة الحقول وإطارها وكلمةٍ بلون العلامة (كزرّ صقر)
+// ‏D951: شارةُ «تحديث متاح» — محلَّ الوقت في الرأس، بأرضيّة الحقول وإطارها وكلمةٍ بلون العلامة
 function updatePill(parent) {
   const b = parent.addStack();
   b.url = updateLink();
@@ -197,22 +195,6 @@ function row(parent, label, value, color, size) {
   return s;
 }
 
-// ‏D900: زرُّ صقر — رابطُ جزءٍ من الويدجت لا يعمل في iOS إلا في المتوسّط والكبير؛ ارتفاعُه ثابتٌ وعرضُه بقدر كلمته
-function saqr(parent, h) {
-  const b = parent.addStack();
-  b.url = SAQR;
-  b.size = new Size(0, h);
-  b.setPadding(0, 12, 0, 12);
-  b.layoutHorizontally();
-  b.centerAlignContent();
-  b.backgroundColor = COL.field;
-  b.borderColor = COL.line;
-  b.borderWidth = 1;
-  b.cornerRadius = h / 2;
-  const t = b.addText("صقر"); t.font = Font.boldSystemFont(h >= 24 ? 13 : 11); t.textColor = COL.brand; t.lineLimit = 1;
-  return b;
-}
-
 function header(w, d, stale) {
   const s = w.addStack();
   s.layoutHorizontally();
@@ -230,13 +212,7 @@ function build(d, stale, family) {
   header(w, d, stale);
   w.addSpacer(6);
   txt(w, "إجمالي الثروة", 10, COL.muted, false);
-  if (family === "small") txt(w, n0(d.wealth), 22, COL.ink, true);
-  else {                                                     // ‏D900: الزرُّ في سطر الثروة — أقصرُ من رقمها فلا يزيد الطول
-    const r = w.addStack(); r.layoutHorizontally(); r.centerAlignContent();
-    saqr(r, 28);
-    r.addSpacer();
-    txt(r, n0(d.wealth), 26, COL.ink, true);
-  }
+  txt(w, n0(d.wealth), family === "small" ? 22 : 26, COL.ink, true);   // ‏D962 (المالك: «لا أريد زرّ صقر في الويدجت»)
   const day = d.day_change == null ? NA : sg(d.day_change) + abs0(d.day_change) + "  (" + pct(d.day_change_pct) + ") اليوم";
   txt(w, day, 11, tone(d.day_change), true);
   w.addSpacer(family === "small" ? 6 : 8);
@@ -325,9 +301,8 @@ async function buildList(d, stale, family) {
   const cap = one ? rows : rows * 2;
   const shown = items.slice(0, cap);
   const imgs = await Promise.all(shown.map(it => logo(it.logo)));
-  // الرأس: صقر · حالةُ السوق · الوقت ……… اسمُ القائمة
+  // الرأس: حالةُ السوق · الوقت ……… اسمُ القائمة (‏D962: بلا زرّ صقر)
   const h = w.addStack(); h.layoutHorizontally(); h.centerAlignContent();
-  if (!one) { saqr(h, 20); h.addSpacer(8); }                 // ‏D900
   const mk = d.market && MKT[d.market.status];
   if (mk && !one) {
     const dot = h.addText("●"); dot.font = Font.systemFont(10); dot.textColor = COL[mk[1]];
@@ -476,11 +451,11 @@ export const WIDGET_TEMPLATE = SCRIPT;
 export const WIDGET_VERSION = fnv(SCRIPT);
 /** ‏D951: إصدارُ القالب كما يُعرض وما الجديدُ فيه — يُحدَّث مع كلّ تغييرٍ في القالب (والحارسُ يربط البصمةَ بالإصدار) */
 export const WIDGET_RELEASE = {
-  label: "2026.12.06",
+  label: "2026.12.08",
   notes: [
-    "تحديثٌ تلقائيّ: يحدّث الويدجتُ نفسَه في الخلفية حين يصدر إصدارٌ جديد، بلا نسخٍ ولا ضغطة.",
-    "خلفيةٌ سوداءُ تامّة في الوضع الداكن، وألوانٌ مشبعةٌ للربح والخسارة.",
-    "شعاراتُ الشركات وحالةُ السوق، وزرُّ «صقر» في الحجمين المتوسط والكبير.",
+    "تصميمٌ أبسط للملخّص وقوائم المراقبة دون زرّ «صقر».",
+    "تحديثٌ تلقائيّ في الخلفية عند صدور كلّ إصدارٍ جديد.",
+    "خلفيةٌ سوداء في الوضع الداكن، وشعاراتُ الشركات وحالةُ السوق.",
   ],
 };
 

@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────
 // D900 — المالك (2026-12-03): «ضع زرّاً في الويدجت لصقر أيضاً — الويدجت سكريبتبل لا يدعم الآيفون: ظهر لي بالنصّ عندما استخدمته».
 // سكربتُ Scriptable نفسُه (من ‏widgetScript.ts كما يُنسخ) في محاكيه، ثمّ بطاقةُ الويدجت في المتصفّح:
-//   ١ الملخّصُ المتوسّطُ والكبير: زرُّ «صقر» واحدٌ يفتح مكتبَه (‏/watchlist?tab=lab) في سطر الثروة — فلا يزيد الويدجتَ طولاً —
+//   ‏D962 (المالك 2026-12-08: «لا أريد زرّ صقر في الويدجت»): الحارسُ يمنع عودته — الأحجامُ كلُّها هدفٌ واحدٌ بلا زرّ:
+//   ١ الملخّصُ المتوسّطُ والكبير: لا زرَّ (كان «صقر» في سطر الثروة) —
 //      وبقيّةُ الويدجت تفتح المحفظةَ كما كانت.
 //   ٢ القائمةُ المتوسّطةُ والكبيرة: الزرُّ في رأسها، وصفوفُها كما كانت (ثلاثةٌ وثمانية) وتفتح القائمة.
 //   ٣ الصغيرُ وشاشةُ القفل هدفٌ واحدٌ في iOS: لا زرّ.
@@ -100,10 +101,10 @@ for (const fam of ["medium", "large"]) {
   const e = await run({ family: fam, server: ok(SUM) });
   const L = links(e.widget), b = L[0], row = b?.parent;
   const rowWords = row ? words(row) : [];
-  say(!e.err && L.length === 1 && b.url === SAQR && words(b).join() === "صقر" && row?.dir === "h" && rowWords.includes("10,500")
-      && (e.widget?.items || []).includes(row) && b.size?.h === 28 && e.widget?.url === `${ORIGIN}/portfolio`,
-      `١ الملخّصُ ${fam === "medium" ? "المتوسّط" : "الكبير"}: زرُّ «صقر» واحدٌ يفتح مكتبَه في سطر الثروة (ارتفاعُه 28 دون سطر رقمٍ بخطّ 26)، وبقيّةُ الويدجت تفتح المحفظة`,
-      e.err || JSON.stringify({ n: L.length, url: b?.url, h: b?.size?.h, row: rowWords, w: e.widget?.url }));
+  const all = words(e.widget);
+  say(!e.err && L.length === 0 && all.includes("10,500") && !all.includes("صقر") && e.widget?.url === `${ORIGIN}/portfolio`,
+      `١ ‏D962 الملخّصُ ${fam === "medium" ? "المتوسّط" : "الكبير"}: لا زرَّ «صقر» — الثروةُ في سطرها، والويدجتُ كلُّه يفتح المحفظة`,
+      e.err || JSON.stringify({ n: L.length, url: b?.url, w: e.widget?.url, saqr: all.includes("صقر") }));
 }
 
 // ٢ القائمة
@@ -111,10 +112,10 @@ for (const [fam, nrows] of [["medium", 3], ["large", 8]]) {
   const e = await run({ family: fam, param: "list", server: ok(LIST) });
   const L = links(e.widget), b = L[0], head = (e.widget?.items || []).find(x => x instanceof WStack);
   const rows = (e.widget?.items || []).filter(x => x instanceof WStack && x.dir === "h" && x.items.filter(y => y instanceof WStack).length === 2);
-  say(!e.err && L.length === 1 && b.url === SAQR && b.parent === head && words(head).includes("محفظتي") && rows.length === nrows
-      && b.size?.h === 20 && e.widget?.url === `${ORIGIN}/watchlist`,
-      `٢ القائمةُ ${fam === "medium" ? "المتوسّطة" : "الكبيرة"}: الزرُّ في رأسها، وصفوفُها ${nrows} كما كانت وتفتح القائمة`,
-      e.err || JSON.stringify({ n: L.length, h: b?.size?.h, rows: rows.length, head: head ? words(head) : null }));
+  say(!e.err && L.length === 0 && words(head).includes("محفظتي") && !words(e.widget).includes("صقر") && rows.length === nrows
+      && e.widget?.url === `${ORIGIN}/watchlist`,
+      `٢ ‏D962 القائمةُ ${fam === "medium" ? "المتوسّطة" : "الكبيرة"}: رأسُها بلا زرّ «صقر»، وصفوفُها ${nrows} كما كانت وتفتح القائمة`,
+      e.err || JSON.stringify({ n: L.length, rows: rows.length, head: head ? words(head) : null }));
 }
 
 // ٣ هدفٌ واحد: الصغيرُ وشاشةُ القفل
@@ -130,17 +131,11 @@ say(single.every(s => s.endsWith(":0")), "٣ الصغيرُ وشاشةُ الق�
 const g = readFileSync(join(FRONT, "src/styles/globals.css"), "utf8");
 const tok = name => [...g.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`, "g"))].map(x => x[1].toLowerCase());
 {
-  const e = await run({ family: "medium", server: ok(SUM) });
-  const b = links(e.widget)[0], t = b ? texts(b)[0] : null;
-  const lo = c => String(c || "").toLowerCase();
-  const fromTok = b && t && tok("field").includes(lo(b.backgroundColor?.light)) && tok("field").includes(lo(b.backgroundColor?.dark))
-    && tok("hairline").includes(lo(b.borderColor?.light)) && tok("hairline").includes(lo(b.borderColor?.dark)) && b.borderWidth === 1
-    && tok("brand-ink").includes(lo(t.textColor?.light)) && tok("brand-ink").includes(lo(t.textColor?.dark))
-    && b.backgroundColor.light !== b.backgroundColor.dark;
-  const cl = t ? cr(t.textColor.light, b.backgroundColor.light) : 0, cd = t ? cr(t.textColor.dark, b.backgroundColor.dark) : 0;
-  say(fromTok && cl >= 4.5 && cd >= 4.5 && (t.font?.size ?? 0) >= 11 && b.cornerRadius === 14,
-      "٤ الزرُّ من رموز التطبيق (‏--field · --hairline · --brand-ink)، وكلمتُه على أرضيّته ≥ 4.5:1 في المظهرين، وخطُّه ≥ 11، وحوافُّه مستديرة",
-      `فاتح ${cl.toFixed(2)} · داكن ${cd.toFixed(2)} · خطّ ${t?.font?.size}`);
+  // ‏D962: لا زرَّ «صقر» في السكربت نفسه — لا دالّتُه ولا رابطُ مكتبه
+  const src = readFileSync(join(FRONT, "src/lib/widgetScript.ts"), "utf8");
+  const tpl = src.slice(src.indexOf("const SCRIPT = String.raw`"), src.indexOf("export const WIDGET_TEMPLATE"));
+  say(!/function saqr\(/.test(tpl) && !/\bSAQR\b/.test(tpl) && !/addText\("صقر"\)/.test(tpl),
+      "٤ ‏D962 السكربتُ بلا زرّ «صقر»: لا دالّتُه ولا رابطُ مكتبه ولا كلمتُه");
 }
 
 // ٥ الرسائلُ تذكر الخادم
@@ -166,9 +161,9 @@ say(shown(b1) && shown(b2) && shown(b3) && shown(b4) && hostLine(b1) && hostLine
 const card = readFileSync(join(FRONT, "src/components/settings/WidgetCard.tsx"), "utf8");
 const stepsSrc = card.slice(card.indexOf('data-role="widget-steps"'), card.indexOf("</ol>", card.indexOf('data-role="widget-steps"')));
 const li = [...stepsSrc.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(x => x[1].replace(/<[^>]+>/g, ""));
-say(li.length === 5 && /تعديل الويدجت/.test(li[3]) && /Script/.test(li[3]) && /المحفظة الذكية/.test(li[3]) && /بالإنجليزية/.test(li[3])
-    && /مكان/.test(li[1]) && /صقر/.test(card.slice(card.indexOf("<h2"), card.indexOf("</p>", card.indexOf("<h2")))),
-    "٧ الخطواتُ خمسٌ كما كانت: «تعديل الويدجت ← Script ← المحفظة الذكية» صريحة (قبلها نصٌّ بالإنجليزية)، والنسخُ الجديد مكانَ القديم، والوصفُ يذكر زرَّ صقر",
+say(li.length === 5 && /تعديل الويدجت/.test(li[3]) && /Script/.test(li[3]) && /المحفظة الذكية/.test(li[3])
+    && /مكان/.test(li[1]) && !/صقر/.test(card.slice(card.indexOf("<h2"), card.indexOf("</p>", card.indexOf("<h2")))),
+    "٧ الخطواتُ خمس: «تعديل الويدجت ← Script ← المحفظة الذكية» صريحة، والنسخُ مكانَ السابق، والوصفُ بلا زرّ صقر (‏D962)",
     li.map(s => s.slice(0, 40)).join(" ‖ "));
 
 const PORT = 5394;
@@ -236,10 +231,10 @@ for (const [k, usedH] of [["stale", 49], ["fresh", 0.1], ["never", null], ["edge
 await browser.close();
 stop();
 const s = res.stale || {};
-say(s.n === 1 && /لم يتّصل الويدجت بهذا الخادم منذ يومين/.test(s.text || "") && /انسخ السكربت من جديد/.test(s.text || "")
+say(s.n === 1 && /لم يتّصل الويدجت منذ يومين/.test(s.text || "") && /انسخ السكربت/.test(s.text || "")
     && [s.light, s.dark].every(x => x && x.cr >= 4.5 && x.fs >= 9.5 && x.dir === "rtl" && (x.ta === "start" || x.ta === "right"))
     && s.light?.anim && s.light.anim !== "none",
-    "٧ب ويدجتٌ سكت نصفَ يوم: «لم يتّصل الويدجت بهذا الخادم منذ …» ودليلُ النسخ — يميناً بخطٍّ ≥ 9.5 وتباينٍ ≥ 4.5:1 في المظهرين، بحركة",
+    "٧ب ويدجتٌ سكت نصفَ يوم: «لم يتّصل الويدجت منذ …» ودليلُ النسخ — يميناً بخطٍّ ≥ 9.5 وتباينٍ ≥ 4.5:1 في المظهرين، بحركة",
     JSON.stringify({ t: (s.text || "").slice(0, 60), light: s.light, dark: s.dark }));
 say(res.fresh?.n === 0 && res.never?.n === 0 && res.edge?.n === 0,
     "٧ج ولا تنبيهَ لويدجتٍ يتحدّث (قبل نصف يوم) ولا لرمزٍ لم يُستعمل بعد", JSON.stringify({ fresh: res.fresh?.n, never: res.never?.n, edge: res.edge?.n }));

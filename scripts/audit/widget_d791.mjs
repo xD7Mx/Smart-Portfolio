@@ -257,10 +257,10 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   if (!(await card.count())) { say(false, `${label}: بطاقةُ «ويدجت الآيفون» لم تُرسم في الإعدادات`); await ctx.close(); continue; }
   const txt = sel => page.locator(sel).first().innerText().catch(() => "");
   const steps = await page.locator('[data-role="widget-steps"] li').count();
-  say((await txt('[data-role="widget-card"] h2')) === "ويدجت الآيفون" && (await txt('[data-role="widget-status"]')) === "لا رمز" && steps === 5
+  say((await txt('[data-role="widget-card"] h2')) === "ويدجت الآيفون" && (await txt('[data-role="widget-status"]')) === "لا يوجد رمز" && steps === 5
       && await page.locator('[data-role="widget-copy-script"]').isVisible() && await page.locator('[data-role="widget-create"]').isVisible()
       && (await page.locator('[data-role="widget-revoke"]').count()) === 0,
-      `${label}: ١ البطاقةُ في الإعدادات بخطواتها الخمس وحالِ الرمز «لا رمز» وزرَّي النسخ والإنشاء`, `${steps} خطوات`);
+      `${label}: ١ البطاقةُ في الإعدادات بخطواتها الخمس وحالِ الرمز «لا يوجد رمز» وزرَّي النسخ والإنشاء`, `${steps} خطوات`);
 
   // ٢ · نسخُ السكربت
   await page.locator('[data-role="widget-copy-script"]').click();
@@ -282,7 +282,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.waitForTimeout(200);
   const copiedTok = await page.evaluate(() => window.__copied.at(-1) || "");
   say(calls.post === 1 && dialogs === 0 && tokVal === TOKEN && anim && anim !== "none" && st1.includes("نافذ") && st1.includes(TOKEN.slice(-4))
-      && copiedTok === TOKEN && (await txt('[data-role="widget-create"]')).includes("رمزٌ جديد") && await page.locator('[data-role="widget-revoke"]').isVisible(),
+      && copiedTok === TOKEN && (await txt('[data-role="widget-create"]')).includes("رمز جديد") && await page.locator('[data-role="widget-revoke"]').isVisible(),
       `${label}: ٣ «إنشاء رمز» يعرض الرمزَ مرّةً بحركةٍ ويُنسخ، والحالُ «نافذ · ينتهي بـ ${TOKEN.slice(-4)}» ويظهر «إلغاء الرمز»`,
       JSON.stringify({ post: calls.post, anim, st1 }));
 
@@ -347,7 +347,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   confirmAnswer = true;
   await page.locator('[data-role="widget-revoke"]').click();
   await page.waitForTimeout(600);
-  say(dialogs === 2 && calls.del === 1 && (await txt('[data-role="widget-status"]')) === "لا رمز" && (await page.locator('[data-role="widget-token"]').count()) === 0
+  say(dialogs === 2 && calls.del === 1 && (await txt('[data-role="widget-status"]')) === "لا يوجد رمز" && (await page.locator('[data-role="widget-token"]').count()) === 0
       && (await page.locator('[data-role="widget-revoke"]').count()) === 0,
       `${label}: ٥ «إلغاء الرمز» بعد تأكيدٍ يوقفه: «لا رمز» ويختفي الرمزُ المعروض`, JSON.stringify({ dialogs, del: calls.del }));
   say(errs.length === 0, `${label}: لا خطأ في الصفحة`, errs[0] || "");

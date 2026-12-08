@@ -68,32 +68,31 @@ export default function WidgetCard() {
     <div className="card widget-card" data-role="widget-card">
       <h2 className="card-title mb-1">ويدجت الآيفون</h2>
       <p className="text-xs text-[var(--ink-muted)] mb-4">
-        يعرض على الشاشة الرئيسية وشاشة القفل الثروةَ وتغيّرَ اليوم وصافي الربح وعائدَ المحفظة ومؤشرَ تاسي، بالأرقام ذاتها المعتمدة في التطبيق؛
-        وفي الحجمين المتوسط والكبير زرُّ «صقر» يفتح قسمَ التداول الآلي.
+        يعرض الثروةَ وتغيّرَ اليوم وصافيَ الربح وعائدَ المحفظة ومؤشرَ تاسي على الشاشة الرئيسية وشاشة القفل.
       </p>
 
       <section className="widget-sec" aria-label="حالة الرمز">
         <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm">
           <span className="text-[var(--ink-muted)]">رمز الويدجت</span>
           <span className={active ? "tag-g widget-on" : "tag-n"} data-role="widget-status">
-            {active ? <>نافذ · ينتهي بـ <span dir="ltr" className="tabular-nums">{st?.hint}</span></> : "لا رمز"}
+            {active ? <>نافذ · ينتهي بـ <span dir="ltr" className="tabular-nums">{st?.hint}</span></> : "لا يوجد رمز"}
           </span>
         </div>
         {active && (
           <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm">
-            <span className="text-[var(--ink-muted)]">آخر تحديث للويدجت</span>
+            <span className="text-[var(--ink-muted)]">آخر تحديث</span>
             <span className={quiet ? "text-[var(--warn-ink)]" : "text-[var(--ink)]"}>{used || "لم يُستخدم بعد"}</span>
           </div>
         )}
         {active && !!st?.used && (
           /* ‏D951: إصدارُ السكربت الذي على الجوّال (يرسله الويدجت مع كلّ طلب) مقابلَ آخر إصدارٍ منشور */
           <div className="flex justify-between items-center py-2 border-b border-[var(--hairline)] text-sm gap-3">
-            <span className="text-[var(--ink-muted)] shrink-0">إصدار الويدجت على جوّالك</span>
+            <span className="text-[var(--ink-muted)] shrink-0">الإصدار</span>
             <span data-role="widget-ver" data-state={verState}
                   className={verState === "current" ? "tag-g" : "text-[var(--warn-ink)] text-left"}>
               {verState === "current" ? <>محدَّث · <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span></>
-                : verState === "behind" ? <>يتوفّر الإصدار <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span> — يُحدَّث تلقائياً خلال دقائق</>
-                : "إصدارٌ لا يتحدّث بضغطة — انسخ السكربت مرّةً أخيرة (الخطوة 2)"}
+                : verState === "behind" ? <>يُحدَّث إلى <span dir="ltr" className="tabular-nums">{WIDGET_RELEASE.label}</span></>
+                : "يلزم نسخ السكربت مرّةً واحدة"}
             </span>
           </div>
         )}
@@ -105,7 +104,7 @@ export default function WidgetCard() {
         )}
         {quiet && (
           <p className="widget-quiet fade-in" data-role="widget-quiet">
-            لم يتّصل الويدجت بهذا الخادم {used}. إن كان مضافاً إلى شاشتك فانسخ السكربت من جديد والصقه مكان السابق في Scriptable.
+            لم يتّصل الويدجت {used}. انسخ السكربت والصقه مكان السابق في Scriptable.
           </p>
         )}
       </section>
@@ -113,39 +112,39 @@ export default function WidgetCard() {
       <section className="widget-sec mt-4" aria-label="خطوات الإعداد">
         <h3 className="widget-h">خطوات الإعداد</h3>
         <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-2.5" data-role="widget-steps">
-        <li>ثبّت تطبيق <b>Scriptable</b> من متجر التطبيقات (مجاني).</li>
-        <li>انسخ سكربت الويدجت، ثمّ في Scriptable اضغط <b>+</b> والصق السكربت وسمّه «المحفظة الذكية»؛ وإن وُجد سكربتٌ سابق فاحذف نصّه والصق الجديد مكانه. وبعدها يحدّث الويدجتُ نفسَه تلقائياً في الخلفية كلّما صدر إصدارٌ جديد — بلا نسخٍ ولا ضغطة.
+        <li>ثبّت تطبيق <b>Scriptable</b> من متجر التطبيقات.</li>
+        <li>انسخ السكربت، وأنشئ في Scriptable سكربتاً باسم «المحفظة الذكية» والصقه فيه، أو الصقه مكان السكربت السابق.
           <span className="widget-act">
             <button type="button" className="btn-ghost widget-btn" data-role="widget-copy-script" onClick={() => copy("script", scriptFor())}>
               {copied === "script" ? <Check size={15} /> : <Copy size={15} />}
-              <span>{copied === "script" ? "نُسخ السكربت" : "نسخ سكربت الويدجت"}</span>
+              <span>{copied === "script" ? "نُسخ السكربت" : "نسخ السكربت"}</span>
             </button>
           </span>
         </li>
-        <li>أنشئ رمزاً وانسخه، ثمّ شغّل السكربت مرّةً واحدة في Scriptable والصق الرمز عند طلبه.
+        <li>أنشئ رمزاً وانسخه، ثمّ شغّل السكربت في Scriptable والصق الرمز عند طلبه.
           <span className="widget-act">
             <button type="button" className="btn-primary widget-btn" data-role="widget-create" disabled={create.isPending}
               onClick={() => {
-                if (active && !window.confirm("إنشاء رمز جديد يُلغي الرمز الحالي، ويتوقّف الويدجت حتى يُلصق الجديد في Scriptable. هل تريد المتابعة؟")) return;
+                if (active && !window.confirm("سيُلغى الرمز الحالي. هل تريد المتابعة؟")) return;
                 create.mutate();
               }}>
-              <KeyRound size={15} /><span>{active ? "رمزٌ جديد" : "إنشاء رمز"}</span>
+              <KeyRound size={15} /><span>{active ? "رمز جديد" : "إنشاء رمز"}</span>
             </button>
             {active && (
               <button type="button" className="btn-ghost widget-btn widget-revoke" data-role="widget-revoke" disabled={revoke.isPending}
-                onClick={() => { if (window.confirm("إلغاء الرمز يوقف الويدجت فوراً. هل تريد المتابعة؟")) revoke.mutate(); }}>
+                onClick={() => { if (window.confirm("سيتوقّف الويدجت عن التحديث. هل تريد المتابعة؟")) revoke.mutate(); }}>
                 <Trash2 size={15} /><span>إلغاء الرمز</span>
               </button>
             )}
           </span>
         </li>
-        <li>اضغط مطوّلاً على الشاشة الرئيسية ← <b>+</b> ← Scriptable ← اختر الحجم وأضفه؛ ثمّ اضغط مطوّلاً على الويدجت ← «تعديل الويدجت» ← <b dir="ltr">Script</b> ← «المحفظة الذكية». وقبل ذلك يعرض الويدجت نصّاً بالإنجليزية.</li>
-        <li>اختياري: في خانة <b>Parameter</b> اكتب <span dir="ltr">all</span> لعرض المحافظ مجتمعة، أو قيمة إحدى قوائم المراقبة أدناه لعرض شركاتها بأسعارها في عمودين.</li>
+        <li>أضف ويدجت Scriptable إلى الشاشة الرئيسية، ثمّ اختر من «تعديل الويدجت» في خانة <b dir="ltr">Script</b> السكربت «المحفظة الذكية».</li>
+        <li>اختياري: اكتب في خانة <b>Parameter</b> القيمة <span dir="ltr">all</span> لعرض المحافظ مجتمعة، أو قيمة إحدى قوائم المراقبة أدناه.</li>
         </ol>
         {err && <p className="text-xs text-[var(--neg-ink)] mt-2" role="alert">{err}</p>}
         {fresh && (
           <div className="widget-token fade-in mt-3" data-role="widget-token">
-            <p className="text-[12px] text-[var(--ink-muted)] mb-2">انسخ الرمز الآن والصقه في Scriptable؛ لن يُعرض مرّة أخرى.</p>
+            <p className="text-[12px] text-[var(--ink-muted)] mb-2">انسخ الرمز الآن؛ لن يُعرض مرّةً أخرى.</p>
             <div className="flex items-center gap-2">
               <code className="widget-token-val flex-1 min-w-0 truncate" dir="ltr" data-role="widget-token-val">{fresh}</code>
               <button type="button" className="btn-ghost widget-btn shrink-0" data-role="widget-copy-token" onClick={() => copy("token", fresh)}>
@@ -158,7 +157,7 @@ export default function WidgetCard() {
 
       <div className="widget-lists mt-4" data-role="widget-lists">
         <h3 className="widget-h">قوائم المراقبة في الويدجت</h3>
-        <span className="widget-lcap">انسخ القيمة والصقها في خانة <b>Parameter</b></span>
+        <span className="widget-lcap">تُلصق القيمة في خانة <b>Parameter</b></span>
         {([["list", "محفظتي"], ...groups.map((g: any) => [`list:${g.name}`, g.name])] as [string, string][]).map(([v, name]) => (
           <button key={v} type="button" className="widget-param" onClick={() => copy(v, v)} data-role="widget-param" data-param={v}>
             <span className="widget-pname">{name}</span>
@@ -171,18 +170,18 @@ export default function WidgetCard() {
       {/* ‏D860 (المالك 2026-12-01: «أضغط إضافة إلى الشاشة فتظهر المحفظةُ نفسُها — كيف أحدّد تطبيقَ الرسم؟»): تطبيقُ الرسم صفحتُه «/chart-app» ببيانه
           وأيقونته واسمه «الرسم» — والإضافةُ إلى الشاشة الرئيسية من سفاري وحده (لا من داخل تطبيق المحفظة المثبَّت: لا زرَّ مشاركةٍ فيه) */}
       <div className="widget-chartapp mt-5" data-role="widget-chartapp">
-        <h4 className="widget-ch"><CandlestickChart size={15} />تطبيقُ الرسم على الشاشة الرئيسية</h4>
+        <h4 className="widget-ch"><CandlestickChart size={15} />تطبيق الرسم على الشاشة الرئيسية</h4>
         <ol className="widget-steps text-[13px] text-[var(--ink)] space-y-1.5 mb-3">
-          <li>اضغط «نسخ رابط تطبيق الرسم» هنا.</li>
-          <li>افتح <b>سفاري</b> (لا تطبيقَ المحفظة المثبَّت) والصق الرابط وافتحه — ستظهر صفحةُ الرسم وحدها.</li>
-          <li>اضغط زرّ <b>المشاركة</b> ← «إضافة إلى الشاشة الرئيسية» — الاسمُ «الرسم» والأيقونةُ شموع؛ اضغط «إضافة».</li>
+          <li>انسخ رابط تطبيق الرسم.</li>
+          <li>افتح الرابط في <b>سفاري</b>.</li>
+          <li>اختر من زرّ <b>المشاركة</b> «إضافة إلى الشاشة الرئيسية».</li>
         </ol>
         <div className="flex items-center gap-2 flex-wrap">
           <button type="button" className="btn-primary widget-btn" data-role="widget-chartapp-copy"
             onClick={() => copy("chartapp", `${window.location.origin}/chart-app`)}>
             {copied === "chartapp" ? <Check size={15} /> : <Copy size={15} />}<span>{copied === "chartapp" ? "نُسخ الرابط" : "نسخ رابط تطبيق الرسم"}</span>
           </button>
-          <a className="btn-ghost widget-btn" href="/chart-app" data-role="widget-chartapp-open"><ExternalLink size={15} /><span>افتح تطبيقَ الرسم</span></a>
+          <a className="btn-ghost widget-btn" href="/chart-app" data-role="widget-chartapp-open"><ExternalLink size={15} /><span>فتح تطبيق الرسم</span></a>
           <code dir="ltr" className="widget-pval" data-role="widget-chartapp-url">{`${window.location.origin}/chart-app`}</code>
         </div>
       </div>
