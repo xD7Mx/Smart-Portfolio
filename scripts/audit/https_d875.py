@@ -6,7 +6,8 @@
 
   ١ خادمُ https يضمّ مواقعَ التطبيق نفسَها حرفاً بحرف (‏docker/nginx-app.conf = جسمُ خادم http) — فلا يختلف ما يُخدَم بالاسم عمّا بالأرقام.
   ٢ ‏nginx.conf: مسارُ التحدّي، وخادمُ الأرقام افتراضيٌّ يبقى على http، وملفُّ https يُضمّ بنمطٍ يقبل الغياب (لا يسقط قبل الشهادة).
-  ٣ القالب: http بالاسم → https عدا التحدّي، وwww → الاسمُ المجرّد، وTLS 1.2/1.3، وHSTS بلا اسمٍ فرعيّ.
+  ٣ القالب: http بالاسم → https عدا التحدّي، وwww → الاسمُ المجرّد، وTLS 1.2/1.3، وHSTS سنةً (‏D967) بلا اسمٍ فرعيّ —
+    ولا يُوضع إلا بعد أن تنجح تجربةُ التجديد (٥و).
   ٤ ‏nginx -t حقيقيٌّ على الإعداد قبل الشهادة وبعدها (بشهادةٍ ذاتيّةٍ للاختبار).
   ٥ سكربتُ الإعداد بين بدائل: الاسمُ لا يشير إلينا ← لا طلب؛ تجربةُ الاختبار تفشل ← لا طلبَ حقيقيّ؛ ‏nginx -t يرفض أو https لا يردّ ← يُرفع
     ملفُّ https ويعود nginx؛ والنجاحُ يضع سطرَ تجديدٍ واحداً لا يتكرّر — ولا إيميلَ يخرج إلى Let's Encrypt.
@@ -66,10 +67,10 @@ check("./docker/nginx-app.conf:/etc/nginx/sp-app.conf:ro" in dc and "./docker/ce
 # ── ٣ القالب
 check("return 301 https://@DOMAIN@$request_uri;" in tpl and tpl.count("location /.well-known/acme-challenge/ { root /var/www/certbot; }") == 1
       and "server_name www.@DOMAIN@;" in tpl and "ssl_protocols TLSv1.2 TLSv1.3;" in tpl
-      and 'add_header Strict-Transport-Security "max-age=604800" always;' in tpl and "includeSubDomains" not in tpl.split("# ")[0] + "".join(
+      and 'add_header Strict-Transport-Security "max-age=31536000" always;' in tpl and "max-age=604800" not in tpl and "includeSubDomains" not in tpl.split("# ")[0] + "".join(
           l for l in tpl.splitlines() if not l.lstrip().startswith("#"))
       and "include /etc/nginx/sp-app.conf;" in tpl and "/etc/nginx/ssl/live/@DOMAIN@/fullchain.pem" in tpl and "http2 on" not in tpl,
-      "٣ القالب: http بالاسم → https عدا التحدّي، وwww → المجرّد، وTLS 1.2/1.3، وHSTS أسبوعاً بلا أسماءٍ فرعيّة")
+      "٣ القالب: http بالاسم → https عدا التحدّي، وwww → المجرّد، وTLS 1.2/1.3، وHSTS سنةً (‏D967) بلا أسماءٍ فرعيّة")
 
 # ── ٤ nginx -t حقيقيّ
 NGINX = shutil.which("nginx")
@@ -121,6 +122,7 @@ exit 0
 echo "certbot $*" >> "$LOG"
 case "$*" in
   --version) echo "certbot 2.9.0" ;;
+  renew*--dry-run*) [ -n "${STUB_RENEW_FAIL:-}" ] && exit 1; exit 0 ;;
   *--dry-run*) [ -n "${STUB_DRY_FAIL:-}" ] && exit 1; exit 0 ;;
   *certonly*) mkdir -p "$SSL/live/$DOMAIN"; echo cert > "$SSL/live/$DOMAIN/fullchain.pem"; echo "Successfully received certificate." ;;
 esac
@@ -154,7 +156,7 @@ def run(env, **extra):
 
 res = {}
 for case, extra in (("dns", {"STUB_DNS_IP": "104.21.1.1"}), ("acme", {"STUB_NO_ACME": "1"}), ("dry", {"STUB_DRY_FAIL": "1"}),
-                    ("ngx", {"STUB_NGINX_BAD": "1"}), ("down", {"STUB_HTTPS_DOWN": "1"}), ("ok", {})):
+                    ("ngx", {"STUB_NGINX_BAD": "1"}), ("down", {"STUB_HTTPS_DOWN": "1"}), ("renew", {"STUB_RENEW_FAIL": "1"}), ("ok", {})):
     with tempfile.TemporaryDirectory() as td:
         T = pathlib.Path(td)
         env, root = world(T)
@@ -181,6 +183,13 @@ check(o[0] == 0 and o[2] and "server_name mahfazati.org;" in o[3] and "@DOMAIN@"
       and "--register-unsafely-without-email" in o[1] and "@" not in re.sub(r"@DOMAIN@", "", " ".join(l for l in o[1].splitlines() if l.startswith("certbot")))
       and o[1].index("--dry-run") < o[1].rindex("certbot certonly") and "--keep-until-expiring" in o[1],
       "٥د النجاح: ملفُّ https بالاسم، وسطرُ تجديدٍ واحدٌ لا يتكرّر بالإعادة وباقي الجدول كما هو — ولا إيميلَ يخرج", o[5][-200:] if o[0] else "")
+
+# ‏٥و (‏D967): ‏HSTS سنة ⇒ لا يُوضع موقعُ https إلا بعد أن تنجح تجربةُ التجديد نفسِه، وإلا بقي ما كان
+rn = res["renew"]
+check(rn[0] != 0 and not rn[2] and "certbot renew --dry-run --cert-name mahfazati.org" in rn[1]
+      and o[0] == 0 and o[1].index("certbot renew --dry-run") > o[1].rindex("certbot certonly")
+      and "--config-dir" in o[1].split("certbot renew --dry-run", 1)[1].splitlines()[0],
+      "٥و ‏HSTS سنة: تجربةُ التجديد بعد الشهادة وقبل التفعيل — تفشل ⇒ لا يُوضع ملفُّ https والموقعُ كما كان", rn[5][-160:] if rn[0] == 0 else "")
 
 # ‏٥هـ (‏D877 · قِيس على الخادم): الخادمُ لا يصل نفسَه بعنوانه العامّ — فكلُّ فحصٍ من داخله على 127.0.0.1 بالاسم نفسِه
 check(all("--resolve mahfazati.org:80:127.0.0.1" in l or "--resolve mahfazati.org:443:127.0.0.1" in l

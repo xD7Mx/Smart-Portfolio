@@ -661,6 +661,8 @@ python3 scripts/audit/email_auth_d892.py || _note "$LINENO"   # ‏D892 · D899:
 _node scripts/audit/email_ui_d892.mjs || _note "$LINENO"   # ‏D892: «نسيت كلمة المرور؟» والتسجيلُ بالبريد وصفحةُ الرابط — في المتصفّح
 python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
+python3 scripts/audit/deps_d966.py || _note "$LINENO"   # ‏D966: ‏curl_cffi و‏cryptography و‏protobuf فوق حدّ الإصلاح، و‏PyJWT بدلَ ‏jose (ولا ‏ecdsa)، والجلبُ بانتحال البصمة باقٍ
+python3 scripts/audit/schema_ledger_d969.py || _note "$LINENO"   # ‏D969: دفترُ المخطّط — كلُّ خطوةِ ترحيلٍ بنتيجتها لكلّ قاعدة، ورقمُ إصدار، ولا يمسّ بيانات المالك
 _node scripts/audit/widget_saqr_d900.mjs || _note "$LINENO"   # ‏D900: زرُّ صقر في الويدجت المتوسّط والكبير، ورسائلُه تذكر الخادمَ الذي يقرؤه، وخطؤه رسالةٌ عربية، و«لم يتّصل» في البطاقة
 python3 scripts/audit/report_d902.py || _note "$LINENO"   # ‏D902: التقريرُ اليوميّ — أفضلُ أسهم التوزيعات المنتظمة والتملّكُ الأجنبيّ (بالقيمة وبالنسبة) مكانَ ثلاثة جداول، والأخبارُ عشرٌ وعشر، والطباعةُ تسعها
 python3 scripts/audit/report_d904.py || _note "$LINENO"   # ‏D904: جدولا التقرير على أساسٍ واحدٍ للأسهم — القيمةُ بالأسهم المصدرة اليوم، والتوزيعاتُ لا تُجمع على أساسين (منحةٌ أو تجزئةٌ داخل سنتها)
@@ -716,6 +718,7 @@ python3 scripts/audit/tx_idem_d958.py || _note "$LINENO"   # ‏D958 (‏F-14 ·
 python3 scripts/audit/chaos_api_d959.py || _note "$LINENO"   # ‏D959 (المرحلة 13): مدخلاتٌ تالفةٌ في كلّ نقاط كتابة المال — لا ‎500‎ ولا أثرَ في الأرقام
 python3 scripts/audit/metrics_parallel_d960.py || _note "$LINENO"   # ‏D960 (المرحلة 12): مؤشّراتُ المحفظة تجلب الشركاتِ معاً لا تتابعاً، ومصدرٌ يفشل لا يُسقطها
 _node scripts/audit/english_d961.mjs || _note "$LINENO"   # ‏D961 (المرحلة 11): الرأسُ والتاريخان والقطاعاتُ والإعداداتُ بالإنجليزية، ولا جملةَ نصفُها عربيّ
+_node scripts/audit/english_d968.mjs || _note "$LINENO"   # ‏D968: الجملُ المولَّدة في الوضع الإنجليزيّ (الحوكمة · المخاطر · التنبيهات · «صقر») كاملةً — واسمُ الشركة وحده يبقى
 python3 scripts/audit/probe_gate_d867.py || _note "$LINENO"   # ‏D867: لا كاشفَ على الخادم والذاكرةُ ضيّقة
 python3 scripts/audit/one_price_d844.py || _note "$LINENO"   # ‏D844: سعرٌ واحدٌ من «تداول» في الرسم والقائمة واللسان والمحفظة
 python3 scripts/audit/report_d846.py || _note "$LINENO"   # ‏D846: التقريرُ — نسقٌ واحدٌ للترويسة، ونظرتنا بلا صقر، واختياراتُ صقر، وإغلاقُ اليوم، ونظرةُ المركز قرارُ التطبيق

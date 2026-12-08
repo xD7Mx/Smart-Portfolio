@@ -62,7 +62,7 @@ async def login(data: LoginRequest, request: Request):
 def _open_session(token: str, request: Request, ip: str, user: dict | None) -> None:
     # تسجيل الجلسة: بصمة التوكن + الجهاز + العنوان — أساس شاشة «الجلسات النشطة».
     try:
-        from jose import jwt as _jwt
+        import jwt as _jwt
         from app.core.auth import ALGORITHM as _ALG
         from app.core.config import settings as _st
         from app.core import sessions as _sess
@@ -370,7 +370,7 @@ def _jti_of(creds) -> str | None:
     if creds is None:
         return None
     try:
-        from jose import jwt as _jwt
+        import jwt as _jwt
         from app.core.config import settings as _st
         from app.core.auth import ALGORITHM as _ALG
         return _jwt.decode(creds.credentials, _st.JWT_SECRET, algorithms=[_ALG]).get("jti")

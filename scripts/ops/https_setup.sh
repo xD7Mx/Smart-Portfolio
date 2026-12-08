@@ -6,6 +6,7 @@
 #   ١ الاسمُ (وwww) يشيران إلى هذا الخادم نفسِه — وإلا قيل ما يُصلَح في Cloudflare ولم يُطلب شيء
 #   ٢ nginx بإعداده الجديد (مجلّدُ التحدّي ومواقعُ التطبيق) — ويُثبت أنّ مسارَ التحدّي يصل من الخارج قبل أيّ طلب
 #   ٣ الشهادة: تجربةٌ على خادم الاختبار أوّلاً (لا تُستهلك حدودُ Let's Encrypt بخطأ)، ثمّ الحقيقيّة — بلا إيميل (لا يخرج شيءٌ عن المالك)
+#   ٣ب تجربةُ التجديد نفسِه (‏D967 · ‏HSTS سنة) — وإلا لا يُوضع شيء
 #   ٤ موقعُ https من القالب — ولا يُفعَّل إلا إن قبله `nginx -t`، وإن لم يردّ https بعده حُذف وعاد كلُّ شيءٍ كما كان
 #   ٥ التجديدُ التلقائيّ في جدول الخادم (‏https_renew.sh) — والعنوانُ بالأرقام يبقى يعمل على http احتياطاً
 set -euo pipefail
@@ -83,6 +84,12 @@ $SUDO certbot "${REQ[@]}" 2>&1 | grep -E "Successfully|Certificate not yet due|C
 $SUDO test -s "$SSL/live/$DOMAIN/fullchain.pem" || { echo "✘ لا شهادةَ بعد الطلب"; exit 1; }
 echo "• الشهادة: $($SUDO openssl x509 -enddate -noout -in "$SSL/live/$DOMAIN/fullchain.pem" | cut -d= -f2)"
 
+STEP="إثبات التجديد"
+# ‏D967: ‏HSTS سنة — فشهادةٌ لا تتجدّد تُغلق الموقعَ على زوّاره سنةً بلا تجاوز. فلا يُوضع موقعُ https إلا بعد أن يجتاز التجديدُ نفسُه
+# تجربةَ خادم الاختبار بالإعداد المحفوظ (مسارُ التحدّي والمجلّدات) — وإلا بقي ما كان
+$SUDO certbot renew --dry-run --cert-name "$DOMAIN" "${CB[@]}" >/dev/null
+echo "• تجربةُ التجديد نجحت — الشهادةُ تتجدّد وحدها قبل انقضائها"
+
 STEP="تفعيل https"
 sed "s/@DOMAIN@/$DOMAIN/g" "$ROOT/docker/nginx-https.conf.template" | $SUDO tee "$SSL/https.conf" >/dev/null
 ENABLED=1
@@ -95,6 +102,7 @@ h="$(curl -s -o /dev/null -m 20 -w '%{http_code}' "${LOCAL443[@]}" "https://$DOM
 [ "$h" = 200 ] || { echo "✘ https://$DOMAIN لم يردّ ($h)"; exit 1; }
 ENABLED=0                                                           # ثبت — لا رجوع
 echo "• https://$DOMAIN → $h"
+echo "• HSTS: $(curl -s -I -m 20 "${LOCAL443[@]}" "https://$DOMAIN/" | tr -d '\r' | grep -i '^strict-transport-security' | cut -d' ' -f2- || true)"
 echo "• http://$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "${LOCAL80[@]}" "http://$DOMAIN/" || true)"
 echo "• https://www.$DOMAIN → $(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "${LOCAL443[@]}" "https://www.$DOMAIN/" || true)"
 echo "• العنوانُ بالأرقام (احتياط) → $(curl -s -o /dev/null -m 20 -w '%{http_code}' http://localhost/api/v1/health || true)"

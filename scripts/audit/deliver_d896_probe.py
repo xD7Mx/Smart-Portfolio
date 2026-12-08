@@ -40,7 +40,7 @@ for line in open("/app/requirements.txt", encoding="utf-8"):
     if m:
         pins[m.group(1).lower().replace("_", "-")] = m.group(2)
 diff = {}
-for p in ("fastapi", "starlette", "python-multipart", "pillow", "cryptography", "python-jose", "python-dotenv"):
+for p in ("fastapi", "starlette", "python-multipart", "pillow", "cryptography", "pyjwt", "python-dotenv"):
     try:
         have = md.version(p)
     except md.PackageNotFoundError:

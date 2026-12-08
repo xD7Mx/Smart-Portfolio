@@ -15,7 +15,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError   # ‏D966: ‏PyJWT بدلَ ‏python-jose (ثغرةُ خلط المفاتيح بلا إصلاح · ‏ecdsa)
 
 from app.core.config import settings
 

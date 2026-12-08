@@ -11,7 +11,7 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 C="${SP_CONTAINER:-sp_backend}"
-REMOVED="aiohttp"                       # ما حُذف من requirements.txt ويُزال من الصورة (‏D896: غيرُ مستعمَل)
+REMOVED="aiohttp python-jose ecdsa"     # ما حُذف من requirements.txt ويُزال من الصورة (‏D896: غيرُ مستعمَل · ‏D966: ‏PyJWT بدلَ ‏jose)
 IMG="$(docker compose config --images backend 2>/dev/null | head -1)"
 [ -n "$IMG" ] || IMG="$(docker inspect -f '{{.Config.Image}}' "$C" 2>/dev/null || true)"
 [ -n "$IMG" ] || { echo "✘ تعذّر اسمُ صورة الخادم — لا يُبدَّل شيء"; exit 1; }

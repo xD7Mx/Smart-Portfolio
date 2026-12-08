@@ -460,6 +460,121 @@ export const AR_EN: Record<string, string> = {
   "النقل": "Transportation",
   "تجزئة وتوزيع السلع الاستهلاكية": "Consumer Staples Distribution & Retail",
   "تجزئة وتوزيع السلع الكمالية": "Consumer Discretionary Distribution & Retail",
+  // ‏D968: العناوينُ والجملُ الثابتة الباقية (قياسُ 2026-12-08: ‏119 نصّاً عربيّاً في الوضع الإنجليزيّ)
+  "المؤشرات المالية للمحفظة": "Portfolio financial indicators",
+  "عائد التوزيعات": "Dividend yield",
+  "اتجاه المحللين": "Analyst trend",
+  "العائد المركّب": "Compound return",
+  "التصفية": "Liquidation",
+  "المنحة": "Bonus shares",
+  "مكرر الربحية": "P/E ratio",
+  "نسبة التوظيف": "Deployment ratio",
+  "عن قمّة 52 أسبوعاً": "below the 52-week high",
+  "الوصول إلى": "Reaching",
+  "بعائدك المركّب": "at your compound return",
+  "الحالة العامة للمحفظة": "Overall portfolio status",
+  "تحتاج مراجعة": "Needs review",
+  "مستقرة وآمنة": "Stable and safe",
+  "مستقرة بشكل عام مع نقاط تحتاج متابعة": "Generally stable, with points to follow up",
+  "اتجاه درجة الجودة المالية عبر الزمن": "Financial quality score over time",
+  "الأسخى بالتوزيعات": "Most generous dividend payers",
+  "التركّز القطاعي": "Sector concentration",
+  "سلامة كل شركة في محفظتك": "Health of each company in your portfolio",
+  "% من المحفظة": "% of portfolio",
+  "يحتاج انتباهك": "Needs your attention",
+  "الأحداث الجوهرية": "Material events",
+  "لا أحداث جوهرية خلال آخر سنة": "No material events in the last year",
+  "التداول مفتوح": "Trading open",
+  "قائمتي": "My list",
+  "الرسم": "Chart",
+  "غير متوفّر": "Not available",
+  "صقر": "Saqr",
+  "الأمريكيّ": "US",
+  "ينفّذ أوامرك": "Executes your orders",
+  "عقودُ الخيارات الطويلة": "Long options contracts",
+  "· التنفيذُ بأسعار السوق الحقيقية": "· Execution at real market prices",
+  "دورةٌ الآن": "Run a cycle now",
+  "شغّل التداول الآليّ": "Start auto-trading",
+  "صفقات مفتوحة": "Open trades",
+  "من": "of",
+  "الربح/الخسارة الحالي": "Current P/L",
+  "الإشارات": "Signals",
+  "الأساس": "Fundamentals",
+  "المخاطر": "Risk",
+  "المحرّك": "Engine",
+  "الوقف": "Stop",
+  "جني الربح": "Take profit",
+  "المستشار": "Advisor",
+  "ينتظر الجلسة": "Awaiting session",
+  "يعمل": "Running",
+  "يتحفّظ": "Cautious",
+  "ساكن": "Idle",
+  "رابحة / خاسرة اليوم": "Winning / losing today",
+  "المحقَّق اليوم بعد العمولات": "Realized today after fees",
+  "هدفُ اليوم": "Today's target",
+  "صفقاتُ اليوم": "Today's trades",
+  "حالة الأنظمة": "Systems status",
+  "الجلسة": "Session",
+  "الأسعارُ الحيّة": "Live prices",
+  "قراءةُ الأخبار": "News reading",
+  "تعمل": "Running",
+  "التقويمُ الاقتصاديّ": "Economic calendar",
+  "الفرزُ الأساسيّ": "Fundamental screen",
+  "التنفيذ": "Execution",
+  "بأسعار السوق": "At market prices",
+  "آخرُ دورة": "Last cycle",
+  "التعرّض": "Exposure",
+  "العقود والأسهم": "Contracts and stocks",
+  "التكلفة": "Cost",
+  "القيمة الحالية": "Current value",
+  "العائد": "Return",
+  "لا نقاطَ كافية بعد": "Not enough points yet",
+  "جلسة السوق": "Market session",
+  "نسبة النجاح": "Win rate",
+  "رابحة": "Winning",
+  "خاسرة": "Losing",
+  "منحنى رأس المال": "Equity curve",
+  "نحو": "toward",
+  "بوّاباتُ الدخول الآن": "Entry gates now",
+  "تُقرأ في أوّل دورةٍ من الجلسة.": "Read in the session's first cycle.",
+  "حولَ صقر أنظمتُه — كلُّ أيقونةٍ نظامٌ باسمه، وسلكُها إليه حالُه:": "Saqr's systems surround it — each icon is a named system, and its wire shows its state:",
+  "لا توجد فرصٌ من زخم السوق الآن.": "No market-momentum opportunities right now.",
+  "المحفظة الرئيسية": "Main portfolio",
+  "كتاب": "book",
+  "· متبقٍّ": "· remaining",
+  "المساحة المتبقّية": "Remaining space",
+  "MB · حدّ الكتاب الواحد": "MB · per-book limit",
+  "حسابي": "My account",
+  "عالٍ": "High",
+  "منخفض": "Low",
+  "التركّز": "concentration",
+  "تقلب المراكز": "position volatility",
+  "محدودية التنويع": "limited diversification",
+  "مخاطر السوق العامة": "general market risk",
+  "دقيقة": "minute",
+  "لا توجد سيولة نقدية — يقيّد اقتناص الفرص أو الشراء عند التصحيح.": "No cash available — limits seizing opportunities or buying on a correction.",
+  "لا توجد مخاطر بنيوية ظاهرة من البيانات الحالية — المحفظة متوازنة نسبياً.": "No structural risks visible in the current data — the portfolio is relatively balanced.",
+  "قراءة الكل": "Mark all read",
+  "حذف الكل": "Delete all",
+  "تنبيه حوكمة المحفظة": "Portfolio governance alert",
+  "متابعة": "Follow up",
+  "مهم": "Important",
+  "غير مصنّف": "Unclassified",
+  "متوسّطة": "Medium",
+  "منذ أول قياس": "since first measurement",
+  "جيّدة عند 70": "Good at 70",
+  "متوسّطة عند 45": "Medium at 45",
+  "توازن المحفظة": "Portfolio balance",
+  "إدارة المخاطر": "Risk management",
+  "القرار:": "Decision:",
+  "المحفظة في وضع متوسط، تحتاج مراجعة": "The portfolio is in a middling state — needs review",
+  "المحفظة في وضع جيد": "The portfolio is in good shape",
+  "المحفظة تحتاج إعادة نظر": "The portfolio needs reconsideration",
+  "الأداء ضد السوق:": "Performance vs market:",
+  "نقطة": "points",
+  "استرداد رأس المال:": "Capital recovery:",
+  "غير متاحة": "Not available",
+  "لا توجد مراكز متراجعة بشكل حاد.": "No positions are down sharply.",
 };
 
 /** قواعد الأنماط للنصوص الديناميكية (أرقام متغيّرة داخل الجملة). */
@@ -469,7 +584,10 @@ const EN_MONTH: Record<string, string> = { "يناير": "January", "فبراي�
 const EN_HIJRI: Record<string, string> = { "محرم": "Muharram", "صفر": "Safar", "ربيع الأول": "Rabi al-Awwal", "ربيع الآخر": "Rabi al-Thani",
   "جمادى الأولى": "Jumada al-Ula", "جمادى الآخرة": "Jumada al-Akhirah", "رجب": "Rajab", "شعبان": "Shaban", "رمضان": "Ramadan", "شوال": "Shawwal",
   "ذو القعدة": "Dhu al-Qadah", "ذو الحجة": "Dhu al-Hijjah" };
-export const AR_EN_PATTERNS: [RegExp, string][] = [
+/** ‏D968: جزءٌ ملتقَطٌ من جملةٍ (اسمُ قطاعٍ أو مستوى أو إطار) يُترجم بالقاموس إن وُجد — وما ليس فيه (اسمُ شركة) يبقى كما هو. */
+const T = (x: string) => AR_EN[x.trim()] ?? x;
+
+export const AR_EN_PATTERNS: [RegExp, string | ((...m: string[]) => string)][] = [
   // ‏D961: الوقتُ والتاريخان (الميلاديّ والهجريّ) في رأس كلّ صفحة
   [/^(\d{1,2}:\d{2}) ص$/, "$1 AM"],
   [/^(\d{1,2}:\d{2}) م$/, "$1 PM"],
@@ -493,7 +611,44 @@ export const AR_EN_PATTERNS: [RegExp, string][] = [
   [/^آخر تحديث (.+)$/, "Last updated $1"],
   [/^آخر إغلاق متاح — (.+)$/, "Last available close — $1"],
   [/^آخر بيانات متاحة — (.+)$/, "Last available data — $1"],
-  [/^تحليل (.+)$/, "Analysis — $1"],
+  // ‏D968: الجملُ المولَّدة (تنبيهاتُ الحوكمة · قراءةُ المخاطر · الإطار · المساحة) — الجملةُ كلُّها، والملتقَطُ بالقاموس
+  [/^محفظتك (.+?) بدرجة (\d+)\/100(?:، بقيادة (.+))?\.$/, (_, l, n, who) =>
+    `Your portfolio: ${T(l)} — score ${n}/100` + (who ? `, led by ${who.split(" و").join(" and ")}.` : ".")],
+  [/^درجة سلامة مالية (منخفضة|متوسطة) \((\d+)\/100\)$/, (_, l, n) => `${l === "منخفضة" ? "Low" : "Medium"} financial health score (${n}/100)`],
+  [/^تركّز مرتفع في قطاع (.+) \(([\d.]+)% من المحفظة\)$/, (_, s, n) => `High concentration in the ${T(s)} sector (${n}% of portfolio)`],
+  [/^مستوى المخاطر العام: (.+)\. أبرز عامل هو (.+)\.$/, (_, l, f) => `Overall risk level: ${({ "عالٍ": "High", "متوسط": "Medium", "منخفض": "Low" } as Record<string, string>)[l] ?? T(l)}. The main factor is ${T(f)}.`],
+  [/^تركّز مرتفع جداً في (.+) \((\d+)% من المحفظة\) — [\s\S]*$/, "Very high concentration in $1 ($2% of portfolio) — any drop in it hits the portfolio hard."],
+  [/^تركّز ملحوظ في (.+) \((\d+)%\) — [\s\S]*$/, "Notable concentration in $1 ($2%) — consider spreading wider."],
+  [/^تركّز قطاعي: (\d+)% من المحفظة في قطاع (.+) — [\s\S]*$/, (_, n, s) => `Sector concentration: ${n}% of the portfolio in ${T(s)} — sector risk.`],
+  [/^(.+) متراجع (-?\d+)% — راجع [\s\S]*$/, "$1 is down $2% — review your investment thesis."],
+  [/^(.+): درجة سلامة مالية ضعيفة — [\s\S]*$/, "$1: weak financial health score — needs closer monitoring."],
+  [/^(.+): مقيّم أعلى من قيمته العادلة [\s\S]*$/, "$1: valued above its fair value per analyst estimates."],
+  [/^عدد الشركات قليل \((\d+)\) — [\s\S]*$/, "Few companies ($1) — limited diversification raises volatility."],
+  [/^لا نبذة متاحة من المصدر[\s\S]*$/, "No description from the source — write one with the edit button"],
+  [/^لا يتوفر تاريخ لهذا المؤشر حالياً[\s\S]*$/, "No history for this index yet — fetched once a day when the source is available"],
+  [/^لا شموعَ لهذا الرمز على إطار (.+)\.$/, (_, f) => `No candles for this symbol on the ${T(f).toLowerCase()} timeframe.`],
+  [/^يفتح بعد (\d+) س (\d+) د$/, "Opens in $1h $2m"],
+  [/^(.+): تنبيه حوكمة$/, "$1: governance alert"],
+  [/^(.+): مكسب غير محقق قوي$/, "$1: strong unrealized gain"],
+  [/^(.+): تراجع ملحوظ$/, "$1: notable decline"],
+  [/^مركزك في (.+) \(([^)]+)\) رابح بنسبة (-?[\d.]+)% — [\s\S]*$/, "Your position in $1 ($2) is up $3% — it may deserve a review."],
+  [/^مركزك في (.+) \(([^)]+)\) متراجع بنسبة (-?[\d.]+)% — [\s\S]*$/, "Your position in $1 ($2) is down $3% — review your investment thesis."],
+  [/^تضم المحفظة (\d+) شركة عبر (\d+) قطاع\.$/, "The portfolio holds $1 companies across $2 sectors."],
+  [/^التوزيع الحالي قريب من خطتك المستهدفة بنسبة (\d+)%\.$/, "The current allocation is close to your target plan ($1% match)."],
+  [/^هناك انحراف ملحوظ عن خطتك المستهدفة \(تطابق (\d+)%\)\.$/, "There is a notable deviation from your target plan ($1% match)."],
+  [/^(\d+) شركة \((\d+)% من المحفظة\) لم تُحدَّد لها نسبة مستهدفة بعد\.$/, "$1 companies ($2% of the portfolio) have no target weight yet."],
+  [/^أكبر مركز هو (.+) بوزن (\d+)% من المحفظة( — تركيز مرتفع يستدعي الانتباه)?\.$/, (_, n, w, hi) =>
+    `The largest position is ${n} at ${w}% of the portfolio` + (hi ? " — a high concentration that calls for attention." : ".")],
+  [/^يوجد (\d+) مركز متراجع بأكثر من 8%\.$/, "$1 positions are down more than 8%."],
+  [/^العائد الحقيقي الكلي للمحفظة ([+-]?[\d.]+)% \(متضمناً التوزيعات والمنح\)\.$/, "The portfolio's total real return is $1% (including dividends and bonus shares)."],
+  [/^رغم أن الأداء السعري المجرّد ([+-]?[\d.]+)%، أنتج أسلوبك \(توزيعات ومنح\) ([+-]?[\d.]+)% إضافية[\s\S]*$/,
+    "Although pure price performance is $1%, your approach (dividends and bonus shares) added $2% as a cushion against market volatility — a real edge."],
+  [/^أُضيفت (\d+)\+ نقطة للتقييم[\s\S]*$/, "$1+ points were added to the score for this actual performance against market conditions."],
+  [/^خُصمت (\d+) نقطة بأثر محدود فقط[\s\S]*$/, "$1 points deducted with limited effect — a price decline may be a temporary market condition, not a flaw in the approach."],
+  [/^بيانات عائد المحفظة الحقيقي الحالية غير منطقية[\s\S]*$/, "The portfolio's current real-return data is implausible (likely an incomplete deposit record), so it is excluded from the score for now."],
+  [/^استرددت (\d+)% من رأس مالك المدفوع[\s\S]*?أُضيفت (\d+)\+ نقطة[\s\S]*$/, "You have recovered $1% of your paid-in capital through dividends, bonus shares and reinvestment — $2+ points added."],
+  [/^([\d.,]+) سنة$/, "$1 years"],
+  [/^تحليل (.+)$/, (_, x) => `Analysis — ${T(x)}`],
   [/^تقرير (.+)$/, "Report $1"],
 ];
 
@@ -505,14 +660,27 @@ let applying = false;
 export function translateString(t: string): string | null {
   const k = t.replace(/\s+/g, " ").trim();
   if (!k || !/[؀-ۿ]/.test(k)) return null;
+  const whole = one(k);
+  if (whole != null) return whole;
+  // ‏D968: فقرةٌ من جملٍ مولَّدة (وصفُ المحفظة) — تُترجم جملةً جملة، ولا تُترجم إلا إن عُرفت كلُّها (لا فقرةَ نصفُها عربيّ)
+  const parts = k.split(/(?<=[.!؟])\s+/);
+  if (parts.length < 2) return null;
+  const out = parts.map(x => (/[؀-ۿ]/.test(x) ? one(x) : x));
+  return out.every(x => x != null) ? out.join(" ") : null;
+}
+
+function one(k: string): string | null {
   if (AR_EN[k]) return AR_EN[k];
+  // ‏D968: الجملةُ نفسُها بنقطتها الختامية أو بدونها
+  const k0 = k.replace(/[.。]$/, "");
+  if (k0 !== k && AR_EN[k0]) return AR_EN[k0] + ".";
   for (const [re, rep] of AR_EN_PATTERNS) {
     if (!re.test(k)) continue;
     re.lastIndex = 0;
     // ‏D961: التاريخان بأسماء أيّامهما وشهورهما الإنجليزية — لا بنقلٍ حرفيّ
     if (rep === "@DATE") { const m = k.match(re)!; return `${EN_DAY[m[1]]}, ${m[2]} ${EN_MONTH[m[3]]} ${m[4]}`; }
     if (rep === "@HIJRI") { const m = k.match(re)!; return `${m[1]} ${EN_HIJRI[m[2]]} ${m[3]} AH`; }
-    return k.replace(re, rep);
+    return typeof rep === "function" ? k.replace(re, rep as (...m: string[]) => string) : k.replace(re, rep);
   }
   return null;
 }

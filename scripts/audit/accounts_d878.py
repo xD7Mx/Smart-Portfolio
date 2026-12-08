@@ -144,7 +144,7 @@ async def main():
         finally:
             from app.core.database import set_db_route
             set_db_route(None)                       # طلبٌ واحدٌ انتهى — التوجيهُ لا يمتدّ إلى ما بعده (في الخادم: سياقُ كلِّ طلبٍ مستقلّ)
-    from jose import jwt
+    import jwt
     claims = lambda t: jwt.decode(t, A.settings.JWT_SECRET, algorithms=[A.ALGORITHM])
     t1 = await login("d7m", "pw-one")
     R["owner_claims"] = {k: claims(t1).get(k) for k in ("sub", "role", "un")} if not t1.startswith("REJ") else t1

@@ -186,22 +186,30 @@ async def init_db(eng=None) -> None:
         # هذه القاعدة (عمودٌ قديم غير موجود، أو قيمةُ enum لا تُضاف داخل معاملة)
         # كانت تُسقط كل الأعمدة الجديدة بصمت — فتبدو الميزة كأنها «لا تحفظ»
         # بلا خطأ ظاهر في السجل ولا في الواجهة.
+        # ‏D969: كلُّ خطوةٍ تُقيَّد في دفتر المخطّط (‏schema_ledger) بنتيجتها — فيُعرف لكلّ قاعدةٍ أيُّ خطوةٍ طُبّقت ومتى، وأيُّها
+        # يتخطّاها الإقلاعُ صامتاً وبأيّ خطأ (كان ذلك في السجلّ العابر وحده). الخطواتُ نفسُها كما هي (‏IF NOT EXISTS · لا تمسّ صفّاً)
+        ledger: list[tuple[str, bool, str]] = []
+
         async def _safe(sql: str) -> bool:
             try:
                 async with conn.begin_nested():
                     await conn.execute(text(sql))
+                ledger.append((sql, True, ""))
                 return True
             except Exception as e:
                 logger.warning(f"Skipped migration [{sql[:70]}…]: {e}")
+                ledger.append((sql, False, f"{type(e).__name__}: {e}"))
                 return False
 
         async def _safe_p(sql: str, params: dict) -> bool:
             try:
                 async with conn.begin_nested():
                     await conn.execute(text(sql), params)
+                ledger.append((sql, True, ""))
                 return True
             except Exception as e:
                 logger.warning(f"Skipped migration [{sql[:70]}…]: {e}")
+                ledger.append((sql, False, f"{type(e).__name__}: {e}"))
                 return False
 
         await _safe("ALTER TABLE portfolio_snapshots ADD COLUMN IF NOT EXISTS governance_score NUMERIC(10,4)")
@@ -430,9 +438,48 @@ async def init_db(eng=None) -> None:
             await _safe("CREATE UNIQUE INDEX IF NOT EXISTS ux_snapshot_portfolio_date "
                         "ON portfolio_snapshots (portfolio_id, snapshot_date)")
             logger.info(f"✅ Multi-portfolio migration applied (default portfolio id={default_pid}).")
+        await _write_ledger(conn, ledger)
     logger.info("✅ Database tables verified / created." + ("" if main else f" ({eng.url.database})"))
     if main:
         await init_member_dbs()
+
+
+def schema_step_id(sql: str) -> str:
+    """‏D969: هويّةُ الخطوة = بصمةُ نصّها بعد ضمّ المسافات — فتعديلُ خطوةٍ يجعلها خطوةً جديدةً في الدفتر لا تُخلط بسابقتها."""
+    import hashlib
+    return hashlib.sha1(" ".join(sql.split()).encode("utf-8")).hexdigest()[:16]
+
+
+async def _write_ledger(conn, ledger: list) -> None:
+    """‏D969: دفترُ المخطّط لكلّ قاعدة — إضافةٌ صِرفة: جدولٌ لا يقرؤه التطبيقُ ولا يكتب فيه غيرُ الإقلاع، ولا يمسّ جدولاً آخر.
+    ‏first_ok_at أوّلُ إقلاعٍ نجحت فيه الخطوة (لا يتغيّر)، و‏last_* آخرُ إقلاع، و‏runs عددُ مرّاتها. ورقمُ المخطّط (‏schema_version) هو
+    عددُ الخطوات التي نجحت مرّةً على الأقلّ. وفشلُ الدفتر لا يُسقط إقلاعاً ولا ترحيلاً (نقطةُ حفظٍ مستقلّة)."""
+    from sqlalchemy import text
+    try:
+        async with conn.begin_nested():
+            await conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS schema_ledger ("
+                " step_id VARCHAR(16) PRIMARY KEY, statement TEXT NOT NULL,"
+                " first_ok_at TIMESTAMPTZ, last_run_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                " last_ok BOOLEAN NOT NULL, last_error TEXT, runs INTEGER NOT NULL DEFAULT 1)"))
+            seen: dict[str, tuple[str, bool, str]] = {}
+            for sql, ok, err in ledger:
+                k = schema_step_id(sql)
+                prev = seen.get(k)
+                seen[k] = (sql, ok if prev is None else (prev[1] and ok), err or (prev[2] if prev else ""))
+            for k, (sql, ok, err) in seen.items():
+                await conn.execute(text(
+                    "INSERT INTO schema_ledger (step_id, statement, first_ok_at, last_run_at, last_ok, last_error, runs)"
+                    " VALUES (:k, :s, CASE WHEN :ok THEN now() END, now(), :ok, NULLIF(:e, ''), 1)"
+                    " ON CONFLICT (step_id) DO UPDATE SET last_run_at = now(), last_ok = EXCLUDED.last_ok,"
+                    " last_error = EXCLUDED.last_error, runs = schema_ledger.runs + 1,"
+                    " first_ok_at = COALESCE(schema_ledger.first_ok_at, EXCLUDED.first_ok_at)"),
+                    {"k": k, "s": " ".join(sql.split())[:4000], "ok": ok, "e": (err or "")[:500]})
+            ver = (await conn.execute(text("SELECT count(*) FROM schema_ledger WHERE first_ok_at IS NOT NULL"))).scalar()
+            bad = sum(1 for v in seen.values() if not v[1])
+        logger.info(f"🧾 دفترُ المخطّط: الإصدار {ver} · خطواتُ هذا الإقلاع {len(seen)} · متخطّاة {bad}")
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning(f"schema ledger skipped: {e}")
 
 
 async def ensure_member_db(uid: int) -> None:

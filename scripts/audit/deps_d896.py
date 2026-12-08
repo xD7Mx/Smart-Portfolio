@@ -2,8 +2,8 @@
 """حارسُ D896: ترقيةُ مكتبات الخادم الأمنيّة — الإصداراتُ المثبَّتة تسدّ الثغراتِ المعروفة، والبيئةُ التي تقيسها اللجنةُ
 هي التي تُشحن، وتغيُّرُ توقيت إغلاق الجلسة في FastAPI (‏≥0.118: بعد الردّ ومهامّ الخلفية) لا يحجز اتّصالةَ القاعدة.
 
-  ١ ‏requirements.txt: ‏starlette ≥1.3.1 · ‏python-multipart ≥0.0.31 · ‏Pillow ≥13.0.0 · ‏cryptography ≥49.0.0 ·
-    ‏python-jose ≥3.4.0 · ‏python-dotenv ≥1.2.2 — و‏fastapi المثبَّتُ يقبل ‏starlette المثبَّت — و‏aiohttp محذوف
+  ١ ‏requirements.txt: ‏starlette ≥1.3.1 · ‏python-multipart ≥0.0.31 · ‏Pillow ≥13.0.0 · ‏cryptography ≥50.0.1 ·
+    ‏PyJWT ≥2.15.0 (‏D966: بدلَ ‏python-jose) · ‏python-dotenv ≥1.2.2 — و‏fastapi المثبَّتُ يقبل ‏starlette المثبَّت — و‏aiohttp محذوف
   ٢ المثبَّتُ في هذا المفسِّر هو المثبَّتُ في الملفّ — فما تقيسه اللجنةُ هو ما يُشحن
   ٣ لا وحدةَ في الخادم ولا في الحرّاس تستورد ‏aiohttp (حُذف لأنّه غيرُ مستعمَلٍ وفيه 51 تنبيهاً أمنيّاً)
   ٤ حيّ: رفعُ كتابٍ يُطلق اتّصالةَ القاعدة قبل تجهيزه في الخلفية — لا «معاملةَ خاملة» طوالَ التجهيز
@@ -49,8 +49,8 @@ for line in (B / "requirements.txt").read_text(encoding="utf-8").splitlines():
     m = re.match(r"\s*([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?\s*==\s*([^\s#;]+)", line)
     if m:
         req[m.group(1).lower().replace("_", "-")] = m.group(2)
-FLOOR = {"starlette": "1.3.1", "python-multipart": "0.0.31", "pillow": "13.0.0", "cryptography": "49.0.0",
-         "python-jose": "3.4.0", "python-dotenv": "1.2.2"}
+FLOOR = {"starlette": "1.3.1", "python-multipart": "0.0.31", "pillow": "13.0.0", "cryptography": "50.0.1",
+         "pyjwt": "2.15.0", "python-dotenv": "1.2.2"}   # ‏D966: ‏PyJWT بدلَ ‏python-jose، و‏cryptography ≥50
 low = {k: req.get(k) for k, v in FLOOR.items() if not req.get(k) or V(req[k]) < V(v)}
 
 
@@ -75,13 +75,13 @@ if req.get("fastapi") and req.get("starlette"):
     except Exception as e:                                        # noqa: BLE001
         fa_detail = f"تعذّر: {type(e).__name__}"
 check(not low and fa_ok and "aiohttp" not in req,
-      "١ الإصداراتُ المثبَّتة تسدّ الثغراتِ المعروفة (‏starlette ≥1.3.1 · ‏multipart ≥0.0.31 · ‏Pillow ≥13 · ‏cryptography ≥49 · "
-      "‏jose ≥3.4 · ‏dotenv ≥1.2.2) — و‏fastapi يقبل ‏starlette المثبَّت — و‏aiohttp محذوف",
+      "١ الإصداراتُ المثبَّتة تسدّ الثغراتِ المعروفة (‏starlette ≥1.3.1 · ‏multipart ≥0.0.31 · ‏Pillow ≥13 · ‏cryptography ≥50 · "
+      "‏PyJWT ≥2.15 · ‏dotenv ≥1.2.2) — و‏fastapi يقبل ‏starlette المثبَّت — و‏aiohttp محذوف",
       f"دون الحدّ: {low or 'لا شيء'} · {fa_detail}")
 
 # ٢ المثبَّتُ هنا
 diff = {}
-for p in ("fastapi", "starlette", "python-multipart", "pillow", "cryptography", "python-jose", "python-dotenv"):
+for p in ("fastapi", "starlette", "python-multipart", "pillow", "cryptography", "pyjwt", "python-dotenv"):
     try:
         have = md.version(p)
     except md.PackageNotFoundError:
