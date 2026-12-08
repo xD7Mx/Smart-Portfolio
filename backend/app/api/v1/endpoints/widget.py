@@ -34,6 +34,15 @@ import re as _re
 _MEMBER_TOK = _re.compile(r"^spw_u(\d{1,9})_")
 
 
+def new_token(uid: int | None) -> str:
+    """‏D942: رمزُ العضو يحمل رقمَه، ورمزُ المالك لا يُشبه رمزَ عضوٍ أبداً (يُعاد توليدُه إن بدأ عشوائيُّه بـ‏u<رقم>_ —
+    ‏~1.5٪ من المرّات). ‏D971: دالّةٌ واحدة يختبرها الحارسُ نفسُها لا نسخةً منها بلا حلقتها."""
+    while True:
+        token = (f"spw_u{int(uid)}_" if uid else "spw_") + secrets.token_urlsafe(32)
+        if uid or not _MEMBER_TOK.match(token):
+            return token
+
+
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -65,10 +74,7 @@ async def token_create(db: AsyncSession = Depends(get_db)):
     from app.models.market import Settings
     from app.core.tenancy import member_uid
     uid = member_uid()
-    while True:                                                    # ‏D942: رمزُ المالك لا يُشبه رمزَ عضوٍ أبداً
-        token = (f"spw_u{int(uid)}_" if uid else "spw_") + secrets.token_urlsafe(32)
-        if uid or not _MEMBER_TOK.match(token):
-            break
+    token = new_token(uid)
     meta = {"hash": _hash(token), "hint": token[-4:], "created": datetime.now(timezone.utc).isoformat(), "used": None}
     row = await _row(db)
     if row is None:

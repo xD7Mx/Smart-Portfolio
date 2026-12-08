@@ -56,7 +56,9 @@ async def main():
     R["route"] = out
     # رمزُ المالك لا يُشبه رمزَ العضو (ألفُ رمز)
     import secrets
-    R["owner_like"] = sum(1 for _ in range(1000) if W._MEMBER_TOK.match("spw_" + secrets.token_urlsafe(32)))
+    # ‏D971: الدالّةُ التي يولّد بها الخادمُ نفسُها (كان الحارسُ يولّد بلا حلقتها فيسقط ~1.5٪ من المرّات)، وعشرةُ آلاف رمز
+    R["owner_like"] = sum(1 for _ in range(10000) if W._MEMBER_TOK.match(W.new_token(None)))
+    R["member_ok"] = all(W._MEMBER_TOK.match(W.new_token(7)).group(1) == "7" for _ in range(200))
     # ٥ ترتيبُ العضو المحفوظ
     T.member_uid = lambda: 7
     p = T.user_path(S._LAYOUT_PATH)
@@ -90,7 +92,7 @@ else:
     A = R["allow"]
     check(A["/api/v1/widget/token"] and not A["/api/v1/widget/summary"] and not A["/api/v1/widget/watchlist"],
           "١ رمزُ الويدجت للعضو، وما سواه من الويدجت المحميّ ليس له", " · ".join(f"{k.split('/widget/')[1]}={'✓' if v else '✗'}" for k, v in A.items()))
-    check(R["pattern"] and R["owner_like"] == 0, "٢ رمزُ العضو يحمل رقمَه، ورمزُ المالك لا يُشبهه", f"ألفُ رمزٍ للمالك: {R['owner_like']} يُشبه")
+    check(R["pattern"] and R["owner_like"] == 0 and R["member_ok"], "٢ رمزُ العضو يحمل رقمَه، ورمزُ المالك لا يُشبهه", f"عشرةُ آلاف رمزٍ للمالك: {R['owner_like']} يُشبه")
     r = R["route"]
     check(r.get("spw_u7_abc") == 7 and r.get("spw_u8_abc") == 401 and r.get("spw_u9_abc") == 401 and r.get("spw_ownerabc") is None and r.get("None") is None,
           "٣ رمزُ عضوٍ نشِط ⇒ قاعدتُه · موقوفٌ أو محذوف ⇒ ‎401‎ · رمزُ المالك ⇒ قاعدةُ المالك", json.dumps(r))
