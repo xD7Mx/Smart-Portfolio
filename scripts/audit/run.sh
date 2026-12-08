@@ -662,6 +662,7 @@ _node scripts/audit/email_ui_d892.mjs || _note "$LINENO"   # ‏D892: «نسيت
 python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
 python3 scripts/audit/deps_d966.py || _note "$LINENO"   # ‏D966: ‏curl_cffi و‏cryptography و‏protobuf فوق حدّ الإصلاح، و‏PyJWT بدلَ ‏jose (ولا ‏ecdsa)، والجلبُ بانتحال البصمة باقٍ
+python3 scripts/audit/deps_image_d973.py || _note "$LINENO"   # ‏D973: ترقيةُ التبعيّات تسِم صورةَ الخادم باسمها، ولا اسمَ يشير إلى غير صورة حاويته
 python3 scripts/audit/schema_ledger_d969.py || _note "$LINENO"   # ‏D969: دفترُ المخطّط — كلُّ خطوةِ ترحيلٍ بنتيجتها لكلّ قاعدة، ورقمُ إصدار، ولا يمسّ بيانات المالك
 _node scripts/audit/widget_saqr_d900.mjs || _note "$LINENO"   # ‏D900: زرُّ صقر في الويدجت المتوسّط والكبير، ورسائلُه تذكر الخادمَ الذي يقرؤه، وخطؤه رسالةٌ عربية، و«لم يتّصل» في البطاقة
 python3 scripts/audit/report_d902.py || _note "$LINENO"   # ‏D902: التقريرُ اليوميّ — أفضلُ أسهم التوزيعات المنتظمة والتملّكُ الأجنبيّ (بالقيمة وبالنسبة) مكانَ ثلاثة جداول، والأخبارُ عشرٌ وعشر، والطباعةُ تسعها

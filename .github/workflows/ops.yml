@@ -54,6 +54,7 @@ on:
           - deps             # ‏D896: تبعيّاتُ الخادم من requirements.txt — طبقةٌ فوق الصورة العاملة، وفحصٌ قبل التبديل، ورجوعٌ تلقائيّ
           - deps_rollback    # ‏D896: رجوعٌ إلى آخر صورةٍ محفوظةٍ قبل ترقية التبعيّات
           - deps_inspect   # ‏D973: قراءةٌ فقط — صورةُ كلّ حاويةٍ وأوسمتُها
+          - deps_retag     # ‏D973: أسماءُ الصور إلى صور حاوياتها العاملة
           - mail_setup       # ‏D892: البريدُ الصادر (Amazon SES) من سرَّي GitHub ‏SES_SMTP_USER · SES_SMTP_PASSWORD — المنطقةُ في probe_name (us-east-1)
       probe_name:
         description: >-
@@ -397,6 +398,9 @@ jobs:
               bash scripts/ops/backend_deps.sh ;;
             deps_rollback)
               bash scripts/ops/backend_deps.sh rollback ;;
+            deps_retag)
+              # ‏D973: كلُّ اسم صورةٍ يعود إلى صورة حاويته العاملة (لا بناءَ ولا إعادةَ تشغيل)
+              bash scripts/ops/backend_deps.sh retag ;;
             deps_inspect)
               # ‏D973: قراءةٌ فقط — صورةُ كلّ حاويةٍ وأوسمتُها (لا يُبدَّل شيء)
               bash scripts/ops/backend_deps.sh inspect ;;

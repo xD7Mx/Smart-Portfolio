@@ -12,9 +12,24 @@ set -u
 cd "$(dirname "$0")/../.." || exit 2
 C="${SP_CONTAINER:-sp_backend}"
 REMOVED="aiohttp python-jose ecdsa"     # ما حُذف من requirements.txt ويُزال من الصورة (‏D896: غيرُ مستعمَل · ‏D966: ‏PyJWT بدلَ ‏jose)
-IMG="$(docker compose config --images backend 2>/dev/null | head -1)"
-[ -n "$IMG" ] || IMG="$(docker inspect -f '{{.Config.Image}}' "$C" 2>/dev/null || true)"
+# ‏D973 (قِيس على الخادم 2026-12-08): ‏«compose config --images backend» يطبع معه صورةَ ما يعتمد عليه (‏postgres:16-alpine) — فأخذ
+# ‏head -1 اسمَ القاعدة، فوُسمت صورةُ الخادم باسم القاعدة وبقي الخادمُ على صورته. فالاسمُ اسمُ صورة حاوية الخادم نفسِها، ولا يُقبل اسمٌ
+# تحمله حاويةٌ أخرى
+IMG="$(docker inspect -f '{{.Config.Image}}' "$C" 2>/dev/null || true)"
 [ -n "$IMG" ] || { echo "✘ تعذّر اسمُ صورة الخادم — لا يُبدَّل شيء"; exit 1; }
+for o in $(docker ps -a --format '{{.Names}}'); do
+  [ "$o" = "$C" ] && continue
+  [ "$(docker inspect -f '{{.Config.Image}}' "$o" 2>/dev/null)" = "$IMG" ] && { echo "✘ اسمُ الصورة $IMG تحمله $o أيضاً — لا يُبدَّل شيء"; exit 1; }
+done
+
+retag() {   # ‏D973: كلُّ اسمٍ تحمله حاويةٌ يشير إلى الصورة التي تعمل بها فعلاً — فلا تقلع حاويةٌ يوماً من صورةٍ غيرِ صورتها
+  local c ref id cur
+  for c in $(docker ps -a --format '{{.Names}}'); do
+    ref="$(docker inspect -f '{{.Config.Image}}' "$c")"; id="$(docker inspect -f '{{.Image}}' "$c")"
+    cur="$(docker image inspect -f '{{.Id}}' "$ref" 2>/dev/null || true)"
+    if [ "$cur" != "$id" ]; then docker tag "$id" "$ref" && echo "  ↺ أُعيد الاسمُ $ref إلى صورة $c العاملة (${id:7:12})"; fi
+  done
+}
 
 health() {   # ينتظر حتى يصحّ الخادم (فحصُ الحاوية وردُّه هو) أو تنقضي المهلة — 0 إن صحّ
   local n=0 st=""
@@ -41,6 +56,8 @@ errors() {    # أسطرُ الخطأ وحدها من سجلّ الخادم — 
     | cut -c1-170 | tail -15
 }
 
+if [ "${1:-}" = retag ]; then retag; echo "✔ أسماءُ الصور تطابق ما تعمل به الحاويات"; exit 0; fi
+
 if [ "${1:-}" = inspect ]; then   # ‏D973: قراءةٌ فقط — أيُّ صورةٍ تشغّل كلَّ حاوية، وما يُرجعه اسمُ الصورة، والأوسمةُ المحفوظة
   echo "IMG المحسوب: $IMG"
   echo "compose config --images backend: $(docker compose config --images backend 2>&1 | tr '\n' ' ')"
@@ -61,6 +78,7 @@ if [ "${1:-}" = rollback ]; then
   echo "✘ لم يصحّ بعد الرجوع — يُراجَع فوراً (مهمّة health)"; errors; exit 1
 fi
 
+retag
 CUR="$(docker inspect -f '{{.Image}}' "$C" 2>/dev/null || true)"
 [ -n "$CUR" ] || { echo "✘ لا حاويةَ $C — لا شيءَ يُرقّى"; exit 1; }
 bash scripts/ops/mem_gate.sh 300 "ترقية تبعيّات الخادم" 60 || exit 1
@@ -100,7 +118,9 @@ fi
 
 echo "— ٣ التبديل ببوّابة صحّة"
 swap_to "$NEXT"
-if health 48; then
+RUN_ID="$(docker inspect -f '{{.Image}}' "$C" 2>/dev/null)"; NEXT_ID="$(docker image inspect -f '{{.Id}}' "$NEXT")"
+[ "$RUN_ID" = "$NEXT_ID" ] || echo "  ✘ الحاويةُ أُعيدت بصورةٍ غير الجديدة (${RUN_ID:7:12} ≠ ${NEXT_ID:7:12})"
+if [ "$RUN_ID" = "$NEXT_ID" ] && health 48; then
   echo "✔ الخادمُ يعمل بالتبعيّات الجديدة — والسابقةُ محفوظة: $PREV (رجوعٌ بمهمّة deps_rollback)"
 else
   echo "✘ لم يصحّ الخادمُ بالصورة الجديدة — رجوعٌ تلقائيٌّ إلى $PREV"; errors
