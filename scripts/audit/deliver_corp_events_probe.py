@@ -73,6 +73,8 @@ async def shown(sym: str) -> None:
 async def main() -> None:
     await show("8010")
     await shown("8010")
+    for s in ("1010", "1050", "1080"):                             # ‏D983: معايرةُ القراءة على نصوص شركاتٍ أخرى
+        await show(s)
     store = CE._store()
     sample = []
     for s, v in sorted(store.items()):
