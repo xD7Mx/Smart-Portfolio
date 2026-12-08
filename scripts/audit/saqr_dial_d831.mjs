@@ -2,7 +2,7 @@
 // D831 — قرصُ صقر (المالك 2026-11-25): «الكلماتُ — الإشارات والأساس والمخاطر والمحرّك — خلّها خارجَ الدائرة التي فيها صقر، في نفس الدائرة لكن
 // بشكلٍ متساوٍ مع الدائرة، لا خطّاً أفقيّاً، موازيةً لخطّ الدائرة تحت النقاط المعنيّة؛ لا تُبقِ شيئاً داخل دائرة صقر الداخلية… والنقاطُ كاملةً
 // بالبنفسجيّ لتحاكي لونَ تصميم التطبيق». كانت الأسماءُ أفقيّةً داخل دائرة صقر (نصفُ قطرها 86 والدائرةُ 100)، والنقاطُ أخضرَ وكهرمانيّاً ورماديّاً.
-//  ١ كلُّ اسمٍ على قوسٍ موازٍ للدائرة (نصٌّ على مسار) عند نقطته نفسِها، بين دائرة صقر والنقطة — لا يدخل دائرةَ صقر ولا يمسّ النقطة،
+//  ١ كلُّ اسمٍ موازٍ للدائرة عند نقطته نفسِها — كلمةً واحدةً متّصلةً مُدارةً على المماسّ (‏D978: لا ‏textPath — سفاري يفكّ به الحروفَ العربية)، بين دائرة صقر والنقطة — لا يدخل دائرةَ صقر ولا يمسّ النقطة،
 //    والحروفُ قائمة: النصفُ الأعلى مع العقارب والأسفلُ عكسَها؛ وخطُّه ≥ 9.5px.
 //  ٢ لا اسمَ ولا أيقونةَ داخل دائرة صقر، والمسحُ الدوّارُ حلقةٌ خارجها — والأسلاكُ وحدها تخرج من تحت علامته (‏D836 بأمر المالك).
 //  ٣ ‏D836 (المالك: «بدلَ المربّع والمعيّن أيقوناتٌ جميلةٌ متّصلةٌ كأنّها CPU من خلف علامة صقر»؛ و«لماذا بعضُ البنفسجيّ باهت؟»): لكلّ نظامٍ أيقونتُه
@@ -100,14 +100,18 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       const re = ref.getExtentOfChar(1), ASC = 100 - re.y, DESC = re.y + re.height - 100;
       ref.remove();
       const labels = [...hub.querySelectorAll('[data-role="sq-label"]')].map(t => {
+        /* ‏D978: الاسمُ كلمةٌ متّصلةٌ مُدارةٌ بتحويل العنصر (لا ‏textPath يفكّ الحروفَ العربية في سفاري) — فتُحوَّل نقاطُه بمصفوفة تحويله، وزاويتُه زاويتُها */
         const tp = t.querySelector("textPath"), n = t.getNumberOfChars?.() || 0, pts = [];
+        const M = t.transform?.baseVal?.consolidate()?.matrix || new DOMMatrix();
+        const tr = (x, y) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f];
+        const rot0 = Math.atan2(M.b, M.a) * 180 / Math.PI;
         for (let i = 0; i < n; i++) { try {
-          const p0 = t.getStartPositionOfChar(i), p1 = t.getEndPositionOfChar(i), r = t.getRotationOfChar(i) * Math.PI / 180, ux = Math.sin(r), uy = -Math.cos(r);
-          for (const q of [p0, p1]) pts.push([q.x + ux * ASC, q.y + uy * ASC], [q.x - ux * DESC, q.y - uy * DESC]);
+          const p0 = t.getStartPositionOfChar(i), p1 = t.getEndPositionOfChar(i), r = (t.getRotationOfChar(i) + rot0) * Math.PI / 180, ux = Math.sin(r), uy = -Math.cos(r);
+          for (const q0 of [p0, p1]) { const [qx, qy] = tr(q0.x, q0.y); pts.push([qx + ux * ASC, qy + uy * ASC], [qx - ux * DESC, qy - uy * DESC]); }
         } catch { /* */ } }
         const rs = pts.map(([x, y]) => Math.hypot(x - C, y - C));
-        const mid = n ? (() => { const e = t.getExtentOfChar(Math.floor(n / 2)); return [e.x + e.width / 2, e.y + e.height / 2]; })() : [C, C];
-        let rot = 0; try { rot = t.getRotationOfChar(Math.floor(n / 2)); } catch { /* */ }
+        const mid = n ? (() => { const b = t.getBBox(); return tr(b.x + b.width / 2, b.y + b.height / 2); })() : [C, C];
+        let rot = rot0; try { rot = t.getRotationOfChar(Math.floor(n / 2)) + rot0; } catch { /* */ }
           const as = pts.map(([x, y]) => Math.atan2(y - C, x - C));
         return { for: t.dataset.for, half: t.dataset.half, txt: t.textContent.trim(), path: !!tp, pts, rmin: Math.min(...rs), rmax: Math.max(...rs), a: Math.atan2(mid[1] - C, mid[0] - C), rot, as,
                  fs: parseFloat(getComputedStyle(t).fontSize) * scale, anim: getComputedStyle(t).animationName };
@@ -134,7 +138,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     const angDiff = (x, y) => { let d = Math.abs(x - y) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
     const lab = g.labels.map(l => { const n = byK[l.for];
       return { ...l, dA: n ? angDiff(l.a, n.a) * 180 / Math.PI : 99, gapIn: l.rmin - g.RI, gapDot: n ? (n.r - n.rad) - l.rmax : -99 }; });
-    const curved = lab.every(l => l.path && l.dA <= 6) && lab.length === g.nodes.length && lab.length >= 7;
+    const curved = lab.every(l => !l.path && l.dA <= 6) && lab.length === g.nodes.length && lab.length >= 7;   // ‏D978: لا ‏textPath — كلمةٌ متّصلة
     const between = lab.every(l => l.gapIn >= 1 && l.gapDot >= 0);
     const halves = lab.every(l => (l.half === "b") === (Math.sin(byK[l.for].a) > 1e-6));
     /* اتّجاهُ الحرف = مماسُّ القوس: مع العقارب (زاويةُ النقطة + 90°) في الأعلى، وعكسَها (− 90°) في الأسفل ⇐ رأسُ الحرف نحو الخارج أعلى ونحو صقر أسفل — قائمٌ */

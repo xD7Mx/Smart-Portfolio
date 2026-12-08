@@ -93,10 +93,6 @@ function Hub({ s, sesOpen }: { s: SaqrState; sesOpen: boolean }) {
   });
   const sw = (36 * Math.PI) / 180;
   const P = (r: number, t: number) => `${(C + r * Math.cos(t)).toFixed(2)},${(C + r * Math.sin(t)).toFixed(2)}`;
-  const span = (Math.PI / Math.max(ns.length, 1)) * 0.92;
-  const arc = (a: number) => Math.sin(a) > 1e-6
-    ? `M${P(RB, a + span)} A${RB},${RB} 0 0,0 ${P(RB, a - span)}`         // الأسفل: عكسَ العقارب ⇐ الحروفُ قائمةٌ رؤوسُها نحو صقر
-    : `M${P(RT, a - span)} A${RT},${RT} 0 0,1 ${P(RT, a + span)}`;        // الأعلى والجانبان: مع العقارب
   const ang = (i: number) => ((i + 0.5) / ns.length) * Math.PI * 2 - Math.PI / 2;
   const s0 = -Math.PI / 2;
   /* مسارُ السلك: من تحت صقر (‏RS) شعاعاً في الفُرجة بين اسم النظام واسم جاره، ثمّ شطفةٌ بزاوية، ثمّ على المدار إلى حافة أيقونته */
@@ -115,7 +111,6 @@ function Hub({ s, sesOpen }: { s: SaqrState; sesOpen: boolean }) {
             <stop offset={RI / RO} style={{ stopColor: "var(--brand-ink)", stopOpacity: 0 }} />
             <stop offset="1" style={{ stopColor: "var(--brand-ink)", stopOpacity: 0.24 }} />
           </radialGradient>
-          {ns.map((n, i) => <path key={n.k} id={`sqArc${uid}${n.k}`} d={arc(ang(i))} />)}
         </defs>
         <circle cx={C} cy={C} r={149.5} className="sq-bezel-o" />
         <g className="sq-bezel">{ticks}</g>
@@ -134,12 +129,19 @@ function Hub({ s, sesOpen }: { s: SaqrState; sesOpen: boolean }) {
         </g>
         {/* ‏D808: اسمُ كلّ نظامٍ ثابتٌ عند نقطته — و‏D831: على قوسٍ موازٍ للدائرة بين دائرة صقر والنقطة */}
         <g className="sq-labels" data-role="sq-labels">
-          {ns.map((n, i) => (
-            <text key={n.k} className={"sq-lbl " + n.st} data-role="sq-label" data-for={n.k} data-half={Math.sin(ang(i)) > 1e-6 ? "b" : "t"}
-              style={{ animationDelay: `${220 + i * 60}ms` }}>
-              <textPath href={`#sqArc${uid}${n.k}`} startOffset="50%" textAnchor="middle">{SHORT[n.k] || n.t}</textPath>
-            </text>
-          ))}
+          {/* ‏D978 (المالك 2026-12-08: «الحروفُ العربية على الجوال لا تظهر بشكلها الصحيح» في قرص صقر): ‏textPath في WebKit (سفاري الآيفون)
+              يضع كلَّ حرفٍ على المسار وحدَه فتنفكّ الحروفُ العربيةُ عن وصلها وقد تنعكس — فالاسمُ كلمةٌ واحدةٌ متّصلةٌ مُدارةٌ على مماسّ الدائرة عند
+              نقطته: الأعلى مع العقارب والأسفلُ عكسَها (الحروفُ قائمة)، بخطّ أساس القوس نفسِه بين دائرة صقر والنقطة */}
+          {ns.map((n, i) => {
+            const a = ang(i), low = Math.sin(a) > 1e-6, rr = low ? RB : RT;   // خطُّ الأساس كما كان على القوس: الأعلى 120 والأسفل 127.5
+            const x = +(C + rr * Math.cos(a)).toFixed(2), y = +(C + rr * Math.sin(a)).toFixed(2);
+            const deg = +((a * 180) / Math.PI + (low ? -90 : 90)).toFixed(2);
+            return (
+              <text key={n.k} className={"sq-lbl " + n.st} data-role="sq-label" data-for={n.k} data-half={low ? "b" : "t"}
+                x={x} y={y} transform={`rotate(${deg} ${x} ${y})`} textAnchor="middle"
+                style={{ animationDelay: `${220 + i * 60}ms` }}>{SHORT[n.k] || n.t}</text>
+            );
+          })}
         </g>
         {ns.map((n, i) => {
           const a = ang(i);
