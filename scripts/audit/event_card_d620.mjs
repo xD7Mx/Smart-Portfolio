@@ -40,10 +40,10 @@ await page.route("**/api/v1/**", r => {
 });
 await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); } catch { /* */ } });
 await page.goto(`http://localhost:${PORT}/market`, { waitUntil: "load", timeout: 30000 });
-await page.waitForTimeout(1500);
+// ‏D970: انتظارٌ لظهور التبويب نفسِه لا مهلةٌ ثابتة — تحت حِمل اللجنة لم يكن قد رُسم بعد ‏1.5ث فلم يُنقر، فسقط الحارسُ بلا عطبٍ في التطبيق
 const tab = page.getByRole("button", { name: /مفكرة السوق/ }).first();
-if (await tab.count()) { await tab.click(); await page.waitForTimeout(800); }
-await page.getByText("صرف أرباح نقدية").first().click();
+try { await tab.waitFor({ state: "visible", timeout: 20000 }); await tab.click(); } catch { /* التبويبُ غائب: المفكّرةُ ظاهرةٌ أصلاً */ }
+await page.getByText("صرف أرباح نقدية").first().click({ timeout: 30000 });
 await page.waitForTimeout(1200);
 const box = page.locator(".modal-box").first();
 const txt = (await box.textContent()) || "";
