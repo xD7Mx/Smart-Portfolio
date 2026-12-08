@@ -53,6 +53,7 @@ on:
           - https_setup      # ‏D875 على الجديد: شهادةُ https للاسم mahfazati.org وتجديدُها التلقائيّ — والعنوانُ بالأرقام يبقى احتياطاً
           - deps             # ‏D896: تبعيّاتُ الخادم من requirements.txt — طبقةٌ فوق الصورة العاملة، وفحصٌ قبل التبديل، ورجوعٌ تلقائيّ
           - deps_rollback    # ‏D896: رجوعٌ إلى آخر صورةٍ محفوظةٍ قبل ترقية التبعيّات
+          - deps_inspect   # ‏D973: قراءةٌ فقط — صورةُ كلّ حاويةٍ وأوسمتُها
           - mail_setup       # ‏D892: البريدُ الصادر (Amazon SES) من سرَّي GitHub ‏SES_SMTP_USER · SES_SMTP_PASSWORD — المنطقةُ في probe_name (us-east-1)
       probe_name:
         description: >-
@@ -396,6 +397,9 @@ jobs:
               bash scripts/ops/backend_deps.sh ;;
             deps_rollback)
               bash scripts/ops/backend_deps.sh rollback ;;
+            deps_inspect)
+              # ‏D973: قراءةٌ فقط — صورةُ كلّ حاويةٍ وأوسمتُها (لا يُبدَّل شيء)
+              bash scripts/ops/backend_deps.sh inspect ;;
             mail_setup)
               # ‏D892: البريدُ الصادر — يُكتب في .env (بنسخةٍ قبله) ويُعاد الخادم، ثمّ يُتحقّق من الدخول إلى SES بلا إرسال
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }

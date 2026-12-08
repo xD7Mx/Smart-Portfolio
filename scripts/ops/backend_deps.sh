@@ -41,6 +41,17 @@ errors() {    # أسطرُ الخطأ وحدها من سجلّ الخادم — 
     | cut -c1-170 | tail -15
 }
 
+if [ "${1:-}" = inspect ]; then   # ‏D973: قراءةٌ فقط — أيُّ صورةٍ تشغّل كلَّ حاوية، وما يُرجعه اسمُ الصورة، والأوسمةُ المحفوظة
+  echo "IMG المحسوب: $IMG"
+  echo "compose config --images backend: $(docker compose config --images backend 2>&1 | tr '\n' ' ')"
+  for c in $(docker ps -a --format '{{.Names}}'); do
+    echo "  $c ← $(docker inspect -f '{{.Config.Image}} {{printf "%.19s" .Image}} {{.State.Status}}' "$c")"
+  done
+  docker images --format '  {{.Repository}}:{{.Tag}} {{printf "%.19s" .ID}} {{.CreatedSince}}' | grep -Ev '<none>' | head -20
+  echo "  في الحاوية العاملة:"; docker exec "$C" pip list 2>/dev/null | grep -Ei '^(pyjwt|python-jose|curl.cffi|protobuf) ' | sed 's/^/    /'
+  exit 0
+fi
+
 if [ "${1:-}" = rollback ]; then
   PREV="$(docker images --format '{{.Repository}}:{{.Tag}}' sp-backend-prev | sort -r | head -1)"
   [ -n "$PREV" ] || { echo "✘ لا صورةَ سابقةً محفوظة — لا رجوع"; exit 1; }
