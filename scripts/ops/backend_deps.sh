@@ -22,12 +22,20 @@ for o in $(docker ps -a --format '{{.Names}}'); do
   [ "$(docker inspect -f '{{.Config.Image}}' "$o" 2>/dev/null)" = "$IMG" ] && { echo "✘ اسمُ الصورة $IMG تحمله $o أيضاً — لا يُبدَّل شيء"; exit 1; }
 done
 
-retag() {   # ‏D973: كلُّ اسمٍ تحمله حاويةٌ يشير إلى الصورة التي تعمل بها فعلاً — فلا تقلع حاويةٌ يوماً من صورةٍ غيرِ صورتها
-  local c ref id cur
-  for c in $(docker ps -a --format '{{.Names}}'); do
+retag() {   # ‏D973: اسمٌ تحمله حاويةٌ ويشير إلى صورةٍ تعمل بها حاويةٌ أخرى (اسمُ القاعدة على صورة الخادم) يعود إلى صورة حاويته —
+  # وما يشير إلى صورةٍ أحدثَ لا تعمل بها حاويةٌ أخرى يُترك (الواجهةُ تُحفظ بـ‏docker commit في اسمها، والحاويةُ على صورتها الأولى)
+  local c o ref id cur others
+  others="$(docker ps -a --format '{{.Names}}')"
+  for c in $others; do
     ref="$(docker inspect -f '{{.Config.Image}}' "$c")"; id="$(docker inspect -f '{{.Image}}' "$c")"
     cur="$(docker image inspect -f '{{.Id}}' "$ref" 2>/dev/null || true)"
-    if [ "$cur" != "$id" ]; then docker tag "$id" "$ref" && echo "  ↺ أُعيد الاسمُ $ref إلى صورة $c العاملة (${id:7:12})"; fi
+    [ "$cur" = "$id" ] && continue
+    for o in $others; do
+      [ "$o" = "$c" ] && continue
+      if [ "$(docker inspect -f '{{.Image}}' "$o")" = "$cur" ]; then
+        docker tag "$id" "$ref" && echo "  ↺ الاسمُ $ref كان على صورة $o — أُعيد إلى صورة $c العاملة (${id:7:12})"; break
+      fi
+    done
   done
 }
 

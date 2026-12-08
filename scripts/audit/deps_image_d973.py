@@ -6,7 +6,7 @@
 يشير إلى صورة الخادم (إعادةُ إنشاء القاعدة يوماً كانت ستقلعها من صورةٍ غيرِ صورتها).
 
 بـ‏docker مُحاكى (لا خادمَ ولا شبكة):
-  ١ ‏retag: اسمٌ يشير إلى غير صورة حاويته العاملة يعود إليها، وما يطابق لا يُمسّ
+  ١ ‏retag: اسمٌ يشير إلى صورة حاويةٍ أخرى يعود إلى صورة حاويته، وما يطابق أو يشير إلى صورةٍ أحدث (الواجهةُ المحفوظة) لا يُمسّ
   ٢ الاسمُ المختار اسمُ صورة حاوية الخادم نفسِها — لا ما يطبعه ‏compose config — ويُرفض اسمٌ تحمله حاويةٌ أخرى
   ٣ بعد التبديل: إن لم تعمل الحاويةُ بالصورة الجديدة قيل ذلك ورجع، لا بوّابةُ صحّةٍ على صورةٍ أخرى
 
@@ -65,8 +65,10 @@ def world(state):
 
 base = {"containers": {"sp_backend": {"ref": "smart-portfolio-backend", "id": "sha256:aaa"},
                        "sp_postgres": {"ref": "postgres:16-alpine", "id": "sha256:ppp"},
-                       "sp_nginx": {"ref": "nginx:alpine", "id": "sha256:nnn"}},
-        "tags": {"smart-portfolio-backend": "sha256:aaa", "postgres:16-alpine": "sha256:aaa", "nginx:alpine": "sha256:nnn"}}
+                       "sp_nginx": {"ref": "nginx:alpine", "id": "sha256:nnn"},
+                       "sp_frontend": {"ref": "smart-portfolio-frontend", "id": "sha256:fff"}},
+        "tags": {"smart-portfolio-backend": "sha256:aaa", "postgres:16-alpine": "sha256:aaa", "nginx:alpine": "sha256:nnn",
+                 "smart-portfolio-frontend": "sha256:fff2"}}
 d, env = world(base)
 try:
     r = subprocess.run(["bash", str(SH), "retag"], env=env, capture_output=True, text=True, cwd=str(ROOT), timeout=60)
@@ -74,9 +76,9 @@ except subprocess.TimeoutExpired:
     r = subprocess.CompletedProcess([], 124, "", "‏retag لم يُعرف — مضى السكربتُ في ترقيةٍ كاملة")
 st = json.loads((d / "st.json").read_text())
 check(r.returncode == 0 and st["tags"]["postgres:16-alpine"] == "sha256:ppp" and st["tags"]["smart-portfolio-backend"] == "sha256:aaa"
-      and st["tags"]["nginx:alpine"] == "sha256:nnn" and "tag sha256:ppp postgres:16-alpine" in (d / "log").read_text()
+      and st["tags"]["nginx:alpine"] == "sha256:nnn" and st["tags"]["smart-portfolio-frontend"] == "sha256:fff2" and "tag sha256:ppp postgres:16-alpine" in (d / "log").read_text()
       and "nginx:alpine" not in "".join(l for l in (d / "log").read_text().splitlines() if l.startswith("tag")),
-      "١ ‏retag: اسمُ القاعدة المُزاح يعود إلى صورتها العاملة، وما يطابق لا يُمسّ", (r.stdout + r.stderr).strip()[-200:])
+      "١ ‏retag: اسمُ القاعدة المُزاح إلى صورة الخادم يعود إلى صورتها، وما يطابق أو يشير إلى صورةٍ أحدث (الواجهةُ المحفوظة) لا يُمسّ", (r.stdout + r.stderr).strip()[-200:])
 
 src = SH.read_text(encoding="utf-8")
 img_line = next((l for l in src.splitlines() if l.startswith("IMG=")), "")
