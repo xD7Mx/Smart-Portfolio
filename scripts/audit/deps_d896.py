@@ -108,7 +108,7 @@ ok7 = {
     "بناءُ الجملة": syn,
     "حفظٌ ثمّ بناءٌ ثمّ فحصٌ ثمّ تبديل": all(p >= 0 for p in pos) and pos == sorted(pos),
     "الطبقةُ فوق العاملة": "printf 'FROM %s" in ops and '"$PREV" "$REMOVED"' in ops,
-    "رجوعٌ تلقائيّ": 'swap_to "$PREV"' in tail and "health 48" in tail,
+    "رجوعٌ تلقائيّ": 'swap_to "$PREV"' in tail and "health 120" in tail,
     "‏nginx يُعاد تحميلُه": "nginx -s reload" in ops,
     # ‏D897: دوكر الخادم بالبنّاء القديم (لا ‏buildx) — فخيارٌ من خياراته يُسقط البناءَ قبل أن يبدأ (قِيس: ‏unknown flag: --progress)
     "بلا خياراتِ ‏buildx": not re.search(r"docker build[^\n]*--(progress|platform|load|push|builder|cache-to|cache-from)\b", ops)

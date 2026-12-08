@@ -84,7 +84,7 @@ src = SH.read_text(encoding="utf-8")
 img_line = next((l for l in src.splitlines() if l.startswith("IMG=")), "")
 check("compose config --images" not in img_line and "{{.Config.Image}}" in img_line and "تحمله $o أيضاً" in src,
       "٢ اسمُ الصورة اسمُ صورة حاوية الخادم نفسِها، ويُرفض اسمٌ تحمله حاويةٌ أخرى", img_line.strip())
-i_sw, i_chk = src.find('swap_to "$NEXT"'), src.find('[ "$RUN_ID" = "$NEXT_ID" ] && health 48')
+i_sw, i_chk = src.find('swap_to "$NEXT"'), src.find('[ "$RUN_ID" = "$NEXT_ID" ] && health 120')
 hb = src[src.index("health() {"):src.index("\n}", src.index("health() {"))]
 check(0 < i_sw < i_chk and "retag\nCUR=" in src and "health 120" in src and "health 48" not in src and '= healthy ]' not in hb, "٣ بعد التبديل يُتحقَّق أنّ الحاويةَ تعمل بالصورة الجديدة، والبوّابةُ ردُّ الخادم نفسِه بمهلة عشر دقائق (‏D975)، والترقيةُ تبدأ بإصلاح الأسماء")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
