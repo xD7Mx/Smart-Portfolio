@@ -620,7 +620,7 @@ export const AR_EN_PATTERNS: [RegExp, string | ((...m: string[]) => string)][] =
   [/^تركّز مرتفع جداً في (.+) \((\d+)% من المحفظة\) — [\s\S]*$/, "Very high concentration in $1 ($2% of portfolio) — any drop in it hits the portfolio hard."],
   [/^تركّز ملحوظ في (.+) \((\d+)%\) — [\s\S]*$/, "Notable concentration in $1 ($2%) — consider spreading wider."],
   [/^تركّز قطاعي: (\d+)% من المحفظة في قطاع (.+) — [\s\S]*$/, (_, n, s) => `Sector concentration: ${n}% of the portfolio in ${T(s)} — sector risk.`],
-  [/^(.+) متراجع (-?\d+)% — راجع [\s\S]*$/, "$1 is down $2% — review your investment thesis."],
+  [/^(.+) متراجع (-?\d+)% — [\s\S]*$/, "$1 is down $2% — review your investment thesis."],
   [/^(.+): درجة سلامة مالية ضعيفة — [\s\S]*$/, "$1: weak financial health score — needs closer monitoring."],
   [/^(.+): مقيّم أعلى من قيمته العادلة [\s\S]*$/, "$1: valued above its fair value per analyst estimates."],
   [/^عدد الشركات قليل \((\d+)\) — [\s\S]*$/, "Few companies ($1) — limited diversification raises volatility."],
