@@ -207,7 +207,7 @@ async def flow():
     async def vol(sym):
         return 0.25
     o_gate = (CN.opportunities, CN.gate_why, CN.link, SA.vol_of)
-    CN.opportunities = lambda m: {s: {"symbol": s, "side": "long", **ALGO_OK} for s in ("1120", "2010", "7010", "4190", "2222")}
+    CN.opportunities = lambda m, **k: {s: {"symbol": s, "side": "long", **ALGO_OK} for s in ("1120", "2010", "7010", "4190", "2222")}
     CN.gate_why = lambda bd, lk, side, need_link=True: ("صقر لا يشتريه الآن — " + " · ".join(bd.get("veto_why") or [])) if bd.get("veto") else None
     CN.link, SA.vol_of = link_buy, vol
     from app.services.saqr_bot import bot

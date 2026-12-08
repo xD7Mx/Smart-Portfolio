@@ -74,7 +74,7 @@ asyncio.run(SC.link("1120", "الراجحي", "sa", "long", bd, price=100))
 R["link"] = "my_record" in seen.get("p", "") and "حين وافق ربحتَ 8 من 10" in seen.get("p", "")
 R["brief"] = "SL.brief()" in inspect.getsource(SB.knowledge)
 # ٥ الفجوات
-SC.opportunities = lambda m: {"1120": {}, "2010": {}}
+SC.opportunities = lambda m, **k: {"1120": {}, "2010": {}}
 SQ.load = lambda m="us": {"positions": [{"symbol": "7010"}], "closed": []}
 from app.services import saqr_research as SR, lastgood
 SR.current = lambda today=None: {"companies": {"1120": {"n": 1}}}

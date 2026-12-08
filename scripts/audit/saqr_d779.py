@@ -68,7 +68,7 @@ ALGO_OK = {"algo": {"grade": "strong", "grade_ar": "قويّة", "agree": 2, "op
 async def _kv(contract, momentum=False):
     return {"key": "contract", "name": "شارتُ العقد", "v": "neutral", "say": "سعرُ العقد في منتصف مداه — يوميّ", "frame": "يوميّ"}
 _AL.contract_chart = _kv
-_CN.opportunities = lambda m: {s: {"symbol": s, "side": ("short" if s in ("PUT",) else "long"), "tr": {}, "close": 10.0, **ALGO_OK} for s in ("AAA", "LOW", "TOP", "PUT")}
+_CN.opportunities = lambda m, **k: {s: {"symbol": s, "side": ("short" if s in ("PUT",) else "long"), "tr": {}, "close": 10.0, **ALGO_OK} for s in ("AAA", "LOW", "TOP", "PUT")}
 
 
 async def _ctx(market):
@@ -83,14 +83,16 @@ _CN.context, _CN.confirm = _ctx, _ok
 st = SQ.fresh(capital=1000)
 SQ.apply_settings(st, {"auto": True, "sides": "calls", "per_trade": 150, "opt_stop": 40, "take_x": 2})
 p1 = asyncio.run(SQ._hunt(st, SQ._now()))
+held1 = sorted(p["symbol"] for p in st["positions"])              # ‏D977: الدورةُ الواحدة تملأ المقاعد — ‏TOP ثمّ ‏LOW معاً
 p2 = asyncio.run(SQ._hunt(st, SQ._now()))
 st2 = SQ.fresh(capital=1000)
 SQ.apply_settings(st2, {"auto": True, "sides": "both", "per_trade": 150})
 p3 = asyncio.run(SQ._hunt(st2, SQ._now()))
 check(p1 and p1["symbol"] == "TOP" and p1["entry_px"] == 1.2 and p1["stop"] == round(1.2 * 0.6, 4) and p1["take_x"] == 2 and "من «عقود الخيارات»" in p1["why"][0]
-      and "سببُ TOP" in p1["why"] and p2 and p2["symbol"] == "LOW" and p3 and p3["symbol"] == "PUT",
-      "٢ يشتري الأعلى درجةً (‏TOP)، و«الشراءُ وحده» يتخطّى البيعَ الأعلى، ولا يكرّر سهماً في المحفظة (ثمّ ‏LOW) — بعرضه الحيّ ووقف المالك وجنيه، "
-      "وسببُه من التوصية نفسِها", f"{p1 and p1['symbol']} · {p2 and p2['symbol']} · {p3 and p3['symbol']}")
+      and "سببُ TOP" in p1["why"] and held1 == ["LOW", "TOP"] and p2 is None and len(st["positions"]) == 2 and p3 and p3["symbol"] == "PUT",
+      "٢ يشتري الأعلى درجةً (‏TOP) أوّلاً ثمّ ‏LOW في الدورة نفسِها (‏D977)، و«الشراءُ وحده» يتخطّى البيعَ الأعلى، ولا يكرّر سهماً في المحفظة "
+      "— بعرضه الحيّ ووقف المالك وجنيه، وسببُه من التوصية نفسِها",
+      f"{p1 and p1['symbol']} · {held1} · {p2 and p2['symbol']} · {p3 and p3['symbol']}")
 
 # ٣ لا فحصَ للقائمة في الخلفية، والدفترُ اليوميُّ يشمل ميزانيةَ صقر
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")

@@ -861,7 +861,7 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         cands.append((it, x, side))
     pos = None
     ctx = None
-    bought = 0
+    bought, first = 0, None                                     # ‏D977: الأوّلُ شراءً أعلاها درجةً — هو ما تُبلِغ به الدورة
     cap = day_cap(st) - (st["day"].get("new") or 0)
     for it, x, side in cands[:max(3, 3 * need)]:
         if bought >= need or bought >= cap or st["cash"] <= 0:
@@ -919,13 +919,14 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
                            + (f" · نسبةُ النجاح {p30:.0f}٪" if p30 is not None else "")})
         log(st, "buy", f"شراءٌ آليٌّ من «عقود الخيارات»: {qty} × {_title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f}$) — "
                        f"الوقف {pos['stop']:.2f} والجني ×{pos['take_x']:g}.", pos["symbol"])
+        first = first or pos
         bought += 1                                               # ‏D977: لا يكتفي بواحدة — يملأ المقاعدَ الشاغرةَ كلَّها في الدورة نفسِها
         held.add(it["symbol"])
     order = {"chosen": 0, "accepted": 1, "refused": 2}
     st["signals"] = [{"at": _iso(), **y} for y in sorted(sig, key=lambda y: order[y["verdict"]])][:60]
     st["hunt_meta"] = {"at": _iso(), "book": bk, "recs": len(recs), "opps": len(opps), "floor": floor, "budget": round(budget, 2),
                        "seats": seats, "need": need, "bought": bought}
-    return pos
+    return first
 
 
 # ══ أوامرُ المالك (‏D771): شراءٌ بسعره، وأمرا البيع — جنيُ الربح ووقفُ الخسارة — وأوامرٌ معلّقةٌ حتى تُنفَّذ أو تُلغى ══

@@ -194,7 +194,7 @@ ALGO_OK = {"algo": {"grade": "strong", "grade_ar": "قويّة", "agree": 2, "op
 async def _kv(contract, momentum=False):
     return {"key": "contract", "name": "شارتُ العقد", "v": "neutral", "say": "سعرُ العقد في منتصف مداه — يوميّ", "frame": "يوميّ"}
 _AL.contract_chart = _kv
-_CN.opportunities = lambda m: {s: {"symbol": s, "side": ("short" if s in ("NIO",) else "long"), "tr": {}, "close": 10.0, **ALGO_OK} for s in ("F", "NIO")}
+_CN.opportunities = lambda m, **k: {s: {"symbol": s, "side": ("short" if s in ("NIO",) else "long"), "tr": {}, "close": 10.0, **ALGO_OK} for s in ("F", "NIO")}
 
 
 async def _ctx(market):

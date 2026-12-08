@@ -125,7 +125,7 @@ async def fake_link(sym, name, market, side, bd, chart=None, price=None):
 SQ.contract_quote = fake_q
 CN.collect, CN.context, CN.link = fake_collect, fake_ctx, fake_link
 CN.judge = lambda ev: RES if ev["symbol"] == "RES" else OK
-CN.opportunities = lambda m: {"PUTX": {"symbol": "PUTX", "side": "long", "tr": {}, "close": 3, **ALGO_OK}, "RES": {"symbol": "RES", "side": "long", "tr": {}, "close": 3, **ALGO_OK},
+CN.opportunities = lambda m, **k: {"PUTX": {"symbol": "PUTX", "side": "long", "tr": {}, "close": 3, **ALGO_OK}, "RES": {"symbol": "RES", "side": "long", "tr": {}, "close": 3, **ALGO_OK},
                               "WIN": {"symbol": "WIN", "side": "long", "tr": {}, "close": 3, **ALGO_OK}} if m == "us" else {}
 st = SQ.fresh(capital=1000)
 SQ.apply_settings(st, {"auto": True, "sides": "both", "per_trade": 150, "opt_stop": 40, "take_x": 2})
@@ -189,7 +189,7 @@ async def sa_hunt(opps, chart=CH_BUY, floor=0, judge=None):
     SA.trend, CN.chart_sa, CN.yf, CN.heads_sa, CN.events, SA.vol_of, CN.link = fake_trend, fake_chart, yf, heads, no_events, vol, lk
     CN.collect = REAL["collect"]
     CN.judge = judge or REAL["judge"]
-    CN.opportunities = lambda m: {s: {"symbol": s, "side": "long", **ALGO_OK} for s in opps}
+    CN.opportunities = lambda m, **k: {s: {"symbol": s, "side": "long", **ALGO_OK} for s in opps}
     SA.results_of = lambda s, t: ("strong", "صافي الربح +28٪ عن الربع المماثل.", 28.0)
     us = SQ.fresh(capital=1000)
     SQ.apply_settings(us, {"min_win": floor})
