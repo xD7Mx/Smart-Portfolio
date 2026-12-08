@@ -43,7 +43,9 @@ health() {   # ينتظر حتى يصحّ الخادم (فحصُ الحاوية 
   local n=0 st=""
   while [ "$n" -lt "${1:-48}" ]; do
     st="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$C" 2>/dev/null || echo غائبة)"
-    if [ "$st" = healthy ] && curl -fsS -m 10 -o /dev/null http://127.0.0.1:8000/api/v1/health \
+    # ‏D975: ‏Docker يفحص كلَّ ‏30ث وبلا مهلةِ إقلاع، فيعلن «unhealthy» قبل أن يكتمل الإقلاعُ (~4 د بالتسخين) ولا يعود «healthy» إلا
+    # في الفحص التالي — فالمعيارُ ردُّ الخادم نفسِه مباشرةً ومن وراء nginx، وحالُ Docker تُطبع عند الفشل وحده
+    if curl -fsS -m 10 -o /dev/null http://127.0.0.1:8000/api/v1/health \
        && curl -fsS -m 10 -o /dev/null http://localhost/api/v1/health; then return 0; fi     # مباشرةً ومن وراء nginx
     sleep 5; n=$((n + 1))
   done
@@ -82,7 +84,7 @@ if [ "${1:-}" = rollback ]; then
   [ -n "$PREV" ] || { echo "✘ لا صورةَ سابقةً محفوظة — لا رجوع"; exit 1; }
   echo "↩ رجوعٌ إلى $PREV"
   swap_to "$PREV"
-  if health 48; then echo "✔ الخادمُ يعمل بالصورة السابقة $PREV"; exit 0; fi
+  if health 120; then echo "✔ الخادمُ يعمل بالصورة السابقة $PREV"; exit 0; fi
   echo "✘ لم يصحّ بعد الرجوع — يُراجَع فوراً (مهمّة health)"; errors; exit 1
 fi
 
@@ -128,7 +130,7 @@ echo "— ٣ التبديل ببوّابة صحّة"
 swap_to "$NEXT"
 RUN_ID="$(docker inspect -f '{{.Image}}' "$C" 2>/dev/null)"; NEXT_ID="$(docker image inspect -f '{{.Id}}' "$NEXT")"
 [ "$RUN_ID" = "$NEXT_ID" ] || echo "  ✘ الحاويةُ أُعيدت بصورةٍ غير الجديدة (${RUN_ID:7:12} ≠ ${NEXT_ID:7:12})"
-if [ "$RUN_ID" = "$NEXT_ID" ] && health 48; then
+if [ "$RUN_ID" = "$NEXT_ID" ] && health 120; then
   echo "✔ الخادمُ يعمل بالتبعيّات الجديدة — والسابقةُ محفوظة: $PREV (رجوعٌ بمهمّة deps_rollback)"
 else
   echo "✘ لم يصحّ الخادمُ بالصورة الجديدة — رجوعٌ تلقائيٌّ إلى $PREV"; errors
@@ -140,7 +142,7 @@ else
   echo "  العمليّات:"; docker top "$C" -o pid,etime,rss,args 2>/dev/null | cut -c1-150 | sed 's/^/    /'
   echo "  الردّ مباشرةً: $(curl -s -o /dev/null -m 10 -w '%{http_code} %{time_total}s' http://127.0.0.1:8000/api/v1/health || echo لا ردّ)"
   swap_to "$PREV"
-  if health 48; then echo "↩ عاد الخادمُ إلى صورته السابقة ويعمل"; else echo "✘ لم يصحّ بعد الرجوع — يُراجَع فوراً (مهمّة health)"; fi
+  if health 120; then echo "↩ عاد الخادمُ إلى صورته السابقة ويعمل"; else echo "✘ لم يصحّ بعد الرجوع — يُراجَع فوراً (مهمّة health)"; fi
   exit 1
 fi
 # يُبقى أحدثُ صورتين سابقتين (طبقاتُهما مشتركةٌ مع العاملة فلا تكلّفان قرصاً يُذكر)، ويُزال اسمُ «التالية» بعد أن صارت العاملة
