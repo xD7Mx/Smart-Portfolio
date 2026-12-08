@@ -40,8 +40,9 @@ for (const [label, vp, mobile] of [["الجوال", { width: 390, height: 844 },
     await page.goto(`http://localhost:${PORT}${path}`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(wait);
   };
-  const tabs = () => page.evaluate(() => [...document.querySelectorAll("nav button[aria-pressed]")]
-    .map(b => ({ t: b.textContent.trim(), on: b.getAttribute("aria-pressed") === "true" })));
+  // ‏D964: التبويباتُ تُقرأ بعد ظهورها لا بعد مهلةٍ ثابتة — أوّلُ فتحٍ على الجوال (‏vite بارد) تجاوز 2.2 ث فقُرئت فارغةً (اللجنة 159)
+  const tabs = async () => (await page.waitForSelector("nav button[aria-pressed]", { timeout: 20000 }).catch(() => null), page.evaluate(() => [...document.querySelectorAll("nav button[aria-pressed]")]
+    .map(b => ({ t: b.textContent.trim(), on: b.getAttribute("aria-pressed") === "true" }))));
   const overflow = () => page.evaluate(() => {
     const W = document.documentElement.clientWidth, m = document.querySelector(".app-main");
     return Math.max(document.documentElement.scrollWidth, m ? m.scrollWidth : 0) - W;
