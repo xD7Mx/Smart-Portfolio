@@ -61,8 +61,18 @@ async def show(sym: str, deep: bool = True) -> None:
             print(f"      {ln}")
 
 
+async def shown(sym: str) -> None:
+    """‏D983: ما تُرجعه نقطةُ «/market/corp-events» نفسُها — بعد قراءة المعامل من الإفصاح (كما يحدث عند فتح الرسم)."""
+    r = await CV.for_symbol(f"{sym}.SR")
+    for e in r.get("events") or []:
+        if e.get("letter") == "S":
+            print(f"  ⇐ النقطة: {e['d']} {e['label']} {e.get('factor')!r} — {e.get('title')!r} · مراحل: "
+                  + " · ".join(f"{x['s']} {x['d']}" for x in e.get("steps") or []))
+
+
 async def main() -> None:
     await show("8010")
+    await shown("8010")
     store = CE._store()
     sample = []
     for s, v in sorted(store.items()):
@@ -73,7 +83,8 @@ async def main() -> None:
             sample.append(s)
     print(f"\n══ شركاتٌ أخرى بمنحةٍ أو تخفيضٍ منذ 2024: {len(sample)} — {sample[:40]}")
     for s in sample[:5]:
-        await show(s)
+        await show(s, deep=False)
+        await shown(s)
 
 
 asyncio.run(main())
