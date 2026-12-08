@@ -75,6 +75,14 @@ async function open({ token = OWNER_T, seed = {} } = {}) {
   return { ctx, page, errs, saves, profileBy };
 }
 const greet = page => page.evaluate(() => document.querySelector("main h1")?.textContent || "");
+/* ‏D984: الترحيبُ يُنتظر حتى يُرسم (وبالاسم حين يُطلب) لا مهلةً ثابتة — قِيس في اللجنة 177: تحت حملها بقي العنوانُ فارغاً بعد 2.5 ث فسقط ١
+   والشفرةُ سليمة (يجتاز منفرداً بـ«مساء الخير، صاحبُ المحفظة») */
+const greetWait = async (page, want) => {
+  await page.waitForFunction(w => { const t = document.querySelector("main h1")?.textContent || ""; return w ? t.includes(w) : t.trim().length > 0; },
+    want, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  return greet(page);
+};
 const ls = (page, k) => page.evaluate(key => localStorage.getItem(key), k);
 const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("aside nav a[href], nav a.nav-link[href]")]
   .map(a => a.getAttribute("href")).filter((h, i, all) => all.indexOf(h) === i));
@@ -82,8 +90,7 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
 { // ١ — ٣
   const { ctx, page, errs, saves, profileBy } = await open({ seed: { sp_active_portfolio: "7", "sp:chat": "[\"محادثةُ المالك\"]" } });
   await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load" });
-  await page.waitForTimeout(2500);
-  const g1 = await greet(page);
+  const g1 = await greetWait(page, OWNER_NAME);
   say(g1.includes(OWNER_NAME) && (await ls(page, "sp_scope_user")) === "owner" && (await ls(page, "sp_active_portfolio")) === "7"
       && (await ls(page, "sp:chat")) !== null,
       "١ المالكُ على جهازه: الجلسةُ القائمةُ تُوسَم صاحبةً لما فيه ولا يُمسح منه شيء — واسمُه في الترحيب", g1);
@@ -99,10 +106,10 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
   await page.locator(".landing-go").click();
   /* كما وقع للمالك: الإنشاءُ يُدخل التطبيقَ من الواجهة نفسِها بلا إعادة تحميل — فالترحيبُ يُقرأ في الجلسة نفسِها (إعادةُ التحميل
      تُفرّغ الذاكرةَ فتُخفي العطب) */
-  await page.waitForTimeout(2500);
-  const g2 = await greet(page);
+  await page.waitForTimeout(1200);
+  const g2 = await greetWait(page, null);
   const scoped = { scope: await ls(page, "sp_scope_user"), pid: await ls(page, "sp_active_portfolio"), chat: await ls(page, "sp:chat") };
-  say(atLogin === "/login" && !g2.includes(OWNER_NAME) && profileBy.includes("member"),
+  say(atLogin === "/login" && g2.trim() && !g2.includes(OWNER_NAME) && profileBy.includes("member"),   // ‏D984: عنوانٌ مرسومٌ لا فراغٌ يجتاز وحده
       "٢ الحسابُ الجديدُ بعد خروج المالك لا يرى اسمَه — الترحيبُ بلا اسم، والملفُّ جُلب له هو", `${atLogin} · «${g2}» · ${profileBy.join(",")}`);
   say(scoped.scope === "m2" && scoped.pid === null && scoped.chat === null,
       "٢ وما حفظه الجهازُ للمالك (المحفظةُ النشطة · محادثةُ المساعد) لا يرثه الداخلُ الجديد", JSON.stringify(scoped));
