@@ -28,7 +28,8 @@ def check(ok, label, det=""):
 
 run = (A / "run.sh").read_text(encoding="utf-8")
 lines = run.splitlines()
-users = sorted(p.name for p in A.glob("*.mjs") if re.search(r'join\(ROOT,\s*"frontend",\s*"build"\)', p.read_text(encoding="utf-8")))
+# ‏D963: ومن يقرأ البناءَ بمسارٍ آخر (‏join(FRONT, "build"…)) كحارس الويدجت D950 — كان قبل البناء فقرأ بناءَ الجولة السابقة (اللجنة 157)
+users = sorted(p.name for p in A.glob("*.mjs") if re.search(r'join\((?:ROOT,\s*"frontend"|FRONT),\s*"build"', p.read_text(encoding="utf-8")))
 build_at = next((i for i, l in enumerate(lines) if re.match(r"\s*_build_front\s*\|\|", l)), -1)
 pos = {u: next((i for i, l in enumerate(lines) if re.match(rf"\s*_node scripts/audit/{re.escape(u)}\b", l)), -1) for u in users}
 bad = [u for u, i in pos.items() if i < 0 or i < build_at or build_at < 0]

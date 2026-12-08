@@ -711,7 +711,6 @@ python3 scripts/audit/perf_legend_d945.py || _note "$LINENO"   # ‏D945: مفت
 python3 scripts/audit/saqr_unlimited_d946.py || _note "$LINENO"   # ‏D946: تعلّمُ صقر من مفكرة السوق غيرُ محدود — حفظاً وقراءةً واستخلاصاً وعرضاً
 python3 scripts/audit/saqr_appmind_d948.py || _note "$LINENO"   # ‏D948: صقر يقرأ عقلَ التطبيق — السعرُ العادل والدرجة والمكرّر ونموذجُ الأبحاث
 python3 scripts/audit/saqr_learn_d949.py || _note "$LINENO"   # ‏D949: صقر يتعلّم من صفقاته (وزنٌ متكيّفٌ وسجلٌّ في قراءته) ويسدّ فجواته
-_node scripts/audit/widget_update_d950.mjs || _note "$LINENO"   # ‏D950: الويدجت يحدّث نفسَه بضغطة حين تصدر نسخةٌ جديدة
 python3 scripts/audit/sharia_enum_d957.py || _note "$LINENO"   # ‏D957 (‏F-60): حكمُ «مقاصد» «مختلطة» لا يُفشل تحديثَ درجات الشركات كلِّها
 python3 scripts/audit/tx_idem_d958.py || _note "$LINENO"   # ‏D958 (‏F-14 · ‏F-53): لا عمليةَ تُسجَّل مرّتين بإعادة الحفظ، ولا تحريرَ يكتب فوق أحدثَ منه
 python3 scripts/audit/chaos_api_d959.py || _note "$LINENO"   # ‏D959 (المرحلة 13): مدخلاتٌ تالفةٌ في كلّ نقاط كتابة المال — لا ‎500‎ ولا أثرَ في الأرقام
@@ -1033,6 +1032,7 @@ _node scripts/audit/event_card_d620.mjs || _note "$LINENO"
 # ‏D918: الفحوصُ الثلاثة التالية تفتح الواجهةَ مبنيّةً — فتُبنى هنا مرّةً (كانت تتخطّى نفسَها بصمتٍ في كلّ جولة)
 echo
 _build_front || _note "$LINENO"
+_node scripts/audit/widget_update_d950.mjs || _note "$LINENO"   # ‏D963: بعد البناء — يقارن القالبَ المنشور به · ‏D950: الويدجت يحدّث نفسَه بضغطة حين تصدر نسخةٌ جديدة
 
 # D301: الفوريةُ تُقاس على شاشةٍ حقيقية — لا بالشيفرة ولا بالوعد. يُخدَم
 # بناءُ الواجهة ومجرًى يدفع، ويُلتقَط نصُّ الرقم فيُحسَب تغيّرُه وفجواته.
