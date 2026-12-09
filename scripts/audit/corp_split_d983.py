@@ -188,16 +188,17 @@ check(CE._mil(1_025_000_000) == "1,025 مليون" and CE._mil(1_281_250_000) ==
 # نمطَ المحرّك — فيُعرفان نافذَين في العرض؛ ومعاملُ الفرنسيّ الدقيق «56:27» يُعرض «2.074:1»
 ANB = [("bonus", "2024-02-07", "The Arab National Bank Announces the Board of Directors' Recommendation to Increase the Capital by Granting Bonus Shares to the Shareholders"),
        ("bonus", "2024-04-28", "The Arab National Bank invites its shareholders to attend the Extraordinary General Assembly Meeting which includes the Capital Increase (First Meeting) by Means of Modern Technology."),
-       ("bonus", "2024-05-21", "The Arab National Bank Announces the Results of its "),
+       ("bonus", "2024-05-21", "The Arab National Bank Announces the Results of its \nExtra Ordinary General Assembly Meeting which includes the Capital Increase (first meeting)"),   # كما خُزّن حرفاً (بسطره الجديد)
        ("bonus", "2024-06-03", "The Arab National Bank Announces the Deposit of the Fractions Shares Sale Proceeds Arising out of the Capital Increase into the Eligible Shareholders’ Accounts")]
 CAP._store = lambda: {"1080": {"h": "2026-12-01", "ev": [{"k": k, "d": d, "t": t} for k, d, t in ANB]}}
 an = CE.capital("1080")
 a0 = an[0] if an else {}
-check(len(an) == 1 and a0.get("done") and a0.get("d") == "2024-05-21" and "إقرارُ الجمعية" in [x["s"] for x in a0.get("steps") or []]
+an_cut = CE.step_of("The Arab National Bank Announces the Results of its ")
+check(an_cut == "إقرارُ الجمعية" and len(an) == 1 and a0.get("done") and a0.get("d") == "2024-05-21" and "إقرارُ الجمعية" in [x["s"] for x in a0.get("steps") or []]
       and "إعلان" not in [x["s"] for x in a0.get("steps") or []]
       and CE.factor_text({"to": 56, "from": 27}) == "2.074:1" and CE.factor_text({"to": 3, "from": 2}) == "3:2" and CE.factor_text({"to": 2, "from": 3}) == "2:3"
       and CE.factor_text({"to": 27, "from": 56}) == "1:2.074",
-      "١٠ نتائجُ جمعيّةٍ بعنوانٍ مقطوع («Results of its») وإيداعُ كسورٍ خارجَ نمط المحرّك نافذان في العرض، والمعاملُ الدقيقُ غيرُ الصغير عشريّ («2.074:1»)",
+      "١٠ نتائجُ جمعيّةٍ بعنوانٍ مقطوع («Results of its ⏎ Extra Ordinary…» كما خُزّن، أو مقطوعاً) وإيداعُ كسورٍ خارجَ نمط المحرّك نافذان في العرض، والمعاملُ الدقيقُ غيرُ الصغير عشريّ («2.074:1»)",
       f"{[(e['d'], e['done'], [x['s'] for x in e['steps']]) for e in an]}")
 
 # ٦ ملفُّ المحرّك المجمَّد لا يُمسّ (‏D635 — قِيس في اللجنة 176: كان المعاملُ في capital_events فتغيّرت بصمةُ المحرّك بلا تقرير بوابة)

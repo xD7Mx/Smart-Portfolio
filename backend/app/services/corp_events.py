@@ -39,9 +39,9 @@ def is_saudi(symbol: str) -> bool:
 # مبالغ الكسور (2026-09-30)، فرسمت «S» مرّتين وعدّتها القائمةُ ثمانياً بلا نسبة. والمرحلةُ تُسمّى من عنوان إفصاحها
 GROUP_DAYS = 200
 # قِيس: «Extra Ordinary» كلمتين في عناوين العربيّ الوطنيّ 2024 — فنتائجُ جمعيّته كانت «إعلاناً» بلا مرحلة
-# وقِيس بعد النشر: عنوانُه في «تداول» نفسِه مقطوعٌ «Announces the Results of its» — فالنتائجُ بلا ما يليها في عمليّة منحةٍ نتائجُ جمعيّتها
-_RESULTS = re.compile(r"results?\s+of\s+(the\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+(assembly|meeting)|announces?\s+the\s+results?\s+of\s+its\s*$|"
-                      r"نتائج\s+(اجتماع\s+)?الجمعية", re.I)
+# وقِيس بعد النشر: عنوانُه «Announces the Results of its ⏎ Extra Ordinary General Assembly Meeting…» — «its» لا «the» وسطرٌ جديدٌ في وسطه
+_RESULTS = re.compile(r"results?\s+of\s+((the|its)\s+)?(extra\s*ordinary\s+|ordinary\s+)?general\s+(assembly|meeting)|"
+                      r"announces?\s+the\s+results?\s+of\s+its\s*$|نتائج\s+(اجتماع\s+)?الجمعية", re.I)
 _FRACTION = re.compile(r"fraction|كسور", re.I)   # إيداعُ مبالغ الكسور لا يكون إلا بعد التنفيذ — وعنوانُ العربيّ الوطنيّ لا يطابق نمطَ المحرّك
 STEPS = [(re.compile(r"recommend|توصي", re.I), "توصيةُ مجلس الإدارة"),
          (re.compile(r"electronic\s+voting|التصويت", re.I), "التصويتُ الإلكترونيّ"),
