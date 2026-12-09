@@ -52,8 +52,10 @@ await page.route("**/api/v1/**", async r => {
   return r.fulfill(body([]));
 });
 await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-await page.clock.runFor(8000);
-await sleep(3500);
+// ‏D998: الجلبُ المسبق يُجدوَل في وقت الفراغ بعد وصول شموع الإطار الجاري (‏600ms حقيقيّة) — والقفزُ ثماني ثوانٍ دفعةً واحدةً قبل وصولها
+// كان يترك مهلةَ الفراغ (على الساعة المزيّفة) بلا تقدّم فيسقط الفحصُ حين يبطؤ التحميل؛ فتتقدّم الساعةُ بخطىً حتى يظهر الجلبُ أو تمضي ١٢ ثانية
+for (let i = 0; i < 60 && !(net.includes("1wk") && net.includes("1h")); i++) { await page.clock.runFor(500); await sleep(200); }
+await sleep(800);
 const first = [...net];
 await page.clock.runFor(6 * 60_000);
 await sleep(1500);
