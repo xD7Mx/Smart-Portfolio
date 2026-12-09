@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import secrets
 from datetime import datetime, timezone
 
@@ -23,6 +24,15 @@ from app.core.tenancy import member_json, save_member_json
 FILE = "alerts.json"
 LABELS = {"target": "هدف", "stop": "وقف", "alert": "تنبيه"}
 PREFS = {"push": True, "email": True}            # النافذةُ داخل التطبيق دائماً — والجوالُ والبريدُ يختارهما صاحبُهما
+# ‏D998 (المالك 2026-12-09: «مثل تريدنق فيو… التسمية على اليمين أو الوسط أو اليسار، أعلى الخطّ أو أسفله، ولونُ التنبيه من إعدادات الشارت»):
+# موضعُ اسم الخطّ ولونُه لكلّ تنبيه، ولونُ التنبيهات الافتراضيّ في تفضيلات الحساب — على الخادم فيتّفق الجوالُ والكمبيوتر
+HALIGN = ("right", "center", "left")
+VALIGN = ("above", "on", "below")
+
+
+def clean_color(c) -> str:
+    c = (c or "").strip().lower()
+    return c if re.fullmatch(r"#[0-9a-f]{6}", c) else ""
 MAX_ACTIVE = 60                                  # لكلّ حساب — حدٌّ يمنع الإغراق
 _lock = asyncio.Lock()
 
@@ -34,7 +44,8 @@ def _now() -> str:
 def _load() -> dict:
     d = member_json(FILE)
     items = d.get("items") if isinstance(d.get("items"), list) else []
-    prefs = {**PREFS, **{k: bool(v) for k, v in (d.get("prefs") or {}).items() if k in PREFS}}
+    raw = d.get("prefs") or {}
+    prefs = {**PREFS, **{k: bool(v) for k, v in raw.items() if k in PREFS}, "color": clean_color(raw.get("color"))}
     return {"items": items, "prefs": prefs}
 
 
@@ -60,7 +71,7 @@ async def _price(symbol: str) -> float | None:
 
 def public(it: dict) -> dict:
     return {k: it.get(k) for k in ("id", "symbol", "price", "label", "note", "dir", "status", "created", "base",
-                                    "triggered_at", "triggered_price")}
+                                    "triggered_at", "triggered_price", "ha", "va", "color")}
 
 
 async def list_alerts(symbol: str | None = None) -> dict:
@@ -71,7 +82,8 @@ async def list_alerts(symbol: str | None = None) -> dict:
     return {"items": items, "prefs": d["prefs"]}
 
 
-async def create(symbol: str, price: float, label: str = "alert", note: str = "") -> dict:
+async def create(symbol: str, price: float, label: str = "alert", note: str = "", ha: str = "right", va: str = "above",
+                 color: str = "") -> dict:
     sym = norm_symbol(symbol)
     if not sym or not (price and price > 0):
         raise ValueError("رمزٌ وسعرٌ موجبٌ مطلوبان")
@@ -83,14 +95,15 @@ async def create(symbol: str, price: float, label: str = "alert", note: str = ""
             raise ValueError(f"بلغت التنبيهاتُ القائمة حدَّها ({MAX_ACTIVE}) — احذف ما لا تحتاجه")
         it = {"id": secrets.token_hex(6), "symbol": sym, "price": round(float(price), 6), "label": lab,
               "note": (note or "").strip()[:200], "dir": "up" if cur is None or float(price) >= cur else "down",
-              "base": cur, "status": "active", "created": _now()}
+              "base": cur, "status": "active", "created": _now(),
+              "ha": ha if ha in HALIGN else "right", "va": va if va in VALIGN else "above", "color": clean_color(color)}
         d["items"].append(it)
         _save(d)
     return public(it)
 
 
 async def update(aid: str, price: float | None = None, label: str | None = None, note: str | None = None,
-                 status: str | None = None) -> dict:
+                 status: str | None = None, ha: str | None = None, va: str | None = None, color: str | None = None) -> dict:
     async with _lock:
         d = _load()
         it = next((x for x in d["items"] if x.get("id") == aid), None)
@@ -104,6 +117,12 @@ async def update(aid: str, price: float | None = None, label: str | None = None,
             it["label"] = label
         if note is not None:
             it["note"] = note.strip()[:200]
+        if ha in HALIGN:
+            it["ha"] = ha
+        if va in VALIGN:
+            it["va"] = va
+        if color is not None:
+            it["color"] = clean_color(color)
         if status == "active" and it.get("status") != "active":
             it.update(status="active", triggered_at=None, triggered_price=None)
         _save(d)
@@ -136,6 +155,8 @@ async def set_prefs(**kw) -> dict:
         for k, v in kw.items():
             if k in PREFS and v is not None:
                 d["prefs"][k] = bool(v)
+            elif k == "color" and v is not None:
+                d["prefs"]["color"] = clean_color(v)
         _save(d)
         return d["prefs"]
 

@@ -206,7 +206,7 @@ asyncio.run(main())
               "٤ب الفاحصُ يُطلق كلَّ تنبيهٍ مرّةً حين يُعبَر سعرُه (لا قبل ولا ثانيةً)، والجوالُ لكلٍّ منهما، والبريدُ للمؤكَّد وحده بعدّاد التنبيهات",
               json.dumps({k: R[k] for k in ("none", "fired1", "fired2", "again", "pushed", "mailed_unverified", "mailed")}, ensure_ascii=False))
         check(len(R["pops"]) == 2 and all(p[2] and p[1] == "/watchlist?s=2222&z=1" for p in R["pops"]) and {p[0] for p in R["pops"]} == {"target", "stop"}
-              and R["status"] == ["triggered", "triggered"] and R["pops_after_x"] == 1 and R["prefs"] == {"push": True, "email": False},
+              and R["status"] == ["triggered", "triggered"] and R["pops_after_x"] == 1 and {k: R["prefs"].get(k) for k in ("push", "email")} == {"push": True, "email": False},   # ‏D998 أضاف «color»
               "٤ج النافذةُ المنبثقةُ تقرأ ما انطلق (وفيه رابطُ الرسم ونوعُه)، وعلامةُ X تجعله مقروءاً فيغيب، والاختيارُ يُحفظ",
               json.dumps({k: R[k] for k in ("pops", "status", "pops_after_x", "prefs")}, ensure_ascii=False))
         check(R["mem_sees"] == 0 and not R["own_sees_mem"] and R["all"] >= 1 and R["mem_pops"] == 1 and R["own_pops"] == 1,

@@ -18,6 +18,9 @@ export type Level = {
   /* ‏D799 (المالك 2026-11-24): «المستوياتُ ليست ثابتةً أمام الشموع — تلحقني إذا لففتُ الشارت»: موضعُ بدايتها (رقمُ شمعةٍ منطقيّ) — يُرسم الخطُّ منه
      إلى اليمين لا على عرض اللوحة، ورقمُه أمام آخر شمعةٍ وحدَها: إن خرجت من المشهد لم يُلصَق الرقمُ بحافّته */
   x0?: number;
+  /* ‏D998 (المالك 2026-12-09: «التسميةُ مثل تريدنق فيو — على اليمين أو الوسط أو اليسار، أعلى الخطّ أو أسفله»): خطوطُ المستخدم (تنبيهٌ · خطٌّ أفقيّ)
+     يُرسم اسمُها بمحاذاته على عرض اللوحة، لا في عمود أرقام المستويات */
+  ua?: "right" | "center" | "left";
 };
 export type Segment = { x1: number; y1: number; x2: number; y2: number; color: string; width?: number; dash?: number[]; extend?: boolean };
 export type Path = { pts: { x: number; y: number }[]; color: string; width?: number };
@@ -219,6 +222,20 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
       const labs: { l: Level; y: number; x: number; w: number }[] = [];
       for (const l of this.levels) {
         if (!l.label) continue;
+        if (l.ua) {                                                          // ‏D998: اسمُ خطّ المستخدم بمحاذاته
+          const y = this.py(l.price);
+          if (y == null || y < 2 || y > H - 4) continue;
+          const xx = l.ua === "left" ? 8 : l.ua === "center" ? W / 2 : W - 8;
+          const yy = l.lpos === "below" ? y + 2 + LH / 2 : l.lpos === "on" ? y : y - LH / 2 - 2;
+          ctx.textAlign = l.ua === "left" ? "left" : l.ua === "center" ? "center" : "right";
+          if (l.lpos === "on") {
+            const tw = ctx.measureText(l.label).width + 10, bx = l.ua === "left" ? xx - 4 : l.ua === "center" ? xx - tw / 2 : xx - tw + 4;
+            ctx.fillStyle = this.bg; ctx.fillRect(bx, y - LH / 2 - 1, tw, LH + 2);
+          }
+          ctx.fillStyle = l.lcolor || l.color;
+          ctx.fillText(l.label, xx, yy + 0.5);
+          continue;
+        }
         const y = this.py(l.price), x = l.lx != null ? this.px(l.lx) : null;
         if (y == null || x == null || y < 2 || y > H - 4) continue;
         if (l.x0 != null && (x > W - 8 || x < 0)) continue;              // ‏D799: آخرُ شمعةٍ خارج المشهد ⇒ لا رقمَ مُلصَقٌ بالحافّة

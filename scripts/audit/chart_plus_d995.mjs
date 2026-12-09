@@ -126,7 +126,7 @@ for (const theme of ["dark", "light"]) {
   await page.locator('[data-role="pc-plus-save"]').click().catch(() => {}); await sleep(1500);
   const a4 = await plusSt(page), popGone = !(await page.locator('[data-role="pc-plus-pop"]').count());
   const post = S.posts[0] || {};
-  say(pop && Math.abs(Number(pop.head) - a1.p) < Math.max(0.05, a1.p * 0.002) && pop.items === 2 && Math.abs(Number(pre) - a1.p) < Math.max(0.05, a1.p * 0.002)
+  say(pop && Math.abs(Number(pop.head) - a1.p) < Math.max(0.05, a1.p * 0.002) && pop.items === 3 && Math.abs(Number(pre) - a1.p) < Math.max(0.05, a1.p * 0.002)
       && post.symbol === "1120.SR" && post.price === 101.5 && post.label === "target" && popGone && a4.alerts === 1 && pop.bg !== pop.ink
       && (theme === "light" ? pop.anim === "none" : pop.anim !== "none"),
     `${L}: ٢ الزائدُ يفتح قائمتَه بسعر موضعه، و«تنبيهُ سعر» يضع هدفاً بسعرٍ مكتوب → يصل الخادمَ بالرمز والسعر والنوع ويُرسم خطُّه`,

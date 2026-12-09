@@ -16,6 +16,9 @@ class AlertIn(BaseModel):
     price: float = Field(gt=0)
     label: str = "alert"
     note: str = Field(default="", max_length=200)
+    ha: str = "right"
+    va: str = "above"
+    color: str = ""
 
 
 class AlertPatch(BaseModel):
@@ -23,11 +26,15 @@ class AlertPatch(BaseModel):
     label: Optional[str] = None
     note: Optional[str] = Field(default=None, max_length=200)
     status: Optional[str] = None
+    ha: Optional[str] = None
+    va: Optional[str] = None
+    color: Optional[str] = Field(default=None, max_length=9)
 
 
 class Prefs(BaseModel):
     push: Optional[bool] = None
     email: Optional[bool] = None
+    color: Optional[str] = Field(default=None, max_length=9)
 
 
 class PushSub(BaseModel):
@@ -50,7 +57,7 @@ async def list_alerts(symbol: Optional[str] = None):
 async def create_alert(data: AlertIn):
     from app.services import price_alerts as PA
     try:
-        it = await PA.create(data.symbol, data.price, data.label, data.note)
+        it = await PA.create(data.symbol, data.price, data.label, data.note, data.ha, data.va, data.color)
     except ValueError as e:
         raise HTTPException(400, str(e))
     return success_response(data=it, message="وُضع التنبيه")
@@ -59,7 +66,7 @@ async def create_alert(data: AlertIn):
 @router.put("/prefs")
 async def put_prefs(data: Prefs):
     from app.services import price_alerts as PA
-    return success_response(data=await PA.set_prefs(push=data.push, email=data.email))
+    return success_response(data=await PA.set_prefs(push=data.push, email=data.email, color=data.color))
 
 
 @router.get("/popups")
@@ -111,7 +118,7 @@ async def push_test():
 async def patch_alert(aid: str, data: AlertPatch):
     from app.services import price_alerts as PA
     try:
-        it = await PA.update(aid, data.price, data.label, data.note, data.status)
+        it = await PA.update(aid, data.price, data.label, data.note, data.status, data.ha, data.va, data.color)
     except KeyError:
         raise HTTPException(404, "لا تنبيهَ بهذا الرقم")
     except ValueError as e:

@@ -5459,10 +5459,30 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   color: var(--brand-ink); background: var(--card); border: 1px solid color-mix(in srgb, var(--brand-ink) 55%, transparent);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--bg) 45%, transparent); transition: transform .15s ease, background-color .15s ease; }
 .pc-plus:hover, .pc-plus:focus-visible { transform: scale(1.08); background: color-mix(in srgb, var(--brand-ink) 12%, var(--card)); outline: none; }
+/* ‏D998 (المالك 2026-12-09: «الزائدُ بالرماديّ على مؤشّر الأسعار كتريدنق فيو»): مربّعٌ رماديٌّ ملاصقٌ لوسم سعر المؤشّر على المحور،
+   وهدفُ اللمس 32px حوله شفّاف */
+.pc-stage .pc-plus { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--bg); }
+.pc-stage .pc-plus:hover, .pc-stage .pc-plus:focus-visible { transform: none; background: transparent; }
+.pc-plus-i { width: 22px; height: 20px; display: grid; place-items: center; border-radius: 3px; transform: translateX(5px);
+  background: color-mix(in srgb, var(--ink-muted) 88%, var(--bg)); color: var(--bg); transition: background-color .15s ease; }
+.pc-plus:hover .pc-plus-i, .pc-plus:focus-visible .pc-plus-i { background: var(--ink); }
+/* ‏D998: المرورُ على خطّ المستخدم وسحبُه — مؤشّرُ السحب العموديّ فوق مؤشّر المكتبة */
+.pc-box.ul-hover canvas, .pc-box.ul-drag canvas { cursor: ns-resize !important; }
+/* ‏D998: لونُ التنبيهات في إعدادات الرسم */
+.pc-acol { border-top: 1px solid var(--hairline); margin-top: 4px; padding: 8px 6px 4px; display: flex; flex-direction: column; gap: 6px; }
+.pc-acol-t { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+.pc-acol-row { display: flex; flex-wrap: wrap; gap: 4px; max-width: 220px; }
+.pc-acol-sw { width: 32px; height: 32px; border-radius: 8px; border: 2px solid transparent; transition: border-color .15s ease, transform .15s ease; }
+.pc-acol-sw.on { border-color: var(--ink); }
+.pc-acol-sw:hover { transform: scale(1.06); }
+.pc-acol-auto { width: auto; padding: 0 8px; font-size: 11.5px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.pc-line-color { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-muted); }
+@media (prefers-reduced-motion: reduce) { .pc-acol-sw, .pc-plus-i { transition: none; } }
 /* الإخفاءُ بالرؤية لا بـdisplay: قاعدةُ زرّ الأيقونة الوحيدة العامّة تفرض العرضَ بـ!important فتُبطل display:none المضمَّن */
 .pc-stage .pc-plus:not([data-on="1"]) { visibility: hidden; opacity: 0; pointer-events: none; }
 .pc-plus { transition: transform .15s ease, background-color .15s ease, opacity .16s ease, visibility .16s; }
-.pc-plus-pop { position: absolute; z-index: 30; width: min(268px, calc(100% - 24px)); padding: 10px; border-radius: 14px; background: var(--card);
+.pc-plus-pop { position: absolute; z-index: 60;   /* ‏D998: فوق مقبض فاصل الأجزاء في المكتبة (z 50) الذي كان يأخذ نقرةَ البند الواقع عليه */ width: min(268px, calc(100% - 24px)); padding: 10px; border-radius: 14px; background: var(--card);
   border: 1px solid var(--hairline); box-shadow: 0 14px 36px color-mix(in srgb, var(--bg) 55%, transparent); direction: rtl; text-align: right;
   animation: fadeUp .18s ease-out both; }
 .pc-plus-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--ink-muted); }

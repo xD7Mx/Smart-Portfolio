@@ -277,10 +277,11 @@ export const marketApi = {
   saveDrawings: (symbol: string, items: any[]) => api.put<APIResponse>(`/market/drawings/${encodeURIComponent(symbol)}`, { items }),
   // ‏D995: تنبيهاتُ السعر على الرسم وإشعارُ الجوال
   alerts: (symbol?: string) => api.get<APIResponse>("/alerts", { params: symbol ? { symbol } : {} }),
-  addAlert: (p: { symbol: string; price: number; label?: string; note?: string }) => api.post<APIResponse>("/alerts", p),
-  patchAlert: (id: string, p: { price?: number; label?: string; note?: string; status?: string }) => api.patch<APIResponse>(`/alerts/${id}`, p),
+  addAlert: (p: { symbol: string; price: number; label?: string; note?: string; ha?: string; va?: string; color?: string }) => api.post<APIResponse>("/alerts", p),
+  patchAlert: (id: string, p: { price?: number; label?: string; note?: string; status?: string; ha?: string; va?: string; color?: string }) =>
+    api.patch<APIResponse>(`/alerts/${id}`, p),
   delAlert: (id: string) => api.delete<APIResponse>(`/alerts/${id}`),
-  alertPrefs: (p: { push?: boolean; email?: boolean }) => api.put<APIResponse>("/alerts/prefs", p),
+  alertPrefs: (p: { push?: boolean; email?: boolean; color?: string }) => api.put<APIResponse>("/alerts/prefs", p),
   alertPopups: () => api.get<APIResponse>("/alerts/popups"),
   pushSubscribe: (subscription: any) => api.post<APIResponse>("/alerts/push/subscribe", { subscription }),
   pushTest: () => api.post<APIResponse>("/alerts/push/test", {}),
