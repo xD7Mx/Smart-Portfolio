@@ -19,9 +19,8 @@ import {
 } from "lightweight-charts";
 import {
   CandlestickChart, LineChart, AreaChart, BarChart3, Activity, Brush, TrendingUp, Minus, Trash2, Undo2, Camera, Maximize2, Minimize2,
-  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star, X, MoreHorizontal,
+  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star, X,
 } from "lucide-react";
-import { createPortal } from "react-dom";
 import { marketApi } from "../../services/api";
 import {
   sanitizeBars, CBar, TF_BAR, TF_PRESETS, TF_UNITS, TfUnit, parseTf, tfKey, tfShort, tfLong, tfIntraday, tickLabel, crossLabel, fmtPrice, fmtVol,
@@ -219,7 +218,7 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
   });
 }
 
-export default function ProChart({ symbol, theme = "dark", preset, slot = 0, mini = false, rows = 1, share, snaps, fit, embedded = false, fillH = null, tools, dockEl = null }: {
+export default function ProChart({ symbol, theme = "dark", preset, slot = 0, mini = false, rows = 1, share, snaps, fit, embedded = false, fillH = null, tools, slim = false }: {
   symbol: string; theme?: "dark" | "light"; preset?: "stock";
   /* ‏D782: الشاشاتُ المتعدّدة — رقمُ الشاشة (لحفظ إطارها ومؤشّراتها)، وشكلُها المختصر، وصفوفُها، ومبدّلُ عددها، وسجلُّ لقطاتها لـ«تحليل الرسم» */
   slot?: number; mini?: boolean; rows?: number;
@@ -233,12 +232,10 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   share?: number;
   /* ‏D801 (المالك 2026-11-24: «زرُّ تقسيم الشاشات بجانب الإطارات — لا آخرَ شيءٍ على اليسار»): ما تضعه الغرفةُ بعد أزرار الإطارات مباشرة */
   tools?: React.ReactNode;
-  /* ‏D986 (المالك 2026-12-09: «ترتيبُ تريدنق فيو بالأسفل أجمل»): في التكبير على الجوال يُنقل شريطُ الأدوات إلى كبسولةٍ أسفلَ الشاشة تملكها الغرفة —
-     الأساسيُّ ظاهر (الإطارات · المؤشّرات · الرسم) والباقي خلف «⋯» صفّاً فوقه؛ ولوحتا القوّة سطرٌ واحد — فيأخذ الرسمُ الشاشة */
-  dockEl?: HTMLElement | null;
+  /* ‏D991 (المالك 2026-12-09: «في الأعلى سطرُ الشارت وحدَه — الإطارُ والمؤشّراتُ والبقيّة في سطر — والشركةُ وأيقوناتُها في سطرٍ واحدٍ بالأسفل»):
+     في التكبير على الجوال يبقى شريطُ الأدوات أعلى الرسم سطراً واحداً، ولوحتا القوّة سطرٌ مضغوط، ولا شريطَ سفليّاً للمدى — فالمساحةُ للرسم */
+  slim?: boolean;
 }) {
-  const dock = !!dockEl && !mini;
-  const [tray, setTray] = useState(false);
   /* ── الاختيارات المحفوظة ── */
   const KT = preset ? "sp_stock_tf" : slot ? `sp_chart_tf_s${slot}` : "sp_chart_tf", KI = preset ? "sp_stock_ind_v3" : slot ? `sp_chart_ind_v3_s${slot}` : "sp_chart_ind_v3";
   const [tf, setTfState] = useState(() => { const v = lsGet(KT); return v && parseTf(v) ? v : SLOT_TF[slot] || "1wk"; });
@@ -1245,21 +1242,11 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       title="إظهارُ كلِّ اللوحات" aria-label="إظهارُ كلِّ اللوحات"><Minimize2 size={14} /></button>
   );
 
-  /* مقاييسُ السعر — في الشريط السفليّ، وفي كبسولة الجوال (‏D986) ضمن «⋯» حيث لا شريطَ سفليّاً */
-  const scaleBtns = <>
-      <button type="button" className={"pc-btn" + (scaleMode === 2 ? " on" : "")} aria-pressed={scaleMode === 2} title="مقياسٌ نسبيّ" aria-label="مقياسٌ نسبيّ"
-        data-role="pc-pct" onClick={() => setScale(scaleMode === 2 ? 0 : 2)}>%</button>
-      <button type="button" className={"pc-btn" + (scaleMode === 1 ? " on" : "")} aria-pressed={scaleMode === 1} title="مقياسٌ لوغاريتميّ" aria-label="مقياسٌ لوغاريتميّ"
-        data-role="pc-log" onClick={() => setScale(scaleMode === 1 ? 0 : 1)}>log</button>
-      <button type="button" className={"pc-btn" + (!manual ? " on" : "")} aria-pressed={!manual} title="مقياسٌ تلقائيّ" aria-label="مقياسٌ تلقائيّ"
-        data-role="pc-auto" onClick={() => { chartRef.current?.priceScale("right").applyOptions({ autoScale: true }); setManual(false); }}>تلقائي</button>
-  </>;
   return (
     <div ref={rootRef} className={"pc" + (full ? " pc-full" : "") + (mini ? " pc-mini" : "")} data-role="pro-chart" data-tf={tf} data-type={ctype} data-symbol={symbol}
       data-slot={slot} data-solo={soloK ?? ""}>
       {/* ══ الشريطُ العلويّ — كتريدنق فيو: الرمزُ · الإطارات · نوعُ الرسم · المؤشّرات · الرسم · لقطة · ملءُ الشاشة ══ */}
-      {(() => { const bar = (
-      <div ref={topRef} className={"pc-top" + (dock ? " pc-top-dock" + (tray ? " tray" : "") : "")} data-role="pc-top" data-dock={dock ? "1" : undefined}>
+      <div ref={topRef} className="pc-top" data-role="pc-top">
         {!mini && !embedded && live?.session && (
           <div className="pc-ident"><LiveQuote symbol={symbol} live={live} badge /></div>
         )}
@@ -1307,9 +1294,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             )}
           </Menu>
         </div>
-        <span className="pc-sec">{tools}</span>
+        {tools}
         <span className="pc-sep" aria-hidden />
-        {!mini && <span className="pc-sec">
+        {!mini && <>
         <Menu label={<TypeIcon size={17} />} title="نوع الرسم" role="pc-type">
           {close => <>
             {TYPES.map(([k, name, Ic]) => (
@@ -1352,7 +1339,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             </div>
           )}
         </Menu>
-        </span>}
+        </>}
         <Menu label={<><Activity size={17} /><span className="pc-btn-txt">المؤشرات</span></>} title="المؤشرات" role="pc-ind">
           {() => IND.map(([k, name, t]) => (
             <button key={k} type="button" className={"pc-item" + (ind[k] ? " on" : "")} aria-pressed={ind[k]} onClick={() => toggleInd(k)} data-ind={k}>
@@ -1361,12 +1348,12 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             </button>
           ))}
         </Menu>
-        {!mini && <button type="button" className={"pc-btn pc-sec-i" + (hideAll ? " on" : "")} aria-pressed={hideAll} data-role="pc-eye-all"
+        {!mini && <button type="button" className={"pc-btn" + (hideAll ? " on" : "")} aria-pressed={hideAll} data-role="pc-eye-all"
           title={hideAll ? "إظهار المؤشرات" : "إخفاء المؤشرات"} aria-label={hideAll ? "إظهار المؤشرات" : "إخفاء المؤشرات"}
           onClick={() => { const v = !hideAll; setHideAll(v); lsSet("sp_chart_hideall", v ? "1" : "0"); }}>{hideAll ? <EyeOff size={17} /> : <Eye size={17} />}</button>}
         <button type="button" className={"pc-btn" + (railOpen || tool ? " on" : "")} title="أدوات الرسم" aria-label="أدوات الرسم" aria-pressed={railOpen}
           data-role="pc-draw" onClick={() => setRailOpen(o => !o)}><Brush size={17} /></button>
-        {!mini && (<span className="pc-sec">
+        {!mini && (
           <Menu label={<><Settings2 size={16} /><span className="pc-btn-txt">الإعدادات</span></>} title="إعدادات الرسم" role="pc-cfg">
             {close => (<>
               {IND.filter(([k]) => k !== "vol" && k !== "macd" && ind[k]).map(([k, name]) => (
@@ -1382,20 +1369,16 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
               )}
             </>)}
           </Menu>
-        </span>)}
+        )}
         <span className="pc-grow" />
-        {!mini && <button type="button" className="pc-btn pc-sec-i" title="لقطةٌ للرسم" aria-label="لقطةٌ للرسم" onClick={shot}><Camera size={17} /></button>}
-        {dock && <span className="pc-sec">{scaleBtns}</span>}
-        {dock && <span className="pc-brk" aria-hidden />}
-        {dock && <button type="button" className={"pc-btn pc-more" + (tray ? " on" : "")} aria-expanded={tray} data-role="pc-more"
-          title={tray ? "طيُّ بقيّة الأدوات" : "بقيّةُ الأدوات"} aria-label="بقيّةُ الأدوات" onClick={() => setTray(t => !t)}><MoreHorizontal size={18} /></button>}
+        {!mini && <button type="button" className="pc-btn" title="لقطةٌ للرسم" aria-label="لقطةٌ للرسم" onClick={shot}><Camera size={17} /></button>}
         {!embedded && <button type="button" className="pc-btn" title={full ? "خروج من ملء الشاشة" : "ملء الشاشة"} aria-label="ملء الشاشة" aria-pressed={full}
           data-role="pc-full" onClick={() => setFull(f => !f)}>{full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}
-      </div>); return dock ? createPortal(bar, dockEl!) : bar; })()}
+      </div>
       {showCfg && <D7MPanel cfg={cfg} onChange={saveCfg} onClose={() => setShowCfg(false)} colorDefaults={colorDefaults()} />}
       {cfgFor && <IndSettings kind={cfgFor} sr={srCfg} cvd={cvdCfg} rsi={rsiCfg} onSr={setSr} onCvd={setCvd} onRsi={setRsi} onClose={() => setCfgFor(null)} />}
 
-      {force && <ForcePanels trend={force.trend} liq={force.liq} compact={mini || dock} />}
+      {force && <ForcePanels trend={force.trend} liq={force.liq} compact={mini || slim} />}
       <div className="pc-body">
         {/* ══ سكّةُ أدوات الرسم — على يسار الرسم كتريدنق فيو (وصفٌّ فوقه على الجوال) ══ */}
         {(railOpen || tool) && (
@@ -1518,7 +1501,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           )}
         </div>
         {/* ══ الشريطُ السفليّ تحت الرسم مباشرةً كتريدنق فيو: المدى · الساعةُ بمنطقتها الزمنية · مقياسُ السعر ══ */}
-        {!mini && !dock && <div className="pc-foot" data-role="pc-foot">
+        {!mini && !slim && <div className="pc-foot" data-role="pc-foot">
           <div className="pc-ranges" role="group" aria-label="المدى" data-role="pc-ranges">
             {RANGES.map(([lbl, d, rtf]) => (
               <button key={lbl} type="button" className="pc-tf" title={`${lbl} · ${tfLong(rtf)}`} onClick={() => goRange(d, rtf)}>{lbl}</button>
@@ -1535,7 +1518,12 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             ))}
           </Menu>
           <span className="pc-sep" aria-hidden />
-          {scaleBtns}
+          <button type="button" className={"pc-btn" + (scaleMode === 2 ? " on" : "")} aria-pressed={scaleMode === 2} title="مقياسٌ نسبيّ" aria-label="مقياسٌ نسبيّ"
+            data-role="pc-pct" onClick={() => setScale(scaleMode === 2 ? 0 : 2)}>%</button>
+          <button type="button" className={"pc-btn" + (scaleMode === 1 ? " on" : "")} aria-pressed={scaleMode === 1} title="مقياسٌ لوغاريتميّ" aria-label="مقياسٌ لوغاريتميّ"
+            data-role="pc-log" onClick={() => setScale(scaleMode === 1 ? 0 : 1)}>log</button>
+          <button type="button" className={"pc-btn" + (!manual ? " on" : "")} aria-pressed={!manual} title="مقياسٌ تلقائيّ" aria-label="مقياسٌ تلقائيّ"
+            data-role="pc-auto" onClick={() => { chartRef.current?.priceScale("right").applyOptions({ autoScale: true }); setManual(false); }}>تلقائي</button>
         </div>}
         </div>
       </div>

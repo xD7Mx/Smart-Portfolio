@@ -16,7 +16,7 @@
    واثنتان بجانبها؛ و«تكبيرُ الشاشات» يملأ النافذةَ بها ويعود بـEsc. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, X, Pencil, Check, Trash2, Layers, Settings2, ChevronUp, ChevronDown, ArrowUpDown, Maximize2, Minimize2, Link2, Circle, CircleDot, Eye, EyeOff, PanelTop } from "lucide-react";
+import { Plus, X, Pencil, Check, Trash2, Layers, Settings2, ChevronUp, ChevronDown, ArrowUpDown, Maximize2, Minimize2, Link2, Circle, CircleDot, Eye, EyeOff } from "lucide-react";
 import ProChart from "../chart/ProChart";
 import { barsQuery, mainTf } from "../chart/ProChart";   // ‏D859: جلبُ الشموع مسبقاً بمفتاح الرسم نفسِه
 import ChartRead, { type ReadFrame } from "../chart/ChartRead";
@@ -86,7 +86,24 @@ export default function TradeRoom() {
   const owner = useAuthStore((s: any) => s.isOwner);
   const [list, setListState] = useState<string>(() => { try { return localStorage.getItem("sp_room_list") || "mine"; } catch { return "mine"; } });
   const setList = (v: string) => { setListState(v); try { localStorage.setItem("sp_room_list", v); } catch { /* خاصّ */ } };
-  const [sym, setSymState] = useState<string | null>(() => { try { return localStorage.getItem("sp_room_symbol"); } catch { return null; } });
+  /* ‏D993: رابطُ الويدجت ‏/watchlist?s=2222&z=1 — يُقرأ مرّةً بلا أثرٍ جانبيّ (مهيِّئُ الحالة قد يُستدعى مرّتين)، ثمّ يُحفظ الرمزُ ويُزال
+     من العنوان في أثرٍ بعد الرسم فلا يتكرّر عند التحديث؛ و‏z=1 يفتح الرسمَ مكبَّراً */
+  const deep = useMemo(() => {
+    try {
+      const q = new URLSearchParams(window.location.search), s = (q.get("s") || "").trim().toUpperCase();
+      if (!s || !/^[\^A-Z0-9.\-=]{1,24}$/.test(s)) return { s: null as string | null, z: false };
+      return { s: /^\d{4}$/.test(s) ? `${s}.SR` : s, z: q.get("z") === "1" };
+    } catch { return { s: null as string | null, z: false }; }
+  }, []);
+  useEffect(() => {
+    if (!deep.s) return;
+    try {
+      localStorage.setItem("sp_room_symbol", deep.s);
+      const q = new URLSearchParams(window.location.search); q.delete("s"); q.delete("z");
+      window.history.replaceState(window.history.state, "", window.location.pathname + (q.toString() ? `?${q}` : "") + window.location.hash);
+    } catch { /* خاصّ */ }
+  }, [deep]);
+  const [sym, setSymState] = useState<string | null>(() => { if (deep.s) return deep.s; try { return localStorage.getItem("sp_room_symbol"); } catch { return null; } });
   const chartRef = useRef<HTMLDivElement>(null);
   /* ‏D787: لكلّ شاشةٍ رمزُها — الأولى رمزُ الغرفة، وما بعدها يتبعها حتى يُختار لها رمز؛ والقائمةُ تفتح في الشاشة المختارة */
   const [panes, setPanesState] = useState<(string | null)[]>(() => {
@@ -180,6 +197,7 @@ export default function TradeRoom() {
   }, [presets, layoutN, panes, sizes]);
   /* ‏D787: «تكبيرُ الشاشات» — تملأ النافذةَ وتعود بـEsc */
   const [wide, setWide] = useState(false);
+  useEffect(() => { if (deep.z) setWide(true); }, [deep]);   // ‏D993: رابطُ الويدجت بـ‏z=1 يفتح الرسمَ مكبَّراً
   /* ‏D981 (المالك 2026-12-08: «عند ضغط التكبير في الجوال يتّسع على كامل الشاشة، أو زرٌّ لإخفاء القائمة العليا التي لا علاقة لها بالرسم»):
      الشريطُ يُخفى بزرّه في التكبير فيبقى الرسمُ وحده — وزرّا «إظهار الشريط» و«تصغير» عائمان في زاويته؛ والاختيارُ يُحفظ. وعلى اللمس يُطلب
      ملءُ الشاشة من المتصفّح حيث يُتاح (أندرويد) — وسفاري الآيفون لا يتيحه لغير الفيديو، فيكفي فيه إخفاءُ الشريط (وتطبيقُ الشاشة الرئيسية بلا شريط متصفّح) */
@@ -215,11 +233,11 @@ export default function TradeRoom() {
     m.addEventListener?.("change", f);
     return () => m.removeEventListener?.("change", f);
   }, []);
+  /* ‏D991 (المالك 2026-12-09: «اجعل الشركةَ وأيقوناتِها من أحداثٍ وتحليلٍ كلَّها بسطرٍ واحد بالأسفل، فلا يكون بالأعلى إلّا سطرُ الشارت — الإطارُ
+     والمؤشّراتُ والبقيّة في سطر»): شريطُ أدوات الرسم في مكانه أعلى الرسم، والصفُّ الخارجيّ (الشعارُ والرمزُ والسعرُ والأيقونات) سطرٌ واحدٌ أسفلَه —
+     في الجوال كلّه؛ وفي التكبير هو الكبسولةُ الثابتةُ أسفلَ الشاشة وكبسولةُ الشعار فيها تفتح الأسطوانة */
   const dock = wide && phone && layoutN === 1;
-  const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
-  const [headOpen, setHeadOpen] = useState(false);
-  useEffect(() => { if (!dock) setHeadOpen(false); }, [dock]);
   /* ‏D794 (المالك 2026-11-24): «زرُّ التكبير مو عاجبني — التجربةُ الأولى قبل تقسيم الشاشات كانت روعة: يملأ المتصفّحَ كاملاً على الكمبيوتر والجوال،
      وأصل إلى زرّ التصغير بلا صعوبة. والآن إذا كبّرتُها يختفي زرُّ التصغير وألفّ الماوس حتى أنزل الصفحةَ ثمّ أضغطه… وزرُّ تقسيم الشاشة لازم يكون
      خارج الشاشات — في صفٍّ خارجيٍّ أساسيّ مع الأحداث وتحليل الرسم والتكبير والتصغير». فالصفُّ الخارجيُّ واحدٌ في الشاشة الواحدة والمتعدّدة: الهويّةُ
@@ -239,9 +257,7 @@ export default function TradeRoom() {
         let top = 0;
         for (let e: HTMLElement | null = box; e && e !== panel; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
         // ‏D986: الكبسولتان ثابتتان أسفلَ الشاشة — يقف الرسمُ فوقهما (ارتفاعُ صفّهما المطويّ، لا ما يفتحه «⋯» فوق الرسم)
-        const dkEl = dockRef.current, pill = dkEl?.querySelector(".swh-pill") as HTMLElement | null;
-        const dcs = dkEl ? getComputedStyle(dkEl) : null;
-        const dockH = dkEl && pill && dcs ? pill.offsetHeight + (parseFloat(dcs.paddingTop) || 0) + (parseFloat(dcs.paddingBottom) || 0) : 0;
+        const dockH = dockRef.current ? dockRef.current.offsetHeight : 0;
         const gap = panel.clientHeight - dockH - (top + box.offsetHeight);
         if (Math.abs(gap) <= 2) return;
         oneTries.current += 1;
@@ -254,7 +270,7 @@ export default function TradeRoom() {
     const onResize = () => { oneTries.current = 0; measure(200); };
     window.addEventListener("resize", onResize);
     return () => { window.clearTimeout(t); ro?.disconnect(); window.removeEventListener("resize", onResize); };
-  }, [wide, layoutN, fillH, bare, dock, headOpen]);
+  }, [wide, layoutN, fillH, bare, dock]);
   /* ‏D790 (المالك 2026-11-24: «التكبير لا يعمل بشكل صحيح — فيه أخطاء وبقايا صفحة ظاهرة»): ارتفاعُ الشاشات المكبَّرة كان يُحسب من
      موضعٍ مخمَّن لأعلى الشبكة (104) وهو في الحقيقة ~67 — فتنتهي الشاشاتُ قبل قاع النافذة بـ81–87px ويظهر ما تحتها. فيُقاس الفراغُ بعد
      الرسم ويُطرح من الموضع: مجموعُ الارتفاع يتبعه واحداً بواحد (حتى حدودِ اللوحة الدنيا والعليا)، فخطوةٌ واحدةٌ تملأ — وعدّادٌ يمنع الدوران. */
@@ -571,13 +587,13 @@ export default function TradeRoom() {
   const pickWheel = (s: string) => { if (multiRef.current && activeRef.current > 0) setPane(activeRef.current, s); else setMain(s); };
   const identityNode = (
           <span className="troom-ident flex items-center gap-1.5 min-w-0" data-role="troom-ident">
-            <CompanyLogo symbol={symbol} size={26} />
+            <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} /></span>
             {isOption(symbol) ? (() => { const o = parseOption(symbol)!; return (<>
-              <span className="text-[14px] font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">{optionTitle(o)}</span>
-              <span className="troom-osub tabular-nums">{optionSub(o)}</span>
+              <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">{optionTitle(o)}</span>
+              <span className="troom-osub troom-nm tabular-nums">{optionSub(o)}</span>
             </>); })() : (<>
-              <span className="text-[14px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{label || symbol.replace(".SR", "")}</span>
-              {!label && <span className="text-[12px] text-[var(--ink-muted)] truncate max-w-[40vw] lg:max-w-[180px]">{nm}</span>}
+              <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{label || symbol.replace(".SR", "")}</span>
+              {!label && <span className="troom-nm text-[12px] text-[var(--ink-muted)] truncate max-w-[40vw] lg:max-w-[180px]">{nm}</span>}
             </>)}
             {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم، ومكانُ شارتها لزرّ «تحليل الرسم» */}
             <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>
@@ -601,7 +617,7 @@ export default function TradeRoom() {
             {chainOf(symbol) && (
               <button type="button" className="btn-ghost troom-oc" onClick={() => setChainFor(chainOf(symbol))} data-role="troom-options"
                 title="عقود الخيارات" aria-label={`عقود خيارات ${chainOf(symbol)}`}>
-                <Layers size={13} className="inline-block align-[-2px] me-1" />عقود الخيارات
+                <Layers size={13} className="inline-block align-[-2px] me-1" /><span className="tb-lbl">عقود الخيارات</span>
               </button>
             )}
             {/* ‏D761 · D782: الأحداثُ وأثرُها — للسهم الأمريكيّ بقراءة السوق الأمريكي، وللسعوديّ بقراءة السوق السعودي وأحداثِ الشركة */}
@@ -612,6 +628,27 @@ export default function TradeRoom() {
           </span>
   );
 
+  /* ‏D794: الصفُّ الخارجيُّ الأساسيّ — واحدٌ للشاشة الواحدة والمتعدّدة؛ وفي الجوال (‏D991) سطرٌ واحدٌ أسفلَ الرسم، وفي تكبيره الكبسولةُ السفلى */
+  const mheadNode = (
+        <div className="troom-mhead" data-role="troom-mhead">
+          {identityNode}
+          {/* ‏D787: «تحليلُ الرسم» يقرأ شاشاتِ الرمز الرئيسيّ وحدها — لا يخلط إطاراً من شركةٍ بإطارٍ من أخرى */}
+          {!member && <ChartRead symbol={symbol} name={nm} market={market}
+            frames={() => [...snaps.current.entries()].filter(([k]) => k < layoutN && paneSym(k) === symbol).sort((a, b) => a[0] - b[0])
+              .map(([, f]) => f()).filter(Boolean) as ReadFrame[]} />}
+          {/* ‏D849 (المالك 2026-11-30): «تقسيمُ الشاشات في الصفّ الأوّل لا داخل الرسم — بعد تحليل الرسم وقبل التكبير» */}
+          <span className="troom-layctl" data-role="troom-layctl">{layoutCtl}</span>
+          {wide && !dock && (
+            <button type="button" className="btn-ghost troom-wide-btn" onClick={() => setBareP(true)} data-role="troom-bare"
+              title="إخفاءُ الشريط — الرسمُ وحده" aria-label="إخفاءُ الشريط"><EyeOff size={15} /><span className="tb-lbl">إخفاء الشريط</span></button>
+          )}
+          <button type="button" className={"btn-ghost troom-wide-btn" + (wide ? " on" : "")} onClick={toggleWide} aria-pressed={wide}
+            data-role="troom-wide" title={wide ? "تصغير (Esc)" : "تكبير — يملأ النافذة"} aria-label={wide ? "تصغير" : "تكبير"}>
+            {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="tb-lbl">{wide ? "تصغير" : "تكبير"}</span>
+          </button>
+          <LiveQuote symbol={symbol} live={live} badge={false} />
+        </div>
+  );
   return (
     <div className="troom" data-role="troom">
       <aside className="troom-list card" data-role="troom-list">
@@ -741,15 +778,11 @@ export default function TradeRoom() {
 
       <section ref={chartRef} className={"troom-chart card" + (wide ? " troom-wide" : "") + (wide && bare && !dock ? " troom-bare" : "") + (dock ? " troom-docked" : "")}
         data-role="troom-chart" data-wide={wide ? "1" : "0"} data-bare={wide && bare && !dock ? "1" : "0"} data-dock={dock ? "1" : "0"}>
-        {dock && !headOpen && (
-          <button type="button" className="troom-dock-out" onClick={toggleWide} data-role="troom-dock-out" title="تصغير" aria-label="تصغير">
-            <Minimize2 size={17} /></button>
-        )}
         {dock && (
           <div ref={dockRef} className="troom-dock" data-role="troom-dock">
             <SymbolWheel dock items={wheelItems} current={paneSym(active)} currentLabel={wlabel(paneSym(active), nameOf(paneSym(active)))} onPick={pickWheel}
               logo={(s, n) => <CompanyLogo symbol={s} size={n} />} />
-            <div ref={setDockEl} className="troom-dock-tools" data-role="troom-dock-tools" />
+            {mheadNode}
           </div>
         )}
         {wide && bare && !dock && (
@@ -762,32 +795,11 @@ export default function TradeRoom() {
         )}
         {/* ‏D981: أسطوانةُ الرموز — تمريرٌ عموديٌّ يبدّل الشركةَ دون الخروج من التكبير */}
         {wide && !dock && rows.length > 1 && <SymbolWheel items={wheelItems} current={paneSym(active)} currentLabel={wlabel(paneSym(active), nameOf(paneSym(active)))} onPick={pickWheel} />}
-        {/* ‏D794: الصفُّ الخارجيُّ الأساسيّ — واحدٌ للشاشة الواحدة والمتعدّدة، ثابتٌ أعلى النافذة المكبَّرة */}
-        <div className={"troom-mhead" + (dock && !headOpen ? " troom-mhead-off" : "")} data-role="troom-mhead">
-          {identityNode}
-          {/* ‏D787: «تحليلُ الرسم» يقرأ شاشاتِ الرمز الرئيسيّ وحدها — لا يخلط إطاراً من شركةٍ بإطارٍ من أخرى */}
-          {!member && <ChartRead symbol={symbol} name={nm} market={market}
-            frames={() => [...snaps.current.entries()].filter(([k]) => k < layoutN && paneSym(k) === symbol).sort((a, b) => a[0] - b[0])
-              .map(([, f]) => f()).filter(Boolean) as ReadFrame[]} />}
-          {/* ‏D849 (المالك 2026-11-30): «تقسيمُ الشاشات في الصفّ الأوّل لا داخل الرسم — بعد تحليل الرسم وقبل التكبير» */}
-          <span className="troom-layctl" data-role="troom-layctl">{layoutCtl}</span>
-          {wide && !dock && (
-            <button type="button" className="btn-ghost troom-wide-btn" onClick={() => setBareP(true)} data-role="troom-bare"
-              title="إخفاءُ الشريط — الرسمُ وحده" aria-label="إخفاءُ الشريط"><EyeOff size={15} /><span className="tb-lbl">إخفاء الشريط</span></button>
-          )}
-          <button type="button" className={"btn-ghost troom-wide-btn" + (wide ? " on" : "")} onClick={toggleWide} aria-pressed={wide}
-            data-role="troom-wide" title={wide ? "تصغير (Esc)" : "تكبير — يملأ النافذة"} aria-label={wide ? "تصغير" : "تكبير"}>
-            {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="tb-lbl">{wide ? "تصغير" : "تكبير"}</span>
-          </button>
-          <LiveQuote symbol={symbol} live={live} badge={false} />
-        </div>
+        {!dock && mheadNode}
         {layoutN === 1 ? (
           <div ref={oneRef} className="troom-one" data-role="troom-one">
             <ProChart key={`one-${epoch}`} symbol={symbol} theme={theme === "light" ? "light" : "dark"} embedded snaps={snaps} fillH={wide ? fillH : null}
-              dockEl={dock ? dockEl : null}
-              tools={dock ? <button type="button" className={"pc-btn" + (headOpen ? " on" : "")} aria-pressed={headOpen} data-role="troom-head-tog"
-                title={headOpen ? "طيُّ الصفّ العلويّ" : "الصفُّ العلويّ — التحليلُ والشاشاتُ والسعر"} aria-label="الصفُّ العلويّ"
-                onClick={() => setHeadOpen(o => !o)}><PanelTop size={17} /></button> : undefined} />
+              slim={dock} />
           </div>
         ) : (
           <div ref={gridRef} className={`troom-grid g${layoutN}`} data-role="troom-grid"

@@ -310,7 +310,8 @@ async def accounts_copy(uid: int, data: AccountCopy):
     except ValueError as e:
         raise HTTPException(400, str(e))
     c = out["counts"]
-    return success_response(data=out, message=f"نُسخت «{out['name']}» — المراكز {c.get('holdings', 0)} · المعاملات {c.get('transactions', 0)}")
+    tail = " — وهي محفظتُه الافتراضيّة، يفتح عليها" if out.get("became_default") else " — محفظةً إضافيّةً بجانب محافظه"
+    return success_response(data=out, message=f"نُسخت «{out['name']}»: المراكز {c.get('holdings', 0)} · المعاملات {c.get('transactions', 0)}{tail}")
 
 
 @router.post("/accounts/{uid}/view", dependencies=[Depends(require_owner)])

@@ -563,3 +563,9 @@ async def init_member_dbs() -> None:
             await ensure_member_db(uid)
         except Exception as e:
             logger.warning(f"member db {uid} skipped: {e}")
+            continue
+        try:   # ‏D992: نسخةُ المالك تُفتح أوّلاً حين تكون افتراضيّةُ الحساب فارغة (ما نُسخ قبل الإصلاح أيضاً)
+            from app.services.account_copy import promote_copy_if_default_empty
+            await promote_copy_if_default_empty(uid)
+        except Exception as e:
+            logger.warning(f"member {uid} default check skipped: {e}")

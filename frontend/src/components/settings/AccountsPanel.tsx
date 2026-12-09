@@ -25,29 +25,30 @@ const errText = (e: any) => e?.response?.data?.detail || e?.response?.data?.mess
 export default function AccountsPanel() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["auth-accounts"], queryFn: () => authApi.accounts().then(r => r.data.data) });
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  /* ‏D992: نتيجةُ العمل تظهر تحت بطاقة الحساب الذي عُمل عليه — لا أعلى اللوحة بعيداً عن الزرّ (فبدا النسخُ «تجاهلاً») */
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; acc?: number } | null>(null);
   const [act, setAct] = useState<{ kind: "pw" | "del" | "new" | "copy"; acc?: Account } | null>(null);
   const [f1, setF1] = useState(""); const [f2, setF2] = useState(""); const [f3, setF3] = useState("");
   const [rl, setRl] = useState<{ id: number; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["auth-accounts"] });
-  const done = (text: string) => { setMsg({ ok: true, text }); setAct(null); setF1(""); setF2(""); setF3(""); refresh(); };
-  const fail = (e: any) => setMsg({ ok: false, text: errText(e) });
+  const done = (text: string, acc?: number) => { setMsg({ ok: true, text, acc }); setAct(null); setF1(""); setF2(""); setF3(""); refresh(); };
+  const fail = (e: any, acc?: number) => setMsg({ ok: false, text: errText(e), acc });
 
   const cfg = useMutation({ mutationFn: (p: { signup_open?: boolean; max_members?: number }) => authApi.accountsConfig(p),
-                            onSuccess: () => { setMsg(null); refresh(); }, onError: fail });
+                            onSuccess: () => { setMsg(null); refresh(); }, onError: e => fail(e) });
   const active = useMutation({ mutationFn: (a: Account) => authApi.accountActive(a.id, !a.is_active),
-                               onSuccess: r => done(r.data.message || "تم"), onError: fail });
+                               onSuccess: (r, a) => done(r.data.message || "تم", a.id), onError: (e, a) => fail(e, a.id) });
   const resetLink = useMutation({
     mutationFn: (a: Account) => authApi.accountResetLink(a.id).then(r => r.data.data),
     onSuccess: (d: any, a: Account) => { setMsg(null); setAct(null); setCopied(false); setRl({ id: a.id, link: String(d?.link || "") }); },
-    onError: fail,
+    onError: (e: any, a: Account) => fail(e, a.id),
   });
   const copyLink = (s: string) => { navigator.clipboard?.writeText(s).then(() => setCopied(true)).catch(() => setCopied(false)); };
   const view = useMutation({
     mutationFn: (a: Account) => authApi.accountView(a.id).then(r => r.data.data),
     onSuccess: d => { startView(d.access_token, d.username); window.location.assign("/portfolio"); },
-    onError: fail,
+    onError: (e: any, a: Account) => fail(e, a.id),
   });
   // ‏D880 (المالك: «لو قرّرتُ أعطيه نسخةً من عندي بمزاجي»): محافظُ المالك للنسخ — تُجلب حين يُفتح النموذجُ وحده
   const { data: srcs = [] } = useQuery({
@@ -61,7 +62,8 @@ export default function AccountsPanel() {
       if (act?.kind === "del" && act.acc) return (await authApi.accountDelete(act.acc.id, f1)).data;
       return (await authApi.accountCreate({ username: f1.trim(), password: f2, display_name: f3.trim() || undefined })).data;
     },
-    onSuccess: r => done(r.message || "تم"), onError: fail,
+    // الحذفُ يُزيل البطاقة — فنتيجتُه أعلى اللوحة؛ وما سواه تحت بطاقة حسابه
+    onSuccess: r => done(r.message || "تم", act?.kind === "del" ? undefined : act?.acc?.id), onError: e => fail(e, act?.acc?.id),
   });
 
   const accounts: Account[] = (data?.accounts || []).filter((a: Account) => a.role !== "owner");
@@ -103,7 +105,7 @@ export default function AccountsPanel() {
         </div>
       </div>
 
-      {msg && <p className={"text-xs " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
+      {msg && msg.acc == null && <p className={"text-xs " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
 
       {isLoading ? <div className="page-wait" aria-busy="true" /> : accounts.length === 0 ? (
         <p className="text-sm text-[var(--ink-muted)]">لا حساباتٍ بعد.</p>
@@ -135,6 +137,9 @@ export default function AccountsPanel() {
                 <button type="button" onClick={() => active.mutate(a)}>{a.is_active ? <><Pause size={15} /> إيقاف</> : <><Play size={15} /> تفعيل</>}</button>
                 <button type="button" className="danger" onClick={() => { setMsg(null); setAct({ kind: "del", acc: a }); setF1(""); }}><Trash2 size={15} /> حذف</button>
               </div>
+              {msg && msg.acc === a.id && (
+                <p className={"acc-result " + (msg.ok ? "ok" : "bad")} role="status" data-role="acc-result">{msg.text}</p>
+              )}
               {rl?.id === a.id && (
                 <div className="acc-code" role="status">
                   <span>رابطُ استعادةٍ لـ<b dir="ltr"> {a.username}</b> — سلّمه إيّاه؛ صالحٌ يوماً ولمرّةٍ واحدة</span>

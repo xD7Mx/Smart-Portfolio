@@ -264,8 +264,13 @@ async function logo(path) {
 }
 
 // ‏D906: خليّةٌ كتريدنق فيو — الشعارُ (يميناً) ثمّ الرمزُ وتحته السعرُ وتغيّرُه بلونه، وفاصلٌ رفيعٌ تحت النصّ وحده يبدأ بعد الشعار
-function cell(row, it, img, sep) {
+// ‏D993 (المالك 2026-12-09: «عند الضغط على شركةٍ في الويدجت يفتح شارتَ الرمز مباشرة»): لكلّ خليّةٍ رابطُ رسمها مكبَّراً
+// (‏/watchlist?s=…&z=1) — في الويدجت المتوسّط والكبير؛ والصغيرُ لمسةٌ واحدةٌ لكلّه في iOS فيفتح القائمة.
+// وiOS يفتح روابطَ الويدجت في سفاري دائماً — لا يتيح فتحَ تطبيق الشاشة الرئيسية (تطبيق الويب) من رابط.
+const chartLink = s => ORIGIN + "/watchlist?s=" + encodeURIComponent(s) + "&z=1";
+function cell(row, it, img, sep, link) {
   const c = row.addStack();
+  if (link && it && it.symbol) c.url = chartLink(it.symbol);
   c.layoutHorizontally();
   c.centerAlignContent();
   const tx = c.addStack();
@@ -320,12 +325,12 @@ async function buildList(d, stale, family) {
   for (let r = 0; r < n; r++) {
     const last = r === n - 1;
     const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-    if (one) cell(row, shown[r], imgs[r], !last);
+    if (one) cell(row, shown[r], imgs[r], !last, false);      // الصغيرُ هدفٌ واحدٌ في iOS — بلا روابط داخلية
     else {
       const i = 2 * r;                                     // من اليمين: الأوّلُ يمينٌ والثاني يساره
-      if (shown[i + 1]) cell(row, shown[i + 1], imgs[i + 1], !last); else row.addSpacer();
+      if (shown[i + 1]) cell(row, shown[i + 1], imgs[i + 1], !last, true); else row.addSpacer();
       row.addSpacer(14);
-      cell(row, shown[i], imgs[i], !last);
+      cell(row, shown[i], imgs[i], !last, true);
     }
     if (!last) w.addSpacer(6);
   }

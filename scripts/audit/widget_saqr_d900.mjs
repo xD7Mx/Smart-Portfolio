@@ -5,6 +5,8 @@
 //   ١ الملخّصُ المتوسّطُ والكبير: لا زرَّ (كان «صقر» في سطر الثروة) —
 //      وبقيّةُ الويدجت تفتح المحفظةَ كما كانت.
 //   ٢ القائمةُ المتوسّطةُ والكبيرة: الزرُّ في رأسها، وصفوفُها كما كانت (ثلاثةٌ وثمانية) وتفتح القائمة.
+//      ‏D993 (المالك 2026-12-09: «عند الضغط على شركةٍ في الويدجت يفتح شارتَ الرمز مباشرة»): الروابطُ الداخليةُ الوحيدة روابطُ رسمِ خلاياها
+//      (‏/watchlist?s=<الرمز>&z=1) — واحدٌ لكلّ خليّة، ولا رابطَ لصقر ولا لغيره.
 //   ٣ الصغيرُ وشاشةُ القفل هدفٌ واحدٌ في iOS: لا زرّ.
 //   ٤ الزرُّ من رموز التطبيق (‏--field · --hairline · --brand-ink)، وكلمتُه على أرضيّته ≥ 4.5:1 في المظهرين، وخطُّه ≥ 11.
 //   ٥ كلُّ رسالةٍ تذكر الخادمَ الذي يقرؤه السكربت، و«تعذّر التحديث» تدلّ على نسخه من جديد.
@@ -112,10 +114,12 @@ for (const [fam, nrows] of [["medium", 3], ["large", 8]]) {
   const e = await run({ family: fam, param: "list", server: ok(LIST) });
   const L = links(e.widget), b = L[0], head = (e.widget?.items || []).find(x => x instanceof WStack);
   const rows = (e.widget?.items || []).filter(x => x instanceof WStack && x.dir === "h" && x.items.filter(y => y instanceof WStack).length === 2);
-  say(!e.err && L.length === 0 && words(head).includes("محفظتي") && !words(e.widget).includes("صقر") && rows.length === nrows
+  const cells = rows.reduce((n, r) => n + r.items.filter(y => y instanceof WStack).length, 0);
+  const chartL = L.filter(s => s.url.startsWith(`${ORIGIN}/watchlist?s=`) && s.url.endsWith("&z=1"));
+  say(!e.err && chartL.length === L.length && L.length === cells && cells === nrows * 2 && words(head).includes("محفظتي") && !words(e.widget).includes("صقر") && rows.length === nrows
       && e.widget?.url === `${ORIGIN}/watchlist`,
       `٢ ‏D962 القائمةُ ${fam === "medium" ? "المتوسّطة" : "الكبيرة"}: رأسُها بلا زرّ «صقر»، وصفوفُها ${nrows} كما كانت وتفتح القائمة`,
-      e.err || JSON.stringify({ n: L.length, rows: rows.length, head: head ? words(head) : null }));
+      e.err || JSON.stringify({ n: L.length, cells, chart: chartL.length, rows: rows.length, head: head ? words(head) : null, u: L[0]?.url }));
 }
 
 // ٣ هدفٌ واحد: الصغيرُ وشاشةُ القفل

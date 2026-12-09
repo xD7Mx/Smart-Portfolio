@@ -195,14 +195,16 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await shot("wide1");
   const W1 = await page.evaluate(() => { const c = document.querySelector('[data-role="troom-chart"]'), r = c.getBoundingClientRect(),
     p = document.querySelector('[data-role="troom-one"] [data-role="pro-chart"]').getBoundingClientRect(), b = document.querySelector('[data-role="troom-wide"]').getBoundingClientRect();
-    return { r: [r.left, r.top, r.width, r.height].map(Math.round), pb: Math.round(p.bottom), btn: [Math.round(b.top), Math.round(b.bottom)], sh: c.scrollHeight - c.clientHeight,
+    // ‏D986 · D991: في الجوال تقف الشاشةُ الواحدةُ المكبَّرة فوق الكبسولة الثابتة أسفلَها (وزرُّ التصغير فيها) — فالقاعُ قمّةُ الكبسولة
+    const dk = document.querySelector('[data-role="troom-dock"]'), floor = dk ? Math.round(dk.getBoundingClientRect().top) : innerHeight;
+    return { r: [r.left, r.top, r.width, r.height].map(Math.round), pb: Math.round(p.bottom), floor, btn: [Math.round(b.top), Math.round(b.bottom)], sh: c.scrollHeight - c.clientHeight,
       iw: document.documentElement.clientWidth, ih: innerHeight, on: document.documentElement.classList.contains("troom-wide-on") }; });
   await page.keyboard.press("Escape"); await page.waitForTimeout(500);
   const esc = await page.locator('[data-role="troom-chart"]').getAttribute("data-wide");
   await page.locator('[data-role="troom-wide"]').click(); await page.waitForTimeout(900);
   await page.locator('[data-role="troom-wide"]').click(); await page.waitForTimeout(600);
   const back = await page.locator('[data-role="troom-chart"]').getAttribute("data-wide");
-  say(W1.on && W1.r[0] === 0 && W1.r[1] === 0 && W1.r[2] >= W1.iw - 1 && Math.abs(W1.r[3] - W1.ih) <= 1 && Math.abs(W1.pb - W1.ih) <= 2 && W1.sh <= 1
+  say(W1.on && W1.r[0] === 0 && W1.r[1] === 0 && W1.r[2] >= W1.iw - 1 && Math.abs(W1.r[3] - W1.ih) <= 1 && Math.abs(W1.pb - W1.floor) <= 2 && W1.sh <= 1
       && W1.btn[0] >= 0 && W1.btn[1] <= W1.ih && esc === "0" && back === "0",
       `${label}: ج٤ التكبيرُ يملأ النافذةَ والرسمُ إلى قاعها بلا تمرير، وزرُّ التصغير ظاهرٌ — وEsc والزرُّ نفسُه يعيدانه`, JSON.stringify({ W1, esc, back }));
 

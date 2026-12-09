@@ -10,6 +10,10 @@
   · ما لا يُنسخ: ملاحظاتُ المالك وتقاريرُه (ملفّاتٌ على خادمه) وقوائمُ متابعته — ولا ملاحظاتُه على الشركات.
   · الشركاتُ تُطابَق بالرمز: الموجودةُ في قاعدة الحساب تُستعمل، والغائبةُ تُنشأ بوصفها (بلا ملاحظات المالك).
   · المعرّفاتُ تُعاد كلُّها: المحفظةُ والشركاتُ والمعاملاتُ (توزيعٌ يشير إلى معاملته يشير إلى نسختها).
+  · ‏D992 (المالك 2026-12-09: «طلبتُ نسخَ محفظةٍ إلى حسابٍ ولم يتمّ النقل — تجاهلني!»): قِيس على الخادم — النسخةُ وصلت كاملة (12 مركزاً
+    و42 معاملة) لكنّها محفظةٌ ثانيةٌ غيرُ افتراضيّة، والحسابُ يفتح على افتراضيّته الفارغة فبدا كأنّ شيئاً لم يُنسخ. فالنسخةُ إلى حسابٍ
+    افتراضيّتُه فارغة (بلا معاملةٍ ولا مركزٍ ولا حركةِ نقد) تصير هي الافتراضيّة؛ وما نُسخ قبل ذلك يُصحَّح عند الإقلاع بالقاعدة نفسِها
+    (‏promote_copy_if_default_empty) — ولا يُحذف شيء، والفارغةُ تبقى محفظةً عاديّة.
 """
 from __future__ import annotations
 
@@ -35,6 +39,40 @@ async def _insert(conn, table: str, row: dict) -> int:
     cols = list(row)
     sql = f'INSERT INTO {table} ({", ".join(cols)}) VALUES ({", ".join(":" + c for c in cols)}) RETURNING id'
     return (await conn.execute(text(sql), row)).scalar()
+
+
+async def _default_is_empty(conn) -> tuple[int | None, bool]:
+    """الافتراضيّةُ الحاليّة وهل هي فارغة: لا معاملةَ ولا مركزَ قائماً ولا حركةَ نقدٍ فيها."""
+    d = (await conn.execute(text("SELECT id FROM portfolio WHERE is_default ORDER BY id LIMIT 1"))).scalar()
+    if d is None:
+        return None, True
+    busy = (await conn.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM transactions WHERE portfolio_id = :p) "
+        "OR EXISTS (SELECT 1 FROM holdings WHERE portfolio_id = :p AND COALESCE(quantity, 0) > 0) "
+        "OR EXISTS (SELECT 1 FROM cash_ledger WHERE portfolio_id = :p)"), {"p": d})).scalar()
+    return d, not busy
+
+
+async def _make_default(conn, pid: int) -> None:
+    await conn.execute(text("UPDATE portfolio SET is_default = (id = :p) WHERE is_default OR id = :p"), {"p": pid})
+
+
+async def promote_copy_if_default_empty(uid: int) -> int | None:
+    """‏D992: حسابٌ افتراضيّتُه فارغةٌ وعنده محفظةٌ بمعاملات (نسخةُ المالك) — تصير تلك افتراضيّتَه فيفتح عليها. يُعاد بلا أثر."""
+    from app.core.database import member_engine
+    async with member_engine(uid).begin() as c:
+        cur, empty = await _default_is_empty(c)
+        if not empty:
+            return None
+        cand = (await c.execute(text(
+            "SELECT p.id FROM portfolio p WHERE NOT COALESCE(p.is_default, false) AND NOT COALESCE(p.is_archived, false) "
+            "AND EXISTS (SELECT 1 FROM transactions t WHERE t.portfolio_id = p.id) "
+            "ORDER BY (SELECT count(*) FROM transactions t WHERE t.portfolio_id = p.id) DESC, p.id LIMIT 1"))).scalar()
+        if cand is None:
+            return None
+        await _make_default(c, cand)
+    logger.info(f"📋 الحساب {uid}: افتراضيّتُه ({cur}) فارغة — صارت المحفظةُ {cand} (نسخةُ المالك) افتراضيّتَه")
+    return cand
 
 
 async def copy_portfolio(src_pid: int, uid: int, name: str | None = None) -> dict:
@@ -99,5 +137,9 @@ async def copy_portfolio(src_pid: int, uid: int, name: str | None = None) -> dic
                 n += 1
             counts[t] = n
         counts["companies"] = len(companies)
+        # ‏D992: افتراضيّةُ الحساب فارغة ⇒ النسخةُ افتراضيّتُه، فيفتح الحسابُ عليها لا على محفظةٍ فارغة
+        _, empty = await _default_is_empty(dst)
+        if empty:
+            await _make_default(dst, new_pid)
     logger.info(f"📋 نُسخت محفظةُ المالك {src_pid} («{p['name']}») إلى الحساب {uid} محفظةً جديدة {new_pid}: {counts}")
-    return {"portfolio_id": new_pid, "name": nm, "counts": counts, "not_copied": list(NOT_COPIED)}
+    return {"portfolio_id": new_pid, "name": nm, "counts": counts, "not_copied": list(NOT_COPIED), "became_default": empty}

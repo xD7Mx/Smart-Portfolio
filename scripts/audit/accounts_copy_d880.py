@@ -13,6 +13,11 @@
   ٥ الحسابُ الخاملُ لا يحجز ذاكرة: اتّصالاتُ قاعدته تُغلق بعد نصف ساعة، وأوّلُ طلبٍ بعدها يفتحها من جديد
     (قِيس محلّياً: الحسابُ المستعمَل ≈ 14.5 م.ب اتّصالَ Postgres + 1.2 م.ب في عمليّة الخادم)
 
+  ٦ ‏D992 (المالك 2026-12-09: «طلبتُ نسخَ محفظةٍ إلى حسابٍ ولم يتمّ النقل — تجاهلني!» — وقِيس على الخادم أنّ النسخةَ وصلت محفظةً ثانيةً
+    والحسابُ يفتح على افتراضيّته الفارغة): النسخةُ إلى حسابٍ افتراضيّتُه فارغة تصير افتراضيّتَه والرسالةُ تقوله؛ والنسخةُ الثانية (والافتراضيّةُ
+    بها معاملات) إضافيّةٌ لا تغيّرها؛ وما نُسخ قبل الإصلاح يُصحَّح عند الإقلاع (‏promote_copy_if_default_empty) مرّةً بلا أثرٍ بعدها؛
+    ونتيجةُ العمل تظهر تحت بطاقة الحساب لا أعلى اللوحة
+
     SP_PG_PORT=55432 SP_PG_HOST=/var/tmp/sppg python3 scripts/audit/accounts_copy_d880.py
 """
 import json
@@ -42,6 +47,9 @@ check('await src.execute(text("SET TRANSACTION READ ONLY"))' in svc and "async w
 check('NOT_COPIED = ("notes", "reports", "watchlist", "watchlist_groups")' in svc and 'k2 not in ("id", "notes")' in svc
       and not any(t in svc.split("COPY_TABLES = (")[1].split(")")[0] for t in ('"notes"', '"reports"', '"watchlist"')),
       "١ لا تُنسخ ملاحظاتُ المالك ولا تقاريرُه ولا قوائمُ متابعته — ولا ملاحظاتُه على الشركات")
+panel = (ROOT / "frontend/src/components/settings/AccountsPanel.tsx").read_text(encoding="utf-8")
+check('data-role="acc-result"' in panel and "msg.acc === a.id" in panel and "msg.acc == null" in panel,
+      "٦ ‏D992 نتيجةُ العمل على الحساب تحت بطاقته (لا أعلى اللوحة بعيداً عن الزرّ)")
 check('@router.post("/accounts/{uid}/copy", dependencies=[Depends(require_owner)])' in ep
       and '@router.get("/accounts/source-portfolios", dependencies=[Depends(require_owner)])' in ep,
       "١ نقطتا النسخ للمالك وحده")
@@ -140,6 +148,19 @@ async def main():
         async with member_engine(uid).connect() as m:
             n1 = (await m.execute(text("SELECT (SELECT count(*) FROM portfolio), (SELECT count(*) FROM transactions), (SELECT count(*) FROM companies)"))).first()
         R["atomic_same"] = tuple(n0) == tuple(n1)
+        # ٦ ‏D992: الافتراضيّة
+        async with member_engine(uid).connect() as m:
+            R["def_after_first"] = (await m.execute(text("SELECT id FROM portfolio WHERE is_default"))).scalars().all()
+        r2 = await c.post(f"/api/v1/auth/accounts/{uid}/copy", json={"portfolio_id": src[0]["id"]}, headers=H(own))
+        d2 = r2.json().get("data") or {}
+        R["second"] = [r2.status_code, d2.get("became_default"), r2.json().get("message", "")]
+        async with member_engine(uid).connect() as m:
+            R["def_after_second"] = (await m.execute(text("SELECT id FROM portfolio WHERE is_default"))).scalars().all()
+        async with member_engine(uid).begin() as m:   # كما كان قبل الإصلاح: الافتراضيّةُ الفارغةُ الأولى والنسختان إضافيّتان
+            await m.execute(text("UPDATE portfolio SET is_default = (id = (SELECT min(id) FROM portfolio))"))
+        R["repair"] = [await AC.promote_copy_if_default_empty(uid), await AC.promote_copy_if_default_empty(uid)]
+        async with member_engine(uid).connect() as m:
+            R["def_after_repair"] = (await m.execute(text("SELECT id FROM portfolio WHERE is_default"))).scalars().all()
         # ٤ لا ينسخ إلا المالك
         R["deny_member"] = (await c.post(f"/api/v1/auth/accounts/{uid}/copy", json={"portfolio_id": 1}, headers=H(mem))).status_code
         v = (await c.post(f"/api/v1/auth/accounts/{uid}/view", headers=H(own))).json()["data"]["access_token"]
@@ -171,6 +192,11 @@ asyncio.run(main())
     else:
         R = json.loads(line[7:])
         print("  ", {k: R[k] for k in ("copy", "owner_changed", "m_counts", "m_companies", "m_div_link", "m_cash", "o_cash", "m_names")})
+        newp = R["copy"][1].get("portfolio_id")
+        check(R["copy"][1].get("became_default") is True and R["def_after_first"] == [newp] and R["second"][0] == 200 and R["second"][1] is False
+              and "إضافيّة" in R["second"][2] and R["def_after_second"] == [newp] and R["repair"] == [newp, None] and R["def_after_repair"] == [newp],
+              "٦ ‏D992 النسخةُ إلى حسابٍ افتراضيّتُه فارغة تصير افتراضيّتَه؛ والثانيةُ إضافيّةٌ لا تغيّرها؛ وما نُسخ قبل الإصلاح يُصحَّح عند الإقلاع مرّةً بلا أثرٍ بعدها",
+              json.dumps({k: R.get(k) for k in ("def_after_first", "second", "def_after_second", "repair", "def_after_repair")}, ensure_ascii=False, default=str)[:400])
         check(R["copy"][0] == 200 and R["owner_changed"] == [], "٢ بصمةُ كلّ جداول المالك قبل النسخ وبعده سواء — أرقامُه تُقرأ ولا تُمسّ",
               str(R["owner_changed"]))
         mc = R["m_counts"]

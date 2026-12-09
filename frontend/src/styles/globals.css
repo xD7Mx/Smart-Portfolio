@@ -4727,10 +4727,9 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   background: color-mix(in srgb, var(--brand-ink) 8%, transparent); }
 .swh-view:focus-visible .swh-lens { box-shadow: 0 0 0 2px var(--brand-ink); }
 
-/* ══ ‏D986: كبسولتا الجوال في التكبير — كتريدنق فيو: [الشعار والرمز] و[أدوات الرسم]، والرسمُ يملأ ما فوقهما ══ */
-.troom-chart.troom-docked .troom-mhead-off { display: none; }
-.troom-chart.troom-docked .troom-mhead { animation: fadeUp .2s ease-out both; }
-.troom-dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 9; display: flex; align-items: flex-end; gap: 8px;
+/* ══ ‏D986 · D991: الجوالُ المكبَّر — شريطُ أدوات الرسم سطراً أعلاه، والصفُّ الخارجيُّ كبسولةٌ ثابتةٌ أسفلَ الشاشة: [الشعارُ والرمزُ — تفتح الأسطوانة]
+   ثمّ السعرُ والأيقونات؛ والرسمُ يملأ ما بينهما ══ */
+.troom-dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 9; display: flex; align-items: center; gap: 8px;
   padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   background: var(--bg); border-top: 1px solid var(--hairline); animation: fadeUp .22s ease-out both; }
 .swh-dock { position: relative; flex: none; }
@@ -4744,31 +4743,10 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   border: 1px solid var(--hairline); box-shadow: 0 16px 40px color-mix(in srgb, var(--bg) 55%, transparent);
   transform-origin: bottom; animation: swhPop .2s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes swhPop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
-.troom-dock-tools { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
-/* شريطُ أدوات الرسم وقد نُقل إلى الكبسولة: الأساسيُّ صفٌّ واحد، و«⋯» يفتح بقيّتها صفّاً فوقه، والقوائمُ تنفتح للأعلى داخل الشاشة */
-.pc-top.pc-top-dock { position: static; flex-wrap: wrap; justify-content: flex-end; gap: 1px; padding: 3px 5px; min-height: 42px; max-width: 100%;
-  border: 1px solid var(--hairline); border-radius: 22px; background: var(--raised); }
-.pc-sec { display: contents; }
-/* قاعدةُ الأزرار ذات الأيقونة الواحدة العامّة تفرض العرضَ بـ!important (‏button:has(> svg:only-child)… = ‏0,3,2) — فالإخفاءُ هنا
-   ‏!important بخصوصيّةٍ أعلى (‏0,4,0)، وإلّا ظهر زرّا العين واللقطة خارج «⋯» */
-.pc-top.pc-top-dock:not(.tray) .pc-sec, .pc-top.pc-top-dock:not(.tray) .pc-sec-i, .pc-top.pc-top-dock .pc-grow, .pc-top.pc-top-dock .pc-sep,
-.pc-top.pc-top-dock .pc-btn-txt, .pc-top.pc-top-dock [data-role="pc-full"] { display: none !important; }
-.pc-top-dock.tray .pc-sec > *, .pc-top-dock.tray .pc-sec-i { order: -2; animation: fadeUp .18s ease-out both; }
-.pc-top-dock .pc-brk { order: -1; flex-basis: 100%; height: 0; }
-.pc-top-dock:not(.tray) .pc-brk { display: none; }
-.pc-top-dock .pc-menu-wrap { position: static; }
-.pc-top-dock .pc-menu { position: absolute; top: auto; bottom: calc(100% + 8px); inset-inline: max(8px, env(safe-area-inset-left)); width: auto; min-width: 0;
-  max-height: min(62vh, 460px); overflow-y: auto; transform-origin: bottom; }
-@media (prefers-reduced-motion: reduce) {
-  .swh, .troom-float, .troom-dock, .swh-pop, .troom-chart.troom-docked .troom-mhead, .pc-top-dock.tray .pc-sec > *, .pc-top-dock.tray .pc-sec-i { animation: none; }
-  .swh-item, .swh-pill { transition: none; }
-}
-/* يسارَ الأعلى فعلاً: لوحتا القوّة تبدآن من اليمين، وسلّمُ السعر يمينَ الرسم — والزاويةُ اليسرى فارغة */
-.troom-dock-out { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); z-index: 9;
-  width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--ink);
-  background: color-mix(in srgb, var(--card) 90%, transparent); border: 1px solid var(--hairline); animation: fadeUp .2s ease-out both; }
-.troom-dock-out:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .troom-dock-out { animation: none; } }
+/* الصفُّ الخارجيُّ داخل الكبسولة: الشعارُ والرمزُ في كبسولة الأسطوانة فلا يتكرّران — السعرُ ثمّ الأيقونات */
+.troom-dock .troom-mhead { position: static; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; }
+.troom-dock .troom-logo, .troom-dock .troom-code, .troom-dock .troom-nm, .troom-dock .troom-sdot, .troom-dock .troom-addw, .troom-dock .troom-inlist { display: none; }
+@media (prefers-reduced-motion: reduce) { .swh, .troom-float, .troom-dock, .swh-pop { animation: none; } .swh-item, .swh-pill { transition: none; } }
 .troom-one { min-width: 0; }
 @media (max-width: 767px) {
   .troom-mhead .troom-wide-btn { order: 3; }
@@ -4777,7 +4755,17 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   /* ‏D989 (المالك 2026-12-09: «الأحداثُ والتحليلُ والشاشاتُ والبقيّة نكتفي بالأيقونة بدون الاسم — مساحةٌ نظيفةٌ وترتيبٌ جميل»):
      أزرارُ الصفّ الخارجيّ في الجوال أيقوناتٌ مربّعة (≥36px) واسمُها في التلميح وقارئ الشاشة؛ وعددُ الأحداث يبقى بجانب أيقونتها */
   .troom-mhead .tb-lbl { display: none; }
-  .troom-mhead .ee-btn, .troom-mhead .troom-wide-btn, .troom-mhead .troom-lay-btn { min-width: 36px; min-height: 36px; padding: 0 9px; gap: 4px; justify-content: center; }
+  .troom-mhead .ee-btn, .troom-mhead .troom-wide-btn, .troom-mhead .troom-lay-btn, .troom-mhead .troom-oc { min-width: 34px; min-height: 36px; padding: 0 8px; gap: 3px; justify-content: center; }
+  /* ‏D991 (المالك 2026-12-09: «الشركةُ وأيقوناتُها من أحداثٍ وتحليلٍ كلُّها بسطرٍ واحد، ويكون بالأسفل؛ فلا يكون بالأعلى إلّا سطرُ الشارت»):
+     الصفُّ الخارجيُّ سطرٌ واحدٌ أسفلَ الرسم — الشعارُ والرمزُ (بلا اسم) والسعرُ يميناً، والأيقوناتُ يساراً؛ وشريطُ أدوات الرسم وحدَه أعلاه */
+  .troom-chart:not(.troom-wide) { display: flex; flex-direction: column; }
+  .troom-chart:not(.troom-wide) > .troom-mhead { order: 9; border-bottom: 0; border-top: 1px solid var(--hairline); }
+  .troom-mhead { flex-wrap: nowrap; column-gap: 2px; }   /* بلا ‏overflow: قائمةُ «+» المنسدلة مطلقةُ الموضع داخله فلا تُقصّ */
+  .troom-mhead::after { display: none; }
+  /* التغيّرُ اليوميّ في مفتاح الرسم أعلاه — والسطرُ للشعار والرمز والسعر والأيقونات وحدها فلا يفيض */
+  .troom-mhead .troom-nm, .troom-mhead .lq-delay, .troom-mhead .lq-ext, .troom-mhead .lq-ch { display: none; }
+  .troom-mhead .lq { order: 1; margin-inline-start: 2px; margin-inline-end: auto; flex: none; }
+  .troom-mhead .troom-layctl, .troom-mhead .troom-wide-btn, .troom-mhead .ee-btn, .troom-mhead .troom-oc { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }
 
@@ -5335,6 +5323,12 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .acc-actions button.danger:hover { border-color: var(--neg-ink); }
 .acc-actions button:disabled { opacity: .45; cursor: not-allowed; }
 .acc-mail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* ‏D992: نتيجةُ العمل على الحساب تحت بطاقته — بلون الحال وانسيابٍ لطيف */
+.acc-result { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700; line-height: 1.6;
+  border: 1px solid var(--hairline); animation: fadeUp .2s ease-out both; }
+.acc-result.ok { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 9%, transparent); }
+.acc-result.bad { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .acc-result { animation: none; } }
 .acc-code {
   display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--hairline));
