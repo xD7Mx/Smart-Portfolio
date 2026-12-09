@@ -4774,6 +4774,10 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .troom-wide-btn { order: 3; }
   /* ‏D858 (المالك 2026-12-01: «زرُّ الشاشات على الجوال صعد فوق جنب اسم الشركة — قبحٌ بصريّ؛ خلّه تحت بجانب تحليل الرسم وقبل التكبير») */
   .troom-mhead .troom-layctl { order: 3; }
+  /* ‏D989 (المالك 2026-12-09: «الأحداثُ والتحليلُ والشاشاتُ والبقيّة نكتفي بالأيقونة بدون الاسم — مساحةٌ نظيفةٌ وترتيبٌ جميل»):
+     أزرارُ الصفّ الخارجيّ في الجوال أيقوناتٌ مربّعة (≥36px) واسمُها في التلميح وقارئ الشاشة؛ وعددُ الأحداث يبقى بجانب أيقونتها */
+  .troom-mhead .tb-lbl { display: none; }
+  .troom-mhead .ee-btn, .troom-mhead .troom-wide-btn, .troom-mhead .troom-lay-btn { min-width: 36px; min-height: 36px; padding: 0 9px; gap: 4px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }
 

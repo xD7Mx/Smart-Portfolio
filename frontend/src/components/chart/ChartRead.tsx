@@ -59,7 +59,7 @@ export default function ChartRead({ symbol, name, market, frames }: {
   return (
     <>
       <button type="button" className="btn-ghost ee-btn cr-btn" onClick={go} data-role="chart-read-btn" title="الذكاءُ يقرأ الرسمَ ومؤشّراتِه ومستوياتِه"
-        aria-label="تحليل الرسم"><Sparkles size={13} className="ai-star" />تحليل الرسم</button>
+        aria-label="تحليل الرسم"><Sparkles size={13} className="ai-star" /><span className="tb-lbl">تحليل الرسم</span></button>
       {open && createPortal(
         <div className="d7m-modal ee-modal cr-modal" data-shown={shown ? "1" : "0"} role="dialog" aria-label="تحليل الرسم" onClick={() => setOpen(false)} data-role="chart-read">
           <div className="d7m-sheet ee-sheet cr-sheet" onClick={e => e.stopPropagation()}>

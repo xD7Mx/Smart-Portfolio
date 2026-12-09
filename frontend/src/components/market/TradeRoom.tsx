@@ -773,11 +773,11 @@ export default function TradeRoom() {
           <span className="troom-layctl" data-role="troom-layctl">{layoutCtl}</span>
           {wide && !dock && (
             <button type="button" className="btn-ghost troom-wide-btn" onClick={() => setBareP(true)} data-role="troom-bare"
-              title="إخفاءُ الشريط — الرسمُ وحده" aria-label="إخفاءُ الشريط"><EyeOff size={15} /><span>إخفاء الشريط</span></button>
+              title="إخفاءُ الشريط — الرسمُ وحده" aria-label="إخفاءُ الشريط"><EyeOff size={15} /><span className="tb-lbl">إخفاء الشريط</span></button>
           )}
           <button type="button" className={"btn-ghost troom-wide-btn" + (wide ? " on" : "")} onClick={toggleWide} aria-pressed={wide}
             data-role="troom-wide" title={wide ? "تصغير (Esc)" : "تكبير — يملأ النافذة"} aria-label={wide ? "تصغير" : "تكبير"}>
-            {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span>{wide ? "تصغير" : "تكبير"}</span>
+            {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="tb-lbl">{wide ? "تصغير" : "تكبير"}</span>
           </button>
           <LiveQuote symbol={symbol} live={live} badge={false} />
         </div>

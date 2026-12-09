@@ -12,6 +12,9 @@
 //    والنقرُ يفتحها والنقرُ على سطرٍ يختاره ويطويها
 //  ٥ «الصفُّ العلويّ» من «⋯» يُظهره ويُخفي زرَّ التصغير العائم (فيه التصغيرُ نفسُه) ويطويه ثانيةً؛ والتصغيرُ العائمُ يخرج من التكبير
 //  ٦ المظهران وتقليلُ الحركة — بلا خطأ ولا تمريرٍ أفقيّ، وأصغرُ خطٍّ ≥9.5px؛ والحاسوبُ المكبَّر بلا كبسولة (أسطوانتُه العائمة في ‏tab_wheel_d980)
+//  ٧ ‏D989 (المالك 2026-12-09: «الأحداثُ والتحليلُ والشاشاتُ والبقيّة نكتفي بالأيقونة بدون الاسم — مساحةٌ نظيفةٌ وترتيبٌ جميل»): أزرارُ الصفّ
+//    الخارجيّ في الجوال أيقوناتٌ بلا اسمٍ ظاهر (والاسمُ في التلميح وقارئ الشاشة)، كلٌّ ≥32px، وكلُّها في سطرٍ واحد — قبل التكبير وفي صفّه
+//    المستدعى؛ والحاسوبُ يُبقي الأسماء
 //    node scripts/audit/dock_d986.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -89,6 +92,14 @@ for (const [label, theme, reduce] of [["الجوال · داكن", "dark", false
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {}); await sleep(2600);
+  // ٧ قبل التكبير
+  const M = () => page.evaluate(() => ["ee-btn", "chart-read-btn", "troom-layout", "troom-bare", "troom-wide"].map(k => {
+    const b = document.querySelector(`[data-role="troom-mhead"] [data-role="${k}"]`); if (!b || !b.offsetParent) return null;
+    const r = b.getBoundingClientRect(), l = b.querySelector(".tb-lbl");
+    return { k, w: Math.round(r.width), h: Math.round(r.height), t: Math.round(r.top), lbl: l ? getComputedStyle(l).display : "?", name: b.getAttribute("aria-label") || b.getAttribute("title") || "" }; }).filter(Boolean));
+  const iconRow = m => m.length >= 4 && m.every(x => x.lbl === "none" && x.w >= 32 && x.h >= 32 && x.name.length > 2) && Math.max(...m.map(x => x.t)) - Math.min(...m.map(x => x.t)) <= 4;
+  const m0 = await M();
+  if (SHOTS) await page.locator('[data-role="troom-chart"]').screenshot({ path: `${SHOTS}/d989-head-${theme}.png`, clip: undefined }).catch(() => {});
   await page.locator('[data-role="troom-wide"]').click(); await sleep(1400);
   const S = () => page.evaluate(R0 => { const R = new Function("return " + R0)(); const q = s => document.querySelector(s);
     const tools = q('[data-role="troom-dock-tools"] .pc-top');
@@ -167,6 +178,8 @@ for (const [label, theme, reduce] of [["الجوال · داكن", "dark", false
   await page.locator('[data-role="pc-more"]').click(); await sleep(400);
   await page.locator('[data-role="troom-head-tog"]').click(); await sleep(reduce ? 400 : 900);
   const h1 = await S();
+  const mh1 = await M();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/d989-headopen-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="troom-head-tog"]').click(); await sleep(reduce ? 300 : 500);
   await page.locator('[data-role="pc-more"]').click(); await sleep(reduce ? 500 : 900);   // طيُّ «⋯» — فالكبسولةُ بارتفاعها المطويّ
   const h2 = await S();
@@ -176,6 +189,9 @@ for (const [label, theme, reduce] of [["الجوال · داكن", "dark", false
   say(h1.mhead !== "none" && !h1.out && h2.mhead === "none" && !!h2.out && Math.abs(h2.one.b - h2.dock.t) <= 4 && x1.wide === "0" && !x1.dock,
     `${label}: ٥ «الصفُّ العلويّ» من «⋯» يُظهره (وفيه التصغير، فيغيب العائم) ويطويه فيعود الرسمُ حتى الكبسولة، والتصغيرُ العائمُ يخرج من التكبير`,
     JSON.stringify({ h1: [h1.mhead, !!h1.out], h2: [h2.mhead, !!h2.out, h2.one && h2.one.b, h2.dock && h2.dock.t], x1: [x1.wide, !!x1.dock] }));
+  say(iconRow(m0) && iconRow(mh1) && m0.some(x => x.k === "troom-wide") && mh1.some(x => x.k === "troom-wide"),
+    `${label}: ٧ أزرارُ الصفّ الخارجيّ أيقوناتٌ بلا اسمٍ ظاهر (الأحداث · التحليل · الشاشات · التكبير) ≥32px في سطرٍ واحد — قبل التكبير وفي صفّه المستدعى، والاسمُ في التلميح`,
+    JSON.stringify({ m0: m0.map(x => `${x.k}:${x.w}x${x.h}@${x.t}:${x.lbl}`), mh1: mh1.map(x => `${x.k}:${x.w}x${x.h}@${x.t}:${x.lbl}`) }));
   say(f6.minF >= 9.5 && f6.over <= 1 && s0.over <= 1 && !errs.length,
     `${label}: ٦ بلا تمريرٍ أفقيّ ولا خطأ، وأصغرُ خطٍّ في الكبسولتين ≥9.5px`, JSON.stringify({ f6, over: s0.over, errs }));
   await ctx.close();
@@ -191,8 +207,10 @@ for (const [label, theme, reduce] of [["الجوال · داكن", "dark", false
   await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {}); await sleep(2400);
   await page.locator('[data-role="troom-wide"]').click(); await sleep(900);
   const d = await page.evaluate(() => ({ dock: !!document.querySelector('[data-role="troom-dock"]'), wheel: !!document.querySelector(".swh"), top: !!document.querySelector('[data-role="troom-one"] [data-role="pc-top"]'),
-    foot: !!document.querySelector('[data-role="troom-one"] [data-role="pc-foot"]'), mh: getComputedStyle(document.querySelector('[data-role="troom-mhead"]')).display }));
-  say(!d.dock && d.wheel && d.top && d.foot && d.mh !== "none", "الحاسوب: ٦ب التكبيرُ بلا كبسولة — شريطُ الأدوات في مكانه والشريطُ السفليّ والأسطوانةُ العائمة", JSON.stringify(d));
+    foot: !!document.querySelector('[data-role="troom-one"] [data-role="pc-foot"]'), mh: getComputedStyle(document.querySelector('[data-role="troom-mhead"]')).display,
+    lbl: [...document.querySelectorAll('[data-role="troom-mhead"] .tb-lbl')].filter(l => l.closest("button")?.offsetParent).map(l => getComputedStyle(l).display + ":" + l.textContent) }));
+  say(!d.dock && d.wheel && d.top && d.foot && d.mh !== "none" && d.lbl.length >= 3 && d.lbl.every(x => !x.startsWith("none")),
+    "الحاسوب: ٦ب التكبيرُ بلا كبسولة — شريطُ الأدوات في مكانه والشريطُ السفليّ والأسطوانةُ العائمة، وأزرارُ الصفّ بأسمائها", JSON.stringify(d));
   await ctx.close();
 }
 await browser.close();

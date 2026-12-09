@@ -56,7 +56,7 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
     <>
       <button type="button" className={"btn-ghost ee-btn" + (soon.length ? " hot" : "")} onClick={() => setOpen(true)} data-role="ee-btn" data-market={market}
         title={`${title} وأثرُها`} aria-label={title}>
-        <Zap size={13} />{compact ? "الأحداث" : "الأحداث الاقتصادية"}{soon.length > 0 && <span className="ee-n" data-role="ee-count">{soon.length}</span>}
+        <Zap size={13} /><span className="tb-lbl">{compact ? "الأحداث" : "الأحداث الاقتصادية"}</span>{soon.length > 0 && <span className="ee-n" data-role="ee-count">{soon.length}</span>}
       </button>
       {open && createPortal(
         <div className="d7m-modal ee-modal" data-shown={shown ? "1" : "0"} role="dialog" aria-label={title} onClick={() => setOpen(false)} data-role="ee" data-market={market}>

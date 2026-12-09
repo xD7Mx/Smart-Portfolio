@@ -55,7 +55,7 @@ export default function LayoutMenu({ n, onPick, presets, onApply, onDelete, onSa
     <span ref={wrap} className="troom-layw">
       <button ref={btn} type="button" className={"pc-btn troom-lay-btn" + (open ? " on" : "")} aria-expanded={open} aria-haspopup="menu"
         onClick={() => setOpen(v => !v)} data-role="troom-layout" title="تقسيمُ الشاشة" aria-label="تقسيمُ الشاشة">
-        <cur.Ic size={15} /><span>الشاشات</span>
+        <cur.Ic size={15} /><span className="tb-lbl">الشاشات</span>
       </button>
       {open && createPortal(
         <div ref={pop} className="troom-laymenu" role="menu" dir="rtl" data-role="troom-layout-menu"
