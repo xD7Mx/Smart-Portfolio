@@ -1627,13 +1627,13 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
               {/* ‏D998: لونُ التنبيهات على الرسم — محفوظٌ مع تفضيلات التنبيه على الخادم فيتّفق الجوالُ والكمبيوتر */}
               <div className="pc-acol" data-role="pc-alert-color">
                 <span className="pc-acol-t">لونُ التنبيهات</span>
-                <div className="pc-acol-row" role="group" aria-label="لونُ التنبيهات">
-                  <button type="button" className={"pc-acol-sw pc-acol-auto" + (!alertsQ.data?.prefs?.color ? " on" : "")} aria-pressed={!alertsQ.data?.prefs?.color}
+                <div className="pc-acol-row" role="radiogroup" aria-label="لونُ التنبيهات">
+                  <button type="button" className={"pc-acol-sw pc-acol-auto" + (!alertsQ.data?.prefs?.color ? " on" : "")} role="radio" aria-checked={!alertsQ.data?.prefs?.color}
                     title="حسب النوع: هدفٌ أخضر · وقفٌ أحمر · تنبيهٌ برتقاليّ" aria-label="حسب النوع" data-c=""
                     onClick={() => marketApi.alertPrefs({ color: "" }).finally(() => alertsQ.refetch())}>تلقائي</button>
                   {ALERT_SWATCHES.map(t => {
                     const hex = tokenHex(t), on = (alertsQ.data?.prefs?.color || "") === hex;
-                    return <button key={t} type="button" className={"pc-acol-sw" + (on ? " on" : "")} aria-pressed={on} aria-label={`لونُ التنبيهات ${hex}`} title={hex}
+                    return <button key={t} type="button" className={"pc-acol-sw" + (on ? " on" : "")} role="radio" aria-checked={on} aria-label={`لونُ التنبيهات ${hex}`} title={hex}
                       data-c={hex} style={{ background: `var(${t})` }} onClick={() => marketApi.alertPrefs({ color: hex }).finally(() => alertsQ.refetch())} />;
                   })}
                 </div>

@@ -227,11 +227,7 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
           if (y == null || y < 2 || y > H - 4) continue;
           const xx = l.ua === "left" ? 8 : l.ua === "center" ? W / 2 : W - 8;
           const yy = l.lpos === "below" ? y + 2 + LH / 2 : l.lpos === "on" ? y : y - LH / 2 - 2;
-          ctx.textAlign = l.ua === "left" ? "left" : l.ua === "center" ? "center" : "right";
-          if (l.lpos === "on") {
-            const tw = ctx.measureText(l.label).width + 10, bx = l.ua === "left" ? xx - 4 : l.ua === "center" ? xx - tw / 2 : xx - tw + 4;
-            ctx.fillStyle = this.bg; ctx.fillRect(bx, y - LH / 2 - 1, tw, LH + 2);
-          }
+          ctx.textAlign = l.ua === "left" ? "left" : l.ua === "center" ? "center" : "right";   // «على الخطّ» يتوسّطه بلا فُسحةٍ تقطعه (‏D772)
           ctx.fillStyle = l.lcolor || l.color;
           ctx.fillText(l.label, xx, yy + 0.5);
           continue;
