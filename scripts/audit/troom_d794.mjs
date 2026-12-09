@@ -122,6 +122,9 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   const shot = async n => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `d794_${n}_${vp.width}_${theme}.png`) }).catch(() => {}); };
 
+  // ‏D990: انتظارُ الصفّ الخارجيّ وأزرارِه لا مهلةٍ ثابتة — تحت حِمل اللجنة قُرئ قبل أن يُرسم (كلُّه «false»)
+  await page.locator('[data-role="troom-mhead"] [data-role="troom-wide"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  await page.locator('[data-role="troom-mhead"] [data-role="chart-read-btn"]').waitFor({ state: "attached", timeout: 8000 }).catch(() => {});
   // ── ج١ ‏D794 الصفُّ الخارجيّ ──
   const row = () => page.evaluate(() => {
     const h = document.querySelector('[data-role="troom-mhead"]'), chart = document.querySelector('[data-role="troom-chart"]');

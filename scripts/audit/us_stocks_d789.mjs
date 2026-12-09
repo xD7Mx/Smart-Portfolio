@@ -88,7 +88,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(2200); await paint();
+  // ‏D990: انتظارُ الحيازات نفسِها لا مهلةٍ ثابتة — تحت حِمل اللجنة تتأخّر الصفحةُ فتُقرأ فارغةً («·  ·» بلا شيء)
+  await page.locator('[data-role="hold-usd-price"]').first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(600); await paint();
 
   // ١ جدولُ الحيازات / بطاقاتُها
   const rows = await page.evaluate(() => {
