@@ -715,6 +715,7 @@ python3 scripts/audit/latin_digits_d939.py || _note "$LINENO"   # ‏D939: لا 
 _node scripts/audit/a11y_names_d940.mjs || _note "$LINENO"   # ‏D940: لا عنصرَ تحكّمٍ بلا اسمٍ ولا حقلَ بلا تسمية
 python3 scripts/audit/widget_members_d942.py || _note "$LINENO"   # ‏D942: ويدجتُ الآيفون لكلّ حساب، والأقسامُ مفعّلةٌ افتراضيّاً للعضو
 python3 scripts/audit/copy_style_d943.py || _note "$LINENO"   # ‏D943: دليلُ الصياغة من صميم المشروع — لا عاميّةَ ولا ضميرَ تملّكٍ لصقر، واسمُ القسم واحد
+python3 scripts/audit/repo_hygiene_d988.py || _note "$LINENO"   # ‏D988: مكتباتُ الواجهة لا تدخل المستودع أبداً، ولو رابطاً
 python3 scripts/audit/saqr_research_d944.py || _note "$LINENO"   # ‏D944: صقر يتعلّم من مفكرة السوق كاملةً — قراءةُ العالم وشاهدُ القرار وجوابُ تيليجرام
 python3 scripts/audit/perf_legend_d945.py || _note "$LINENO"   # ‏D945: مفتاحُ «أداء المحفظة» — «صافي الربح» و«رأس المال»
 python3 scripts/audit/saqr_unlimited_d946.py || _note "$LINENO"   # ‏D946: تعلّمُ صقر من مفكرة السوق غيرُ محدود — حفظاً وقراءةً واستخلاصاً وعرضاً
