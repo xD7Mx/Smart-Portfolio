@@ -192,11 +192,24 @@ function BudgetCard({ a, usd }: { a: BudgetAdvice; usd: (v: number | null | unde
           ))}
         </ol>
       </> : <p className="sq-muted" data-role="sq-budget-none">غير متوفّر — يُقاس عند أوّل تجديدٍ لدفتر العقود في الجلسة.</p>}
-      <div className="sq-bud-foot">
-        <span>أقصى خسارة اليوم بقاطعه: <b className="neg"><Num v={usd(a.day_loss_cap)} /></b></span>
-        <span data-role="sq-budget-record">العائدُ المتوقّع للصفقة: {a.record
-          ? <b><Num v={`${a.record.mean > 0 ? "+" : ""}${a.record.mean}%`} /> <small>(بين <Num v={`${a.record.p25}%`} /> و<Num v={`${a.record.p75}%`} /> · من <Num v={`${a.record.n}`} /> صفقة)</small></b>
-          : <b>غير متوفّر <small>(من سجلّ صقر بعد <Num v={`${a.record_need ?? 30}`} /> صفقةً مغلقة — الآن <Num v={`${a.record_have ?? 0}`} />)</small></b>}</span>
+      {/* ‏D987 (المالك 2026-12-09: «لم يعجبني السطر المظلّل»): سطرُ الحاشية صار حقيقتين متجاورتين بلغة البطاقة — رقمٌ تحت عنوانه،
+          والعائدُ قبل اكتمال السجلّ «غير متوفّر» ومقياسٌ يملأ نحو الثلاثين بلا جملةٍ بين قوسين */}
+      <div className="sq-bud-facts" data-role="sq-budget-facts">
+        <div className="sq-bud-fact" data-role="sq-budget-cap">
+          <span>أقصى خسارةٍ اليوم</span>
+          <b className="neg"><Num v={usd(a.day_loss_cap)} /></b>
+        </div>
+        <div className="sq-bud-fact" data-role="sq-budget-record">
+          <span>العائدُ المتوقَّع للصفقة</span>
+          {a.record ? <>
+            <b className={a.record.mean >= 0 ? "pos" : "neg"}><Num v={`${a.record.mean > 0 ? "+" : ""}${a.record.mean}%`} /></b>
+            <small>بين <Num v={`${a.record.p25}%`} /> و<Num v={`${a.record.p75}%`} /> · <Num v={`${a.record.n}`} /> صفقة</small>
+          </> : <>
+            <b className="na">غير متوفّر</b>
+            <i className="sq-bud-meter" aria-hidden><i style={{ width: `${Math.min(100, 100 * (a.record_have ?? 0) / (a.record_need || 30))}%` }} /></i>
+            <small>سجلُّ صقر <Num v={`${a.record_have ?? 0}`} /> من <Num v={`${a.record_need ?? 30}`} /> صفقة</small>
+          </>}
+        </div>
       </div>
     </div>
   );

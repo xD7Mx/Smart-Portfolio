@@ -12,6 +12,8 @@
 //  ٤ «إخفاء الشريط»: الصفُّ العلويُّ يختفي والرسمُ يملأ الشاشة، وزرّا الإظهار والتصغير عائمان (≥32px) — والأسطوانةُ تعمل فيه؛
 //    والإظهارُ يعيد الصفّ، والاختيارُ يُحفظ، والتصغيرُ العائم يخرج
 //  ٥ المظهران، والحاسوبُ والجوال، وتقليلُ الحركة — بلا خطأ ولا تمريرٍ أفقيّ، وأصغرُ خطٍّ ≥9.5px
+//  ‏D986: الأسطوانةُ تتبع المؤشّرَ نفسَه (سحبٌ حقيقيّ بالفأرة لا ‏scrollBy برمجيّ — هو ما أخفى جمودَها في سفاري)؛ و٣ · ٤ للحاسوب،
+//    أمّا الجوالُ المكبَّر فكبسولتاه وأسطوانتُه باللمس الحقيقيّ في ‏scripts/audit/dock_d986.mjs
 //    node scripts/audit/tab_wheel_d980.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -120,7 +122,7 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   say(/4 فرصٍ قويّة/.test(t1.lead) && /\$95\.65/.test(t1.lead) && /تتّسع الآن لـ\s*فرصتين/.test(t1.lead) && t1.lv.length === 3
       && /لأقواها/.test(t1.lv[0][1]) && /لأقوى فرصتين/.test(t1.lv[1][1]) && /لأقوى 3 فرصٍ/.test(t1.lv[2][1])
       && t1.lv[0][0].includes("ok") && t1.lv[1][0].includes("ok") && !t1.lv[2][0].includes("ok") && /\$427/.test(t1.lv[2][1]) && /\$211/.test(t1.lv[2][1])
-      && /غير متوفّر/.test(t1.rec) && /30/.test(t1.rec) && /الآن\s*4/.test(t1.rec) && f1.minF >= 9.5 && f1.over <= 1,
+      && /غير متوفّر/.test(t1.rec) && /4\s*من\s*30/.test(t1.rec) && !/[()]/.test(t1.rec) && f1.minF >= 9.5 && f1.over <= 1,
     `${label}: ٢ الميزانيةُ المناسبة: مستوياتُها من القياس (المتاحُ الآن مميَّز)، والعائدُ «غير متوفّر» قبل ثلاثين صفقة — بلا تمريرٍ أفقيّ وخطٌّ ≥9.5px`,
     JSON.stringify({ lead: t1.lead.slice(0, 90), lv: t1.lv.map(l => l[0] + "|" + l[1].slice(0, 40)), rec: t1.rec.slice(0, 80), f1 }));
   adv = NONE;
@@ -138,33 +140,39 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   await page.evaluate(PAINT, theme); await sleep(2600);
   await page.locator('[data-role="troom-wide"]').click(); await sleep(700);
   const W = () => page.evaluate(() => {
-    const wh = document.querySelector('[data-role="troom-wheel"]'), tr = wh?.querySelector(".swh-track"), lens = wh?.querySelector(".swh-lens");
+    const wh = document.querySelector('[data-role="troom-wheel"]'), vw = wh?.querySelector(".swh-view"), lens = wh?.querySelector(".swh-lens");
     const items = [...(wh?.querySelectorAll(".swh-item") || [])];
     const on = wh?.querySelector(".swh-item.on"), i = items.indexOf(on);
-    const wr = wh?.getBoundingClientRect(), lr = lens?.getBoundingClientRect(), or = on?.getBoundingClientRect();
+    const wr = vw?.getBoundingClientRect(), lr = lens?.getBoundingClientRect(), or = on?.getBoundingClientRect();
     const vis = e => { const r = e.getBoundingClientRect(); return !!wr && r.bottom > wr.top + 2 && r.top < wr.bottom - 2; };
     const mh = document.querySelector('[data-role="troom-mhead"]'), ch = document.querySelector('[data-role="troom-chart"]').getBoundingClientRect();
     return { n: items.length, cur: on?.getAttribute("data-s") || null, sym: localStorage.getItem("sp_room_symbol"),
       centered: !!(lr && or) && Math.abs((or.top + or.height / 2) - (lr.top + lr.height / 2)) <= 3,
       above: i > 0 && vis(items[i - 1]), below: i >= 0 && i < items.length - 1 && vis(items[i + 1]), wide: document.querySelector('[data-role="troom-chart"]').dataset.wide,
       mhead: mh ? getComputedStyle(mh).display : null, chartTop: Math.round(ch.top), chartH: Math.round(ch.height), ih: innerHeight,
-      itemH: items.length ? Math.round(items[0].getBoundingClientRect().height) : 0, scrollTop: tr ? Math.round(tr.scrollTop) : null,
+      itemH: items.length ? items[0].offsetHeight : 0,   // صندوقُ السطر (هدفُ اللمس) — لا ارتفاعُه المرئيُّ بعد الميل dock: !!document.querySelector('[data-role="troom-dock"]'),
       wheelLeft: wr ? Math.round(wr.left) : null, iw: document.documentElement.clientWidth }; });
+  // سحبٌ حقيقيٌّ بالفأرة على الأسطوانة (‏Pointer Events) — سطرٌ واحدٌ ببطء، والإفلاتُ يستقرّ
+  const spin = async dy => { const b = await page.locator('[data-role="troom-wheel-view"]').boundingBox(); if (!b) return;
+    const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down();
+    for (let k = 1; k <= 8; k++) { await page.mouse.move(x, y - dy * k / 8); await sleep(40); } await page.mouse.up(); };
+  const tapItem = async s => { const b = await page.locator(`[data-role="troom-wheel"] .swh-item[data-s="${s}"]`).boundingBox(); if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  if (mobile) { await ctx.close(); continue; }      // ‏D986: الجوالُ المكبَّر كبسولتان — ‏dock_d986.mjs
   const w0 = await W();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/d981-wide-${vp.width}-${theme}.png` }).catch(() => {});
-  say(w0.n === 4 && w0.cur === "1120" && w0.centered && w0.above && w0.below && w0.itemH >= 32 && w0.wide === "1" && w0.wheelLeft != null && w0.wheelLeft < w0.iw / 2,
+  say(!w0.dock && w0.n === 4 && w0.cur === "1120" && w0.centered && w0.above && w0.below && w0.itemH >= 32 && w0.wide === "1" && w0.wheelLeft != null && w0.wheelLeft < w0.iw / 2,
     `${label}: ٣ الأسطوانةُ في التكبير: الرمزُ الحاليّ في عدستها (المفتوحُ «1120.SR» هو سطرُ «1120» في القائمة) وما فوقه وما تحته ظاهران (سطرٌ ≥32px)، على يسار الرسم لا فوق سلّم السعر`, JSON.stringify(w0));
   // تمريرُ سطرٍ واحد إلى الأعلى (إصبعٌ يدفع من الأسفل) ⇒ التالي
-  await page.locator('[data-role="troom-wheel"] .swh-track').evaluate(t => t.scrollBy({ top: 32 })); await sleep(reduce ? 500 : 900);
+  await spin(32); await sleep(reduce ? 500 : 900);
   const w1 = await W();
-  await page.locator('[data-role="troom-wheel"] .swh-track').focus(); await page.keyboard.press("ArrowUp"); await sleep(reduce ? 400 : 800);
+  await page.locator('[data-role="troom-wheel-view"]').focus(); await page.keyboard.press("ArrowUp"); await sleep(reduce ? 400 : 800);
   const w2 = await W();
-  await page.locator('[data-role="troom-wheel"] .swh-item[data-s="2222"]').click(); await sleep(reduce ? 400 : 800);
+  await tapItem("2222"); await sleep(reduce ? 400 : 800);
   const w3 = await W();
   say(w1.cur === "2010" && w1.sym === "2010" && w1.wide === "1" && w1.centered && w2.cur === "1120" && w2.sym === "1120" && w2.centered
       && w3.cur === "2222" && w3.sym === "2222" && w3.wide === "1" && w3.centered && !w3.above && w3.below,
     `${label}: ٣ب التمريرُ سطراً يفتح التاليَ (سابك) دون الخروج من التكبير، والسهمُ يعيد السابق، والنقرُ على ظاهرٍ يفتحه — والعدسةُ عليه`,
-    JSON.stringify({ w1: [w1.cur, w1.sym, w1.wide, w1.scrollTop], w2: [w2.cur, w2.sym], w3: [w3.cur, w3.sym, w3.above, w3.below] }));
+    JSON.stringify({ w1: [w1.cur, w1.sym, w1.wide], w2: [w2.cur, w2.sym], w3: [w3.cur, w3.sym, w3.above, w3.below] }));
   // ٤ «إخفاء الشريط»
   const bareBtn = await page.locator('[data-role="troom-bare"]').boundingBox().catch(() => null);
   await page.locator('[data-role="troom-bare"]').click(); await sleep(700);
@@ -178,7 +186,7 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
     return [...document.querySelectorAll('[data-role="troom-chart"] .pc-top button')].filter(b => hit(b.getBoundingClientRect())).map(b => b.getAttribute("aria-label") || b.textContent.trim())
       .concat(wh && hit(wh.getBoundingClientRect()) ? ["الأسطوانة"] : []).concat(tops.some(h => h > 60) ? [`صفُّ الأدوات سطران ${tops}`] : []); });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/d981-bare-${vp.width}-${theme}.png` }).catch(() => {});
-  await page.locator('[data-role="troom-wheel"] .swh-track').evaluate(t => t.scrollBy({ top: 32 })); await sleep(reduce ? 500 : 900);
+  await spin(32); await sleep(reduce ? 500 : 900);
   const b2 = await W();
   const f2 = await page.evaluate(FLOOR, '[data-role="troom-wheel"], [data-role="troom-float"]');
   say(bareBtn && bareBtn.height >= 32 && b1.mhead === "none" && b1.chartTop === 0 && b1.chartH >= b1.ih - 1 && fl.length === 2 && fl.every(x => x[1] >= 32 && x[2] >= 32 && x[3] >= 0)
@@ -203,7 +211,7 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   await page.reload({ waitUntil: "load" }).catch(() => {}); await page.evaluate(PAINT, theme); await sleep(2600);
   await page.locator('[data-role="troom-wide"]').click(); await sleep(700);
   const x0 = await W();
-  await page.locator('[data-role="troom-wheel"] .swh-track').evaluate(t => t.scrollBy({ top: 32 })); await sleep(reduce ? 700 : 1200);
+  await spin(32); await sleep(reduce ? 700 : 1200);
   const x1 = await W();
   say(x0.n === 5 && x0.cur === "NVDA" && x0.centered && !x0.above && x0.below && x1.sym === "2222" && x1.cur === "2222" && x1.n === 4 && x1.centered && x1.wide === "1" && !errs.length,
     `${label}: ٣ج المفتوحُ من خارج القائمة (‏NVDA من البحث) في العدسة أوّلاً، والتمريرُ ينزل إلى القائمة (أرامكو) والعدسةُ عليها`,
