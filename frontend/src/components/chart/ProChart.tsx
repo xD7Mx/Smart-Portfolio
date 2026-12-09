@@ -321,6 +321,14 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const clockRef = useRef<HTMLSpanElement>(null);
   const [away, setAway] = useState(false);            // آخرُ شمعةٍ خارج المشهد ⇒ زرُّ العودة إليها
   const [manual, setManual] = useState(false);        // مقياسُ السعر سُحب يدوياً ⇒ الزرُّ نفسُه يعيده تلقائياً
+  /* ‏D994 (المالك 2026-12-09: «على الكمبيوتر لازم أحرّك الأسهم علشان يطفي تلقائي — أريد تلقائي مطفيّاً افتراضياً»): ‏D929 أطفأه للإصبع العموديّ
+     وحده، والفأرةُ بلا نظير فبقيت الأسعارُ لا تتحرّك بالسحب حتى يُسحب المحور. ففي الغرفة: المشهدُ الأوّل لرمزٍ أو إطارٍ (وأزرارُ المدى والعودة)
+     يُلائم الأسعارَ مرّةً ثمّ يُطفأ التلقائيّ فتتحرّك بالسحب حرّةً؛ و«تلقائي» يشغّله بإرادة المالك ويطفئه؛ وصفحةُ السهم كما كانت */
+  const freeDefault = !preset;
+  const stickyAuto = useRef(false);                  // شغّله المالكُ بزرّه ⇒ يبقى حتى يطفئه
+  const fitRef = useRef<{ from: number; to: number } | null>(null);
+  const fitTok = useRef(0);
+  const [moved, setMoved] = useState(false);          // المدى السعريّ تحرّك عمّا لاءمه آخرُ مشهد ⇒ زرُّ العودة يظهر
   const [paneTops, setPaneTops] = useState<Record<string, number>>({});
   const [axisW, setAxisW] = useState(64);
   const [mainH, setMainH] = useState(0);
@@ -613,10 +621,14 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       const h0 = chart.paneSize(0).height; if (h0) setMainH(o => (o === h0 ? o : h0));
       const w = chart.priceScale("right").width(); if (w) setAxisW(o => (o === w ? o : w));
       const auto = chart.priceScale("right").options().autoScale !== false; setManual(o => (o === !auto ? o : !auto));
+      const pr = chart.priceScale("right").getVisibleRange(), fr = fitRef.current;
+      const mv = freeDefault ? (!auto && !!fr && !!pr && Math.abs(pr.from - fr.from) + Math.abs(pr.to - fr.to) > Math.abs(fr.to - fr.from) * 0.02) : !auto;
+      setMoved(o => (o === mv ? o : mv));
       // سماتُ تشخيصٍ على الجذر — عددُ الشموع والمعروضُ منها وعرضُ الشمعة وعددُ اللوحات: يقرؤها الحارسُ فيقيس الرسمَ نفسَه لا شكلَه
       const root = rootRef.current, vr = chart.timeScale().getVisibleLogicalRange();
       if (root) {
         root.dataset.bars = String(S.current.bars.length); root.dataset.panes = String(chart.panes().length);
+        root.dataset.auto = auto ? "1" : "0"; root.dataset.pr = pr ? `${pr.from.toFixed(4)},${pr.to.toFixed(4)}` : "";
         root.dataset.vis = vr ? String(Math.round(vr.to - vr.from)) : ""; root.dataset.to = vr ? vr.to.toFixed(1) : "";
         root.dataset.spacing = chart.timeScale().options().barSpacing.toFixed(2);
         const D = S.current.disp;
@@ -737,7 +749,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       if (dx === 0 && dy === 0) return;
       t0 = null;
       const ps = chart.priceScale("right");
-      if (Math.abs(dy) > Math.abs(dx) && ps.options().autoScale !== false) { ps.applyOptions({ autoScale: false }); readLayout(); }
+      if (Math.abs(dy) > Math.abs(dx) && ps.options().autoScale !== false) { ps.applyOptions({ autoScale: false }); stickyAuto.current = false; readLayout(); }
     };
     box.addEventListener("touchstart", onT0, { capture: true, passive: true });
     box.addEventListener("touchmove", onT1, { capture: true, passive: true });
@@ -974,7 +986,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     else if (resetView) {
       const vis = Math.min(n, wide ? 150 : 64);
       chart.timeScale().setVisibleLogicalRange({ from: n - vis - 0.5, to: n + 5.5 });
-      chart.priceScale("right").applyOptions({ autoScale: true });
+      fitPrice(chart);
     }
 
     /* ٤ علاماتُ D7M (كسرُ الترند وارتدادُه) */
@@ -1083,6 +1095,27 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         a.download = `${symbol.replace(/[^\w.-]/g, "")}-${tf}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     } catch { /* لا لقطة */ }
   };
+  /* ‏D994: ملاءمةُ الأسعار مرّةً — التلقائيُّ يحسب المدى في الرسمة التالية، ثمّ يُطفأ (في الغرفة، ما لم يشغّله المالكُ بزرّه) فيبقى المدى
+     كما لُوئم والسحبُ يحرّكه؛ ويُعاد المحاولةُ بضعَ رسماتٍ إن لم يُحسب المدى بعد */
+  const fitPrice = (c: IChartApi | null) => {
+    if (!c) return;
+    const ps = c.priceScale("right");
+    ps.applyOptions({ autoScale: true });
+    fitRef.current = null;
+    if (!freeDefault || stickyAuto.current) return;
+    const my = ++fitTok.current;
+    let tries = 0;
+    const step = () => {
+      if (my !== fitTok.current || stickyAuto.current || chartRef.current !== c) return;
+      const vr = ps.getVisibleRange();
+      if ((!vr || !isFinite(vr.from) || !isFinite(vr.to) || vr.to <= vr.from) && tries++ < 12) { requestAnimationFrame(step); return; }
+      if (!vr) return;
+      ps.applyOptions({ autoScale: false });
+      fitRef.current = { from: vr.from, to: vr.to };
+      readLayout();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(step));
+  };
   /* زرُّ المدى: يختار إطارَه، ثمّ يعرض المدّةَ من آخر شمعة */
   const rangeTo = (days: number | "ytd" | "all") => {
     const c = chartRef.current, D = S.current.disp, n = D.length;
@@ -1093,7 +1126,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     let i = 0;
     while (i < n - 1 && sec(D[i]) < from) i++;
     c.timeScale().setVisibleLogicalRange({ from: i - 0.5, to: n + 2.5 });
-    c.priceScale("right").applyOptions({ autoScale: true });
+    fitPrice(c);
   };
   const goRange = (days: number | "ytd" | "all", rtf: string) => {
     if (rtf === tf && raw !== undefined) { rangeTo(days); return; }
@@ -1134,8 +1167,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     if (!c || !n) return;
     const r = c.timeScale().getVisibleLogicalRange(), w = r ? r.to - r.from : 120;
     c.timeScale().setVisibleLogicalRange({ from: n + 5.5 - w, to: n + 5.5 });
-    c.priceScale("right").applyOptions({ autoScale: true });
-    setManual(false);
+    fitPrice(c);
+    if (!freeDefault) setManual(false);
   };
 
   /* ── ‏D782 لقطةُ «تحليل الرسم»: صورةُ الرسم كما يراه المالك، وأرقامُه — آخرُ 120 شمعة، وقيمُ المؤشّرات الظاهرة وحدها، والمستوياتُ المرسومة
@@ -1490,7 +1523,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             <div className="pc-draw-layer" style={{ right: axisW, height: (mainH || mainPx) - 2 }} data-role="pc-draw-layer" data-mode={tool}
               onPointerDown={drawDown} onPointerMove={drawMove} onPointerUp={drawUp} onPointerCancel={drawCancel} />
           )}
-          {(away || manual) && bars.length > 0 && (
+          {(away || moved) && bars.length > 0 && (
             <button type="button" className="pc-live" style={{ right: axisW + 10, top: (mainH || mainPx) - 46 }} title="إلى آخر شمعة" aria-label="إلى آخر شمعة"
               data-role="pc-live" onClick={goLive}><ChevronsRight size={17} /></button>
           )}
@@ -1523,7 +1556,14 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           <button type="button" className={"pc-btn" + (scaleMode === 1 ? " on" : "")} aria-pressed={scaleMode === 1} title="مقياسٌ لوغاريتميّ" aria-label="مقياسٌ لوغاريتميّ"
             data-role="pc-log" onClick={() => setScale(scaleMode === 1 ? 0 : 1)}>log</button>
           <button type="button" className={"pc-btn" + (!manual ? " on" : "")} aria-pressed={!manual} title="مقياسٌ تلقائيّ" aria-label="مقياسٌ تلقائيّ"
-            data-role="pc-auto" onClick={() => { chartRef.current?.priceScale("right").applyOptions({ autoScale: true }); setManual(false); }}>تلقائي</button>
+            data-role="pc-auto" onClick={() => {
+              const c = chartRef.current;
+              if (!c) return;
+              // ‏D994: في الغرفة زرٌّ يُشغِّل ويُطفئ — المشغَّلُ بإرادة المالك يبقى حتى يطفئه، والمطفأُ يلائم مرّةً ثمّ يتحرّك حرّاً
+              if (freeDefault && !manual) { stickyAuto.current = false; fitPrice(c); return; }
+              stickyAuto.current = freeDefault;
+              fitTok.current++; c.priceScale("right").applyOptions({ autoScale: true }); setManual(false);
+            }}>تلقائي</button>
         </div>}
         </div>
       </div>
