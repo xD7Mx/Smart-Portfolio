@@ -275,6 +275,15 @@ export const marketApi = {
   // رسومُ الشارت محفوظةٌ على الخادم لكلّ شركة (D496)
   drawings: (symbol: string) => api.get<APIResponse>(`/market/drawings/${encodeURIComponent(symbol)}`),
   saveDrawings: (symbol: string, items: any[]) => api.put<APIResponse>(`/market/drawings/${encodeURIComponent(symbol)}`, { items }),
+  // ‏D995: تنبيهاتُ السعر على الرسم وإشعارُ الجوال
+  alerts: (symbol?: string) => api.get<APIResponse>("/alerts", { params: symbol ? { symbol } : {} }),
+  addAlert: (p: { symbol: string; price: number; label?: string; note?: string }) => api.post<APIResponse>("/alerts", p),
+  patchAlert: (id: string, p: { price?: number; label?: string; note?: string; status?: string }) => api.patch<APIResponse>(`/alerts/${id}`, p),
+  delAlert: (id: string) => api.delete<APIResponse>(`/alerts/${id}`),
+  alertPrefs: (p: { push?: boolean; email?: boolean }) => api.put<APIResponse>("/alerts/prefs", p),
+  alertPopups: () => api.get<APIResponse>("/alerts/popups"),
+  pushSubscribe: (subscription: any) => api.post<APIResponse>("/alerts/push/subscribe", { subscription }),
+  pushTest: () => api.post<APIResponse>("/alerts/push/test", {}),
   overview: () => api.get<APIResponse>("/market/overview"),
   movers:   () => api.get<APIResponse>("/market/movers"),
   news:     (lang: string = "ar") => api.get<APIResponse>(`/market/news?lang=${lang}`),

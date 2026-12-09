@@ -30,6 +30,12 @@ from app.core.config import settings
 
 PER_ADDRESS_DAY = 3
 PER_ADDRESS_GAP = 300
+# ‏D995: تنبيهاتُ السعر لصاحب الحساب على بريده المؤكَّد — عدّادٌ مستقلٌّ (لا تستنزف حصّةَ الاستعادة ولا تحجبها) بلا فاصلٍ بينها،
+# وسقفا الموقع اليوميُّ والشهريُّ فوقها كما هما
+ALERT_PER_ADDRESS_DAY = 10
+# ولا تأخذ التنبيهاتُ ما يُحفظ لرسائل الحساب (الاستعادة والتأكيد): تقف دون السقف اليوميّ بخمس عشرة ودون الشهريّ بمئتين
+ALERT_RESERVE_DAY = 15
+ALERT_RESERVE_MONTH = 200
 _PATH = os.path.join(os.path.dirname(_PWD_PATH), "mail_quota.json")
 _LOCK = threading.Lock()
 BRAND = "المحفظة الذكية"
@@ -68,24 +74,29 @@ def _save(d: dict) -> None:
     os.replace(tmp, _PATH)
 
 
-def _take(to: str) -> tuple[bool, str]:
+def _take(to: str, kind: str = "auth") -> tuple[bool, str]:
     """يحجز مقعداً تحت السقوف كلِّها — أو يقول أيُّها بلغ. ‏(نعم/لا، السبب)"""
     now = time.time()
     day, month = datetime.now(timezone.utc).strftime("%Y-%m-%d"), datetime.now(timezone.utc).strftime("%Y-%m")
     with _LOCK:
         d = _load()
         if d.get("day") != day:
-            d.update(day=day, day_n=0, addr={}, alerted="")
+            d.update(day=day, day_n=0, addr={}, alert_addr={}, alerted="")
         if d.get("month") != month:
             d.update(month=month, month_n=0)
         if int(d.get("day_n") or 0) >= int(settings.MAIL_DAILY_CAP):
             return False, "day"
         if int(d.get("month_n") or 0) >= int(settings.MAIL_MONTHLY_CAP):
             return False, "month"
-        sent = [t for t in (d.get("addr") or {}).get(to, []) if now - t < 86400]
-        if len(sent) >= PER_ADDRESS_DAY or (sent and now - max(sent) < PER_ADDRESS_GAP):
+        if kind == "alert" and (int(d.get("day_n") or 0) >= int(settings.MAIL_DAILY_CAP) - ALERT_RESERVE_DAY
+                                or int(d.get("month_n") or 0) >= int(settings.MAIL_MONTHLY_CAP) - ALERT_RESERVE_MONTH):
+            return False, "reserve"
+        bucket = "alert_addr" if kind == "alert" else "addr"
+        cap, gap = (ALERT_PER_ADDRESS_DAY, 0) if kind == "alert" else (PER_ADDRESS_DAY, PER_ADDRESS_GAP)
+        sent = [t for t in (d.get(bucket) or {}).get(to, []) if now - t < 86400]
+        if len(sent) >= cap or (gap and sent and now - max(sent) < gap):
             return False, "address"
-        d["addr"] = {**(d.get("addr") or {}), to: sent + [now]}
+        d[bucket] = {**(d.get(bucket) or {}), to: sent + [now]}
         d["day_n"] = int(d.get("day_n") or 0) + 1
         d["month_n"] = int(d.get("month_n") or 0) + 1
         _save(d)
@@ -139,12 +150,12 @@ def _smtp_send(msg: EmailMessage) -> None:
         s.send_message(msg)
 
 
-async def send(to: str, subject: str, text: str, html: str) -> bool:
+async def send(to: str, subject: str, text: str, html: str, kind: str = "auth") -> bool:
     """رسالةٌ واحدةٌ تحت السقوف — ‏True إن سُلّمت لخادم البريد. لا يرفع استثناءً ولا يكتب العنوان في السجلّ."""
     to = (to or "").strip().lower()
     if not configured() or "@" not in to:
         return False
-    ok, why = _take(to)
+    ok, why = _take(to) if kind == "auth" else _take(to, kind)   # رسائلُ الحساب بالاستدعاء نفسِه كما كانت
     if not ok:
         if why in ("day", "month"):
             _alert_once(why)
@@ -164,6 +175,15 @@ async def send(to: str, subject: str, text: str, html: str) -> bool:
     except Exception as e:                                        # noqa: BLE001
         logger.warning(f"البريد: تعذّر الإرسال ({type(e).__name__})")
         return False
+
+
+def public_url() -> str:
+    return (settings.PUBLIC_URL or "https://mahfazati.org").rstrip("/")
+
+
+def alert_html(title: str, body: str, url: str) -> str:
+    """‏D995: رسالةُ تنبيه السعر بقالب الرسائل نفسِه — العنوانُ وسطرُه وزرٌّ يفتح الرسم."""
+    return _layout(title, body, "افتح الرسم", url, "وصلك هذا لأنّك وضعتَ تنبيهَ سعرٍ على الرسم؛ وتُدار التنبيهاتُ من الرسم نفسِه.")
 
 
 def link(path: str, token: str) -> str:

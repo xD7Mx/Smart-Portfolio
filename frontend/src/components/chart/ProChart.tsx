@@ -19,14 +19,15 @@ import {
 } from "lightweight-charts";
 import {
   CandlestickChart, LineChart, AreaChart, BarChart3, Activity, Brush, TrendingUp, Minus, Trash2, Undo2, Camera, Maximize2, Minimize2,
-  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star, X,
+  Settings2, ChevronDown, ChevronRight, Check, MousePointer2, ChevronsRight, Eye, EyeOff, Palette, Star, X, Plus,
 } from "lucide-react";
+import PlusMenu, { NoteEditor, useSymbolAlerts, type PlusAt, type AlertItem } from "./PlusMenu";
 import { marketApi } from "../../services/api";
 import {
   sanitizeBars, CBar, TF_BAR, TF_PRESETS, TF_UNITS, TfUnit, parseTf, tfKey, tfShort, tfLong, tfIntraday, tickLabel, crossLabel, fmtPrice, fmtVol,
   TZ_LIST, exchangeTz, tzOffsetMin, fmtOffset, displayTimes,
 } from "../../lib/chartData";
-import { ChartOverlay, BandFill, Level, Segment, Path, Note, Band, Badge } from "../../lib/chartOverlay";
+import { ChartOverlay, BandFill, Level, Segment, Path, Note, Band, Badge, type Card } from "../../lib/chartOverlay";
 import { cvdD7M, CVD_DEFAULTS, CvdCfg, stochRsi, STOCHRSI_DEFAULTS, StochRsiCfg, source, macd as macdCalc } from "../../lib/indicators";
 import IndSettings from "./IndSettings";
 import {
@@ -397,6 +398,19 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     }).catch(() => {});
     return () => { alive = false; };
   }, [dKey, symbol]);
+  /* ‏D995 (المالك 2026-12-09: «المؤشّرُ في نهايته زائدٌ كتريدنق فيو — تنبيهٌ أو مربّعٌ نصّيٌّ على الشارت… وتنبيهُ السعر: الهدف، الوقف»):
+     زائدٌ عند طرف خطّ المؤشّر على محور السعر يتبعه مباشرةً (يُحرَّك من الحدث لا بإعادة رسم الصفحة)، وقائمتُه تنبيهٌ أو ملاحظة؛ والتنبيهاتُ
+     القائمةُ خطوطٌ متقطّعةٌ بجرسها على الرسم، والملاحظاتُ بطاقاتٌ في طبقة الرسم تُفتح بالضغط عليها */
+  const plusRef = useRef<HTMLButtonElement | null>(null);
+  const plusAt = useRef<PlusAt | null>(null);
+  const plusHold = useRef(false);
+  const plusHide = useRef(0);
+  const [plusMenu, setPlusMenu] = useState<PlusAt | null>(null);
+  const [noteEd, setNoteEd] = useState<{ id: string; text: string; fresh?: boolean } | null>(null);
+  const alertsQ = useSymbolAlerts(symbol, !mini);
+  const alertsRef = useRef<AlertItem[]>([]);
+  // يفتح محرّرَ الملاحظة من بطاقتها — خارجَ نقرة المكتبة فلا تمسّ النقرةُ أدواتِ الرسم (‏D781)
+  const openNoteRef = useRef<(id: string) => boolean>(() => false);
   /* ‏D782: الرسمُ اليدويُّ للرمز واحدٌ في الشاشات المتعدّدة — ما يُرسم في شاشةٍ يظهر في أخواتها فوراً، ولا تكتب إحداها فوق الأخرى */
   const uid = useRef(Math.random());
   const saveDraws = (d: any[]) => {
@@ -507,8 +521,13 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const bg0 = tok("--pc-bg", "#000000"), fit0 = (c: string, alt: string) => (st.theme === "light" && dark(c, bg0) ? alt : c);   // ‏D842
     const up = fit0(st.cc.up || tok("--pc-up", "#ffffff"), tok("--pc-green", "#089981")), down = fit0(st.cc.down || tok("--pc-down", "#f23645"), tok("--pc-down", "#f23645"));
     const drawC = st.cfg.colors?.draw || tok("--brand-ink", "#5b52d3");
-    const levels: Level[] = [], segments: Segment[] = [], paths: Path[] = [], notes: Note[] = [], bands: Band[] = [];
+    const levels: Level[] = [], segments: Segment[] = [], paths: Path[] = [], notes: Note[] = [], bands: Band[] = [], cards: Card[] = [];
     const last = b[b.length - 1];
+    /* ‏D995: تنبيهاتُ الرمز القائمة — خطٌّ متقطّعٌ بلون نوعه ووسمُ سعره على المحور واسمُه أمام آخر شمعة */
+    for (const a of alertsRef.current) {
+      const col = a.label === "target" ? tok("--pos-ink", "#16a34a") : a.label === "stop" ? tok("--neg-ink", "#dc2626") : tok("--gauge-warn", "#d97706");
+      levels.push({ price: a.price, color: col, dash: [6, 4], width: 1, tag: true, rank: 2, label: `🔔 ${a.label === "target" ? "هدف" : a.label === "stop" ? "وقف" : "تنبيه"}`, lx: b.length + 1, lpos: "above" });
+    }
     if (last) levels.push({ price: last.close, color: last.close >= last.open ? up : down, tag: true, bold: true, rank: 0, dash: [2, 3] });
     const D = st.hideAll || st.hid.d7m ? null : st.d7m;           // ‏D756: عينُ الإخفاء
     if (D) {
@@ -562,6 +581,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       } else if (Array.isArray(d.free)) {
         const pts = d.free.map((q: any) => ({ x: toX(q, v2), y: q.p })).filter((q: any) => q.x != null);
         if (pts.length > 1) paths.push({ pts, color: drawC, width: 2 });
+      } else if (d.n && d.id) {                                     // ‏D995: ملاحظةٌ نصّيّةٌ مثبَّتةٌ بشمعتها وسعرها
+        const x = toX(d.n, v2);
+        if (x != null) cards.push({ id: d.id, x, y: d.n.p, text: d.text || "…", color: drawC, bg: tok("--card", "#111111"), ink: tok("--ink", "#ffffff") });
       }
     }
     if (preview.current) segments.push(preview.current);
@@ -570,7 +592,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     if (st.ind.rsi && !st.hideAll && !(st.hid as any).rsi && st.rsiCfg.div && st.rsiCfg.divOnPrice)
       for (const d of st.calc.rsiD.slice(-6))
         segments.push({ x1: d.i1, y1: d.p1, x2: d.i2, y2: d.p2, color: d.kind === "bull" ? tok("--pos-ink", "#16a34a") : tok("--neg-ink", "#dc2626"), width: 1.5, dash: [4, 3] });
-    overlay.current.set({ levels, segments, paths, notes, bands, badges: st.badges, font: getComputedStyle(document.body).fontFamily || "sans-serif", bg: tok("--pc-bg", "#000000"), textTop: 50,
+    overlay.current.set({ levels, segments, paths, notes, bands, cards, badges: st.badges, font: getComputedStyle(document.body).fontFamily || "sans-serif", bg: tok("--pc-bg", "#000000"), textTop: 50,
       leaders: false });   /* ‏D805 (المالك 2026-11-24): «النقاطُ المتّصلةُ بالأرقام ظهرت على الكمبيوتر أيضاً — بعد ثلاث شاشاتٍ ولمّا يصغر الشارت»: كان ‏D799
                               يطفئ المِهمازَ دون 600px وحدها، والشاشةُ الكبيرةُ في الثلاث أعرضُ منها والتصغيرُ يزاحم الأرقام — فلا مِهمازَ في أيّ عرض */
     // سماتُ تشخيص: ما رُسم على اللوحة (لا يُقرأ من الـDOM) — آخرُ سعرٍ موسوم، وعددُ المستويات المسمّاة والوسوم والرسوم اليدوية
@@ -629,6 +651,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       if (root) {
         root.dataset.bars = String(S.current.bars.length); root.dataset.panes = String(chart.panes().length);
         root.dataset.auto = auto ? "1" : "0"; root.dataset.pr = pr ? `${pr.from.toFixed(4)},${pr.to.toFixed(4)}` : "";
+        root.dataset.cards = JSON.stringify(overlay.current?.cardBoxes() || []); root.dataset.alerts = String(alertsRef.current.length);   // ‏D995
         root.dataset.vis = vr ? String(Math.round(vr.to - vr.from)) : ""; root.dataset.to = vr ? vr.to.toFixed(1) : "";
         root.dataset.spacing = chart.timeScale().options().barSpacing.toFixed(2);
         const D = S.current.disp;
@@ -691,6 +714,20 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       const st = S.current, n = st.bars.length;
       const i = p.time === undefined || p.logical == null ? n - 1 : Math.max(0, Math.min(n - 1, Math.round(p.logical as number)));
       fill(i);
+      // ‏D995: الزائدُ يلحق طرفَ خطّ المؤشّر على محور السعر — ويبقى لحظةً بعد خروج المؤشّر حتى يُضغط
+      const el = plusRef.current, ptp = p.point;
+      if (!el) return;
+      if (ptp && ((p as any).paneIndex ?? 0) === 0 && mainRef.current && ptp.y > 4) {
+        const pr = mainRef.current.coordinateToPrice(ptp.y);
+        if (pr != null && isFinite(pr as number)) {
+          plusAt.current = { y: ptp.y, p: pr as number, lg: fracLogical(ptp.x) ?? (p.logical as number) ?? n - 1 };
+          el.style.top = `${Math.round(ptp.y - (el.offsetHeight || 32) / 2)}px`; el.dataset.on = "1"; el.dataset.p = String(pr);
+          window.clearTimeout(plusHide.current);
+          return;
+        }
+      }
+      window.clearTimeout(plusHide.current);
+      plusHide.current = window.setTimeout(() => { if (!plusHold.current && plusRef.current) plusRef.current.dataset.on = "0"; }, 900);
     };
     const onRange = (r: any) => { if (r) setAway(r.to < S.current.bars.length - 1.5); };
     chart.subscribeCrosshairMove(onCross);
@@ -702,6 +739,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       /* ‏D865: الضغطُ على أيقونة حدثٍ يفتح بطاقتَها وجاراتِها المتلاصقة — فوق الأيقونة، داخلَ حدود الرسم */
       const pt = p.point;
       if (pt && ((p as any).paneIndex ?? 0) === 0) {
+        // ‏D995: الضغطُ على بطاقة ملاحظةٍ يفتحها للتعديل أو الحذف
+        const cid = overlay.current?.cardAt(pt.x, pt.y);
+        if (cid && openNoteRef.current(cid)) return;
         try {
           const H = chart.paneSize(0).height, cl = overlay.current?.badgeCluster(pt.x, pt.y, H) || [];
           if (cl.length) {
@@ -1021,6 +1061,18 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
 
   /* الرسمُ اليدويُّ والأداة: طبقةُ الرسم وحدها */
   useEffect(() => { if (tool !== "trend") { pend.current = null; preview.current = null; } paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [draws, tool]);
+  useEffect(() => { alertsRef.current = (alertsQ.data?.items || []).filter(a => a.status === "active" && a.symbol.replace(".SR", "") === symbol.replace(".SR", "")); paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [alertsQ.data, symbol]);
+  openNoteRef.current = (id: string) => {
+    const dn = draws.find((x: any) => x.id === id);
+    if (!dn) return false;
+    setNoteEd({ id, text: dn.text || "" });
+    return true;
+  };
+  const addNote = (a: PlusAt) => {
+    const id = Math.random().toString(36).slice(2, 10);
+    saveDraws([...draws, { id, n: mkPt(a.lg, a.p), text: "", v: 3 }]);
+    setPlusMenu(null); setNoteEd({ id, text: "", fresh: true });
+  };
 
   useEffect(() => {
     readLayout();
@@ -1431,6 +1483,20 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         <div className="pc-main">
         <div className={`pc-stage chart-lock${preset ? "" : " chart-own-touch"}`} style={{ height: stageH }} data-role="pc-stage" data-noswipe>
           <div ref={boxRef} className="pc-box" />
+          {!mini && (
+            <button ref={plusRef} type="button" className="pc-plus" style={{ right: axisW + 4 }} data-role="pc-plus" data-on="0"
+              title="تنبيهُ سعرٍ أو ملاحظةٌ عند هذا السعر" aria-label="تنبيهُ سعرٍ أو ملاحظةٌ عند هذا السعر"
+              onMouseEnter={() => { plusHold.current = true; window.clearTimeout(plusHide.current); }}
+              onMouseLeave={() => { plusHold.current = false; }}
+              onClick={() => { const a = plusAt.current; if (a) setPlusMenu({ ...a }); }}><Plus size={15} /></button>
+          )}
+          {plusMenu && <PlusMenu symbol={symbol} at={plusMenu} axisW={axisW} H={mainH || mainPx} onClose={() => setPlusMenu(null)} onNote={addNote} />}
+          {noteEd && (
+            <NoteEditor key={noteEd.id} text={noteEd.text} axisW={axisW}
+              onSave={t => { saveDraws(draws.map((d: any) => (d.id === noteEd.id ? { ...d, text: t } : d))); setNoteEd(null); }}
+              onDelete={() => { saveDraws(draws.filter((d: any) => d.id !== noteEd.id)); setNoteEd(null); }}
+              onClose={() => { if (noteEd.fresh) saveDraws(draws.filter((d: any) => !(d.id === noteEd.id && !d.text))); setNoteEd(null); }} />
+          )}
           {evTip && !evPop && <div className="pc-evtip" role="tooltip" data-role="pc-evtip" style={{ left: evTip.x, top: Math.max(4, evTip.y - 14) }}>{evTip.text}</div>}
           {evPop && (
             <div ref={popRef} className={"pc-evpop" + (evPop.leaving ? " leaving" : "")} role="dialog" aria-label="أحداثُ الشركة" data-role="pc-evpop"

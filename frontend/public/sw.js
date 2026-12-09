@@ -117,3 +117,23 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("message", (e) => {
   if (e.data === "SKIP_WAITING") self.skipWaiting();
 });
+
+// ‏D995 (المالك 2026-12-09: «يصل للجوال كإشعارٍ منسدلٍ من الأعلى على الآيفون مثل أيّ رسالة»): تنبيهُ السعر يصل مشفّراً من الخادم عبر خدمة
+// إشعارات الجهاز فيُعرض إشعاراً منسدلاً؛ ولمسُه يفتح رسمَ الرمز في التطبيق (نافذتُه المفتوحة إن وُجدت).
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "المحفظة الذكية", body: e.data ? e.data.text() : "" }; }
+  const title = d.title || "المحفظة الذكية";
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+    dir: "rtl", lang: "ar", data: { url: d.url || "/" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+    for (const w of ws) { if ("focus" in w) { w.navigate ? w.navigate(url).then(() => w.focus()).catch(() => w.focus()) : w.focus(); return; } }
+    return self.clients.openWindow ? self.clients.openWindow(url) : undefined;
+  }));
+});

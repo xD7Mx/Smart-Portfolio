@@ -27,6 +27,9 @@ export type Note = { x: number; y: number; text: string; color: string };
 const BADGE_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 export type Badge = { x: number; text: string; color: string; tip?: string; items?: unknown[] };   // ‏D865: ‏items أحداثُها لبطاقة الضغط
 export type Band = { p1: number; p2: number; color: string; x0?: number };       // تظليلٌ بين سعرين على عرض اللوحة (مناطقُ D7M · D744)
+/* ‏D995 (المالك 2026-12-09: «أضع مربّعاً نصّياً على الشارت أكتب فيه ملاحظاتي أو فكرتي»): ملاحظةٌ مثبَّتةٌ بشمعتها وسعرها — نقطةٌ عند مرساها
+   وبطاقةٌ بنصّها تتحرّك مع الشموع في إطار الرسم نفسِه، والضغطُ عليها يفتحها للتعديل (‏cardAt) */
+export type Card = { id: string; x: number; y: number; text: string; color: string; bg: string; ink: string };
 
 /** خلفيةٌ بين مستويين في لوحة مؤشّر — ‏fill(h0, h1) في سكربت تريدنق فيو (‏Stoch RSI بين 80 و20 · D741). */
 export class BandFill implements ISeriesPrimitive<Time> {
@@ -56,6 +59,8 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   notes: Note[] = [];
   bands: Band[] = [];
   badges: Badge[] = [];
+  cards: Card[] = [];
+  private cardRects: { id: string; x: number; y: number; w: number; h: number }[] = [];
   font = "sans-serif";
   bg = "#ffffff";
   textTop = 12;             // أسماءُ المستويات لا تُكتب فوق هذا الحدّ — مكانُ وسيلة الإيضاح
@@ -65,7 +70,7 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
 
   attached(p: SeriesAttachedParameter<Time>) { this.chart = p.chart as IChartApi; this.series = p.series; this.req = p.requestUpdate; }
   detached() { this.chart = this.series = this.req = null; }
-  set(part: Partial<Pick<ChartOverlay, "levels" | "segments" | "paths" | "notes" | "bands" | "badges" | "font" | "bg" | "textTop" | "leaders">>) {
+  set(part: Partial<Pick<ChartOverlay, "levels" | "segments" | "paths" | "notes" | "bands" | "badges" | "cards" | "font" | "bg" | "textTop" | "leaders">>) {
     Object.assign(this, part);
     this.req?.();
   }
@@ -85,7 +90,56 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   paneViews() {
     return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawPane(t) }) },
             /* ‏D854: الأيقوناتُ فوق كلّ شيء (فوق أعمدة الحجم) — وإلّا بهتت تحتها */
-            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawBadges(t) }) }];
+            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => { this.drawCards(t); this.drawBadges(t); } }) }];
+  }
+
+  /* ‏D995: بطاقاتُ الملاحظات — النصُّ يُلفّ على عرضٍ أقصى، والبطاقةُ يمينَ مرساها ما اتّسع وإلّا يسارَه، وتُحفظ مستطيلاتُها للضغط */
+  private drawCards(target: CanvasRenderingTarget2D) {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const W = mediaSize.width, H = mediaSize.height, rects: typeof this.cardRects = [];
+      ctx.save();
+      ctx.font = `600 12px ${this.font}`;
+      ctx.textBaseline = "top";
+      const maxW = 190, pad = 7, LH = 16;
+      for (const c of this.cards) {
+        const ax = this.px(c.x), ay = this.py(c.y);
+        if (ax == null || ay == null || ax < -40 || ax > W + 40 || ay < -40 || ay > H + 40) continue;
+        const words = (c.text || "…").split(/\s+/), lines: string[] = [];
+        let cur = "";
+        for (const w of words) {
+          const t = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(t).width > maxW - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = t;
+          if (lines.length >= 5) break;
+        }
+        if (cur && lines.length < 6) lines.push(cur);
+        const tw = Math.min(maxW, Math.max(40, ...lines.map(l => ctx.measureText(l).width + pad * 2)));
+        const th = lines.length * LH + pad * 2 - 2;
+        let bx = ax + 8, by = ay - th - 6;
+        if (bx + tw > W - 4) bx = ax - 8 - tw;
+        if (by < 4) by = ay + 6;
+        ctx.beginPath(); ctx.arc(ax, ay, 3.5, 0, Math.PI * 2); ctx.fillStyle = c.color; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx + (bx > ax ? 0 : tw), by + (by < ay ? th : 0)); ctx.strokeStyle = c.color; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath();
+        const r = 7;
+        ctx.moveTo(bx + r, by); ctx.arcTo(bx + tw, by, bx + tw, by + th, r); ctx.arcTo(bx + tw, by + th, bx, by + th, r);
+        ctx.arcTo(bx, by + th, bx, by, r); ctx.arcTo(bx, by, bx + tw, by, r); ctx.closePath();
+        ctx.fillStyle = c.bg; ctx.fill(); ctx.strokeStyle = c.color; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = c.ink; ctx.textAlign = "right"; (ctx as any).direction = "rtl";
+        lines.forEach((l, i) => ctx.fillText(l, bx + tw - pad, by + pad + i * LH));
+        rects.push({ id: c.id, x: bx, y: by, w: tw, h: th });
+      }
+      this.cardRects = rects;
+      ctx.restore();
+    });
+  }
+  /** سمةُ تشخيص: مستطيلاتُ البطاقات كما رُسمت — يقرؤها الحارسُ فيضغط على البطاقة نفسِها */
+  cardBoxes() { return this.cardRects.map(r => ({ id: r.id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })); }
+  cardAt(mx: number, my: number): string | null {
+    for (let i = this.cardRects.length - 1; i >= 0; i--) {
+      const r = this.cardRects[i];
+      if (mx >= r.x - 3 && mx <= r.x + r.w + 3 && my >= r.y - 3 && my <= r.y + r.h + 3) return r.id;
+    }
+    return null;
   }
   priceAxisPaneViews() {
     return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawAxis(t) }) }];

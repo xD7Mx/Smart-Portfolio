@@ -14,6 +14,7 @@ import MarketTicker from "./MarketTicker";
 import LiveClock from "./LiveClock";
 import ChatBot from "./ChatBot";
 import UpdateToast from "./UpdateToast";
+import AlertPopups from "./AlertPopups";
 import ViewBanner from "./ViewBanner";
 import { useIsMember, OWNER_ONLY_PAGES } from "../../hooks/useMe";
 
@@ -341,6 +342,7 @@ export default function MainLayout() {
       {/* مساعد المحفظة — فقاعة عائمة فوق كل الصفحات (قراءة فقط) */}
       {!member && <ChatBot />}
       <UpdateToast />
+      <AlertPopups />
     </div>
   );
 }

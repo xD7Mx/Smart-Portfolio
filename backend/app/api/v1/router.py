@@ -7,7 +7,7 @@ from app.api.v1.endpoints import (
     liquidity,
     health, portfolio, portfolios, companies, holdings, transactions, notes,
     installments, cash, dividends, bonus, goals, allocation,
-    market, ai, notifications, reports, scheduler, settings, backup, auth, library, widget
+    market, ai, notifications, reports, scheduler, settings, backup, auth, library, widget, alerts
 )
 from app.core.auth import require_auth
 from app.core.portfolio_context import scope_portfolio
@@ -45,6 +45,7 @@ protected.include_router(liquidity.router, prefix="/liquidity", tags=["Liquidity
 protected.include_router(market.router, prefix="/market", tags=["Market"])
 protected.include_router(ai.router, prefix="/ai", tags=["AI"])
 protected.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
+protected.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])   # ‏D995: تنبيهاتُ السعر وإشعارُ الجوال
 protected.include_router(reports.router, prefix="/reports", tags=["Reports"])
 protected.include_router(library.router, prefix="/library", tags=["Library"])
 protected.include_router(scheduler.router, prefix="/scheduler", tags=["Scheduler"])

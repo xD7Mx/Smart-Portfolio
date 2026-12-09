@@ -681,6 +681,8 @@ python3 scripts/audit/saqr_budget_d979.py || _note "$LINENO"   # ‏D979: الم
 _node scripts/audit/tab_wheel_d980.mjs || _note "$LINENO"   # ‏D980 · D981: «المحفظة والمتابعة» تبويبٌ واحد، وأسطوانةُ الرموز و«إخفاء الشريط» في الرسم المكبَّر
 _node scripts/audit/dock_d986.mjs || _note "$LINENO"   # ‏D986: التكبيرُ في الجوال كبسولتان كتريدنق فيو، والأسطوانةُ تتبع الإصبعَ نفسَه (لمسٌ حقيقيّ)
 _node scripts/audit/chart_auto_d994.mjs || _note "$LINENO"   # ‏D994: «تلقائي» مطفأٌ افتراضياً في الغرفة — الفأرةُ تحرّك الأسعارَ بالسحب كالإصبع
+_node scripts/audit/chart_plus_d995.mjs || _note "$LINENO"   # ‏D995: زائدُ المؤشّر — تنبيهُ سعرٍ (هدف · وقف) أو ملاحظةٌ على الرسم، والنافذةُ المنبثقةُ بعلامة X
+python3 scripts/audit/price_alerts_d995.py || _note "$LINENO"   # ‏D995: الفاحصُ كلَّ دقيقة لكلّ حساب، وإشعارُ الجوال مشفّراً (‏RFC 8291) بلا تلغرام، والبريدُ المؤكَّد وحدَه
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
 python3 scripts/audit/no_fabrication_d911.py || _note "$LINENO"   # ‏D911: ما تعذّر حسابُه في ملخّص المحفظة «غيرُ متوفّر» لا صفرٌ مختلَق
 python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: رفعُ الاستعادة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — لا قراءةَ قبل التوكن ولا 2 ج.ب على خادمٍ ذاكرتُه 2 ج.ب

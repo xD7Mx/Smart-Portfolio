@@ -18,6 +18,8 @@ API_PREFIX = "/api/v1"
 MEMBER_GROUPS = frozenset({
     "portfolio", "portfolios", "companies", "holdings", "transactions", "installments", "cash", "dividends",
     "bonus", "goals", "notes", "allocation", "liquidity", "notifications",
+    # ‏D995: تنبيهاتُ السعر واشتراكاتُ إشعار الجوال — في مجلّده هو (‏alerts.json · ‏push_subs.json)
+    "alerts",
     # ‏D887 (المالك 2026-12-03: «أضف قسمَ التقارير لبقيّة الحسابات»): تقاريرُ المحفظة تُحسب من قاعدته وحدها (لا نموذجَ ولا ملفَّ مشترك)
     "reports",
 })

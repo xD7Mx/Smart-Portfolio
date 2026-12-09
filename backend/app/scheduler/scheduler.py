@@ -328,6 +328,17 @@ async def job_forecasts():
         logger.error(f"التوقعات: {e}")
 
 
+async def job_price_alerts():
+    """‏D995: تنبيهاتُ السعر — كلَّ دقيقة للمالك وكلِّ حساب، بالسعر الحيّ نفسِه الذي في الرسم."""
+    try:
+        from app.services.price_alerts import check_all
+        n = await check_all()
+        if n:
+            logger.info(f"🔔 تنبيهاتُ السعر: انطلق {n}")
+    except Exception as e:
+        logger.error(f"تنبيهاتُ السعر: {e}")
+
+
 async def job_tasi_session():
     """‏D661: جلسةُ «تداول» لتاسي تُحفظ ساعاتُها بعد الإغلاق — فيطول سجلُّ الساعة الرسميُّ وإن لم يفتح أحدٌ الرسم."""
     try:
@@ -1071,6 +1082,7 @@ def start_scheduler():
     _scheduler.add_job(job_close_digest, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=35), id="close_digest", replace_existing=True)
     _scheduler.add_job(job_split_watch, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=10, minute=20), id="split_watch_am", replace_existing=True)
     _scheduler.add_job(job_split_watch, CronTrigger(day_of_week="sun,mon,tue,wed,thu", hour=15, minute=40), id="split_watch_pm", replace_existing=True)
+    _scheduler.add_job(job_price_alerts, CronTrigger(minute="*"), id="price_alerts", replace_existing=True, max_instances=1, coalesce=True)   # ‏D995
     _scheduler.add_job(job_tasi_session, CronTrigger(day_of_week=TRADING_DAYS, hour=15, minute=25), id="tasi_session_close", replace_existing=True)
     _scheduler.add_job(job_forecasts, CronTrigger(minute=50), id="forecasts_hourly", replace_existing=True)
     _scheduler.add_job(job_analyst_opinions, CronTrigger(hour=20, minute=40), id="analyst_opinions_night", replace_existing=True)
