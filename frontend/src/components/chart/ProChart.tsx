@@ -219,7 +219,7 @@ export function corpBadges(ev: CorpEvent[] | undefined, bars: { time: string | n
   });
 }
 
-export default function ProChart({ symbol, theme = "dark", preset, slot = 0, mini = false, rows = 1, share, snaps, fit, embedded = false, fillH = null, tools, slim = false }: {
+export default function ProChart({ symbol, theme = "dark", preset, slot = 0, mini = false, rows = 1, share, snaps, fit, embedded = false, fillH = null, tools, slim = false, toolsBottom = false }: {
   symbol: string; theme?: "dark" | "light"; preset?: "stock";
   /* ‏D782: الشاشاتُ المتعدّدة — رقمُ الشاشة (لحفظ إطارها ومؤشّراتها)، وشكلُها المختصر، وصفوفُها، ومبدّلُ عددها، وسجلُّ لقطاتها لـ«تحليل الرسم» */
   slot?: number; mini?: boolean; rows?: number;
@@ -236,6 +236,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   /* ‏D991 (المالك 2026-12-09: «في الأعلى سطرُ الشارت وحدَه — الإطارُ والمؤشّراتُ والبقيّة في سطر — والشركةُ وأيقوناتُها في سطرٍ واحدٍ بالأسفل»):
      في التكبير على الجوال يبقى شريطُ الأدوات أعلى الرسم سطراً واحداً، ولوحتا القوّة سطرٌ مضغوط، ولا شريطَ سفليّاً للمدى — فالمساحةُ للرسم */
   slim?: boolean;
+  /* ‏D996 (المالك 2026-12-09: «في التكبير تفاصيلُ الأيقونة والرمز بأعلى الشارت، وصفُّ الرسم بالأسفل»): شريطُ أدوات الرسم أسفلَ الرسم
+     وقوائمُه تنفتح إلى أعلى — في التكبير وحده؛ وفي الوضع العاديّ يبقى أعلاه تحت صفّ الشركة */
+  toolsBottom?: boolean;
 }) {
   /* ── الاختيارات المحفوظة ── */
   const KT = preset ? "sp_stock_tf" : slot ? `sp_chart_tf_s${slot}` : "sp_chart_tf", KI = preset ? "sp_stock_ind_v3" : slot ? `sp_chart_ind_v3_s${slot}` : "sp_chart_ind_v3";
@@ -314,12 +317,17 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const [railOpen, setRailOpen] = useState(false);
   const [full, setFull] = useState(false);
   /* المنطقةُ الزمنيةُ ومقياسُ السعر — كتريدنق فيو، ويُحفظان لكلّ الرموز */
-  const [tzPref, setTzState] = useState(() => lsGet("sp_chart_tz") || "exchange");
+  /* ‏D997 (المالك 2026-12-09: «أريد ساعتين بجانب بعضهما أغيّرهما على السوق الذي أريده — افتراضاً الأولى الرياض والثانية بورصةُ السوق الأمريكي»):
+     الأولى ساعةُ الرسم (تضبط أوقاتَ الشموع كما كانت) وافتراضُها الرياض، والثانيةُ للاطّلاع وافتراضُها نيويورك — ولكلٍّ اختيارُها المحفوظ */
+  const [tzPref, setTzState] = useState(() => lsGet("sp_chart_tz") || "Asia/Riyadh");
   const setTz = (v: string) => { setTzState(v); lsSet("sp_chart_tz", v); };
+  const [tz2Pref, setTz2State] = useState(() => lsGet("sp_chart_tz2") || "America/New_York");
+  const setTz2 = (v: string) => { setTz2State(v); lsSet("sp_chart_tz2", v); };
   const [scaleMode, setScaleState] = useState<number>(() => { const v = Number(lsGet("sp_chart_scale")); return v === 1 || v === 2 ? v : 0; });
   const setScale = (v: number) => { setScaleState(v); lsSet("sp_chart_scale", String(v)); };
   const pendRange = useRef<number | "ytd" | "all" | null>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
+  const clock2Ref = useRef<HTMLSpanElement>(null);   // ‏D997: الساعةُ الثانية بجانب ساعة الرسم — للاطّلاع وحده
   const [away, setAway] = useState(false);            // آخرُ شمعةٍ خارج المشهد ⇒ زرُّ العودة إليها
   const [manual, setManual] = useState(false);        // مقياسُ السعر سُحب يدوياً ⇒ الزرُّ نفسُه يعيده تلقائياً
   /* ‏D994 (المالك 2026-12-09: «على الكمبيوتر لازم أحرّك الأسهم علشان يطفي تلقائي — أريد تلقائي مطفيّاً افتراضياً»): ‏D929 أطفأه للإصبع العموديّ
@@ -374,6 +382,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   }, [symbol, tf, !!raw, fav.join(",")]);
   /* الشموعُ بالتوقيت العالميّ الحقيقيّ، والعرضُ بمنطقة المالك: «توقيتُ البورصة» افتراضاً أو ما اختاره (‏D739) */
   const tzName = tzPref === "exchange" ? exchangeTz(symbol) : tzPref;
+  const tz2Name = tz2Pref === "exchange" ? exchangeTz(symbol) : tz2Pref;
   const disp = useMemo(() => displayTimes(bars, tzName), [bars, tzName]);
   /* الحجمُ مرسومٌ حين يكون للمصدر حجمٌ فعلاً (‏≥80% من الشموع) — وإلّا فهو «غير متوفّر» لا أعمدةٌ صفرية (يوميُّ تاسي · ساعاتُ البتكوين) */
   const volRef = useRef(true);
@@ -1188,11 +1197,15 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     let f: Intl.DateTimeFormat;
     try { f = new Intl.DateTimeFormat("en-GB", { timeZone: tzName, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); }
     catch { f = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); }
-    const tick = () => { if (clockRef.current) clockRef.current.textContent = f.format(new Date()); };
+    /* ‏D997: الساعةُ الثانيةُ بالمؤقّت نفسِه وتُكتب في عقدتها مباشرةً — لا حالةَ ولا إعادةَ رسم، ولا تمسّ أوقاتَ الشموع */
+    let f2: Intl.DateTimeFormat;
+    try { f2 = new Intl.DateTimeFormat("en-GB", { timeZone: tz2Name, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); }
+    catch { f2 = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); }
+    const tick = () => { const d = new Date(); if (clockRef.current) clockRef.current.textContent = f.format(d); if (clock2Ref.current) clock2Ref.current.textContent = f2.format(d); };
     tick();
     const t = window.setInterval(tick, 1000);
     return () => window.clearInterval(t);
-  }, [tzName]);
+  }, [tzName, tz2Name]);
   /* ‏D761: الشمعةُ الجاريةُ تتحرّك مع السعر الحيّ في الجلسة الرسمية — في مكانها (‏update) بلا إعادة حسابٍ للمؤشّرات، وما دام زمنُ السعر
      داخلَ مدّة الشمعة الأخيرة؛ والشمعةُ التالية يكتبها جلبُ الشموع نفسُه */
   useEffect(() => {
@@ -1214,6 +1227,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const nowS = Date.now() / 1000;
   const tzItems: [string, string, number][] = [["exchange", "توقيت البورصة", tzOffsetMin(exchangeTz(symbol), nowS)], ["UTC", "UTC", 0],
     ...TZ_LIST.map(([k, n]) => [k, n, tzOffsetMin(k, nowS)] as [string, string, number]).sort((a, b) => a[2] - b[2])];
+  const tzLabel = (k: string) => (k === "exchange" ? "البورصة" : k === "UTC" ? "UTC" : TZ_LIST.find(x => x[0] === k)?.[1] || k);
   const goLive = () => {
     const c = chartRef.current, n = bars.length;
     if (!c || !n) return;
@@ -1328,7 +1342,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   );
 
   return (
-    <div ref={rootRef} className={"pc" + (full ? " pc-full" : "") + (mini ? " pc-mini" : "")} data-role="pro-chart" data-tf={tf} data-type={ctype} data-symbol={symbol}
+    <div ref={rootRef} className={"pc" + (full ? " pc-full" : "") + (mini ? " pc-mini" : "") + (toolsBottom && !mini ? " pc-tools-bottom" : "")} data-role="pro-chart" data-tf={tf} data-type={ctype} data-symbol={symbol}
       data-slot={slot} data-solo={soloK ?? ""}>
       {/* ══ الشريطُ العلويّ — كتريدنق فيو: الرمزُ · الإطارات · نوعُ الرسم · المؤشّرات · الرسم · لقطة · ملءُ الشاشة ══ */}
       <div ref={topRef} className="pc-top" data-role="pc-top">
@@ -1485,10 +1499,10 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
           <div ref={boxRef} className="pc-box" />
           {!mini && (
             <button ref={plusRef} type="button" className="pc-plus" style={{ right: axisW + 4 }} data-role="pc-plus" data-on="0"
+              onClick={() => { const a = plusAt.current; if (a) setPlusMenu({ ...a }); }}
               title="تنبيهُ سعرٍ أو ملاحظةٌ عند هذا السعر" aria-label="تنبيهُ سعرٍ أو ملاحظةٌ عند هذا السعر"
               onMouseEnter={() => { plusHold.current = true; window.clearTimeout(plusHide.current); }}
-              onMouseLeave={() => { plusHold.current = false; }}
-              onClick={() => { const a = plusAt.current; if (a) setPlusMenu({ ...a }); }}><Plus size={15} /></button>
+              onMouseLeave={() => { plusHold.current = false; }}><Plus size={15} /></button>
           )}
           {plusMenu && <PlusMenu symbol={symbol} at={plusMenu} axisW={axisW} H={mainH || mainPx} onClose={() => setPlusMenu(null)} onNote={addNote} />}
           {noteEd && (
@@ -1613,6 +1627,15 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
               <button key={k} type="button" className={"pc-item" + (tzPref === k ? " on" : "")} data-tz={k} onClick={() => { setTz(k); close(); }}>
                 <span className="pc-off tabular-nums" dir="ltr">{fmtOffset(off)}</span><span>{name}</span>
                 {tzPref === k && <Check size={14} className="pc-check" />}
+              </button>
+            ))}
+          </Menu>
+          <Menu up role="pc-tz2" title="الساعةُ الثانية — للاطّلاع" label={<span className="pc-clockwrap pc-clock2"><span className="pc-dim">{tzLabel(tz2Pref)}</span>
+            <span ref={clock2Ref} dir="ltr" className="tabular-nums" data-role="pc-clock2" /></span>}>
+            {close => tzItems.map(([k, name, off]) => (
+              <button key={k} type="button" className={"pc-item" + (tz2Pref === k ? " on" : "")} data-tz={k} onClick={() => { setTz2(k); close(); }}>
+                <span className="pc-off tabular-nums" dir="ltr">{fmtOffset(off)}</span><span>{name}</span>
+                {tz2Pref === k && <Check size={14} className="pc-check" />}
               </button>
             ))}
           </Menu>

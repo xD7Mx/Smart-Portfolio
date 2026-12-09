@@ -475,12 +475,12 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   if (!desk) await page.evaluate(() => scrollTo(0, 0));
   await page.locator('[data-role="troom-wide"]').click();
   await page.waitForTimeout(900);
-  // ‏D986 · D991: في الجوال تقف الشاشةُ الواحدةُ المكبَّرة فوق الكبسولة الثابتة أسفلَها، والتصغيرُ فيها — فالقاعُ قمّةُ الكبسولة
+  // ‏D986 · D996: في الجوال الكبسولةُ (وفيها التصغير) أعلى الشاشة والرسمُ تحتها إلى قاع النافذة — فالقاعُ قاعُ النافذة في الحالين
   const fb = await page.evaluate(() => { const c = document.querySelector('[data-role="troom-chart"]').getBoundingClientRect(), p = document.querySelector('[data-role="pro-chart"]').getBoundingClientRect(),
     dk = document.querySelector('[data-role="troom-dock"]'), b = document.querySelector(dk ? '[data-role="troom-dock"] [data-role="troom-wide"]' : '[data-role="troom-wide"]').getBoundingClientRect();
-    return { c: [c.left, c.top, c.width, c.height].map(Math.round), pb: Math.round(p.bottom), floor: dk ? Math.round(dk.getBoundingClientRect().top) : innerHeight, dock: !!dk,
+    return { c: [c.left, c.top, c.width, c.height].map(Math.round), pb: Math.round(p.bottom), floor: innerHeight, dockTop: dk ? Math.round(dk.getBoundingClientRect().top) : null, dock: !!dk,
       btn: b.top >= 0 && b.bottom <= innerHeight && b.width > 0, iw: document.documentElement.clientWidth, ih: innerHeight }; });
-  say(fb.c[0] === 0 && fb.c[1] === 0 && fb.c[2] >= fb.iw - 1 && Math.abs(fb.c[3] - fb.ih) <= 1 && Math.abs(fb.pb - fb.floor) <= 2 && fb.btn && fb.dock === !desk,
+  say(fb.c[0] === 0 && fb.c[1] === 0 && fb.c[2] >= fb.iw - 1 && Math.abs(fb.c[3] - fb.ih) <= 1 && Math.abs(fb.pb - fb.floor) <= 2 && fb.btn && fb.dock === !desk && (desk || fb.dockTop <= 2),
     `${label}: التكبيرُ يملأ النافذةَ كلَّها والرسمُ إلى قاعها، وزرُّ التصغير ظاهرٌ فيها بلا تمرير`, JSON.stringify(fb));
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `pro_full_${vp.width}_${theme}.png`) });
   await page.locator('[data-role="troom-wide"]').click();

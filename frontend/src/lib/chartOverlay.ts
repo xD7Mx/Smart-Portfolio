@@ -90,7 +90,9 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
   paneViews() {
     return [{ zOrder: () => "normal" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawPane(t) }) },
             /* ‏D854: الأيقوناتُ فوق كلّ شيء (فوق أعمدة الحجم) — وإلّا بهتت تحتها */
-            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => { this.drawCards(t); this.drawBadges(t); } }) }];
+            /* ‏D995: بطاقاتُ الملاحظات طبقةٌ مستقلّةٌ فوق الرسم — والأيقوناتُ بعدها فوق كلّ شيء كما كانت */
+            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawCards(t) }) },
+            { zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => this.drawBadges(t) }) }];
   }
 
   /* ‏D995: بطاقاتُ الملاحظات — النصُّ يُلفّ على عرضٍ أقصى، والبطاقةُ يمينَ مرساها ما اتّسع وإلّا يسارَه، وتُحفظ مستطيلاتُها للضغط */

@@ -8,9 +8,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Zap, X, TrendingUp, TrendingDown, Minus, CalendarDays } from "lucide-react";
+import { Zap, X, TrendingUp, TrendingDown, Minus, CalendarDays, ChevronDown } from "lucide-react";
 import { marketApi } from "../../services/api";
-import { CorpEventsList } from "../chart/CorpEvents";
+import { CorpEventsList, corpEventsQuery } from "../chart/CorpEvents";
 
 type Ev = { id: string; title: string; ar?: string; impact: string; impact_ar: string; at: string; riyadh: string; day: string; past: boolean;
   forecast: string | null; previous: string | null; what?: string; above?: string; below?: string;
@@ -45,6 +45,11 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
   const sa = market === "sa";
   const title = sa ? "أحداثُ السوق السعودي" : "الأحداثُ الاقتصاديةُ الأمريكية";
   const soon = evs.filter(e => e.impact === "High" && !e.past && (e.day === "اليوم" || e.day === "غداً"));
+  /* ‏D996 (المالك 2026-12-09: «ضع سهماً أو قائمةً منسدلةً لأحداث الشركة — إذا ضغطتُها تظهر لي الأحداث — حتى تكون مرنةً وسهلةً في القراءة»):
+     أحداثُ الشركة مطويّةٌ تحت عنوانها بعددها، وسهمُها يفتحها وينطوي بانسياب؛ فتظهر أحداثُ السوق تحتها مباشرةً */
+  const [coOpen, setCoOpen] = useState(false);
+  const cq = useQuery({ ...corpEventsQuery(company || ""), enabled: open && !!company });
+  const coN = co.length + (cq.data?.events?.length || 0);
   useEffect(() => { if (!open) { setShown(false); return; } const id = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(id); }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -67,8 +72,13 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
             </div>
             {/* ‏D854: أحداثُ الشركة أوّلاً (مفكرتُها القادمة، ثمّ سجلُّها: رأسُ المال والتوزيعاتُ والنتائجُ والجوهريّة)، ثمّ أحداثُ السوق */}
             {(co.length > 0 || company) && (
-              <section className="ee-co" data-role="ee-company">
-                <h4><CalendarDays size={14} className="inline-block align-[-2px] me-1" />أحداثُ الشركة</h4>
+              <section className={"ee-co" + (coOpen ? " open" : "")} data-role="ee-company" data-open={coOpen ? "1" : "0"}>
+                <button type="button" className="ee-co-h" aria-expanded={coOpen} aria-controls="ee-co-body" onClick={() => setCoOpen(v => !v)} data-role="ee-co-toggle">
+                  <CalendarDays size={15} aria-hidden /><span className="ee-co-t">أحداثُ الشركة</span>
+                  {coN > 0 && <span className="ee-co-n" data-role="ee-co-n">{coN}</span>}
+                  <ChevronDown size={17} className="ee-co-chev" aria-hidden />
+                </button>
+                <div className="ee-co-body" id="ee-co-body" aria-hidden={!coOpen}><div className="ee-co-in">
                 <ul className="ee-list">
                   {co.map((c, i) => (
                     <li key={i} className="ee-item card-rise" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} data-role="ee-co-item">
@@ -78,6 +88,7 @@ export default function EconEvents({ compact = false, market = "us", symbol, nam
                   ))}
                 </ul>
                 {company && <CorpEventsList symbol={company} />}
+                </div></div>
               </section>
             )}
             <h4 className="ee-mkt-h" data-role="ee-market-h"><Zap size={14} className="inline-block align-[-2px] me-1" />{title}</h4>

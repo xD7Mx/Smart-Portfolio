@@ -3351,6 +3351,8 @@ html[dir="ltr"] .exit-anim .mobile-drawer { animation-name: drawerOutL !importan
   background: color-mix(in srgb, var(--card) 78%, transparent); }
 .pc-chip b:last-child { margin-right: 0; }
 .pc-dim { color: var(--ink-muted); }
+/* ‏D997: الساعةُ الثانيةُ بجانب ساعة الرسم — اسمُ مدينتها خافتٌ قبل رقمها، وتُبدَّل من قائمتها كالأولى */
+.pc-clock2 { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 
 .pc-draw-layer { position: absolute; top: 0; left: 0; z-index: 4; cursor: crosshair; touch-action: none; }
 .pc-live { position: absolute; z-index: 4; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center;
@@ -4367,6 +4369,23 @@ html.light {
 .ee-sub b { font-weight: 800; color: var(--ink); }
 .ee-co { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .ee-co h4 { font-size: 12px; font-weight: 800; color: var(--ink-muted); }
+/* ‏D996: عنوانُ أحداث الشركة زرٌّ بسهمٍ يفتحها ويطويها — والطيُّ بانسيابٍ (صفُّ الشبكة من 0 إلى ارتفاعها)، والمطويُّ خارجَ التنقّل */
+.ee-co-h { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 11px; text-align: start;
+  font-size: 14px; font-weight: 800; color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); border: 1px solid var(--hairline);
+  transition: background-color .18s ease, border-color .18s ease; }
+.ee-co-h:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ee-co-h:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.ee-co-h > svg:first-child { color: var(--brand-ink); flex: none; }
+.ee-co-t { flex: 1; min-width: 0; }
+.ee-co-n { flex: none; min-width: 26px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; text-align: center;
+  font-variant-numeric: tabular-nums; color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 13%, transparent); }
+.ee-co-chev { flex: none; color: var(--ink-muted); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.ee-co.open .ee-co-chev { transform: rotate(180deg); }
+.ee-co.open .ee-co-h { border-color: color-mix(in srgb, var(--brand-ink) 40%, var(--hairline)); }
+.ee-co-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1), visibility .3s; }
+.ee-co.open .ee-co-body { grid-template-rows: 1fr; visibility: visible; }
+.ee-co-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .ee-co-body, .ee-co-chev, .ee-co-h { transition: none; } }
 .ee-lean[data-lean="pos"], .ee-lean[data-lean="neg"] { font-weight: 800; }
 
 /* ══ ‏D782: القوائمُ الجانبية — ترسُ الإظهار والإخفاء، والقسمُ الثاني ══ */
@@ -4701,14 +4720,14 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 /* ‏D981: «إخفاءُ الشريط» في التكبير — الرسمُ وحده، وزرّا الإظهار والتصغير عائمان في الزاوية */
 .troom-chart.troom-bare .troom-mhead { display: none; }
 /* فوق الأسطوانة في زاوية الرسم اليسرى السفلى — لا فوق صفّ أدوات الرسم (يغطّي زرّاً أو يدفعه سطراً) ولا فوق سلّم السعر */
-.troom-float { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(56px, calc(env(safe-area-inset-bottom) + 48px)) + 104px);
+.troom-float { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(100px, calc(env(safe-area-inset-bottom) + 92px)) + 104px);   /* ‏D996: فوق الأسطوانة التي ارتفعت فوق الشريطين */
   z-index: 8; display: flex; gap: 6px;
   animation: fadeUp .2s ease-out both; }
 .troom-float .troom-icon { min-width: 34px; min-height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--card) 88%, transparent);
   border: 1px solid var(--hairline); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 /* ‏D981: أسطوانةُ الرموز — ثلاثةُ أسطرٍ ظاهرة، والأوسطُ في العدسة، وما فوقه وتحته يخفت ويميل نحو الحافّتين (كعدّاد التاريخ) */
 /* على يسار الرسم فعلاً (لا بحسب الاتّجاه): سلّمُ السعر وأحدثُ الشموع يمينَه فلا تغطّيهما الأسطوانة */
-.swh { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); z-index: 8; width: 132px;
+.swh { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(100px, calc(env(safe-area-inset-bottom) + 92px)); z-index: 8; width: 132px;   /* ‏D996: فوق شريط المدى والساعتين وشريطِ أدوات الرسم أسفلَ الشاشة — لا يغطّي «تلقائي» و«log» */
   border-radius: 14px; background: color-mix(in srgb, var(--card) 86%, transparent); border: 1px solid var(--hairline);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 40%, transparent);
   animation: fadeUp .22s ease-out both; }
@@ -4727,11 +4746,12 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   background: color-mix(in srgb, var(--brand-ink) 8%, transparent); }
 .swh-view:focus-visible .swh-lens { box-shadow: 0 0 0 2px var(--brand-ink); }
 
-/* ══ ‏D986 · D991: الجوالُ المكبَّر — شريطُ أدوات الرسم سطراً أعلاه، والصفُّ الخارجيُّ كبسولةٌ ثابتةٌ أسفلَ الشاشة: [الشعارُ والرمزُ — تفتح الأسطوانة]
-   ثمّ السعرُ والأيقونات؛ والرسمُ يملأ ما بينهما ══ */
-.troom-dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 9; display: flex; align-items: center; gap: 8px;
-  padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-  background: var(--bg); border-top: 1px solid var(--hairline); animation: fadeUp .22s ease-out both; }
+/* ══ ‏D986 · D996: الجوالُ المكبَّر — الصفُّ الخارجيُّ كبسولةٌ أعلى الشاشة: [الشعارُ والرمزُ — تفتح الأسطوانة] ثمّ السعرُ والأيقونات؛
+   والرسمُ تحته، وشريطُ أدوات الرسم سطراً أسفلَه (‏pc-tools-bottom) ══ */
+.troom-dock { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  background: var(--bg); border-bottom: 1px solid var(--hairline); animation: fadeDown .22s ease-out both; }
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .swh-dock { position: relative; flex: none; }
 .swh-pill { min-height: 42px; display: inline-flex; align-items: center; gap: 8px; padding-block: 0; padding-inline: 10px 14px; border-radius: 999px;
   background: var(--raised); border: 1px solid var(--hairline); color: var(--ink); font-size: 14.5px; font-weight: 800; cursor: pointer;
@@ -4739,15 +4759,18 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .swh-dock.open .swh-pill { border-color: color-mix(in srgb, var(--brand-ink) 55%, transparent); }
 .swh-pill:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .swh-pill-code { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-.swh-pop { position: absolute; bottom: calc(100% + 10px); inset-inline-start: 0; width: 176px; border-radius: 16px; background: var(--card);
+.swh-pop { position: absolute; top: calc(100% + 10px); inset-inline-start: 0; width: 176px; border-radius: 16px; background: var(--card);
   border: 1px solid var(--hairline); box-shadow: 0 16px 40px color-mix(in srgb, var(--bg) 55%, transparent);
-  transform-origin: bottom; animation: swhPop .2s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes swhPop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+  transform-origin: top; animation: swhPop .2s cubic-bezier(.2,.8,.2,1) both; }   /* ‏D996: الكبسولةُ أعلى الشاشة — فالأسطوانةُ تنفتح إلى أسفل */
+@keyframes swhPop { from { opacity: 0; transform: translateY(-8px) scale(.97); } to { opacity: 1; transform: none; } }
 /* الصفُّ الخارجيُّ داخل الكبسولة: الشعارُ والرمزُ في كبسولة الأسطوانة فلا يتكرّران — السعرُ ثمّ الأيقونات */
 .troom-dock .troom-mhead { position: static; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; }
 .troom-dock .troom-logo, .troom-dock .troom-code, .troom-dock .troom-nm, .troom-dock .troom-sdot, .troom-dock .troom-addw, .troom-dock .troom-inlist { display: none; }
 @media (prefers-reduced-motion: reduce) { .swh, .troom-float, .troom-dock, .swh-pop { animation: none; } .swh-item, .swh-pill { transition: none; } }
 .troom-one { min-width: 0; }
+/* ‏D996: في التكبير (الجوالِ والكمبيوتر) شريطُ أدوات الرسم أسفلَ الرسم — آخرَ عناصره — وقوائمُه تنفتح إلى أعلى فوق الرسم */
+.pc.pc-tools-bottom > .pc-top { order: 9; z-index: 8; border-bottom: 0; border-top: 1px solid var(--hairline); }
+.pc.pc-tools-bottom > .pc-top .pc-menu { top: auto; bottom: calc(100% + 6px); transform-origin: bottom; }
 @media (max-width: 767px) {
   .troom-mhead .troom-wide-btn { order: 3; }
   /* ‏D858 (المالك 2026-12-01: «زرُّ الشاشات على الجوال صعد فوق جنب اسم الشركة — قبحٌ بصريّ؛ خلّه تحت بجانب تحليل الرسم وقبل التكبير») */
@@ -4756,10 +4779,8 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
      أزرارُ الصفّ الخارجيّ في الجوال أيقوناتٌ مربّعة (≥36px) واسمُها في التلميح وقارئ الشاشة؛ وعددُ الأحداث يبقى بجانب أيقونتها */
   .troom-mhead .tb-lbl { display: none; }
   .troom-mhead .ee-btn, .troom-mhead .troom-wide-btn, .troom-mhead .troom-lay-btn, .troom-mhead .troom-oc { min-width: 34px; min-height: 36px; padding: 0 8px; gap: 3px; justify-content: center; }
-  /* ‏D991 (المالك 2026-12-09: «الشركةُ وأيقوناتُها من أحداثٍ وتحليلٍ كلُّها بسطرٍ واحد، ويكون بالأسفل؛ فلا يكون بالأعلى إلّا سطرُ الشارت»):
-     الصفُّ الخارجيُّ سطرٌ واحدٌ أسفلَ الرسم — الشعارُ والرمزُ (بلا اسم) والسعرُ يميناً، والأيقوناتُ يساراً؛ وشريطُ أدوات الرسم وحدَه أعلاه */
-  .troom-chart:not(.troom-wide) { display: flex; flex-direction: column; }
-  .troom-chart:not(.troom-wide) > .troom-mhead { order: 9; border-bottom: 0; border-top: 1px solid var(--hairline); }
+  /* ‏D991 · D996: الصفُّ الخارجيُّ سطرٌ واحد — الشعارُ والرمزُ (بلا اسم) والسعرُ يميناً، والأيقوناتُ يساراً — وهو أعلى الرسم فوق شريط أدواته
+     (‏D996 يعكس موضعَه أسفلَ الرسم في ‏D991 بأمر المالك) */
   .troom-mhead { flex-wrap: nowrap; column-gap: 2px; }   /* بلا ‏overflow: قائمةُ «+» المنسدلة مطلقةُ الموضع داخله فلا تُقصّ */
   .troom-mhead::after { display: none; }
   /* التغيّرُ اليوميّ في مفتاح الرسم أعلاه — والسطرُ للشعار والرمز والسعر والأيقونات وحدها فلا يفيض */
@@ -5446,7 +5467,8 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   animation: fadeUp .18s ease-out both; }
 .pc-plus-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--ink-muted); }
 .pc-plus-h b { font-size: 15px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
-.pc-plus-x { margin-inline-start: auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-muted); }
+.pc-plus-h > span { flex: 1; min-width: 0; }
+.pc-plus-x { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-muted); }
 .pc-plus-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .pc-plus-item { width: 100%; min-height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border-radius: 10px; font-size: 13.5px;
   font-weight: 700; color: var(--ink); text-align: right; }
@@ -5456,7 +5478,8 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .pc-plus-list { border-top: 1px solid var(--hairline); margin-top: 6px; }
 .pc-plus-row { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 6px; font-size: 13px; color: var(--ink); }
 .pc-plus-row.lab-target svg { color: var(--pos-ink); } .pc-plus-row.lab-stop svg { color: var(--neg-ink); } .pc-plus-row.lab-alert svg { color: var(--warn-ink); }
-.pc-plus-px { margin-inline-start: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pc-plus-row > span { flex: 1; min-width: 0; }
+.pc-plus-px { font-weight: 800; font-variant-numeric: tabular-nums; }
 .pc-plus-del { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-muted); }
 .pc-plus-del:hover { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 10%, transparent); }
 .pc-plus-form { display: flex; flex-direction: column; gap: 8px; }
@@ -5469,9 +5492,9 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .pc-plus-chip.on.lab-stop { color: var(--neg-ink); border-color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 10%, transparent); }
 .pc-plus-chip.on.lab-alert { color: var(--warn-ink); border-color: var(--warn-ink); background: color-mix(in srgb, var(--warn-ink) 10%, transparent); }
 .pc-plus-deliver { border-top: 1px solid var(--hairline); padding-top: 2px; display: flex; flex-direction: column; gap: 2px; }
-.pc-plus-tog { display: flex; align-items: center; gap: 7px; min-height: 32px; font-size: 13px; color: var(--ink); cursor: pointer; }
-.pc-plus-tog input { width: 16px; height: 16px; accent-color: var(--brand-ink); }
-.pc-plus-tog svg { color: var(--ink-muted); }
+.pc-plus-tog { width: 100%; justify-content: space-between; flex-direction: row-reverse; gap: 7px; font-size: 13px; }
+.pc-plus-togl { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
+.pc-plus-togl svg { color: var(--ink-muted); }
 .pc-plus-enable { align-self: flex-start; min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink);
   border: 1px solid color-mix(in srgb, var(--brand-ink) 50%, transparent); }
 .pc-plus-hint { font-size: 11.5px; color: var(--ink-muted); margin: 0 2px; line-height: 1.6; }

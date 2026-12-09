@@ -233,9 +233,10 @@ export default function TradeRoom() {
     m.addEventListener?.("change", f);
     return () => m.removeEventListener?.("change", f);
   }, []);
-  /* ‏D991 (المالك 2026-12-09: «اجعل الشركةَ وأيقوناتِها من أحداثٍ وتحليلٍ كلَّها بسطرٍ واحد بالأسفل، فلا يكون بالأعلى إلّا سطرُ الشارت — الإطارُ
-     والمؤشّراتُ والبقيّة في سطر»): شريطُ أدوات الرسم في مكانه أعلى الرسم، والصفُّ الخارجيّ (الشعارُ والرمزُ والسعرُ والأيقونات) سطرٌ واحدٌ أسفلَه —
-     في الجوال كلّه؛ وفي التكبير هو الكبسولةُ الثابتةُ أسفلَ الشاشة وكبسولةُ الشعار فيها تفتح الأسطوانة */
+  /* ‏D996 (المالك 2026-12-09، يعكس ‏D991: «خلِّ تفاصيلَ الأيقونة والرمز والبقيّة بأعلى الشارت، والرسمُ بالأسفل في وضع التكبير؛ وفي الوضع العاديّ
+     صفّان: صفُّ الشركة بالأعلى بنفس الترتيب ثمّ صفُّ الرسم — على الجوال والكمبيوتر»): الصفُّ الخارجيُّ (الشعارُ والرمزُ والسعرُ والأيقونات) سطرٌ
+     واحدٌ أعلى الرسم دائماً؛ وفي التكبير يهبط شريطُ أدوات الرسم إلى أسفل الرسم (‏toolsBottom)، وفي الجوال المكبَّر صفُّ الشركة كبسولةُ
+     الأسطوانة أعلى الشاشة */
   const dock = wide && phone && layoutN === 1;
   const dockRef = useRef<HTMLDivElement | null>(null);
   /* ‏D794 (المالك 2026-11-24): «زرُّ التكبير مو عاجبني — التجربةُ الأولى قبل تقسيم الشاشات كانت روعة: يملأ المتصفّحَ كاملاً على الكمبيوتر والجوال،
@@ -256,9 +257,8 @@ export default function TradeRoom() {
         if (!box || !panel || oneTries.current >= 10) return;
         let top = 0;
         for (let e: HTMLElement | null = box; e && e !== panel; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
-        // ‏D986: الكبسولتان ثابتتان أسفلَ الشاشة — يقف الرسمُ فوقهما (ارتفاعُ صفّهما المطويّ، لا ما يفتحه «⋯» فوق الرسم)
-        const dockH = dockRef.current ? dockRef.current.offsetHeight : 0;
-        const gap = panel.clientHeight - dockH - (top + box.offsetHeight);
+        // ‏D996: صفُّ الشركة في التكبير أعلى الرسم داخلَ التدفّق (لا ثابتاً أسفلَ الشاشة كما في ‏D986) — فموضعُ الرسم يحسبه، ولا يُطرح ارتفاعُه ثانيةً
+        const gap = panel.clientHeight - (top + box.offsetHeight);
         if (Math.abs(gap) <= 2) return;
         oneTries.current += 1;
         setFillH(v => Math.max(240, Math.round(v + gap)));
@@ -799,7 +799,7 @@ export default function TradeRoom() {
         {layoutN === 1 ? (
           <div ref={oneRef} className="troom-one" data-role="troom-one">
             <ProChart key={`one-${epoch}`} symbol={symbol} theme={theme === "light" ? "light" : "dark"} embedded snaps={snaps} fillH={wide ? fillH : null}
-              slim={dock} />
+              slim={dock} toolsBottom={wide} />
           </div>
         ) : (
           <div ref={gridRef} className={`troom-grid g${layoutN}`} data-role="troom-grid"

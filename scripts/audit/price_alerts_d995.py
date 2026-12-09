@@ -41,6 +41,7 @@ check('add_job(job_price_alerts, CronTrigger(minute="*"), id="price_alerts"' in 
 
 sys.path.insert(0, str(B))
 work = Path(tempfile.mkdtemp())
+os.environ["LASTGOOD_PATH"] = os.path.join(str(work), "lastgood.json")   # المخزنُ المؤقّت قبل استيراد المحرّك (‏audit_sandbox)
 os.environ.setdefault("SP_STATE_DIR", str(work))
 os.chdir(work)
 from cryptography.hazmat.primitives.asymmetric import ec                          # noqa: E402

@@ -195,8 +195,8 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await shot("wide1");
   const W1 = await page.evaluate(() => { const c = document.querySelector('[data-role="troom-chart"]'), r = c.getBoundingClientRect(),
     p = document.querySelector('[data-role="troom-one"] [data-role="pro-chart"]').getBoundingClientRect(), b = document.querySelector('[data-role="troom-wide"]').getBoundingClientRect();
-    // ‏D986 · D991: في الجوال تقف الشاشةُ الواحدةُ المكبَّرة فوق الكبسولة الثابتة أسفلَها (وزرُّ التصغير فيها) — فالقاعُ قمّةُ الكبسولة
-    const dk = document.querySelector('[data-role="troom-dock"]'), floor = dk ? Math.round(dk.getBoundingClientRect().top) : innerHeight;
+    // ‏D986 · D996: في الجوال الكبسولةُ (وفيها التصغير) أعلى الشاشة والرسمُ تحتها إلى قاع النافذة — فالقاعُ قاعُ النافذة في الحالين
+    const dk = document.querySelector('[data-role="troom-dock"]'), floor = dk && dk.getBoundingClientRect().top > innerHeight / 2 ? -1 : innerHeight;
     return { r: [r.left, r.top, r.width, r.height].map(Math.round), pb: Math.round(p.bottom), floor, btn: [Math.round(b.top), Math.round(b.bottom)], sh: c.scrollHeight - c.clientHeight,
       iw: document.documentElement.clientWidth, ih: innerHeight, on: document.documentElement.classList.contains("troom-wide-on") }; });
   await page.keyboard.press("Escape"); await page.waitForTimeout(500);

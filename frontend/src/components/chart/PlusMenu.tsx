@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, StickyNote, X, Trash2, Smartphone, Mail } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { enablePush, pushState, PUSH_TEXT, type PushState } from "../../lib/push";
+import Toggle from "../common/Toggle";
 
 export type PlusAt = { y: number; p: number; lg: number };
 export type AlertItem = { id: string; symbol: string; price: number; label: string; note?: string; dir: string; status: string };
@@ -90,15 +91,15 @@ export default function PlusMenu({ symbol, at, axisW, H, onClose, onNote }: {
             <input className="input" value={note} maxLength={200} onChange={e => setNote(e.target.value)} /></label>
           <div className="pc-plus-deliver" data-role="pc-plus-deliver">
             <div className="pc-plus-sub">يصلك داخل التطبيق دائماً، ومعه:</div>
-            <label className="pc-plus-tog"><input type="checkbox" checked={!!data?.prefs?.push} onChange={e => prefs.mutate({ push: e.target.checked })} />
-              <Smartphone size={14} /><span>إشعارُ الجوال</span></label>
+            <Toggle className="pc-plus-tog" checked={!!data?.prefs?.push} onChange={v => prefs.mutate({ push: v })}
+              label={<span className="pc-plus-togl"><Smartphone size={14} />إشعارُ الجوال</span>} />
             {data?.prefs?.push && ps && ps !== "on" && (
               ps === "off" ? <button type="button" className="pc-plus-enable" data-role="pc-plus-enable" onClick={turnOn}>فعِّل إشعاراتِ هذا الجهاز</button>
                 : <p className="pc-plus-hint">{PUSH_TEXT[ps]}</p>
             )}
             {ps === "on" && <p className="pc-plus-hint ok">{PUSH_TEXT.on}</p>}
-            <label className="pc-plus-tog"><input type="checkbox" checked={!!data?.prefs?.email} onChange={e => prefs.mutate({ email: e.target.checked })} />
-              <Mail size={14} /><span>البريدُ الإلكترونيّ</span></label>
+            <Toggle className="pc-plus-tog" checked={!!data?.prefs?.email} onChange={v => prefs.mutate({ email: v })}
+              label={<span className="pc-plus-togl"><Mail size={14} />البريدُ الإلكترونيّ</span>} />
           </div>
           {err && <p className="pc-plus-err" role="alert">{err}</p>}
           <div className="pc-plus-btns">
