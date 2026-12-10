@@ -398,7 +398,8 @@ for (const [name, path] of STOPS) {
         off.slice(0, 3).map(c => `«${c.txt}» ${Math.round(c.dx)}px`).join(" · "));
 
     const dot = await page.evaluate(() => {
-      const d = [...document.querySelectorAll("div")].find(e => {
+      // ‏D1000: مقبضُ الأشرطة (‏.vb-knob) أبيضُ بأمر المالك (‏D456 · D1000) ويحرسه gauge_dot_plain وgauge_knob_d982 — فلا يُقاس هنا
+      const d = [...document.querySelectorAll("div")].filter(e => !e.classList.contains("vb-knob")).find(e => {
         const st = getComputedStyle(e);
         return st.borderRadius.startsWith("9999") || st.borderRadius === "50%"
           ? e.clientWidth === 12 && e.clientHeight === 12 : false;
