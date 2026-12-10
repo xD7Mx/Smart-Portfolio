@@ -25,7 +25,8 @@ fields = st[st.index("_LAYOUT_FIELDS = ("):st.index(")", st.index("_LAYOUT_FIELD
 check('"roomScreens"' in fields and "settingsApi.getLayout().then" in tr and "rs.ts) > mine" in tr
       and "settingsApi.saveLayout({ roomScreens: { ts, presets, layout: layoutN, panes, sizes } }" in tr,
       "١ التقسيمُ والإعداداتُ المحفوظةُ في الخادم: تُقرأ عند فتح الغرفة (الأحدثُ يغلب) وتُحفظ مع كلّ تغيير — جهازٌ واحدٌ للجوال والكمبيوتر")
-hd = tr[tr.index('data-role="troom-mhead"'):tr.index('<LiveQuote', tr.index('data-role="troom-mhead"'))]
+# ‏D1002: السعرُ انتقل إلى هويّة الشركة — فالصفُّ يُقرأ إلى نهاية كتلته لا إلى ‏<LiveQuote
+hd = tr[tr.index('data-role="troom-mhead"'):tr.index('\n  );', tr.index('data-role="troom-mhead"'))]
 check(hd.index("<ChartRead") < hd.index('data-role="troom-layctl"') < hd.index('data-role="troom-wide"') and "tools={layoutCtl}" not in tr,
       "٢ زرُّ «الشاشات» في الصفّ الأوّل بين «تحليل الرسم» و«التكبير»، لا داخل الرسم")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
