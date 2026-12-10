@@ -17,6 +17,20 @@ from loguru import logger
 from app.core.config import settings
 
 
+# ‏D999: نسخُ الشموع الاحتياطيّة على القرص (‏services/stale_store) — كانت 554 نسخةً في الذاكرة (141 م.ب على القرص وأضعافُها
+# أجساماً حيّة) لا تُقرأ إلّا حين يرفض المزوّد؛ والقراءةُ والكتابةُ في خيطٍ جانبيّ فلا تُحبس الحلقة
+async def _stale_get(key: str):
+    import asyncio
+    from app.services import stale_store
+    return await asyncio.to_thread(stale_store.get, key)
+
+
+async def _stale_put(key: str, value) -> None:
+    import asyncio
+    from app.services import stale_store
+    await asyncio.to_thread(stale_store.put, key, value)
+
+
 # ─── Unified Price Model ──────────────────────────────────────
 
 class PriceData:
@@ -617,13 +631,13 @@ class YahooFinanceAdapter:
         if hit is not None:
             return hit
         if not can_call("yahoo"):
-            return cache.get(stale_k) or []
+            return await _stale_get(stale_k) or []
         record("yahoo")
         pts = B.clean_daily(await self._fetch_chart_points(symbol, range_, "1d"))
         if len(pts) < 2:
-            return cache.get(stale_k) or []
+            return await _stale_get(stale_k) or []
         cache.set(ck, pts, 5 * 60)
-        cache.set(stale_k, pts, 14 * 24 * 3600)
+        await _stale_put(stale_k, pts)                          # ‏D999: على القرص لا في الذاكرة
         return pts
 
     async def get_bars(self, symbol: str, tf: str) -> list:
@@ -648,7 +662,7 @@ class YahooFinanceAdapter:
             ttl = 5 * 60
         else:
             if not can_call("yahoo"):
-                return cache.get(stale_k) or []
+                return await _stale_get(stale_k) or []
             record("yahoo")
             # ‏D747: عقدُ الخيار عمرُه قصير — والمزوّدُ يرفض له المدى الطويل (قِيس: ‎5m/60d و‎60m/2y فارغان واليوميُّ حاضر)، فيُطلب بمدًى يناسبه
             opt = bool(re.match(r"^[A-Z]{1,6}\d{6}[CP]\d{8}$", symbol.upper()))
@@ -664,9 +678,9 @@ class YahooFinanceAdapter:
                 pts, ttl = B.bucket_n(riyadh_months(await self._fetch_chart_points(symbol, "max", "1mo")), n), 10 * 60
         pts = B.finalize(pts)
         if len(pts) < 2:
-            return cache.get(stale_k) or []
+            return await _stale_get(stale_k) or []
         cache.set(ck, pts, ttl)
-        cache.set(stale_k, pts, 14 * 24 * 3600)
+        await _stale_put(stale_k, pts)                          # ‏D999: على القرص لا في الذاكرة
         return pts
 
     async def _base_rows(self, symbol: str, base: int, rng: str, tail_rng: str, opt: bool = False) -> list:

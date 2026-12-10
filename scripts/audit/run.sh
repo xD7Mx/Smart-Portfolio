@@ -686,6 +686,7 @@ python3 scripts/audit/price_alerts_d995.py || _note "$LINENO"   # ‏D995: ال�
 _node scripts/audit/room_rows_d996.mjs || _note "$LINENO"   # ‏D996: صفُّ الشركة أعلى الرسم دائماً وشريطُ أدواته أسفلَ الشاشة في التكبير، وأحداثُ الشركة مطويّةٌ بسهم
 _node scripts/audit/chart_lines_d998.mjs || _note "$LINENO"   # ‏D998: زائدٌ رماديٌّ وخطٌّ أو تنبيهٌ يُسحب ويُسمّى ويُلوَّن
 python3 scripts/audit/alert_lines_d998.py || _note "$LINENO"   # ‏D998: موضعُ النصّ ولونُه مصفّيان ومحفوظان
+python3 scripts/audit/stale_off_ram_d999.py || _note "$LINENO"   # ‏D999: نسخُ الشموع الاحتياطيّة على القرص لا في الذاكرة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
 python3 scripts/audit/no_fabrication_d911.py || _note "$LINENO"   # ‏D911: ما تعذّر حسابُه في ملخّص المحفظة «غيرُ متوفّر» لا صفرٌ مختلَق
 python3 scripts/audit/restore_upload_d912.py || _note "$LINENO"   # ‏D912: رفعُ الاستعادة بعد الهويّة وبسقفٍ وبذاكرةٍ مقيسة — لا قراءةَ قبل التوكن ولا 2 ج.ب على خادمٍ ذاكرتُه 2 ج.ب
