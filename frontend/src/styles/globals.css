@@ -4779,8 +4779,12 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead { flex-wrap: nowrap; column-gap: 2px; }   /* بلا ‏overflow: قائمةُ «+» المنسدلة مطلقةُ الموضع داخله فلا تُقصّ */
   .troom-mhead::after { display: none; }
   /* التغيّرُ اليوميّ في مفتاح الرسم أعلاه — والسطرُ للشعار والرمز والسعر والأيقونات وحدها فلا يفيض */
-  .troom-mhead .troom-nm, .troom-mhead .lq-delay, .troom-mhead .lq-ext, .troom-mhead .lq-ch { display: none; }
+  .troom-mhead .troom-nm, .troom-mhead .lq-delay, .troom-mhead .lq-ext, .troom-mhead .lq-chv { display: none; }
+  /* ‏D1002 (المالك 2026-12-11: «في الجوال أضف نسبةَ التغيّر بجانب السعر»): النسبةُ وحدها بلونها بجانب السعر — والفرقُ بالريال يبقى للحاسوب */
+  .troom-mhead .lq-px-wrap { flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }   /* السعرُ ونسبتُه تحته — بلا عرضٍ زائدٍ يُفيض الصفّ */
+  .troom-mhead .lq-ch { font-size: 10.5px; }
   .troom-mhead .lq { order: 1; margin-inline-start: 2px; margin-inline-end: auto; flex: none; }
+  .troom-mhead .troom-addw, .troom-mhead .troom-inlist { order: 3; }   /* ‏D1002: السعرُ يلي الرمزَ مباشرةً، و«+» مع الأيقونات */
   .troom-mhead .troom-layctl, .troom-mhead .troom-wide-btn, .troom-mhead .ee-btn, .troom-mhead .troom-oc { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }

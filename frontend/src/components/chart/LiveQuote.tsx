@@ -97,7 +97,7 @@ export default function LiveQuote({ symbol, live, badge = true }: { symbol: stri
           <span className={"lq-px" + (flash ? ` lq-flash-${flash}` : "")} dir="ltr" data-role="lq-price">{fmt(px)}</span>
           {ch != null && (
             <span className={"lq-ch " + (ch >= 0 ? "pos" : "neg")} dir="ltr" data-role="lq-change">
-              {live.change != null ? `${sgn(live.change)} ` : ""}({sgn(ch)}%)
+              {live.change != null && <span className="lq-chv">{sgn(live.change)} </span>}<span className="lq-chp">({sgn(ch)}%)</span>
             </span>
           )}
           {!!live.delayed && <span className="lq-delay" title={`أسعارٌ مؤجّلةٌ ${live.delayed} دقيقة (${live.source})`}>مؤجّل {live.delayed}د</span>}

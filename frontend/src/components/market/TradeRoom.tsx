@@ -597,6 +597,8 @@ export default function TradeRoom() {
             </>)}
             {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم، ومكانُ شارتها لزرّ «تحليل الرسم» */}
             <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>
+            {/* ‏D1002 (المالك 2026-12-11: «ضع السعرَ ونسبةَ التغيّر بجانب الشركة لا آخرَ الصفّ، وفي الجوال نسبةَ التغيّر بجانب السعر») */}
+            <LiveQuote symbol={symbol} live={live} badge={false} />
             {owner && (inList ? (
               <span className="troom-inlist" data-role="troom-inlist" title={`في «${group?.name || "القائمة"}»`} aria-label="في القائمة"><Check size={14} /></span>
             ) : (
@@ -646,7 +648,6 @@ export default function TradeRoom() {
             data-role="troom-wide" title={wide ? "تصغير (Esc)" : "تكبير — يملأ النافذة"} aria-label={wide ? "تصغير" : "تكبير"}>
             {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="tb-lbl">{wide ? "تصغير" : "تكبير"}</span>
           </button>
-          <LiveQuote symbol={symbol} live={live} badge={false} />
         </div>
   );
   return (
