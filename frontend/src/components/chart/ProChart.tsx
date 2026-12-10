@@ -1800,8 +1800,10 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
             ))}
           </div>
           <span className="pc-grow" />
-          <Menu up role="pc-tz" title="المنطقة الزمنية" label={<span dir="ltr" className="pc-clockwrap"><span ref={clockRef} className="tabular-nums" data-role="pc-clock" />
-            <span className="pc-dim"> ({fmtOffset(tzOffsetMin(tzName, nowS))})</span></span>}>
+          {/* ‏D1001 (المالك 2026-12-10: «كما اعتمدتَ الاسمَ وكتبتَ نيويورك… ضع اسمَ الرياض — لا توقيتٌ باسمٍ والثاني برمز؛ أريد تناسقاً»):
+              الساعتان بنمطٍ واحد — اسمُ المنطقة ثمّ الوقت؛ والفارقُ عن UTC في قائمتيهما */}
+          <Menu up role="pc-tz" title="المنطقة الزمنية" label={<span className="pc-clockwrap pc-clock1"><span className="pc-dim">{tzLabel(tzPref)}</span>
+            <span ref={clockRef} dir="ltr" className="tabular-nums" data-role="pc-clock" /></span>}>
             {close => tzItems.map(([k, name, off]) => (
               <button key={k} type="button" className={"pc-item" + (tzPref === k ? " on" : "")} data-tz={k} onClick={() => { setTz(k); close(); }}>
                 <span className="pc-off tabular-nums" dir="ltr">{fmtOffset(off)}</span><span>{name}</span>

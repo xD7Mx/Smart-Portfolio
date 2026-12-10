@@ -115,9 +115,9 @@ const browser = await chromium.launch({ executablePath: CHROME });
   const k3 = await clk();
   await page.evaluate(() => localStorage.setItem("sp_room_symbol", "1120.SR"));
   await page.reload({ waitUntil: "load" }).catch(() => {}); await page.locator('[data-role="troom-mhead"] [data-role="troom-wide"]').waitFor({ timeout: 15000 }).catch(() => {}); await sleep(1500);
-  say(/^\d{2}:\d{2}:\d{2}$/.test(k1.c1) && /\(UTC\+3\)/.test(k1.b1) && /نيويورك/.test(k1.b2) && Math.abs(sec(k1.c2) - sec(k1.want)) <= 2 && (diff === 7 || diff === 8) && k1.fs >= 9.5
-      && /لندن/.test(k2.b2) && Math.abs(sec(k2.c2) - sec(lon)) <= 2 && k2.k2 === "Europe/London" && k2.lastT === k1.lastT && /\(UTC\+3\)/.test(k2.b1)
-      && /\(UTC\+3\)/.test(k3.b1) && /نيويورك/.test(k3.b2),
+  say(/^\d{2}:\d{2}:\d{2}$/.test(k1.c1) && /الرياض/.test(k1.b1) && /نيويورك/.test(k1.b2) && Math.abs(sec(k1.c2) - sec(k1.want)) <= 2 && (diff === 7 || diff === 8) && k1.fs >= 9.5
+      && /لندن/.test(k2.b2) && Math.abs(sec(k2.c2) - sec(lon)) <= 2 && k2.k2 === "Europe/London" && k2.lastT === k1.lastT && /الرياض/.test(k2.b1)
+      && /الرياض/.test(k3.b1) && /نيويورك/.test(k3.b2),
     "الحاسوب: ٤ ‏(D997) ساعتان متجاورتان — الأولى الرياض افتراضاً (للأمريكيّ أيضاً) وتضبط الرسمَ، والثانيةُ نيويورك افتراضاً بتوقيتها الحقيقيّ؛ وتبديلُ الثانية (لندن) يُحفظ ولا يمسّ أوقاتَ الشموع",
     JSON.stringify({ k1, diff, k2: [k2.b2, k2.c2, lon, k2.k2, k2.lastT], k3: [k3.b1, k3.b2] }));
   await page.locator('[data-role="troom-wide"]').click(); await sleep(1500);

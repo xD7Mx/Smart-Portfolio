@@ -3347,7 +3347,7 @@ html[dir="ltr"] .exit-anim .mobile-drawer { animation-name: drawerOutL !importan
 .pc-chip b:last-child { margin-right: 0; }
 .pc-dim { color: var(--ink-muted); }
 /* ‏D997: الساعةُ الثانيةُ بجانب ساعة الرسم — اسمُ مدينتها خافتٌ قبل رقمها، وتُبدَّل من قائمتها كالأولى */
-.pc-clock2 { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.pc-clock2, .pc-clock1 { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }   /* ‏D1001: الساعتان بنمطٍ واحد */
 
 .pc-draw-layer { position: absolute; top: 0; left: 0; z-index: 4; cursor: crosshair; touch-action: none; }
 .pc-live { position: absolute; z-index: 4; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center;

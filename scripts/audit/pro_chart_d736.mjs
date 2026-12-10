@@ -379,8 +379,9 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
   const pickTz = async (k) => { await page.locator('.pc-btn[data-role="pc-tz"]').click(); await page.locator(`[data-role="pc-tz-menu"] [data-tz="${k}"]`).click(); await page.waitForTimeout(700); return tzRead(); };
   const tzU = await pickTz("UTC"), tzS = await pickTz("America/Sao_Paulo"), tzN = await pickTz("America/New_York");
   const keptTz = await page.evaluate(() => localStorage.getItem("sp_chart_tz"));
-  say(/ 13:00$/.test(tz0.last) && /\(UTC\+3\)/.test(tz0.btn) && /^\d{2}:\d{2}:\d{2}$/.test(tz0.clock) && / 10:00$/.test(tzU.last) && /\(UTC\)/.test(tzU.btn)
-      && / 07:00$/.test(tzS.last) && /UTC−3/.test(tzS.btn) && / 06:00$/.test(tzN.last) && keptTz === "America/New_York",
+  // ‏D1001: الساعةُ باسم منطقتها كالثانية (الرياض · UTC · ساو باولو · نيويورك) لا بفارقها
+  say(/ 13:00$/.test(tz0.last) && /الرياض/.test(tz0.btn) && /^\d{2}:\d{2}:\d{2}$/.test(tz0.clock) && / 10:00$/.test(tzU.last) && /UTC/.test(tzU.btn)
+      && / 07:00$/.test(tzS.last) && /ساو باولو/.test(tzS.btn) && / 06:00$/.test(tzN.last) && /نيويورك/.test(tzN.btn) && keptTz === "America/New_York",
       `${label}: المنطقةُ الزمنية كتريدنق فيو — البورصة (UTC+3) ثمّ UTC ثمّ UTC−3 ثمّ نيويورك (صيفيٌّ في 20 أكتوبر: UTC−4) تُعيد أوقاتَ الشموع، والساعةُ تعمل، والاختيارُ يُحفظ`,
       `${tz0.last} · ${tzU.last} · ${tzS.last} · ${tzN.last} · ${tz0.clock}`);
   await pickTz("exchange");
