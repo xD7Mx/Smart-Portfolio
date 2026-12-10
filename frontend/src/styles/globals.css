@@ -2893,26 +2893,21 @@ html.light {
   --gauge-edge: transparent;
 }
 
-/* ══ ‏D982 مقبضُ الأشرطة ══ (المالك 2026-12-08 بصورةٍ مرفقة: «الدائرةُ البيضاءُ على خطّ التدرّج صامتة — أريدها كهذه: قلبٌ أبيضُ في طوقٍ داكنٍ
-   عريضٍ بحدٍّ فاتحٍ رفيع، بتصميمنا وألواننا، وبلا توهّج»). الطوقُ أرضيةُ الداكن (‎#0d0d0d) وحبرُ الفاتح (‎#111111) — يفصل القلبَ عن أيّ لونٍ
-   في التدرّج؛ والحدُّ الفاتحُ الرفيع يفصل الطوقَ عن المسار؛ وظلٌّ خفيفٌ جدّاً (‏2px · ≤0.25) لا وهج. */
+/* ══ ‏D982 → ‏D1000 مقبضُ الأشرطة ══ (المالك 2026-12-10: «الدائرةُ البيضاءُ على خطّ التدرّج التي غيّرتَ تصميمها مؤخّراً لم تعجبني —
+   رجّعها كالسابق: بيضاءَ بحجمٍ مناسب، وضع لها إطاراً أسودَ رفيعاً حتى تبين في الوضع الفاتح»). فلا طوقَ داكناً عريضاً ولا حدَّ فاتحاً حوله
+   (‏D982)، بل القلبُ الأبيضُ السابق بإطارٍ أسودَ رفيعٍ واحدٍ في المظهرين — بلا توهّجٍ ولا ظلّ. */
 :root {
   --knob-core:  #ffffff;
-  --knob-ring:  #0d0d0d;
-  --knob-edge:  rgba(255, 255, 255, .9);
-  --knob-shade: rgba(0, 0, 0, .25);
+  --knob-ring:  #000000;
 }
 html.light {
   --knob-core:  #ffffff;
-  --knob-ring:  #111111;
-  --knob-edge:  #ffffff;
-  --knob-shade: rgba(17, 17, 17, .18);
+  --knob-ring:  #000000;
 }
-.vb-knob { position: absolute; top: 50%; width: var(--knob, 16px); height: var(--knob, 16px); box-sizing: border-box; border-radius: 50%;
-  background: var(--knob-core); border: var(--knob-w, 4px) solid var(--knob-ring);
-  box-shadow: 0 0 0 1.25px var(--knob-edge), 0 1px 2px var(--knob-shade); pointer-events: none;
+.vb-knob { position: absolute; top: 50%; width: var(--knob, 14px); height: var(--knob, 14px); box-sizing: border-box; border-radius: 50%;
+  background: var(--knob-core); border: var(--knob-w, 1.5px) solid var(--knob-ring); pointer-events: none;
   transition: left .45s cubic-bezier(.2, .8, .2, 1), right .45s cubic-bezier(.2, .8, .2, 1); }
-.fp-mg .vb-knob { --knob: 12px; --knob-w: 3px; }
+.fp-mg .vb-knob { --knob: 12px; --knob-w: 1.5px; }
 @media (prefers-reduced-motion: reduce) { .vb-knob { transition: none; } }
 
 /* ══ ‏D864 برتقاليُّ أحداث الشركة ══ (المالك 2026-12-01: «منحةُ الأسهم أو التجزئة برتقاليّ مثل تريدنق فيو»)

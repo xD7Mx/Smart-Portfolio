@@ -19,7 +19,7 @@ def check(ok, label):
     fail |= not ok
     print(f"{'PASS' if ok else 'FAIL'} {label}")
 check(bool(blk), "٠ دائرةُ الأشرطة مكوّنٌ واحدٌ مشترك")
-# ‏D982 (المالك 2026-12-08): المقبضُ قلبٌ أبيضُ في طوقٍ داكنٍ بحدٍّ فاتح — صنفٌ واحدٌ (‏.vb-knob) ألوانُه رموزٌ في المظهرين
+# ‏D982 ثمّ ‏D1000 (المالك 2026-12-10): المقبضُ قلبٌ أبيضُ بإطارٍ أسودَ رفيع — صنفٌ واحدٌ (‏.vb-knob) ألوانُه رموزٌ في المظهرين
 css = (ROOT / "frontend/src/styles/globals.css").read_text(encoding="utf-8")
 kn = re.search(r"\.vb-knob \{[^}]*\}", css)
 kcss = kn.group(0) if kn else ""

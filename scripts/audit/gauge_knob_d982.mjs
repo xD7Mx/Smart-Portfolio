@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────
 // D982 — مقبضُ الأشرطة (المالك 2026-12-08 بصورةٍ مرفقة): «الدائرةُ البيضاءُ على خطّ التدرّج صامتة — أريدها كهذه: قلبٌ أبيضُ في طوقٍ داكنٍ
 //  عريضٍ بحدٍّ فاتحٍ رفيع، بتصميم تطبيقنا وألوانه، وبلا توهّج (وإن كان فقليلٌ جدّاً جدّاً)».
-//  ١ المقبضُ في «قوّة الاتجاه» و«قوّة السيولة»: قلبٌ أبيضُ، وطوقٌ داكنٌ عريض (≥3px · نصوعُه ≤ 0.06)، وحدٌّ فاتحٌ رفيع حوله — في المظهرين
+//  ‏D1000 (المالك 2026-12-10): «رجّعها كالسابق: بيضاءَ بحجمٍ مناسب، وإطارٌ أسودُ رفيعٌ حتى تبين في الوضع الفاتح» — فالطوقُ العريضُ والحدُّ الفاتح زالا
+//  ١ المقبضُ في «قوّة الاتجاه» و«قوّة السيولة»: قلبٌ أبيضُ (12–16px) بإطارٍ أسودَ رفيع (1–2px) وحده، بلا حدٍّ ولا ظلّ — في المظهرين
 //  ٢ بلا توهّج: لا ‏blur ولا نبض، وظلُّه — إن وُجد — نصفُ قطره ≤ 3px وشفافيّتُه ≤ 0.3
 //  ٣ لا يُقصّ: المقبضُ كلُّه داخل ما يحتويه (لا حاويةَ تُخفي طرفه)، ومركزُه على المسار
 //  ٤ ينتقل بانسيابٍ حين تتغيّر القراءة، ويثبت مع تقليل الحركة
@@ -93,11 +94,11 @@ for (const [label, vp, theme, reduce] of [["الحاسوب · داكن", { width
   const isLight = await page.evaluate(() => document.documentElement.classList.contains("light"));
   if (SHOTS) await page.locator('[data-role="fp-gauge"]').first().evaluate(e => e.closest(".fp")?.scrollIntoView({ block: "center" })).catch(() => {});
   if (SHOTS) await page.locator(".fp").first().screenshot({ path: `${SHOTS}/d982-${vp.width}-${theme}.png` }).catch(() => {});
-  const ok1 = m.length >= 2 && m.every(k => !k.none && k.core.slice(0, 3).join() === "255,255,255" && k.ringW >= 3 && k.ringL <= 0.06 && k.edgeW >= 1 && k.edgeL >= 0.8 && k.edgeA >= 0.6
-    && k.w >= 14 && k.w === k.h && /50%|9999px/.test(k.round));
+  const ok1 = m.length >= 2 && m.every(k => !k.none && k.core.slice(0, 3).join() === "255,255,255" && k.ringW >= 1 && k.ringW <= 2 && k.edgeW === 0 && !k.soft.length
+    && k.w >= 12 && k.w <= 16 && k.w === k.h && /50%|9999px/.test(k.round));
   const ringHex = m.map(k => k.none ? "" : "#" + k.ring.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""));
-  say(ok1 && isLight === (theme === "light") && ringHex.every(h => h === (theme === "light" ? "#111111" : "#0d0d0d")),
-    `${label}: ١ مقبضُ «قوّة الاتجاه» و«قوّة السيولة»: قلبٌ أبيضُ في طوقٍ داكنٍ عريضٍ (طوقُ المظهر نفسِه) بحدٍّ فاتحٍ رفيع`,
+  say(ok1 && isLight === (theme === "light") && ringHex.every(h => h === "#000000"),
+    `${label}: ١ مقبضُ «قوّة الاتجاه» و«قوّة السيولة»: دائرةٌ بيضاءُ بحجمٍ مناسبٍ بإطارٍ أسودَ رفيعٍ وحده (‏D1000)`,
     JSON.stringify({ light: isLight, ring: ringHex, m: m.map(k => k.none ? "لا مقبض" : { ringW: k.ringW, ringL: k.ringL, edge: [k.edgeW, k.edgeL, k.edgeA], w: k.w }) }));
   say(m.length >= 2 && m.every(k => !k.none && k.filter === "none" && k.anim === "none" && k.soft.every(([b, a]) => b <= 3 && a <= 0.3)),
     `${label}: ٢ بلا توهّج ولا نبض — وظلُّه إن وُجد خفيفٌ جدّاً (≤3px · ≤0.3)`, JSON.stringify(m.map(k => [k.filter, k.anim, k.soft])));
