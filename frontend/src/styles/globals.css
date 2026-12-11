@@ -4598,6 +4598,10 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .so-card .so-setup { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 13.5px; line-height: 1.5; }
 .so-dot { color: var(--ink-muted); }
 .so-card .so-hz { padding: 0; border-radius: 0; background: transparent; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+/* ‏D1007: سطرُ البطاقة الفنيّ — نصٌّ ثانويٌّ هادئ بلا رقاقة، يلتفّ ولا يفيض */
+.so-tech, .sp-tech { margin: 0; font-size: 12px; line-height: 1.6; font-weight: 600; color: var(--ink-muted); overflow-wrap: anywhere; }
+.sp-tech { margin-block: 2px 0; }
+.so-tech .tl-seg, .sp-tech .tl-seg { white-space: nowrap; }
 .so-card .so-q > b { font-size: 18px; }
 .so-algo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
 .so-vote { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

@@ -53,7 +53,7 @@ const OPP = (sym, name, q, setup, extra = {}) => ({ symbol: sym, name, setup, si
 const SCAN = { market: "sa", at: iso(now - 3600e3), universe: 268, screened: 120, read: 120, found: 2, min_q: 50, job: { on: false, msg: "", at: null }, rejected: [],
   fund: { all: 268, pass: 120, min: 60, src: true },
   items: [OPP("2222", "أرامكو السعودية", 81, "ارتدادٌ من الدعم", { council: C, link: LINK, algo: ALGO_FULL, fund: 84 }),
-    OPP("1120", "مصرف الراجحي", 58, "استمرارٌ بعد تصحيح", { council: { ...C, verdict: "يوافق بتحفّظ", score: 61 }, algo: ALGO_AGAINST, fund: 77 })] };
+    OPP("1120", "مصرف الراجحي", 58, "استمرارٌ بعد تصحيح", { council: { ...C, verdict: "يوافق بتحفّظ", score: 61 }, algo: ALGO_AGAINST, fund: 77, tech: "الاتجاه صاعد متوسّط · RSI 55" })] };
 const ST = { market: "sa", ccy: "SAR", on: true, capital: 1000, goal: 100000, cash: 1000, equity: 1000, pl: 0, pl_pct: 0, progress: 0, started: iso(now - 86400e3),
   tier: { frac: 0.25, seats: 4 }, positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0,
   today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [[iso(now - 3600e3), 1000], [iso(now), 1000]],
@@ -132,6 +132,22 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       && c1.pills.length <= 2,
     `${label}: ١ البطاقةُ نظيفة — الرمزُ والاسمُ والجهة، ونوعُ الفرصة ومدّتُها، والجودةُ رقماً كبيراً، والمستوياتُ الثلاثة، وحكمُ صقر في سطر، و«التفاصيل» مطويّة — بلا رقائقِ شواهد ولا شبكةِ مقاييس (رقاقتان على الأكثر)`,
     JSON.stringify({ q: c1.q, qs: c1.qSize, btns: c1.btns, pills: c1.pills, hidden: c1.hidden }));
+
+  // ١ب ‏D1007 (المالك 2026-12-11: «البطاقاتُ — ملاحظاتٌ فنيةٌ إن وُجدت، مُحكمةٌ مختصرةٌ تغني عن الكلام الزائد»): سطرُ الرسم على وجه البطاقة تحت نوعها —
+  // من الخادم إن حمله، وإلا بصيغته نفسِها من أرقام المسح — بلا حكمٍ ولا تبرير، سطرٌ ثانويٌّ هادئٌ بلا رقاقة ولا فيض
+  const t1 = await page.evaluate(() => [...document.querySelectorAll('[data-role="so-card"]')].map(card => {
+    const t = card.querySelector('[data-role="so-tech"]'), st = card.querySelector('.so-setup');
+    if (!t) return null;
+    const cs = getComputedStyle(t), r = t.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    return { text: t.textContent.trim(), after: !!(st && (st.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)), inDetails: !!t.closest("details"),
+      fs: parseFloat(cs.fontSize), bg: cs.backgroundColor, fits: r.right <= cr.right + 0.5 && r.left >= cr.left - 0.5, h: r.height };
+  }));
+  const [ta, tb] = t1;
+  say(ta && tb && ta.text === "الاتجاه صاعد قويّ · Stoch RSI 18 تشبّعُ بيع · RSI 44 · الأسبوعيّ صاعد" && tb.text === "الاتجاه صاعد متوسّط · RSI 55"
+      && t1.every(t => t.after && !t.inDetails && t.fs >= 11 && /rgba\(0, 0, 0, 0\)|transparent/.test(t.bg) && t.fits && t.h > 0)
+      && !t1.some(t => /صقر|يوافق|لأنّ|\/100/.test(t.text)),
+    `${label}: ١ب ‏D1007 سطرُ الرسم الفنيّ على وجه البطاقة تحت نوعها — الاتجاهُ · Stoch RSI ومنطقتُه · RSI · الأسبوعيّ، من الخادم أو بصيغته، بلا حكمٍ ولا تبرير`,
+    JSON.stringify(t1.map(t => t && t.text)));
 
   // ٢ صفُّ الخوارزمية
   const c2 = await page.evaluate(() => {

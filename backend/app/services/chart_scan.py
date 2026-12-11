@@ -171,6 +171,26 @@ def fin_scores() -> dict[str, float]:
         return {}
 
 
+def tech_note(x: dict, setup: bool = False) -> str:
+    """‏D1007 (المالك 2026-12-11: «البطاقاتُ للفرص والعقود — ملاحظاتٌ فنيةٌ إن وُجدت، مُحكمةٌ مختصرةٌ تغني عن الكلام الزائد»): سطرٌ واحدٌ من
+    الرسم وحده — (نوعُ الفرصة) · الاتجاهُ ودرجتُه · ‏Stoch RSI ومنطقتُه · ‏RSI · الأسبوعيّ — بلا حكمٍ ولا تبريرٍ ولا جودةٍ مالية. وما غاب سُكت عنه."""
+    s = []
+    if setup and x.get("setup"):
+        s.append(str(x["setup"]))
+    tr = x.get("trend") or {}
+    if tr.get("word"):
+        s.append(f"الاتجاه {tr['word']} {tr.get('level') or ''}".strip())
+    k = x.get("k")
+    if isinstance(k, (int, float)):
+        s.append(f"Stoch RSI {k:.0f}" + (" تشبّعُ بيع" if k <= 20 else " تشبّعُ شراء" if k >= 80 else ""))
+    r = x.get("rsi")
+    if isinstance(r, (int, float)):
+        s.append(f"RSI {r:.0f}")
+    if x.get("weekly"):
+        s.append(f"الأسبوعيّ {x['weekly']}")
+    return " · ".join(s)
+
+
 def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> dict:
     """سطرُ الفرصة كما يُعرض ويُحفظ — بلا شواهدَ مفصّلة (أسبابُها جملٌ قصيرة)."""
     from app.services import option_picks as OP
@@ -182,6 +202,7 @@ def item(sym: str, name: str | None, r: dict, bars: list[dict], market: str) -> 
            "k": None if r.get("k") is None else round(r["k"], 1), "rsi": None if r.get("rsi") is None else round(r["rsi"], 1),
            "weekly": (r.get("weekly") or {}).get("word"), "reasons": r.get("reasons") or [], "anticipated": bool(r.get("anticipated")), "rsi_div": r.get("rsi_div"), "algo": r.get("algo"), "fund": r.get("fund"),
            "zones": [{"name": z["name"], "lo": round(z["lo"], 4), "hi": round(z["hi"], 4)} for z in r["zones"]]}
+    out["tech"] = tech_note(out)                                 # ‏D1007: سطرُ البطاقة الفنيّ
     tr = OP.trend_of(bars)                                        # مسارُ صقر نفسُه (‏trend_of) — للمجلس، ولدفتر «عقود الخيارات» بلا جلبٍ ثانٍ
     if tr:
         out["tr"] = tr

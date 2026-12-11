@@ -15,6 +15,7 @@ import MarketSwitch from "./MarketSwitch";
 import ContractPicker from "./ContractPicker";
 import { ExitFields, exitInit, exitPayload, type Exit, type Att } from "./OrderForm";
 import PosChart from "./PosChart";
+import { TechLine } from "./SaqrOpps";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const Dur = ({ v, className }: { v: string; className?: string }) => <bdi dir="rtl" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -80,6 +81,8 @@ function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boole
         <span className={"sp-chip " + (p.src === "manual" ? "man" : "auto")} data-role="sp-src">{p.src === "manual" ? (p.managed ? "اختيارُك · يديره صقر" : "يدويّ") : "صقر"}</span>
         <span className="sp-side" data-side={stock ? "stock" : p.type}>{stock ? "سهم" : call ? "Call" : "Put"}</span>
       </header>
+      {/* ‏D1007: سطرُ الرسم الفنيّ يومَ الدخول — مختصرٌ مُحكم، والتبريرُ كلُّه خلف «لماذا» */}
+      {p.tech && <TechLine text={p.tech} cls="sp-tech" role="sp-tech" />}
       <p className="sp-when" data-role="sp-opened"><Clock size={12} aria-hidden /> فُتحت <Num v={stamp(p.opened)} /> <span className="sp-sub">· منذ <Dur v={held(p.opened)} /></span></p>
       <p className="sp-ord" data-role="sp-ord">{p.owner
         ? <>أوامرُك: {p.take_x ? <>بيعٌ محدَّدٌ عند <b className="pos"><Num v={px(p.tp_px ?? p.entry_px * p.take_x)} /></b>{p.tp_pct ? <> (<Num v={`+${p.tp_pct}%`} />)</> : null}</> : "بلا جني"}

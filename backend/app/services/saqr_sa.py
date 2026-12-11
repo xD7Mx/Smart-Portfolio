@@ -26,6 +26,7 @@ from loguru import logger
 
 from app.services import option_picks as OP
 from app.services import saqr_trader as SQ
+from app.services import chart_scan as CS                 # noqa: E402  ‏D1007
 
 TIERS = ((10_000, 0.25, 4), (50_000, 0.20, 5), (math.inf, 0.10, 8))
 STOP = 0.94
@@ -515,7 +516,7 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
             continue
         x = opps.get(sym) or {}
         k = {"contract": sym, "symbol": sym, "name": row.get("name_en"), "type": "stock", "ask": ask, "bid": row.get("bid"), "price": row.get("price"),
-             "algo": x.get("algo"), "fund": x.get("fund"),
+             "algo": x.get("algo"), "fund": x.get("fund"), "tech": CS.tech_note(x, True),
              "stop": stop, "stop_label": stop_lbl, "target": round(tgt, 2), "target_label": lbl, "score": round(score, 1),
              "vp": ({x: rd[x] for x in ("zone", "poc", "val", "vah", "wall", "next", "support", "window")} if rd else None),
              "results": cd["stxt"], "results_state": cd["stt"], "tr": tr, "rs3": rs3, "chg": row.get("change_pct"), "board": bd, "chart_read": cd["cr_side"], "p_win": p_win}

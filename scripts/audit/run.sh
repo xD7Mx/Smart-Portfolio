@@ -689,6 +689,7 @@ python3 scripts/audit/alert_lines_d998.py || _note "$LINENO"   # ‏D998: موض
 python3 scripts/audit/stale_off_ram_d999.py || _note "$LINENO"   # ‏D999: نسخُ الشموع الاحتياطيّة على القرص لا في الذاكرة
 python3 scripts/audit/last_seen_d1003.py || _note "$LINENO"   # ‏D1003: آخرُ ظهورٍ لكلّ حسابٍ من جلساته
 python3 scripts/audit/private_fetch_d1005.py || _note "$LINENO"   # ‏D1005: الخادمُ يسحب برمز المهمّة — النشرُ لا يتعطّل إن صار المستودعُ خاصّاً
+python3 scripts/audit/card_tech_d1007.py || _note "$LINENO"   # ‏D1007: سطرُ الرسم الفنيّ المختصر على بطاقات الفرص والعقود
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ

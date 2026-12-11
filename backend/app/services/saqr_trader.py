@@ -31,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 from loguru import logger
 
 from app.services import option_picks as OP
+from app.services import chart_scan as CS                 # noqa: E402  ‏D1007: سطرُ الرسم الفنيّ للبطاقة
 
 START, GOAL = 100.0, 10_000.0
 FEE = 0.65                                    # عمولةُ الوسيط لكلّ عقدٍ في كلّ اتّجاه (‏IBKR)
@@ -329,6 +330,7 @@ def buy(st: dict, k: dict, qty: float, why: list[str], src: str = "saqr", px: fl
          "stop": round(stop, 4), "stop0": round(stop, 4), "take_x": k.get("take_x"), "trail": k.get("trail"), "exit_dte": k.get("exit_dte"), "peak": float(k.get("bid") or px), "bid": k.get("bid"), "ask": k.get("ask"), "S": k.get("price"),
          "S0": k.get("price"), "target": k.get("target"), "target_label": k.get("target_label"), "delta": k.get("delta"),
          "iv": k.get("iv"), "dte0": k.get("dte"), "why": why, "src": src, "auto": src == "saqr", "marked": _iso(),
+         "tech": k.get("tech"),                                    # ‏D1007: سطرُ الرسم الفنيّ يومَ الدخول — على البطاقة
          "vp": k.get("vp")}                                        # ‏D818: قراءةُ الحجم يومَ الدخول — ليُقاس أثرُها على النتائج
     st["positions"].append(p)
     return p
@@ -900,7 +902,7 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
             continue
         k = {**{y: it.get(y) for y in ("contract", "symbol", "name", "type", "strike", "expiry", "t", "target", "target_label")},
              "delta": card.get("delta"), "iv": card.get("iv"), "ask": q["ask"], "bid": q["bid"], "price": q["price"], "dte": q["dte"],
-             "stop": round(q["ask"] * (1 - c["opt_stop"] / 100), 4), "take_x": c["take_x"]}
+             "stop": round(q["ask"] * (1 - c["opt_stop"] / 100), 4), "take_x": c["take_x"], "tech": CS.tech_note(x, True)}
         why = [f"من «عقود الخيارات» (دفترُ {bk}$ · توصيةٌ منذ {it.get('opened')}): درجةُ {card.get('score', 0):.0f} من 100.",
                AL.line(x.get("algo")), f"{kv['name']}: {kv['say']}.",
                f"حكمُ صقر لحظةَ الشراء: {bd['verdict']} ({bd['score']}/100) · {bd['oks']} شاهدٌ يؤيّد · {bd['warns']} تحفّظ.",

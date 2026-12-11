@@ -22,7 +22,7 @@ export type Opp = { symbol: string; name?: string | null; setup: string; side: "
   entry: [number, number]; target: number; stop: number; rr: number; zone: string; where: string; close: number;
   trend: { word: string; level: string; strength: number }; liq: { word?: string | null; level?: string | null; strength?: number | null; tag?: string | null };
   k: number | null; rsi: number | null; weekly?: string | null; reasons: string[]; council?: Council | null; link?: Link | null;
-  algo?: Algo | null; fund?: number | null };
+  algo?: Algo | null; fund?: number | null; tech?: string | null };
 /** ‏D908 خوارزميةُ صقر: أصواتُ المؤشّرات الثلاثة على الرسم (دحم · ستوكاستيك RSI · RSI والتباعد) ودرجةُ اتّفاقها */
 export type Vote = { key: string; name: string; v: "agree" | "oppose" | "neutral" | "na"; say: string };
 export type Algo = { grade: "full" | "strong" | "weak" | "against"; grade_ar: string; agree: number; oppose: number; auto: boolean; votes: Vote[] };
@@ -38,6 +38,18 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 const p2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sg = (v: number) => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
 const tier = (q: number) => (q >= 75 ? "hi" : q >= 60 ? "mid" : "lo");
+/** ‏D1007 (المالك 2026-12-11: «البطاقاتُ — ملاحظاتٌ فنيةٌ إن وُجدت، مُحكمةٌ مختصرةٌ تغني عن الكلام الزائد»): سطرُ الرسم وحده — الاتجاهُ ودرجتُه ·
+    ‏Stoch RSI ومنطقتُه · ‏RSI · الأسبوعيّ؛ من الخادم (‏chart_scan.tech_note) وبصيغته نفسِها لمسحٍ أقدمَ منه */
+export const techOf = (x: Opp): string => x.tech || [
+  x.trend?.word && `الاتجاه ${x.trend.word} ${x.trend.level || ""}`.trim(),
+  x.k != null && `Stoch RSI ${x.k.toFixed(0)}${x.k <= 20 ? " تشبّعُ بيع" : x.k >= 80 ? " تشبّعُ شراء" : ""}`,
+  x.rsi != null && `RSI ${x.rsi.toFixed(0)}`,
+  x.weekly && `الأسبوعيّ ${x.weekly}`,
+].filter(Boolean).join(" · ");
+/** أجزاءُ السطر كلٌّ في عزلته (‏bdi) لا ينكسر داخلَه — فلا يقفز رقمٌ لاتينيٌّ عن كلمته ولا يُقسَم «الأسبوعيّ صاعد» على سطرين */
+export function TechLine({ text, cls, role }: { text: string; cls: string; role: string }) {
+  return <p className={cls} data-role={role}>{text.split(" · ").map((t, i) => <span key={i}>{i > 0 && <span className="tl-dot" aria-hidden> · </span>}<bdi dir="rtl" className="tl-seg">{t}</bdi></span>)}</p>;
+}
 const V_WORD = { ok: "يوافق", warn: "يتحفّظ", veto: "يرفض", na: "غير متوفّر" } as const;
 
 /** رمزُ البحث: السعوديُّ برقمه (‏TADAWUL:1120 في تريدنق فيو) والأمريكيُّ برمزه */
@@ -189,6 +201,7 @@ export default function SaqrOpps({ market }: { market: Market }) {
                 <span className="sp-side" data-side={long ? "call" : "put"} data-role="so-side-chip">{long ? "شراء" : "بيع"}</span>
               </header>
               <p className="so-setup"><b data-role="so-setup">{x.setup}</b><span className="so-dot" aria-hidden>·</span><span className="so-hz" data-role="so-hz">{x.horizon}</span></p>
+              {techOf(x) && <TechLine text={techOf(x)} cls="so-tech" role="so-tech" />}
               <div className="so-q" data-tier={tier(x.quality)} data-role="so-q">
                 <small>جودةُ الفرصة</small>
                 <span className="sp-bar"><i style={{ width: `${x.quality}%` }} /></span>

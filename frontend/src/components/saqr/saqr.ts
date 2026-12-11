@@ -8,7 +8,7 @@ export type Market = "us" | "sa";
 export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null; contract: string; symbol: string; type: "call" | "put" | "stock";
   strike: number | null; expiry: string | null; qty: number;
   entry_px: number; cost: number; opened: string; stop: number; peak: number; bid: number | null; ask: number | null; S: number | null; S0: number | null;
-  target: number | null; target_label?: string | null; delta?: number | null; iv?: number | null; why: string[]; src: "saqr" | "manual"; auto: boolean;
+  target: number | null; target_label?: string | null; delta?: number | null; iv?: number | null; why: string[]; tech?: string | null; src: "saqr" | "manual"; auto: boolean;
   value: number; pl: number; pl_pct: number | null; alert?: string; marked?: string; managed?: boolean;
   owner?: boolean; tp_pct?: number | null; sl_pct?: number | null; take_x?: number | null;
   tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null };
