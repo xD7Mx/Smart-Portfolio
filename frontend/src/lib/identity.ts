@@ -6,7 +6,11 @@
    ومحادثةُ المساعد، وتخطيطُ القائمة ولوحةُ التحكّم ورموزُ الغرفة) كان يرثه الداخلُ الجديد — بل يحفظه الحسابُ الجديدُ على الخادم
    تخطيطاً له ويُضيف رموزَ الغرفة إلى قائمته.
    فالذاكرةُ تُفرَّغ عند كلّ دخولٍ وخروج، وما يخصّ الحسابَ في الجهاز يُعاد إلى أصله حين يدخل غيرُ من كان. وتفضيلاتُ الجهاز نفسِه
-   (المظهرُ واللغةُ والساعةُ وإعداداتُ الرسم) تبقى — هي للجهاز لا للحساب. */
+   (المظهرُ واللغةُ والساعة) تبقى — هي للجهاز لا للحساب.
+   ‏D1021 (المالك 2026-12-11: «الشارتُ موحّدٌ لجميع الحسابات — ما أضعه يظهر عند بقية الحسابات، والأجدرُ أن يكون كلُّ حسابٍ مستقلاً»):
+   وإعداداتُ الرسم (المؤشّراتُ وألوانُها والإطارُ ونوعُ الشموع والمنطقةُ الزمنية ودحم وRSI والسيولة وتقسيمُ الشاشات ومقاساتُها ومحفوظاتُها
+   وميزانياتُ العقود وتبويباتُ صقر) صارت للحساب: عند تبدّله تُحفظ إعداداتُ الخارج باسمه (‏key@هويّته) وتُعاد إعداداتُ الداخل إن كانت
+   له، وإلا فالافتراضيّ — فلا يرى حسابٌ إعداداتِ غيره، ولا يفقد أحدٌ إعداداته بالتبديل. */
 import { queryClient } from "./queryClient";
 import { useAppStore, cancelLayoutPush } from "../store/appStore";
 import { usePortfolioStore } from "../store/portfolioStore";
@@ -24,6 +28,31 @@ export const USER_SCOPED_KEYS = [
   "sp:chat",                                               // محادثتُه مع المساعد
   "sp_goal_years",                                         // أفقُ أهدافه
 ];
+
+/** ‏D1021: إعداداتُ الرسم والغرفة للحساب — تُخبّأ باسم صاحبها عند التبديل وتُعاد له */
+export const ACCOUNT_PREF_KEYS = ["sp_d7m_cfg_v2", "sp_cvd_cfg", "sp_rsi_cfg", "sp_stochrsi_cfg", "sp_room_sizes", "sp_room_presets", "sp_room_layout",
+  "sp_room_bare", "sp_room_mine_order", "sp_room_screens_ts", "sp_oc_budget", "sp_optpicks_budget", "sp_saqr_tab", "sp_saqr_market", "sp_lab_view",
+  "sp_ap_tab", "sp_stock_view"];
+export const ACCOUNT_PREF_PREFIXES = ["sp_chart_", "sp_stock_"];
+const isPref = (k: string) => !k.includes("@") && (ACCOUNT_PREF_KEYS.includes(k) || ACCOUNT_PREF_PREFIXES.some(p => k.startsWith(p)));
+
+/** إعداداتُ الخارج تُخبّأ باسمه، وإعداداتُ الداخل تُعاد (أو تُمسح إن لم تكن له) */
+export function swapAccountPrefs(from: string | null, to: string) {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); }
+    for (const k of keys.filter(isPref)) {
+      const v = localStorage.getItem(k);
+      if (from && v != null) localStorage.setItem(`${k}@${from}`, v);
+      localStorage.removeItem(k);
+    }
+    const tag = `@${to}`;
+    for (const k of keys.concat(Object.keys(localStorage)).filter((x, i, a) => a.indexOf(x) === i && x.endsWith(tag))) {
+      const v = localStorage.getItem(k);
+      if (v != null) localStorage.setItem(k.slice(0, -tag.length), v);
+    }
+  } catch { /* وضعُ التصفّح الخاصّ */ }
+}
 
 function lsGet(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* وضعُ التصفّح الخاصّ */ } }
@@ -71,7 +100,9 @@ export function switchIdentity(token: string | null) {
   }
   cacheOf = who;
   if (!token) return;
-  if (!who || lsGet(SCOPE_KEY) !== who) resetUserScope();
+  const prev = lsGet(SCOPE_KEY);
+  if (!who || prev !== who) resetUserScope();
+  if (who && prev && prev !== who) swapAccountPrefs(prev, who);   // ‏D1021: إعداداتُ الرسم لصاحبها
   if (who) lsSet(SCOPE_KEY, who); else lsDel(SCOPE_KEY);
 }
 
@@ -82,6 +113,6 @@ export function bootIdentity(token: string | null) {
   cacheOf = who;
   if (!who) return;
   const prev = lsGet(SCOPE_KEY);
-  if (prev && prev !== who) resetUserScope();
+  if (prev && prev !== who) { resetUserScope(); swapAccountPrefs(prev, who); }   // ‏D1021
   lsSet(SCOPE_KEY, who);
 }

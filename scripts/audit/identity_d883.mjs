@@ -88,7 +88,8 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
   .map(a => a.getAttribute("href")).filter((h, i, all) => all.indexOf(h) === i));
 
 { // ١ — ٣
-  const { ctx, page, errs, saves, profileBy } = await open({ seed: { sp_active_portfolio: "7", "sp:chat": "[\"محادثةُ المالك\"]" } });
+  const { ctx, page, errs, saves, profileBy } = await open({ seed: { sp_active_portfolio: "7", "sp:chat": "[\"محادثةُ المالك\"]",
+    sp_chart_tf: "1h", sp_d7m_cfg_v2: "{\"owner\":1}", sp_room_layout: "4" } });   /* ‏D1021: إعداداتُ رسم المالك */
   await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load" });
   const g1 = await greetWait(page, OWNER_NAME);
   say(g1.includes(OWNER_NAME) && (await ls(page, "sp_scope_user")) === "owner" && (await ls(page, "sp_active_portfolio")) === "7"
@@ -113,6 +114,11 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
       "٢ الحسابُ الجديدُ بعد خروج المالك لا يرى اسمَه — الترحيبُ بلا اسم، والملفُّ جُلب له هو", `${atLogin} · «${g2}» · ${profileBy.join(",")}`);
   say(scoped.scope === "m2" && scoped.pid === null && scoped.chat === null,
       "٢ وما حفظه الجهازُ للمالك (المحفظةُ النشطة · محادثةُ المساعد) لا يرثه الداخلُ الجديد", JSON.stringify(scoped));
+  /* ‏D1021 (المالك: «الشارتُ موحّدٌ لجميع الحسابات… والأجدرُ أن يكون كلُّ حسابٍ مستقلاً»): إعداداتُ رسم المالك لا يرثها الداخل، ومخبّأةٌ باسمه */
+  const pr = { tf: await ls(page, "sp_chart_tf"), d7m: await ls(page, "sp_d7m_cfg_v2"), lay: await ls(page, "sp_room_layout"),
+    stashTf: await ls(page, "sp_chart_tf@owner"), stashD7m: await ls(page, "sp_d7m_cfg_v2@owner") };
+  say(pr.tf === null && pr.d7m === null && pr.lay === null && pr.stashTf === "1h" && pr.stashD7m === "{\"owner\":1}",
+      "٢ب ‏D1021 إعداداتُ الرسم للحساب: الداخلُ الجديدُ لا يرث إطارَ المالك ولا مؤشّراته ولا تقسيمَ شاشاته — وهي مخبّأةٌ باسم المالك", JSON.stringify(pr));
   const mSaves = saves.filter(s => s.who === "member");
   const leaked = mSaves.some(s => JSON.stringify(s.body?.pageOrder) === JSON.stringify(OWNER_ORDER));
   const st = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem("sp-app-store") || "{}").state || {}; } catch { return {}; } });
@@ -155,11 +161,15 @@ const navHrefs = page => page.evaluate(() => [...document.querySelectorAll("asid
 }
 
 { // ٥ جهازٌ موسومٌ لحسابٍ آخر، وجلسةٌ للمالك: ما في الجهاز لغيره ⇒ يعود إلى أصله عند الإقلاع
-  const { ctx, page } = await open({ seed: { sp_scope_user: "m2", sp_active_portfolio: "3", sp_report_pf: "3" } });
+  const { ctx, page } = await open({ seed: { sp_scope_user: "m2", sp_active_portfolio: "3", sp_report_pf: "3",
+    sp_chart_tf: "1d", "sp_chart_tf@owner": "1h", "sp_d7m_cfg_v2@owner": "{\"owner\":1}" } });
   await page.goto(`http://localhost:${PORT}/portfolio`, { waitUntil: "load" });
   await page.waitForTimeout(2000);
   const s = { scope: await ls(page, "sp_scope_user"), pid: await ls(page, "sp_active_portfolio"), rpf: await ls(page, "sp_report_pf") };
   say(s.scope === "owner" && s.pid === null && s.rpf === null, "٥ والجهازُ الموسومُ لحسابٍ آخر يعود إلى أصله حين يُقلع بجلسة غيره", JSON.stringify(s));
+  const r5 = { tf: await ls(page, "sp_chart_tf"), d7m: await ls(page, "sp_d7m_cfg_v2"), mTf: await ls(page, "sp_chart_tf@m2") };
+  say(r5.tf === "1h" && r5.d7m === "{\"owner\":1}" && r5.mTf === "1d",
+      "٥ب ‏D1021 وتعود للمالك إعداداتُ رسمه هو (الإطارُ والمؤشّرات)، وإعداداتُ الحساب الآخر مخبّأةٌ باسمه لا تُمحى", JSON.stringify(r5));
   await ctx.close();
 }
 
