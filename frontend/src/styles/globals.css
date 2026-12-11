@@ -4428,13 +4428,13 @@ html.light {
 .troom-qsearch .inline-search-btn { width: 32px; height: 32px; flex-basis: 32px; }
 /* ‏D1010 (المالك 2026-12-11 بصورة الجوال: «عند تكبير البحث لا تضع خلفية — تتلاشى الخلفيةُ لحين إلغاء مربّع البحث»): كانت أزرارُ الصفّ تُرى باهتةً
    خلف الحقل المفتوح؛ فما عدا هويّةِ الشركة والبحثِ نفسِه يتلاشى بانسيابٍ ما دام الحقلُ مفتوحاً، ويعود حين يُغلق */
-.troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) {
+.troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .swh-dock, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) {
   transition: opacity .18s ease, visibility .18s ease;
 }
-.troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch),
+.troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) .troom-ident > :not(.troom-logo, .troom-colink, .swh-dock, .troom-code, .troom-nm, .troom-osub, .troom-qsearch),
 .troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) > :not(.troom-ident) { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) { transition: none; }
+  .troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .swh-dock, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) { transition: none; }
 }
 .troom-qsearch .inline-search[data-open="1"] { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
 .troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: none;
@@ -4794,6 +4794,18 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .swh-dock.open .swh-pill { border-color: color-mix(in srgb, var(--brand-ink) 55%, transparent); }
 .swh-pill:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .swh-pill-code { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* ‏D1015: نقطةُ حالة السوق شارةٌ على زاوية شعار الكبسولة يحوطها لونُ الصفحة — وصفحةُ الشركة سطرٌ أسفلَ الأسطوانة المفتوحة */
+.swh-pill-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
+.swh-badge { position: absolute; inset-inline-start: -3px; bottom: -3px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--raised); pointer-events: none; }
+.swh-info { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; border-top: 1px solid var(--hairline);
+  border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }
+.swh-info:hover, .swh-info:focus-visible { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); }
+/* في صفّ الجوال غيرِ المكبَّر: الكبسولةُ بارتفاع رقاقات الصفّ (‏36px) فلا تعلو عليها ولا تُفيضه */
+.troom-mhead .swh-pill { min-height: 36px; gap: 3px; padding-inline: 2px 6px; font-size: 13.5px; border-width: 0; }
+.troom-mhead .swh-pill-logo > * { width: 22px; height: 22px; }
+.troom-mhead .swh-dock { z-index: 12; }
+@media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }
 .swh-pop { position: absolute; top: calc(100% + 10px); inset-inline-start: 0; width: 176px; border-radius: 16px; background: var(--card);
   border: 1px solid var(--hairline); box-shadow: 0 16px 40px color-mix(in srgb, var(--bg) 55%, transparent);
   transform-origin: top; animation: swhPop .2s cubic-bezier(.2,.8,.2,1) both; }   /* ‏D996: الكبسولةُ أعلى الشاشة — فالأسطوانةُ تنفتح إلى أسفل */
@@ -5644,7 +5656,8 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .uoa-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .uoa-sym, .uoa-copy { min-height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   border-radius: .6rem; background: var(--surface); color: var(--ink); font-weight: 800; padding: 0 8px; transition: background-color .2s ease; }
-.uoa-copy { color: var(--ink-muted); margin-inline-start: auto; }
+.uoa-copy { color: var(--ink-muted); }
+.uoa-k { flex: 1 1 auto; }   /* يدفع زرَّ النسخ إلى طرف السطر */
 .uoa-sym:hover, .uoa-copy:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
 .uoa-side { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 .uoa-side.call { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }

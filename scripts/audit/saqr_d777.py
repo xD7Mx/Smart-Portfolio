@@ -116,7 +116,7 @@ of = (ROOT / "frontend/src/components/saqr/OrderForm.tsx").read_text(encoding="u
 pf = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(encoding="utf-8")
 mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
 check('data-role="rl-views"' not in lab and "<SaqrDesk />" in lab and "OptionPicks" not in lab and '["options", "عقود الخيارات", Layers]' in desk
-      and '{tab === "options" && !sa && <OptionPicks />}' in desk and '!(sa && k === "options")' in desk
+      and '{tab === "options" && !sa && <OptionPicks />}' in desk and '!(sa && (k === "options" || k === "unusual"))' in desk
       and all(x in of for x in ('["mkt", "سوق"', '["lmt", "محدَّد"', '["stp", "إيقاف"', '["stp_lmt", "إيقافٌ محدَّد"', '["day", "اليوم"', '["gtc", "حتى الإلغاء"',
                                 '["none", "لا شيء"', '["tp", "جنيُ ربح"', '["sl", "وقفُ خسارة"', '["trail", "وقفٌ مطارِد"', '["bracket", "براكت"', 'data-role={`${role}-hint`}'))
       and '<ExitFields ex={ex} set={setEx} base={p.entry_px} role="sp-ord" />' in pf and "ordDesc(o)" in pf

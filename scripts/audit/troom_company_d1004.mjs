@@ -75,9 +75,9 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     localStorage.removeItem("sp_room_panes"); localStorage.removeItem("sp_room_bare"); } } catch { /* */ } }, theme);
   await ROUTE(page);
   await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-  await page.locator('[data-role="troom-mhead"] [data-role="troom-company"]').waitFor({ timeout: 15000 }).catch(() => {}); await sleep(1500);
+  await page.locator('[data-role="troom-mhead"] :is([data-role="troom-company"], [data-role="troom-dock-sym"])').waitFor({ timeout: 15000 }).catch(() => {}); await sleep(1500);
   const R = s => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) }; }, s);
-  const co = await R('[data-role="troom-mhead"] [data-role="troom-company"]'), px = await R('[data-role="troom-mhead"] [data-role="lq-price"]'),
+  const co = await R('[data-role="troom-mhead"] :is([data-role="troom-company"], [data-role="troom-dock-sym"])'), px = await R('[data-role="troom-mhead"] [data-role="lq-price"]'),
     qs = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"] .inline-search-btn'), mh = await R('[data-role="troom-mhead"]');
   const over = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]'); return m ? m.scrollWidth - m.clientWidth : -1; });
   // ٠ ‏D1008 (المالك 2026-12-11 بصورة الجوال: «علامةُ البحث متلاصقةٌ بعلامة الزائد — حرّك البحثَ لليمين»): الأيقونةُ نفسُها (لا صندوقُها) داخل صندوقها،
@@ -104,16 +104,23 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
-    const els = [...m.querySelectorAll('.troom-logo, .troom-code, .troom-sdot, [data-role="lq-price"], .troom-qsearch .inline-search, .troom-plus, :scope > button, :scope > * > button.ee-btn, .troom-lay-btn, .troom-wide-btn')]
+    const els = [...m.querySelectorAll('.troom-logo, .troom-code, .troom-sdot, .swh-pill, [data-role="lq-price"], .troom-qsearch .inline-search, .troom-plus, :scope > button, :scope > * > button.ee-btn, .troom-lay-btn, .troom-wide-btn')]
       .filter(e => e.getBoundingClientRect().width > 0).map(e => [e.className.toString().slice(0, 24) || e.dataset.role, e.getBoundingClientRect()]);
     const hits = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i][1], b = els[j][1];
       const pair = els[i][0] + " × " + els[j][0];
-      if (/troom-logo/.test(pair) && /troom-sdot/.test(pair) && innerWidth < 768) continue;   /* ‏D1012: شارةُ الحالة على زاوية الشعار في الجوال قصداً */
+      if (/troom-logo/.test(pair) && /troom-sdot/.test(pair) && innerWidth < 768) continue;
+      if (/swh-pill/.test(pair) && /troom-sdot|swh-badge/.test(pair)) continue;   /* ‏D1015: الشارةُ داخل الكبسولة قصداً */   /* ‏D1012: شارةُ الحالة على زاوية الشعار في الجوال قصداً */
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(pair); }
     return hits; });
   say(ov.length === 0, `${label}: ٤ب لا تراكبَ في الصفّ — الرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه`, JSON.stringify(ov.slice(0, 4)));
   // ١ الشركةُ تفتح نافذتها
-  await page.locator('[data-role="troom-mhead"] [data-role="troom-company"]').click().catch(() => {}); await sleep(700);
+  await page.locator('[data-role="troom-mhead"] :is([data-role="troom-company"], [data-role="troom-dock-sym"])').click().catch(() => {}); await sleep(500);
+  /* ‏D1015 (المالك 2026-12-11: «حركةُ الضغط على الشركة والتمرير حتى في وضع عدم التكبير»): في الجوال الكبسولةُ تفتح الأسطوانة، وصفحةُ الشركة سطرٌ فيها */
+  const pill = await page.locator('[data-role="troom-mhead"] [data-role="troom-dock-sym"]').count();
+  const pop = await page.locator('[data-role="troom-mhead"] [data-role="troom-wheel-pop"] .swh-item').count();
+  if (pill) await page.locator('[data-role="troom-wheel-info"]').click().catch(() => {});
+  await sleep(700);
+  if (vp.width < 768) say(pill === 1 && pop >= 2, `${label}: ١أ ‏D1015 في الجوال غيرِ المكبَّر كبسولةُ الأسطوانة مكانَ الشعار والرمز — النقرُ يفتح الأسطوانة`, JSON.stringify({ pill, pop }));
   const opened = await page.locator(".stock-sheet").count();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/d1004-sheet-${vp.width}-${theme}.png` }).catch(() => {});
   await page.keyboard.press("Escape").catch(() => {}); await sleep(600);
@@ -137,8 +144,8 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     `${label}: ٢ج ‏D1011 لا تكبيرَ عند التركيز — حقلُ البحث وكلُّ حقلٍ نصّيٍّ ظاهرٍ ‎≥16px‎، والحقلُ المفتوحُ زجاجٌ مُعتِمٌ مموَّه`, JSON.stringify(zoom));
   else say(/blur\(/.test(zoom.blur) && zoom.alpha < 1, `${label}: ٢ج ‏D1011 الحقلُ المفتوحُ زجاجٌ مُعتِمٌ مموَّه`, JSON.stringify(zoom));
   const fadeOpen = await page.evaluate(() => { const FADE = () => { const m = document.querySelector('[data-role="troom-mhead"]'); if (!m) return null;
-    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
-    const code = m.querySelector('.troom-ident .troom-code'), cs = e => getComputedStyle(e);
+    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .swh-dock, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
+    const code = m.querySelector('.troom-ident .troom-code, .troom-ident .swh-pill-code'), cs = e => getComputedStyle(e);
     return { n: els.length, hidden: els.every(e => cs(e).visibility === "hidden" && +cs(e).opacity === 0),
       shown: els.every(e => cs(e).visibility === "visible" && +cs(e).opacity === 1), ident: !!code && cs(code).visibility === "visible" && +cs(code).opacity === 1 }; }; return FADE(); });
   if (process.env.SHOTS) { await sleep(500); await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${process.env.SHOTS}/d1004-search-${vp.width}-${theme}.png` }).catch(() => {}); }
@@ -146,8 +153,8 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.locator('[data-role="search-sa"][data-symbol="2010"], [data-role="search-sa"]').first().click().catch(() => {}); await sleep(900);
   const sym2 = await page.evaluate(() => localStorage.getItem("sp_room_symbol"));
   await sleep(300); const fadeBack = await page.evaluate(() => { const FADE = () => { const m = document.querySelector('[data-role="troom-mhead"]'); if (!m) return null;
-    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
-    const code = m.querySelector('.troom-ident .troom-code'), cs = e => getComputedStyle(e);
+    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .swh-dock, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
+    const code = m.querySelector('.troom-ident .troom-code, .troom-ident .swh-pill-code'), cs = e => getComputedStyle(e);
     return { n: els.length, hidden: els.every(e => cs(e).visibility === "hidden" && +cs(e).opacity === 0),
       shown: els.every(e => cs(e).visibility === "visible" && +cs(e).opacity === 1), ident: !!code && cs(code).visibility === "visible" && +cs(code).opacity === 1 }; }; return FADE(); });
   // ٢ب ‏D1010 (المالك 2026-12-11: «عند تكبير البحث لا تضع خلفية — تتلاشى الخلفيةُ لحين إلغاء مربّع البحث»): ما خلف الحقل المفتوح يتلاشى كلُّه
@@ -158,6 +165,16 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       && openW && openW.w >= 200 && openW.l >= 0 && openW.r <= vp.width && mh2 && mh && Math.abs(mh2.h - mh.h) <= 1 && px2 && Math.abs(px2.l - px.l) <= 1,
     `${label}: ٢ البحثُ بعد السعر مباشرةً، ويتّسع فوق الصفّ دون أن يدفعه، والمختارُ يُفتح في الرسم بلا طلبِ إضافةٍ لأيّ قائمة`,
     JSON.stringify({ co, px, qs, openW, sym2, adds, mh: [mh && mh.h, mh2 && mh2.h], pxMoved: px && px2 && px2.l - px.l }));
+  /* ٥ ‏D1015: السحبُ العموديُّ على الكبسولة يبدّل الشركةَ في الجوال غيرِ المكبَّر كالتكبير */
+  if (vp.width < 768) {
+    const pb = await R('[data-role="troom-mhead"] [data-role="troom-dock-sym"]'), before = await page.evaluate(() => localStorage.getItem("sp_room_symbol"));
+    if (pb) { const x = pb.l + pb.w / 2, y = pb.t + pb.h / 2, cdp = await ctx.newCDPSession(page);   /* لمسٌ حقيقيّ — سابك آخرُ القائمة فالسحبُ للأسفل يعيد ما قبلها */
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let k = 1; k <= 8; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + 32 * k / 8 }] }); await sleep(45); }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(1500); }
+    const after = await page.evaluate(() => localStorage.getItem("sp_room_symbol"));
+    say(!!pb && !!after && after !== before, `${label}: ٥ ‏D1015 السحبُ على الكبسولة يبدّل الشركة دون تكبير`, JSON.stringify({ before, after }));
+  }
   say(over <= 1 && !errs.length, `${label}: ٣ الصفُّ بلا فيضٍ — بلا خطأ`, JSON.stringify({ over, errs }));
   await ctx.close();
 }

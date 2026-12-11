@@ -92,7 +92,7 @@ const ROUTE = async (page, sym) => {
 const S = page => page.evaluate(R0 => { const R = new Function("return " + R0)(); const q = s => document.querySelector(s);
   const mh = q('[data-role="troom-mhead"]');
   const vis = e => !!e && !!e.offsetParent && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
-  const kids = mh ? [...mh.querySelectorAll('[data-role="troom-wide"], [data-role="ee-btn"], [data-role="chart-read-btn"], [data-role="troom-layout"], [data-role="troom-options"], [data-role="troom-bare"], [data-role="lq-price"], .troom-code, .troom-logo')]
+  const kids = mh ? [...mh.querySelectorAll('[data-role="troom-wide"], [data-role="ee-btn"], [data-role="chart-read-btn"], [data-role="troom-layout"], [data-role="troom-options"], [data-role="troom-bare"], [data-role="lq-price"], .troom-code, .troom-logo, .swh-pill-code')]
     .filter(vis).map(e => ({ k: e.getAttribute("data-role") || e.className.split(" ")[0], lbl: e.querySelector(".tb-lbl") ? getComputedStyle(e.querySelector(".tb-lbl")).display : "", name: e.getAttribute("aria-label") || e.getAttribute("title") || "", ...R(e) })) : [];
   const pill = q('[data-role="troom-dock-sym"]'), top = q('[data-role="troom-one"] [data-role="pc-top"]');
   return { mh: R(mh), mhIn: mh ? (mh.closest('[data-role="troom-dock"]') ? "dock" : "section") : null, mhOver: mh ? mh.scrollWidth - mh.clientWidth : 0, kids,
@@ -130,7 +130,7 @@ for (const [label, theme, reduce] of [["الجوال · داكن", "dark", false
   await page.evaluate(() => localStorage.setItem("sp_room_symbol", "1120.SR")); await page.reload({ waitUntil: "load" }).catch(() => {});
   await page.locator('[data-role="troom-mhead"] [data-role="troom-wide"]').waitFor({ timeout: 15000 }).catch(() => {}); await sleep(1500);
   say(n0.mhIn === "section" && n0.top && n0.one && n0.mh && n0.mh.b <= n0.top.t + 2 && n0.top.t <= n0.one.t + 2 && n0.top.h <= 52 && n0.mh.b <= n0.one.t + 2 && oneRow(n0) && iconsOk(n0) && !n0.nm && n0.mhOver <= 1
-      && n0.kids.some(x => x.k === "lq-price") && n0.kids.some(x => x.k === "troom-code")
+      && n0.kids.some(x => x.k === "lq-price") && n0.kids.some(x => x.k === "troom-code" || x.k === "swh-pill-code") /* ‏D1015: الرمزُ في كبسولة الأسطوانة */
       && nu.kids.some(x => x.k === "troom-options") && oneRow(nu) && iconsOk(nu) && nu.mhOver <= 1 && nu.kids.every(x => x.l >= 0 && x.r <= nu.iw),
     `${label}: ١ ‏(D996) الصفُّ الخارجيّ سطرٌ واحدٌ أوّلَ الغرفة ثمّ شريطُ أدوات الرسم ثمّ الرسم (الشعار · الرمزُ بلا اسم · السعر · أيقوناتٌ ≥32px بلا اسمٍ ظاهر) — للسعوديّ وللأمريكيّ مع «عقود الخيارات» بلا فيض`,
     JSON.stringify({ top: n0.top, one: n0.one && [n0.one.t, n0.one.b], mh: n0.mh, sa: K(n0), us: K(nu), over: [n0.mhOver, nu.mhOver], nm: n0.nm }));

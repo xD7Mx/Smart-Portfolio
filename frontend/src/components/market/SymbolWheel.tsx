@@ -15,8 +15,11 @@ const IH = 32;                                   // ارتفاعُ السطر ا
 /* الرمزُ السعوديُّ يأتي من القائمة بلا «.SR» ومن البحث بها — فيُقارن بلا لاحقته، وإلّا وقفت العدسةُ على غير المفتوح */
 const key = (s: string) => s.replace(/\.SR$/i, "").toUpperCase();
 
-export default function SymbolWheel({ items: list, current, currentLabel, onPick, dock = false, logo }:
-  { items: WheelItem[]; current: string; currentLabel?: string; onPick: (s: string) => void; dock?: boolean; logo?: (s: string, size: number) => ReactNode }) {
+/* ‏D1015 (المالك 2026-12-11: «حركةُ الضغط على الشركة والتمرير حتى في وضع عدم التكبير»): الكبسولةُ نفسُها في صفّ الجوال غيرِ المكبَّر —
+   ونقطةُ حالة السوق شارةٌ على شعارها (‏badge)، وصفحةُ الشركة زرٌّ في الأسطوانة المفتوحة (‏onInfo) فلا يضيع ما كان للنقر على الشركة (‏D1004) */
+export default function SymbolWheel({ items: list, current, currentLabel, onPick, dock = false, logo, badge, onInfo, infoLabel }:
+  { items: WheelItem[]; current: string; currentLabel?: string; onPick: (s: string) => void; dock?: boolean; logo?: (s: string, size: number) => ReactNode;
+    badge?: ReactNode; onInfo?: () => void; infoLabel?: string }) {
   // المفتوحُ من خارج القائمة (بحثٌ أو عقد) أوّلُها — فالعدسةُ عليه دائماً، والقائمةُ تحته
   const items = useMemo(() => (list.some(x => key(x.s) === key(current)) ? list : [{ s: current, label: currentLabel || current }, ...list]),
     [list, current, currentLabel]);
@@ -157,11 +160,13 @@ export default function SymbolWheel({ items: list, current, currentLabel, onPick
   const it = items[idx];
   return (
     <div ref={box} className={"swh-dock" + (open ? " open" : "") + (drag ? " drag" : "")} data-role="troom-wheel" data-open={open ? "1" : "0"}>
-      {open && <div className="swh-pop" data-role="troom-wheel-pop">{view}</div>}
+      {open && <div className="swh-pop" data-role="troom-wheel-pop">{view}
+        {onInfo && <button type="button" className="swh-info" data-role="troom-wheel-info" onClick={() => { setOpen(false); onInfo(); }}>{infoLabel || "صفحةُ الشركة"}</button>}
+      </div>}
       <button type="button" className="swh-pill" data-role="troom-dock-sym" aria-haspopup="listbox" aria-expanded={open}
         aria-label={`الرمز ${it?.label || ""} — اسحب للأعلى أو الأسفل لتبديله، أو اضغط لاختياره`}
         onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={cancel} onKeyDown={onKey}>
-        {logo && it && logo(it.s, 22)}
+        {logo && it && <span className="swh-pill-logo">{logo(it.s, 22)}{badge && <span className="swh-badge" data-role="troom-sdot">{badge}</span>}</span>}
         <bdi dir="ltr" className="swh-pill-code">{it?.label}</bdi>
       </button>
     </div>

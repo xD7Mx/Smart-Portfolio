@@ -588,9 +588,18 @@ export default function TradeRoom() {
   })), [rows]);
   /* اختيارُ الأسطوانة يبدّل رمزَ الشاشة المختارة كـ«pick» — بلا تمريرٍ إلى الرسم (هو يملأ الشاشةَ في التكبير) */
   const pickWheel = (s: string) => { if (multiRef.current && activeRef.current > 0) setPane(activeRef.current, s); else setMain(s); };
+  /* ‏D1015: في الجوال غيرِ المكبَّر كبسولةُ الأسطوانة مكانَ الشعار والرمز — النقرُ يفتحها والسحبُ يبدّل الشركة كالتكبير */
+  const samek = (a: string) => a.replace(/\.SR$/i, "").toUpperCase();
+  const canWheel = rows.some(r => samek(r.symbol) !== samek(symbol));
+  const isCo = !isOption(symbol) && !symbol.startsWith("^") && /^[A-Z0-9.]+$/.test(symbol) && !label;
+  const coLabel = `صفحةُ ${nm || symbol.replace(".SR", "")}`;
+  const pillMode = phone && !wide && canWheel;
   const identityNode = (
           <span className="troom-ident flex items-center gap-1.5 min-w-0" data-role="troom-ident">
-            {(() => {
+            {pillMode ? (
+              <SymbolWheel dock items={wheelItems} current={symbol} currentLabel={wlabel(symbol, nm)} onPick={pickWheel}
+                logo={(s, n) => <CompanyLogo symbol={s} size={n} />} badge={headDot} onInfo={isCo ? () => setSheet(symbol) : undefined} infoLabel={coLabel} />
+            ) : (() => {
               const inner = (<>
                 <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} /></span>
                 {isOption(symbol) ? (() => { const o = parseOption(symbol)!; return (<>
@@ -608,8 +617,8 @@ export default function TradeRoom() {
                   title={`صفحةُ ${nm || symbol.replace(".SR", "")}`} aria-label={`صفحةُ ${nm || symbol.replace(".SR", "")}`}>{inner}</button>
               ) : inner;
             })()}
-            {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم، ومكانُ شارتها لزرّ «تحليل الرسم» */}
-            <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>
+            {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم؛ وفي الكبسولة (‏D1015) شارةٌ على شعارها */}
+            {!pillMode && !dock && <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>}
             {/* ‏D1002 (المالك 2026-12-11: «ضع السعرَ ونسبةَ التغيّر بجانب الشركة لا آخرَ الصفّ، وفي الجوال نسبةَ التغيّر بجانب السعر») */}
             <LiveQuote symbol={symbol} live={live} badge={false} />
             {/* ‏D1004 (المالك: «ضع علامةَ البحث للبحث المباشر بعد السعر بدون شرط الإضافة للقائمة»): ما يُختار يُفتح في الرسم ولا يُضاف لقائمة */}
@@ -797,7 +806,7 @@ export default function TradeRoom() {
         {dock && (
           <div ref={dockRef} className="troom-dock" data-role="troom-dock">
             <SymbolWheel dock items={wheelItems} current={paneSym(active)} currentLabel={wlabel(paneSym(active), nameOf(paneSym(active)))} onPick={pickWheel}
-              logo={(s, n) => <CompanyLogo symbol={s} size={n} />} />
+              logo={(s, n) => <CompanyLogo symbol={s} size={n} />} badge={headDot} onInfo={isCo ? () => setSheet(symbol) : undefined} infoLabel={coLabel} />
             {mheadNode}
           </div>
         )}
