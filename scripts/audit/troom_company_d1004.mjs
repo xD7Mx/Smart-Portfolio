@@ -102,16 +102,16 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.locator('[data-role="troom-mhead"] [data-role="troom-qsearch"] .inline-search-btn').click().catch(() => {}); await sleep(400);
   const openW = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"] .inline-search'), mh2 = await R('[data-role="troom-mhead"]'), px2 = await R('[data-role="troom-mhead"] [data-role="lq-price"]');
   const fadeOpen = await page.evaluate(() => { const FADE = () => { const m = document.querySelector('[data-role="troom-mhead"]'); if (!m) return null;
-    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > .lq, .troom-ident > .troom-addw, .troom-ident > .troom-sdot')];
+    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
     const code = m.querySelector('.troom-ident .troom-code'), cs = e => getComputedStyle(e);
     return { n: els.length, hidden: els.every(e => cs(e).visibility === "hidden" && +cs(e).opacity === 0),
       shown: els.every(e => cs(e).visibility === "visible" && +cs(e).opacity === 1), ident: !!code && cs(code).visibility === "visible" && +cs(code).opacity === 1 }; }; return FADE(); });
-  if (process.env.SHOTS) await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${process.env.SHOTS}/d1004-search-${vp.width}-${theme}.png` }).catch(() => {});
+  if (process.env.SHOTS) { await sleep(500); await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${process.env.SHOTS}/d1004-search-${vp.width}-${theme}.png` }).catch(() => {}); }
   await page.locator('[data-role="troom-mhead"] .inline-search-input').fill("سابك").catch(() => {}); await sleep(700);
   await page.locator('[data-role="search-sa"][data-symbol="2010"], [data-role="search-sa"]').first().click().catch(() => {}); await sleep(900);
   const sym2 = await page.evaluate(() => localStorage.getItem("sp_room_symbol"));
   await sleep(300); const fadeBack = await page.evaluate(() => { const FADE = () => { const m = document.querySelector('[data-role="troom-mhead"]'); if (!m) return null;
-    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > .lq, .troom-ident > .troom-addw, .troom-ident > .troom-sdot')];
+    const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
     const code = m.querySelector('.troom-ident .troom-code'), cs = e => getComputedStyle(e);
     return { n: els.length, hidden: els.every(e => cs(e).visibility === "hidden" && +cs(e).opacity === 0),
       shown: els.every(e => cs(e).visibility === "visible" && +cs(e).opacity === 1), ident: !!code && cs(code).visibility === "visible" && +cs(code).opacity === 1 }; }; return FADE(); });

@@ -4423,16 +4423,16 @@ html.light {
 .troom-qsearch .inline-search-btn { width: 32px; height: 32px; flex-basis: 32px; }
 /* ‏D1010 (المالك 2026-12-11 بصورة الجوال: «عند تكبير البحث لا تضع خلفية — تتلاشى الخلفيةُ لحين إلغاء مربّع البحث»): كانت أزرارُ الصفّ تُرى باهتةً
    خلف الحقل المفتوح؛ فما عدا هويّةِ الشركة والبحثِ نفسِه يتلاشى بانسيابٍ ما دام الحقلُ مفتوحاً، ويعود حين يُغلق */
-.troom-mhead .troom-ident > :is(.troom-sdot, .lq, .troom-addw, .troom-inlist), .troom-mhead > :not(.troom-ident) {
+.troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) {
   transition: opacity .18s ease, visibility .18s ease;
 }
-.troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) .troom-ident > :is(.troom-sdot, .lq, .troom-addw, .troom-inlist),
+.troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch),
 .troom-mhead:has(.troom-qsearch .inline-search[data-open="1"]) > :not(.troom-ident) { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .troom-mhead .troom-ident > :is(.troom-sdot, .lq, .troom-addw, .troom-inlist), .troom-mhead > :not(.troom-ident) { transition: none; }
+  .troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) { transition: none; }
 }
 .troom-qsearch .inline-search[data-open="1"] { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
-.troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent); }
+.troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: none; }   /* ‏D1010: بلا ظلٍّ — كان حبرُ الظلّ فاتحاً في الداكن فيُرى هالةً خلف الحقل */
 @media (prefers-reduced-motion: reduce) { .troom-colink { transition: none; } }
 .troom-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--hairline); animation: fadeUp .24s ease-out both; }
 @media (min-width: 1024px) { .troom-grid.g2, .troom-grid.g4 { grid-template-columns: minmax(0, var(--fa, 1fr)) minmax(0, var(--fb, 1fr)); } }
