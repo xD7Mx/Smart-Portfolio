@@ -13,7 +13,7 @@ import { dday, hhmm } from "./saqr";
 type Alert = { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; dte?: number; date: string; at: string;
   vol: number; oi: number; prem: number; entry: number; peak: number; peak_pct: number; cur: number; status: string;
   rule_pct?: number | null; rule_why?: string; etf?: boolean; src?: "live" | "hist"; bucket?: "dte1" | "dte14" | "dte60" };
-type Cell = { tp: number; sl: number | null; n: number; win: number | null; avg: number | null };
+type Cell = { tp: number; sl: number | null; n: number; win: number | null; avg: number | null; n_all?: number; win_all?: number | null; avg_all?: number | null };
 type Part = { n: number; open: number; peak: Record<string, number>; max_peak: number; rule_n: number; rule_win: number | null; rule_avg: number | null; grid?: Cell[] };
 type PK = "all" | "call" | "put" | "company" | "etf" | "dte1" | "dte14" | "dte60" | "live" | "hist";
 type View = { at?: string | null; rule: { tp: number; sl: number; cost?: number }; criteria: { max_dte: number; min_vol: number; vol_oi: number; min_prem: number; hist_dte?: number };
@@ -88,7 +88,8 @@ export default function SaqrUnusual() {
   if (!v) return <div className="sq-card card" data-role="uoa"><p className="sq-muted">غير متوفّر الآن.</p></div>;
   const s = v.stats[part] || v.stats.all;
   const grid = s.grid || [];
-  const best = grid.filter(c => c.n >= 5 && c.avg != null).sort((a, b) => (b.avg || 0) - (a.avg || 0))[0];
+  /* ‏D1022: الحكمُ على الكلّ (المحسومُ بنتيجته والقائمُ بسعره الآن) — لا على المحسوم وحده، فقانونٌ بلا وقفٍ لا يبدو رابحاً لأنّ خاسريه لم يُغلقوا */
+  const best = grid.filter(c => (c.n_all ?? c.n) >= 5 && (c.avg_all ?? c.avg) != null).sort((a, b) => ((b.avg_all ?? b.avg) || 0) - ((a.avg_all ?? a.avg) || 0))[0];
   const shown = more ? list : list.slice(0, 30);
   const copy = (c: string) => { copyText(c); setCopied(c); setTimeout(() => setCopied(""), 1400); };
   const openChart = (sym: string) => { try { localStorage.setItem("sp_room_symbol", sym); } catch { /* */ } nav("/watchlist"); };
@@ -132,7 +133,7 @@ export default function SaqrUnusual() {
         </div>
         {grid.length > 0 && (
           <div className="uoa-grid" data-role="uoa-grid">
-            <small>محاكاةُ الأهداف — متوسّطُ الربح لكلّ صفقة <span className="sq-muted">(ونسبةُ الفوز)</span></small>
+            <small>محاكاةُ الأهداف — متوسّطُ الربح لكلّ صفقة <span className="sq-muted">(الكلّ: المحسومُ بنتيجته والقائمُ بسعره الآن · ونسبةُ الفوز · والعدد)</span></small>
             <div className="uoa-tbl">
               <table>
                 <thead><tr><th>الهدف</th><th>بلا وقف</th><th>وقف <Num v="-35%" /></th><th>وقف <Num v="-50%" /></th></tr></thead>
@@ -142,8 +143,8 @@ export default function SaqrUnusual() {
                       {[null, -35, -50].map(sl => { const c = grid.find(x => x.tp === tp && x.sl === sl);
                         const on = !!best && best.tp === tp && best.sl === sl;
                         return <td key={String(sl)} className={on ? "best" : ""} data-tp={tp} data-sl={String(sl)}>
-                          <b className={tn(c?.avg)}><Num v={sg(c?.avg)} /></b>
-                          <span className="sq-muted"><Num v={c?.win == null ? "—" : c.win.toFixed(0) + "%"} /> · <Num v={String(c?.n ?? 0)} /></span></td>; })}
+                          <b className={tn(c?.avg_all ?? c?.avg)}><Num v={sg(c?.avg_all ?? c?.avg)} /></b>
+                          <span className="sq-muted"><Num v={(c?.win_all ?? c?.win) == null ? "—" : (c!.win_all ?? c!.win)!.toFixed(0) + "%"} /> · <Num v={String(c?.n_all ?? c?.n ?? 0)} /></span></td>; })}
                     </tr>
                   ))}
                 </tbody>

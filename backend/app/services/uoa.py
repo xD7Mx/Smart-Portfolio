@@ -225,8 +225,13 @@ def stats(alerts: list[dict]) -> dict:
                 res = [sim(x.get("entry") or 0, x.get("path") or [], tp / 100, (sl / 100 if sl is not None else None),
                            (x.get("expiry") or "9999") < _today()) for x in xs]
                 fin = [r[0] for r in res if r[2] and r[0] is not None]
+                # ‏D1022 (قِيس على الخادم: «بلا وقف» أعطى فوزاً 100٪ — لأنّ المحسومَ فيه هو ما بلغ الهدفَ وحده والباقي مفتوحٌ لم يُحسب):
+                # المتوسّطُ على الكلّ — المحسومُ بنتيجته والقائمُ بسعره الآن — فلا يُختار قانونٌ لأنّ خاسريه لم يُغلقوا بعد
+                allp = [r[0] for r in res if r[0] is not None]
                 grid.append({"tp": tp, "sl": sl, "n": len(fin), "win": round(100 * sum(1 for p in fin if p > 0) / len(fin), 1) if fin else None,
-                             "avg": round(sum(fin) / len(fin), 1) if fin else None})
+                             "avg": round(sum(fin) / len(fin), 1) if fin else None,
+                             "n_all": len(allp), "win_all": round(100 * sum(1 for p in allp if p > 0) / len(allp), 1) if allp else None,
+                             "avg_all": round(sum(allp) / len(allp), 1) if allp else None})
         return {"n": n, "open": sum(1 for x in xs if x.get("status") != "منتهية"),
                 "peak": {str(L): sum(1 for x in xs if (x.get("peak_pct") or 0) >= L) for L in LEVELS},
                 "max_peak": max([x.get("peak_pct") or 0 for x in xs] or [0]),

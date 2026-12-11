@@ -12,6 +12,7 @@
     python3 scripts/audit/uoa_d1014.py
 """
 import asyncio
+import json
 import os
 import sys
 import tempfile
@@ -176,6 +177,15 @@ check(rw.get("calls") == 25 and len(wa) == 25 and all(x["contract"].startswith("
 sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text(encoding="utf-8")
 check('id="uoa_night_boot"' in sch and 'add_job(job_uoa_night, CronTrigger(hour=1, minute=20)' in sch and '.get("state") == "open":\n            return\n        from app.services import uoa' in sch,
       "٩ ‏D1016 الماضي يُملأ ليلاً وبعد الإقلاع أيضاً (لا ينتظر ليلة)، ولا يعمل والجلسةُ مفتوحة — حصّتُها للرصد الحيّ")
+
+# ١٠ (‏D1022) محاكاةُ الأهداف بلا انحياز: «بلا وقف» لا يُحسب فيه المحسومُ وحده (ما بلغ الهدفَ فقط) — بل الكلُّ والقائمُ بسعره الآن
+win_one = {"entry": 1.0, "expiry": "2099-01-01", "path": [["d1", 1.6, 1.0, 1.5]]}            # بلغ +50٪
+lose_open = {"entry": 1.0, "expiry": "2099-01-01", "path": [["d1", 1.1, 0.2, 0.3]]}           # هبط 70٪ ولم يُغلق بلا وقف
+gx = {(c["tp"], c["sl"]): c for c in U.stats([dict(win_one, type="call", symbol="A"), dict(lose_open, type="call", symbol="B")])["all"]["grid"]}
+c = gx[(50, None)]
+check(c["n"] == 1 and c["win"] == 100.0 and c["n_all"] == 2 and c["win_all"] == 50.0 and c["avg_all"] < 0,
+      "١٠ ‏D1022 محاكاةُ الأهداف على الكلّ: بلا وقفٍ لا يُعطى فوزاً 100٪ لأنّ خاسرَه لم يُغلق — القائمُ يُحسب بسعره الآن (‏50٪ فوزاً ومتوسّطٌ سالب)",
+      json.dumps(c, ensure_ascii=False))
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)
