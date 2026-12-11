@@ -4406,6 +4406,17 @@ html.light {
 .troom-sdot { display: inline-flex; align-items: center; }
 .troom-mhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); }
 .troom-mhead .lq { margin-inline-start: 4px; }
+/* ‏D1004: الشركةُ زرٌّ يفتح نافذتها — بلا شكل زرّ، واسمُها يُسطَّر عند المرور؛ والبحثُ المباشرُ بعد السعر يطفو فوق الصفّ حين يُفتح
+   فلا يدفع ما بعده (المالك 2026-12-11: «ضع علامةَ البحث بعد السعر بدون شرط الإضافة للقائمة») */
+.troom-colink { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; padding: 0 2px; border: 0; border-radius: 8px;
+  background: transparent; color: inherit; cursor: pointer; text-align: start; transition: background-color .15s ease; }
+.troom-colink:hover .troom-code, .troom-colink:focus-visible .troom-code { text-decoration: underline; text-underline-offset: 3px; }
+.troom-colink:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.troom-dock .troom-colink { display: none; }
+.troom-qsearch { position: relative; flex: none; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; }
+.troom-qsearch .inline-search { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); z-index: 45; }
+.troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent); }
+@media (prefers-reduced-motion: reduce) { .troom-colink { transition: none; } }
 .troom-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--hairline); animation: fadeUp .24s ease-out both; }
 @media (min-width: 1024px) { .troom-grid.g2, .troom-grid.g4 { grid-template-columns: minmax(0, var(--fa, 1fr)) minmax(0, var(--fb, 1fr)); } }
 .troom-pane { min-width: 0; background: var(--card); }
@@ -4783,7 +4794,13 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   /* ‏D1002 (المالك 2026-12-11: «في الجوال أضف نسبةَ التغيّر بجانب السعر»): النسبةُ وحدها بلونها بجانب السعر — والفرقُ بالريال يبقى للحاسوب */
   .troom-mhead .lq-px-wrap { flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }   /* السعرُ ونسبتُه تحته — بلا عرضٍ زائدٍ يُفيض الصفّ */
   .troom-mhead .lq-ch { font-size: 10.5px; }
-  .troom-mhead .lq { order: 1; margin-inline-start: 2px; margin-inline-end: auto; flex: none; }
+  .troom-mhead .lq { order: 1; margin-inline-start: 2px; margin-inline-end: 0; flex: none; }
+  .troom-mhead .troom-qsearch { order: 1; margin-inline-end: auto; }   /* ‏D1004: الرمزُ ثمّ السعرُ ثمّ البحث، والأيقوناتُ بعدها */
+  /* والحقلُ المفتوحُ يمتدّ على عرض الصفّ كلّه — من الأيقونة كان يخرج عن الشاشة (قِيس: حافّتُه ‎−46px) */
+  .troom-mhead { position: relative; }
+  /* مفتوحاً وحده: غلافُ مكوّن البحث نفسِه كان مرجعَ الموضع (‏24px)، فيُطلَق ليصير الصفُّ مرجعَه — ومغلقاً تبقى الأيقونةُ في مكانها */
+  .troom-mhead .troom-qsearch:has(.inline-search[data-open="1"]), .troom-mhead .troom-qsearch:has(.inline-search[data-open="1"]) > * { position: static; }
+  .troom-mhead .troom-qsearch .inline-search[data-open="1"] { inset-inline: 6px; width: auto; }
   .troom-mhead .troom-addw, .troom-mhead .troom-inlist { order: 3; }   /* ‏D1002: السعرُ يلي الرمزَ مباشرةً، و«+» مع الأيقونات */
   .troom-mhead .troom-layctl, .troom-mhead .troom-wide-btn, .troom-mhead .ee-btn, .troom-mhead .troom-oc { flex: none; }
 }

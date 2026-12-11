@@ -24,6 +24,7 @@ import { useIsMember } from "../../hooks/useMe";
 import CompanyLogo from "../common/CompanyLogo";
 import CheckBox from "../common/CheckBox";
 import InlineStockSearch from "./InlineStockSearch";
+import StockSheet from "./StockSheet";
 import LayoutMenu, { type Preset } from "./LayoutMenu";
 import { MARKET_NAME } from "../../data/marketCatalog";
 import PaneSplitters from "./PaneSplitters";
@@ -126,6 +127,8 @@ export default function TradeRoom() {
   };
   const [editing, setEditing] = useState(false);
   const [chainFor, setChainFor] = useState<string | null>(null);
+  /* ‏D1004 (المالك 2026-12-11: «اجعل الضغطَ على الشركة يفتح صفحتها»): نافذةُ الشركة نفسُها في السوق والمحفظة — تُفتح فوق الغرفة فلا يُغادرها */
+  const [sheet, setSheet] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   /* ‏D782: القوائمُ المخفيّة، والقسمُ الثاني، وعددُ الشاشات — اختياراتُ عرضٍ تُحفظ في المتصفّح */
   const [hidden, setHiddenState] = useState<string[]>(() => lsList("sp_room_hidden"));
@@ -587,18 +590,30 @@ export default function TradeRoom() {
   const pickWheel = (s: string) => { if (multiRef.current && activeRef.current > 0) setPane(activeRef.current, s); else setMain(s); };
   const identityNode = (
           <span className="troom-ident flex items-center gap-1.5 min-w-0" data-role="troom-ident">
-            <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} /></span>
-            {isOption(symbol) ? (() => { const o = parseOption(symbol)!; return (<>
-              <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">{optionTitle(o)}</span>
-              <span className="troom-osub troom-nm tabular-nums">{optionSub(o)}</span>
-            </>); })() : (<>
-              <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{label || symbol.replace(".SR", "")}</span>
-              {!label && <span className="troom-nm text-[12px] text-[var(--ink-muted)] truncate max-w-[40vw] lg:max-w-[180px]">{nm}</span>}
-            </>)}
+            {(() => {
+              const inner = (<>
+                <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} /></span>
+                {isOption(symbol) ? (() => { const o = parseOption(symbol)!; return (<>
+                  <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">{optionTitle(o)}</span>
+                  <span className="troom-osub troom-nm tabular-nums">{optionSub(o)}</span>
+                </>); })() : (<>
+                  <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{label || symbol.replace(".SR", "")}</span>
+                  {!label && <span className="troom-nm text-[12px] text-[var(--ink-muted)] truncate max-w-[40vw] lg:max-w-[180px]">{nm}</span>}
+                </>)}
+              </>);
+              /* ‏D1004: الشركةُ (لا العقدُ ولا المؤشّرُ ولا السلعة) زرٌّ يفتح نافذتها */
+              const isCompany = !isOption(symbol) && !symbol.startsWith("^") && /^[A-Z0-9.]+$/.test(symbol) && !label;
+              return isCompany ? (
+                <button type="button" className="troom-colink" onClick={() => setSheet(symbol)} data-role="troom-company"
+                  title={`صفحةُ ${nm || symbol.replace(".SR", "")}`} aria-label={`صفحةُ ${nm || symbol.replace(".SR", "")}`}>{inner}</button>
+              ) : inner;
+            })()}
             {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم، ومكانُ شارتها لزرّ «تحليل الرسم» */}
             <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>
             {/* ‏D1002 (المالك 2026-12-11: «ضع السعرَ ونسبةَ التغيّر بجانب الشركة لا آخرَ الصفّ، وفي الجوال نسبةَ التغيّر بجانب السعر») */}
             <LiveQuote symbol={symbol} live={live} badge={false} />
+            {/* ‏D1004 (المالك: «ضع علامةَ البحث للبحث المباشر بعد السعر بدون شرط الإضافة للقائمة»): ما يُختار يُفتح في الرسم ولا يُضاف لقائمة */}
+            <span className="troom-qsearch" data-role="troom-qsearch"><InlineStockSearch global onPick={s => pick(s)} onChain={u => setChainFor(u)} /></span>
             {owner && (inList ? (
               <span className="troom-inlist" data-role="troom-inlist" title={`في «${group?.name || "القائمة"}»`} aria-label="في القائمة"><Check size={14} /></span>
             ) : (
@@ -819,6 +834,7 @@ export default function TradeRoom() {
             <PaneSplitters grid={gridRef} n={layoutN} a={sz.a} b={sz.b} onChange={setSize} onCommit={() => { saveSizes(); fitTries.current = 0; }} onReset={() => { resetSize(); fitTries.current = 0; }} />
           </div>
         )}
+        {sheet && <StockSheet symbol={sheet} onClose={() => setSheet(null)} />}
         {chainFor && (
           <OptionChain underlying={chainFor} onClose={() => setChainFor(null)}
             onPick={c => { setChainFor(null); pick(c); }}
