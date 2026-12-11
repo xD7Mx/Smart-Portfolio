@@ -949,19 +949,24 @@ def levels_of(m: dict) -> dict:
 
 
 def pick_note(k: dict) -> str:
+    """‏D1007 (المالك 2026-12-11: «اجعل البدايةَ مباشرةً للملاحظة الفنية لا تبريرَ يبدأ من فرص صقر… مُحكمةٌ مختصرةٌ تغني عن الكلام الزائد»):
+    نمطُ الرسم أوّلاً، ثمّ موضعُ السعر من متوسّطيه كما هو (فوقُهما أو دونهما أو بينهما — لا «فوق» مسلَّمة)، والقوةُ النسبيةُ ومنطقتُها،
+    وإشارةُ الماكد — لا حكمَ صقر ولا درجتَه ولا القيمةَ العادلة (ليست فنية). وما لا مصدرَ له يُسكَت عنه."""
     s = []
-    if k.get("saqr"):
-        q = k["saqr"]
-        s.append(f"من فرص صقر اليوم: «{q.get('setup') or 'فرصة الرسم'}» وحكمُه {q.get('verdict')} ({q.get('score')}/100)")
-    if k.get("sma50") and k.get("sma200"):
-        s.append(f"يتداول السهم فوق متوسّطيه لخمسين يوماً ({n2(k['sma50'])}) ومئتي يوم ({n2(k['sma200'])})")
+    setup = ((k.get("saqr") or {}).get("setup") or "").strip()
+    if setup:
+        s.append(setup)
+    c, m50, m200 = k.get("close"), k.get("sma50"), k.get("sma200")
+    if c and m50 and m200:
+        pos = "فوق" if c > m50 and c > m200 else "دون" if c < m50 and c < m200 else "بين"
+        s.append(f"{pos} متوسّطي 50 و200 يوم ({n2(m50)} · {n2(m200)})")
     if k.get("rsi") is not None:
-        s.append(f"القوةُ النسبية عند {k['rsi']:.0f}")
-    if (k.get("macd_hist") or 0) > 0:
-        s.append("الماكد إيجابيّ")
-    if k.get("upside") is not None:
-        s.append(f"الصعودُ إلى القيمة العادلة {k['upside']:.0f}%")
-    return (s[0] + "".join("، و" + x for x in s[1:]) + ".") if s else ""
+        r = float(k["rsi"])
+        s.append(f"القوةُ النسبية {r:.0f}" + (" — تشبّعُ شراء" if r >= 70 else " — تشبّعُ بيع" if r <= 30 else ""))
+    h = k.get("macd_hist")
+    if h is not None and h != 0:
+        s.append("الماكد إيجابيّ" if h > 0 else "الماكد سلبيّ")
+    return ("، ".join(s) + ".") if s else ""
 
 
 # ── الرسوم (SVG) ───────────────────────────────────────────────────────────
