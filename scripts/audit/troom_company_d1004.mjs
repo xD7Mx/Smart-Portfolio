@@ -89,6 +89,19 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     `${label}: ٠ ‏D1008 أيقونةُ البحث داخل صندوقها تلي السعرَ مباشرةً (≤12px)، وبينها وبين «+» فسحةٌ (≥6px) — لا تلتصق به`,
     JSON.stringify({ btn: qs && [qs.l, qs.r], box: box && [box.l, box.r], toPrice: lqb && qs && lqb.l - qs.r, toPlus: sep }));
   if (SHOTS) await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${SHOTS}/d1008-row-${vp.width}-${theme}.png` }).catch(() => {});
+  // ٤ ‏D1012 (المالك 2026-12-11: «الأيقوناتُ بجانب مربّع البحث — وحِّد تنسيقَ التصميم على الصفّ»): في الجوال كلُّ أيقونةٍ في الصفّ رقاقةٌ واحدة —
+  // الارتفاعُ والانحناءُ والسطحُ والحدُّ وحبرُ الأيقونة سواء (والبحثُ و«+» منها)
+  if (vp.width < 768) {
+    const chips = await page.evaluate(() => [...document.querySelectorAll('[data-role="troom-mhead"] :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc), [data-role="troom-mhead"] .troom-qsearch .inline-search')]
+      .filter(e => e.getBoundingClientRect().width > 0).map(e => { const c = getComputedStyle(e), r = e.getBoundingClientRect();
+        return { k: e.className.split(" ").find(x => /troom-plus|ee-btn|wide-btn|lay-btn|troom-oc|inline-search/.test(x)), h: Math.round(r.height), w: Math.round(r.width), rad: c.borderTopLeftRadius,
+          bg: c.backgroundColor, bd: c.borderTopColor, ink: c.color }; }));
+    const same = f => new Set(chips.map(f)).size === 1;
+    say(chips.length >= 5 && chips.some(c => /inline-search/.test(c.k)) && chips.some(c => /troom-plus/.test(c.k)) && same(c => c.h) && same(c => c.rad) && same(c => c.bg) && same(c => c.bd) && same(c => c.ink)
+        && chips.every(c => c.h >= 36 && c.w >= 36),
+      `${label}: ٤ ‏D1012 أيقوناتُ الصفّ رقاقةٌ واحدة (البحثُ و«+» وأزرارُ الأدوات): ارتفاعٌ ‎≥36px‎ وانحناءٌ وسطحٌ وحدٌّ وحبرٌ واحد`,
+      JSON.stringify(chips.map(c => [c.k, c.h, c.w, c.rad, c.bg, c.ink])));
+  }
   // ١ الشركةُ تفتح نافذتها
   await page.locator('[data-role="troom-mhead"] [data-role="troom-company"]').click().catch(() => {}); await sleep(700);
   const opened = await page.locator(".stock-sheet").count();
