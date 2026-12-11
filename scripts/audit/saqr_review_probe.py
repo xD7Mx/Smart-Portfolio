@@ -34,7 +34,21 @@ for g in (st.get("log") or [])[-8:]:
 try:
     from app.services import uoa
     v = uoa.view(5)
-    print("══ الصفقاتُ غيرُ الاعتيادية:", json.dumps(v.get("stats", {}).get("all", {}), ensure_ascii=False)[:400], "· الماضي", v.get("bf"))
+    a_ = v.get("stats", {}).get("all", {})
+    print("══ الصفقاتُ غيرُ الاعتيادية: الماضي", v.get("bf"), "· النطاق", v.get("scope"), "· الرصد", v.get("job"))
+    print("   الكلّ:", {k: a_.get(k) for k in ("n", "open", "peak", "max_peak", "rule_n", "rule_win", "rule_avg")})
+    for k in ("live", "hist", "call", "put", "dte1", "dte14", "dte60"):
+        x = v.get("stats", {}).get(k, {})
+        print(f"   {k}: n={x.get('n')} لمس40={x.get('peak', {}).get('40')} لمس100={x.get('peak', {}).get('100')} فوز={x.get('rule_win')} متوسّط={x.get('rule_avg')}")
+    g = [c for c in a_.get("grid") or [] if c.get("n")]
+    for c in sorted(g, key=lambda c: -(c.get("avg") or -999))[:6]:
+        print(f"   هدف +{c['tp']}% وقف {c['sl']}: n={c['n']} فوز={c['win']}% متوسّط={c['avg']}%")
+    try:
+        from app.services import presession as PS
+        pv = PS.view()
+        print("══ خطّةُ ما قبل الافتتاح:", pv.get("at"), "بنود", len(pv.get("items") or []), "أحداث", len(pv.get("events") or []))
+    except Exception as e:                                        # noqa: BLE001
+        print("══ خطّةُ ما قبل الافتتاح: غيرُ متاحة", type(e).__name__)
 except Exception as e:                                            # noqa: BLE001
     print("══ الصفقاتُ غيرُ الاعتيادية: غيرُ منشورةٍ بعد على الخادم", type(e).__name__)
 from app.services import usage_tracker as UT  # noqa: E402
