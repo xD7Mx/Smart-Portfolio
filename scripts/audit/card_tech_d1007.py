@@ -9,9 +9,12 @@
 import os
 import pathlib
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-os.environ.setdefault("LASTGOOD_PATH", "/tmp/lastgood_d1007.json")
+_SB = tempfile.mkdtemp(prefix="d1007_")                      # مخزنُ حالةٍ مؤقّتٌ قبل استيراد المحرّك (‏audit_sandbox)
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
 sys.path.insert(0, str(ROOT / "backend"))
 fail = 0
 
