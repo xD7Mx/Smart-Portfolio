@@ -691,6 +691,7 @@ python3 scripts/audit/last_seen_d1003.py || _note "$LINENO"   # ‏D1003: آخر
 python3 scripts/audit/private_fetch_d1005.py || _note "$LINENO"   # ‏D1005: الخادمُ يسحب برمز المهمّة — النشرُ لا يتعطّل إن صار المستودعُ خاصّاً
 python3 scripts/audit/card_tech_d1007.py || _note "$LINENO"   # ‏D1007: سطرُ الرسم الفنيّ المختصر على بطاقات الفرص والعقود
 python3 scripts/audit/ema_defaults_d1009.py || _note "$LINENO"   # ‏D1009: متوسّطُ 50 برتقاليّ، و20 و50 يعملان افتراضاً
+python3 scripts/audit/saqr_funnel_d1013.py || _note "$LINENO"   # ‏D1013: صقر الأمريكيّ يشتقّ العقودَ من فرص اليوم حين يقصر الدفتر
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ

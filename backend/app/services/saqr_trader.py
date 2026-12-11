@@ -480,6 +480,7 @@ def day_cap(st: dict, pf: dict | None = None) -> int:
 
 
 BOOK_REFRESH_S = 3600
+OPP_DEEP = 6                                  # ‏D1013: عددُ فرص اليوم التي تُفحص سلاسلُها في الدورة الواحدة حين لا يكفي الدفتر
 
 
 def cooling(st: dict, sym: str, now: datetime) -> bool:
@@ -861,6 +862,41 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
             no(it, why_a)
             continue
         cands.append((it, x, side))
+    # ‏D1013 (المالك 2026-12-11: «لماذا صقرٌ الأمريكيُّ لا يجعلني أربح… العجزُ والكسلُ والخمول»): قِيس على الخادم — دفترُ ميزانية ‎200$‎ عقدٌ واحد
+    # (‏NIO بيعٌ لعام 2027 منذ 23 نوفمبر)، والدخولُ تقاطعُ الدفتر مع فرص اليوم الموافَق عليها، فبقي التقاطعُ فارغاً ولم يدخل صفقةً منذ 4 ديسمبر
+    # مع 36 فرصةً في المسح. فإن قصر الدفترُ عن المقاعد اشتُقّت العقودُ من فرص اليوم الموافَق عليها نفسِها: أفضلُ عقدٍ حيٍّ ضمن الميزانية
+    # (‏best_for: قواعدُ صقر وتآكلٌ محدود وحكمُ المستشار)، ثمّ البواباتُ نفسُها بعدها — الخوارزميةُ ورسمُ العقد وحكمُ صقر لحظةَ الشراء ونسبةُ النجاح
+    if len(cands) < max(3, 3 * need):
+        from app.services import option_advisor as AD
+        have = {it["symbol"] for it in recs} | held          # ما غطّاه الدفترُ (قُبل أو رُفض بسببه) لا يُعاد من الفرص فيُمحى سببُه
+        rank = lambda kv: -(((kv[1].get("council") or {}).get("score") or 0) * 1000 + (kv[1].get("quality") or 0))   # noqa: E731
+        tried = 0
+        for sym_, x in sorted(opps.items(), key=rank):
+            if tried >= OPP_DEEP or len(cands) >= max(3, 3 * need):
+                break
+            if sym_ in have or cooling(st, sym_, now):
+                continue
+            side = "long" if x.get("side") == "long" else "short"
+            stub = {"symbol": sym_, "name": x.get("name"), "contract": None}
+            if side == "short" and c["sides"] == "calls":
+                continue
+            why_a = AL.gate(x.get("algo"))
+            if why_a:
+                no(stub, why_a)
+                continue
+            tried += 1
+            try:
+                k, why_k = await best_for(sym_, side == "long", min(budget, st["cash"]), x.get("tr") or {}, await AD._context(sym_))
+            except Exception as e:                                # noqa: BLE001
+                k, why_k = None, f"تعذّر فحصُ سلسلته ({type(e).__name__})"
+            if not k:
+                no(stub, why_k or "لا عقدَ يستوفي قواعد صقر ضمن الميزانية")
+                continue
+            cands.append(({"symbol": sym_, "name": k.get("name") or x.get("name"), "contract": k["contract"], "type": k.get("type") or ("call" if side == "long" else "put"),
+                           "strike": k.get("strike"), "expiry": k.get("expiry"), "t": k.get("t"), "target": k.get("target"), "target_label": k.get("target_label"),
+                           "opened": now.date().isoformat(), "src": "opps",
+                           "card": {"score": k.get("score"), "iv": k.get("iv"), "delta": k.get("delta"), "reasons": list(k.get("pros") or [])[:3]}}, x, side))
+            have.add(sym_)
     pos = None
     ctx = None
     bought, first = 0, None                                     # ‏D977: الأوّلُ شراءً أعلاها درجةً — هو ما تُبلِغ به الدورة
@@ -903,7 +939,8 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
         k = {**{y: it.get(y) for y in ("contract", "symbol", "name", "type", "strike", "expiry", "t", "target", "target_label")},
              "delta": card.get("delta"), "iv": card.get("iv"), "ask": q["ask"], "bid": q["bid"], "price": q["price"], "dte": q["dte"],
              "stop": round(q["ask"] * (1 - c["opt_stop"] / 100), 4), "take_x": c["take_x"], "tech": CS.tech_note(x, True)}
-        why = [f"من «عقود الخيارات» (دفترُ {bk}$ · توصيةٌ منذ {it.get('opened')}): درجةُ {card.get('score', 0):.0f} من 100.",
+        why = [(f"من فرص اليوم مباشرةً (‏D1013): أفضلُ عقدٍ حيٍّ ضمن ميزانية {budget:,.0f}$ — درجتُه {card.get('score') or 0:.0f} من 100." if it.get("src") == "opps"
+                else f"من «عقود الخيارات» (دفترُ {bk}$ · توصيةٌ منذ {it.get('opened')}): درجةُ {card.get('score', 0):.0f} من 100."),
                AL.line(x.get("algo")), f"{kv['name']}: {kv['say']}.",
                f"حكمُ صقر لحظةَ الشراء: {bd['verdict']} ({bd['score']}/100) · {bd['oks']} شاهدٌ يؤيّد · {bd['warns']} تحفّظ.",
                *CN.lines(bd),
@@ -919,14 +956,14 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
                     "algo": x.get("algo"),
                     "why": f"الخوارزمية «{(x.get('algo') or {}).get('grade_ar', '')}» · صقر يوافق ({bd['score']}/100) وقراءتُه «{lk['decision']}»"
                            + (f" · نسبةُ النجاح {p30:.0f}٪" if p30 is not None else "")})
-        log(st, "buy", f"شراءٌ آليٌّ من «عقود الخيارات»: {qty} × {_title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f}$) — "
+        log(st, "buy", f"شراءٌ آليٌّ {'من فرص اليوم' if it.get('src') == 'opps' else 'من «عقود الخيارات»'}: {qty} × {_title(pos)} بسعر {pos['entry_px']:.2f} (الكلفة مع العمولة {pos['cost']:,.2f}$) — "
                        f"الوقف {pos['stop']:.2f} والجني ×{pos['take_x']:g}.", pos["symbol"])
         first = first or pos
         bought += 1                                               # ‏D977: لا يكتفي بواحدة — يملأ المقاعدَ الشاغرةَ كلَّها في الدورة نفسِها
         held.add(it["symbol"])
     order = {"chosen": 0, "accepted": 1, "refused": 2}
     st["signals"] = [{"at": _iso(), **y} for y in sorted(sig, key=lambda y: order[y["verdict"]])][:60]
-    st["hunt_meta"] = {"at": _iso(), "book": bk, "recs": len(recs), "opps": len(opps), "floor": floor, "budget": round(budget, 2),
+    st["hunt_meta"] = {"at": _iso(), "book": bk, "recs": len(recs), "opps": len(opps), "from_opps": sum(1 for y in cands if y[0].get("src") == "opps"), "floor": floor, "budget": round(budget, 2),
                        "seats": seats, "need": need, "bought": bought}
     return first
 
