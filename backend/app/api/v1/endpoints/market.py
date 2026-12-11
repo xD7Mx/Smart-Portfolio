@@ -2672,6 +2672,13 @@ async def saqr_opportunities(market: str = "sa"):
     return success_response(CS.view(_mkt(market)))
 
 
+@router.get("/saqr/unusual")
+async def saqr_unusual(limit: int = 200):
+    """‏D1014: الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية — كلُّ تنبيهٍ بسعر دخوله وذروته ونتيجةِ القاعدة المعلنة، ولوحةُ النتائج."""
+    from app.services import uoa
+    return success_response(uoa.view(max(1, min(int(limit or 200), 500))))
+
+
 @router.post("/saqr/opportunities/run", dependencies=[Depends(require_owner)])
 async def saqr_opportunities_run(payload: dict | None = None):
     """يُمسح السوقُ الآن بأمر المالك (في الخلفية — دقائق)، والقائمةُ تتابع."""
