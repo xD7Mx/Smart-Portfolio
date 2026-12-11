@@ -98,10 +98,18 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
           bg: c.backgroundColor, bd: c.borderTopColor, ink: c.color }; }));
     const same = f => new Set(chips.map(f)).size === 1;
     say(chips.length >= 5 && chips.some(c => /inline-search/.test(c.k)) && chips.some(c => /troom-plus/.test(c.k)) && same(c => c.h) && same(c => c.rad) && same(c => c.bg) && same(c => c.bd) && same(c => c.ink)
-        && chips.every(c => c.h >= 36 && c.w >= 36),
-      `${label}: ٤ ‏D1012 أيقوناتُ الصفّ رقاقةٌ واحدة (البحثُ و«+» وأزرارُ الأدوات): ارتفاعٌ ‎≥36px‎ وانحناءٌ وسطحٌ وحدٌّ وحبرٌ واحد`,
+        && chips.every(c => c.h >= 36 && c.w >= 32),
+      `${label}: ٤ ‏D1012 أيقوناتُ الصفّ رقاقةٌ واحدة (البحثُ و«+» وأزرارُ الأدوات): ارتفاعٌ ‎36px‎ وعرضٌ ‎≥32px‎ وانحناءٌ وسطحٌ وحدٌّ وحبرٌ واحد`,
       JSON.stringify(chips.map(c => [c.k, c.h, c.w, c.rad, c.bg, c.ink])));
   }
+  // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
+  const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
+    const els = [...m.querySelectorAll('.troom-logo, .troom-code, .troom-sdot, [data-role="lq-price"], .troom-qsearch .inline-search, .troom-plus, :scope > button, :scope > * > button.ee-btn, .troom-lay-btn, .troom-wide-btn')]
+      .filter(e => e.getBoundingClientRect().width > 0).map(e => [e.className.toString().slice(0, 24) || e.dataset.role, e.getBoundingClientRect()]);
+    const hits = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i][1], b = els[j][1];
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 && !(els[i][1] === els[j][1])) hits.push(els[i][0] + " × " + els[j][0]); }
+    return hits; });
+  say(ov.length === 0, `${label}: ٤ب لا تراكبَ في الصفّ — الرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه`, JSON.stringify(ov.slice(0, 4)));
   // ١ الشركةُ تفتح نافذتها
   await page.locator('[data-role="troom-mhead"] [data-role="troom-company"]').click().catch(() => {}); await sleep(700);
   const opened = await page.locator(".stock-sheet").count();

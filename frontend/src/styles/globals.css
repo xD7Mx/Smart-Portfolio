@@ -4834,13 +4834,15 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .troom-layctl, .troom-mhead .troom-wide-btn, .troom-mhead .ee-btn, .troom-mhead .troom-oc { flex: none; }
   /* ‏D1012 (المالك 2026-12-11: «الأيقوناتُ بجانب مربّع البحث — وحِّد تنسيقَ التصميم على الصفّ حتى يكون مرتّباً جميلاً»): كانت ثلاثةَ أنماط — رقاقةٌ داكنة
      لأزرار الأدوات، و«+» بنفسجيٌّ بلا إطارها، والبحثُ أيقونةً عاريةً بلا رقاقة، وزرُّ الشاشات من فصيلةٍ أخرى (‏pc-btn) — فصارت رقاقةً واحدة:
-     ‎36px‎ ارتفاعاً وعرضاً أدنى، وانحناءٌ واحد، وسطحُ الحقل وحدُّه الخافت، وحبرٌ ثانويٌّ واحد (ونجمةُ التحليل الذهبيةُ هويّتُها) */
+     ‎36px‎ ارتفاعاً وعرضاً أدنى، وانحناءٌ واحد، وسطحُ ‏btn-ghost (‏--surface) بلا حدّ، وحبرٌ ثانويٌّ واحد (ونجمةُ التحليل الذهبيةُ هويّتُها) */
   .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc), .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) {
-    box-sizing: border-box; min-width: 36px; height: 36px; min-height: 36px; padding: 0 8px; border-radius: .75rem;
-    background: var(--field); border: 1px solid var(--hairline); color: var(--ink-muted); justify-content: center; }
-  .troom-mhead .troom-qsearch { width: 44px; height: 36px; }
-  .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) { width: 36px; padding: 0; }
-  .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) .inline-search-btn { width: 34px; height: 34px; flex-basis: 34px; color: inherit; }
+    box-sizing: border-box; min-width: 32px; height: 36px; min-height: 36px; padding: 0 7px; border-radius: .75rem;
+    background: var(--surface); border: 1px solid transparent; color: var(--ink-muted); justify-content: center; }   /* سطحُ فصيلة ‏btn-ghost نفسُه في المظهرين */
+  .troom-mhead .troom-qsearch { width: 40px; height: 36px; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎8px‎ قبل «+» */
+  /* ‏D1012: زرُّ الشركة (الشعارُ والرمز) لا ينكمش دون محتواه — كان يُضغط إلى ‎46px‎ ومحتواه ‎61px‎ فيسيل الرمزُ تحت نقطة حالة السوق */
+  .troom-mhead .troom-colink { flex: none; }
+  .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) { width: 32px; padding: 0; }
+  .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) .inline-search-btn { width: 30px; height: 34px; flex-basis: 30px; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }
 
