@@ -13,7 +13,7 @@ SYMS = ["AAPL", "ORCL", "SPY", "_SPX", "SOFI", "RKLB", "HIMS", "IONQ", "OKLO", "
 
 
 async def main():
-    async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Mozilla/5.0"}) as c:
+    async with httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as c:
         t0 = time.time()
         tot_u = 0
         for s in SYMS:
@@ -25,7 +25,7 @@ async def main():
                 continue
             dt = time.time() - t
             if r.status_code != 200:
-                print(s, r.status_code, f"{dt:.2f}s")
+                print(s, r.status_code, f"{dt:.2f}s", r.headers.get("location"), str(r.url)[:90])
                 continue
             d = r.json().get("data") or {}
             ops = d.get("options") or []
