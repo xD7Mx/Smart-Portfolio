@@ -66,9 +66,28 @@ async def main():
     for x in d.get("rejected") or []:
         if x.get("symbol") == "ORCL":
             print("  ORCL مرفوض:", json.dumps(x, ensure_ascii=False)[:500])
+    print("══ آخرُ الإشارات (لماذا لا يدخل) ══", len(st.get("signals") or []))
+    from collections import Counter
+    why = Counter()
+    for s in st.get("signals") or []:
+        w = str(s.get("why") or s.get("verdict") or "")[:90]
+        why[w] += 1
+    for w, n in why.most_common(12):
+        print(f"   {n}× {w}")
+    for s in (st.get("signals") or [])[:6]:
+        print("   ", json.dumps({k: s.get(k) for k in ("at", "sym", "contract", "verdict", "why")}, ensure_ascii=False)[:300])
     try:
         from app.services import option_picks as OP
-        bk = OP.load_book() if hasattr(OP, "load_book") else None
+        for b_ in OP.book_budgets():
+            bb = OP.book_load(b_) or {}
+            items = bb.get("items") or bb.get("open") or []
+            print(f"══ دفتر العقود ({b_}$) ══", bb.get("at") or bb.get("updated"), "· بنود", len(items), "· مفاتيح", list(bb)[:12])
+            for it in items[:6]:
+                print("   ", json.dumps({k: it.get(k) for k in ("symbol", "contract", "opened", "score", "status", "dte", "ask", "why")}, ensure_ascii=False)[:300])
+    except Exception as e:                         # noqa: BLE001
+        print("  الدفتر تعذّر:", type(e).__name__, e)
+    try:
+        bk = None
         print("══ دفتر العقود ══", type(bk).__name__)
         if isinstance(bk, dict):
             for k, v in bk.items():
