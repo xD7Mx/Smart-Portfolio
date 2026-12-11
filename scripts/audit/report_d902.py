@@ -248,7 +248,7 @@ p1, p2 = (pgs + ["", ""])[:2]
 old = RP.render({**rep, "market": {k: v for k, v in m.items() if k not in ("dividends", "foreign")}}, "market")
 empty = RP.render({**rep, "market": {**m, "dividends": {"rows": []}, "foreign": {"by_value": [], "by_pct": [], "count": 40, "universe": 255}}}, "market")
 check("أفضل أسهم التوزيعات المنتظمة" in p1 and p1.count("الشركة السعودية للاتصالات") == 10 and "قادمة" in p1 and "6.10" in p1
-      and "الأعلى بقيمة التملّك الأجنبي — كما في 2 ديسمبر" in p2 and p2.count("مصرف الراجحي") == 10 and p2.count("شركة رسن لتقنية المعلومات") == 10 and "289.40" in p2
+      and '<div class="band">الأعلى بقيمة التملّك الأجنبي</div>' in p2 and p2.count("مصرف الراجحي") == 10 and p2.count("شركة رسن لتقنية المعلومات") == 10 and "289.40" in p2
       and p2.index("الأسواق العالمية") < p2.index("التملّك الأجنبي")
       and not any(x in html for x in ("معدّل القيم", "الإحصاءات المجمّعة للسوق", "أسعار الفائدة"))
       and p1.count("محليّ ") == 10 and p2.count("عالميّ ") == 10
@@ -265,7 +265,7 @@ _fo_html = p2[p2.index('data-k="foreign"'):p2.index('data-k="foreign"') + 20000]
 _sec = (_dv.group(1) if _dv else "") + "".join(x + "</table></div>" for x in _fo_html[:2])
 _bands = re.findall(r'<div class="band">([^<]+)</div><div class="tw"><table class=""><thead><tr><th>([^<]+)</th>', "".join(_fo_html[:2]))
 check(bool(_dv) and "<b" not in _sec and "<strong" not in _sec and 'class="fsum"' not in p2 and 'class="fgap"' not in p2
-      and _bands == [("الأعلى بقيمة التملّك الأجنبي — كما في 2 ديسمبر", "الشركة"), ("الأعلى بنسبة التملّك الأجنبي", "الشركة")]
+      and _bands == [("الأعلى بقيمة التملّك الأجنبي", "الشركة"), ("الأعلى بنسبة التملّك الأجنبي", "الشركة")]
       and "<td>إجمالي السوق — 241 شركة</td>" in _fo_html[0],
       "٧ج ‏D953: القسمان الجديدان كبقيّة الجداول — شريطُ عنوانٍ لكلّ جدولٍ يليه مباشرةً ورأسُه «الشركة»، بلا خطٍّ عريضٍ في الصفوف، والإجماليُّ صفٌّ أخير",
       f"أشرطة: {_bands} · عريض: {'<b' in _sec}")
@@ -317,6 +317,15 @@ else:
     check(f1 >= 0.85 and f2 >= 0.75 and g1 >= 0 and g2 >= 0,
           "٩ الطباعةُ الحقيقية بأقصى المحتوى (عشرةُ أخبارٍ وعشرة، وإحدى وعشرون قطاعاً، وثمانيةَ عشرَ إجراءً بأسماءٍ طويلة، والقسمان): الأولى والثانية "
           "تسعان الورقةَ بلا قصّ — والأولى لا تُصغَّر دون 0.85 والثانيةُ دون 0.75", line.strip() or "لا قياس")
+
+# ‏D1006 (المالك 2026-12-11: «أزل جملةَ كما في تاريخ كذا — اجعل العنوانَ بلا إضافات»): لا عنوانَ في التقرير يحمل «كما في» ولا تاريخاً ملحَقاً —
+# ولا حين تكون الإقليميّةُ من يومٍ سابق، ولا الملكيّةُ الأجنبيّةُ فارغةً بتاريخها
+_older = RP.render({**rep, "regional": {**rep["regional"], "date": (T - timedelta(days=3)).isoformat()}}, "all")
+_bands_all = re.findall(r'<div class="band">([^<]*)</div>', _older + empty)
+check(_bands_all and not any("كما في" in b for b in _bands_all) and "كما في" not in _older and "كما في" not in empty
+      and "الأسواق العالمية والإقليمية والعملات" in _bands_all and "التملّك الأجنبي" in _bands_all,
+      "١٠ ‏D1006: عناوينُ التقرير أسماءُ أقسامها وحدها — لا «كما في …» ولا «الإقليمية كما في …» (والإقليميّةُ من يومٍ سابق، والملكيّةُ فارغةٌ بتاريخها)",
+      "; ".join(b for b in _bands_all if "كما في" in b)[:200] or f"{len(_bands_all)} عنواناً نظيفاً")
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)
