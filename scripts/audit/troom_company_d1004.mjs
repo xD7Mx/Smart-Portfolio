@@ -82,11 +82,13 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   const over = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]'); return m ? m.scrollWidth - m.clientWidth : -1; });
   // ٠ ‏D1008 (المالك 2026-12-11 بصورة الجوال: «علامةُ البحث متلاصقةٌ بعلامة الزائد — حرّك البحثَ لليمين»): الأيقونةُ نفسُها (لا صندوقُها) داخل صندوقها،
   // تلي السعرَ بمسافةٍ قصيرة، وبينها وبين «+» فسحة — كانت تبدأ من وسط صندوقها وتسيل نحو «+» فيبقى فراغٌ بعد السعر
-  const box = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"]'), plus = await R('[data-role="troom-mhead"] [data-role="troom-add"]');
+  const box = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"]'), plus = await R('[data-role="troom-mhead"] [data-role="troom-add"]'),
+    lqb = await R('[data-role="troom-mhead"] .lq');   /* كتلةُ السعر كلُّها (والتغيّرُ بجانبه في الحاسوب) */
   const sep = plus && qs ? (qs.l >= plus.r ? qs.l - plus.r : plus.l - qs.r) : null;
-  say(qs && box && px && qs.l >= box.l - 1 && qs.r <= box.r + 1 && px.l - qs.r >= 0 && px.l - qs.r <= 12 && (sep == null || sep >= 6),
+  say(qs && box && lqb && qs.l >= box.l - 1 && qs.r <= box.r + 1 && lqb.l - qs.r >= 0 && lqb.l - qs.r <= 12 && (sep == null || sep >= 6),
     `${label}: ٠ ‏D1008 أيقونةُ البحث داخل صندوقها تلي السعرَ مباشرةً (≤12px)، وبينها وبين «+» فسحةٌ (≥6px) — لا تلتصق به`,
-    JSON.stringify({ btn: qs && [qs.l, qs.r], box: box && [box.l, box.r], toPrice: px && qs && px.l - qs.r, toPlus: sep }));
+    JSON.stringify({ btn: qs && [qs.l, qs.r], box: box && [box.l, box.r], toPrice: lqb && qs && lqb.l - qs.r, toPlus: sep }));
+  if (SHOTS) await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${SHOTS}/d1008-row-${vp.width}-${theme}.png` }).catch(() => {});
   // ١ الشركةُ تفتح نافذتها
   await page.locator('[data-role="troom-mhead"] [data-role="troom-company"]').click().catch(() => {}); await sleep(700);
   const opened = await page.locator(".stock-sheet").count();
