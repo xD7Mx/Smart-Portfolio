@@ -527,8 +527,12 @@ async def job_presession():
 
 
 async def job_uoa_night():
-    """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل."""
+    """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل.
+    وبعد الإقلاع أيضاً (‏uoa_night_boot) فلا ينتظر الماضي ليلةً كاملة — والجلسةُ مفتوحةً لا يعمل (حصّتُها للحيّ)."""
     try:
+        from app.services.live_quote import sessions
+        if ((await sessions()).get("us") or {}).get("state") == "open":
+            return
         from app.services import uoa
         await uoa.settle()
         await uoa.backfill()
@@ -1152,6 +1156,8 @@ def start_scheduler():
                        id="saqr_sa_close_boot", replace_existing=True, misfire_grace_time=900)
     _scheduler.add_job(job_chart_scan_boot, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=9), timezone=_RIYADH_TZ),
                        id="chart_scan_boot", replace_existing=True, misfire_grace_time=1800)
+    _scheduler.add_job(job_uoa_night, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=12), timezone=_RIYADH_TZ),
+                       id="uoa_night_boot", replace_existing=True, misfire_grace_time=1800)   # ‏D1016: الماضي بعد الإقلاع لا بعد ليلة
     # ‏D833: صقرٌ يدرس ما لم يدرسه من كتب المكتبة بعد الإقلاع (بعد المسح) — لا ينتظر الفجر؛ والمدروسُ محفوظٌ فلا يُعاد
     _scheduler.add_job(job_library_wisdom, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=25), timezone=_RIYADH_TZ),
                        id="library_wisdom_boot", replace_existing=True, misfire_grace_time=3600)

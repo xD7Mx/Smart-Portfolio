@@ -173,5 +173,9 @@ check(rw.get("calls") == 25 and len(wa) == 25 and all(x["contract"].startswith("
       "٨ ‏D1017 المسحُ الواسع: طلبٌ واحدٌ لكلّ رمزٍ محجَّمٌ بما بقي من ‎75٪‎ من حصّة اليوم (25 طلباً لا 61)، والماضي يبدأ بالأربعين ثمّ يكمل الواسع",
       f"{rw} · واسع {len(wa)} · ترتيب {order[:3]}… {len(order)} · {rb}")
 
+sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text(encoding="utf-8")
+check('id="uoa_night_boot"' in sch and 'add_job(job_uoa_night, CronTrigger(hour=1, minute=20)' in sch and '.get("state") == "open":\n            return\n        from app.services import uoa' in sch,
+      "٩ ‏D1016 الماضي يُملأ ليلاً وبعد الإقلاع أيضاً (لا ينتظر ليلة)، ولا يعمل والجلسةُ مفتوحة — حصّتُها للرصد الحيّ")
+
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)
