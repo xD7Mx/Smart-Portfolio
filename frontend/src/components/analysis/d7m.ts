@@ -601,7 +601,7 @@ export const D7M_COLORS: [string, string, string][] = [
   ["fib", "مستويات فيبوناتشي", "--ink-muted"], ["fibGold", "المستويات الذهبية", "--gauge-warn"], ["zone", "نصوص المناطق", "--ink-muted"],
   ["trendUp", "اتجاه صاعد", "--pos-ink"], ["trendDown", "اتجاه هابط", "--neg-ink"], ["channel", "القناة", "--brand-ink"],
   ["vwap", "VWAP", "--chart-1"], ["band", "نطاقات VWAP", "--pos-ink"],
-  ["ema20", "EMA 20", "--chart-1"], ["ema50", "EMA 50", "--pos-ink"], ["ema100", "EMA 100", "--gauge-warn"],
+  ["ema20", "EMA 20", "--chart-1"], ["ema50", "EMA 50", "--gauge-warn"], ["ema100", "EMA 100", "--pos-ink"],
   ["ema200", "EMA 200", "--neg-ink"], ["ema400", "EMA 400", "--chart-4"], ["draw", "الرسم اليدوي", "--brand-ink"],
 ];
 
@@ -622,14 +622,15 @@ export const D7M_DEFAULTS = {
   fibLabelPos: "above" as "above" | "on" | "below",   // ‏D772: فوق خطّه كتريدنق فيو
   /* ‏D799 (المالك 2026-11-24): «خلّها ثابتة — أو خيارٌ: ثابتة أو متحرّكة»: ثابتةٌ تبدأ من أوّل نقطتَي الموجة وتقف عندها؛ ومتحرّكةٌ على عرض الشاشة */
   fibAnchor: "fixed" as "fixed" | "moving",
-  fibV: 6,                                   // رقمُ ترحيل الإعدادات (‏D783: الأربعَ عشرةَ في «الكل» · ‏D784: الستّةُ في «مختصر» · ‏D884: الفيوابُ مطفأ)
+  fibV: 7,                                   // رقمُ ترحيل الإعدادات (‏D783: الأربعَ عشرةَ في «الكل» · ‏D784: الستّةُ في «مختصر» · ‏D884: الفيوابُ مطفأ · ‏D1009: متوسّطا 20 و50)
   /* ‏D756: «الاتجاهُ الرئيسيّ والفرعيّ خياران في الإعدادات» */
   trend: true, trendMajor: true, trendMinor: true, trendPP: 15, trendShapes: false,
   /* ‏D756: «خطُّ المنتصف النقطيّ في القناة ليس جميلاً — خيارُ إظهاره أو لا»، والافتراضيُّ بلا خطّ */
   channel: true, chMid: false, chDev: 3, chDepth: 20,
   /* ‏D884 (المالك 2026-12-03): «اجعل الفيواب مطفأً في المؤشّر افتراضاً» — يبقى خياراً في الإعدادات */
   vwap: false, vwapAnchor: "Session" as "Session" | "Week" | "Month" | "Year", vwapBand: false, vwapMult: 1,
-  ema20: false, ema50: false, ema100: false, ema200: false, ema400: false,
+  /* ‏D1009 (المالك 2026-12-11: «اجعله افتراضياً يعملان 20 و50»): متوسّطا 20 و50 ظاهران، والبقيّةُ خيارٌ في الإعدادات */
+  ema20: true, ema50: true, ema100: false, ema200: false, ema400: false,
   pdh: false, pdl: false, pdc: false, dOpen: false,
   dashboard: true, bull: 6, bear: -6,
   macdDash: false, alertsDash: false, tradeTool: false,

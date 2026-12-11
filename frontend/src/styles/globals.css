@@ -4286,7 +4286,7 @@ html.light .sqe-aura { background: radial-gradient(closest-side, color-mix(in sr
   --pc-bg: #000000; --pc-text: #b2b5be; --pc-cross: #9598a1; --pc-label: #363a45; --pc-sep: #2a2e39;
   --pc-up: #ffffff; --pc-down: #f23645; --pc-green: #089981; --pc-black: #000000; --pc-black-edge: #b2b5be;
   --pc-fib: #ffffff; --pc-fib-gold: #ffd600;
-  --pc-ema20: #2962ff; --pc-ema50: #00e676; --pc-ema100: #ff9800; --pc-ema200: #f23645; --pc-ema400: #e040fb;
+  --pc-ema20: #2962ff; --pc-ema50: #ff9800; --pc-ema100: #00e676; --pc-ema200: #f23645; --pc-ema400: #e040fb;   /* ‏D1009: الخمسون برتقاليّ والمئةُ أخضر */
   --pc-vwap: #2962ff; --pc-band: #00e676; --pc-trend-up: #00e676; --pc-trend-down: #f23645; --pc-channel: #7e57c2; --pc-draw: #2962ff;
   --pc-sw-1: #ffffff; --pc-sw-2: #f23645; --pc-sw-3: #089981; --pc-sw-4: #00e676; --pc-sw-5: #2962ff; --pc-sw-6: #ffd600;
   --pc-sw-7: #ff9800; --pc-sw-8: #e040fb; --pc-sw-9: #000000;
@@ -4298,7 +4298,7 @@ html.light .sqe-aura { background: radial-gradient(closest-side, color-mix(in sr
 html.light {
   --pc-bg: #ffffff; --pc-text: #131722; --pc-cross: #9598a1; --pc-label: #131722; --pc-sep: #e0e3eb;
   --pc-black-edge: #131722; --pc-fib: #000000; --pc-fib-gold: #ff9800;
-  --pc-ema20: #2962ff; --pc-ema50: #089981; --pc-ema100: #ff9800; --pc-ema200: #f23645; --pc-ema400: #9c27b0;
+  --pc-ema20: #2962ff; --pc-ema50: #ff9800; --pc-ema100: #089981; --pc-ema200: #f23645; --pc-ema400: #9c27b0;   /* ‏D1009 */
   --pc-vwap: #2962ff; --pc-band: #089981; --pc-trend-up: #089981; --pc-trend-down: #f23645; --pc-channel: #7e57c2; --pc-draw: #2962ff;
 }
 .pc-cc { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px; min-width: 240px; }

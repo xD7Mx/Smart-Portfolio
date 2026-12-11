@@ -298,7 +298,14 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       if ((Number(sv.fibV) || 1) < 5) m.fibLevels = { ...m.fibLevels, ...Object.fromEntries(FIB_SIX.map(lv => [String(lv), true])) };
       /* ‏D884 (المالك 2026-12-03): «اجعل الفيواب مطفأً في المؤشّر افتراضاً» — مرّةً واحدة، وما يختاره المالكُ بعدها يبقى */
       if ((Number(sv.fibV) || 1) < 6) m.vwap = false;
-      return { ...m, fibV: 6 }; } catch { return D7M_DEFAULTS; }
+      /* ‏D1009 (المالك 2026-12-11: «متوسّطُ 50 برتقاليٌّ افتراضاً، ولمتوسّط 100 لونٌ آخر، ويعملان 20 و50 افتراضاً»): مرّةً واحدة — يظهر المتوسّطان،
+         ويعود لونا 50 و100 إلى افتراضهما الجديد (البرتقاليُّ صار لخمسين)؛ وما يختاره المالكُ بعدها يبقى */
+      if ((Number(sv.fibV) || 1) < 7) {
+        m.ema20 = true; m.ema50 = true;
+        const { ema50: _e50, ema100: _e100, ...rest } = m.colors || {}; m.colors = rest;
+        if (m.colorDefaults) { const { ema50: _d50, ema100: _d100, ...cd } = m.colorDefaults; m.colorDefaults = cd; }
+      }
+      return { ...m, fibV: 7 }; } catch { return D7M_DEFAULTS; }
   });
   const saveCfg = (c: D7MSettings) => { setCfgState(c); lsSet("sp_d7m_cfg_v2", JSON.stringify(c)); };
   const [showCfg, setShowCfg] = useState(false);

@@ -205,8 +205,8 @@ asyncio.run(main())
 # ٥ ‏D884 · D886
 d7 = (F / "components/analysis/d7m.ts").read_text(encoding="utf-8")
 pc = (F / "components/chart/ProChart.tsx").read_text(encoding="utf-8")
-check(re.search(r"\bvwap: false, vwapAnchor:", d7) is not None and "fibV: 6," in d7
-      and "if ((Number(sv.fibV) || 1) < 6) m.vwap = false;" in pc and "return { ...m, fibV: 6 };" in pc,
+check(re.search(r"\bvwap: false, vwapAnchor:", d7) is not None and re.search(r"fibV: [6-9],", d7)   # ‏D1009: الترحيلُ يمتدّ (7)
+      and "if ((Number(sv.fibV) || 1) < 6) m.vwap = false;" in pc and re.search(r"return \{ \.\.\.m, fibV: [6-9] \};", pc),
       "٥ ‏D884: الفيوابُ مطفأٌ افتراضاً، والإعداداتُ المحفوظةُ تُرحَّل مرّةً (وما يختاره المالكُ بعدها يبقى)")
 ap = (F / "store/appStore.ts").read_text(encoding="utf-8")
 order = re.search(r"export const DEFAULT_PAGE_ORDER = (\[[^\]]*\]);", ap)
