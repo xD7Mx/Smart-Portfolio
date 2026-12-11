@@ -185,4 +185,4 @@ def view(limit: int = 200) -> dict:
     d = load()
     al = d.get("alerts") or []
     return {"at": d.get("at"), "rule": {"tp": TP * 100, "sl": SL * 100}, "criteria": {"max_dte": MAX_DTE, "min_vol": MIN_VOL, "vol_oi": VOL_OI, "min_prem": MIN_PREM},
-            "stats": stats(al), "alerts": sorted(al, key=lambda a: a.get("at") or "", reverse=True)[:limit], "job": dict(_JOB)}
+            "stats": stats(al), "alerts": [{**a, "etf": a["symbol"] in ETFS} for a in sorted(al, key=lambda a: a.get("at") or "", reverse=True)[:limit]], "job": dict(_JOB)}

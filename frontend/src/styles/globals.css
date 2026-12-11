@@ -5617,3 +5617,43 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .al-pop-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 @keyframes alPopIn { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .al-pop { animation: none; } }
+
+/* ══ ‏D1014 الصفقاتُ غير الاعتيادية — لوحةُ النتائج (الذروةُ والمحقَّق) والتنبيهات ══ */
+.uoa { display: flex; flex-direction: column; gap: 10px; }
+.uoa h4 .sq-muted { font-weight: 600; }
+.uoa-crit { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.8; color: var(--ink-muted); }
+.uoa-crit b { color: var(--ink); font-weight: 800; margin-inline-end: 6px; }
+.uoa-parts { flex-wrap: wrap; align-self: flex-start; }
+.uoa-parts .seg-btn { min-height: 32px; display: inline-flex; align-items: center; gap: 5px; }
+.uoa-cnt { font-size: 10.5px; color: var(--ink-muted); }
+.uoa-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.uoa-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: .75rem; background: var(--surface); min-width: 0;
+  transition: background-color .25s ease; }
+.uoa-tile:first-child { grid-column: 1 / -1; }
+.uoa-tile small { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.uoa-tile > b { font-size: 18px; font-weight: 800; color: var(--ink); }
+.uoa-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.uoa-lv { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+  font-size: 11.5px; color: var(--ink-muted); }
+.uoa-lv b { font-size: 14px; color: var(--ink); }
+.uoa b.pos, .uoa .pos { color: var(--pos-ink); }
+.uoa b.neg, .uoa .neg { color: var(--neg-ink); }
+.uoa-rows { display: flex; flex-direction: column; gap: 6px; }
+.uoa-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: .75rem; border: 1px solid var(--line);
+  animation: fadeUp .26s ease-out both; }
+.uoa-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.uoa-sym, .uoa-copy { min-height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border-radius: .6rem; background: var(--surface); color: var(--ink); font-weight: 800; padding: 0 8px; transition: background-color .2s ease; }
+.uoa-copy { color: var(--ink-muted); margin-inline-start: auto; }
+.uoa-sym:hover, .uoa-copy:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.uoa-side { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+.uoa-side.call { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }
+.uoa-side.put { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
+.uoa-k { font-size: 12px; color: var(--ink-muted); }
+.uoa-m { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.uoa-m > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; color: var(--ink); }
+.uoa-m small { font-size: 10px; font-weight: 700; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uoa-foot { font-size: 10.5px; }
+.uoa-more { align-self: flex-start; min-height: 32px; }
+@media (max-width: 520px) { .uoa-m { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .uoa-row, .uoa-tile, .uoa-sym, .uoa-copy { animation: none; transition: none; } }
