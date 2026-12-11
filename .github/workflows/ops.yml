@@ -114,6 +114,8 @@ jobs:
     if: ${{ always() && (needs.build_web.result == 'success' || needs.build_web.result == 'skipped') }}
     runs-on: ${{ inputs.host == 'old' && fromJSON('["self-hosted","smart-portfolio"]') || fromJSON('["self-hosted","sp-lightsail"]') }}
     timeout-minutes: 60
+    permissions:
+      contents: read   # ‏D1005: رمزُ السحب قراءةٌ وحدَها — لا يكتب في المستودع ولو تسرّب
     steps:
       - name: الواجهةُ المبنيّة
         if: inputs.task == 'web'
@@ -121,6 +123,20 @@ jobs:
         with:
           name: web-build
           path: ${{ runner.temp }}/web
+      # ‏D1005: السحبُ برمز المهمّة المؤقّت — كان ‎git fetch‎ على الخادم بلا مصادقة، فيتعطّل النشرُ كلُّه لحظةَ يصير
+      # المستودعُ خاصّاً. والرمزُ ترويسةٌ في متغيّرات بيئة المهمّة (‎GIT_CONFIG_*‎) لا في عنوانٍ ولا في ‎.git/config‎:
+      # يُخفى من السجلّ، ويموت بانتهاء المهمّة، ويرثه كلُّ ‎git‎ بعده (ومنه ‎complete.sh‎). ويعمل والمستودعُ عامٌّ أو خاصّ.
+      - name: مصادقةُ السحب
+        env:
+          T: ${{ github.token }}
+        run: |
+          B="$(printf 'x-access-token:%s' "$T" | base64 -w0)"
+          echo "::add-mask::$B"
+          { echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $B"; } >> "$GITHUB_ENV"
+          echo "السحبُ برمز المهمّة (يُخفى ويموت بانتهائها)"
+
       - name: تسويةُ الشجرة على الفرع
         run: |
           cd ~/Smart-Portfolio
