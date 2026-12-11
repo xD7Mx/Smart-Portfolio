@@ -175,11 +175,11 @@ check(not re.search(r"from app\.models|AsyncSessionLocal|portfolio_service|Trans
 sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text(encoding="utf-8")
 mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
 owner_eps = re.findall(r'@router\.post\("/saqr/[^"]*"(, dependencies=\[Depends\(require_owner\)\])?\)', mk)
-check('add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5")' in sch and len(owner_eps) == 12 and all(owner_eps) and '"/saqr/settings"' in mk
+check('add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5")' in sch and len(owner_eps) == 13 and all(owner_eps) and '"/saqr/unusual/backfill"' in mk   # ‏D1016: ملءُ الصفقات غير الاعتيادية من الماضي — للمالك وحده and '"/saqr/settings"' in mk
       and all(x in mk for x in ('"/saqr/list/run"', '"/saqr/order"', '"/saqr/order/{oid}/cancel"', '"/saqr/orders/{pid}"', '"/saqr/close-limit/{pid}"',
                                 '"/saqr/opportunities/run"')),
-      "٨ب دورةُ صقر كلَّ خمس دقائق في نافذة الجلسة الأمريكية، وأوامرُه الاثنا عشر (دورة · تشغيل · رأس مال · إعدادات ‏D767 · فتح · إغلاق · "
-      "وبناءُ القائمة · أمرُ الشراء · إلغاؤه · أمرا البيع ‏D771 · الإغلاقُ بسعرٍ محدّد ‏D780 · مسحُ الرسم الآن ‏D784) بصلاحية المالك وحده",
+      "٨ب دورةُ صقر كلَّ خمس دقائق في نافذة الجلسة الأمريكية، وأوامرُه الثلاثة عشر (دورة · تشغيل · رأس مال · إعدادات ‏D767 · فتح · إغلاق · "
+      "وبناءُ القائمة · أمرُ الشراء · إلغاؤه · أمرا البيع ‏D771 · الإغلاقُ بسعرٍ محدّد ‏D780 · مسحُ الرسم الآن ‏D784 · ملءُ الصفقات غير الاعتيادية من الماضي ‏D1016) بصلاحية المالك وحده",
       f"{len(owner_eps)} نقطة")
 
 # ٩ الواجهة: التقريرُ اليوميّ في مفكرة السوق بجانب التوقعات، والمختبرُ: عقودُ الخيارات · صقر (والمحفظةُ داخل صقر — ‏D769)
