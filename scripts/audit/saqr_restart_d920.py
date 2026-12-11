@@ -39,6 +39,22 @@ blk = blk[:blk.find('saqr_restart.py "$P" ;;') + 24]
 check("- saqr_restart" in ops and 'us|sa) ;;' in blk and 'exit 2' in blk and "/app/scripts/ops/saqr_restart.py \"$P\"" in blk,
       "٤ مهمّةُ الخادم ‏saqr_restart: السوقُ us أو sa لا غير، وتشغّل ‏scripts/ops/saqr_restart.py")
 
+# ٤ب ‏D1020 (المالك 2026-12-11: رأسُ مالٍ افتراضيٌّ حتى 5000$ والصفقةُ 200$): ميزانيةٌ مسمّاةٌ بعد نقطتين (‏us:5000) — أرقامٌ وحدها في المهمّة، وسقفُها 5000 في السكربت
+import asyncio as _aio  # noqa: E402
+import importlib.util as _iu  # noqa: E402
+_sp = _iu.spec_from_file_location("sr", ROOT / "scripts/ops/saqr_restart.py"); _sr = _iu.module_from_spec(_sp); _sp.loader.exec_module(_sr)
+def _rej(v):
+    try:
+        _aio.run(_sr.restart(None, "us", v))
+    except SystemExit as e:
+        return "خارج حدّ المالك" in str(e)
+    except Exception:                                             # noqa: BLE001
+        return False
+    return False
+check("us:[0-9]*|sa:[0-9]*)" in blk and "*[!0-9]*" in blk and _sr.OWNER_MAX == 5000 and _rej(5001) and _rej(5) and not _rej(5000),
+      "٤ب ‏D1020 ميزانيةٌ مسمّاة (‏us:5000): أرقامٌ وحدها في مهمّة الخادم، والسكربتُ يرفض ما فوق 5000 أو دون 10 قبل أيّ طلب",
+      f"5001 مرفوض {_rej(5001)} · 5 مرفوض {_rej(5)} · السقف {_sr.OWNER_MAX}")
+
 port, host = os.environ.get("SP_PG_PORT"), os.environ.get("SP_PG_HOST")
 if not port:
     print("SKIP ١–٣ السيناريو الحيّ على Postgres (عيّن SP_PG_PORT و SP_PG_HOST)")

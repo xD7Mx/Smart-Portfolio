@@ -429,7 +429,8 @@ jobs:
               # وحده تحت قفله (دورةُ صقرٍ تعمل والسوقُ مفتوح)؛ والسوقُ اسمٌ من اثنين لا غير
               case "$P" in
                 us|sa) ;;
-                *) echo "سوقٌ غيرُ مقبول: [$P] — us أو sa"; exit 2 ;;
+                us:[0-9]*|sa:[0-9]*) case "${P#*:}" in *[!0-9]*) echo "ميزانيةٌ غيرُ مقبولة: [$P]"; exit 2 ;; esac ;;   # ‏D1020: «us:5000» بميزانيةٍ جديدة (‎≤5000‎ يفرضها السكربت)
+                *) echo "سوقٌ غيرُ مقبول: [$P] — us أو sa أو us:5000"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_restart.py "$P" ;;
             probe)

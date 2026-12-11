@@ -16,6 +16,7 @@ for _p in ("/app", "backend", "."):
         sys.path.insert(0, _p)
 
 API = os.environ.get("SP_API", "http://localhost:8000")
+OWNER_MAX = 5000.0   # ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
 UA = "sp-ops/saqr-restart (D920, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
 
 
@@ -25,8 +26,11 @@ def _brief(s: dict) -> str:
             f" · مغلقة {len(s.get('closed') or [])} · آليّ {st.get('auto')} · حدُّ الصفقة {st.get('per_trade')} · يعمل {s.get('on')}")
 
 
-async def restart(client, market: str) -> dict:
-    """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — ويعيد (قبل، بعد). ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
+async def restart(client, market: str, amount: float | None = None) -> dict:
+    """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — أو بميزانيةٍ سمّاها المالك (‏D1020: ‎10…5000$‎) — ويعيد (قبل، بعد).
+    ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
+    if amount is not None and not (10 <= amount <= OWNER_MAX):
+        raise SystemExit(f"✘ الميزانيةُ المسمّاة خارج حدّ المالك (10…{OWNER_MAX:.0f}): {amount} — لم يتغيّر شيء")
     from app.core.auth import create_access_token
     tok = create_access_token(minutes=5)
     H = {"Authorization": f"Bearer {tok}", "User-Agent": UA}
@@ -34,7 +38,7 @@ async def restart(client, market: str) -> dict:
         r0 = await client.get("/api/v1/market/saqr", params={"market": market}, headers=H)
         r0.raise_for_status()
         before = r0.json()["data"]
-        amount = float(before.get("capital") or 0)
+        amount = float(amount if amount is not None else (before.get("capital") or 0))
         if not (10 <= amount <= 1_000_000):
             raise SystemExit(f"✘ رأسُ مال التجربة الحاليّة غيرُ صالح ({amount}) — لم يتغيّر شيء")
         r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market}, headers=H)
@@ -49,10 +53,10 @@ async def restart(client, market: str) -> dict:
             pass
 
 
-async def main(market: str) -> int:
+async def main(market: str, amount: float | None = None) -> int:
     import httpx
     async with httpx.AsyncClient(base_url=API, timeout=60) as c:
-        res = await restart(c, market)
+        res = await restart(c, market, amount)
     b, a = res["before"], res["after"]
     print(f"قبل: {_brief(b)}")
     print(f"بعد: {_brief(a)}")
@@ -61,13 +65,15 @@ async def main(market: str) -> int:
         print(f"التجربةُ السابقة محفوظة: {runs[0]}")
     ok = (float(a.get("capital") or 0) == res["amount"] and not (a.get("positions") or [])
           and (a.get("settings") or {}) == (b.get("settings") or {}))
-    print("✔ بدأت تجربةٌ جديدة بالميزانية نفسِها، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
+    print((f"✔ بدأت تجربةٌ جديدة بميزانية {res['amount']:.0f}" if amount is not None else "✔ بدأت تجربةٌ جديدة بالميزانية نفسِها")
+          + "، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    m = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
-    if m not in ("us", "sa"):
-        print("السوق: us أو sa")
+    arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
+    m, _, amt = arg.partition(":")                 # ‏D1020: «us» بالميزانية نفسِها، أو «us:1000» بميزانيةٍ جديدة
+    if m not in ("us", "sa") or (amt and not amt.isdigit()):
+        print("السوق: us أو sa — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000")
         sys.exit(2)
-    sys.exit(asyncio.run(main(m)))
+    sys.exit(asyncio.run(main(m, float(amt) if amt else None)))
