@@ -85,8 +85,8 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   const box = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"]'), plus = await R('[data-role="troom-mhead"] [data-role="troom-add"]'),
     lqb = await R('[data-role="troom-mhead"] .lq');   /* كتلةُ السعر كلُّها (والتغيّرُ بجانبه في الحاسوب) */
   const sep = plus && qs ? (qs.l >= plus.r ? qs.l - plus.r : plus.l - qs.r) : null;
-  say(qs && box && lqb && qs.l >= box.l - 1 && qs.r <= box.r + 1 && lqb.l - qs.r >= 0 && lqb.l - qs.r <= 12 && (sep == null || sep >= 6),
-    `${label}: ٠ ‏D1008 أيقونةُ البحث داخل صندوقها تلي السعرَ مباشرةً (≤12px)، وبينها وبين «+» فسحةٌ (≥6px) — لا تلتصق به`,
+  say(qs && box && lqb && qs.l >= box.l - 1 && qs.r <= box.r + 1 && lqb.l - qs.r >= 0 && lqb.l - qs.r <= 12 && (sep == null || sep >= 4),
+    `${label}: ٠ ‏D1008 أيقونةُ البحث داخل صندوقها تلي السعرَ مباشرةً (≤12px)، وبينها وبين «+» فسحةٌ (≥4px) — لا تلتصق به`,
     JSON.stringify({ btn: qs && [qs.l, qs.r], box: box && [box.l, box.r], toPrice: lqb && qs && lqb.l - qs.r, toPlus: sep }));
   if (SHOTS) await page.locator('[data-role="troom-mhead"]').screenshot({ path: `${SHOTS}/d1008-row-${vp.width}-${theme}.png` }).catch(() => {});
   // ٤ ‏D1012 (المالك 2026-12-11: «الأيقوناتُ بجانب مربّع البحث — وحِّد تنسيقَ التصميم على الصفّ»): في الجوال كلُّ أيقونةٍ في الصفّ رقاقةٌ واحدة —
@@ -107,7 +107,9 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     const els = [...m.querySelectorAll('.troom-logo, .troom-code, .troom-sdot, [data-role="lq-price"], .troom-qsearch .inline-search, .troom-plus, :scope > button, :scope > * > button.ee-btn, .troom-lay-btn, .troom-wide-btn')]
       .filter(e => e.getBoundingClientRect().width > 0).map(e => [e.className.toString().slice(0, 24) || e.dataset.role, e.getBoundingClientRect()]);
     const hits = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i][1], b = els[j][1];
-      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 && !(els[i][1] === els[j][1])) hits.push(els[i][0] + " × " + els[j][0]); }
+      const pair = els[i][0] + " × " + els[j][0];
+      if (/troom-logo/.test(pair) && /troom-sdot/.test(pair) && innerWidth < 768) continue;   /* ‏D1012: شارةُ الحالة على زاوية الشعار في الجوال قصداً */
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(pair); }
     return hits; });
   say(ov.length === 0, `${label}: ٤ب لا تراكبَ في الصفّ — الرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه`, JSON.stringify(ov.slice(0, 4)));
   // ١ الشركةُ تفتح نافذتها

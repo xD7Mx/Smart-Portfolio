@@ -4838,7 +4838,15 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc), .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) {
     box-sizing: border-box; min-width: 32px; height: 36px; min-height: 36px; padding: 0 7px; border-radius: .75rem;
     background: var(--surface); border: 1px solid transparent; color: var(--ink-muted); justify-content: center; }   /* سطحُ فصيلة ‏btn-ghost نفسُه في المظهرين */
-  .troom-mhead .troom-qsearch { width: 40px; height: 36px; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎8px‎ قبل «+» */
+  .troom-mhead .troom-qsearch { width: 36px; height: 36px; margin-inline-start: 1px; padding-inline-end: 4px; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎4px‎ قبل «+» */
+  /* ‏D1012: الصفُّ الأمريكيُّ أطولُ (رمزٌ أعرض و«عقود الخيارات») — فالحشوُ الجانبيُّ أصغرُ والفواصلُ ‎1px‎ بين الرقاقات حتى يتّسع سطراً واحداً بلا فيض */
+  .troom-mhead { column-gap: 1px; padding-inline: 4px; }
+  .troom-mhead .troom-colink { gap: 2px; }
+  .troom-mhead .lq { margin-inline-start: 0; }
+  .troom-mhead .troom-oc { min-width: 32px; width: 32px; }
+  /* ونقطةُ حالة السوق شارةٌ على زاوية الشعار (كصورة الحساب) لا خانةٌ في الصفّ — المعلومةُ باقيةٌ والمساحةُ تتّسع؛ يحوطها لونُ الصفحة فتنفصل عن الشعار */
+  .troom-mhead .troom-sdot { position: absolute; inset-inline-start: 21px; top: calc(50% + 3px); z-index: 2; display: grid; place-items: center;
+    width: 12px; height: 12px; border-radius: 50%; background: var(--bg); pointer-events: none; }
   /* ‏D1012: زرُّ الشركة (الشعارُ والرمز) لا ينكمش دون محتواه — كان يُضغط إلى ‎46px‎ ومحتواه ‎61px‎ فيسيل الرمزُ تحت نقطة حالة السوق */
   .troom-mhead .troom-colink { flex: none; }
   .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) { width: 32px; padding: 0; }
