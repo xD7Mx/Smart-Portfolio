@@ -101,6 +101,18 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   // ٢ البحثُ بعد السعر — ويُفتح المختارُ في الرسم بلا إضافة
   await page.locator('[data-role="troom-mhead"] [data-role="troom-qsearch"] .inline-search-btn').click().catch(() => {}); await sleep(400);
   const openW = await R('[data-role="troom-mhead"] [data-role="troom-qsearch"] .inline-search'), mh2 = await R('[data-role="troom-mhead"]'), px2 = await R('[data-role="troom-mhead"] [data-role="lq-price"]');
+  // ٢ج ‏D1011 (المالك 2026-12-11: «عند فتح مربّع البحث مرّتين تتكبّر الشاشة… واجعل خلفيتَه ضبابيةً مكتومة»): سفاري يقرّب الصفحة عند التركيز على حقلٍ
+  // خطُّه دون ‎16px‎ — فحقلُ البحث وكلُّ حقلٍ نصّيٍّ ظاهرٍ في الجوال ‎≥16px‎؛ والحقلُ المفتوحُ زجاجٌ مُعتِم (شفيفٌ مموَّهٌ مكتوم)
+  const zoom = await page.evaluate(() => {
+    const f = document.querySelector('[data-role="troom-mhead"] .inline-search[data-open="1"]'), i = f && f.querySelector("input"), cs = f && getComputedStyle(f);
+    const bg = cs ? cs.backgroundColor : "", a = /rgba?\(([^)]+)\)/.exec(bg), alpha = a ? (a[1].split(",")[3] === undefined ? 1 : +a[1].split(",")[3]) : (/ \/ ([\d.]+)\)/.exec(bg) ? +/ \/ ([\d.]+)\)/.exec(bg)[1] : 1);
+    const texts = [...document.querySelectorAll("input")].filter(e => !/^(checkbox|radio|range|color|file|hidden|button|submit)$/.test(e.type) && e.getBoundingClientRect().width > 0);
+    return { fs: i ? parseFloat(getComputedStyle(i).fontSize) : 0, minAll: Math.min(...texts.map(e => parseFloat(getComputedStyle(e).fontSize))), n: texts.length,
+      alpha, blur: cs ? (cs.backdropFilter || cs.webkitBackdropFilter || "") : "" };
+  });
+  if (vp.width < 768) say(zoom.fs >= 16 && zoom.minAll >= 16 && zoom.alpha < 1 && /blur\(/.test(zoom.blur),
+    `${label}: ٢ج ‏D1011 لا تكبيرَ عند التركيز — حقلُ البحث وكلُّ حقلٍ نصّيٍّ ظاهرٍ ‎≥16px‎، والحقلُ المفتوحُ زجاجٌ مُعتِمٌ مموَّه`, JSON.stringify(zoom));
+  else say(/blur\(/.test(zoom.blur) && zoom.alpha < 1, `${label}: ٢ج ‏D1011 الحقلُ المفتوحُ زجاجٌ مُعتِمٌ مموَّه`, JSON.stringify(zoom));
   const fadeOpen = await page.evaluate(() => { const FADE = () => { const m = document.querySelector('[data-role="troom-mhead"]'); if (!m) return null;
     const els = [...m.querySelectorAll(':scope > :not(.troom-ident), .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch)')];
     const code = m.querySelector('.troom-ident .troom-code'), cs = e => getComputedStyle(e);

@@ -960,6 +960,11 @@ html.light .login-card {
 @media (max-width: 767px) {
   .input, select, textarea { font-size: 16px; }
 }
+/* ‏D1011 (المالك 2026-12-11: «عند فتح مربّع البحث مرّتين في الشارت تتكبّر الشاشة»): حقلُ البحث خطُّه ‎12.5px‎ وليس ‎.input‎ فلم تشمله القاعدةُ أعلاه
+   — فكلُّ حقلٍ نصّيٍّ على شاشات اللمس (الجوال والآيباد) ‎16px‎ فلا يقرّب سفاري الصفحة، ولا يُمنع تكبيرُ المستخدم بإصبعيه */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"], [type="button"], [type="submit"]) { font-size: 16px; }
+}
 
 
 /* ══ مساعد المحفظة ═══════════════════════════════════════════════════
@@ -4432,7 +4437,10 @@ html.light {
   .troom-mhead .troom-ident > :not(.troom-logo, .troom-colink, .troom-code, .troom-nm, .troom-osub, .troom-qsearch), .troom-mhead > :not(.troom-ident) { transition: none; }
 }
 .troom-qsearch .inline-search[data-open="1"] { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
-.troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: none; }   /* ‏D1010: بلا ظلٍّ — كان حبرُ الظلّ فاتحاً في الداكن فيُرى هالةً خلف الحقل */
+.troom-qsearch .inline-search[data-open="1"] { width: min(260px, calc(100vw - 40px)); box-shadow: none;
+  /* ‏D1011 (المالك: «اجعل خلفيةَ مربّع البحث ضبابيةً مكتومة»): زجاجٌ مُعتِمٌ هادئ — لونُ الصفحة شفيفاً مع تمويهِ ما خلفه وكتمِ تشبّعه، وحدٌّ خافت */
+  background: color-mix(in srgb, var(--bg) 66%, transparent); -webkit-backdrop-filter: blur(14px) saturate(.6); backdrop-filter: blur(14px) saturate(.6);
+  border-color: color-mix(in srgb, var(--field-line) 40%, transparent); }   /* ‏D1010: بلا ظلٍّ — كان حبرُ الظلّ فاتحاً في الداكن فيُرى هالةً خلف الحقل */
 @media (prefers-reduced-motion: reduce) { .troom-colink { transition: none; } }
 .troom-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--hairline); animation: fadeUp .24s ease-out both; }
 @media (min-width: 1024px) { .troom-grid.g2, .troom-grid.g4 { grid-template-columns: minmax(0, var(--fa, 1fr)) minmax(0, var(--fb, 1fr)); } }
