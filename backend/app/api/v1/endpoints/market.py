@@ -2679,6 +2679,14 @@ async def saqr_unusual(limit: int = 200):
     return success_response(uoa.view(max(1, min(int(limit or 200), 500))))
 
 
+@router.post("/saqr/unusual/backfill", dependencies=[Depends(require_owner)])
+async def saqr_unusual_backfill():
+    """‏D1016: ملءُ الصفقات غير الاعتيادية من الماضي الآن (بحصّة الليلة نفسِها) — يعمل في الخلفية ويُكمل من حيث وقف."""
+    from app.services import uoa
+    asyncio.create_task(uoa.backfill())
+    return success_response({"started": True})
+
+
 @router.post("/saqr/opportunities/run", dependencies=[Depends(require_owner)])
 async def saqr_opportunities_run(payload: dict | None = None):
     """يُمسح السوقُ الآن بأمر المالك (في الخلفية — دقائق)، والقائمةُ تتابع."""

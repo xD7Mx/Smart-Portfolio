@@ -12,29 +12,36 @@ import { dday, hhmm } from "./saqr";
 
 type Alert = { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; dte?: number; date: string; at: string;
   vol: number; oi: number; prem: number; entry: number; peak: number; peak_pct: number; cur: number; status: string;
-  rule_pct?: number | null; rule_why?: string; etf?: boolean };
-type Part = { n: number; open: number; peak: Record<string, number>; max_peak: number; rule_n: number; rule_win: number | null; rule_avg: number | null };
-type View = { at?: string | null; rule: { tp: number; sl: number }; criteria: { max_dte: number; min_vol: number; vol_oi: number; min_prem: number };
-  stats: Record<"all" | "call" | "put" | "company" | "etf", Part>; alerts: Alert[] };
+  rule_pct?: number | null; rule_why?: string; etf?: boolean; src?: "live" | "hist"; bucket?: "dte1" | "dte14" | "dte60" };
+type Cell = { tp: number; sl: number | null; n: number; win: number | null; avg: number | null };
+type Part = { n: number; open: number; peak: Record<string, number>; max_peak: number; rule_n: number; rule_win: number | null; rule_avg: number | null; grid?: Cell[] };
+type PK = "all" | "call" | "put" | "company" | "etf" | "dte1" | "dte14" | "dte60" | "live" | "hist";
+type View = { at?: string | null; rule: { tp: number; sl: number; cost?: number }; criteria: { max_dte: number; min_vol: number; vol_oi: number; min_prem: number; hist_dte?: number };
+  stats: Record<PK, Part>; alerts: Alert[]; bf?: { done: number; total: number; found: number; at?: string | null } };
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const sg = (v: number | null | undefined) => (v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%");
 const tn = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "pos" : "neg");
 const kfmt = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "K" : String(v));
-const PARTS: [keyof View["stats"], string][] = [["all", "الكلّ"], ["call", "شراء"], ["put", "بيع"], ["company", "شركات"], ["etf", "صناديق"]];
+/* ‏D1016: والأقسامُ بالأجل (يومٌ فأقلّ · حتى أسبوعين · حتى شهرين) وبالمصدر (حيّ · من الماضي) — كقسمة المنافس «نفس اليوم · انتهاءٌ لاحق» */
+const PARTS: [PK, string][] = [["all", "الكلّ"], ["call", "شراء"], ["put", "بيع"], ["company", "شركات"], ["etf", "صناديق"],
+  ["dte1", "يومٌ فأقلّ"], ["dte14", "حتى أسبوعين"], ["dte60", "حتى شهرين"], ["live", "حيّ"], ["hist", "من الماضي"]];
+const inPart = (a: Alert, k: PK) => k === "all" || (k === "call" || k === "put" ? a.type === k : k === "etf" ? !!a.etf : k === "company" ? !a.etf
+  : k === "live" || k === "hist" ? (a.src || "live") === k : a.bucket === k);
 
 export default function SaqrUnusual() {
   const nav = useNavigate();
   const q = useQuery({ queryKey: ["saqr-unusual"], queryFn: () => marketApi.saqrUnusual().then(r => r.data.data as View), refetchInterval: 60_000 });
-  const [part, setPart] = useState<keyof View["stats"]>("all");
+  const [part, setPart] = useState<PK>("all");
   const [more, setMore] = useState(false);
   const [copied, setCopied] = useState("");
   const v = q.data;
-  const list = useMemo(() => (v?.alerts || []).filter(a => part === "all" ? true : part === "call" || part === "put" ? a.type === part
-    : part === "etf" ? !!a.etf : !a.etf), [v, part]);
+  const list = useMemo(() => (v?.alerts || []).filter(a => inPart(a, part)), [v, part]);
   if (q.isLoading) return <div className="h-40 skeleton rounded-xl" />;
   if (!v) return <div className="sq-card card" data-role="uoa"><p className="sq-muted">غير متوفّر الآن.</p></div>;
-  const s = v.stats[part];
+  const s = v.stats[part] || v.stats.all;
+  const grid = s.grid || [];
+  const best = grid.filter(c => c.n >= 5 && c.avg != null).sort((a, b) => (b.avg || 0) - (a.avg || 0))[0];
   const shown = more ? list : list.slice(0, 30);
   const copy = (c: string) => { copyText(c); setCopied(c); setTimeout(() => setCopied(""), 1400); };
   const openChart = (sym: string) => { try { localStorage.setItem("sp_room_symbol", sym); } catch { /* */ } nav("/watchlist"); };
@@ -43,10 +50,13 @@ export default function SaqrUnusual() {
     <div className="uoa" data-role="uoa">
       <div className="sq-card card card-rise">
         <h4><Activity size={15} /> الصفقاتُ غير الاعتيادية
-          <span className="sq-muted">آخرُ رصد <Num v={v.at ? `${dday(v.at)} ${hhmm(v.at)}` : "—"} /> · كلَّ ربع ساعةٍ في الجلسة</span></h4>
+          <span className="sq-muted">آخرُ رصد <Num v={v.at ? `${dday(v.at)} ${hhmm(v.at)}` : "—"} /> · كلَّ نصف ساعةٍ في الجلسة</span></h4>
         <div className="uoa-crit">
           <span><b>الشرط</b> أجلٌ حتى <Num v={String(v.criteria.max_dte)} /> يوماً · حجمٌ من <Num v={String(v.criteria.min_vol)} /> يبلغ ضعفَي العقود القائمة · قيمةٌ من <Num v={"$" + kfmt(v.criteria.min_prem)} /></span>
-          <span><b>القاعدة</b> جنيٌ عند <Num v={"+" + v.rule.tp + "%"} /> · وقفٌ عند <Num v={v.rule.sl + "%"} /> · وإلّا البيعُ يومَ الانتهاء</span>
+          <span><b>القاعدة</b> جنيٌ عند <Num v={"+" + v.rule.tp + "%"} /> · وقفٌ عند <Num v={v.rule.sl + "%"} /> · وإلّا البيعُ يومَ الانتهاء
+            {v.rule.cost != null && <> · بعد فارق تنفيذٍ <Num v={v.rule.cost + "%"} /> لكلّ جهة</>}</span>
+          {v.bf && <span data-role="uoa-bf"><b>من الماضي</b> <Num v={String(v.bf.found)} /> تنبيهاً من <Num v={`${v.bf.done}/${v.bf.total}`} /> رمزاً
+            {v.bf.done < v.bf.total ? " · يكتمل ليلاً بحصّة المصدر" : ""} · المصدرُ يحفظ العقودَ القائمة وحدها</span>}
         </div>
         <nav className="seg inline-flex uoa-parts" role="tablist" aria-label="تقسيم النتائج">
           {PARTS.map(([k, t]) => (
@@ -69,6 +79,27 @@ export default function SaqrUnusual() {
           <div className="uoa-tile" data-role="uoa-avg"><small>متوسّطُ المحقَّق</small><b className={tn(s.rule_avg)}><Num v={sg(s.rule_avg)} /></b>
             <span className="sq-muted">مستمرّة <Num v={String(s.open)} /></span></div>
         </div>
+        {grid.length > 0 && (
+          <div className="uoa-grid" data-role="uoa-grid">
+            <small>محاكاةُ الأهداف — متوسّطُ الربح لكلّ صفقة <span className="sq-muted">(ونسبةُ الفوز)</span></small>
+            <div className="uoa-tbl">
+              <table>
+                <thead><tr><th>الهدف</th><th>بلا وقف</th><th>وقف <Num v="-35%" /></th><th>وقف <Num v="-50%" /></th></tr></thead>
+                <tbody>
+                  {[30, 40, 50, 100].map(tp => (
+                    <tr key={tp}><th><Num v={"+" + tp + "%"} /></th>
+                      {[null, -35, -50].map(sl => { const c = grid.find(x => x.tp === tp && x.sl === sl);
+                        const on = !!best && best.tp === tp && best.sl === sl;
+                        return <td key={String(sl)} className={on ? "best" : ""} data-tp={tp} data-sl={String(sl)}>
+                          <b className={tn(c?.avg)}><Num v={sg(c?.avg)} /></b>
+                          <span className="sq-muted"><Num v={c?.win == null ? "—" : c.win.toFixed(0) + "%"} /> · <Num v={String(c?.n ?? 0)} /></span></td>; })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="sq-card card" data-role="uoa-list">
@@ -81,6 +112,7 @@ export default function SaqrUnusual() {
                   <button type="button" className="uoa-sym" onClick={() => openChart(a.symbol)} aria-label={`افتح رسم ${a.symbol}`}>
                     <LineChart size={13} /><Num v={a.symbol} /></button>
                   <span className={"uoa-side " + a.type}>{a.type === "call" ? "شراء" : "بيع"}</span>
+                  {a.src === "hist" && <span className="uoa-src" data-role="uoa-src">من الماضي</span>}
                   <Num v={`${a.strike} · ${dday(a.expiry + "T12:00:00Z")}`} className="uoa-k" />
                   <button type="button" className="uoa-copy" onClick={() => copy(a.contract)} aria-label="انسخ رمز العقد">
                     {copied === a.contract ? <Check size={13} /> : <Copy size={13} />}</button>

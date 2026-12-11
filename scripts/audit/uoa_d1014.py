@@ -4,7 +4,7 @@
 المالك 2026-12-11 (بلوحة منافسٍ تعدّ «وصلت 40٪ · 100٪ · أعلى ربح 6,844٪»): «وجدتُها بسيطةً جدّاً ونحن لدينا كلُّ القوّة».
 
   ١ شرطُ التنبيه: حجمٌ ≥500 وفوق ضعفَي الاهتمام المفتوح، ومالٌ ≥50 ألفاً، وعرضٌ ≥5 سنتات — وما دونه لا يُنبَّه
-  ٢ عقدُ ORCL ‎102C‎ بأرقامه المقيسة على الخادم (1.51 ← 3.05 ← 0.36 ← 0.04): الذروةُ ‎+102٪‎ تُعدّ «وصل 100٪» كلوحة المنافس، والقاعدةُ
+  ٢ (‏D1016 — المسارُ اليوميّ) عقدُ ORCL ‎102C‎ بأرقامه المقيسة على الخادم (1.51 ← 3.05 ← 0.36 ← 0.04): الذروةُ ‎+102٪‎ تُعدّ «وصل 100٪» كلوحة المنافس، والقاعدةُ
     المعلنةُ تحسمه ‎+50٪‎ أوّلَ ما يُبلغ — وعقدٌ لم تُرصد قفزتُه يُحسم يومَ انتهائه بخسارته الحقيقية
   ٣ دورتان حقيقيتان على سلسلةٍ مزيّفة: الأولى ترصد ولا تكرّر، والثانيةُ تحدّث الذروةَ وتحسم بالقاعدة، وما انقضى أجلُه يُغلق «منتهية»
   ٤ لوحةُ النتائج: مستوياتُ الذروة، ونسبةُ النجاح ومتوسّطُ المحقَّق بالقاعدة — للكلّ وللشراء والبيع وللشركات والصناديق
@@ -43,52 +43,104 @@ rows = [{"contract": "X1", "strike": 100, "volume": 4826, "oi": 900, "last": 1.6
 got = [u["contract"] for u in U.unusual(rows, "C")]
 check(got == ["X1"], "١ شرطُ التنبيه: الحجمُ ≥500 وفوق ضعفَي الاهتمام، والمالُ ≥50 ألفاً، والعرضُ ≥5 سنتات — وما دونه لا يُنبَّه", str(got))
 
-# ٢
-a = {"contract": "ORCL261211C00102000", "symbol": "ORCL", "type": "call", "entry": 1.51, "peak": 1.51, "status": "مستمرة", "expiry": "2026-12-11"}
-for bid, last, exp in ((1.68, 1.68, False), (3.0, 3.05, False), (0.36, 0.36, False), (0.03, 0.04, True)):
-    U.step(a, bid, last, exp)
-b = {"contract": "Y", "symbol": "ORCL", "type": "call", "entry": 1.51, "peak": 1.51, "status": "مستمرة", "expiry": "2026-12-11"}
-for bid, last, exp in ((1.68, 1.68, False), (0.36, 0.36, False), (0.03, 0.04, True)):
-    U.step(b, bid, last, exp)
-check(a["peak_pct"] >= 100 and a["rule_pct"] == 50.0 and "جنيٌ" in a["rule_why"] and a["status"] == "منتهية"
-      and b["rule_pct"] == -76.2 and "وقفٌ" in b["rule_why"],
-      "٢ ORCL ‎102C‎ بأرقامه المقيسة: الذروةُ ‎≥+100٪‎ (كلوحة المنافس) والقاعدةُ تحسمه ‎+50٪‎ أوّلَ ما يُبلغ؛ وبلا قفزةٍ مرصودةٍ يُحسم بوقفه بسعر العيّنة (‎−76٪‎) لا بـ‎−35٪‎",
-      f"ذروة {a['peak_pct']}٪ · قاعدة {a['rule_pct']}٪ ({a['rule_why']}) · الثاني {b['rule_pct']}٪ ({b['rule_why']})")
+# ٢ (‏D1016) المسارُ اليوميّ والمحاكاة — فارقُ ‎3٪‎ لكلّ جهة، والوقفُ أوّلاً إن بلغ اليومُ الحدّين
+E = 1.51
+cost = lambda px: round((px * 0.97 / (E * 1.03) - 1) * 100, 1)   # noqa: E731
+r_orcl = U.sim(E, [["2026-12-10", 3.05, 0.36, 0.36], ["2026-12-11", 0.05, 0.03, 0.04]], 0.5, -0.35, True)
+r_tp = U.sim(E, [["d1", 2.4, 1.6, 2.0], ["d2", 2.1, 0.3, 0.4]], 0.5, -0.35, True)
+r_gap = U.sim(E, [["d1", 0.5, 0.2, 0.3]], 0.5, -0.35, True)
+r_exp = U.sim(E, [["d1", 1.6, 1.2, 1.4]], 0.5, -0.35, True)
+r_open = U.sim(E, [["d1", 1.6, 1.2, 1.4]], 0.5, -0.35, False)
+a = U.refresh({"contract": "ORCL261211C00102000", "symbol": "ORCL", "type": "call", "entry": E, "expiry": "2026-12-11", "status": "مستمرة",
+               "path": [["2026-12-10", 3.05, 0.36, 0.36], ["2026-12-11", 0.05, 0.03, 0.04]]})
+check(r_orcl == (cost(E * 0.65), "وقف", True) and r_tp == (cost(E * 1.5), "جني", True) and r_gap == (cost(0.35), "وقف", True)
+      and r_exp == (cost(1.4), "الانتهاء", True) and r_open[2] is False and a["peak_pct"] >= 100 and a["rule_pct"] == cost(E * 0.65) and "وقف" in a["rule_why"],
+      "٢ المسارُ اليوميّ: ORCL ذروتُه ‎≥+100٪‎ (كلوحة المنافس) ويومُ الحدّين يُحسب وقفاً (الأسوأ)؛ والجنيُ بحدّه، والفجوةُ دون الوقف بمنتصف يومها، "
+      "والانتهاءُ بإغلاقه، والقائمُ غيرُ محسوم — وكلُّها بعد فارق ‎3٪‎ لكلّ جهة",
+      f"{r_orcl} · {r_tp} · {r_gap} · {r_exp} · {r_open} · ذروة {a['peak_pct']}")
 
-# ٣ دورتان على سلسلةٍ مزيّفة
+# ٣ (‏D1016) من الماضي: اليومُ الذي فاق حجمُه ضعفَي كلِّ ما تداول قبله — والتمهيدُ لا يُنبَّه فيه
+def B(d, v, c, h=None, lo=None):
+    return {"time": d, "volume": v, "close": c, "high": h if h is not None else c, "low": lo if lo is not None else c}
+bars = [B("2026-11-02", 3000, 1.0), B("2026-11-03", 100, 1.0), B("2026-11-04", 100, 1.0), B("2026-11-05", 100, 1.0),
+        B("2026-11-06", 6000, 1.0), B("2026-11-09", 50000, 1.2), B("2026-11-10", 800, 2.0, 2.5, 1.5)]
+h1 = U.hist_alerts("NVDA", "NVDA261218C00130000", "call", 130, "2026-12-18", bars)
+h0 = U.hist_alerts("NVDA", "N0", "call", 130, "2026-12-18", bars[:6][:5])            # 6000 ≤ 2 × 3300 — لا تنبيه
+hs = U.hist_alerts("NVDA", "N1", "call", 130, "2026-12-18", [B("2026-11-02", 9000, 1.0)] + bars[1:4])   # قفزةٌ في التمهيد — لا تنبيه
+check(len(h1) == 1 and h1[0]["date"] == "2026-11-09" and h1[0]["entry"] == 1.2 and h1[0]["oi"] == 9300 and h1[0]["src"] == "hist"
+      and h1[0]["path"] == [["2026-11-10", 2.5, 1.5, 2.0]] and h1[0]["peak_pct"] >= 100 and not h0 and not hs,
+      "٣ من الماضي: يُرصد اليومُ الذي فاق حجمُه ضعفَي كلِّ ما تداول قبله (والاهتمامُ لا يزيد عليه — شرطٌ أشدّ)، والدخولُ إغلاقُه والمسارُ ما بعده؛ "
+      "وما دون الضعفين أو في شموع التمهيد لا يُنبَّه",
+      str([(x["date"], x["entry"], x["oi"], x["path"]) for x in h1]) + f" · {h0} · {hs}")
+
+# ٤ الحيّ على سلسلةٍ مزيّفة: طلبٌ واحدٌ للرمز (الأقربُ من الطلب الأوّل نفسِه)، ولا تكرار، والعيّنةُ تبني شمعةَ اليوم، والمنتهي يُحسم
 from app.services import options_chain as OC  # noqa: E402
-STATE = {"bid": 1.6, "today": None}
+STATE = {"bid": 1.6, "calls": 0}
 
 
 async def fake_chain(sym, t=None):
-    if t is None:
-        return {"price": 99.0, "expirations": [{"date": "2099-12-31", "t": 1, "dte": 3}]}
-    return {"price": 99.0, "calls": [{"contract": f"{sym}C", "strike": 100, "volume": 4826, "oi": 900, "last": STATE["bid"], "ask": 1.7, "bid": STATE["bid"]}],
-            "puts": []}
+    STATE["calls"] += 1
+    return {"price": 99.0, "expiry": 1, "expirations": [{"date": "2099-12-31", "t": 1, "dte": 3}],
+            "calls": [{"contract": f"{sym}C", "strike": 100, "volume": 4826, "oi": 900, "last": STATE["bid"], "ask": 1.7, "bid": STATE["bid"]}], "puts": []}
 OC.chain = fake_chain
 asyncio.run(U.run(["ORCL", "NVDA"]))
-n1 = len(U.load()["alerts"])
+c1, n1 = STATE["calls"], len(U.load()["alerts"])
 asyncio.run(U.run(["ORCL", "NVDA"]))
 n2 = len(U.load()["alerts"])
 STATE["bid"] = 2.6
 asyncio.run(U.run(["ORCL", "NVDA"]))
 al = U.load()["alerts"]
 d = U.load()
-d["alerts"].append({"contract": "OLDC", "symbol": "ZZZ", "type": "put", "entry": 1.0, "peak": 1.2, "peak_pct": 20.0, "cur": 0.1, "status": "مستمرة",
-                    "expiry": "2020-01-17", "t": 9, "date": "2020-01-10", "at": "2020-01-10T15:00:00+00:00"})
+d["alerts"].append({"contract": "OLDC", "symbol": "ZZZ", "type": "put", "entry": 1.0, "status": "مستمرة", "src": "live", "path": [["2020-01-13", 1.2, 0.8, 0.9]],
+                    "expiry": "2020-01-17", "t": 9, "date": "2020-01-10", "at": "2020-01-10T15:00:00+00:00", "dte": 7})
 U.save(d)
 asyncio.run(U.run(["ORCL"]))
 old = next(x for x in U.load()["alerts"] if x["contract"] == "OLDC")
-check(n1 == 2 and n2 == 2 and all(x["rule_pct"] == 50.0 and x["peak_pct"] >= 50 for x in al) and old["status"] == "منتهية" and old["rule_pct"] == -90.0 and "وقفٌ" in old["rule_why"],
-      "٣ دورتان حقيقيتان: الأولى ترصد ولا تكرّر في اليوم، والثالثةُ تحدّث الذروةَ وتحسم بالقاعدة، وما انقضى أجلُه يُغلق «منتهية» بآخر عيّنة",
-      f"رصد {n1} ثمّ {n2} · {[ (x['contract'], x['peak_pct'], x['rule_pct']) for x in al]} · القديم {old['status']} {old['rule_pct']}")
+o = next(x for x in al if x["contract"] == "ORCLC")
+check(c1 == 2 and n1 == 2 and n2 == 2 and o["path"][-1][1] == 2.6 and o["peak_pct"] >= 50 and old["status"] == "منتهية" and old["rule_pct"] == round((0.9 * 0.97 / 1.03 - 1) * 100, 1),
+      "٤ الحيّ: طلبٌ واحدٌ لكلّ رمزٍ حين يكون الأقربُ هو الأجل (لا يُطلب ثانيةً — ‏D1016 حصّةُ المصدر)، ولا تكرار، والعيّنةُ تبني شمعةَ اليوم، وما انقضى أجلُه يُحسم بآخر إغلاق",
+      f"طلبات {c1} · {n1}/{n2} · شمعة {o['path']} · ذروة {o['peak_pct']} · القديم {old['status']} {old['rule_pct']}")
 
-# ٤ لوحةُ النتائج
-s = U.stats(U.load()["alerts"] + [a, b])
-check(s["all"]["n"] == 5 and s["all"]["peak"]["100"] == 1 and s["all"]["peak"]["40"] == 3 and s["all"]["rule_n"] == 5 and s["all"]["rule_win"] == 60.0
-      and s["put"]["n"] == 1 and s["etf"]["n"] == 0 and s["company"]["n"] == 5 and s["all"]["max_peak"] >= 100,
-      "٤ لوحةُ النتائج: مستوياتُ الذروة (كالمنافس) ونسبةُ النجاح ومتوسّطُ المحقَّق بالقاعدة — للكلّ وللشراء والبيع وللشركات والصناديق",
-      str({k: s["all"][k] for k in ("n", "peak", "rule_n", "rule_win", "rule_avg", "max_peak")}))
+# ٥ لوحةُ النتائج ومحاكاةُ الأهداف — والأقسامُ (شراء · بيع · شركات · صناديق · الآجال · حيّ · من الماضي)
+st = U.stats(al + h1 + [a])
+g = {(x["tp"], x["sl"]): x for x in st["all"]["grid"]}
+check(set(st) >= {"all", "call", "put", "company", "etf", "dte1", "dte14", "dte60", "live", "hist"} and st["hist"]["n"] == 1 and st["live"]["n"] == 3
+      and len(st["all"]["grid"]) == 12 and g[(50, -35)]["n"] >= 1 and st["all"]["peak"]["100"] >= 2,
+      "٥ لوحةُ النتائج: مستوياتُ الذروة والمحقَّقُ ومحاكاةُ الأهداف (‏+30/40/50/100 × بلا وقف/−35/−50) لكلّ قسم — والحيُّ ومن الماضي منفصلان",
+      str({k: st[k]["n"] for k in st}))
+
+# ٦ (‏D1016) الملءُ من الماضي: بحصّةٍ تتوقّف عندها ويُكمل الليلةَ التالية من حيث وقف
+async def fake_chain2(sym, t=None):
+    return {"price": 100, "expiry": 1, "expirations": [{"date": "2026-12-18", "t": 1, "dte": 7}, {"date": "2026-12-24", "t": 2, "dte": 13}],
+            "calls": [{"contract": f"{sym}{t or 1}C", "strike": 130, "oi": 9000}], "puts": [{"contract": f"{sym}{t or 1}P", "strike": 120, "oi": 100}]}
+
+
+async def fake_bars(c):
+    return bars
+OC.chain = fake_chain2
+U._bars = fake_bars
+import app.services.usage_tracker as UT  # noqa: E402
+UT.can_call = lambda p: True
+r1 = asyncio.run(U.backfill(budget=4, symbols=["AAA", "BBB", "CCC"]))
+r2 = asyncio.run(U.backfill(budget=4, symbols=["AAA", "BBB", "CCC"]))
+r3 = asyncio.run(U.backfill(budget=4, symbols=["AAA", "BBB", "CCC"]))
+hist = [x for x in U.load()["alerts"] if x.get("src") == "hist"]
+check(r1["done"] == 1 and r2["done"] == 2 and r3["done"] == 3 and len(hist) == 6 and len({(x["contract"], x["date"]) for x in hist}) == 6
+      and all(x["contract"].endswith("C") for x in hist) and U.view()["bf"]["done"] == 3,
+      "٦ الملءُ من الماضي: أعلى العقود اهتماماً (الاهتمامُ ≥500)، بحصّةٍ يقف عندها ويُكمل من حيث وقف، بلا تكرار — والتقدّمُ في اللوحة",
+      f"{r1} · {r2} · {r3} · {len(hist)}")
+
+# ٧ (‏D1016) ليلاً: عيّناتُ الحيّ بعد يوم التنبيه تُستبدل بشموع المصدر — قفزةٌ بين عيّنتين تُحسب
+d = U.load()
+d["alerts"] = [{"contract": "LIVE1", "symbol": "AMD", "type": "call", "entry": 1.0, "status": "مستمرة", "src": "live", "expiry": "2099-01-01", "date": "2026-11-05",
+                "at": "2026-11-05T15:00:00+00:00", "dte": 5, "path": [["2026-11-05", 1.1, 0.95, 1.0], ["2026-11-06", 1.2, 1.1, 1.1]]}]
+U.save(d)
+asyncio.run(U.settle())
+lv = U.load()["alerts"][0]
+check(lv["path"][0] == ["2026-11-05", 1.1, 0.95, 1.0] and ["2026-11-09", 1.2, 1.2, 1.2] in lv["path"] and ["2026-11-10", 2.5, 1.5, 2.0] in lv["path"]
+      and lv["peak_pct"] >= 150 and lv["rule_pct"] is not None and "جني" in lv["rule_why"],
+      "٧ ليلاً: يومُ التنبيه يبقى من العيّنات وما بعده من شموع المصدر اليومية — فالقفزةُ (‏2.5) التي فاتت العيّناتِ تُحسب جنياً",
+      str(lv["path"][-3:]) + f" · {lv['rule_why']}")
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

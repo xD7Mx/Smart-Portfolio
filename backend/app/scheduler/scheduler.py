@@ -494,7 +494,7 @@ async def job_saqr_cycle():
 
 
 async def job_uoa():
-    """‏D1014: الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية — رصدٌ ومتابعةٌ كلَّ ربع ساعة والسوقُ في جلسته الرسمية وحدها."""
+    """‏D1014: الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية — رصدٌ ومتابعةٌ كلَّ نصف ساعة (‏D1016: حصّةُ المصدر) والسوقُ في جلسته الرسمية وحدها."""
     try:
         from app.services.live_quote import sessions
         if ((await sessions()).get("us") or {}).get("state") != "open":
@@ -503,6 +503,16 @@ async def job_uoa():
         await uoa.run()
     except Exception as e:
         logger.error(f"الصفقاتُ غيرُ الاعتيادية: {e}")
+
+
+async def job_uoa_night():
+    """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل."""
+    try:
+        from app.services import uoa
+        await uoa.settle()
+        await uoa.backfill()
+    except Exception as e:
+        logger.error(f"الصفقاتُ غيرُ الاعتيادية ليلاً: {e}")
 
 
 async def job_saqr_sa_cycle():
@@ -1049,7 +1059,8 @@ def start_scheduler():
     _scheduler.add_job(job_option_book, CronTrigger(day_of_week=US_TRADING_DAYS, hour=22, minute=20), id="option_book_daily", replace_existing=True)
     # ‏D763: صقر — وكيلُ التداول الآليّ: كلَّ خمس دقائق في نافذة الجلسة الأمريكية من الاثنين إلى الجمعة
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
-    _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,22,37,52"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
+    _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
+    _scheduler.add_job(job_uoa_night, CronTrigger(hour=1, minute=20), id="uoa_night", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1016
     # ‏D764: صقر السعوديّ — كلَّ خمس دقائق في جلسة تداول (10:00–15:00) من الأحد إلى الخميس
     _scheduler.add_job(job_saqr_sa_cycle, CronTrigger(day_of_week=TRADING_DAYS, hour="10-14", minute="*/5"), id="saqr_sa_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D771: قائمةُ صقر تُبنى من دورته في الجلسة (saqr_list.kick) — خارجها يُصفّر المصدرُ العرضَ والطلب (قيس)

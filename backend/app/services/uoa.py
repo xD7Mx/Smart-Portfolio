@@ -1,23 +1,32 @@
-"""‏D1014 — الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية: رصدُها ومتابعتُها حتى الانتهاء بمقياسين صادقين.
+"""‏D1014 · ‏D1016 — الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية: رصدُها ومتابعتُها حتى الانتهاء بمقياسين صادقين، ومن الماضي أيضاً.
 
-المالك 2026-12-11 (بلوحة منافسٍ «الصفقاتُ غيرُ الاعتيادية — تقرير 40 يوماً»): «جمعتُ هذه المعلومات من المنافس ووجدتُها بسيطةً جدّاً، ونحن لدينا
-كلُّ القوّة». لوحتُه تعدّ «وصلت 40٪ فأكثر · 100٪ فأكثر · أعلى ربح 6,844٪» — وهي **الذروةُ** التي لمسها العقدُ في لحظةٍ ما لا ربحٌ محقَّق
-(عقدُ ORCL ‎102C‎ يُحسب عندها «وصل 100٪» وقد أغلق يومَه بخسارة 76٪ وانتهى بأربعة سنتات — قِيس على الخادم).
+المالك 2026-12-11 (بلوحة منافسٍ «الصفقاتُ غيرُ الاعتيادية»): «وجدتُها بسيطةً جدّاً ونحن لدينا كلُّ القوّة». لوحتُه تعدّ «وصلت 40٪ فأكثر» نجاحاً
+(نسبةُ النجاح 64٪ = سطرُ «وصلت 40٪» نفسُه) — وهي **الذروةُ** التي لمسها العقدُ في لحظةٍ ما لا ربحٌ محقَّق.
+ثمّ (‏D1016): «استفد من الماضي لتثبيت الحجّة والثقة — اجعل العملَ جاهزاً من وقت بدئه».
 
-فهنا لكلّ تنبيهٍ المقياسان معاً:
-  · **الذروة** (كلوحته): أعلى سعرٍ رُصد بعد التنبيه مقابل سعر الدخول (العرضُ ساعتَها).
-  · **المحقَّقُ بقاعدةٍ معلنة**: جنيٌ عند ‎+50٪‎ (أمرٌ محدَّد)، أو وقفٌ عند ‎−35٪‎ يُنفَّذ بسعر العيّنة التي رصدته (قد يكون دونه)، أو البيعُ
-    بالطلب يومَ الانتهاء — أيُّها أسبق.
-والعيّناتُ كلَّ ربع ساعةٍ في الجلسة (لا كلَّ صفقة) — فالذروةُ هنا أدنى من ذروة المنافس المرصودة لحظياً، وهذا معلَنٌ في اللوحة.
+لكلّ تنبيهٍ **مسارُه اليوميّ** بعد الدخول ‎[التاريخ، الأعلى، الأدنى، الإغلاق]‎، ومنه:
+  · **الذروة** (كلوحته): أعلى ما بلغه العقدُ مقابل سعر الدخول.
+  · **المحقَّقُ بقاعدةٍ معلنة** (‏sim): جنيٌ بأمرٍ محدَّدٍ عند الهدف، ووقفٌ عند حدّه، وإلا البيعُ يومَ الانتهاء — وإن بلغ اليومُ الحدّين معاً
+    حُسب الوقفُ أوّلاً (لا يُعرف ترتيبُهما من شمعةٍ يومية؛ فالأسوأ). وفارقُ التنفيذ ‎3٪‎ دخولاً و‎3٪‎ خروجاً مخصومٌ تقديراً معلناً.
+  · **محاكاةُ الأهداف**: ‎+30 · +40 · +50 · +100٪‎ بلا وقفٍ ومع وقف ‎−35 · −50٪‎ — فيُعرف أيُّ هدفٍ يربح لا بالتخمين.
 
-التنبيه: عقدٌ أجلُه ≤ ‎14‎ يوماً، حجمُه اليوم ‎≥ 500‎ وفوق ضعفَي اهتمامه المفتوح، ومالُه (الحجم × آخر سعر × 100) ‎≥ 50‎ ألف دولار، وعرضُه ≥ 5 سنتات.
+مصدران:
+  · **حيّ** (‏run): كلَّ نصف ساعةٍ في الجلسة على أربعين رمزاً — أجلٌ ≤ ‎14‎ يوماً، حجمٌ ≥ ‎500‎ فوق ضعفَي الاهتمام المفتوح، ومالٌ ≥ ‎50‎ ألفاً.
+    والعيّناتُ تبني شمعةَ اليوم؛ وليلاً (‏settle) تُستبدل بشموع المصدر اليومية فتُلتقط قفزةٌ وقعت بين عيّنتين.
+  · **من الماضي** (‏backfill): المصدرُ يحفظ الشموعَ اليومية للعقود القائمة وحدها (المنتهيةُ تُمحى، وداخلُ اليوم لليوم الجاري فقط —
+    قِيس على الخادم: ‏uoa_hist_probe). فلكلّ رمزٍ آجالُه حتى ‎60‎ يوماً وأعلى عقودها اهتماماً، ويُرصد اليومُ الذي فاق حجمُه ضعفَي **كلِّ ما
+    تداول قبله** — والاهتمامُ المفتوحُ لا يزيد على مجموع ما تداول قبله، فهذا شرطٌ أشدّ من الحيّ لا أرخى؛ والدخولُ إغلاقُ ذلك اليوم.
+    عيّنةٌ من الماضي القريب بالعقود التي لم تنتهِ بعد — معلنةٌ بمصدرها في اللوحة.
+
+والطلباتُ من حصّة المصدر اليومية بحساب (‏D1016 — كانت دورةُ ربع الساعة تستهلك ‎~3100‎ من ‎5000‎): السلسلةُ الأقربُ من الطلب الأوّل نفسِه،
+والثاني للأجل التالي، كلَّ نصف ساعة (‎~1000‎ يوميّاً)؛ والماضي ‎900‎ طلبٍ في الليلة حتى يكتمل.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from loguru import logger
 
@@ -26,10 +35,14 @@ CORE = ["SPY", "QQQ", "IWM", "AAPL", "NVDA", "TSLA", "AMD", "META", "MSFT", "AMZ
         "HOOD", "RIVN", "LULU", "COST", "WMT", "PYPL", "TSM"]
 ETFS = {"SPY", "QQQ", "IWM", "DIA", "XLF", "XLE", "XLK", "SMH", "GLD", "SLV", "TLT", "ARKK", "SOXL", "TQQQ", "SQQQ", "UVXY"}
 MAX_DTE, MIN_VOL, VOL_OI, MIN_PREM, MIN_ASK = 14, 500, 2.0, 50_000.0, 0.05
-TP, SL = 0.50, -0.35                        # القاعدةُ المعلنة: جنيٌ ‎+50٪‎ · وقفٌ ‎−35٪‎ · وإلا البيعُ بالطلب يومَ الانتهاء
+HIST_DTE, HIST_EXP, HIST_PER, HIST_MIN_OI, HIST_SKIP = 60, 5, 6, 500, 3
+TP, SL = 0.50, -0.35                        # القاعدةُ المعلنة في اللوحة: جنيٌ ‎+50٪‎ · وقفٌ ‎−35٪‎ · وإلا البيعُ يومَ الانتهاء
+COST = 0.03                                 # فارقُ التنفيذ التقديريّ لكلّ جهة — معلَن
+GRID_TP, GRID_SL = (30, 40, 50, 100), (None, -35, -50)
 LEVELS = (40, 100, 200, 500, 1000)
-KEEP = 3000
-_JOB = {"on": False, "at": None, "msg": ""}
+KEEP, NIGHT_BUDGET = 3000, 900
+_JOB = {"on": False, "at": None, "msg": "", "calls": 0}
+_BF = {"on": False}
 
 
 def _path() -> str:
@@ -59,8 +72,19 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _today() -> str:
+    return _now().date().isoformat()
+
+
+def _bdate(b: dict) -> str | None:
+    t = b.get("time") if b.get("time") is not None else b.get("date")
+    if isinstance(t, (int, float)):
+        return datetime.fromtimestamp(t if t < 1e12 else t / 1000, tz=timezone.utc).date().isoformat()
+    return str(t)[:10] if t else None
+
+
 def unusual(rows: list[dict], side: str) -> list[dict]:
-    """ما يستوفي شرطَ التنبيه من صفوف سلسلةٍ واحدة."""
+    """ما يستوفي شرطَ التنبيه الحيّ من صفوف سلسلةٍ واحدة."""
     out = []
     for o in rows or []:
         v, oi, last, ask = o.get("volume") or 0, o.get("oi") or 0, o.get("last") or 0, o.get("ask") or 0
@@ -71,78 +95,159 @@ def unusual(rows: list[dict], side: str) -> list[dict]:
     return out
 
 
-def step(a: dict, bid: float | None, last: float | None, expired: bool) -> dict:
-    """تحديثُ تنبيهٍ بعيّنةٍ جديدة: الذروةُ أعلى العيّنات، والقاعدةُ المعلنةُ تُحسم مرّةً أوّلَ ما يُبلغ حدُّها أو يحلّ الانتهاء."""
-    px = max([x for x in (bid, last) if isinstance(x, (int, float))] or [0.0])
-    e = a["entry"]
-    if px > (a.get("peak") or 0):
-        a["peak"], a["peak_at"] = px, _now().isoformat()
+# ── المسارُ والمحاكاة ────────────────────────────────────────────────────────────────────────────────────────────────────
+def sim(entry: float, path: list, tp: float | None, sl: float | None, expired: bool, cost: float = COST) -> tuple[float | None, str, bool]:
+    """نتيجةُ قاعدةٍ على مسارٍ يوميّ: (النسبة بعد الفارق، السبب، محسومة؟). الوقفُ قبل الجني إن بلغهما يومٌ واحد (الأسوأ)."""
+    if not entry or entry <= 0:
+        return None, "", False
+    buy = entry * (1 + cost)
+    stop = entry * (1 + sl) if sl is not None else None
+    take = entry * (1 + tp) if tp is not None else None
+    last = None
+    for p in path or []:
+        h, lo, c = p[1], p[2], p[3]
+        if stop is not None and lo is not None and lo <= stop:
+            px = stop if (h is None or h >= stop) else (h + lo) / 2          # فجوةٌ دون الوقف: منتصفُ اليوم لا الوقفُ نفسُه
+            return round((px * (1 - cost) / buy - 1) * 100, 1), "وقف", True
+        if take is not None and h is not None and h >= take:
+            return round((take * (1 - cost) / buy - 1) * 100, 1), "جني", True
+        if c is not None:
+            last = c
+    if last is None:
+        return None, "", False
+    pct = round((last * (1 - cost) / buy - 1) * 100, 1)
+    return pct, ("الانتهاء" if expired else "قائمة"), bool(expired)
+
+
+def refresh(a: dict) -> dict:
+    """يُعاد حسابُ الذروة والآن والقاعدة المعلنة من المسار."""
+    e, path = a.get("entry") or 0, a.get("path") or []
+    hs = [p[1] for p in path if p[1] is not None]
+    a["peak"] = max([e] + hs) if e else 0
     a["peak_pct"] = round((a["peak"] / e - 1) * 100, 1) if e else 0.0
-    a["cur"] = px
-    if a.get("rule_pct") is None:
-        b = bid if isinstance(bid, (int, float)) else last
-        if isinstance(b, (int, float)) and b >= e * (1 + TP):
-            a["rule_pct"], a["rule_why"] = TP * 100, "جنيٌ ‎+50٪‎"
-        elif isinstance(b, (int, float)) and b <= e * (1 + SL):
-            # الجنيُ أمرٌ محدَّدٌ يُنفَّذ بحدّه أو أفضل؛ والوقفُ يُنفَّذ بالسعر الذي رُصد عنده — لا يُحسب ‎−35٪‎ وقد رُصد السعرُ دونه
-            a["rule_pct"], a["rule_why"] = round((b / e - 1) * 100, 1), "وقفٌ (‎−35٪‎ أو دونه بسعر العيّنة)"
-        elif expired:
-            a["rule_pct"], a["rule_why"] = round(((b or 0) / e - 1) * 100, 1) if e else -100.0, "البيعُ يومَ الانتهاء"
+    cs = [p[3] for p in path if p[3] is not None]
+    a["cur"] = cs[-1] if cs else e
+    expired = (a.get("expiry") or "9999") < _today()
+    pct, why, final = sim(e, path, TP, SL, expired)
+    if final:
+        a["rule_pct"], a["rule_why"] = pct, {"جني": "جنيٌ ‎+50٪‎", "وقف": "وقفٌ ‎−35٪‎", "الانتهاء": "البيعُ يومَ الانتهاء"}.get(why, why)
+    else:
+        a["rule_pct"], a["rule_why"] = None, ""
     if expired:
         a["status"] = "منتهية"
     return a
 
 
+def _sample(a: dict, px: float, day: str) -> None:
+    """عيّنةٌ حيّة تبني شمعةَ يومها في المسار."""
+    path = a.setdefault("path", [])
+    if path and path[-1][0] == day:
+        b = path[-1]
+        b[1], b[2], b[3] = max(b[1], px), min(b[2], px), px
+    else:
+        path.append([day, px, px, px])
+
+
+def hist_alerts(sym: str, contract: str, kind: str, strike, expiry: str, bars: list) -> list[dict]:
+    """تنبيهٌ من الماضي من شموع عقدٍ يومية: أوّلُ يومٍ فاق حجمُه ضعفَي كلِّ ما تداول قبله (والاهتمامُ لا يزيد عليه)، بمالٍ وأجلٍ في الشرط.
+    والدخولُ إغلاقُه، والمسارُ ما بعده. وأوّلُ ثلاث شموعٍ تمهيدٌ لا يُنبَّه فيه (قد يبدأ تاريخُ المصدر بعد إدراج العقد)."""
+    rows = []
+    for b in bars or []:
+        d = _bdate(b)
+        if d:
+            rows.append((d, b.get("high"), b.get("low"), b.get("close"), b.get("volume") or 0))
+    rows.sort()
+    cum, out = 0, []
+    try:
+        ex = date.fromisoformat(expiry)
+    except Exception:                                             # noqa: BLE001
+        return []
+    for i, (d, h, lo, c, v) in enumerate(rows):
+        dte = (ex - date.fromisoformat(d)).days
+        if (i >= HIST_SKIP and c and c >= MIN_ASK and v >= MIN_VOL and v > VOL_OI * max(cum, 1) and v * c * 100 >= MIN_PREM and 0 <= dte <= HIST_DTE):
+            path = [[r[0], r[1], r[2], r[3]] for r in rows[i + 1:]]
+            out.append(refresh({"contract": contract, "symbol": sym, "type": kind, "strike": strike, "expiry": expiry, "dte": dte, "date": d,
+                                "at": f"{d}T21:00:00+00:00", "vol": int(v), "oi": int(cum), "prem": round(v * c * 100), "entry": float(c),
+                                "src": "hist", "status": "مستمرة", "path": path}))
+            break
+        cum += v
+    return out
+
+
+# ── لوحةُ النتائج ───────────────────────────────────────────────────────────────────────────────────────────────────────
+def _bucket(a: dict) -> str:
+    d = a.get("dte")
+    return "dte1" if d is not None and d <= 1 else "dte14" if d is not None and d <= 14 else "dte60"
+
+
 def stats(alerts: list[dict]) -> dict:
-    """لوحةُ النتائج: الذروةُ بمستوياتها (كلوحة المنافس) والمحقَّقُ بالقاعدة — للكلّ وللشراء والبيع وللشركات والصناديق."""
+    """الذروةُ بمستوياتها (كلوحة المنافس)، والمحقَّقُ بالقاعدة المعلنة، ومحاكاةُ الأهداف — لكلّ قسم."""
     def one(xs: list[dict]) -> dict:
         n = len(xs)
         done = [x for x in xs if x.get("rule_pct") is not None]
         wins = [x for x in done if x["rule_pct"] > 0]
-        r = {"n": n, "open": sum(1 for x in xs if x.get("status") != "منتهية"),
-             "peak": {str(L): sum(1 for x in xs if (x.get("peak_pct") or 0) >= L) for L in LEVELS},
-             "max_peak": max([x.get("peak_pct") or 0 for x in xs] or [0]),
-             "rule_n": len(done), "rule_win": round(100 * len(wins) / len(done), 1) if done else None,
-             "rule_avg": round(sum(x["rule_pct"] for x in done) / len(done), 1) if done else None}
-        return r
-    return {"all": one(alerts), "call": one([a for a in alerts if a["type"] == "call"]), "put": one([a for a in alerts if a["type"] == "put"]),
-            "company": one([a for a in alerts if a["symbol"] not in ETFS]), "etf": one([a for a in alerts if a["symbol"] in ETFS])}
+        grid = []
+        for tp in GRID_TP:
+            for sl in GRID_SL:
+                res = [sim(x.get("entry") or 0, x.get("path") or [], tp / 100, (sl / 100 if sl is not None else None),
+                           (x.get("expiry") or "9999") < _today()) for x in xs]
+                fin = [r[0] for r in res if r[2] and r[0] is not None]
+                grid.append({"tp": tp, "sl": sl, "n": len(fin), "win": round(100 * sum(1 for p in fin if p > 0) / len(fin), 1) if fin else None,
+                             "avg": round(sum(fin) / len(fin), 1) if fin else None})
+        return {"n": n, "open": sum(1 for x in xs if x.get("status") != "منتهية"),
+                "peak": {str(L): sum(1 for x in xs if (x.get("peak_pct") or 0) >= L) for L in LEVELS},
+                "max_peak": max([x.get("peak_pct") or 0 for x in xs] or [0]),
+                "rule_n": len(done), "rule_win": round(100 * len(wins) / len(done), 1) if done else None,
+                "rule_avg": round(sum(x["rule_pct"] for x in done) / len(done), 1) if done else None, "grid": grid}
+    P = {"all": lambda a: True, "call": lambda a: a["type"] == "call", "put": lambda a: a["type"] == "put",
+         "company": lambda a: a["symbol"] not in ETFS, "etf": lambda a: a["symbol"] in ETFS,
+         "dte1": lambda a: _bucket(a) == "dte1", "dte14": lambda a: _bucket(a) == "dte14", "dte60": lambda a: _bucket(a) == "dte60",
+         "live": lambda a: a.get("src", "live") == "live", "hist": lambda a: a.get("src") == "hist"}
+    return {k: one([a for a in alerts if f(a)]) for k, f in P.items()}
 
 
+# ── الحيّ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 async def run(symbols: list[str] | None = None) -> dict:
-    """دورةٌ واحدة: يرصد الجديدَ من سلاسل الآجال القريبة، ويحدّث القائمَ بعيّنته — والسلسلةُ نفسُها تخدم الاثنين (‏chain مخبوءةٌ عشرين ثانية)."""
+    """دورةٌ حيّة: السلسلةُ الأقربُ من الطلب الأوّل نفسِه والأجلُ التالي بطلبٍ ثانٍ — ترصد الجديدَ وتبني شمعةَ اليوم للقائم."""
     from app.services.options_chain import chain
     if _JOB["on"]:
         return {"busy": True}
-    _JOB.update(on=True, at=_now().isoformat(), msg="")
+    _JOB.update(on=True, at=_now().isoformat(), msg="", calls=0)
     d = load()
     alerts = d.get("alerts") or []
-    today = _now().date().isoformat()
+    today = _today()
     seen = {(a["contract"], a["date"]) for a in alerts}
     open_by_sym: dict[str, list[dict]] = {}
     for a in alerts:
-        if a.get("status") != "منتهية":
+        if a.get("status") != "منتهية" and a.get("src", "live") == "live":
             open_by_sym.setdefault(a["symbol"], []).append(a)
     watch = set(symbols or CORE)                                  # يُرصد الجديدُ من هذه وحدها، ويُتابَع القائمُ أينما كان
     syms = list(dict.fromkeys(list(watch) + list(open_by_sym)))
     sem = asyncio.Semaphore(4)
     new = 0
 
+    async def get(sym, t=None):
+        _JOB["calls"] += 1
+        return await chain(sym, t)
+
     async def one(sym: str) -> None:
         nonlocal new
         async with sem:
             try:
-                base = await chain(sym)
+                base = await get(sym)
                 if not base:
                     return
                 S = base.get("price")
-                exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") or 99) <= MAX_DTE][:2]
-                want = {a["t"] for a in open_by_sym.get(sym, []) if a.get("t")}
+                exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") if e.get("dte") is not None else 99) <= MAX_DTE][:2]
                 chs = {}
-                for t in dict.fromkeys([e["t"] for e in exps] + list(want)):
-                    ch = await chain(sym, t)
-                    if ch:
-                        chs[t] = ch
+                if base.get("expiry"):
+                    chs[base["expiry"]] = base                    # الطلبُ الأوّلُ يحمل الأجلَ الأقربَ نفسَه — لا يُطلب ثانيةً
+                want = [e["t"] for e in exps] + [a["t"] for a in open_by_sym.get(sym, []) if a.get("t")]
+                for t in dict.fromkeys(want):
+                    if t not in chs:
+                        ch = await get(sym, t)
+                        if ch:
+                            chs[t] = ch
                 for e in exps:
                     ch = chs.get(e["t"])
                     if not ch or sym not in watch:
@@ -152,37 +257,120 @@ async def run(symbols: list[str] | None = None) -> dict:
                             if (u["contract"], today) in seen:
                                 continue
                             seen.add((u["contract"], today))
-                            alerts.append({**u, "symbol": sym, "date": today, "at": _now().isoformat(), "expiry": e["date"], "t": e["t"],
-                                           "dte": e.get("dte"), "S": S, "peak": u["entry"], "peak_pct": 0.0, "cur": u["entry"], "status": "مستمرة"})
+                            alerts.append(refresh({**u, "symbol": sym, "date": today, "at": _now().isoformat(), "expiry": e["date"], "t": e["t"],
+                                                   "dte": e.get("dte"), "S": S, "src": "live", "status": "مستمرة", "path": []}))
                             new += 1
                 for a in open_by_sym.get(sym, []):
                     ch = chs.get(a.get("t"))
                     if not ch:
                         continue
                     row = next((r for r in (ch.get("calls") if a["type"] == "call" else ch.get("puts")) or [] if r.get("contract") == a["contract"]), None)
-                    expired = a["expiry"] < today
                     if row:
-                        step(a, row.get("bid"), row.get("last"), expired)
-                    elif expired:                                 # لا صفَّ له بعد الانتهاء — يُحسم بآخر عيّنةٍ لا بصفر
-                        step(a, None, a.get("cur"), True)
+                        px = max([x for x in (row.get("bid"), row.get("last")) if isinstance(x, (int, float))] or [0.0])
+                        if px > 0:
+                            _sample(a, float(px), today)
+                    refresh(a)
             except Exception as e:                                # noqa: BLE001
                 logger.info("الصفقاتُ غيرُ الاعتيادية: {} تعذّر ({})", sym, type(e).__name__)
 
     try:
         await asyncio.gather(*(one(s) for s in syms))
-        for a in alerts:                                          # ما انقضى أجلُه ولم تعد له سلسلةٌ يُحسم بآخر عيّنة
-            if a.get("status") != "منتهية" and a["expiry"] < today:
-                step(a, None, a.get("cur"), True)
+        for a in alerts:
+            if a.get("status") != "منتهية":
+                refresh(a)
         d["alerts"], d["at"] = alerts, _now().isoformat()
         save(d)
-        _JOB["msg"] = f"تنبيهاتٌ جديدة {new}"
-        return {"new": new, "total": len(alerts)}
+        _JOB["msg"] = f"تنبيهاتٌ جديدة {new} · طلبات {_JOB['calls']}"
+        return {"new": new, "total": len(alerts), "calls": _JOB["calls"]}
     finally:
         _JOB["on"] = False
+
+
+async def _bars(contract: str) -> list:
+    from app.services.market_data import market_service as M
+    try:
+        return await asyncio.wait_for(M.get_bars(contract, "1d"), 40) or []
+    except Exception:                                             # noqa: BLE001
+        return []
+
+
+async def settle(cap: int = 300) -> dict:
+    """ليلاً (للحيّ ولما جاء من الماضي ولم يُحسم): المسارُ الحيُّ (عيّناتُ نصف الساعة) يُستبدل بشموع المصدر اليومية بعد يوم التنبيه — فقفزةٌ بين عيّنتين تُحسب. يومُ التنبيه
+    نفسُه يبقى من العيّنات (ما قبل التنبيه ليس للمتابع)."""
+    d = load()
+    n = 0
+    for a in d.get("alerts") or []:
+        if n >= cap or a.get("settled"):
+            continue
+        n += 1
+        bars = await _bars(a["contract"])
+        days = sorted({(_bdate(b), b.get("high"), b.get("low"), b.get("close")) for b in bars if _bdate(b) and _bdate(b) > a["date"]})
+        if days:
+            first = [p for p in (a.get("path") or []) if p[0] == a["date"]] if a.get("src", "live") == "live" else []
+            a["path"] = first + [list(x) for x in days]
+        refresh(a)
+        if a.get("status") == "منتهية":
+            a["settled"] = True
+    save(d)
+    return {"settled": n}
+
+
+async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None) -> dict:
+    """من الماضي: لكلّ رمزٍ آجالُه حتى ‎60‎ يوماً وأعلى عقود كلّ أجلٍ اهتماماً، وشموعُها اليومية ⇒ ‏hist_alerts. يُكمل من حيث وقف (‏bf.done)."""
+    from app.services.options_chain import chain
+    from app.services.usage_tracker import can_call
+    if _BF["on"]:
+        return {"busy": True}
+    _BF["on"] = True
+    try:
+        d = load()
+        bf = d.setdefault("bf", {"done": [], "found": 0, "calls": 0})
+        alerts = d.setdefault("alerts", [])
+        seen = {(a["contract"], a["date"]) for a in alerts}
+        calls = 0
+        for sym in (symbols or CORE):
+            if sym in bf["done"]:
+                continue
+            if calls >= budget or not can_call("yahoo"):
+                break
+            base = await chain(sym)
+            calls += 1
+            if not base:
+                bf["done"].append(sym)
+                continue
+            exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") or 0) <= HIST_DTE][:HIST_EXP]
+            for e in exps:
+                ch = base if base.get("expiry") == e["t"] else await chain(sym, e["t"])
+                calls += 0 if ch is base else 1
+                if not ch:
+                    continue
+                cand = [(r, "call") for r in ch.get("calls") or []] + [(r, "put") for r in ch.get("puts") or []]
+                cand = sorted([x for x in cand if (x[0].get("oi") or 0) >= HIST_MIN_OI and x[0].get("contract")], key=lambda x: -(x[0].get("oi") or 0))[:HIST_PER]
+                for r, kind in cand:
+                    calls += 1
+                    for al in hist_alerts(sym, r["contract"], kind, r.get("strike"), e["date"], await _bars(r["contract"])):
+                        if (al["contract"], al["date"]) not in seen:
+                            seen.add((al["contract"], al["date"]))
+                            alerts.append(al)
+                            bf["found"] += 1
+                    await asyncio.sleep(0.25)
+            bf["done"].append(sym)
+        bf["calls"] = bf.get("calls", 0) + calls
+        bf["at"] = _now().isoformat()
+        bf["total"] = len(symbols or CORE)
+        save(d)
+        return {"calls": calls, "done": len(bf["done"]), "found": bf["found"]}
+    finally:
+        _BF["on"] = False
 
 
 def view(limit: int = 200) -> dict:
     d = load()
     al = d.get("alerts") or []
-    return {"at": d.get("at"), "rule": {"tp": TP * 100, "sl": SL * 100}, "criteria": {"max_dte": MAX_DTE, "min_vol": MIN_VOL, "vol_oi": VOL_OI, "min_prem": MIN_PREM},
-            "stats": stats(al), "alerts": [{**a, "etf": a["symbol"] in ETFS} for a in sorted(al, key=lambda a: a.get("at") or "", reverse=True)[:limit]], "job": dict(_JOB)}
+    lite = [{**{k: v for k, v in a.items() if k != "path"}, "etf": a["symbol"] in ETFS, "src": a.get("src", "live"), "bucket": _bucket(a)}
+            for a in sorted(al, key=lambda a: a.get("at") or "", reverse=True)[:limit]]
+    bf = d.get("bf") or {}
+    return {"at": d.get("at"), "rule": {"tp": TP * 100, "sl": SL * 100, "cost": COST * 100},
+            "criteria": {"max_dte": MAX_DTE, "min_vol": MIN_VOL, "vol_oi": VOL_OI, "min_prem": MIN_PREM, "hist_dte": HIST_DTE},
+            "stats": stats(al), "alerts": lite, "job": dict(_JOB),
+            "bf": {"done": len(bf.get("done") or []), "total": bf.get("total") or len(CORE), "found": bf.get("found", 0), "at": bf.get("at")}}

@@ -33,16 +33,20 @@ const SHOTS = process.env.SHOTS;
 const now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
 const SES = { us: { market: "us", state: "open", label: "مفتوح", detail: "", next: iso(now + 3 * 3600e3) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * 3600e3) } };
 const A = (sym, type, o) => ({ contract: `${sym}261211${type === "call" ? "C" : "P"}00102000`, symbol: sym, type, strike: 102, expiry: "2026-12-11", dte: 1, date: "2026-12-10",
-  at: iso(now - 5 * 3600e3), vol: 25131, oi: 2213, prem: 3800000, entry: 1.51, peak: 3.05, peak_pct: 102, cur: 0.36, status: "مستمرة", etf: sym === "SPY", ...o });
+  at: iso(now - 5 * 3600e3), vol: 25131, oi: 2213, prem: 3800000, entry: 1.51, peak: 3.05, peak_pct: 102, cur: 0.36, status: "مستمرة", etf: sym === "SPY", src: "live", bucket: "dte1", ...o });
 const ALERTS = [A("ORCL", "call", { rule_pct: 50, rule_why: "جنيٌ ‎+50٪‎", status: "منتهية" }), A("SPY", "put", { peak_pct: 12, rule_pct: -41.2, rule_why: "وقفٌ (‎−35٪‎ أو دونه بسعر العيّنة)", status: "منتهية" }),
-  A("NVDA", "call", { peak_pct: 44, cur: 1.7 })];
+  A("NVDA", "call", { peak_pct: 44, cur: 1.7 }), A("AMD", "call", { peak_pct: 120, rule_pct: 41.3, rule_why: "جنيٌ ‎+50٪‎", status: "منتهية", src: "hist", bucket: "dte60", dte: 30 })];
 const part = (xs) => { const done = xs.filter(x => x.rule_pct != null), w = done.filter(x => x.rule_pct > 0);
   return { n: xs.length, open: xs.filter(x => x.status !== "منتهية").length, peak: Object.fromEntries([40, 100, 200, 500, 1000].map(L => [String(L), xs.filter(x => x.peak_pct >= L).length])),
     max_peak: Math.max(0, ...xs.map(x => x.peak_pct)), rule_n: done.length, rule_win: done.length ? 100 * w.length / done.length : null,
-    rule_avg: done.length ? done.reduce((a, x) => a + x.rule_pct, 0) / done.length : null }; };
+    rule_avg: done.length ? done.reduce((a, x) => a + x.rule_pct, 0) / done.length : null,
+    grid: [30, 40, 50, 100].flatMap(tp => [null, -35, -50].map(sl => ({ tp, sl, n: 6, win: 50 + tp / 10, avg: tp === 40 && sl === -35 ? 18.4 : tp === 100 ? -12.0 : 4.0 }))) }; };
 const VIEW = { at: iso(now - 600e3), rule: { tp: 50, sl: -35 }, criteria: { max_dte: 14, min_vol: 500, vol_oi: 2, min_prem: 50000 }, alerts: ALERTS,
   stats: { all: part(ALERTS), call: part(ALERTS.filter(a => a.type === "call")), put: part(ALERTS.filter(a => a.type === "put")),
-    company: part(ALERTS.filter(a => !a.etf)), etf: part(ALERTS.filter(a => a.etf)) } };
+    company: part(ALERTS.filter(a => !a.etf)), etf: part(ALERTS.filter(a => a.etf)),
+    dte1: part(ALERTS.filter(a => a.bucket === "dte1")), dte14: part([]), dte60: part(ALERTS.filter(a => a.bucket === "dte60")),
+    live: part(ALERTS.filter(a => a.src === "live")), hist: part(ALERTS.filter(a => a.src === "hist")) },
+  bf: { done: 12, total: 40, found: 1, at: iso(now - 3600e3) } };
 const ST = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: 200, goal: 10000, cash: 200, equity: 200, pl: 0, pl_pct: 0, progress: 2, started: iso(now - 9e8),
   positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0, today: { wins: 0, losses: 0, realized: 0, new: 0 },
   exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [], settings: { per_trade: 200, auto: true, mode: "balanced" },
@@ -74,10 +78,20 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const board = (await page.locator('[data-role="uoa-board"]').textContent().catch(() => "")) || "";
   const rows = await page.locator('.uoa-row').count();
   const orcl = (await page.locator('.uoa-row').filter({ hasText: "ORCL" }).textContent().catch(() => "")) || "";
-  say(nav.includes("unusual") && sel === "unusual" && /\+40%\s*2/.test(board.replace(/\s+/g, " ")) && /\+100%\s*1/.test(board.replace(/\s+/g, " ")) && /\+102\.0%/.test(board)
-      && /50%/.test(board) && /\+4\.4%/.test(board) && rows === 3 && /\+102\.0%/.test(orcl) && /\+50\.0%/.test(orcl) && /المحقَّق/.test(orcl),
-      `${label}: ١ لوحةُ النتائج بالذروة (‏+40٪: 2 · ‏+100٪: 1 · أعلاها ‏+102٪) والمحقَّقِ بالقاعدة (الفوز 50٪ · المتوسّط ‏+4.4٪) — وORCL ذروتُه ‏+102٪ ومحقَّقُه ‏+50٪`,
+  say(nav.includes("unusual") && sel === "unusual" && /\+40%\s*3/.test(board.replace(/\s+/g, " ")) && /\+100%\s*2/.test(board.replace(/\s+/g, " ")) && /\+120\.0%/.test(board)
+      && /67%/.test(board) && /\+16\.7%/.test(board) && rows === 4 && /\+102\.0%/.test(orcl) && /\+50\.0%/.test(orcl) && /المحقَّق/.test(orcl),
+      `${label}: ١ لوحةُ النتائج بالذروة (‏+40٪: 3 · ‏+100٪: 2 · أعلاها ‏+120٪) والمحقَّقِ بالقاعدة (الفوز 67٪ · المتوسّط ‏+16.7٪) — وORCL ذروتُه ‏+102٪ ومحقَّقُه ‏+50٪`,
       JSON.stringify({ nav, sel, board: board.slice(0, 160), rows, orcl: orcl.slice(0, 120), e: errs[0] }).slice(0, 400));
+  /* ٦ ‏D1016: محاكاةُ الأهداف (أربعةُ أهدافٍ × ثلاثةُ وقوف) والخانةُ الأربحُ معلَّمة، وتقدّمُ الملء من الماضي، والقسمُ «من الماضي» بوسمه */
+  const g = await page.evaluate(() => { const t = document.querySelector('[data-role="uoa-grid"] table'); const best = t && t.querySelector("td.best");
+    return { cells: t ? t.querySelectorAll("td").length : 0, best: best ? [best.dataset.tp, best.dataset.sl, best.textContent] : null,
+      bf: document.querySelector('[data-role="uoa-bf"]')?.textContent || "" }; });
+  await page.locator('.uoa-parts [data-part="hist"]').click(); await page.waitForTimeout(350);
+  const hr = await page.locator('.uoa-row').allTextContents();
+  say(g.cells === 12 && g.best && g.best[0] === "40" && g.best[1] === "-35" && /\+18\.4%/.test(g.best[2]) && /12\/40/.test(g.bf) && /يكتمل ليلاً/.test(g.bf)
+      && hr.length === 1 && /AMD/.test(hr[0]) && /من الماضي/.test(hr[0]),
+    `${label}: ٦ ‏D1016 محاكاةُ الأهداف (‏+30/40/50/100 × بلا وقف/−35/−50) والأربحُ معلَّمٌ (‏+40٪ بوقف −35٪ ⇐ ‏+18.4٪)، وتقدّمُ الماضي (12/40)، و«من الماضي» قسمٌ بوسمه`,
+    JSON.stringify({ g, hr: hr.length }));
   await page.locator('.uoa-parts [data-part="put"]').click(); await page.waitForTimeout(350);
   const b2 = (await page.locator('[data-role="uoa-board"]').textContent().catch(() => "")) || "";
   const r2 = await page.locator('.uoa-row').allTextContents();

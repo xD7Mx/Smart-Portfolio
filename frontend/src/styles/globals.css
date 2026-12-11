@@ -5667,6 +5667,18 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .uoa-m > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; color: var(--ink); }
 .uoa-m small { font-size: 10px; font-weight: 700; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uoa-foot { font-size: 10.5px; }
+/* ‏D1016: محاكاةُ الأهداف — جدولٌ يتمرّر وحده في الجوال، والخانةُ الأربحُ محاطةٌ بلون العلامة */
+.uoa-grid { display: flex; flex-direction: column; gap: 6px; }
+.uoa-grid > small { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.uoa-tbl { overflow-x: auto; }
+.uoa-tbl table { width: 100%; border-collapse: separate; border-spacing: 4px; font-variant-numeric: tabular-nums; }
+.uoa-tbl th { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-align: start; white-space: nowrap; padding: 2px 6px; }
+.uoa-tbl td { background: var(--surface); border-radius: .6rem; padding: 6px 8px; border: 1px solid transparent; transition: border-color .2s ease; }
+.uoa-tbl td b { display: block; font-size: 13px; color: var(--ink); }
+.uoa-tbl td span { font-size: 10.5px; }
+.uoa-tbl td.best { border-color: color-mix(in srgb, var(--brand-ink) 60%, transparent); }
+.uoa-src { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .uoa-tbl td { transition: none; } }
 .uoa-more { align-self: flex-start; min-height: 32px; }
 @media (max-width: 520px) { .uoa-m { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .uoa-row, .uoa-tile, .uoa-sym, .uoa-copy { animation: none; transition: none; } }
