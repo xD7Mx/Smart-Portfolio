@@ -5683,6 +5683,14 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .uoa-votes { font-size: 11.5px; font-weight: 800; color: var(--ink); }
 .uoa-why { font-size: 12px; line-height: 1.7; color: var(--ink-muted); }
 @media (prefers-reduced-motion: reduce) { .uoa-pi { animation: none; } }
+.uoa-news summary { min-height: 32px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.uoa-news ul { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; animation: fadeUp .22s ease-out both; }
+.uoa-ev { padding: 8px 10px; border-radius: .75rem; background: var(--surface); display: flex; flex-direction: column; gap: 3px; }
+.uoa-ev-t { font-size: 12.5px; color: var(--ink); }
+.uoa-ev-l { font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.uoa-ev-l b { font-size: 11px; color: var(--ink-muted); }
+.uoa-ev-l.pos span { color: var(--pos-ink); font-weight: 700; } .uoa-ev-l.neg span { color: var(--neg-ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .uoa-news ul { animation: none; } }
 .uoa-src { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .uoa-tbl td { transition: none; } }
 .uoa-more { align-self: flex-start; min-height: 32px; }

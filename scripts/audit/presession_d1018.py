@@ -81,5 +81,24 @@ check('add_job(job_presession, CronTrigger(day_of_week=US_TRADING_DAYS, hour="15
       and v["items"] and v["read"] == 5,
       "٥ تُعدّ قبل الافتتاح (‏15:45 و‏16:45 بتوقيت الرياض) في أيام السوق الأمريكيّ، ونقطتُها للقراءة", str({k: v[k] for k in ("date", "read")}))
 
+# ٦ (‏D1019) الخبر: المستفيدون والمتضرّرون من مجال المسح وحده — رمزٌ خارجه يُحذف، والحدثُ الطفيفُ يُعرض ولا يشهد
+evs = [{"event": "حظرُ تصدير رقائق إلى الصين", "strength": 3, "up": [{"s": "intc", "why": "مصنعٌ محلّيّ"}, {"s": "ZZZZ", "why": "مختلَق"}],
+        "down": [{"s": "NVDA", "why": "مبيعاتُ الصين"}, {"s": "AMD", "why": "مبيعاتُ الصين"}]},
+       {"event": "ترقيةُ محلّلٍ طفيفة", "strength": 1, "up": [{"s": "AAPL", "why": "رفعُ السعر المستهدف"}]},
+       {"event": "حدثٌ بلا رموزٍ مسموحة", "strength": 3, "up": [{"s": "QQQQ"}]}, "نصٌّ ليس حدثاً"]
+clean, sp = P.spill_map(evs, {"INTC", "NVDA", "AMD", "AAPL"})
+check(len(clean) == 2 and [x["s"] for x in clean[0]["up"]] == ["INTC"] and sp.get("NVDA", {}).get("sign") == -1 and sp.get("INTC", {}).get("sign") == 1
+      and "AAPL" not in sp and "ZZZZ" not in str(clean) and "مستفيدٌ" in sp["INTC"]["why"] and "متضرّرٌ" in sp["AMD"]["why"],
+      "٦ ‏D1019 أخبارُ السوق: المستفيدون والمتضرّرون من مجال المسح وحده (رمزٌ خارجه يُحذف — لا اختلاق)، والحدثُ الطفيفُ يُعرض ولا يشهد، والحدثُ بلا رمزٍ مسموحٍ يسقط",
+      json.dumps({"events": len(clean), "spill": sp}, ensure_ascii=False)[:260])
+nv = P.news_votes({"NVDA": {"impact": "إيجابي", "strength": 2, "event": "نتائجُ فوق التوقّعات"}, "INTC": {"impact": "سلبي", "strength": 3, "event": "تحقيق"},
+                   "AMD": {"impact": "إيجابي", "strength": 1, "event": "طفيف"}}, sp)
+check("NVDA" not in nv and "INTC" not in nv and nv.get("AMD", {}).get("sign") == -1 and "متضرّرٌ" in nv["AMD"]["why"],
+      "٧ ‏D1019 شاهدُ الخبر: خبرُ الشركة (قوّة ≥2) وأثرُ السوق إن تعارضا فلا شاهد (‏NVDA · ‏INTC)، والطفيفُ يترك المجالَ لأثر السوق (‏AMD متضرّر)",
+      json.dumps(nv, ensure_ascii=False)[:200])
+it2 = P.build({"AMD": {"regularMarketPreviousClose": 100, "preMarketPrice": 97}}, {}, {}, today, nv)
+check(len(it2) == 1 and it2[0]["side"] == "short" and it2[0]["votes"] == 2 and it2[0]["news"] and any("متضرّرٌ" in w for w in it2[0]["why"]),
+      "٨ ‏D1019 الخبرُ شاهدٌ رابع: فجوةٌ هابطةٌ وخبرٌ يضرّ ‏AMD ⇒ بندُ هبوطٍ بشاهدين وسببُه في الأسباب", json.dumps(it2, ensure_ascii=False)[:200])
+
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

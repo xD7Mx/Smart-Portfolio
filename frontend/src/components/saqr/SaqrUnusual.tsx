@@ -32,7 +32,8 @@ const inPart = (a: Alert, k: PK) => k === "all" || (k === "call" || k === "put" 
 /* ‏D1018 (المالك: «السوقُ الأمريكيُّ أصبح 23 ساعة… يتحضّر ويتجهّز قبل بدء الجلسة لاكتشاف الأرباح أين تكمن في اتّجاه الفرصة»):
    خطّةُ ما قبل الافتتاح — ما اتّفق عليه شاهدان فأكثر (الفجوة · التدفّق غير الاعتياديّ · فرصة صقر) باتّجاهه وأسبابه */
 type PlanItem = { symbol: string; name?: string | null; side: "long" | "short"; votes: number; gap?: number | null; flow: number; opp: boolean; earnings: boolean; why: string[] };
-type Plan = { at?: string | null; date?: string | null; read: number; items: PlanItem[] };
+type NewsEv = { event: string; strength: number; up: { s: string; why: string }[]; down: { s: string; why: string }[] };
+type Plan = { at?: string | null; date?: string | null; read: number; items: PlanItem[]; events?: NewsEv[] };
 function PreSession({ open }: { open: (s: string) => void }) {
   const q = useQuery({ queryKey: ["saqr-presession"], queryFn: () => marketApi.saqrPresession().then(r => r.data.data as Plan), refetchInterval: 300_000 });
   const p = q.data;
@@ -55,6 +56,21 @@ function PreSession({ open }: { open: (s: string) => void }) {
             </li>
           ))}
         </ul>
+      )}
+      {/* ‏D1019 (المالك: «محيطاً بجميع أخبار الرموز… ويعرف من المستفيدُ من الخبر ومن غيرُ المستفيد»): أحداثُ اليوم بمستفيديها ومتضرّريها */}
+      {(p.events || []).length > 0 && (
+        <details className="uoa-news" data-role="uoa-news">
+          <summary>المستفيدون والمتضرّرون من أخبار اليوم <Num v={String(p.events!.length)} className="uoa-cnt" /></summary>
+          <ul>
+            {p.events!.slice(0, 10).map((e, i) => (
+              <li key={i} className="uoa-ev">
+                <p className="uoa-ev-t">{e.event}</p>
+                {e.up.length > 0 && <p className="uoa-ev-l pos"><b>المستفيد</b> {e.up.map(x => <span key={x.s} title={x.why}><Num v={x.s} /></span>)}</p>}
+                {e.down.length > 0 && <p className="uoa-ev-l neg"><b>المتضرّر</b> {e.down.map(x => <span key={x.s} title={x.why}><Num v={x.s} /></span>)}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );
