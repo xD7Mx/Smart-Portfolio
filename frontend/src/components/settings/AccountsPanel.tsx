@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users, Eye, KeyRound, Pause, Play, Trash2, UserPlus, X, Copy, LifeBuoy } from "lucide-react";
 import Select from "../common/Select";
@@ -15,16 +15,34 @@ import Toggle from "../common/Toggle";
 interface Account {
   id: number; username: string; role: string; display_name?: string | null; is_active: boolean;
   created_at?: string | null; last_login_at?: string | null; email?: string | null; email_verified?: boolean;
+  last_seen?: number | null;   // ‏D1003: ثوانٍ منذ ‏epoch — أحدثُ نشاطٍ في جلساته
   stats?: { db_bytes?: number; portfolios?: number; holdings?: number; transactions?: number; last_tx_at?: string | null; error?: string };
 }
 
 const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—");
 const fmtBytes = (b?: number) => (b == null ? "—" : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+/* ‏D1003 (المالك 2026-12-11: «آخرُ ظهورٍ في الحسابات — متّصل، غيرُ متّصل، آخرُ ظهورٍ قبل خمس دقائق»): التطبيقُ المفتوحُ يطلب
+   الأسعارَ كلَّ دقيقةٍ على الأكثر، فمن نشط خلال دقيقتين متّصلٌ الآن؛ وما بعدها «آخرُ ظهورٍ قبل …» بالعدد ومعدوده */
+export const ONLINE_SEC = 120;
+export function seenText(ts: number | null | undefined, nowMs = Date.now()): { on: boolean; text: string } {
+  if (!ts) return { on: false, text: "لم يظهر بعد" };
+  const s = Math.max(0, Math.floor(nowMs / 1000 - ts));
+  if (s < ONLINE_SEC) return { on: true, text: "متّصلٌ الآن" };
+  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const ago = m < 60 ? (m === 1 ? "دقيقة" : m === 2 ? "دقيقتين" : `${m} ${m <= 10 ? "دقائق" : "دقيقة"}`)
+    : h < 24 ? (h === 1 ? "ساعة" : h === 2 ? "ساعتين" : `${h} ${h <= 10 ? "ساعات" : "ساعة"}`)
+    : d === 1 ? "يوم" : d === 2 ? "يومين" : `${d} ${d <= 10 ? "أيام" : "يوماً"}`;
+  return { on: false, text: `آخرُ ظهورٍ قبل ${ago}` };
+}
+
 const errText = (e: any) => e?.response?.data?.detail || e?.response?.data?.message || "تعذّر التنفيذ — أعد المحاولة";
 
 export default function AccountsPanel() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ["auth-accounts"], queryFn: () => authApi.accounts().then(r => r.data.data) });
+  const { data, isLoading } = useQuery({ queryKey: ["auth-accounts"], queryFn: () => authApi.accounts().then(r => r.data.data),
+    refetchInterval: 30_000 });   // ‏D1003: الحضورُ يتجدّد واللوحةُ مفتوحة
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNowMs(Date.now()), 15_000); return () => window.clearInterval(t); }, []);
   /* ‏D992: نتيجةُ العمل تظهر تحت بطاقة الحساب الذي عُمل عليه — لا أعلى اللوحة بعيداً عن الزرّ (فبدا النسخُ «تجاهلاً») */
   const [msg, setMsg] = useState<{ ok: boolean; text: string; acc?: number } | null>(null);
   const [act, setAct] = useState<{ kind: "pw" | "del" | "new" | "copy"; acc?: Account } | null>(null);
@@ -117,6 +135,10 @@ export default function AccountsPanel() {
                 <div className="min-w-0">
                   <div className="acc-name"><b dir="ltr">{a.username}</b>{a.display_name ? <span> · {a.display_name}</span> : null}
                     <span className={"acc-pill " + (a.is_active ? "on" : "off")}>{a.is_active ? "نشِط" : "موقوف"}</span></div>
+                  {(() => { const p = seenText(a.last_seen, nowMs); return (
+                    <div className={"acc-seen" + (p.on ? " on" : "")} data-role="acc-seen" data-on={p.on ? "1" : "0"}
+                      title={a.last_seen ? new Date(a.last_seen * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : undefined}>
+                      <span className="acc-seen-dot" aria-hidden />{p.text}</div>); })()}
                   <div className="acc-meta">أُنشئ {fmtDate(a.created_at)} · آخرُ دخول {fmtDate(a.last_login_at)}</div>
                   <div className="acc-meta acc-mail">{a.email
                     ? <><span dir="ltr">{a.email}</span> <span className={"acc-pill " + (a.email_verified ? "on" : "off")}>{a.email_verified ? "بريدٌ مؤكَّد" : "غيرُ مؤكَّد"}</span></>

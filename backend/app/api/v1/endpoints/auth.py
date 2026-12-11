@@ -220,7 +220,14 @@ class SignupConfig(BaseModel):
 @router.get("/accounts", dependencies=[Depends(require_owner)])
 async def accounts_list():
     rows = await _users.list_users()
+    # ‏D1003: آخرُ ظهورٍ لكلّ حساب من جلساته (ثوانٍ منذ ‏epoch) — والواجهةُ تقول «متّصلٌ الآن» أو «آخرُ ظهورٍ قبل …»
+    try:
+        from app.core import sessions as _sess
+        seen = _sess.last_seen_by_user()
+    except Exception:                                            # noqa: BLE001
+        seen = {}
     for r in rows:
+        r["last_seen"] = seen.get("owner" if r["role"] == "owner" else r["username"])
         if r["role"] != "owner":
             r["stats"] = await _users.member_stats(r["id"])
     cfg = _users.signup_config()

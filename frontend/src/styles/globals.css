@@ -5325,6 +5325,15 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .acc-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--ink); }
 .acc-meta { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
 .acc-pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+/* ‏D1003: الحضور — نقطةٌ خضراءُ نابضةٌ للمتّصل الآن، ورماديّةٌ ساكنةٌ لآخر ظهور */
+.acc-seen { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--ink-muted); transition: color .25s ease; }
+.acc-seen.on { color: var(--pos-fill); }   /* ‏--pos-ink في الفاتح ‎#16a34a‎ تباينُه 3.3 لنصٍّ صغير — والأعمقُ ‎#047857‎ يبلغ 5.5 */
+.acc-seen-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--ink-muted) 70%, transparent); transition: background-color .25s ease; }
+.acc-seen.on .acc-seen-dot { background: var(--pos-fill); }
+.acc-seen.on .acc-seen-dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid var(--pos-fill); opacity: 0;
+  animation: acc-seen-pulse 2s ease-out infinite; }
+@keyframes acc-seen-pulse { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .acc-seen, .acc-seen-dot { transition: none; } .acc-seen.on .acc-seen-dot::after { animation: none; } }
 .acc-pill.on { color: var(--pos-ink); background: color-mix(in srgb, var(--pos-ink) 12%, transparent); }
 .acc-pill.off { color: var(--neg-ink); background: color-mix(in srgb, var(--neg-ink) 12%, transparent); }
 .acc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }

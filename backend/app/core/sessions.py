@@ -255,6 +255,23 @@ def list_sessions(active_within_minutes: int = 60, current_jti: str | None = Non
         return out
 
 
+def last_seen_by_user() -> dict[str, int]:
+    """‏D1003 (المالك 2026-12-11: «آخرُ ظهورٍ في الحسابات — متّصل، غيرُ متّصل، آخرُ ظهورٍ قبل خمس دقائق»): أحدثُ نشاطٍ لكلّ
+    حسابٍ من جلساته القائمة (المفتاح اسمُ المستخدم، و«owner» للمالك). والمُنهاةُ لا تُحسب: الإنهاءُ يكتب وقتَه في ‏last_seen
+    فيبدو صاحبُها متّصلاً وهو لم يفعل شيئاً. يُقرأ من الذاكرة — ‏touch يحدّثها مع كلّ طلبٍ موثَّق."""
+    with _LOCK:
+        data = _load()
+        out: dict[str, int] = {}
+        for row in data.values():
+            if row.get("revoked") or row.get("superseded"):
+                continue
+            who = row.get("user") or "owner"
+            t = int(float(row.get("last_seen") or 0))
+            if t > out.get(who, 0):
+                out[who] = t
+        return out
+
+
 def close_others(keep_jti: str) -> list[str]:
     """إنهاء كل الجلسات عدا الحالية — الفعل الذي يحتاجه المالك فعلاً حين يشكّ:
     يطرد الأجهزة الأخرى ولا يطرد نفسه، فلا يفقد شاشته وهو يعالج تسرّباً."""
