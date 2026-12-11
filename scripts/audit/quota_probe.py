@@ -14,10 +14,6 @@ print("اليوم:", d.get("day"), "· الآن:", datetime.now().strftime("%H:%
 print("الحدود:", {k: UT.limit_for(k) for k in ("yahoo", "yahoo_live")})
 print("العدّ:", d.get("counts"))
 sites = d.get("sites") or {}
-for prov, m in sites.items():
-    if not str(prov).startswith("yahoo"):
-        continue
-    top = sorted(m.items(), key=lambda x: -x[1])[:25] if isinstance(m, dict) else m
-    print(f"══ {prov}")
-    for k, v in top:
-        print(f"   {v:6d}  {k}")
+rows = sorted(((k, v) for k, v in sites.items() if str(k).startswith("yahoo") and isinstance(v, (int, float))), key=lambda x: -x[1])
+for k, v in rows[:30]:
+    print(f"   {int(v):6d}  {k}")
