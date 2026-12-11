@@ -869,7 +869,11 @@ async def _hunt(st: dict, now: datetime) -> dict | None:
     if len(cands) < max(3, 3 * need):
         from app.services import option_advisor as AD
         have = {it["symbol"] for it in recs} | held          # ما غطّاه الدفترُ (قُبل أو رُفض بسببه) لا يُعاد من الفرص فيُمحى سببُه
-        rank = lambda kv: -(((kv[1].get("council") or {}).get("score") or 0) * 1000 + (kv[1].get("quality") or 0))   # noqa: E731
+        # ‏D1018: ما اتّفقت عليه خطّةُ ما قبل الافتتاح (الفجوةُ والتدفّقُ والفرصة) باتّجاه الفرصة نفسِه يُقدَّم — ترتيبٌ لا تخفيفٌ للبوابات
+        from app.services import presession as PS
+        plan_side = PS.sides()
+        agree = lambda kv: 1 if plan_side.get(kv[0]) == ("long" if kv[1].get("side") == "long" else "short") else 0   # noqa: E731
+        rank = lambda kv: -(agree(kv) * 1e6 + ((kv[1].get("council") or {}).get("score") or 0) * 1000 + (kv[1].get("quality") or 0))   # noqa: E731
         tried = 0
         for sym_, x in sorted(opps.items(), key=rank):
             if tried >= OPP_DEEP or len(cands) >= max(3, 3 * need):

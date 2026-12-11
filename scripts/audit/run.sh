@@ -694,6 +694,7 @@ python3 scripts/audit/ema_defaults_d1009.py || _note "$LINENO"   # ‏D1009: م�
 python3 scripts/audit/saqr_funnel_d1013.py || _note "$LINENO"   # ‏D1013: صقر الأمريكيّ يشتقّ العقودَ من فرص اليوم حين يقصر الدفتر
 python3 scripts/audit/uoa_d1014.py || _note "$LINENO"   # ‏D1014: الصفقاتُ غير الاعتيادية — الذروةُ والمحقَّقُ بقاعدةٍ معلنة
 _node scripts/audit/uoa_ui_d1014.mjs || _note "$LINENO"   # ‏D1014: تبويبُ الصفقات غير الاعتيادية — اللوحةُ والتقسيمُ والقائمة في المظهرين
+python3 scripts/audit/presession_d1018.py || _note "$LINENO"   # ‏D1018: خطّةُ ما قبل الافتتاح — الفجوةُ والتدفّقُ وفرصةُ صقر
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ

@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Copy, Check, LineChart } from "lucide-react";
+import { Activity, Copy, Check, LineChart, Sunrise } from "lucide-react";
 import { copyText } from "../../lib/symbols";
 import { marketApi } from "../../services/api";
 import { dday, hhmm } from "./saqr";
@@ -29,6 +29,37 @@ const PARTS: [PK, string][] = [["all", "الكلّ"], ["call", "شراء"], ["pu
 const inPart = (a: Alert, k: PK) => k === "all" || (k === "call" || k === "put" ? a.type === k : k === "etf" ? !!a.etf : k === "company" ? !a.etf
   : k === "live" || k === "hist" ? (a.src || "live") === k : a.bucket === k);
 
+/* ‏D1018 (المالك: «السوقُ الأمريكيُّ أصبح 23 ساعة… يتحضّر ويتجهّز قبل بدء الجلسة لاكتشاف الأرباح أين تكمن في اتّجاه الفرصة»):
+   خطّةُ ما قبل الافتتاح — ما اتّفق عليه شاهدان فأكثر (الفجوة · التدفّق غير الاعتياديّ · فرصة صقر) باتّجاهه وأسبابه */
+type PlanItem = { symbol: string; name?: string | null; side: "long" | "short"; votes: number; gap?: number | null; flow: number; opp: boolean; earnings: boolean; why: string[] };
+type Plan = { at?: string | null; date?: string | null; read: number; items: PlanItem[] };
+function PreSession({ open }: { open: (s: string) => void }) {
+  const q = useQuery({ queryKey: ["saqr-presession"], queryFn: () => marketApi.saqrPresession().then(r => r.data.data as Plan), refetchInterval: 300_000 });
+  const p = q.data;
+  if (!p || !Array.isArray(p.items)) return null;
+  return (
+    <div className="sq-card card card-rise" data-role="uoa-plan">
+      <h4><Sunrise size={15} /> خطّةُ ما قبل الافتتاح
+        <span className="sq-muted">{p.at ? <>أُعدّت <Num v={`${dday(p.at)} ${hhmm(p.at)}`} /> من <Num v={String(p.read)} /> رمزاً</> : "تُعدّ قبل افتتاح الجلسة الأمريكية"}</span></h4>
+      {p.items.length === 0 ? <p className="sq-muted">لا اتّفاقَ بين شاهدين على اتّجاهٍ اليوم حتى الآن.</p> : (
+        <ul className="uoa-plan">
+          {p.items.slice(0, 12).map(x => (
+            <li key={x.symbol} className="uoa-pi" data-side={x.side}>
+              <div className="uoa-id">
+                <button type="button" className="uoa-sym" onClick={() => open(x.symbol)} aria-label={`افتح رسم ${x.symbol}`}><LineChart size={13} /><Num v={x.symbol} /></button>
+                <span className={"uoa-side " + (x.side === "long" ? "call" : "put")}>{x.side === "long" ? "صعود" : "هبوط"}</span>
+                <span className="uoa-votes" title="عددُ الشهود المتّفقة"><Num v={`${x.votes}/3`} /></span>
+                {x.earnings && <span className="uoa-src">نتائجُ اليوم</span>}
+              </div>
+              <p className="uoa-why">{x.why.join(" · ")}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function SaqrUnusual() {
   const nav = useNavigate();
   const q = useQuery({ queryKey: ["saqr-unusual"], queryFn: () => marketApi.saqrUnusual().then(r => r.data.data as View), refetchInterval: 60_000 });
@@ -48,6 +79,7 @@ export default function SaqrUnusual() {
 
   return (
     <div className="uoa" data-role="uoa">
+      <PreSession open={openChart} />
       <div className="sq-card card card-rise">
         <h4><Activity size={15} /> الصفقاتُ غير الاعتيادية
           <span className="sq-muted">آخرُ رصد <Num v={v.at ? `${dday(v.at)} ${hhmm(v.at)}` : "—"} /></span></h4>

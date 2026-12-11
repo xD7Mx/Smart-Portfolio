@@ -110,7 +110,7 @@ check(not missing, "٣ والمهامُّ الجديدةُ مسجَّلةٌ فع
 check('day_of_week="mon-fri"' not in src,
       "٤ ولا أسبوعَ عملٍ غربيٍّ في وسائط جدولة السوق")
 # ‏D762: للسوق الأمريكيّ أسبوعُه — ثابتٌ مسمّى (‏US_TRADING_DAYS) لا يُقرأ إلا في مهامّه: دفترُ الخيارات وصقر
-US_JOBS = {"job_option_book", "job_saqr_cycle", "job_uoa", "job_uoa_wide"}   # ‏D1014: راصدُ الصفقات غير الاعتيادية مهمّةُ السوق الأمريكيّ
+US_JOBS = {"job_option_book", "job_saqr_cycle", "job_uoa", "job_uoa_wide", "job_presession"}   # ‏D1014: راصدُ الصفقات غير الاعتيادية مهمّةُ السوق الأمريكيّ
 uses = re.findall(r"add_job\(\s*(\w+)[^\n]*day_of_week=US_TRADING_DAYS", src)
 check(src.count('US_TRADING_DAYS = "mon,tue,wed,thu,fri"') == 1 and uses and set(uses) <= US_JOBS,
       "٤أ وأسبوعُ السوق الأمريكيّ ثابتٌ مسمّى لا تقرؤه إلا مهامُّ السوق الأمريكيّ", str(uses))

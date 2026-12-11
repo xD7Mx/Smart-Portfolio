@@ -2679,6 +2679,13 @@ async def saqr_unusual(limit: int = 200):
     return success_response(uoa.view(max(1, min(int(limit or 200), 500))))
 
 
+@router.get("/saqr/presession")
+async def saqr_presession():
+    """‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ — بنودٌ باتّجاهها وشهودها (الفجوة · التدفّق غير الاعتياديّ · فرصة صقر)."""
+    from app.services import presession
+    return success_response(presession.view())
+
+
 @router.post("/saqr/unusual/backfill", dependencies=[Depends(require_owner)])
 async def saqr_unusual_backfill():
     """‏D1016: ملءُ الصفقات غير الاعتيادية من الماضي الآن (بحصّة الليلة نفسِها) — يعمل في الخلفية ويُكمل من حيث وقف."""

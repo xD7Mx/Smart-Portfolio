@@ -47,6 +47,9 @@ const VIEW = { at: iso(now - 600e3), rule: { tp: 50, sl: -35 }, criteria: { max_
     dte1: part(ALERTS.filter(a => a.bucket === "dte1")), dte14: part([]), dte60: part(ALERTS.filter(a => a.bucket === "dte60")),
     live: part(ALERTS.filter(a => a.src === "live")), hist: part(ALERTS.filter(a => a.src === "hist")) },
   bf: { done: 12, total: 440, found: 1, at: iso(now - 3600e3) }, scope: { core: 40, wide: 400 } };
+const PLAN = { at: iso(now - 1800e3), date: "2026-12-11", read: 440, items: [
+  { symbol: "BBB", side: "short", votes: 3, gap: -4, flow: -900000, opp: true, earnings: false, why: ["فجوة -4.0٪ في ما قبل الافتتاح", "تدفّقٌ غير اعتياديّ بيعاً بنحو 0.9 مليون دولار", "فرصةُ صقر اليوم"] },
+  { symbol: "FFF", side: "long", votes: 2, gap: 4, flow: 0, opp: true, earnings: true, why: ["فجوة +4.0٪ في ما قبل الافتتاح", "فرصةُ صقر اليوم"] }] };
 const ST = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: 200, goal: 10000, cash: 200, equity: 200, pl: 0, pl_pct: 0, progress: 2, started: iso(now - 9e8),
   positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0, today: { wins: 0, losses: 0, realized: 0, new: 0 },
   exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [], settings: { per_trade: 200, auto: true, mode: "balanced" },
@@ -67,6 +70,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr/unusual") return r.fulfill(body(VIEW));
+    if (p === "/market/saqr/presession") return r.fulfill(body(PLAN));
     if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us")));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     return r.fulfill(body([]));
@@ -82,6 +86,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       && /67%/.test(board) && /\+16\.7%/.test(board) && rows === 4 && /\+102\.0%/.test(orcl) && /\+50\.0%/.test(orcl) && /المحقَّق/.test(orcl),
       `${label}: ١ لوحةُ النتائج بالذروة (‏+40٪: 3 · ‏+100٪: 2 · أعلاها ‏+120٪) والمحقَّقِ بالقاعدة (الفوز 67٪ · المتوسّط ‏+16.7٪) — وORCL ذروتُه ‏+102٪ ومحقَّقُه ‏+50٪`,
       JSON.stringify({ nav, sel, board: board.slice(0, 160), rows, orcl: orcl.slice(0, 120), e: errs[0] }).slice(0, 400));
+  /* ٧ ‏D1018: خطّةُ ما قبل الافتتاح — بنودٌ باتّجاهها وعدد شهودها وأسبابها ووسمِ نتائج اليوم */
+  const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="uoa-plan"] .uoa-pi')].map(e => e.textContent.replace(/\s+/g, " ")));
+  say(pl.length === 2 && /BBB/.test(pl[0]) && /هبوط/.test(pl[0]) && /3\/3/.test(pl[0]) && /فجوة/.test(pl[0]) && /FFF/.test(pl[1]) && /صعود/.test(pl[1]) && /نتائجُ اليوم/.test(pl[1]),
+    `${label}: ٧ ‏D1018 خطّةُ ما قبل الافتتاح: ‏BBB هبوطٌ بثلاثة شهود وأسبابُه، و‏FFF صعودٌ بشاهدين ووسمُ نتائج اليوم`, JSON.stringify(pl).slice(0, 220));
   /* ٦ ‏D1016: محاكاةُ الأهداف (أربعةُ أهدافٍ × ثلاثةُ وقوف) والخانةُ الأربحُ معلَّمة، وتقدّمُ الملء من الماضي، والقسمُ «من الماضي» بوسمه */
   const g = await page.evaluate(() => { const t = document.querySelector('[data-role="uoa-grid"] table'); const best = t && t.querySelector("td.best");
     return { cells: t ? t.querySelectorAll("td").length : 0, best: best ? [best.dataset.tp, best.dataset.sl, best.textContent] : null,

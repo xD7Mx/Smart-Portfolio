@@ -361,6 +361,8 @@ export const marketApi = {
   saqrOpps: (market: "us" | "sa") => api.get<APIResponse>("/market/saqr/opportunities", { params: { market } }),
   saqrOppsRun: (market: "us" | "sa") => api.post<APIResponse>("/market/saqr/opportunities/run", { market }),
   /* ‏D1014: الصفقاتُ غير الاعتيادية — الذروةُ والمحقَّقُ بقاعدةٍ معلنة */
+  /* ‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ */
+  saqrPresession: () => api.get<APIResponse>("/market/saqr/presession"),
   saqrUnusual: (limit = 200) => api.get<APIResponse>("/market/saqr/unusual", { params: { limit } }),
   /* ‏D778: طلبُ العقد وعرضُه الآن — رأسُ تذكرة الأمر */
   saqrQuote: (contract: string) => api.get<APIResponse>(`/market/saqr/quote/${encodeURIComponent(contract)}`),

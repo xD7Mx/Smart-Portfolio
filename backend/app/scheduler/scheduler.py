@@ -517,6 +517,15 @@ async def job_uoa_wide():
         logger.error(f"الصفقاتُ غيرُ الاعتيادية (المسحُ الواسع): {e}")
 
 
+async def job_presession():
+    """‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ — الفجوةُ والتدفّقُ غيرُ الاعتياديّ وفرصةُ صقر — قبل الجلسة لا بعدها."""
+    try:
+        from app.services import presession
+        await presession.plan()
+    except Exception as e:
+        logger.error(f"خطّةُ ما قبل الافتتاح: {e}")
+
+
 async def job_uoa_night():
     """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل."""
     try:
@@ -1073,6 +1082,7 @@ def start_scheduler():
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017
+    _scheduler.add_job(job_presession, CronTrigger(day_of_week=US_TRADING_DAYS, hour="15,16", minute=45), id="presession", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1018
     _scheduler.add_job(job_uoa_night, CronTrigger(hour=1, minute=20), id="uoa_night", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1016
     # ‏D764: صقر السعوديّ — كلَّ خمس دقائق في جلسة تداول (10:00–15:00) من الأحد إلى الخميس
     _scheduler.add_job(job_saqr_sa_cycle, CronTrigger(day_of_week=TRADING_DAYS, hour="10-14", minute="*/5"), id="saqr_sa_cycle", replace_existing=True, max_instances=1, coalesce=True)

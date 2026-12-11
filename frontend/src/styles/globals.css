@@ -5678,6 +5678,11 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .uoa-tbl td b { display: block; font-size: 13px; color: var(--ink); }
 .uoa-tbl td span { font-size: 10.5px; }
 .uoa-tbl td.best { border-color: color-mix(in srgb, var(--brand-ink) 60%, transparent); }
+.uoa-plan { display: flex; flex-direction: column; gap: 6px; }
+.uoa-pi { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: .75rem; border: 1px solid var(--line); animation: fadeUp .26s ease-out both; }
+.uoa-votes { font-size: 11.5px; font-weight: 800; color: var(--ink); }
+.uoa-why { font-size: 12px; line-height: 1.7; color: var(--ink-muted); }
+@media (prefers-reduced-motion: reduce) { .uoa-pi { animation: none; } }
 .uoa-src { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .uoa-tbl td { transition: none; } }
 .uoa-more { align-self: flex-start; min-height: 32px; }
