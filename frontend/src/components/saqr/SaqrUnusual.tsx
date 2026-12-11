@@ -17,7 +17,7 @@ type Cell = { tp: number; sl: number | null; n: number; win: number | null; avg:
 type Part = { n: number; open: number; peak: Record<string, number>; max_peak: number; rule_n: number; rule_win: number | null; rule_avg: number | null; grid?: Cell[] };
 type PK = "all" | "call" | "put" | "company" | "etf" | "dte1" | "dte14" | "dte60" | "live" | "hist";
 type View = { at?: string | null; rule: { tp: number; sl: number; cost?: number }; criteria: { max_dte: number; min_vol: number; vol_oi: number; min_prem: number; hist_dte?: number };
-  stats: Record<PK, Part>; alerts: Alert[]; bf?: { done: number; total: number; found: number; at?: string | null } };
+  stats: Record<PK, Part>; alerts: Alert[]; scope?: { core: number; wide: number }; bf?: { done: number; total: number; found: number; at?: string | null } };
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const sg = (v: number | null | undefined) => (v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%");
@@ -50,7 +50,10 @@ export default function SaqrUnusual() {
     <div className="uoa" data-role="uoa">
       <div className="sq-card card card-rise">
         <h4><Activity size={15} /> الصفقاتُ غير الاعتيادية
-          <span className="sq-muted">آخرُ رصد <Num v={v.at ? `${dday(v.at)} ${hhmm(v.at)}` : "—"} /> · كلَّ نصف ساعةٍ في الجلسة</span></h4>
+          <span className="sq-muted">آخرُ رصد <Num v={v.at ? `${dday(v.at)} ${hhmm(v.at)}` : "—"} /></span></h4>
+        {/* ‏D1017 (المالك: «المنافسُ وصل ‎1800+‎… كلّما زاد نطاقُ المسح صارت الفرصُ متوفّرةً بكثرة»): نطاقُ المسح معلَنٌ بعدده */}
+        <p className="uoa-scope" data-role="uoa-scope"><Num v={String(v.scope?.core ?? 40)} /> رمزاً كلَّ نصف ساعة
+          {(v.scope?.wide ?? 0) > 0 ? <> · ومسحٌ واسعٌ لـ<Num v={String(v.scope!.wide)} /> رمزاً مرّتين في الجلسة</> : " · والمسحُ الواسعُ مرّتين في الجلسة"}</p>
         <div className="uoa-crit">
           <span><b>الشرط</b> أجلٌ حتى <Num v={String(v.criteria.max_dte)} /> يوماً · حجمٌ من <Num v={String(v.criteria.min_vol)} /> يبلغ ضعفَي العقود القائمة · قيمةٌ من <Num v={"$" + kfmt(v.criteria.min_prem)} /></span>
           <span><b>القاعدة</b> جنيٌ عند <Num v={"+" + v.rule.tp + "%"} /> · وقفٌ عند <Num v={v.rule.sl + "%"} /> · وإلّا البيعُ يومَ الانتهاء

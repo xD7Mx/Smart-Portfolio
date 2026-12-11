@@ -112,6 +112,13 @@ def _reset_if_new_day() -> None:
         _save()
 
 
+def used(provider: str) -> int:
+    """ما استُهلك اليوم من حصّة مزوّد (‏D1017: المسحُ الواسعُ يُحجَّم بما بقي، لا بالتخمين)."""
+    with _lock:
+        _reset_if_new_day()
+        return int(_counts.get(provider, 0))
+
+
 def limit_for(provider: str) -> int:
     return _limits().get(provider, 0)
 

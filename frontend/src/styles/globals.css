@@ -5633,6 +5633,7 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 /* ══ ‏D1014 الصفقاتُ غير الاعتيادية — لوحةُ النتائج (الذروةُ والمحقَّق) والتنبيهات ══ */
 .uoa { display: flex; flex-direction: column; gap: 10px; }
 .uoa h4 .sq-muted { font-weight: 600; }
+.uoa-scope { font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .uoa-crit { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.8; color: var(--ink-muted); }
 .uoa-crit b { color: var(--ink); font-weight: 800; margin-inline-end: 6px; }
 .uoa-parts { flex-wrap: wrap; align-self: flex-start; }

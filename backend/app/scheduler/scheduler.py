@@ -505,6 +505,18 @@ async def job_uoa():
         logger.error(f"الصفقاتُ غيرُ الاعتيادية: {e}")
 
 
+async def job_uoa_wide():
+    """‏D1017: مسحٌ واسعٌ لأنشط ‎400‎ رمزٍ له خيارات — مرّتين في الجلسة (بعد الافتتاح بساعة وقبل الإغلاق بساعةٍ ونصف) — والسوقُ مفتوح."""
+    try:
+        from app.services.live_quote import sessions
+        if ((await sessions()).get("us") or {}).get("state") != "open":
+            return
+        from app.services import uoa
+        await uoa.run(wide=True)
+    except Exception as e:
+        logger.error(f"الصفقاتُ غيرُ الاعتيادية (المسحُ الواسع): {e}")
+
+
 async def job_uoa_night():
     """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل."""
     try:
@@ -1060,6 +1072,7 @@ def start_scheduler():
     # ‏D763: صقر — وكيلُ التداول الآليّ: كلَّ خمس دقائق في نافذة الجلسة الأمريكية من الاثنين إلى الجمعة
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
+    _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017
     _scheduler.add_job(job_uoa_night, CronTrigger(hour=1, minute=20), id="uoa_night", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1016
     # ‏D764: صقر السعوديّ — كلَّ خمس دقائق في جلسة تداول (10:00–15:00) من الأحد إلى الخميس
     _scheduler.add_job(job_saqr_sa_cycle, CronTrigger(day_of_week=TRADING_DAYS, hour="10-14", minute="*/5"), id="saqr_sa_cycle", replace_existing=True, max_instances=1, coalesce=True)

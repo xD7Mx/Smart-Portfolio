@@ -142,5 +142,36 @@ check(lv["path"][0] == ["2026-11-05", 1.1, 0.95, 1.0] and ["2026-11-09", 1.2, 1.
       "٧ ليلاً: يومُ التنبيه يبقى من العيّنات وما بعده من شموع المصدر اليومية — فالقفزةُ (‏2.5) التي فاتت العيّناتِ تُحسب جنياً",
       str(lv["path"][-3:]) + f" · {lv['rule_why']}")
 
+# ٨ (‏D1017) المسحُ الواسع: أنشطُ الرموز بطلبٍ واحدٍ لكلّ رمز، ومحجَّمٌ بما بقي من حصّة اليوم (‏75٪) — والماضي يكمل للأربعين ثمّ للواسع أخفّ
+WIDE = [f"W{i:03d}" for i in range(60)] + ["AAPL"]
+STATE["calls"] = 0
+OC.chain = fake_chain
+
+
+async def fake_wide(n=400):
+    return WIDE
+U.wide_list = fake_wide
+UT.used = lambda p: 7500 - 25          # الحدّ ‎10,000‎ × ‎75٪‎ = ‎7,500‎ ⇒ يتّسع لخمسةٍ وعشرين طلباً
+UT.limit_for = lambda p: 10_000
+d = U.load(); d["alerts"] = []; U.save(d)
+rw = asyncio.run(U.run(wide=True))
+wa = [x for x in U.load()["alerts"] if x.get("scope") == "wide"]
+UT.used = lambda p: 0
+d = U.load(); d["bf"] = {"done": [], "found": 0, "calls": 0}; U.save(d)
+seen_exp = []
+
+
+async def fake_chain3(sym, t=None):
+    seen_exp.append(sym)
+    return await fake_chain2(sym, t)
+OC.chain = fake_chain3
+U.CORE[:] = ["C1", "C2"]
+rb = asyncio.run(U.backfill(budget=10_000))
+order = list(dict.fromkeys(seen_exp))
+check(rw.get("calls") == 25 and len(wa) == 25 and all(x["contract"].startswith("W") for x in wa) and U.view()["scope"]["wide"] == 25
+      and order[:2] == ["C1", "C2"] and len(order) == 63 and rb["done"] == 63,
+      "٨ ‏D1017 المسحُ الواسع: طلبٌ واحدٌ لكلّ رمزٍ محجَّمٌ بما بقي من ‎75٪‎ من حصّة اليوم (25 طلباً لا 61)، والماضي يبدأ بالأربعين ثمّ يكمل الواسع",
+      f"{rw} · واسع {len(wa)} · ترتيب {order[:3]}… {len(order)} · {rb}")
+
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

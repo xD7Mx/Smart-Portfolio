@@ -18,6 +18,9 @@
     تداول قبله** — والاهتمامُ المفتوحُ لا يزيد على مجموع ما تداول قبله، فهذا شرطٌ أشدّ من الحيّ لا أرخى؛ والدخولُ إغلاقُ ذلك اليوم.
     عيّنةٌ من الماضي القريب بالعقود التي لم تنتهِ بعد — معلنةٌ بمصدرها في اللوحة.
 
+والمجالُ (‏D1017): أربعون رمزاً كلَّ نصف ساعة، ومسحٌ واسعٌ لأنشط ‎400‎ رمزٍ له خيارات مرّتين في الجلسة بطلبٍ واحدٍ لكلّ رمز، والماضي لهما
+ليلاً — وكلُّه لا يتجاوز ‎75٪‎ من حصّة اليوم (قِيس: ‏quota_probe — الحدُّ ‎10,000‎ والمستهلكُ ‎~2,700‎ حتى التاسعة مساءً).
+
 والطلباتُ من حصّة المصدر اليومية بحساب (‏D1016 — كانت دورةُ ربع الساعة تستهلك ‎~3100‎ من ‎5000‎): السلسلةُ الأقربُ من الطلب الأوّل نفسِه،
 والثاني للأجل التالي، كلَّ نصف ساعة (‎~1000‎ يوميّاً)؛ والماضي ‎1500‎ طلبٍ في الليلة (السوقُ مغلقٌ والحيُّ ساكن) حتى يكتمل — نحو ليلةٍ واحدة.
 """
@@ -40,9 +43,39 @@ TP, SL = 0.50, -0.35                        # القاعدةُ المعلنة ف
 COST = 0.03                                 # فارقُ التنفيذ التقديريّ لكلّ جهة — معلَن
 GRID_TP, GRID_SL = (30, 40, 50, 100), (None, -35, -50)
 LEVELS = (40, 100, 200, 500, 1000)
-KEEP, NIGHT_BUDGET = 3000, 1500
+KEEP, NIGHT_BUDGET = 3000, 2000
+WIDE_N, ROOM = 400, 0.75                    # ‏D1017: أنشطُ ‎400‎ رمزٍ له خيارات — ولا يتجاوز المسحُ ‎75٪‎ من حصّة اليوم (يبقى للتطبيق نصيبُه)
+HIST_EXP_W, HIST_PER_W = 3, 4               # والماضي للمجال الواسع أخفُّ لكلّ رمز (‎~15‎ طلباً) فيتّسع لأكثره في الليلة
 _JOB = {"on": False, "at": None, "msg": "", "calls": 0}
 _BF = {"on": False}
+_WIDE: dict = {"syms": [], "at": None}
+
+
+def room(n: int) -> int:
+    """كم طلباً يتّسع له المسحُ من حصّة اليوم دون تجاوز ‏ROOM منها."""
+    from app.services import usage_tracker as UT
+    lim = UT.limit_for("yahoo") or 10_000
+    return max(0, min(n, int(lim * ROOM) - UT.used("yahoo")))
+
+
+async def wide_list(n: int = WIDE_N) -> list[str]:
+    """‏D1017 (المالك: «المنافسُ وصل ‎1800+‎… كلّما زاد نطاقُ المسح صارت الفرصُ متوفّرةً بكثرة»): أنشطُ ‏n رمزٍ له عقودُ خيارات — دليلُ سيبوي
+    (من له خيارات) × قيمةُ التداول اليوميّ من ماسح تريدنق فيو، وكلاهما مصدرٌ قائمٌ في التطبيق. بلا شرط أساسٍ (الصفقةُ غيرُ الاعتيادية
+    حدثٌ في العقد لا حكمٌ على الشركة)، وسعرٌ ≥ ‎2$‎. ويُحفظ ستّ ساعات."""
+    from app.services import saqr_universe as SU
+    if _WIDE["syms"] and _WIDE["at"] and (_now() - _WIDE["at"]).total_seconds() < 6 * 3600:
+        return _WIDE["syms"][:n]
+    cboe, rows = await asyncio.gather(SU.cboe_symbols(), SU.tv_market())
+    out = []
+    for r in rows or []:                                          # مرتّبةٌ بقيمة التداول تنازلياً
+        s = SU.canon(r.get("name"))
+        if s and (cboe is None or s in cboe) and (SU._n(r.get("close")) or 0) >= 2 and s not in out:
+            out.append(s)
+        if len(out) >= max(n, WIDE_N):
+            break
+    if out:
+        _WIDE.update(syms=out, at=_now())
+    return out[:n]
 
 
 def _path() -> str:
@@ -207,8 +240,9 @@ def stats(alerts: list[dict]) -> dict:
 
 
 # ── الحيّ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-async def run(symbols: list[str] | None = None) -> dict:
-    """دورةٌ حيّة: السلسلةُ الأقربُ من الطلب الأوّل نفسِه والأجلُ التالي بطلبٍ ثانٍ — ترصد الجديدَ وتبني شمعةَ اليوم للقائم."""
+async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
+    """دورةٌ حيّة: السلسلةُ الأقربُ من الطلب الأوّل نفسِه والأجلُ التالي بطلبٍ ثانٍ — ترصد الجديدَ وتبني شمعةَ اليوم للقائم.
+    ‏wide (‏D1017): المجالُ الواسعُ بطلبٍ واحدٍ لكلّ رمز (الأجلُ الأقرب — وفيه أكثرُ النشاط القصير)، محجَّماً بما بقي من الحصّة."""
     from app.services.options_chain import chain
     if _JOB["on"]:
         return {"busy": True}
@@ -221,8 +255,14 @@ async def run(symbols: list[str] | None = None) -> dict:
     for a in alerts:
         if a.get("status") != "منتهية" and a.get("src", "live") == "live":
             open_by_sym.setdefault(a["symbol"], []).append(a)
-    watch = set(symbols or CORE)                                  # يُرصد الجديدُ من هذه وحدها، ويُتابَع القائمُ أينما كان
-    syms = list(dict.fromkeys(list(watch) + list(open_by_sym)))
+    if wide:
+        wl = [s for s in (symbols or await wide_list()) if s not in CORE]
+        wl = wl[:room(len(wl))]
+        watch, syms = set(wl), wl
+        d["wide_n"] = len(wl)
+    else:
+        watch = set(symbols or CORE)                              # يُرصد الجديدُ من هذه وحدها، ويُتابَع القائمُ أينما كان
+        syms = list(dict.fromkeys(list(watch) + list(open_by_sym)))
     sem = asyncio.Semaphore(4)
     new = 0
 
@@ -238,11 +278,11 @@ async def run(symbols: list[str] | None = None) -> dict:
                 if not base:
                     return
                 S = base.get("price")
-                exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") if e.get("dte") is not None else 99) <= MAX_DTE][:2]
+                exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") if e.get("dte") is not None else 99) <= MAX_DTE][:1 if wide else 2]
                 chs = {}
                 if base.get("expiry"):
                     chs[base["expiry"]] = base                    # الطلبُ الأوّلُ يحمل الأجلَ الأقربَ نفسَه — لا يُطلب ثانيةً
-                want = [e["t"] for e in exps] + [a["t"] for a in open_by_sym.get(sym, []) if a.get("t")]
+                want = [e["t"] for e in exps] + ([] if wide else [a["t"] for a in open_by_sym.get(sym, []) if a.get("t")])
                 for t in dict.fromkeys(want):
                     if t not in chs:
                         ch = await get(sym, t)
@@ -258,9 +298,9 @@ async def run(symbols: list[str] | None = None) -> dict:
                                 continue
                             seen.add((u["contract"], today))
                             alerts.append(refresh({**u, "symbol": sym, "date": today, "at": _now().isoformat(), "expiry": e["date"], "t": e["t"],
-                                                   "dte": e.get("dte"), "S": S, "src": "live", "status": "مستمرة", "path": []}))
+                                                   "dte": e.get("dte"), "S": S, "src": "live", "scope": "wide" if wide else "core", "status": "مستمرة", "path": []}))
                             new += 1
-                for a in open_by_sym.get(sym, []):
+                for a in ([] if wide else open_by_sym.get(sym, [])):
                     ch = chs.get(a.get("t"))
                     if not ch:
                         continue
@@ -328,24 +368,28 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
         alerts = d.setdefault("alerts", [])
         seen = {(a["contract"], a["date"]) for a in alerts}
         calls = 0
-        for sym in (symbols or CORE):
+        order = symbols or (CORE + [s for s in await wide_list() if s not in CORE])
+        bf["total"] = len(order)
+        for sym in order:
             if sym in bf["done"]:
                 continue
-            if calls >= budget or not can_call("yahoo"):
+            if calls >= budget or not can_call("yahoo") or room(1) < 1:
                 break
+            light = symbols is None and sym not in CORE
+            n_exp, n_per = (HIST_EXP_W, HIST_PER_W) if light else (HIST_EXP, HIST_PER)
             base = await chain(sym)
             calls += 1
             if not base:
                 bf["done"].append(sym)
                 continue
-            exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") or 0) <= HIST_DTE][:HIST_EXP]
+            exps = [e for e in base.get("expirations") or [] if 0 <= (e.get("dte") or 0) <= HIST_DTE][:n_exp]
             for e in exps:
                 ch = base if base.get("expiry") == e["t"] else await chain(sym, e["t"])
                 calls += 0 if ch is base else 1
                 if not ch:
                     continue
                 cand = [(r, "call") for r in ch.get("calls") or []] + [(r, "put") for r in ch.get("puts") or []]
-                cand = sorted([x for x in cand if (x[0].get("oi") or 0) >= HIST_MIN_OI and x[0].get("contract")], key=lambda x: -(x[0].get("oi") or 0))[:HIST_PER]
+                cand = sorted([x for x in cand if (x[0].get("oi") or 0) >= HIST_MIN_OI and x[0].get("contract")], key=lambda x: -(x[0].get("oi") or 0))[:n_per]
                 for r, kind in cand:
                     calls += 1
                     for al in hist_alerts(sym, r["contract"], kind, r.get("strike"), e["date"], await _bars(r["contract"])):
@@ -357,7 +401,6 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
             bf["done"].append(sym)
         bf["calls"] = bf.get("calls", 0) + calls
         bf["at"] = _now().isoformat()
-        bf["total"] = len(symbols or CORE)
         save(d)
         return {"calls": calls, "done": len(bf["done"]), "found": bf["found"]}
     finally:
@@ -372,5 +415,5 @@ def view(limit: int = 200) -> dict:
     bf = d.get("bf") or {}
     return {"at": d.get("at"), "rule": {"tp": TP * 100, "sl": SL * 100, "cost": COST * 100},
             "criteria": {"max_dte": MAX_DTE, "min_vol": MIN_VOL, "vol_oi": VOL_OI, "min_prem": MIN_PREM, "hist_dte": HIST_DTE},
-            "stats": stats(al), "alerts": lite, "job": dict(_JOB),
+            "stats": stats(al), "alerts": lite, "job": dict(_JOB), "scope": {"core": len(CORE), "wide": d.get("wide_n") or 0},
             "bf": {"done": len(bf.get("done") or []), "total": bf.get("total") or len(CORE), "found": bf.get("found", 0), "at": bf.get("at")}}

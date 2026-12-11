@@ -46,7 +46,7 @@ const VIEW = { at: iso(now - 600e3), rule: { tp: 50, sl: -35 }, criteria: { max_
     company: part(ALERTS.filter(a => !a.etf)), etf: part(ALERTS.filter(a => a.etf)),
     dte1: part(ALERTS.filter(a => a.bucket === "dte1")), dte14: part([]), dte60: part(ALERTS.filter(a => a.bucket === "dte60")),
     live: part(ALERTS.filter(a => a.src === "live")), hist: part(ALERTS.filter(a => a.src === "hist")) },
-  bf: { done: 12, total: 40, found: 1, at: iso(now - 3600e3) } };
+  bf: { done: 12, total: 440, found: 1, at: iso(now - 3600e3) }, scope: { core: 40, wide: 400 } };
 const ST = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: 200, goal: 10000, cash: 200, equity: 200, pl: 0, pl_pct: 0, progress: 2, started: iso(now - 9e8),
   positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0, today: { wins: 0, losses: 0, realized: 0, new: 0 },
   exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [], settings: { per_trade: 200, auto: true, mode: "balanced" },
@@ -85,10 +85,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   /* ٦ ‏D1016: محاكاةُ الأهداف (أربعةُ أهدافٍ × ثلاثةُ وقوف) والخانةُ الأربحُ معلَّمة، وتقدّمُ الملء من الماضي، والقسمُ «من الماضي» بوسمه */
   const g = await page.evaluate(() => { const t = document.querySelector('[data-role="uoa-grid"] table'); const best = t && t.querySelector("td.best");
     return { cells: t ? t.querySelectorAll("td").length : 0, best: best ? [best.dataset.tp, best.dataset.sl, best.textContent] : null,
-      bf: document.querySelector('[data-role="uoa-bf"]')?.textContent || "" }; });
+      bf: document.querySelector('[data-role="uoa-bf"]')?.textContent || "", scope: document.querySelector('[data-role="uoa-scope"]')?.textContent || "" }; });
   await page.locator('.uoa-parts [data-part="hist"]').click(); await page.waitForTimeout(350);
   const hr = await page.locator('.uoa-row').allTextContents();
-  say(g.cells === 12 && g.best && g.best[0] === "40" && g.best[1] === "-35" && /\+18\.4%/.test(g.best[2]) && /12\/40/.test(g.bf) && /يكتمل ليلاً/.test(g.bf)
+  say(g.cells === 12 && g.best && g.best[0] === "40" && g.best[1] === "-35" && /\+18\.4%/.test(g.best[2]) && /12\/440/.test(g.bf) && /400 رمزاً مرّتين/.test(g.scope) && /يكتمل ليلاً/.test(g.bf)
       && hr.length === 1 && /AMD/.test(hr[0]) && /من الماضي/.test(hr[0]),
     `${label}: ٦ ‏D1016 محاكاةُ الأهداف (‏+30/40/50/100 × بلا وقف/−35/−50) والأربحُ معلَّمٌ (‏+40٪ بوقف −35٪ ⇐ ‏+18.4٪)، وتقدّمُ الماضي (12/40)، و«من الماضي» قسمٌ بوسمه`,
     JSON.stringify({ g, hr: hr.length }));
