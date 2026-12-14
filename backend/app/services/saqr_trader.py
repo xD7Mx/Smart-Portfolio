@@ -868,7 +868,7 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
     from app.services.options_chain import chain
     reg = await uoa.regime_now()
     budget = float(cfg(st).get("per_trade") or 200)
-    meta = {"at": _iso(), "regime": reg, "bought": 0, "skipped": {}}
+    meta = {"at": _iso(), "regime": reg, "bought": 0, "skipped": {}, "picks": [], "per_trade": budget}   # ‏D1026: بطاقاتُ الترشيح في الواجهة
     st["trend_meta"] = meta
     if reg != "up":
         meta["why"] = "السوقُ ليس صاعداً — لا دخولَ جديد (والقائمُ إلى أجله)."
@@ -906,8 +906,12 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
             skip(sym, f"فارقٌ واسع ({(ask - bid) / ask * 100:.0f}٪)")
             continue
         qty = int(budget // (ask * 100))
+        card = {"symbol": sym, "strike": r["strike"], "expiry": e["date"], "dte": e.get("dte"), "ask": ask, "price": S,
+                "qty": max(qty, 0), "cost": round(max(qty, 1) * ask * 100, 2)}
         if qty < 1:
             skip(sym, f"العقدُ عند السعر بـ{ask * 100:,.0f}$ فوق حدّ الصفقة {budget:,.0f}$")
+            if len(meta["picks"]) < 6:
+                meta["picks"].append({**card, "state": "over"})
             continue
         k = {"contract": r["contract"], "symbol": sym, "type": "call", "strike": r["strike"], "expiry": e["date"], "t": e["t"], "ask": ask, "bid": bid,
              "price": S, "dte": e.get("dte"), "stop": 0.0, "take_x": None}
@@ -916,6 +920,7 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
                "في الماضي: الفوزُ 42٪ ومتوسّطُ الصفقة نحو +11–14٪ للصناديق، رابحةٌ في 14 سنةً من 21 — والسنواتُ السيّئة واردة."]
         p = buy(st, k, qty, why, src="trend")
         p.update(auto=True, trend=True, managed=True, stop=0.0, take_x=None)
+        meta["picks"].append({**card, "state": "bought", "id": p["id"]})
         log(st, "buy", f"قاعدةُ الاتّجاه: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — يُحتفظ به حتى قبل الانتهاء بيومين.", sym)
         day_n += 1
         meta["bought"] += 1

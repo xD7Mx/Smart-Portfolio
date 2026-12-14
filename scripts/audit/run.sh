@@ -697,6 +697,8 @@ _node scripts/audit/uoa_ui_d1014.mjs || _note "$LINENO"   # ‏D1014: تبويب
 python3 scripts/audit/presession_d1018.py || _note "$LINENO"   # ‏D1018: خطّةُ ما قبل الافتتاح — الفجوةُ والتدفّقُ وفرصةُ صقر
 python3 scripts/audit/fwd_d1024.py || _note "$LINENO"   # ‏D1024: الاختبارُ الأماميّ — الصفقاتُ غيرُ الاعتيادية باتّجاه السوق بدفتر صقر
 python3 scripts/audit/trend_d1025.py || _note "$LINENO"   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
+python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الصفقات» — ترشيحٌ ثمّ دخولٌ ثمّ خروج
+_node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
