@@ -59,7 +59,7 @@ check("us:[0-9]*|sa:[0-9]*)" in blk and "*[!0-9]*" in blk and _sr.OWNER_MAX == 5
 ba = ops[ops.find("            saqr_auto)"):]
 ba = ba[:ba.find('saqr_auto.py "$P" ;;') + 21]
 sa_src = (ROOT / "scripts/ops/saqr_auto.py").read_text(encoding="utf-8")
-check("- saqr_auto" in ops and "us:on|us:off|sa:on|sa:off) ;;" in ba and "exit 2" in ba and '/app/scripts/ops/saqr_auto.py "$P"' in ba
+check("- saqr_auto" in ops and "us:on|us:off|sa:on|sa:off) ;;" in ba and "us:fwd|us:fwd-off) ;;" in ba and "exit 2" in ba and '/app/scripts/ops/saqr_auto.py "$P"' in ba
       and '"/api/v1/market/saqr/settings"' in sa_src and "minutes=5" in sa_src and "/api/v1/auth/logout" in sa_src and not re.search(r"print\([^)]*tok\b", sa_src),
       "٤ج ‏D1023 مهمّةُ ‏saqr_auto: إيقافُ الشراء الآليّ أو تشغيلُه بصيغٍ أربعٍ لا غير، عبر واجهة التطبيق بتوكنٍ قصيرٍ يُبطَل ولا يُطبع")
 

@@ -429,7 +429,8 @@ jobs:
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
               case "$P" in
                 us:on|us:off|sa:on|sa:off) ;;
-                *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off أو us:on"; exit 2 ;;
+                us:fwd|us:fwd-off) ;;   # ‏D1024: الاختبارُ الأماميّ لصقر الأمريكيّ
+                *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_auto.py "$P" ;;
             saqr_restart)

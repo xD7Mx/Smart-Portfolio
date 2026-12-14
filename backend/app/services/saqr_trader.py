@@ -67,7 +67,7 @@ STOCK_TIME_DAYS, STOCK_TIME_GAIN = 42, 1.03   # سهمٌ لم يتقدّم 3٪ �
 REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "تضاعف العقد — جنيُ الربح", "target": "بلغ السهمُ الهدف",
              "time": "اقترب الأجل", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
              "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة",
-             "algo": "انقلبت الخوارزمية"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
+             "algo": "انقلبت الخوارزمية", "expiry": "يومُ الانتهاء"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
 # ‏D767 (المالك): «أضف خيارَ تحديد الميزانية… خلّ فيه مرونة، أقدر أغيّر الخيارات — هو العقلُ المدبّر وأنا أضع الأوامر»
 DEFAULTS = {"per_trade": None, "max_positions": None, "instruments": "both", "sides": "both",
             "opt_stop": round((1 - STOP) * 100), "stock_stop": round((1 - STOCK_STOP) * 100), "take_x": TAKE, "mode": "balanced", "day_target": None}
@@ -247,6 +247,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             st["day"]["start_eq"] = round((st["day"].get("start_eq") or 0) + delta, 2)
             st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb})
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
+    if "fwd" in upd and upd["fwd"] is not None:              # ‏D1024: الاختبارُ الأماميّ — ويوقف الصيدَ المعتاد ما دام يعمل
+        c["fwd"] = bool(upd["fwd"])
+        if c["fwd"]:
+            c["auto"] = False
+        done.append("الاختبارُ الأماميّ: " + ("يعمل — من الصفقات غير الاعتيادية باتّجاه السوق" if c["fwd"] else "موقوف"))
     if "auto" in upd and upd["auto"] is not None:
         c["auto"] = bool(upd["auto"])
         done.append("التداولُ الآليّ: " + ("يعمل — من قائمة صقر وحدها" if c["auto"] else "موقوف — صقرٌ يُعدّ القائمةَ وينفّذ أوامرك"))
@@ -744,12 +749,105 @@ def _point(st: dict) -> None:
     st["equity"] = pts[-2500:]
 
 
+# ══ ‏D1024 الاختبارُ الأماميّ (المالك 2026-12-14: «ابدأ الاختبارَ الأماميّ برأس المال الافتراضي») ══
+# بعد قياس الماضي (1,685 تنبيهاً): لا قاعدةَ رابحةٌ عامّةً، والبيعُ رابحٌ (+100٪ بوقف −50٪: +12٪ للصفقة) في سوقٍ هبط فيه ‏SPY ‏8.5٪ —
+# فالفرضيّةُ «التداولُ مع اتّجاه السوق» تُختبر على المستقبل الذي لم تره، بدفتر صقر نفسِه ورأسِ ماله الافتراضيّ:
+#   الدخولُ من تنبيهات الصفقات غير الاعتيادية الحيّة لليوم باتّجاه السوق (شراءٌ في صاعد · بيعٌ في هابط · لا شيءَ في متذبذب)، الأعلى مالاً أوّلاً،
+#   ‏200$ للصفقة (حدُّ المالك)، وستٌّ جديدةٌ في اليوم وعشرٌ قائمةٌ على الأكثر، ولا فارقَ فوق 25٪، ولا لحاقَ بعقدٍ صعد 25٪ عن سعر تنبيهه؛
+#   والخروجُ بالقاعدة المقيسة: جنيٌ عند +100٪، ووقفٌ عند −50٪، وإلا البيعُ قبل إغلاق يوم الانتهاء.
+FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_ASK = 2.0, 0.50, 10, 6, 0.25, 1.25, 0.10
+
+
+def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | None:
+    """خروجُ مركز الاختبار الأماميّ بقاعدته وحدها (لا خوارزميةَ ولا أطروحة)."""
+    from app.services.market_session import NY
+    ny = now.astimezone(NY)
+    today, exp = ny.date().isoformat(), str(p.get("expiry") or "9999")
+    if exp < today:
+        return "expiry", "انتهى أجلُ العقد."
+    if bid and bid >= p["entry_px"] * FWD_TP:
+        return "take", f"تضاعف العقد: {p['entry_px']:.2f} ⇐ {bid:.2f}."
+    if bid and bid <= p["entry_px"] * (1 - FWD_SL):
+        return "stop", f"سعرُ الطلب {bid:.2f} عند الوقف −{FWD_SL * 100:.0f}٪ من {p['entry_px']:.2f}."
+    if exp == today and (ny.hour, ny.minute) >= (15, 45):
+        return "expiry", "يومُ الانتهاء — يُباع قبل الإغلاق."
+    return None
+
+
+async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
+    """صيدُ الاختبار الأماميّ من تنبيهات اليوم الحيّة باتّجاه السوق."""
+    from app.services import uoa
+    from app.services.options_chain import chain
+    reg = await uoa.regime_now()
+    want = "call" if reg == "up" else "put" if reg == "down" else None
+    today = now.date().isoformat()
+    fwd_open = [p for p in st["positions"] if p.get("fwd")]
+    day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
+    held = {p["contract"] for p in st["positions"]} | {c["contract"] for c in st.get("closed", []) if str(c.get("opened") or "")[:10] == today}
+    budget = float(cfg(st).get("per_trade") or 200)
+    meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "bought": 0, "skipped": {}}
+    st["fwd_meta"] = meta
+    if not want:
+        return None
+    cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
+                    and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"), key=lambda a: -(a.get("prem") or 0))
+    bought = None
+
+    def skip(why: str) -> None:
+        meta["skipped"][why] = meta["skipped"].get(why, 0) + 1
+    for a in cands:
+        if len(fwd_open) >= FWD_MAX_OPEN or day_n >= FWD_MAX_DAY or st["cash"] < budget:
+            break
+        ch = await chain(a["symbol"], a.get("t")) if a.get("t") else None
+        row = next((r for r in ((ch or {}).get("calls" if want == "call" else "puts") or []) if r.get("contract") == a["contract"]), None)
+        ask, bid = (row or {}).get("ask"), (row or {}).get("bid")
+        if not ask or not bid or ask < FWD_MIN_ASK:
+            skip("لا عرضَ وطلبَ حيّين")
+            continue
+        if (ask - bid) / ask > FWD_MAX_SPREAD:
+            skip("فارقٌ واسع")
+            continue
+        if ask > (a.get("entry") or ask) * FWD_CHASE:
+            skip("صعد بعد التنبيه — لا لحاق")
+            continue
+        qty = int(budget // (ask * 100))
+        if qty < 1:
+            skip("فوق حدّ الصفقة")
+            continue
+        k = {"contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": a.get("strike"), "expiry": a.get("expiry"), "t": a.get("t"),
+             "ask": float(ask), "bid": float(bid), "price": (ch or {}).get("price"), "dte": a.get("dte"),
+             "stop": round(ask * (1 - FWD_SL), 4), "take_x": FWD_TP}
+        why = [f"الاختبارُ الأماميّ (‏D1024): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
+               f"صفقةٌ غيرُ اعتيادية: حجم {a.get('vol')} مقابل {a.get('oi')} عقداً قائماً، بنحو {(a.get('prem') or 0) / 1e3:,.0f} ألف دولار.",
+               f"القاعدةُ المقيسة: جنيٌ +{(FWD_TP - 1) * 100:.0f}٪ · وقفٌ −{FWD_SL * 100:.0f}٪ · وإلا البيعُ قبل إغلاق يوم الانتهاء."]
+        p = buy(st, k, qty, why, src="fwd")
+        p.update(auto=True, fwd=True, managed=True, regime=reg, alert_at=a.get("at"), alert_prem=a.get("prem"))
+        log(st, "buy", f"اختبارٌ أماميّ: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * FWD_TP:.2f} والوقف {p['stop']:.2f}.", p["symbol"])
+        fwd_open.append(p)
+        day_n += 1
+        meta["bought"] += 1
+        held.add(a["contract"])
+        bought = bought or p
+    meta.update(open=len(fwd_open), today=day_n)
+    return bought
+
+
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     """مراجعةُ المراكز: سعرُها الحيّ ووقفُها المتحرّك وقاعدةُ خروجها — صقرٌ يبيع مراكزَه، ومراكزُ المالك اليدوية يُنبَّه عليها في السجلّ ولا تُمسّ."""
     from app.services import cache
     out = []
     for p in list(st["positions"]):
         bid, ask, S, dte = await quote_position(p)
+        if p.get("fwd"):                                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها
+            if bid:
+                p.update(bid=bid, marked=_iso())
+            r = fwd_exit(p, bid, now)
+            if r and (bid or r[0] == "expiry"):
+                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+                if c:
+                    out.append(c)
+                    log(st, "sell", f"اختبارٌ أماميّ: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+            continue
         if bid:
             p.update(bid=bid, marked=_iso())
             trail(p, bid)
@@ -1252,7 +1350,10 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
-            if not g and due and cfg(st).get("auto"):
+            if not g and due and cfg(st).get("fwd"):           # ‏D1024: الاختبارُ الأماميّ مكانَ الصيد المعتاد
+                st["last_scan"] = _iso()
+                pos = await _fwd_hunt(st, now)
+            elif not g and due and cfg(st).get("auto"):
                 st["last_scan"] = _iso()
                 pos = await _hunt(st, now)
             st["last_cycle"] = _iso()
@@ -1510,7 +1611,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),

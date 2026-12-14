@@ -49,6 +49,54 @@ HIST_EXP_W, HIST_PER_W = 3, 4               # والماضي للمجال الو
 _JOB = {"on": False, "at": None, "msg": "", "calls": 0}
 _BF = {"on": False}
 _WIDE: dict = {"syms": [], "at": None}
+_REG: dict = {"map": {}, "at": None}
+
+
+def ema(xs: list[float], n: int) -> list[float]:
+    k, out = 2 / (n + 1), []
+    for x in xs:
+        out.append(x if not out else out[-1] + k * (x - out[-1]))
+    return out
+
+
+def regime_series(bars: list[dict]) -> dict[str, str]:
+    """‏D1024 اتّجاهُ السوق لكلّ يوم من ‏SPY: صاعدٌ إن كان الإغلاقُ فوق متوسّط 20 وهو فوق متوسّط 50، وهابطٌ بالعكس، وإلا متذبذب."""
+    rows = sorted((_bdate(b), b.get("close")) for b in bars or [] if _bdate(b) and isinstance(b.get("close"), (int, float)))
+    cl = [c for _, c in rows]
+    e20, e50 = ema(cl, 20), ema(cl, 50)
+    out = {}
+    for i, (d, c) in enumerate(rows):
+        if i < 50:
+            continue
+        out[d] = "up" if c > e20[i] > e50[i] else "down" if c < e20[i] < e50[i] else "mixed"
+    return out
+
+
+async def regime_map() -> dict[str, str]:
+    """خريطةُ اتّجاه السوق بالأيام (مخبّأةٌ نصفَ ساعة) — ويُقرأ يومُ اليوم من آخر شمعة."""
+    if _REG["map"] and _REG["at"] and (_now() - _REG["at"]).total_seconds() < 1800:
+        return _REG["map"]
+    from app.services.market_data import market_service as M
+    try:
+        m = regime_series(await asyncio.wait_for(M.get_bars("SPY", "1d"), 40) or [])
+    except Exception:                                             # noqa: BLE001
+        m = {}
+    if m:
+        _REG.update(map=m, at=_now())
+    return m or _REG["map"]
+
+
+async def regime_now() -> str:
+    m = await regime_map()
+    return m[max(m)] if m else "mixed"
+
+
+def with_regime(a: dict, reg: dict) -> str | None:
+    """التنبيهُ مع اتّجاه السوق يومَه (شراءٌ في صاعد · بيعٌ في هابط) أو عكسَه — أو لا حكم (متذبذب/مجهول)."""
+    r = (reg or {}).get(a.get("date"))
+    if r not in ("up", "down"):
+        return None
+    return "with" if (a.get("type") == "call") == (r == "up") else "against"
 
 
 def room(n: int) -> int:
@@ -213,7 +261,7 @@ def _bucket(a: dict) -> str:
     return "dte1" if d is not None and d <= 1 else "dte14" if d is not None and d <= 14 else "dte60"
 
 
-def stats(alerts: list[dict]) -> dict:
+def stats(alerts: list[dict], reg: dict | None = None) -> dict:
     """الذروةُ بمستوياتها (كلوحة المنافس)، والمحقَّقُ بالقاعدة المعلنة، ومحاكاةُ الأهداف — لكلّ قسم."""
     def one(xs: list[dict]) -> dict:
         n = len(xs)
@@ -240,7 +288,8 @@ def stats(alerts: list[dict]) -> dict:
     P = {"all": lambda a: True, "call": lambda a: a["type"] == "call", "put": lambda a: a["type"] == "put",
          "company": lambda a: a["symbol"] not in ETFS, "etf": lambda a: a["symbol"] in ETFS,
          "dte1": lambda a: _bucket(a) == "dte1", "dte14": lambda a: _bucket(a) == "dte14", "dte60": lambda a: _bucket(a) == "dte60",
-         "live": lambda a: a.get("src", "live") == "live", "hist": lambda a: a.get("src") == "hist"}
+         "live": lambda a: a.get("src", "live") == "live", "hist": lambda a: a.get("src") == "hist",
+         "with": lambda a: with_regime(a, reg) == "with", "against": lambda a: with_regime(a, reg) == "against"}   # ‏D1024
     return {k: one([a for a in alerts if f(a)]) for k, f in P.items()}
 
 
@@ -324,6 +373,10 @@ async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
             if a.get("status") != "منتهية":
                 refresh(a)
         d["alerts"], d["at"] = alerts, _now().isoformat()
+        try:
+            d["regime"] = await regime_map()                      # ‏D1024: لتقسيم النتائج مع السوق وعكسه
+        except Exception:                                         # noqa: BLE001
+            pass
         save(d)
         _JOB["msg"] = f"تنبيهاتٌ جديدة {new} · طلبات {_JOB['calls']}"
         return {"new": new, "total": len(alerts), "calls": _JOB["calls"]}
@@ -356,6 +409,10 @@ async def settle(cap: int = 300) -> dict:
         refresh(a)
         if a.get("status") == "منتهية":
             a["settled"] = True
+    try:
+        d["regime"] = await regime_map()
+    except Exception:                                             # noqa: BLE001
+        pass
     save(d)
     return {"settled": n}
 
@@ -415,10 +472,11 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
 def view(limit: int = 200) -> dict:
     d = load()
     al = d.get("alerts") or []
-    lite = [{**{k: v for k, v in a.items() if k != "path"}, "etf": a["symbol"] in ETFS, "src": a.get("src", "live"), "bucket": _bucket(a)}
+    rg = d.get("regime") or {}
+    lite = [{**{k: v for k, v in a.items() if k != "path"}, "etf": a["symbol"] in ETFS, "src": a.get("src", "live"), "bucket": _bucket(a), "reg": with_regime(a, rg)}
             for a in sorted(al, key=lambda a: a.get("at") or "", reverse=True)[:limit]]
     bf = d.get("bf") or {}
     return {"at": d.get("at"), "rule": {"tp": TP * 100, "sl": SL * 100, "cost": COST * 100},
             "criteria": {"max_dte": MAX_DTE, "min_vol": MIN_VOL, "vol_oi": VOL_OI, "min_prem": MIN_PREM, "hist_dte": HIST_DTE},
-            "stats": stats(al), "alerts": lite, "job": dict(_JOB), "scope": {"core": len(CORE), "wide": d.get("wide_n") or 0},
+            "stats": stats(al, d.get("regime") or {}), "alerts": lite, "regime": (d.get("regime") or {}).get(max(d.get("regime") or {"": ""})), "job": dict(_JOB), "scope": {"core": len(CORE), "wide": d.get("wide_n") or 0},
             "bf": {"done": len(bf.get("done") or []), "total": bf.get("total") or len(CORE), "found": bf.get("found", 0), "at": bf.get("at")}}

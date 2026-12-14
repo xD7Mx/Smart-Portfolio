@@ -45,7 +45,8 @@ const VIEW = { at: iso(now - 600e3), rule: { tp: 50, sl: -35 }, criteria: { max_
   stats: { all: part(ALERTS), call: part(ALERTS.filter(a => a.type === "call")), put: part(ALERTS.filter(a => a.type === "put")),
     company: part(ALERTS.filter(a => !a.etf)), etf: part(ALERTS.filter(a => a.etf)),
     dte1: part(ALERTS.filter(a => a.bucket === "dte1")), dte14: part([]), dte60: part(ALERTS.filter(a => a.bucket === "dte60")),
-    live: part(ALERTS.filter(a => a.src === "live")), hist: part(ALERTS.filter(a => a.src === "hist")) },
+    live: part(ALERTS.filter(a => a.src === "live")), hist: part(ALERTS.filter(a => a.src === "hist")),
+    with: part(ALERTS.filter(a => a.type === "put")), against: part(ALERTS.filter(a => a.type === "call")) }, regime: "down",
   bf: { done: 12, total: 440, found: 1, at: iso(now - 3600e3) }, scope: { core: 40, wide: 400 } };
 const PLAN = { at: iso(now - 1800e3), date: "2026-12-11", read: 440, items: [
   { symbol: "BBB", side: "short", votes: 3, gap: -4, flow: -900000, opp: true, earnings: false, why: ["فجوة -4.0٪ في ما قبل الافتتاح", "تدفّقٌ غير اعتياديّ بيعاً بنحو 0.9 مليون دولار", "فرصةُ صقر اليوم"] },
@@ -87,6 +88,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       && /67%/.test(board) && /\+16\.7%/.test(board) && rows === 4 && /\+102\.0%/.test(orcl) && /\+50\.0%/.test(orcl) && /المحقَّق/.test(orcl),
       `${label}: ١ لوحةُ النتائج بالذروة (‏+40٪: 3 · ‏+100٪: 2 · أعلاها ‏+120٪) والمحقَّقِ بالقاعدة (الفوز 67٪ · المتوسّط ‏+16.7٪) — وORCL ذروتُه ‏+102٪ ومحقَّقُه ‏+50٪`,
       JSON.stringify({ nav, sel, board: board.slice(0, 160), rows, orcl: orcl.slice(0, 120), e: errs[0] }).slice(0, 400));
+  /* ٨ ‏D1024: اتّجاهُ السوق اليوم وقسما «مع السوق/عكسه» */
+  const rg = await page.evaluate(() => ({ t: document.querySelector('[data-role="uoa-regime"]')?.textContent || "",
+    w: !!document.querySelector('.uoa-parts [data-part="with"]'), a: !!document.querySelector('.uoa-parts [data-part="against"]') }));
+  say(/هابط/.test(rg.t) && rg.w && rg.a, `${label}: ٨ ‏D1024 اتّجاهُ السوق اليوم (هابط) وقسما «مع السوق» و«عكس السوق»`, JSON.stringify(rg));
   /* ٧ ‏D1018: خطّةُ ما قبل الافتتاح — بنودٌ باتّجاهها وعدد شهودها وأسبابها ووسمِ نتائج اليوم */
   const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="uoa-plan"] .uoa-pi')].map(e => e.textContent.replace(/\s+/g, " ")));
   await page.locator('[data-role="uoa-news"] summary').click().catch(() => {}); await page.waitForTimeout(300);
