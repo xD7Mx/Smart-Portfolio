@@ -40,9 +40,12 @@ try:
     for k in ("live", "hist", "call", "put", "dte1", "dte14", "dte60"):
         x = v.get("stats", {}).get(k, {})
         print(f"   {k}: n={x.get('n')} لمس40={x.get('peak', {}).get('40')} لمس100={x.get('peak', {}).get('100')} فوز={x.get('rule_win')} متوسّط={x.get('rule_avg')}")
-    g = [c for c in a_.get("grid") or [] if c.get("n")]
-    for c in sorted(g, key=lambda c: -(c.get("avg") or -999))[:6]:
-        print(f"   هدف +{c['tp']}% وقف {c['sl']}: n={c['n']} فوز={c['win']}% متوسّط={c['avg']}%")
+    # ‏D1022: الحكمُ على الكلّ (المحسومُ بنتيجته والقائمُ بسعره الآن) — لكلّ قسم
+    for part in ("all", "put", "call", "dte1", "dte14", "dte60", "hist", "live"):
+        gg = [c for c in (v.get("stats", {}).get(part, {}).get("grid") or []) if c.get("n_all")]
+        print(f"   ── محاكاةُ الأهداف [{part}] على الكلّ:")
+        for c in sorted(gg, key=lambda c: -(c.get("avg_all") if c.get("avg_all") is not None else -999))[:12]:
+            print(f"      هدف +{c['tp']}% وقف {c['sl']}: الكلّ={c['n_all']} فوز={c['win_all']}% متوسّط={c['avg_all']}% · المحسوم={c['n']} متوسّطه={c['avg']}%")
     try:
         from app.services import presession as PS
         pv = PS.view()
