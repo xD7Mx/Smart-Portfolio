@@ -208,6 +208,12 @@ async def _ok(market, cands, ctx=None):
 _CN.context, _CN.confirm = _ctx, _ok
 st = SQ.fresh(capital=1000)
 SQ.apply_settings(st, {"auto": True, "sides": "calls"})
+
+
+# ‏D1027: تجديدُ الدفتر في الصيد (‏D977 — دفترٌ أقلُّ من المقاعد) كان يبلغ الشبكةَ فيمسح دفترَ الحارس حيناً ويُبقيه حيناً — فيُعزل هنا
+async def _no_refresh(budget):
+    return None
+OP.run = _no_refresh
 pos = asyncio.run(SQ._hunt(st, SQ._now()))
 check(SQ.cfg(SQ.fresh())["auto"] is False and 'due and cfg(st).get("auto")' in src and pos and pos["symbol"] == "F" and pos["type"] == "call"
       and pos["stop"] == round(0.98 * 0.6, 4) and "من «عقود الخيارات»" in pos["why"][0] and "stock_pick(" not in hunt and SQ.cfg(st)["auto"] is True,
