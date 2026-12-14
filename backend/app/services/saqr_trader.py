@@ -247,6 +247,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             st["day"]["start_eq"] = round((st["day"].get("start_eq") or 0) + delta, 2)
             st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb})
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
+    if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
+        c["trend"] = bool(upd["trend"])
+        if c["trend"]:
+            c["auto"], c["fwd"] = False, False
+        done.append("قاعدةُ الاتّجاه: " + ("تعمل — شراءٌ عند السعر للصناديق والسوقُ صاعد، حتى قبل الانتهاء بيومين" if c["trend"] else "موقوفة"))
     if "fwd" in upd and upd["fwd"] is not None:              # ‏D1024: الاختبارُ الأماميّ — ويوقف الصيدَ المعتاد ما دام يعمل
         c["fwd"] = bool(upd["fwd"])
         if c["fwd"]:
@@ -832,12 +837,108 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     return bought
 
 
+# ══ ‏D1025 قاعدةُ الاتّجاه — المقيسةُ على 22 سنة (المالك 2026-12-14: «طبّق القاعدة») ══
+# أُعيد تشغيلُ خوارزمية صقر يوماً بيوم من 2005 (28,154 صفقة · 51 رمزاً · تسعيرٌ بنموذج بلاك-شولز بتقلّب مؤشّر الخوف): الإشارةُ لا تزيد
+# على اتّجاه السوق (الشراءُ في كلّ يومٍ صاعدٍ للصناديق +13.8٪ للصفقة مقابل +10.8٪ بالإشارة)، والبيعُ في الهابط خاسرٌ في كلّ القواعد،
+# والجنيُ والوقفُ القريبان يقلبان الرابحَ خاسراً، وخارجَ المال أسوأ (3٪: الفوزُ 28٪ بدل 42٪). فالقاعدة:
+#   شراءٌ وحده والسوقُ صاعد (‏SPY فوق متوسّطَيه)، من صناديق المؤشّرات والقطاعات، عقدٌ عند السعر بأجل 35–60 يوماً، دخولٌ جديدٌ للصندوق
+#   بعد سبعة أيامٍ على الأقلّ، والخروجُ قبل الانتهاء بيومين — بلا جنيٍ ولا وقف؛ وما يفوق حدَّ الصفقة من الصناديق يُترك بسببه.
+TREND_ETF = ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLF", "XLE", "XLV", "XLY", "XLI", "XLP", "XLU"]
+TREND_DTE, TREND_EXIT_DTE, TREND_GAP_DAYS, TREND_MAX_DAY, TREND_MAX_SPREAD = (35, 60), 2, 7, 3, 0.15
+
+
+def trend_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | None:
+    """خروجُ قاعدة الاتّجاه: الأجلُ وحده (قبل الانتهاء بيومين) — وما انتهى يُحسم."""
+    from app.services.market_session import NY
+    today = now.astimezone(NY).date()
+    try:
+        left = (datetime.fromisoformat(str(p.get("expiry"))).date() - today).days
+    except Exception:                                             # noqa: BLE001
+        return None
+    if left < 0:
+        return "expiry", "انتهى أجلُ العقد."
+    if left <= TREND_EXIT_DTE:
+        return "time", f"بقي {left} يوماً على الانتهاء — الخروجُ بالقاعدة المقيسة."
+    return None
+
+
+async def _trend_hunt(st: dict, now: datetime) -> dict | None:
+    """صيدُ قاعدة الاتّجاه: والسوقُ صاعدٌ وحده — عقدُ شراءٍ عند السعر لصندوقٍ لم يُدخَل منذ سبعة أيام، ضمن حدّ الصفقة."""
+    from app.services import uoa
+    from app.services.options_chain import chain
+    reg = await uoa.regime_now()
+    budget = float(cfg(st).get("per_trade") or 200)
+    meta = {"at": _iso(), "regime": reg, "bought": 0, "skipped": {}}
+    st["trend_meta"] = meta
+    if reg != "up":
+        meta["why"] = "السوقُ ليس صاعداً — لا دخولَ جديد (والقائمُ إلى أجله)."
+        return None
+    today = now.date()
+    last: dict[str, str] = {}
+    for p in st["positions"] + st.get("closed", []):
+        if p.get("trend"):
+            last[p["symbol"]] = max(last.get(p["symbol"], ""), str(p.get("opened") or "")[:10])
+    day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("trend") and str(p.get("opened") or "")[:10] == today.isoformat())
+    bought = None
+
+    def skip(sym: str, why: str) -> None:
+        meta["skipped"][sym] = why
+    for sym in TREND_ETF:
+        if day_n >= TREND_MAX_DAY or st["cash"] < budget:
+            break
+        if last.get(sym) and (today - datetime.fromisoformat(last[sym]).date()).days < TREND_GAP_DAYS:
+            continue
+        base = await chain(sym)
+        exps = [e for e in (base or {}).get("expirations") or [] if TREND_DTE[0] <= (e.get("dte") or 0) <= TREND_DTE[1]]
+        if not exps:
+            skip(sym, "لا أجلَ بين 35 و60 يوماً")
+            continue
+        e = min(exps, key=lambda x: abs((x.get("dte") or 0) - 45))
+        ch = await chain(sym, e["t"])
+        S = (ch or {}).get("price") or (base or {}).get("price")
+        rows = [r for r in (ch or {}).get("calls") or [] if r.get("strike") and r.get("ask") and r.get("bid")]
+        if not S or not rows:
+            skip(sym, "لا سلسلةَ حيّة")
+            continue
+        r = min(rows, key=lambda x: abs(x["strike"] - S))                # عند السعر — لا خارجَ المال (المقيسُ أسوأ)
+        ask, bid = float(r["ask"]), float(r["bid"])
+        if (ask - bid) / ask > TREND_MAX_SPREAD:
+            skip(sym, f"فارقٌ واسع ({(ask - bid) / ask * 100:.0f}٪)")
+            continue
+        qty = int(budget // (ask * 100))
+        if qty < 1:
+            skip(sym, f"العقدُ عند السعر بـ{ask * 100:,.0f}$ فوق حدّ الصفقة {budget:,.0f}$")
+            continue
+        k = {"contract": r["contract"], "symbol": sym, "type": "call", "strike": r["strike"], "expiry": e["date"], "t": e["t"], "ask": ask, "bid": bid,
+             "price": S, "dte": e.get("dte"), "stop": 0.0, "take_x": None}
+        why = ["قاعدةُ الاتّجاه (‏D1025) — المقيسةُ على 22 سنة: السوقُ صاعدٌ (‏SPY فوق متوسّطَيه 20 و50) فشراءٌ عند السعر لصندوق مؤشّرٍ أو قطاع.",
+               f"عقدٌ بأجل {e.get('dte')} يوماً عند السعر {r['strike']:g} (السعرُ {S:,.2f}) — يُحتفظ به حتى قبل الانتهاء بيومين، بلا جنيٍ ولا وقف.",
+               "في الماضي: الفوزُ 42٪ ومتوسّطُ الصفقة نحو +11–14٪ للصناديق، رابحةٌ في 14 سنةً من 21 — والسنواتُ السيّئة واردة."]
+        p = buy(st, k, qty, why, src="trend")
+        p.update(auto=True, trend=True, managed=True, stop=0.0, take_x=None)
+        log(st, "buy", f"قاعدةُ الاتّجاه: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — يُحتفظ به حتى قبل الانتهاء بيومين.", sym)
+        day_n += 1
+        meta["bought"] += 1
+        bought = bought or p
+    return bought
+
+
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     """مراجعةُ المراكز: سعرُها الحيّ ووقفُها المتحرّك وقاعدةُ خروجها — صقرٌ يبيع مراكزَه، ومراكزُ المالك اليدوية يُنبَّه عليها في السجلّ ولا تُمسّ."""
     from app.services import cache
     out = []
     for p in list(st["positions"]):
         bid, ask, S, dte = await quote_position(p)
+        if p.get("trend"):                                        # ‏D1025: قاعدةُ الاتّجاه وحدها (الأجل)
+            if bid:
+                p.update(bid=bid, marked=_iso())
+            r = trend_exit(p, bid, now)
+            if r and (bid or r[0] == "expiry"):
+                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+                if c:
+                    out.append(c)
+                    log(st, "sell", f"قاعدةُ الاتّجاه: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+            continue
         if p.get("fwd"):                                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها
             if bid:
                 p.update(bid=bid, marked=_iso())
@@ -1350,7 +1451,10 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
-            if not g and due and cfg(st).get("fwd"):           # ‏D1024: الاختبارُ الأماميّ مكانَ الصيد المعتاد
+            if not g and due and cfg(st).get("trend"):         # ‏D1025: قاعدةُ الاتّجاه المقيسةُ مكانَ الصيد المعتاد
+                st["last_scan"] = _iso()
+                pos = await _trend_hunt(st, now)
+            elif not g and due and cfg(st).get("fwd"):         # ‏D1024: الاختبارُ الأماميّ مكانَ الصيد المعتاد
                 st["last_scan"] = _iso()
                 pos = await _fwd_hunt(st, now)
             elif not g and due and cfg(st).get("auto"):
@@ -1611,7 +1715,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),

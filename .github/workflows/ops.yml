@@ -430,6 +430,7 @@ jobs:
               case "$P" in
                 us:on|us:off|sa:on|sa:off) ;;
                 us:fwd|us:fwd-off) ;;   # ‏D1024: الاختبارُ الأماميّ لصقر الأمريكيّ
+                us:trend|us:trend-off) ;;   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
                 *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_auto.py "$P" ;;
