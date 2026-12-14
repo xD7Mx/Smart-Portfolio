@@ -77,9 +77,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
   const o = cards.find(c => c.state === "open"), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
   say(cards.filter(c => c.role === "sj-trade").length === 2 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
-      && o.steps.join() === "pick:done,entry:done,exit:now" && /3 × 1\.50/.test(o.txt) && /بلا هدفٍ ولا وقف/.test(o.txt)
-      && c && /XLE 90/.test(c.sym) && c.steps.join() === "pick:done,entry:done,exit:done" && /3 × 2\.40/.test(c.txt) && /\+58\.9%/.test(c.pl),
-    `${label}: ٢ بطاقةٌ لكلّ صفقةٍ من القاعدة وحدها بمراحلها: ‏XLF مفتوحةٌ (دخولٌ 3 × 1.50 · ربحٌ ‏+26.1٪) و‏XLE مغلقةٌ بخروجها (3 × 2.40 · ‏+58.9٪)`,
+      && o.steps.join() === "pick:done,entry:done,exit:now" && /3 بسعر 1\.50/.test(o.txt) && /بلا هدفٍ ولا وقف/.test(o.txt)
+      && c && /XLE 90/.test(c.sym) && c.steps.join() === "pick:done,entry:done,exit:done" && /بيع بسعر 2\.40/.test(c.txt) && /\+58\.9%/.test(c.pl),
+    `${label}: ٢ بطاقةٌ لكلّ صفقةٍ من القاعدة وحدها بمراحلها: ‏XLF مفتوحةٌ (دخولٌ 3 بسعر 1.50 · ربحٌ ‏+26.1٪) و‏XLE مغلقةٌ بخروجها (بيعٌ بسعر 2.40 · ‏+58.9٪)`,
     JSON.stringify(cards).slice(0, 500));
   say(k && /SPY 680/.test(k.sym) && /لم يُدخل/.test(k.txt) && /\$2,140/.test(k.txt) && /\$1,500/.test(k.txt) && k.steps.join() === "pick:done,entry:next,exit:next",
     `${label}: ٣ ترشيحٌ فوق حدّ الصفقة بطاقةٌ «لم يُدخل» بكلفته (2,140$) والحدّ (1,500$)`, JSON.stringify(k || {}).slice(0, 300));

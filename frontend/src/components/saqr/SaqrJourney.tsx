@@ -2,6 +2,7 @@
    «بكلّ بساطة — التعقيدُ يكون بالخلفية، أنا كمستخدمٍ أريد خروجَ بطاقة ترشيح عقدٍ ثمّ الدخول ثمّ الخروج بربح، في الواجهة بعد إعادة تصميمها».
    فالتبويبُ الأوّل بطاقةٌ لكلّ صفقةٍ من قاعدة الاتّجاه (‏D1025) بمراحلها الثلاث، وسطرُ حالٍ واحد؛ وما سواه في التبويبات الأخرى كما هو. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Check, Play, Pause } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { money, smoney, spct, dday, tone, type SaqrState, type SPos, type SClosed, type TrendPick } from "./saqr";
@@ -14,7 +15,7 @@ const DAY = 86_400_000;
 const exitDay = (expiry?: string | null) => (expiry ? new Date(new Date(expiry + "T12:00:00Z").getTime() - EXIT_DTE * DAY).toISOString() : null);
 const title = (sym: string, strike: number | null | undefined) => `${sym} ${strike ?? ""}`.trim();
 
-type Step = { k: "pick" | "entry" | "exit"; label: string; state: "done" | "now" | "next"; main: string; sub?: string };
+type Step = { k: "pick" | "entry" | "exit"; label: string; state: "done" | "now" | "next"; main: ReactNode; sub?: ReactNode };
 
 function Steps({ steps }: { steps: Step[] }) {
   return (
@@ -23,7 +24,7 @@ function Steps({ steps }: { steps: Step[] }) {
         <li key={x.k} className="sj-step" data-state={x.state} data-step={x.k}>
           <span className="sj-dot" aria-hidden>{x.state === "done" ? <Check size={12} strokeWidth={3} /> : null}</span>
           <span className="sj-lab">{x.label}</span>
-          <span className="sj-main"><Num v={x.main} /></span>
+          <span className="sj-main">{x.main}</span>
           {x.sub && <span className="sj-sub">{x.sub}</span>}
         </li>
       ))}
@@ -39,10 +40,12 @@ function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolea
   const done = c ? 1 : Math.min(1, Math.max(0, (Date.now() - t0) / Math.max(1, t1 - t0)));
   const pl = p.pl, pct = p.pl_pct;
   const steps: Step[] = [
-    { k: "pick", label: "الترشيح", state: "done", main: `${p.type === "put" ? "بيع" : "شراء"} · ${p.strike ?? "—"}`, sub: `الانتهاء ${dday(p.expiry)}` },
-    { k: "entry", label: "الدخول", state: "done", main: `${p.qty} × ${p.entry_px.toFixed(2)}`, sub: `${dday(p.opened)} · ${usd(p.cost, 0)}` },
-    c ? { k: "exit", label: "الخروج", state: "done", main: `${p.qty} × ${c.exit_px.toFixed(2)}`, sub: `${dday(c.closed)} · ${c.reason_ar}` }
-      : { k: "exit", label: "الخروج", state: "now", main: dday(out), sub: "بالأجل — بلا هدفٍ ولا وقف" },
+    { k: "pick", label: "الترشيح", state: "done", main: <>{p.type === "put" ? "بيع" : "شراء"} عند <Num v={`${p.strike ?? "—"}`} /></>,
+      sub: <>الانتهاء <Num v={dday(p.expiry)} /></> },
+    { k: "entry", label: "الدخول", state: "done", main: <><Num v={`${p.qty}`} /> بسعر <Num v={p.entry_px.toFixed(2)} /></>,
+      sub: <><Num v={dday(p.opened)} /> · الكلفة <Num v={usd(p.cost, 0)} /></> },
+    c ? { k: "exit", label: "الخروج", state: "done", main: <>بيع بسعر <Num v={c.exit_px.toFixed(2)} /></>, sub: <><Num v={dday(c.closed)} /> · {c.reason_ar}</> }
+      : { k: "exit", label: "الخروج", state: "now", main: <>يوم <Num v={dday(out)} /></>, sub: "بالأجل — بلا هدفٍ ولا وقف" },
   ];
   return (
     <article className="sj-card card" data-role="sj-trade" data-state={c ? "closed" : "open"}>
@@ -65,9 +68,9 @@ function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolea
 
 function PickCard({ k, per, usd }: { k: TrendPick; per: number | null; usd: (v: number | null | undefined, d?: number) => string }) {
   const steps: Step[] = [
-    { k: "pick", label: "الترشيح", state: "done", main: `شراء · ${k.strike}`, sub: `الانتهاء ${dday(k.expiry)}` },
-    { k: "entry", label: "الدخول", state: "next", main: usd(k.ask * 100, 0), sub: per ? `فوق حدّ الصفقة ${usd(per, 0)}` : "فوق حدّ الصفقة" },
-    { k: "exit", label: "الخروج", state: "next", main: dday(exitDay(k.expiry)), sub: "بالأجل" },
+    { k: "pick", label: "الترشيح", state: "done", main: <>شراء عند <Num v={`${k.strike}`} /></>, sub: <>الانتهاء <Num v={dday(k.expiry)} /></> },
+    { k: "entry", label: "الدخول", state: "next", main: <>العقد <Num v={usd(k.ask * 100, 0)} /></>, sub: per ? <>فوق حدّ الصفقة <Num v={usd(per, 0)} /></> : "فوق حدّ الصفقة" },
+    { k: "exit", label: "الخروج", state: "next", main: <>يوم <Num v={dday(exitDay(k.expiry))} /></>, sub: "بالأجل" },
   ];
   return (
     <article className="sj-card card" data-role="sj-pick" data-state="over">
