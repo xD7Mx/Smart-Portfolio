@@ -114,10 +114,10 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   const f1 = await page.evaluate(FLOOR, '[data-role="sq-budget"], [data-role="sq-nav"]');
   if (SHOTS) await page.locator(".sq-pane").screenshot({ path: `${SHOTS}/d980-${vp.width}-${theme}.png` }).catch(() => {});
   const o = t1.order;
-  say(!t1.nav.some(n => n[0] === "portfolio") && t1.nav[0][0] === "dash" && t1.nav[0][1] === "المحفظة والمتابعة" && t1.nav[0][2] === "true"
+  say(!t1.nav.some(n => n[0] === "portfolio") && t1.nav[0][0] === "trade" /* ‏D1026: «الصفقات» أوّلاً */ && t1.nav[1][0] === "dash" && t1.nav[1][1] === "المحفظة والمتابعة" && t1.nav[1][2] === "true"
       && o.every(x => x != null) && o[0] < o[1] && o[1] < o[2] && o[2] < o[3] && t1.days[0] === 1 && t1.days[1] === 0
       && /هدفُ اليوم/.test(t1.day) && /صفقاتُ اليوم/.test(t1.day) && t1.navH >= 32,
-    `${label}: ١ «المحفظة والمتابعة» تبويبٌ واحدٌ أوّل (ويُفتح عليه من حُفظ على «المحفظة»): الميزانيةُ ثمّ المحفظةُ ثمّ «حالُ صقر»، وبطاقةُ اليوم واحدة`,
+    `${label}: ١ «المحفظة والمتابعة» تبويبٌ واحدٌ بعد «الصفقات» (ويُفتح عليه من حُفظ على «المحفظة»): الميزانيةُ ثمّ المحفظةُ ثمّ «حالُ صقر»، وبطاقةُ اليوم واحدة`,
     JSON.stringify({ nav: t1.nav.map(n => n.slice(0, 2).join(":")), order: o, days: t1.days, navH: t1.navH }));
   say(/4 فرصٍ قويّة/.test(t1.lead) && /\$95\.65/.test(t1.lead) && /تتّسع الآن لـ\s*فرصتين/.test(t1.lead) && t1.lv.length === 3
       && /لأقواها/.test(t1.lv[0][1]) && /لأقوى فرصتين/.test(t1.lv[1][1]) && /لأقوى 3 فرصٍ/.test(t1.lv[2][1])
