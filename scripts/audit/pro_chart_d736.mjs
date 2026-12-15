@@ -534,8 +534,8 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
     await page.waitForTimeout(1800);
     if ((await page.evaluate(() => location.pathname + location.search)) === "/watchlist?tab=lab") olds++;
   }
-  say(labHere.url === "/watchlist?tab=lab" && labHere.lab && !labHere.chart && !labHere.doc && labHere.views === 0 && labHere.tabs.includes("عقود الخيارات") && olds === 2,
-      `${label}: «مختبر الأبحاث» تبويبٌ في الغرفة (صقرٌ وحده، و«عقودُ الخيارات» داخله — ‏D777 — بلا التقرير)، ورابطاه القديمان يفتحانه`, `${labHere.url} · ${labHere.tabs.join("/")} · ${olds}/2`);
+  say(labHere.url === "/watchlist?tab=lab" && labHere.lab && !labHere.chart && !labHere.doc && labHere.views === 0 && labHere.tabs.includes("الصفقات") && !labHere.tabs.includes("عقود الخيارات") /* ‏D1042: لا تبويباتٍ قديمة في صقر الأمريكيّ */ && olds === 2,
+      `${label}: «مختبر الأبحاث» تبويبٌ في الغرفة (صقرٌ وحده بتبويباته الثلاثة — ‏D1042 — بلا التقرير)، ورابطاه القديمان يفتحانه`, `${labHere.url} · ${labHere.tabs.join("/")} · ${olds}/2`);
   say(errs.length === 0, `${label}: لا خطأ`, errs[0] || "");
   await ctx.close();
 }
