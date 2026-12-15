@@ -117,6 +117,17 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     const gs = g.gaps.filter(v => v != null);
     say(g.badge && !g.onLogo && !g.onCode && gs.length >= 4 && Math.max(...gs) - Math.min(...gs) <= 2 && chips.every(c => c.bg === "rgba(0, 0, 0, 0)"),
       `${label}: ٤ج ‏D1028 الشارةُ لا تمسّ الشعارَ ولا الرمز، والأيقوناتُ بلا مربّعات، والفسحاتُ متساويةٌ من البحث إلى آخر أيقونة`, JSON.stringify(g));
+    /* ٤د ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر… وعلامةُ الحالة خلِّها باليمين أعلى»): الشارةُ فوق الشعار على الجهة اليمنى،
+       والكبسولةُ بحشوةٍ واسعة (‏≥8px) في الصفّ السعوديّ */
+    const b2 = await page.evaluate(() => {
+      const m = document.querySelector('[data-role="troom-mhead"]');
+      const R = e => e?.getBoundingClientRect();
+      const bd = R(m.querySelector(".swh-badge")), lg = R(m.querySelector(".swh-pill-logo")), pill = m.querySelector(".swh-pill");
+      return { top: bd && lg ? Math.round(lg.top - bd.bottom) : null, right: bd && lg ? Math.round(bd.right - lg.right) : null,
+        pad: pill ? parseFloat(getComputedStyle(pill).paddingRight) : null, us: !!m.querySelector(".troom-oc") };
+    });
+    say(b2.top != null && b2.top >= 0 && b2.right >= 0 && (b2.us || b2.pad >= 8),
+      `${label}: ٤د ‏D1035 شارةُ الحالة أعلى الشعار يميناً، والكبسولةُ أوسع (‏≥8px) في الصفّ السعوديّ`, JSON.stringify(b2));
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
