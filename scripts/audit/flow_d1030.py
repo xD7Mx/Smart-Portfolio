@@ -78,6 +78,12 @@ check(T.REASON_AR["take"] == "بلغ الهدف — جنيُ الربح" and "ت
       and '{**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c' in src and 'f"تضاعف العقد:' not in src,
       "٧ ‏D1047 سببُ الجني «بلغ الهدف» لا «تضاعف العقد» (الهدفُ ×3 أو ‏+50٪ ليس ضعفاً) — والمحفوظُ يُعرض بها ولا يُمسّ")
 
+# ٨ ‏D1048 (المالك 2026-12-15: «لو وضعتُ رأسَ المال غداً 200 دولار…»): عقودُ المسار لا تتجاوز النقدَ مع العمولة — والحدُّ كما كان
+check(T.path_qty({"cash": 200.3}, 2.0, 200.0) == 0 and T.path_qty({"cash": 200.65}, 2.0, 200.0) == 1 and T.path_qty({"cash": 5000.0}, 0.52, 200.0) == 3
+      and T.path_qty({"cash": 5000.0}, 0.0, 200.0) == 0 and src.count("qty = path_qty(st, ask, budget)") == 2 and "qty = path_qty(st, ask, VOL_BUDGET)" in src
+      and "qty = int(budget // (ask * 100))" not in src,
+      "٨ ‏D1048 المساراتُ الثلاثة: عقدٌ بـ200$ والنقدُ 200.30$ لا يُشترى (العمولةُ تُسيله سالباً)، و200.65$ يكفيه، والحدُّ نفسُه كما كان")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")

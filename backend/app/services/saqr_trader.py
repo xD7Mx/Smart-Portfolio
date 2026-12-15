@@ -780,6 +780,14 @@ FWD_BUDGET = 200.0
 FWD_TP_PUT = 4.0
 
 
+def path_qty(st: dict, ask: float, budget: float) -> int:
+    """‏D1048: عقودُ المسار بحدّه — ولا تتجاوز النقدَ مع عمولتها. كان الشرطُ «النقدُ ≥ الحدّ» وحده، والعمولةُ ‎0.65‎ لكلّ عقدٍ فوقه،
+    فيصير النقدُ سالباً بقروشٍ حين يقارب الحدَّ (رأسُ مالٍ ‎200$‎ وعقدٌ بـ‎200$‎)."""
+    if not ask or ask <= 0:
+        return 0
+    return max(0, min(int(budget // (ask * 100)), int(st["cash"] // (ask * 100 + FEE))))
+
+
 def fwd_tp(kind: str | None) -> float:
     """هدفُ مسار التدفّق بجهة العقد: ثلاثةُ أضعافٍ للبيع، وضعفٌ للشراء."""
     return FWD_TP_PUT if kind == "put" else FWD_TP
@@ -837,7 +845,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
         if ask > (a.get("entry") or ask) * FWD_CHASE:
             skip("صعد بعد التنبيه — لا لحاق")
             continue
-        qty = int(budget // (ask * 100))
+        qty = path_qty(st, ask, budget)
         if qty < 1:
             skip("فوق حدّ الصفقة")
             continue
@@ -927,7 +935,7 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
         if (ask - bid) / ask > TREND_MAX_SPREAD:
             skip(sym, f"فارقٌ واسع ({(ask - bid) / ask * 100:.0f}٪)")
             continue
-        qty = int(budget // (ask * 100))
+        qty = path_qty(st, ask, budget)
         card = {"symbol": sym, "strike": r["strike"], "expiry": e["date"], "dte": e.get("dte"), "ask": ask, "price": S,
                 "qty": max(qty, 0), "cost": round(max(qty, 1) * ask * 100, 2)}
         if qty < 1:
@@ -1071,7 +1079,7 @@ async def _vol_hunt(st: dict, now: datetime) -> dict | None:
         ask, bid = float(r["ask"]), float(r["bid"])
         if (ask - bid) / ask > VOL_MAX_SPREAD:
             skip(sym, f"فارقٌ واسع ({(ask - bid) / ask * 100:.0f}٪)"); continue
-        qty = int(VOL_BUDGET // (ask * 100))
+        qty = path_qty(st, ask, VOL_BUDGET)
         if qty < 1:
             skip(sym, f"العقدُ بـ{ask * 100:,.0f}$ فوق حدّ المسار {VOL_BUDGET:,.0f}$"); continue
         k = {"contract": r["contract"], "symbol": sym, "type": "call", "strike": r["strike"], "expiry": e["date"], "t": e["t"], "ask": ask, "bid": bid,
