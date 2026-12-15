@@ -84,6 +84,17 @@ check(T.path_qty({"cash": 200.3}, 2.0, 200.0) == 0 and T.path_qty({"cash": 200.6
       and "qty = int(budget // (ask * 100))" not in src,
       "٨ ‏D1048 المساراتُ الثلاثة: عقدٌ بـ200$ والنقدُ 200.30$ لا يُشترى (العمولةُ تُسيله سالباً)، و200.65$ يكفيه، والحدُّ نفسُه كما كان")
 
+# ٩ ‏D1049 (أوّلُ جلسةٍ حيّة: ‏QQQ Put 630 بِيع بـ0.00 والراصدُ يسعّره 0.43): غيابُ الطلب عند خروج الأجل لا يبيع بالصفر
+from datetime import timezone as _tz  # noqa: E402
+_n = datetime(2026, 12, 15, 20, 45, tzinfo=_tz.utc)
+_p = {"type": "put", "strike": 630.0, "expiry": "2026-12-15"}
+_e = ("expiry", "يومُ الانتهاء")
+check(T.exit_px(_p, None, 629.57, _e, _n) == 0.43 and T.exit_px(_p, 0.41, 629.57, _e, _n) == 0.41 and T.exit_px(_p, None, None, _e, _n) is None
+      and T.exit_px({**_p, "expiry": "2026-12-14"}, None, None, ("expiry", "انتهى"), _n) == 0.0 and T.exit_px(_p, None, 631.0, _e, _n) == 0.0
+      and T.exit_px({**_p, "type": "call"}, None, 633.5, _e, _n) == 3.5 and T.exit_px(_p, None, 629.0, ("take", "x"), _n) is None
+      and src.count("px = exit_px(p, bid, S, r, now)") == 3 and "bid or 0.0, r[0], r[1]" not in src,
+      "٩ ‏D1049 خروجُ الأجل بلا طلبٍ حيّ: القيمةُ الذاتيةُ من سعر السهم (0.43 لا 0.00)، وبلا سعرٍ يُعاد في الدورة التالية، وما انتهى بلا سعرٍ يُحسم بالصفر")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")

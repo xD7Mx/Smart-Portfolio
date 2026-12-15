@@ -1096,6 +1096,23 @@ async def _vol_hunt(st: dict, now: datetime) -> dict | None:
     return bought
 
 
+def exit_px(p: dict, bid: float | None, S: float | None, r: tuple[str, str] | None, now: datetime) -> float | None:
+    """‏D1049 (أوّلُ جلسةٍ حيّة 2026-12-15: ‏QQQ Put 630 بِيع بسعر 0.00 عند 15:45 والراصدُ يسعّره 0.43 قبلها بثماني دقائق — غاب الطلبُ
+    لحظتَها فبِيع بالصفر): سعرُ خروج المسار — الطلبُ الحيّ؛ وإن غاب عند خروج الأجل فالقيمةُ الذاتيةُ من سعر السهم لا الصفر،
+    وإن غابا معاً والعقدُ لم ينتهِ يُعاد في الدورة التالية؛ وما انتهى ولا سعرَ له يُحسم بالصفر كما كان."""
+    from app.services.market_session import NY
+    if not r:
+        return None
+    if bid:
+        return bid
+    if r[0] != "expiry":
+        return None
+    K = p.get("strike")
+    if S and K:
+        return round(max(0.0, (S - float(K)) if p.get("type") == "call" else (float(K) - S)), 4)
+    return 0.0 if str(p.get("expiry") or "9999") < now.astimezone(NY).date().isoformat() else None
+
+
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     """مراجعةُ المراكز: سعرُها الحيّ ووقفُها المتحرّك وقاعدةُ خروجها — صقرٌ يبيع مراكزَه، ومراكزُ المالك اليدوية يُنبَّه عليها في السجلّ ولا تُمسّ."""
     from app.services import cache
@@ -1106,31 +1123,34 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
             if bid:
                 p.update(bid=bid, marked=_iso())
             r = trend_exit(p, bid, now)
-            if r and (bid or r[0] == "expiry"):
-                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+            px = exit_px(p, bid, S, r, now)                       # ‏D1049
+            if r and px is not None:
+                c = sell(st, p["id"], px, r[0], r[1])
                 if c:
                     out.append(c)
-                    log(st, "sell", f"قاعدةُ الاتّجاه: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+                    log(st, "sell", f"قاعدةُ الاتّجاه: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
         if p.get("vol"):                                          # ‏D1032: زخمُ الحجم بقاعدته وحدها
             if bid:
                 p.update(bid=bid, marked=_iso())
             r = vol_exit(p, bid, now)
-            if r and (bid or r[0] == "expiry"):
-                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+            px = exit_px(p, bid, S, r, now)                       # ‏D1049
+            if r and px is not None:
+                c = sell(st, p["id"], px, r[0], r[1])
                 if c:
                     out.append(c)
-                    log(st, "sell", f"زخمُ الحجم: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+                    log(st, "sell", f"زخمُ الحجم: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
         if p.get("fwd"):                                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها
             if bid:
                 p.update(bid=bid, marked=_iso())
             r = fwd_exit(p, bid, now)
-            if r and (bid or r[0] == "expiry"):
-                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+            px = exit_px(p, bid, S, r, now)                       # ‏D1049
+            if r and px is not None:
+                c = sell(st, p["id"], px, r[0], r[1])
                 if c:
                     out.append(c)
-                    log(st, "sell", f"اختبارٌ أماميّ: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+                    log(st, "sell", f"اختبارٌ أماميّ: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
         if bid:
             p.update(bid=bid, marked=_iso())
