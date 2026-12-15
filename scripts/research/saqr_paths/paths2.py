@@ -117,6 +117,42 @@ def signals(s):
         "p_overext": c > e50 * 1.15, "p_death": death, "p_gap_fade": (gap > 0.015) & (c < o) & (c < e50), "p_bb_high": (c > m20 + 2 * sd20) & (c < e200),
         "p_vol_dn": (v > 2 * va20) & (c < o) & (c < e50),
     }
+    # ‏D1031 (المالك 2026-12-15 بلقطات المنافس القديمة): «لولو مهمّ يتجاوز 3 مليون يومي على مؤشّر الفوليوم» · «‏MFI عند 60 ممتاز فوق الخطّ
+    # الأصفر وعلى الـRSI» · مؤشّرُ الانضغاط (أحمر/أصفر ⇐ أزرق) · ‏Vol Run Rate ‏150٪ — تُقاس إشاراتٍ كغيرها، شراءً وبيعاً
+    tp = (h + l + c) / 3; mf = tp * v; upm = tp > prev(tp)
+    pos14 = sma(np.where(upm, mf, 0.0), 14) * 14; neg14 = sma(np.where(~upm, mf, 0.0), 14) * 14
+    mfi = 100 - 100 / (1 + pos14 / np.maximum(neg14, 1e-9))
+    rsig = ema(r14, 9); rsi_up = r14 > rsig
+    tr = np.maximum(h - l, np.maximum(abs(h - prev(c)), abs(l - prev(c)))); atr20 = sma(tr, 20)
+    sq_on = ((m20 + 2 * sd20) < (m20 + 1.5 * atr20)) & ((m20 - 2 * sd20) > (m20 - 1.5 * atr20))
+    mid = (roll_max(h, 20) + roll_min(l, 20)) / 2
+    val = ema(np.nan_to_num(c - (mid + m20) / 2), 5)
+    fire = ~sq_on & np.array([sq_on[max(0, i - 3):i].any() for i in range(len(c))])
+    dvol = c * v > 3e6
+    S.update({
+        "mfi60": (mfi >= 60) & rsi_up & dvol, "sqz_fire_up": fire & (val > 0) & (val > prev(val)) & dvol,
+        "sqz_mom_up": (val > 0) & (prev(val) <= 0) & dvol, "vrr150_up": (v > 1.5 * va20) & (c > prev(c)) & dvol,
+        "lulu": (mfi >= 60) & rsi_up & (val > prev(val)) & (v > va20) & dvol,
+        "p_mfi40": (mfi <= 40) & ~rsi_up & dvol, "p_sqz_fire_dn": fire & (val < 0) & (val < prev(val)) & dvol,
+        "p_lulu": (mfi <= 40) & ~rsi_up & (val < prev(val)) & (v > va20) & dvol,
+    })
+    # ‏D1031 (المالك: «ملاحظاتٌ متنوّعة لصقر الأمريكيّ والسعوديّ»): خريطةُ المتوسّطات التسعة · مسحُ السيولة ثمّ تحوّلُ الهيكل · نابضُ وايكوف
+    e5, e8, e13, e15 = ema(c, 5), ema(c, 8), ema(c, 13), ema(c, 15)
+    s100, s200 = sma(c, 100), sma(c, 200)
+    stack = (e5 > e8) & (e8 > e13); dstack = (e5 < e8) & (e8 < e13)
+    lo5, hi5 = roll_min(l, 5), roll_max(h, 5)
+    rlo20, rhi20 = roll_min(l, 20), roll_max(h, 20)
+    S.update({
+        "ma_5813_up": stack & ~prev(stack) & (c > e50), "ma_8x15_up": (e8 > e15) & (prev(e8) <= prev(e15)),
+        "pb_100": (c > s200) & (l <= s100) & (c > s100), "pb_200": (s50 := sma(c, 50)) is not None and (s50 > s200) & (l <= s200) & (c > s200),
+        "sweep_shift": (l < lo5) & (c > prev(h)), "wyckoff_spring": (l < rlo20) & (c > rlo20) & (v > 1.5 * va20) & (c > o),
+        "p_ma_5813_dn": dstack & ~prev(dstack) & (c < e50), "p_ma_8x15_dn": (e8 < e15) & (prev(e8) >= prev(e15)),
+        "p_sweep_shift": (h > hi5) & (c < prev(l)), "p_wyckoff_upthrust": (h > rhi20) & (c < rhi20) & (v > 1.5 * va20) & (c < o),
+    })
+    only = os.environ.get("ONLY")
+    if only:
+        keep = set(only.split(","))
+        S = {k: v_ for k, v_ in S.items() if k in keep}
     F = {"any": np.ones(len(c), bool), "mkt_up": s["mreg"] == "up", "mkt_down": s["mreg"] == "down", "mkt_mixed": s["mreg"] == "mixed",
          "vix_lo": s["vix"] < 16, "vix_mid": (s["vix"] >= 16) & (s["vix"] <= 25), "vix_hi": s["vix"] > 25, "spy_a200": s["a200"], "spy_b200": ~s["a200"] & (s["mreg"] != "")}
     ok = (np.arange(len(c)) >= 252) & np.isfinite(s["iv"])
@@ -260,5 +296,5 @@ if __name__ == "__main__":
     tag = "placebo" if pl else "real"
     tag += os.environ.get("TAG", "")
     np.savez_compressed(f"{H}/p2_{tag}.npz", SUM=SUM, WIN=WIN, CNT=CNT)
-    json.dump({"rules": [list(r) for r in rules], "univ": UNIV, "money": MONEY, "dtes": DTES, "exits": EXITS}, open(f"{H}/p2_axes.json", "w"))
+    json.dump({"rules": [list(r) for r in rules], "univ": UNIV, "money": MONEY, "dtes": DTES, "exits": EXITS}, open(f"{H}/p2_axes{os.environ.get('TAG', '')}.json", "w"))
     print(f"{tag}: مساراتٌ مقيسة {ev['tested']:,} · مقبولة {int(ev['acc'].sum()):,} · قويّة {int(ev['strong'].sum()):,}")

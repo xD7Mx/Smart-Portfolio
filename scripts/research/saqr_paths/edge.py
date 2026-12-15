@@ -6,14 +6,14 @@ import json, os, sys
 import numpy as np
 
 H = os.path.dirname(os.path.abspath(__file__))
-ax = json.load(open(f"{H}/p2_axes.json"))
+ax = json.load(open(f"{H}/p2_axes{os.environ.get('TAG', '')}.json"))
 rules = [tuple(r) for r in ax["rules"]]; UNIV = ax["univ"]
 NY, SP = 22, 2017 - 2005
 put = np.array([r[0].startswith("p_") for r in rules])
 
 
 def load(tag):
-    z = np.load(f"{H}/p2_{tag}.npz")
+    z = np.load(f"{H}/p2_{tag}{os.environ.get('TAG', '')}.npz")
     return z["SUM"], z["WIN"], z["CNT"]
 
 
