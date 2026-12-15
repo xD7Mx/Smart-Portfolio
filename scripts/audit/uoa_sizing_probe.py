@@ -14,10 +14,12 @@ FEE, COST = 0.65, U.COST
 def trade(a: dict, today: str):
     e, path = a["entry"], a.get("path") or []
     take = e * (4.0 if a["type"] == "put" else 2.0)
+    if (a.get("expiry") or "9999") >= today:                    # المحسومةُ وحدها: ما لم ينتهِ أجلُه لا يُعدّ رابحاً ولا خاسراً (لا انحيازَ للرابح المبكر)
+        return None
     for p in path:
         if p[1] is not None and p[1] >= take:
             return p[0], take * (1 - COST) / (e * (1 + COST))
-    if not path or (a.get("expiry") or "9999") >= today:
+    if not path:
         return None
     last = next((p[3] for p in reversed(path) if p[3] is not None), None)
     return (path[-1][0], last * (1 - COST) / (e * (1 + COST))) if last is not None else None
