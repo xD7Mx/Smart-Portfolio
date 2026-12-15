@@ -72,6 +72,12 @@ check(len(al["ticks"]) == U.TICKS_MAX and abs(al["ticks"][-1][1] - (1.0 + (U.TIC
       and al["path"] == [["2026-12-15", al["ticks"][-1][1], 1.0, al["ticks"][-1][1]]],
       "٦ ‏D1041 عيّناتُ الراصد تُحفظ بوقتها بسقف 120، والشمعةُ اليوميةُ كما كانت", str(al["path"]))
 
+# ٧ ‏D1047 (أوّلُ جلسةٍ حيّة 2026-12-15: أربعةُ عقود SPY بيعت عند ‏+200٪ وسُمّيت «تضاعف العقد»): سببُ الجني «بلغ الهدف» — صادقٌ لكلّ هدف،
+#    والمحفوظُ القديمُ يُعرض بالعبارة نفسِها دون أن يُكتب عليه
+check(T.REASON_AR["take"] == "بلغ الهدف — جنيُ الربح" and "تضاعف" not in T.REASON_AR["take"]
+      and '{**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c' in src and 'f"تضاعف العقد:' not in src,
+      "٧ ‏D1047 سببُ الجني «بلغ الهدف» لا «تضاعف العقد» (الهدفُ ×3 أو ‏+50٪ ليس ضعفاً) — والمحفوظُ يُعرض بها ولا يُمسّ")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")

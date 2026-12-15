@@ -22,7 +22,7 @@ const Dur = ({ v, className }: { v: string; className?: string }) => <bdi dir="r
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 const title = (c: string) => { const o = parseOption(c); return o ? optionTitle(o) : c; };
 const err = (e: any) => e?.response?.data?.detail || "تعذّر التنفيذ";
-const ALERT: Record<string, string> = { stop: "بلغ الوقف", trail: "الوقفُ المتحرّك", take: "تضاعف العقد", target: "بلغ السهمُ الهدف", time: "اقترب الأجل",
+const ALERT: Record<string, string> = { stop: "بلغ الوقف", trail: "الوقفُ المتحرّك", take: "بلغ الهدف", target: "بلغ السهمُ الهدف", time: "اقترب الأجل",
   stale: "لم يتقدّم", regime: "انقلب السوقُ العامّ", geo: "خطرٌ جيوسياسيّ", results: "نتائجُ مخيّبة", broken: "انكسرت الأطروحة" };
 
 /* ‏D777: وصفُ أمر الشراء المعلّق بنوعه ومدّته — كما يكتبه الوسيط */

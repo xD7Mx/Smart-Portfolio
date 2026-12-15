@@ -64,7 +64,7 @@ FEE_SA = 0.00155                              # عمولةُ الوسيط الس
 STOCK_STOP = 0.93                             # وقفُ السهم: −7٪
 STOCK_TRAIL = (1.08, 1.12, 0.94)              # من +8٪ إلى الدخول، ومن +12٪ إلى 94٪ من القمّة
 STOCK_TIME_DAYS, STOCK_TIME_GAIN = 42, 1.03   # سهمٌ لم يتقدّم 3٪ في ستّة أسابيع يُحرّر مالُه
-REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "تضاعف العقد — جنيُ الربح", "target": "بلغ السهمُ الهدف",
+REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "بلغ الهدف — جنيُ الربح", "target": "بلغ السهمُ الهدف",
              "time": "اقترب الأجل", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
              "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة",
              "algo": "انقلبت الخوارزمية", "expiry": "يومُ الانتهاء"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
@@ -418,7 +418,7 @@ def exit_rule(p: dict, bid: float | None, S: float | None, dte: int, tr: dict | 
             if held >= STOCK_TIME_DAYS and bid < p["entry_px"] * STOCK_TIME_GAIN:
                 return "stale", f"مضى {held} يوماً ولم يتقدّم السهمُ 3٪ — يُحرَّر المالُ لفرصةٍ أفضل."
         if not stock and bid >= p["entry_px"] * (p.get("take_x") or TAKE):
-            return "take", f"تضاعف العقد: {p['entry_px']:.2f} ⇐ {bid:.2f}."
+            return "take", f"بلغ الهدف ×{p.get('take_x') or TAKE:g}: {p['entry_px']:.2f} ⇐ {bid:.2f}."
     if S is not None and p.get("target") and ((call and S >= p["target"]) or (not call and S <= p["target"])):
         return "target", f"بلغ السهمُ {S:,.2f} الهدفَ {p['target']:,.2f}."
     if tr and not p.get("managed"):
@@ -1882,7 +1882,8 @@ def view(market: str = "us") -> dict:
         "started": st["started"], "tier": {"frac": frac, "seats": seats},
         "positions": [{**p, "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],
-        "closed": closed[:60], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
+        # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
+        "closed": [({**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c) for c in closed[:60]], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
         "win_rate": round(len(wins) / len(closed) * 100, 1) if closed else None,
         "realized": round(sum(c["pl"] for c in closed), 2),
         "fees": round(sum((c.get("fee_in") if c.get("fee_in") is not None else FEE * c["qty"]) + (c.get("fee_out") if c.get("fee_out") is not None else FEE * c["qty"])

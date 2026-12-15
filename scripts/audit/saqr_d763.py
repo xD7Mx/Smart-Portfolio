@@ -40,7 +40,7 @@ check(st["capital"] == 100 and st["goal"] == 10_000 and st["cash"] == round(100 
       f"نقد {st['cash']} · كلفة {p['cost']} · رأس مال {eq0} · وقف {p['stop']}")
 c = SQ.sell(st, p["id"], 0.80, "take", "تضاعف")
 check(c and c["proceeds"] == round(80 - 0.65, 2) and c["pl"] == round(79.35 - 40.65, 2) and st["cash"] == round(59.35 + 79.35, 2)
-      and not st["positions"] and st["closed"][0]["reason_ar"].startswith("تضاعف"),
+      and not st["positions"] and st["closed"][0]["reason_ar"] == "بلغ الهدف — جنيُ الربح",   # ‏D1047
       "٢ البيعُ بسعر الطلب ناقصَ العمولة يعود نقداً، والربحُ بعد العمولتين، والمركزُ ينتقل إلى المغلقة بسببه", f"{c and c['pl']} · نقد {st['cash']}")
 
 # ٣ طبقاتُ الحجم والكمّية
