@@ -115,20 +115,21 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       return { badge: !!badge, onLogo: hit(badge, logo), onCode: hit(badge, code), gaps };
     });
     const gs = g.gaps.filter(v => v != null);
-    say(g.badge && !g.onLogo && !g.onCode && gs.length >= 4 && Math.max(...gs) - Math.min(...gs) <= 2 && chips.every(c => c.bg === "rgba(0, 0, 0, 0)"),
-      `${label}: ٤ج ‏D1028 الشارةُ لا تمسّ الشعارَ ولا الرمز، والأيقوناتُ بلا مربّعات، والفسحاتُ متساويةٌ من البحث إلى آخر أيقونة`, JSON.stringify(g));
-    /* ٤د ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر… وعلامةُ الحالة خلِّها باليمين أعلى»): الشارةُ فوق الشعار على الجهة اليمنى،
-       والكبسولةُ بحشوةٍ واسعة (‏≥8px) في الصفّ السعوديّ */
+    say(g.badge && !g.onCode && gs.length >= 4 && Math.max(...gs) - Math.min(...gs) <= 2 && chips.every(c => c.bg === "rgba(0, 0, 0, 0)"),
+      `${label}: ٤ج ‏D1028 الحالةُ لا تمسّ الرمز، والأيقوناتُ بلا مربّعات، والفسحاتُ متساويةٌ من البحث إلى آخر أيقونة`, JSON.stringify(g));
+    /* ٤د ‏D1040 (المالك 2026-12-15: «ألغِ أيقونةَ الحالة بجانب الرمز أو أعطني تصميماً أفضل — الشكلُ الحاليُّ ليس احترافياً»): الحالةُ حلقةٌ
+       رفيعةٌ تحيط بالشعار بلون حالتها (لا نقطةً بجانب الرمز)، والكبسولةُ بحشوةٍ واسعة (‏≥8px) في الصفّ السعوديّ */
     const b2 = await page.evaluate(() => {
       const m = document.querySelector('[data-role="troom-mhead"]');
       const R = e => e?.getBoundingClientRect();
-      const bd = R(m.querySelector(".swh-badge")), cd = R(m.querySelector(".swh-pill-code")), pill = m.querySelector(".swh-pill");
-      /* ‏D1037 (المالك: «خلِّ الحالةَ للرمز يساراً أسفل»): الشارةُ تحت الرمز (أعلاها دون أسفله) وعلى يساره */
-      return { below: bd && cd ? Math.round(bd.top - cd.bottom) : null, left: bd && cd ? Math.round(cd.left - bd.left) : null,
+      const ring = m.querySelector(".swh-badge .lq-sdot"), lg = R(m.querySelector(".swh-pill-logo > :not(.swh-badge)")), rr = R(ring), pill = m.querySelector(".swh-pill");
+      const cs = ring && getComputedStyle(ring);
+      return { encloses: !!(rr && lg && rr.left <= lg.left && rr.right >= lg.right && rr.top <= lg.top && rr.bottom >= lg.bottom),
+        border: cs ? cs.borderTopWidth : null, radius: cs ? cs.borderTopLeftRadius : null, inner: ring ? [...ring.children].filter(c => getComputedStyle(c).display !== "none").length : null,
         pad: pill ? parseFloat(getComputedStyle(pill).paddingRight) : null, us: !!m.querySelector(".troom-oc") };
     });
-    say(b2.below != null && b2.below >= 0 && b2.left >= 0 && (b2.us || b2.pad >= 8),
-      `${label}: ٤د ‏D1035 · ‏D1037 شارةُ الحالة أسفلَ الرمز يساراً، والكبسولةُ أوسع (‏≥8px) في الصفّ السعوديّ`, JSON.stringify(b2));
+    say(b2.encloses && parseFloat(b2.border) >= 1 && b2.radius === "50%" && b2.inner === 0 && (b2.us || b2.pad >= 8),
+      `${label}: ٤د ‏D1040 الحالةُ حلقةٌ رفيعةٌ تحيط بالشعار (لا نقطةً بجانب الرمز)، والكبسولةُ أوسع في الصفّ السعوديّ`, JSON.stringify(b2));
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');

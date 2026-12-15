@@ -4797,9 +4797,14 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 /* ‏D1015: نقطةُ حالة السوق شارةٌ على زاوية شعار الكبسولة يحوطها لونُ الصفحة — وصفحةُ الشركة سطرٌ أسفلَ الأسطوانة المفتوحة */
 .swh-pill-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
 /* ‏D1028 · ‏D1035 · ‏D1037 (المالك 2026-12-15: «خلِّ الحالةَ للرمز يساراً أسفل»): الشارةُ على زاوية الكبسولة السفلى اليسرى، تحت الرمز لا عليه */
-.swh-pill:has(.swh-badge) { position: relative; }
-.swh-badge { position: absolute; inset-inline-end: -2px; bottom: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--bg); pointer-events: none; }   /* ‏D1028 (المالك: «بالأسفل أجمل وعلى اليمين، وأعطِ مساحةً أكثرَ لأيقونة الشركة»): على زاوية الكبسولة السفلى اليمنى، والشعارُ مُبعَدٌ عنها بحشوة الكبسولة */
+/* ‏D1040: الحالةُ حلقةٌ رفيعةٌ حول الشعار بلونها — والأيقونةُ داخلها مخفيّة؛ وتوهّجٌ هادئٌ حين يكون السوقُ مفتوحاً */
+.swh-badge { position: absolute; inset: -3px; display: block; pointer-events: none; }
+.swh-badge .lq-sdot { position: absolute; inset: 0; width: auto; height: auto; border-radius: 50%; border: 1.5px solid currentColor; background: transparent;
+  transition: color var(--dur-2, 280ms) var(--ease-out), box-shadow var(--dur-2, 280ms) var(--ease-out); }
+.swh-badge .lq-sdot > * { display: none; }
+.swh-badge .lq-open { box-shadow: 0 0 6px color-mix(in srgb, var(--pos-ink) 45%, transparent); }
+.swh-badge .lq-closed, .swh-badge .lq-holiday { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .swh-badge .lq-sdot { transition: none; } }
 .swh-info { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; border-top: 1px solid var(--hairline);
   border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }
 .swh-info:hover, .swh-info:focus-visible { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); }
@@ -4807,7 +4812,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .troom-mhead .swh-pill { min-height: 36px; gap: 7px; padding-inline: 8px 14px; font-size: 14.5px; border-width: 0; }   /* ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر»): فسحةٌ للرمز */
 /* والصفُّ الأمريكيُّ أطول («عقود الخيارات» ورمزٌ أعرض — قِيس: يفيض ‎43px‎ بالسعة كاملة) فكبسولتُه بسعتها السابقة */
 .troom-mhead:has(.troom-oc) .swh-pill { gap: 4px; padding-inline: 5px 6px; font-size: 13.5px; }   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
-.troom-mhead .swh-pill-logo > * { width: 22px; height: 22px; }
+.troom-mhead .swh-pill-logo > :not(.swh-badge) { width: 22px; height: 22px; }   /* ‏D1040: والحلقةُ تحيط به لا تُقاس مثلَه */
 .troom-mhead .swh-dock { z-index: 12; }
 @media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }
 .swh-pop { position: absolute; top: calc(100% + 10px); inset-inline-start: 0; width: 176px; border-radius: 16px; background: var(--card);
