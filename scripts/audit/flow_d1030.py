@@ -58,9 +58,19 @@ check(T.FWD_BUDGET == 200.0 and T.FWD_SL is None and T.fwd_exit(p, 2.0, NOW)[0] 
 
 # ٥ ‏D1034 (المالك 2026-12-15: «التحسّنُ دلالةٌ على الطريق الصحيح»): هدفُ البيع ثلاثةُ أضعاف، والشراءُ ضعف، والخروجُ بهدف المركز نفسِه
 pp = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat(), "take_x": 3.0}
-check(T.fwd_tp("put") == 3.0 and T.fwd_tp("call") == 2.0 and T.fwd_exit(pp, 2.5, NOW) is None and T.fwd_exit(pp, 3.0, NOW)[0] == "take"
+pp["take_x"] = T.fwd_tp("put")
+check(T.fwd_tp("put") == 4.0 and T.fwd_tp("call") == 2.0 and T.fwd_exit(pp, 3.5, NOW) is None and T.fwd_exit(pp, 4.0, NOW)[0] == "take"   # ‏D1041: +300%
       and '"take_x": fwd_tp(a["type"])' in src,
-      "٥ ‏D1034 هدفُ البيع ‏+200٪ والشراء ‏+100٪، والمركزُ يخرج بهدفه نفسِه (البيعُ عند 2.5 لا يُباع، وعند 3.0 يُجنى)")
+      "٥ ‏D1034 · ‏D1041 هدفُ البيع ‏+300٪ والشراء ‏+100٪، والمركزُ يخرج بهدفه نفسِه (البيعُ عند 3.5 لا يُباع، وعند 4.0 يُجنى)")
+
+# ٦ ‏D1041: عيّناتُ الراصد تُحفظ بوقتها (لتُقاس قراءةُ الانعكاس داخل اليوم لاحقاً) بسقفٍ لا يُثقل المخزن، والشمعةُ اليوميةُ كما كانت
+from app.services import uoa as U  # noqa: E402
+al = {"entry": 1.0}
+for i in range(U.TICKS_MAX + 10):
+    U._sample(al, 1.0 + i / 100, "2026-12-15")
+check(len(al["ticks"]) == U.TICKS_MAX and abs(al["ticks"][-1][1] - (1.0 + (U.TICKS_MAX + 9) / 100)) < 1e-9 and len(al["ticks"][-1][0]) == 16
+      and al["path"] == [["2026-12-15", al["ticks"][-1][1], 1.0, al["ticks"][-1][1]]],
+      "٦ ‏D1041 عيّناتُ الراصد تُحفظ بوقتها بسقف 120، والشمعةُ اليوميةُ كما كانت", str(al["path"]))
 
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,

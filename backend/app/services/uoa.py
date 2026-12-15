@@ -219,8 +219,16 @@ def refresh(a: dict) -> dict:
     return a
 
 
+TICKS_MAX = 120                                                   # ‏D1041: نحو أربعة أيام جلسةٍ بعيّنةٍ كلَّ ربع ساعة
+
+
 def _sample(a: dict, px: float, day: str) -> None:
-    """عيّنةٌ حيّة تبني شمعةَ يومها في المسار."""
+    """عيّنةٌ حيّة تبني شمعةَ يومها في المسار — وتُحفظ بوقتها (‏D1041: المالك 2026-12-15 «المحرّكُ قبل أن يعكس السوقُ تكون لديه قراءةٌ ويخرج
+    بشكلٍ متدرّج»: الشمعةُ اليومية لا تُري ترتيبَ القمّة والقاع داخل اليوم، فتُحفظ العيّناتُ لتُقاس قراءةُ الانعكاس عليها لاحقاً)."""
+    ticks = a.setdefault("ticks", [])
+    ticks.append([_now().strftime("%Y-%m-%dT%H:%M"), round(px, 4)])
+    if len(ticks) > TICKS_MAX:
+        del ticks[: len(ticks) - TICKS_MAX]
     path = a.setdefault("path", [])
     if path and path[-1][0] == day:
         b = path[-1]
