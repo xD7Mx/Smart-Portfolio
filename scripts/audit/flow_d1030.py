@@ -45,8 +45,8 @@ check(a.get("trend") is True and a.get("fwd") is True and not a.get("auto") and 
       "١ القاعدةُ والتدفّقُ يعملان معاً (بأيّ ترتيبٍ شُغّلا)، والصيدُ المعتادُ موقوف", str({k: (a.get(k), b.get(k)) for k in ("trend", "fwd", "auto")}))
 
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-blk = src[src.index('if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):'):src.index("pos = await _hunt(st, now)")] \
-    if 'if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):' in src else ""
+_K = 'if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")'   # ‏D1032: والكتلةُ نفسُها تضمّ زخمَ الحجم بعدهما
+blk = src[src.index(_K):src.index("pos = await _hunt(st, now)")] if _K in src else ""
 check(blk and 'if cfg(st).get("trend"):' in blk and 'if cfg(st).get("fwd"):' in blk and "elif cfg(st).get(\"fwd\")" not in blk
       and blk.index("_trend_hunt(st, now)") < blk.index("_fwd_hunt(st, now)"),
       "٢ الدورةُ تصيد المسارين معاً في كتلةٍ واحدة — القاعدةُ ثمّ التدفّق")

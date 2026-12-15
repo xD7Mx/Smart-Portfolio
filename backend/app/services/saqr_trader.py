@@ -252,6 +252,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["trend"]:
             c["auto"] = False                                     # ‏D1030: والتدفّقُ يبقى بجانبها
         done.append("قاعدةُ الاتّجاه: " + ("تعمل — شراءٌ عند السعر للصناديق والسوقُ صاعد، حتى قبل الانتهاء بيومين" if c["trend"] else "موقوفة"))
+    if "vol" in upd and upd["vol"] is not None:              # ‏D1032: زخمُ الحجم — بجانب المسارين الآخرين
+        c["vol"] = bool(upd["vol"])
+        if c["vol"]:
+            c["auto"] = False
+        done.append("زخمُ الحجم: " + ("يعمل — حجمٌ فوق 150٪ في يومٍ صاعد والسوقُ صاعدٌ أو هادئ" if c["vol"] else "موقوف"))
     if "fwd" in upd and upd["fwd"] is not None:              # ‏D1024: الاختبارُ الأماميّ — ويوقف الصيدَ المعتاد ما دام يعمل
         c["fwd"] = bool(upd["fwd"])
         if c["fwd"]:
@@ -933,6 +938,141 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
     return bought
 
 
+# ══ ‏D1032 مسارُ زخم الحجم (المالك 2026-12-15: «ابنِ مسارَ زخم الحجم») ══
+# قِيس على 2005–2026 (‏scripts/research/saqr_paths — الدفعةُ الثانية): «حجمٌ فوق 150٪ من متوسّطه في يومٍ صاعد» للأسهم والسوقُ صاعدٌ أو الخوفُ
+# منخفض — 61 مساراً حقيقياً مقابل 0 وهمياً عند ‏t ≥ 2 في النصفين. وأفضلُ بنيته: عقدُ شراءٍ خارجَ السعر 6٪ بأجلٍ أقربُه إلى 14 يوماً، جنيٌ ‏+50٪
+# ووقفٌ ‏−50٪ وإلا البيعُ قبل الانتهاء بيومين. والإشارةُ على إغلاق اليوم، فتُقرأ في آخر نصف ساعةٍ من الجلسة بحجم اليوم حتى لحظتها.
+VOL_UNIV = ["AAPL", "ADBE", "AMD", "AMZN", "ARM", "AVGO", "BA", "BABA", "COIN", "COST", "CRM", "DIS", "GOOGL", "HOOD", "INTC", "JPM", "LULU",
+            "META", "MSFT", "MSTR", "MU", "NFLX", "NIO", "NVDA", "ORCL", "PLTR", "PYPL", "RIVN", "SHOP", "SMCI", "SNOW", "SOFI", "TSLA", "TSM",
+            "UBER", "WMT", "XOM"]                                  # الأسهمُ المقيسةُ نفسُها — لا غيرُها
+VOL_BUDGET, VOL_OTM, VOL_DTE, VOL_TP, VOL_SL, VOL_EXIT_DTE = 250.0, 1.06, (8, 24), 1.5, 0.5, 2
+VOL_MAX_DAY, VOL_MAX_OPEN, VOL_GAP_DAYS, VOL_MAX_SPREAD, VOL_WINDOW = 3, 6, 14, 0.20, (15 * 60 + 30, 15 * 60 + 55)
+
+
+def vol_signal(bars: list[dict]) -> dict | None:
+    """إشارةُ زخم الحجم على آخر شمعةٍ يومية: حجمُها فوق 150٪ من متوسّط العشرين قبلها، وإغلاقُها فوق إغلاق أمس، وقيمتُها فوق 3 ملايين دولار."""
+    if len(bars) < 22:
+        return None
+    t, y = bars[-1], bars[-2]
+    v, c, c0 = float(t.get("volume") or 0), float(t.get("close") or 0), float(y.get("close") or 0)
+    avg = sum(float(b.get("volume") or 0) for b in bars[-21:-1]) / 20
+    if not (avg > 0 and c > 0 and c0 > 0):
+        return None
+    if v > 1.5 * avg and c > c0 and c * v > 3e6:
+        return {"vol": v, "avg": avg, "ratio": round(v / avg, 2), "close": c, "chg": round((c / c0 - 1) * 100, 2)}
+    return None
+
+
+def vol_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | None:
+    """خروجُ زخم الحجم: جنيٌ ‏+50٪ · وقفٌ ‏−50٪ · وإلا البيعُ قبل الانتهاء بيومين — وما انتهى يُحسم."""
+    from app.services.market_session import NY
+    try:
+        left = (datetime.fromisoformat(str(p.get("expiry"))).date() - now.astimezone(NY).date()).days
+    except Exception:                                             # noqa: BLE001
+        return None
+    if left < 0:
+        return "expiry", "انتهى أجلُ العقد."
+    if bid and bid >= p["entry_px"] * VOL_TP:
+        return "take", f"بلغ الجني +{(VOL_TP - 1) * 100:.0f}٪: {p['entry_px']:.2f} ⇐ {bid:.2f}."
+    if bid and bid <= p["entry_px"] * (1 - VOL_SL):
+        return "stop", f"سعرُ الطلب {bid:.2f} عند الوقف −{VOL_SL * 100:.0f}٪ من {p['entry_px']:.2f}."
+    if left <= VOL_EXIT_DTE:
+        return "time", f"بقي {left} يوماً على الانتهاء — الخروجُ بالقاعدة المقيسة."
+    return None
+
+
+async def _market_ok() -> tuple[bool, str, float | None]:
+    """شرطُ السوق المقيس: صاعدٌ (‏SPY فوق متوسّطَيه) أو مؤشّرُ الخوف دون 16."""
+    from app.services import uoa
+    reg = await uoa.regime_now()
+    vix = None
+    try:
+        from app.services.market_data import market_service as M
+        vb = await asyncio.wait_for(M.get_bars("^VIX", "1d"), 30) or []
+        vix = float(vb[-1]["close"]) if vb else None
+    except Exception:                                             # noqa: BLE001
+        vix = None
+    return (reg == "up" or (vix is not None and vix < 16)), reg, vix
+
+
+async def _vol_hunt(st: dict, now: datetime) -> dict | None:
+    """صيدُ زخم الحجم — مرّةً في اليوم في آخر نصف ساعةٍ من الجلسة."""
+    from app.services.market_session import NY
+    from app.services.chart_scan import daily
+    from app.services.options_chain import chain
+    ny = now.astimezone(NY)
+    today = ny.date().isoformat()
+    meta = st.get("vol_meta") or {}
+    mins = ny.hour * 60 + ny.minute
+    if not (VOL_WINDOW[0] <= mins <= VOL_WINDOW[1]) or meta.get("date") == today:
+        if not meta:
+            st["vol_meta"] = {"at": _iso(), "date": None, "why": "يُقرأ في آخر نصف ساعةٍ من الجلسة."}
+        return None
+    ok, reg, vix = await _market_ok()
+    meta = {"at": _iso(), "date": today, "regime": reg, "vix": vix, "signals": [], "bought": 0, "skipped": {}}
+    st["vol_meta"] = meta
+    if not ok:
+        meta["why"] = "السوقُ ليس صاعداً والخوفُ ليس منخفضاً — لا دخول (والقائمُ إلى خروجه)."
+        return None
+    last: dict[str, str] = {}
+    for p in st["positions"] + st.get("closed", []):
+        if p.get("vol"):
+            last[p["symbol"]] = max(last.get(p["symbol"], ""), str(p.get("opened") or "")[:10])
+    open_n = sum(1 for p in st["positions"] if p.get("vol"))
+    day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("vol") and str(p.get("opened") or "")[:10] == today)
+    held = {p["symbol"] for p in st["positions"]}
+    sigs = []
+    for sym in VOL_UNIV:
+        try:
+            sg = vol_signal(await asyncio.wait_for(daily(sym, "us"), 30))
+        except Exception:                                         # noqa: BLE001
+            sg = None
+        if sg:
+            sigs.append((sym, sg))
+    sigs.sort(key=lambda x: -x[1]["ratio"])                       # الأعلى نسبةَ حجمٍ أوّلاً
+    meta["signals"] = [{"symbol": s_, **g} for s_, g in sigs[:12]]
+    bought = None
+
+    def skip(sym: str, why: str) -> None:
+        meta["skipped"][sym] = why
+    for sym, sg in sigs:
+        if day_n >= VOL_MAX_DAY or open_n >= VOL_MAX_OPEN or st["cash"] < VOL_BUDGET:
+            break
+        if sym in held:
+            skip(sym, "مركزٌ قائمٌ على الرمز"); continue
+        if last.get(sym) and (ny.date() - datetime.fromisoformat(last[sym]).date()).days < VOL_GAP_DAYS:
+            skip(sym, "دُخل قبل أقلّ من أسبوعين"); continue
+        base = await chain(sym)
+        exps = [e for e in (base or {}).get("expirations") or [] if VOL_DTE[0] <= (e.get("dte") or 0) <= VOL_DTE[1]]
+        if not exps:
+            skip(sym, "لا أجلَ بين 8 و24 يوماً"); continue
+        e = min(exps, key=lambda x: abs((x.get("dte") or 0) - 14))
+        ch = await chain(sym, e["t"])
+        S = (ch or {}).get("price") or sg["close"]
+        rows = [r for r in (ch or {}).get("calls") or [] if r.get("strike") and r.get("ask") and r.get("bid")]
+        if not rows:
+            skip(sym, "لا سلسلةَ حيّة"); continue
+        r = min(rows, key=lambda x: abs(x["strike"] - S * VOL_OTM))
+        ask, bid = float(r["ask"]), float(r["bid"])
+        if (ask - bid) / ask > VOL_MAX_SPREAD:
+            skip(sym, f"فارقٌ واسع ({(ask - bid) / ask * 100:.0f}٪)"); continue
+        qty = int(VOL_BUDGET // (ask * 100))
+        if qty < 1:
+            skip(sym, f"العقدُ بـ{ask * 100:,.0f}$ فوق حدّ المسار {VOL_BUDGET:,.0f}$"); continue
+        k = {"contract": r["contract"], "symbol": sym, "type": "call", "strike": r["strike"], "expiry": e["date"], "t": e["t"], "ask": ask, "bid": bid,
+             "price": S, "dte": e.get("dte"), "stop": round(ask * (1 - VOL_SL), 4), "take_x": VOL_TP}
+        why = [f"زخمُ الحجم (‏D1032): حجمُ اليوم {sg['ratio']:.1f}× متوسّطه وصعودٌ {sg['chg']:+.1f}٪، والسوقُ {'صاعد' if reg == 'up' else 'هادئُ الخوف'}.",
+               f"عقدُ شراءٍ خارجَ السعر نحو 6٪ ({r['strike']:g}) بأجل {e.get('dte')} يوماً — جنيٌ +50٪ ووقفٌ −50٪، وإلا البيعُ قبل الانتهاء بيومين.",
+               "قِيس على 22 سنة: يتفوّق على الدخول العشوائيّ في النصفين — والأسعارُ فيه تقديرٌ بنموذج، فيُثبت هنا على المحفظة التجريبية."]
+        p = buy(st, k, qty, why, src="vol")
+        p.update(auto=True, vol=True, managed=True)
+        meta["bought"] += 1
+        log(st, "buy", f"زخمُ الحجم: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * VOL_TP:.2f} والوقف {p['stop']:.2f}.", sym)
+        day_n += 1; open_n += 1; held.add(sym)
+        bought = bought or p
+    return bought
+
+
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     """مراجعةُ المراكز: سعرُها الحيّ ووقفُها المتحرّك وقاعدةُ خروجها — صقرٌ يبيع مراكزَه، ومراكزُ المالك اليدوية يُنبَّه عليها في السجلّ ولا تُمسّ."""
     from app.services import cache
@@ -948,6 +1088,16 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
                 if c:
                     out.append(c)
                     log(st, "sell", f"قاعدةُ الاتّجاه: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+            continue
+        if p.get("vol"):                                          # ‏D1032: زخمُ الحجم بقاعدته وحدها
+            if bid:
+                p.update(bid=bid, marked=_iso())
+            r = vol_exit(p, bid, now)
+            if r and (bid or r[0] == "expiry"):
+                c = sell(st, p["id"], bid or 0.0, r[0], r[1])
+                if c:
+                    out.append(c)
+                    log(st, "sell", f"زخمُ الحجم: بيع {c['qty']:g} × {_title(c)} بسعر {bid or 0:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
         if p.get("fwd"):                                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها
             if bid:
@@ -1461,12 +1611,14 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
-            if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):   # ‏D1030: المساران معاً مكانَ الصيد المعتاد
+            if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd") or cfg(st).get("vol")):   # ‏D1030 · ‏D1032: المساراتُ معاً مكانَ الصيد المعتاد
                 st["last_scan"] = _iso()
                 if cfg(st).get("trend"):                       # ‏D1025: قاعدةُ الاتّجاه
                     pos = await _trend_hunt(st, now)
                 if cfg(st).get("fwd"):                         # ‏D1024 · ‏D1030: التدفّقُ غيرُ الاعتياديّ
                     pos = (await _fwd_hunt(st, now)) or pos
+                if cfg(st).get("vol"):                         # ‏D1032: زخمُ الحجم (آخرَ نصف ساعةٍ من الجلسة)
+                    pos = (await _vol_hunt(st, now)) or pos
             elif not g and due and cfg(st).get("auto"):
                 st["last_scan"] = _iso()
                 pos = await _hunt(st, now)
@@ -1725,7 +1877,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),

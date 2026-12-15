@@ -46,8 +46,11 @@ const ST0 = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capi
 
 const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, expiry: day(now + 2 * 864e5), qty: 2, entry_px: 0.52, cost: 105.3, trend: false, fwd: true,
   bid: 1.10, value: 220, pl: 114.7, pl_pct: 109.0 };   // ‏D1030: مسارُ التدفّق
-const ST = (m, on, fl) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
-  settings: { per_trade: 1500, auto: false, trend: on, fwd: fl, mode: "balanced" }, fwd: { at: iso(now - 600e3), regime: "down", want: "put", open: 1, today: 1, bought: 1, skipped: {} },
+const VOLP = { ...OPEN, id: "v1", symbol: "NVDA", strike: 194.62, expiry: day(now + 12 * 864e5), qty: 2, entry_px: 1.2, cost: 241.3, trend: false, vol: true,
+  bid: 1.5, value: 300, pl: 58.7, pl_pct: 24.3 };   // ‏D1032: زخمُ الحجم
+const ST = (m, on, fl, vo = true) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, VOLP, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
+  settings: { per_trade: 1500, auto: false, trend: on, fwd: fl, vol: vo, mode: "balanced" },
+  vol: { at: iso(now - 600e3), date: day(now), regime: "up", vix: 15.2, bought: 1, signals: [{ symbol: "NVDA", ratio: 3.0, chg: 2.0 }], skipped: {} }, fwd: { at: iso(now - 600e3), regime: "down", want: "put", open: 1, today: 1, bought: 1, skipped: {} },
   trend: { at: iso(now - 600e3), regime: "up", bought: 0, skipped: {}, per_trade: 1500,
     picks: [{ symbol: "SPY", strike: 680, expiry: day(now + 44 * 864e5), dte: 44, ask: 21.4, price: 680, qty: 0, cost: 2140, state: "over" }] } });
 
@@ -57,14 +60,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const errs = [], posts = [];
-  let on = true, fl = true;
+  let on = true, fl = true, vo = true;
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.removeItem("sp_saqr_tab"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
-    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; return r.fulfill(body(ST("us", on, fl))); }
-    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl)));
+    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; if (b.vol !== undefined) vo = !!b.vol; return r.fulfill(body(ST("us", on, fl, vo))); }
+    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl, vo)));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     return r.fulfill(body([]));
   });
@@ -86,7 +89,13 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const f2 = (await page.locator('[data-role="sj-flow-state"]').textContent().catch(() => "")) || "";
   say(/السوق هابط/.test(f1) && /عقود البيع/.test(f1) && posts.some(b => b.fwd === false && b.market === "us") && /موقوف/.test(f2),
     `${label}: ٩ ‏D1030 سطرُ مسار التدفّق (السوقُ هابط ⇐ عقودُ البيع) وزرُّه يرسل ‏{fwd: false}`, JSON.stringify({ f1, f2 }));
-  say(cards.filter(c => c.role === "sj-trade").length === 3 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
+  const vc = cards.find(c => /NVDA 194\.62/.test(c.sym));
+  const v1 = (await page.locator('[data-role="sj-vol-status"]').textContent().catch(() => "")) || "";
+  await page.locator('[data-role="sj-vol-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
+  const v2 = (await page.locator('[data-role="sj-vol-state"]').textContent().catch(() => "")) || "";
+  say(vc && /زخم الحجم/.test(vc.txt) && /عند 1\.80/.test(vc.txt) && /وقف 0\.60/.test(vc.txt) && /إشاراتُ اليوم 1/.test(v1) && posts.some(b => b.vol === false && b.market === "us") && /موقوف/.test(v2),
+    `${label}: ١٠ ‏D1032 بطاقةُ زخم الحجم (‏NVDA) باسمها وجنيِها (1.80) ووقفِها (0.60)، وسطرُه (إشاراتُ اليوم 1) وزرُّه يرسل ‏{vol: false}`, JSON.stringify({ vc: (vc || {}).txt, v1, v2 }).slice(0, 300));
+  say(cards.filter(c => c.role === "sj-trade").length === 4 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
       && o.steps.join() === "pick:done,entry:done,exit:now" && /3 بسعر 1\.50/.test(o.txt) && /بلا هدفٍ ولا وقف/.test(o.txt)
       && c && /XLE 90/.test(c.sym) && c.steps.join() === "pick:done,entry:done,exit:done" && /بيع بسعر 2\.40/.test(c.txt) && /\+58\.9%/.test(c.pl),
     `${label}: ٢ بطاقةٌ لكلّ صفقةٍ من القاعدة وحدها بمراحلها: ‏XLF مفتوحةٌ (دخولٌ 3 بسعر 1.50 · ربحٌ ‏+26.1٪) و‏XLE مغلقةٌ بخروجها (بيعٌ بسعر 2.40 · ‏+58.9٪)`,
