@@ -49,7 +49,7 @@ check(s1 and s1["ratio"] == 1.6 and T.vol_signal(mk(1_400_000)) is None and T.vo
       "١ الإشارة: ‏1.6× وصعودٌ ⇐ إشارة؛ و‏1.4× أو هبوطٌ أو قيمةٌ دون 3 ملايين أو شموعٌ قليلة ⇐ لا", str(s1))
 
 # ٢ الصيد
-NOW = datetime(2026, 12, 16, 20, 40, tzinfo=timezone.utc)         # ‏15:40 بتوقيت نيويورك
+NOW = datetime(2026, 12, 16, 20, 20, tzinfo=timezone.utc)         # ‏15:20 بتوقيت نيويورك (‏D1039: داخل النافذة قبل بوّابة آخر الجلسة)
 DAILY = {"NVDA": mk(3_000_000, px=180.0), "AAPL": mk(2_000_000, px=250.0), "META": mk(1_700_000, px=600.0), "TSLA": mk(1_800_000, px=400.0),
          "AMD": mk(1_900_000, px=200.0), "WIDE": None}
 
@@ -103,6 +103,11 @@ check(not st2["positions"] and "ليس صاعداً" in st2["vol_meta"].get("why
       and "أسبوعين" in st3["vol_meta"]["skipped"].get("NVDA", "") and "META" in st3["vol_meta"]["skipped"],
       "٢ب السوقُ الهابطُ بخوفٍ مرتفعٍ لا دخولَ فيه، ولا تكرارَ لرمزٍ قبل أسبوعين، وما فوق حدّ المسار يُترك (‏META بـ900$)",
       f"{st2['vol_meta'].get('why')} · {st3['vol_meta']['skipped']}")
+
+# ٢ج ‏D1039: النافذةُ تنتهي قبل بوّابة آخر الجلسة وتسع محاولتين بالصيد كلَّ عشرين دقيقة على الأقل
+check(T.VOL_WINDOW[1] < 16 * 60 - T.CLOSE_WAIT and T.VOL_WINDOW[1] - T.VOL_WINDOW[0] >= 2 * T.SCAN_EVERY // 60 - 1
+      and asyncio.run(T._vol_hunt(T.fresh(5000, True, "us"), datetime(2026, 12, 16, 20, 50, tzinfo=timezone.utc))) is None,
+      "٢ج ‏D1039 نافذةُ زخم الحجم تنتهي قبل بوّابة آخر الجلسة (‏15:40) وتسع محاولتين — و‏15:50 خارجها", str(T.VOL_WINDOW))
 
 # ٣ الخروج
 p = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=10)).date().isoformat()}
