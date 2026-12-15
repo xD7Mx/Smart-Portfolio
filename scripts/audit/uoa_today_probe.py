@@ -12,7 +12,7 @@ from app.services import saqr_trader as T          # noqa: E402
 
 
 def peak(a: dict) -> float | None:
-    hs = [r[3] for r in a.get("path") or [] if len(r) > 3 and r[3]]
+    hs = [r[1] for r in a.get("path") or [] if len(r) > 1 and r[1]]          # المسارُ [اليوم، الأعلى، الأدنى، الإغلاق]
     return max(hs) if hs else None
 
 
