@@ -955,7 +955,10 @@ VOL_UNIV = ["AAPL", "ADBE", "AMD", "AMZN", "ARM", "AVGO", "BA", "BABA", "COIN", 
             "META", "MSFT", "MSTR", "MU", "NFLX", "NIO", "NVDA", "ORCL", "PLTR", "PYPL", "RIVN", "SHOP", "SMCI", "SNOW", "SOFI", "TSLA", "TSM",
             "UBER", "WMT", "XOM"]                                  # الأسهمُ المقيسةُ نفسُها — لا غيرُها
 VOL_BUDGET, VOL_OTM, VOL_DTE, VOL_TP, VOL_SL, VOL_EXIT_DTE = 250.0, 1.06, (8, 24), 1.5, 0.5, 2
-VOL_MAX_DAY, VOL_MAX_OPEN, VOL_GAP_DAYS, VOL_MAX_SPREAD, VOL_WINDOW = 3, 6, 14, 0.20, (15 * 60 + 30, 15 * 60 + 55)
+# ‏D1039 (قِيس 2026-12-15): كانت النافذةُ 15:30–15:55 وبوّابةُ آخر الجلسة تمنع الدخولَ بعد 15:40 (‏CLOSE_WAIT = 20) والصيدُ كلَّ عشرين دقيقة —
+# فقد لا يُصاد زخمُ الحجم يوماً قطّ. فالنافذةُ 15:00 حتى قبل البوّابة بدقيقة: محاولتان على الأقلّ، وحجمُ اليوم حتى 15:00 (نحو أربعة أخماسه) أشدُّ شرطاً لا أرخى
+VOL_MAX_DAY, VOL_MAX_OPEN, VOL_GAP_DAYS, VOL_MAX_SPREAD = 3, 6, 14, 0.20
+VOL_WINDOW = (15 * 60, 16 * 60 - CLOSE_WAIT - 1)
 
 
 def vol_signal(bars: list[dict]) -> dict | None:
