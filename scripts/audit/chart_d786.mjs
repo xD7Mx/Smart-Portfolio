@@ -104,7 +104,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.addInitScript(() => { try {
     if (sessionStorage.getItem("d786-init")) return;
     sessionStorage.setItem("d786-init", "1");
-    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "opps"); localStorage.setItem("sp_saqr_market", "sa");
+    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1042: الواجهاتُ القديمةُ خلف مفتاح الفحص */ localStorage.setItem("sp_saqr_tab", "opps"); localStorage.setItem("sp_saqr_market", "sa");
   } catch { /* */ } });
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, ""), m = r.request().method();

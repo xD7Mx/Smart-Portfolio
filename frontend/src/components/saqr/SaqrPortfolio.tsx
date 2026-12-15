@@ -168,7 +168,9 @@ function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boole
   );
 }
 
-export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {}) {
+export default function SaqrPortfolio({ market: fixed, lean }: { market?: Market; lean?: boolean } = {}) {
+  /* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي… ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): ‏lean للمسارات —
+     الخلاصةُ في ‏SaqrPerf وحدها، فلا لوحةَ أرقامٍ ثانيةً ولا «تجربةٌ جديدة»؛ والميزانيةُ تُعدَّل من «الإعدادات» */
   /* ‏D769 (المالك): «المحفظةُ داخل صقر — بجانب لوحة المعلومات والسجل»: تُعرض في تبويبه وسوقُها من مفتاحه */
   const owner = useAuthStore((s: any) => s.isOwner);
   const nav = useNavigate();
@@ -210,7 +212,7 @@ export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {
   return (
     <div className="sp" data-role="sp" data-market={market}>
       {head}
-      <section key={market} className="sp-sum card card-rise" data-role="sp-sum">
+      {!lean && <section key={market} className="sp-sum card card-rise" data-role="sp-sum">
         <div className="sp-kpi big"><small>رأسُ المال الآن</small><b><Num v={usd(s.equity)} /></b>
           <span className={tone(s.pl)}><Num v={susd(s.pl)} /> (<Num v={spct(s.pl_pct)} />) منذ البداية</span></div>
         <div className="sp-kpi"><small>النقد</small><b><Num v={usd(s.cash)} /></b><span>للصفقة الواحدة {market === "us" && s.settings?.per_trade ? <Num v={usd(s.settings.per_trade, 0)} /> : <>حتى <Num v={`${Math.round(s.tier.frac * 100)}%`} /></>} · <Num v={`${s.tier.seats}`} /> مراكز</span></div>
@@ -239,7 +241,7 @@ export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {
           <div className="sp-goal-h"><span>من <Num v={usd(s.capital, 0)} /> إلى <Num v={usd(s.goal, 0)} /></span><b><Num v={`×${mult.toFixed(2)}`} /> من <Num v={`×${goalX.toFixed(0)}`} /></b></div>
           <span className="sp-bar gold"><i style={{ width: `${s.progress ?? 0}%` }} /></span>
         </div>
-      </section>
+      </section>}
 
       <section className="sp-sec" data-role="sp-open">
         <header className="sp-sec-h">
@@ -312,7 +314,7 @@ export default function SaqrPortfolio({ market: fixed }: { market?: Market } = {
         )}
       </section>
 
-      {owner && (
+      {owner && !lean && (
         <section className="sp-sec" data-role="sp-reset">
           <header className="sp-sec-h"><h3>تجربةٌ جديدة</h3>
             {reset == null && <button type="button" className="btn-ghost sp-btn" onClick={() => setReset(String(s.capital))} data-role="sp-reset-open"><RotateCcw size={14} /> برأس مالٍ جديد</button>}

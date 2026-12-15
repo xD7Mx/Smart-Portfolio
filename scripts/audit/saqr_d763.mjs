@@ -131,7 +131,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   page.setDefaultTimeout(6000);
   const errs = [], posts = [];
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_lab_view", "report"); localStorage.removeItem("sp_saqr_tab"); } catch { /* */ } });
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1042: الواجهاتُ القديمةُ خلف مفتاح الفحص */ localStorage.setItem("sp_lab_view", "report"); localStorage.removeItem("sp_saqr_tab"); } catch { /* */ } });
   // المظهرُ صنفُ الجذر نفسُه (‏applyTheme) — يُفرض بعد كلّ تحميل
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   let st = JSON.parse(JSON.stringify(STATE));

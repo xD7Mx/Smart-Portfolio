@@ -134,7 +134,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.addInitScript(() => { try {
     if (sessionStorage.getItem("d784-init")) return;
     sessionStorage.setItem("d784-init", "1");
-    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_room_symbol", "1120"); localStorage.setItem("sp_room_list", "mine");
+    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1042: الواجهاتُ القديمةُ خلف مفتاح الفحص */ localStorage.setItem("sp_room_symbol", "1120"); localStorage.setItem("sp_room_list", "mine");
     localStorage.removeItem("sp_stochrsi_cfg");
     localStorage.setItem("sp_chart_ind_v3", JSON.stringify({ vol: true, stochrsi: true, cvd: false, macd: false, d7m: false }));
     localStorage.setItem("sp_saqr_tab", "signals"); localStorage.setItem("sp_saqr_market", "sa");   // ‏تبويبٌ محفوظٌ قديماً «الإشارات» ⇐ يُفتح على «الفرص»

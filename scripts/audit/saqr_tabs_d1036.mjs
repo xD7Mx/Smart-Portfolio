@@ -81,28 +81,39 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     labels: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.textContent.trim()),
     hub: document.querySelectorAll(".sq-top").length, jr: !!document.querySelector('[data-role="sj"]'), perf: !!document.querySelector('[data-role="sqp"]'),
     paths: document.querySelectorAll('[data-role="sqx-path"]').length, uoa: !!document.querySelector('[data-role="uoa"]'),
-    state: document.querySelector('[data-role="sq-state"]')?.textContent || "", auto: document.querySelectorAll('[data-role="sq-auto"]').length }));
+    state: document.querySelector('[data-role="sq-state"]')?.textContent || "", auto: document.querySelectorAll('[data-role="sq-auto"]').length,
+    /* ‏D1043: ما في «المحفظة» */
+    /* ‏D1044: ما في «الإعدادات» */
+    set: ["sq-settings", "sq-budget", "sq-per-trade", "sq-max-pos", "sq-day-target", "sq-rules", "sq-rules-exit", "sq-rules-size"].map(r => r + ":" + document.querySelectorAll(`.sq-pane [data-role="${r}"]`).length).join()
+      + "|" + (document.querySelector('.sq-pane [data-role="sq-settings"]')?.getAttribute("data-lean") || "") + "|" + (document.querySelector('.sq-pane [data-role="sq-settings"] h4')?.textContent || ""),
+    pf: ["sqp", "sp-sum", "sp-reset", "sq-budget", "sq-status-h", "sq-health", "sq-equity", "sp-open", "sp-closed"].map(r => r + ":" + document.querySelectorAll(`.sq-pane [data-role="${r}"]`).length).join() }));
   const a = await st();
-  say(a.main.join() === "dash,trade*,rules" && a.labels.join() === "المحفظة,الصفقات,الإعدادات" && a.sub.join() === "cards*,unusual,opps,options"
+  say(a.main.join() === "dash,trade*,rules" && a.labels.join() === "المحفظة,الصفقات,الإعدادات" && a.sub.length === 0 /* ‏D1042: «الصفقات» بطاقاتُ الترشيح وحدها */
       && a.hub === 1 && a.jr && a.auto === 0 && /2 مسارات تعمل/.test(a.state),
-    `${label}: ١ ‏D1038 ثلاثةُ تبويباتٍ (المحفظة · الصفقات · الإعدادات) و«الصفقات» افتراضاً ببطاقات الترشيح، ومصادرُها صفٌّ صغيرٌ داخلها، والفينيكسُ فوقها`, JSON.stringify(a));
+    `${label}: ١ ‏D1038 · ‏D1042 ثلاثةُ تبويباتٍ (المحفظة · الصفقات · الإعدادات) و«الصفقات» افتراضاً ببطاقات الترشيح وحدها، والفينيكسُ فوقها`, JSON.stringify(a));
   await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click(); await page.waitForTimeout(600);
   const b = await st();
-  say(b.main.join() === "dash*,trade,rules" && b.sub.join() === "pf*,log" && b.perf && b.hub === 1,
-    `${label}: ٢ «المحفظة»: صافي الربح وسطرُ كلّ مسارٍ والمحفظة، والسجلُّ صفٌّ صغيرٌ داخلها، والفينيكسُ باقٍ`, JSON.stringify(b));
+  say(b.main.join() === "dash*,trade,rules" && b.sub.join() === "pf*,log" && b.perf && b.hub === 1
+      && b.pf === "sqp:1,sp-sum:0,sp-reset:0,sq-budget:0,sq-status-h:0,sq-health:0,sq-equity:0,sp-open:1,sp-closed:1",
+    `${label}: ٢ ‏D1043 «المحفظة» خلاصةٌ واحدة (صافي الربح وسطرُ كلّ مسار) ثمّ المراكزُ والمغلقة — لا لوحةَ أرقامٍ ثانية ولا «تجربةٌ جديدة» ولا «حالُ صقر» ولا «الميزانية»، والفينيكسُ باقٍ`, JSON.stringify(b));
   if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-pf-${vp.width}-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click(); await page.waitForTimeout(600);
   const c = await st();
   await page.locator('[data-role="sqx-path"][data-path="vol"] [data-role="sqx-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
-  say(c.main.join() === "dash,trade,rules*" && c.sub.length === 0 && c.paths === 3 && c.hub === 1 && posts.some(x => x.vol === true && x.market === "us"),
-    `${label}: ٣ «الإعدادات»: بطاقةٌ لكلّ مسارٍ بزرّه (زخمُ الحجم يرسل ‏{vol: true}) ثمّ الإعداداتُ كما كانت`, JSON.stringify(c));
+  say(c.main.join() === "dash,trade,rules*" && c.sub.length === 0 && c.paths === 3 && c.hub === 1 && posts.some(x => x.vol === true && x.market === "us")
+      && c.set === "sq-settings:1,sq-budget:1,sq-per-trade:0,sq-max-pos:0,sq-day-target:0,sq-rules:0,sq-rules-exit:0,sq-rules-size:0|1|قيمةُ المحفظة",
+    `${label}: ٣ ‏D1044 «الإعدادات»: بطاقةٌ لكلّ مسارٍ بزرّه (زخمُ الحجم يرسل ‏{vol: true}) ثمّ قيمةُ المحفظة وحدها — لا «أوامرُك لصقر» ولا قواعدُ الصيد المعتاد`, JSON.stringify(c));
   if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-rules-${vp.width}-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="sq-nav-main"] [data-view="trade"]').click(); await page.waitForTimeout(500);
   if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-trade-${vp.width}-${theme}.png` }).catch(() => {});
-  await page.locator('[data-role="sq-nav-sub"] [data-view="unusual"]').click(); await page.waitForTimeout(700);
+  /* ٤ ‏D1042 (المالك 2026-12-15: «التبويباتُ القديمة… تشوّش عليّ»): لا «غير الاعتيادية» ولا «الفرص» ولا «عقود الخيارات» في صقر الأمريكيّ،
+     ومن حُفظ على إحداها يُفتح على بطاقات الترشيح */
+  await page.evaluate(() => localStorage.setItem("sp_saqr_tab", "unusual")); await page.reload({ waitUntil: "load" }).catch(() => {});
+  await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(300);
   const d = await st();
-  say(d.main.join() === "dash,trade*,rules" && d.sub.join() === "cards,unusual*,opps,options" && d.uoa,
-    `${label}: ٤ مصادرُ الترشيح داخل «الصفقات»: «الصفقات غير الاعتيادية» تُفتح من الصفّ الصغير و«الصفقات» محدَّدة`, JSON.stringify(d));
+  const allViews = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav"] [data-view]')].map(b => b.getAttribute("data-view")));
+  say(d.main.join() === "dash,trade*,rules" && d.sub.length === 0 && d.jr && !d.uoa && !allViews.some(v => ["unusual", "opps", "options"].includes(v)),
+    `${label}: ٤ ‏D1042 لا تبويباتٍ قديمة في صقر الأمريكيّ — والمحفوظُ على «غير الاعتيادية» يُفتح على بطاقات الترشيح`, JSON.stringify({ d, allViews }));
   const m = await page.evaluate(() => {
     const root = document.querySelector('[data-role="sq-nav"]'); const W = document.documentElement.clientWidth;
     let minT = 99, minF = 99, over = 0;
@@ -114,8 +125,11 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1, `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيض`, JSON.stringify(m));
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
   const e = await st();
-  say(e.main.map(x => x.replace("*", "")).join() === "dash,opps,rules" && e.labels.join() === "المحفظة,الصفقات,الإعدادات" && e.hub === 1,
-    `${label}: ٥ب السعوديّ بالتبويبات الثلاثة نفسِها — و«الصفقات» فيه الفرص`, JSON.stringify(e));
+  await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click().catch(() => {}); await page.waitForTimeout(600);
+  const e2 = await st();
+  say(e.main.map(x => x.replace("*", "")).join() === "dash,opps,rules" && e.labels.join() === "المحفظة,الصفقات,الإعدادات" && e.hub === 1
+      && /sp-sum:1/.test(e2.pf) && /sq-status-h:1/.test(e2.pf) && /sqp:0/.test(e2.pf),
+    `${label}: ٥ب السعوديّ بالتبويبات الثلاثة نفسِها — و«الصفقات» فيه الفرص، و«المحفظة» فيه كما كانت (‏D1043 للأمريكيّ وحده)`, JSON.stringify({ e, pf: e2.pf }));
   say(errs.length === 0, `${label}: ٦ لا خطأ`, errs[0] || "");
   await ctx.close();
 }

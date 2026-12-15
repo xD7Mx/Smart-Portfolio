@@ -388,7 +388,9 @@ function SaPulse({ s }: { s: SaqrState }) {
   );
 }
 
-function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: boolean }) {
+function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; owner: boolean; lean?: boolean }) {
+  /* ‏D1044 (المالك 2026-12-15: «ألغِ أوامرَك لصقر في الإعدادات — غيرُ ضرورية، غيرُ مبنيّةٍ على اختبارات وتجعل الأخطاءَ واردة… إذا كانت لا تفيدك أو تفيدني»):
+     المساراتُ لا تقرأ منها شيئاً (قواعدُها ثابتةٌ مقيسة، وحدُّ قاعدة الاتّجاه محفوظٌ كما هو) — فـ‏lean قيمةُ المحفظة وحدها: مالُ المالك يزيده أو ينقصه */
   /* ‏D767 (المالك): «أضف خيارَ تحديد الميزانية — 150 أو 100 — وخلّ فيه مرونة، أقدر أغيّر الخيارات؛ هو العقلُ المدبّر وأنا أضع الأوامر» */
   const qc = useQueryClient();
   const sa = market === "sa";
@@ -401,9 +403,10 @@ function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: b
     mode: st.mode || "balanced", day_target: st.day_target ? String(st.day_target) : "" }));
   const [msg, setMsg] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: () => marketApi.saqrSettings({ ...(budDirty ? { equity_to: f.budget } : {}), per_trade: f.per_trade || null, max_positions: f.max_positions || null,
+    mutationFn: () => marketApi.saqrSettings(lean ? { equity_to: f.budget } : { ...(budDirty ? { equity_to: f.budget } : {}), per_trade: f.per_trade || null, max_positions: f.max_positions || null,
       ...(sa ? {} : { instruments: f.instruments, sides: f.sides, opt_stop: f.opt_stop, take_x: f.take_x, day_target: f.day_target || null }), stock_stop: f.stock_stop }, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setBudDirty(false); setMsg("حُفظت الأوامر — تسري على الصفقات الجديدة، وقيمةُ المحفظة فوراً."); },
+    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setBudDirty(false);
+      setMsg(lean ? "حُفظت قيمةُ المحفظة — والفرقُ أُضيف إلى النقد أو سُحب منه." : "حُفظت الأوامر — تسري على الصفقات الجديدة، وقيمةُ المحفظة فوراً."); },
     onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر الحفظ"),
   });
   const presets = sa ? [1000, 5000, 10000] : [100, 150, 300, 500];
@@ -414,9 +417,9 @@ function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: b
     </span>
   );
   return (
-    <form className="sq-card card card-rise wide sq-set" data-role="sq-settings" onSubmit={e => { e.preventDefault(); if (owner) save.mutate(); }}>
-      <h4>أوامرُك لصقر {sa ? "السعوديّ" : "الأمريكيّ"}</h4>
-      {!sa && (
+    <form className="sq-card card card-rise wide sq-set" data-role="sq-settings" data-lean={lean ? "1" : undefined} onSubmit={e => { e.preventDefault(); if (owner && (!lean || budDirty)) save.mutate(); }}>
+      <h4>{lean ? "قيمةُ المحفظة" : <>أوامرُك لصقر {sa ? "السعوديّ" : "الأمريكيّ"}</>}</h4>
+      {!sa && !lean && (
         <div className="sq-set-grid" data-k="mode">
           <label><small>هدفُ اليوم $</small><input className="sp-in" type="number" min={1} dir="ltr" placeholder="بلا هدف" value={f.day_target} disabled={!owner}
             onChange={e => set("day_target", e.target.value)} data-role="sq-day-target" /></label>
@@ -432,7 +435,7 @@ function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: b
           onClick={() => set("budget", String(v))} data-role="sq-budget-preset"><Num v={usd(v, 0)} /></button>)}</span>
         <small className="sq-muted">قيمتُها الآن <Num v={usd(s.equity)} /> — اكتب ما تريد، والفرقُ يُضاف إلى النقد أو يُسحب منه بلا محوٍ للسجلّ.</small>
       </div>
-      <div className="sq-set-grid">
+      {!lean && <div className="sq-set-grid">
         <label><small>حدُّ الصفقة الواحدة</small><input className="sp-in" type="number" min={5} dir="ltr" placeholder="تلقائيّ" value={f.per_trade} disabled={!owner}
           onChange={e => set("per_trade", e.target.value)} data-role="sq-per-trade" /></label>
         <label><small>أقصى المراكز</small><input className="sp-in" type="number" min={1} max={12} dir="ltr" placeholder="تلقائيّ" value={f.max_positions} disabled={!owner}
@@ -440,8 +443,8 @@ function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: b
         {!sa && <label><small>وقفُ العقد ٪</small><input className="sp-in" type="number" min={20} max={70} dir="ltr" value={f.opt_stop} disabled={!owner} onChange={e => set("opt_stop", e.target.value)} /></label>}
         <label><small>وقفُ السهم ٪</small><input className="sp-in" type="number" min={2} max={20} dir="ltr" value={f.stock_stop} disabled={!owner} onChange={e => set("stock_stop", e.target.value)} /></label>
         {!sa && <label><small>جنيُ العقد ×</small><input className="sp-in" type="number" min={1.3} max={5} step={0.1} dir="ltr" value={f.take_x} disabled={!owner} onChange={e => set("take_x", e.target.value)} /></label>}
-      </div>
-      {!sa && (
+      </div>}
+      {!sa && !lean && (
         <div className="sq-set-grid">
           <label><small>الأداة</small><Seg k="instruments" opts={[["both", "عقودٌ وأسهم"], ["options", "عقودٌ فقط"], ["stocks", "أسهمٌ فقط"]]} /></label>
           <label><small>الاتجاه</small><Seg k="sides" opts={[["both", "شراءٌ وبيع"], ["calls", "شراءٌ فقط"]]} /></label>
@@ -449,7 +452,7 @@ function Settings({ s, market, owner }: { s: SaqrState; market: Market; owner: b
       )}
       {owner && (
         <div className="sq-set-act">
-          <button type="submit" className="btn-primary sq-btn" disabled={save.isPending} data-role="sq-save"><Check size={14} /> حفظ الأوامر</button>
+          <button type="submit" className="btn-primary sq-btn" disabled={save.isPending || (lean && !budDirty)} data-role="sq-save"><Check size={14} /> {lean ? "حفظ القيمة" : "حفظ الأوامر"}</button>
           {msg && <span className={save.isError ? "sp-err" : "sq-ok"} role="status" data-role="sq-save-msg">{msg}</span>}
         </div>
       )}
@@ -471,11 +474,16 @@ export default function SaqrDesk() {
   const usd = money(s?.ccy), susd = smoney(s?.ccy);
   const [tab0, setTab] = useState<Tab>(() => { try { return (localStorage.getItem("sp_saqr_tab") as Tab) || "trade"; } catch { return "trade"; } });
   // عقودُ الخيارات للسوق الأمريكيّ وحده (‏D778)، و«الفرص» للسوقين (‏D784 — وكانت «الإشارات» للسعوديّ وحده فتُقرأ «الفرص»)
-  const t1: Tab = tab0 === "portfolio" || tab0 === "perf" ? "dash" : tab0 === "paths" ? "rules" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980 · ‏D1038
+  /* ‏D1042 (المالك 2026-12-15: «التبويباتُ القديمة لم تُثبت نجاحَها وهي فوضوية — الصفقاتُ غيرُ الاعتيادية والفرصُ وعقودُ الخيارات… تشوّش عليّ،
+     والتنظيمُ الجديدُ يعمل والمحفظةُ رابحة»): لا تظهر في صقر الأمريكيّ — والمحرّكاتُ خلفها باقية (الراصدُ يغذّي مسارَ التدفّق، والفرصُ للسعوديّ)،
+     والواجهاتُ نفسُها خلف مفتاح فحصٍ (‏sp_saqr_tools) تُختبر به ولا يراه المستخدم */
+  const tools = (() => { try { return localStorage.getItem("sp_saqr_tools") === "1"; } catch { return false; } })();
+  const t0: Tab = tab0 === "portfolio" || tab0 === "perf" ? "dash" : tab0 === "paths" ? "rules" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980 · ‏D1038
+  const t1: Tab = !sa && !tools && (t0 === "unusual" || t0 === "opps" || t0 === "options") ? "trade" : t0;
   const tab: Tab = sa && (t1 === "options" || t1 === "unusual" || t1 === "trade") ? "opps" : t1;
   /* ‏D1038: التبويبُ الرئيسُ الذي يحوي ما فُتح */
   const main: Tab = tab === "dash" || tab === "log" ? "dash" : tab === "rules" ? "rules" : sa ? "opps" : "trade";
-  const sub = !sa && main === "trade" ? SUB_TRADE : main === "dash" ? SUB_DASH : null;
+  const sub = !sa && main === "trade" ? (tools ? SUB_TRADE : null) : main === "dash" ? SUB_DASH : null;
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrToggle(on, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   /* ‏D771 (المالك): «زرٌّ أوقف التداولَ الآليّ — وهو يطلع العقودَ ويشتغل مثل السكرتير»: الأمريكيُّ ينفّذ أوامرَ المالك، وآلياً من قائمته إن شغّله */
@@ -556,10 +564,12 @@ export default function SaqrDesk() {
       <div key={tab} className="sq-pane">
         {tab === "trade" && !sa && <SaqrJourney s={s} owner={owner} />}
         {tab === "dash" && !sa && <SaqrPerf s={s} />}
-        {tab === "dash" && !sa && s.budget_advice && <BudgetCard a={s.budget_advice} usd={usd} />}
-        {tab === "dash" && <SaqrPortfolio market={market} />}
-        {tab === "dash" && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}
-        {tab === "dash" && (
+        {/* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي: تجربةٌ جديدة وحالُ صقر والميزانيةُ المناسبة لفرص اليوم،
+            ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): «المحفظة» في صقر الأمريكيّ خلاصةُ المسارات ثمّ المراكزُ والصفقاتُ المغلقة — وما سواها خلف مفتاح الفحص */}
+        {tab === "dash" && !sa && tools && s.budget_advice && <BudgetCard a={s.budget_advice} usd={usd} />}
+        {tab === "dash" && <SaqrPortfolio market={market} lean={!sa && !tools} />}
+        {tab === "dash" && (sa || tools) && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}
+        {tab === "dash" && (sa || tools) && (
           <div className="sq-grid">
             <div className="sq-card card card-rise" data-role="sq-health">
               <h4>حالة الأنظمة</h4>
@@ -676,7 +686,7 @@ export default function SaqrDesk() {
         )}
 
         {tab === "rules" && !sa && <SaqrPaths s={s} owner={owner} />}
-        {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} />}
+        {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!sa && !tools} />}
 
         {tab === "rules" && sa && (
           <div className="sq-grid">
@@ -718,7 +728,8 @@ export default function SaqrDesk() {
           </div>
         )}
 
-        {tab === "rules" && !sa && (
+        {/* ‏D1044: قواعدُ الصيد المعتاد وحجمُه (والتداولُ الآليُّ موقوف) خلف مفتاح الفحص — قاعدةُ كلّ مسارٍ وخروجُه وقياسُه في بطاقته أعلاه */}
+        {tab === "rules" && !sa && tools && (
           <div className="sq-grid">
             <div className="sq-card card card-rise wide" data-role="sq-rules">
               <h4>كيف تُبنى قائمةُ العقود</h4>

@@ -601,7 +601,8 @@ export default function TradeRoom() {
                 logo={(s, n) => <CompanyLogo symbol={s} size={n} />} badge={headDot} onInfo={isCo ? () => setSheet(symbol) : undefined} infoLabel={coLabel} />
             ) : (() => {
               const inner = (<>
-                <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} /></span>
+                {/* ‏D1045 (المالك 2026-12-15: «تعدّل على واجهة الجوال وتنسى الكمبيوتر»): حالةُ السوق حلقةٌ حول الشعار كالكبسولة (‏D1040) — لا نقطةً بجانب الاسم */}
+                <span className="troom-logo"><CompanyLogo symbol={symbol} size={26} />{!dock && <span className="swh-badge troom-ring" data-role="troom-sdot">{headDot}</span>}</span>
                 {isOption(symbol) ? (() => { const o = parseOption(symbol)!; return (<>
                   <span className="troom-code text-[14px] font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">{optionTitle(o)}</span>
                   <span className="troom-osub troom-nm tabular-nums">{optionSub(o)}</span>
@@ -618,7 +619,6 @@ export default function TradeRoom() {
               ) : inner;
             })()}
             {/* ‏D782 (المالك): «حالةُ السوق أيقونةٌ بجانب الشركات» — بجانب الاسم؛ وفي الكبسولة (‏D1015) شارةٌ على شعارها */}
-            {!pillMode && !dock && <span className="troom-sdot" data-role="troom-sdot">{headDot}</span>}
             {/* ‏D1002 (المالك 2026-12-11: «ضع السعرَ ونسبةَ التغيّر بجانب الشركة لا آخرَ الصفّ، وفي الجوال نسبةَ التغيّر بجانب السعر») */}
             <LiveQuote symbol={symbol} live={live} badge={false} />
             {/* ‏D1004 (المالك: «ضع علامةَ البحث للبحث المباشر بعد السعر بدون شرط الإضافة للقائمة»): ما يُختار يُفتح في الرسم ولا يُضاف لقائمة */}

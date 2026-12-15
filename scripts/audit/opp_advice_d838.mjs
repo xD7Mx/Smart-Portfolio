@@ -67,7 +67,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1366, height: 900 }], ["�
   const page = await ctx.newPage();
   const errs = [], adv = [];
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "opps"); localStorage.setItem("sp_saqr_market", "us");
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1042: الواجهاتُ القديمةُ خلف مفتاح الفحص */ localStorage.setItem("sp_saqr_tab", "opps"); localStorage.setItem("sp_saqr_market", "us");
     localStorage.removeItem("sp_oc_budget"); } catch { /* */ } });
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");

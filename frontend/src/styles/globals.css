@@ -4871,7 +4871,8 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   /* ‏D1012: الصفُّ الأمريكيُّ أطولُ (رمزٌ أعرض و«عقود الخيارات») — فالحشوُ الجانبيُّ أصغرُ والفواصلُ ‎1px‎ بين الرقاقات حتى يتّسع سطراً واحداً بلا فيض */
   .troom-mhead { column-gap: 1px; padding-inline: 2px; }   /* ‏D1028: ‎2px‎ للكبسولة — فسحةُ الشعار */
   .troom-mhead .troom-colink { gap: 2px; }
-  .troom-mhead .lq { margin-inline-start: 0; }
+  .troom-mhead .lq { margin-inline-start: 8px; }   /* ‏D1046 (المالك 2026-12-15: «أضف مساحةً بين الرمز والسعر — ونسبةُ التغيّر تحته ملاصقةٌ للرمز»): كان ‎0‎ */
+  .troom-mhead:has(.troom-oc) .lq { margin-inline-start: 4px; }   /* والصفُّ الأمريكيُّ أضيق («عقود الخيارات» ورمزٌ أعرض) — قِيس: ‎6px‎ يُفيضه ‎2px‎ */
   .troom-mhead .troom-oc { min-width: 32px; width: 32px; }
   /* ونقطةُ حالة السوق شارةٌ على زاوية الشعار (كصورة الحساب) لا خانةٌ في الصفّ — المعلومةُ باقيةٌ والمساحةُ تتّسع؛ يحوطها لونُ الصفحة فتنفصل عن الشعار */
   .troom-mhead .troom-sdot { position: absolute; inset-inline-start: 21px; top: calc(50% + 3px); z-index: 2; display: grid; place-items: center;
@@ -4882,6 +4883,14 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) .inline-search-btn { width: 30px; height: 34px; flex-basis: 30px; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { .troom-laymenu { animation: none; } .troom-layitem { transition: none; } }
+/* ‏D1045 (المالك 2026-12-15: «أنت تعدّل على واجهة الجوال وتنسى الكمبيوتر»): ما أُمر به لصفّ الرمز في الجوال يسري على الكمبيوتر —
+   حالةُ السوق حلقةٌ رفيعةٌ حول الشعار (‏D1040) لا نقطةٌ بجانب الاسم، والأيقوناتُ بلا صندوق (‏D1028) وحبرُها واحد، وتلوينٌ هادئٌ عند المرور بالفأرة */
+.troom-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
+html body .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc) { background: transparent; border-color: transparent; box-shadow: none; color: var(--ink-muted); }
+@media (hover: hover) and (min-width: 768px) {
+  html body .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc):hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); box-shadow: none; }
+}
 
 /* ══ ‏D796: لوحتا القوّة بميزانٍ كميزان السعر العادل — الكلمةُ ولونُها كما هما، والأرقامُ والشواهدُ عند الضغط ══
    (المالك 2026-11-24: «بدلَ الأرقام مؤشّرٌ كميزان الموية… وحافظ على الألوان والكلمات… وتظهر التفاصيلُ والأرقام إذا أردتُها») */

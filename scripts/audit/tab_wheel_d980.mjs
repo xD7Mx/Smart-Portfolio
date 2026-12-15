@@ -81,7 +81,7 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   let adv = ADVICE;
   await page.addInitScript(() => { try {
     if (!sessionStorage.getItem("d980")) { sessionStorage.setItem("d980", "1");
-      localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_tab", "portfolio");
+      localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_tab", "portfolio"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1043: الترتيبُ القديم خلف مفتاح الفحص */
       localStorage.setItem("sp_room_symbol", "1120.SR"); localStorage.setItem("sp_room_list", "mine"); localStorage.setItem("sp_room_layout", "1");
       localStorage.removeItem("sp_room_panes"); localStorage.removeItem("sp_room_bare"); }
   } catch { /* */ } });

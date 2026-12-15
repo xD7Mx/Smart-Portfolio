@@ -123,7 +123,7 @@ check("costs.append(" in run_src and "if low:" in run_src and run_src.index("cac
 
 # ٦ الواجهة
 desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8")
-check('data-role="sq-budget"' in desk and 'tab === "dash" && !sa && s.budget_advice && <BudgetCard' in desk and 'data-role="sq-budget-none"' in desk
+check('data-role="sq-budget"' in desk and 'tab === "dash" && !sa && tools && s.budget_advice && <BudgetCard' in desk  # ‏D1043: خلف مفتاح الفحص and 'data-role="sq-budget-none"' in desk
       and "غير متوفّر" in desk[desk.index("function BudgetCard("):desk.index("const SHORT")] and 'data-role="sq-budget-record"' in desk,
       "٦ الواجهة: «الميزانيةُ المناسبة» في «المحفظة والمتابعة» للأمريكيّ، و«غير متوفّر» حيث لا قياسَ ولا سجلّ")
 

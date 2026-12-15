@@ -76,7 +76,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const nav = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
   const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");
   const hub = await page.locator(".sq-top").count();
-  say(nav.slice(0, 3).join() === "dash,trade,rules" && sel === "cards" && hub === 1, `${label}: ١ ‏D1038 «الصفقات» بين «المحفظة» و«الإعدادات» وافتراضُها على الترشيحات، والفينيكسُ فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
+  say(nav.slice(0, 3).join() === "dash,trade,rules" && sel === "trade" /* ‏D1042: بلا صفٍّ صغير */ && hub === 1, `${label}: ١ ‏D1038 «الصفقات» بين «المحفظة» و«الإعدادات» وافتراضُها على الترشيحات، والفينيكسُ فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
   const cards = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-trade"], [data-role="sj-pick"]')].map(c => ({
     role: c.getAttribute("data-role"), state: c.getAttribute("data-state"), sym: c.querySelector(".sj-sym")?.textContent || "", pl: c.querySelector('[data-role="sj-pl"]')?.textContent || "",
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));

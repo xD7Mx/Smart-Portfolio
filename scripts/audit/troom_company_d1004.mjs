@@ -128,8 +128,28 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
         border: cs ? cs.borderTopWidth : null, radius: cs ? cs.borderTopLeftRadius : null, inner: ring ? [...ring.children].filter(c => getComputedStyle(c).display !== "none").length : null,
         pad: pill ? parseFloat(getComputedStyle(pill).paddingRight) : null, us: !!m.querySelector(".troom-oc") };
     });
+    /* ٤و ‏D1046 (المالك 2026-12-15: «أضف مساحةً بين الرمز والسعر الذي أسفله نسبةُ التغيّر — ملاصقةٌ للرمز»): فسحةٌ ‎≥6px‎ بين الكبسولة وكتلة السعر */
+    const sp = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
+      const a = m.querySelector(".swh-pill, .troom-colink")?.getBoundingClientRect(), b = m.querySelector(".lq")?.getBoundingClientRect();
+      return a && b ? Math.round((a.left >= b.right ? a.left - b.right : b.left - a.right) * 10) / 10 : null; });
+    say(sp != null && sp >= 6 && sp <= 14, `${label}: ٤و ‏D1046 فسحةٌ بين الرمز والسعر (ونسبتُه تحته) — لا التصاق`, String(sp));
     say(b2.encloses && parseFloat(b2.border) >= 1 && b2.radius === "50%" && b2.inner === 0 && (b2.us || b2.pad >= 8),
       `${label}: ٤د ‏D1040 الحالةُ حلقةٌ رفيعةٌ تحيط بالشعار (لا نقطةً بجانب الرمز)، والكبسولةُ أوسع في الصفّ السعوديّ`, JSON.stringify(b2));
+  }
+  /* ٤ه ‏D1045 (المالك 2026-12-15: «أنت تعدّل على واجهة الجوال وتنسى الكمبيوتر»): في الكمبيوتر كالجوال — الحالةُ حلقةٌ تحيط بالشعار
+     (لا نقطةَ بجانب الاسم)، والأيقوناتُ بلا صندوق بحبرٍ واحد */
+  if (vp.width >= 768) {
+    const dk = await page.evaluate(() => {
+      const m = document.querySelector('[data-role="troom-mhead"]'), R = e => e?.getBoundingClientRect();
+      const ring = m.querySelector(".troom-logo .swh-badge .lq-sdot"), lg = R(m.querySelector(".troom-logo > :not(.swh-badge)")), rr = R(ring), cs = ring && getComputedStyle(ring);
+      const icons = [...m.querySelectorAll(":is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc)")].filter(e => e.getBoundingClientRect().width > 0)
+        .map(e => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopColor === "rgba(0, 0, 0, 0)" || c.borderTopWidth === "0px" ? "-" : c.borderTopColor, c.color].join(" "); });
+      return { encloses: !!(rr && lg && rr.left <= lg.left && rr.right >= lg.right && rr.top <= lg.top && rr.bottom >= lg.bottom), radius: cs?.borderTopLeftRadius,
+        inner: ring ? [...ring.children].filter(c => getComputedStyle(c).display !== "none").length : null,
+        loose: m.querySelectorAll(':scope .troom-ident > .troom-sdot').length, icons };
+    });
+    say(dk.encloses && dk.radius === "50%" && dk.inner === 0 && dk.loose === 0 && dk.icons.length >= 3 && new Set(dk.icons).size === 1 && /^rgba\(0, 0, 0, 0\) - /.test(dk.icons[0]),
+      `${label}: ٤ه ‏D1045 الكمبيوترُ كالجوال: الحالةُ حلقةٌ تحيط بالشعار لا نقطةٌ بجانب الاسم، والأيقوناتُ بلا صندوق بحبرٍ واحد`, JSON.stringify(dk));
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
@@ -137,7 +157,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       .filter(e => e.getBoundingClientRect().width > 0).map(e => [e.className.toString().slice(0, 24) || e.dataset.role, e.getBoundingClientRect()]);
     const hits = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i][1], b = els[j][1];
       const pair = els[i][0] + " × " + els[j][0];
-      if (/troom-logo/.test(pair) && /troom-sdot/.test(pair) && innerWidth < 768) continue;
+      if (/troom-logo/.test(pair) && /troom-sdot|swh-badge/.test(pair)) continue;   /* ‏D1045: الحلقةُ حول الشعار قصداً في الشاشتين */
       if (/swh-pill/.test(pair) && /troom-sdot|swh-badge/.test(pair)) continue;   /* ‏D1015: الشارةُ داخل الكبسولة قصداً */   /* ‏D1012: شارةُ الحالة على زاوية الشعار في الجوال قصداً */
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(pair); }
     return hits; });

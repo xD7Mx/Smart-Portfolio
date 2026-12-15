@@ -56,7 +56,7 @@ for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
   const errs = [], posts = [];
   let state = { result: null, running: { on: false } }, polls = 0;
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_lab_view", "options"); localStorage.removeItem("sp_optpicks_budget"); } catch { /* */ } });
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1042: الواجهاتُ القديمةُ خلف مفتاح الفحص */ localStorage.setItem("sp_lab_view", "options"); localStorage.removeItem("sp_optpicks_budget"); } catch { /* */ } });
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, ""), m = r.request().method();
     if (p.startsWith("/market/options/")) return r.fulfill(body(null));
