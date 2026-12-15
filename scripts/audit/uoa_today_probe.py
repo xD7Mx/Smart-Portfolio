@@ -26,7 +26,7 @@ async def main() -> None:
     print(f"══ ١ تنبيهاتُ اليوم {today} — مرصودةٌ حيّاً {sum(1 for a in al if a.get('date') == today and a.get('src', 'live') == 'live')}")
     for kind in ("put", "call"):
         xs = [a for a in al if a.get("date") == today and a.get("src", "live") == "live" and a.get("type") == kind and a.get("entry")]
-        rows = sorted(((peak(a) or a["entry"]) / a["entry"] - 1, a) for a in xs)[::-1]
+        rows = sorted((((peak(a) or a["entry"]) / a["entry"] - 1, a) for a in xs), key=lambda x: -x[0])
         th = {k: sum(1 for r, _ in rows if r * 100 >= k) for k in (100, 200, 300, 500, 1000)}
         print(f"  {kind}: {len(xs)} تنبيهاً · رموزٌ {len({a['symbol'] for a in xs})} · بلغت القمّةُ ≥ " + " · ".join(f"+{k}%:{v}" for k, v in th.items()))
         for r, a in rows[:22]:
@@ -34,6 +34,9 @@ async def main() -> None:
                   f" ({r * 100:+.0f}%) · قيمةٌ {(a.get('prem') or 0) / 1e3:,.0f} ألف · حجم {a.get('vol')} / {a.get('oi')} · {U.with_regime(a, reg) or '—'}"
                   f"{' · اشتراه المسار' if a['contract'] in bought else ''}")
 
+    for ln in st.get("log") or []:
+        if str(ln.get("at") or "")[:10] == today and ln.get("kind") == "sell":
+            print(f"  سجلُّ البيع {str(ln.get('at'))[11:16]}: {ln.get('text')}")
     print("\n══ ٢ مقاعدُ المسار (ستّةٌ في اليوم بأعلى قيمة) — مع السوق، بهدف المسار (البيعُ +300٪ · الشراءُ +100٪) بلا وقف")
     w = [a for a in al if a.get("src", "live") == "live" and a.get("entry") and a.get("path") is not None and U.with_regime(a, reg) == "with"]
     days = sorted({a["date"] for a in w})
