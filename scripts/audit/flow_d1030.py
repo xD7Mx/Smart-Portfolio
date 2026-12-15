@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""حارسُ D1030 — التدفّقُ غيرُ الاعتياديّ مسارٌ ثانٍ بجانب قاعدة الاتّجاه (المالك 2026-12-15: «نعم أضِفه مساراً ثانياً وابدأ»).
+
+  ١ الإعداد: تشغيلُ القاعدة ثمّ التدفّق (وبالعكس) يُبقي الاثنين معاً، والصيدُ المعتادُ موقوف
+  ٢ الدورة: المساران في كتلةٍ واحدة — يُصاد الاثنان في الدورة نفسِها لا أحدُهما
+  ٣ القاعدة: ‏200$ للصفقة مستقلّةً عن حدّ القاعدة، وجنيٌ عند ‏+100٪ بلا وقف، والبيعُ قبل إغلاق يوم الانتهاء
+  ٤ الواجهة: بطاقاتُ «الصفقات» لمساري القاعدة والتدفّق معاً، باسم المسار
+
+    python3 scripts/audit/flow_d1030.py
+"""
+import asyncio
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d1030_")
+os.environ["SP_STATE_DIR"] = _SB
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+fail = 0
+
+
+def check(ok, label, detail=""):
+    global fail
+    if not ok:
+        fail = 1
+    print(f"{'PASS' if ok else 'FAIL'} {label}" + (f" — {detail}" if detail else ""))
+
+
+from app.services import saqr_trader as T  # noqa: E402
+
+NOW = datetime.now(timezone.utc)
+st = T.fresh(5000, True, "us")
+st["settings"] = {**(st.get("settings") or {}), "auto": True}
+T.save(st, "us") if "market" in T.save.__code__.co_varnames else T.save(st)
+asyncio.run(T.settings({"trend": True}, "us"))
+asyncio.run(T.settings({"fwd": True}, "us"))
+a = T.cfg(T.load("us"))
+asyncio.run(T.settings({"trend": True}, "us"))
+b = T.cfg(T.load("us"))
+check(a.get("trend") is True and a.get("fwd") is True and not a.get("auto") and b.get("trend") is True and b.get("fwd") is True,
+      "١ القاعدةُ والتدفّقُ يعملان معاً (بأيّ ترتيبٍ شُغّلا)، والصيدُ المعتادُ موقوف", str({k: (a.get(k), b.get(k)) for k in ("trend", "fwd", "auto")}))
+
+src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
+blk = src[src.index('if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):'):src.index("pos = await _hunt(st, now)")] \
+    if 'if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):' in src else ""
+check(blk and 'if cfg(st).get("trend"):' in blk and 'if cfg(st).get("fwd"):' in blk and "elif cfg(st).get(\"fwd\")" not in blk
+      and blk.index("_trend_hunt(st, now)") < blk.index("_fwd_hunt(st, now)"),
+      "٢ الدورةُ تصيد المسارين معاً في كتلةٍ واحدة — القاعدةُ ثمّ التدفّق")
+
+p = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat()}
+check(T.FWD_BUDGET == 200.0 and T.FWD_SL is None and T.fwd_exit(p, 2.0, NOW)[0] == "take" and T.fwd_exit(p, 0.05, NOW) is None
+      and 'budget = FWD_BUDGET' in src,
+      "٣ ‏200$ للصفقة مستقلّةً عن حدّ القاعدة، وجنيٌ عند الضعف بلا وقف (العقدُ عند 0.05 لا يُباع)")
+
+jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
+check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
+      "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
+print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
+sys.exit(fail)

@@ -79,14 +79,14 @@ async def reg_down():
     return "down"
 U.regime_now = reg_down
 st = T.fresh(5000, True, "us")
-st["settings"] = {**(st.get("settings") or {}), "per_trade": 200}
+st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030: حدُّ قاعدة الاتّجاه لا يمسّ هذا المسار (‏200$ له وحده)
 asyncio.run(T._fwd_hunt(st, NOW))
 got = [p["contract"] for p in st["positions"]]
 p1 = next((p for p in st["positions"] if p["contract"] == "P1P"), {})
 check(got[:2] == ["P1P", "P2P"] and "WIDEP" not in got and "RANP" not in got and "C1C" not in got and "OLDP" not in got and len(got) == 6
-      and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and abs(p1["stop"] - 0.5) < 1e-9 and p1.get("take_x") == 2.0
+      and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 2.0
       and st["fwd_meta"]["skipped"].get("فارقٌ واسع") == 1 and st["fwd_meta"]["skipped"].get("صعد بعد التنبيه — لا لحاق") == 1,
-      "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، ‏200$ للصفقة (عقدان بـ1.00)، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — وستٌّ في اليوم",
+      "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، ‏200$ للصفقة ولو كان حدُّ القاعدة 1,500$ (عقدان بـ1.00) بلا وقف، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — وستٌّ في اليوم",
       f"{got} · {st['fwd_meta']['skipped']}")
 again = asyncio.run(T._fwd_hunt(st, NOW))
 async def reg_mixed():
@@ -103,10 +103,10 @@ from app.services.market_session import NY  # noqa: E402
 ny_close = NOW.astimezone(NY).replace(hour=15, minute=50)
 ny_noon = NOW.astimezone(NY).replace(hour=12, minute=0)
 pe = {"entry_px": 1.0, "expiry": ny_noon.date().isoformat()}
-check(T.fwd_exit(p, 2.05, NOW)[0] == "take" and T.fwd_exit(p, 0.49, NOW)[0] == "stop" and T.fwd_exit(p, 1.2, NOW) is None
+check(T.fwd_exit(p, 2.05, NOW)[0] == "take" and T.fwd_exit(p, 0.49, NOW) is None and T.fwd_exit(p, 1.2, NOW) is None
       and T.fwd_exit(pe, 1.0, ny_noon) is None and T.fwd_exit(pe, 1.0, ny_close)[0] == "expiry"
       and T.fwd_exit({"entry_px": 1.0, "expiry": "2020-01-01"}, None, NOW)[0] == "expiry",
-      "٤ الخروجُ بالقاعدة: جنيٌ عند الضعف، ووقفٌ عند النصف، ويومُ الانتهاء قبل الإغلاق لا قبله، وما انتهى يُحسم")
+      "٤ الخروجُ بالقاعدة (‏D1030): جنيٌ عند الضعف بلا وقف، ويومُ الانتهاء قبل الإغلاق لا قبله، وما انتهى يُحسم")
 
 
 async def q_expired(pp):
@@ -126,7 +126,7 @@ T.save(st4, "us") if "market" in T.save.__code__.co_varnames else T.save(st4)
 asyncio.run(T.settings({"fwd": True}, "us"))
 c4 = T.cfg(T.load("us"))
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-check(c4.get("fwd") is True and c4.get("auto") is False and 'cfg(st).get("fwd"):' in src and "pos = await _fwd_hunt(st, now)" in src
+check(c4.get("fwd") is True and c4.get("auto") is False and 'cfg(st).get("fwd"):' in src and "pos = (await _fwd_hunt(st, now)) or pos" in src
       and src.index("_fwd_hunt(st, now)") < src.index("pos = await _hunt(st, now)"),
       "٥ «الاختبارُ الأماميّ» يوقف الصيدَ المعتاد، والدورةُ تختاره بدلَه", str({k: c4.get(k) for k in ("fwd", "auto")}))
 

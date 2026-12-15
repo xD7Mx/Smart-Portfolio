@@ -250,13 +250,13 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
     if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
         c["trend"] = bool(upd["trend"])
         if c["trend"]:
-            c["auto"], c["fwd"] = False, False
+            c["auto"] = False                                     # ‏D1030: والتدفّقُ يبقى بجانبها
         done.append("قاعدةُ الاتّجاه: " + ("تعمل — شراءٌ عند السعر للصناديق والسوقُ صاعد، حتى قبل الانتهاء بيومين" if c["trend"] else "موقوفة"))
     if "fwd" in upd and upd["fwd"] is not None:              # ‏D1024: الاختبارُ الأماميّ — ويوقف الصيدَ المعتاد ما دام يعمل
         c["fwd"] = bool(upd["fwd"])
         if c["fwd"]:
             c["auto"] = False
-        done.append("الاختبارُ الأماميّ: " + ("يعمل — من الصفقات غير الاعتيادية باتّجاه السوق" if c["fwd"] else "موقوف"))
+        done.append("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف"))
     if "auto" in upd and upd["auto"] is not None:
         c["auto"] = bool(upd["auto"])
         done.append("التداولُ الآليّ: " + ("يعمل — من قائمة صقر وحدها" if c["auto"] else "موقوف — صقرٌ يُعدّ القائمةَ وينفّذ أوامرك"))
@@ -761,6 +761,11 @@ def _point(st: dict) -> None:
 #   ‏200$ للصفقة (حدُّ المالك)، وستٌّ جديدةٌ في اليوم وعشرٌ قائمةٌ على الأكثر، ولا فارقَ فوق 25٪، ولا لحاقَ بعقدٍ صعد 25٪ عن سعر تنبيهه؛
 #   والخروجُ بالقاعدة المقيسة: جنيٌ عند +100٪، ووقفٌ عند −50٪، وإلا البيعُ قبل إغلاق يوم الانتهاء.
 FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_ASK = 2.0, 0.50, 10, 6, 0.25, 1.25, 0.10
+# ‏D1030 (المالك 2026-12-15: «نعم أضِفه مساراً ثانياً وابدأ»): التدفّقُ غيرُ الاعتياديّ مسارٌ ثانٍ بجانب قاعدة الاتّجاه لا بدلَها — ‏200$ للصفقة
+# مستقلّةً عن حدّ القاعدة، والخروجُ بما ثبت على أسعار الراصد الحقيقية (عقودُ البيع ‏+100٪ بلا وقف: 882 تنبيهاً · فوزٌ 52٪ · ‏+14.8٪):
+# جنيٌ عند ‏+100٪ وإلا البيعُ قبل إغلاق يوم الانتهاء — بلا وقف
+FWD_SL = None
+FWD_BUDGET = 200.0
 
 
 def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | None:
@@ -772,7 +777,7 @@ def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | Non
         return "expiry", "انتهى أجلُ العقد."
     if bid and bid >= p["entry_px"] * FWD_TP:
         return "take", f"تضاعف العقد: {p['entry_px']:.2f} ⇐ {bid:.2f}."
-    if bid and bid <= p["entry_px"] * (1 - FWD_SL):
+    if FWD_SL and bid and bid <= p["entry_px"] * (1 - FWD_SL):
         return "stop", f"سعرُ الطلب {bid:.2f} عند الوقف −{FWD_SL * 100:.0f}٪ من {p['entry_px']:.2f}."
     if exp == today and (ny.hour, ny.minute) >= (15, 45):
         return "expiry", "يومُ الانتهاء — يُباع قبل الإغلاق."
@@ -789,7 +794,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     fwd_open = [p for p in st["positions"] if p.get("fwd")]
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
     held = {p["contract"] for p in st["positions"]} | {c["contract"] for c in st.get("closed", []) if str(c.get("opened") or "")[:10] == today}
-    budget = float(cfg(st).get("per_trade") or 200)
+    budget = FWD_BUDGET                                           # ‏D1030: حدُّ هذا المسار وحده
     meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "bought": 0, "skipped": {}}
     st["fwd_meta"] = meta
     if not want:
@@ -821,13 +826,13 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
             continue
         k = {"contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": a.get("strike"), "expiry": a.get("expiry"), "t": a.get("t"),
              "ask": float(ask), "bid": float(bid), "price": (ch or {}).get("price"), "dte": a.get("dte"),
-             "stop": round(ask * (1 - FWD_SL), 4), "take_x": FWD_TP}
-        why = [f"الاختبارُ الأماميّ (‏D1024): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
+             "stop": round(ask * (1 - FWD_SL), 4) if FWD_SL else 0.0, "take_x": FWD_TP}
+        why = [f"مسارُ التدفّق غير الاعتياديّ (‏D1030): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
                f"صفقةٌ غيرُ اعتيادية: حجم {a.get('vol')} مقابل {a.get('oi')} عقداً قائماً، بنحو {(a.get('prem') or 0) / 1e3:,.0f} ألف دولار.",
-               f"القاعدةُ المقيسة: جنيٌ +{(FWD_TP - 1) * 100:.0f}٪ · وقفٌ −{FWD_SL * 100:.0f}٪ · وإلا البيعُ قبل إغلاق يوم الانتهاء."]
+               f"القاعدةُ المقيسة على أسعار الراصد الحقيقية: جنيٌ +{(FWD_TP - 1) * 100:.0f}٪ بلا وقف، وإلا البيعُ قبل إغلاق يوم الانتهاء."]
         p = buy(st, k, qty, why, src="fwd")
         p.update(auto=True, fwd=True, managed=True, regime=reg, alert_at=a.get("at"), alert_prem=a.get("prem"))
-        log(st, "buy", f"اختبارٌ أماميّ: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * FWD_TP:.2f} والوقف {p['stop']:.2f}.", p["symbol"])
+        log(st, "buy", f"مسارُ التدفّق: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * FWD_TP:.2f}، وإلا البيعُ قبل الانتهاء.", p["symbol"])
         fwd_open.append(p)
         day_n += 1
         meta["bought"] += 1
@@ -1456,12 +1461,12 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
-            if not g and due and cfg(st).get("trend"):         # ‏D1025: قاعدةُ الاتّجاه المقيسةُ مكانَ الصيد المعتاد
+            if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")):   # ‏D1030: المساران معاً مكانَ الصيد المعتاد
                 st["last_scan"] = _iso()
-                pos = await _trend_hunt(st, now)
-            elif not g and due and cfg(st).get("fwd"):         # ‏D1024: الاختبارُ الأماميّ مكانَ الصيد المعتاد
-                st["last_scan"] = _iso()
-                pos = await _fwd_hunt(st, now)
+                if cfg(st).get("trend"):                       # ‏D1025: قاعدةُ الاتّجاه
+                    pos = await _trend_hunt(st, now)
+                if cfg(st).get("fwd"):                         # ‏D1024 · ‏D1030: التدفّقُ غيرُ الاعتياديّ
+                    pos = (await _fwd_hunt(st, now)) or pos
             elif not g and due and cfg(st).get("auto"):
                 st["last_scan"] = _iso()
                 pos = await _hunt(st, now)

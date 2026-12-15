@@ -44,8 +44,10 @@ const ST0 = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capi
   rules: { fee: 0.65, stop: 0.6, take: 2, dte: [150, 430], max_spread: 10, delta: [0.3, 0.85], burn: 3, exit_dte: 14, day_loss: 15, max_new_day: 3, mode: "balanced", scan_min: 20,
     trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2], [2000, 0.3, 3], [10000, 0.2, 5], [null, 0.1, 8]] } });
 
-const ST = (m, on) => ({ ...ST0(m), positions: m === "us" ? [OPEN, { ...OPEN, id: "p2", symbol: "AAPL", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
-  settings: { per_trade: 1500, auto: false, trend: on, mode: "balanced" },
+const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, expiry: day(now + 2 * 864e5), qty: 2, entry_px: 0.52, cost: 105.3, trend: false, fwd: true,
+  bid: 1.10, value: 220, pl: 114.7, pl_pct: 109.0 };   // ‏D1030: مسارُ التدفّق
+const ST = (m, on, fl) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
+  settings: { per_trade: 1500, auto: false, trend: on, fwd: fl, mode: "balanced" }, fwd: { at: iso(now - 600e3), regime: "down", want: "put", open: 1, today: 1, bought: 1, skipped: {} },
   trend: { at: iso(now - 600e3), regime: "up", bought: 0, skipped: {}, per_trade: 1500,
     picks: [{ symbol: "SPY", strike: 680, expiry: day(now + 44 * 864e5), dte: 44, ask: 21.4, price: 680, qty: 0, cost: 2140, state: "over" }] } });
 
@@ -55,14 +57,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const errs = [], posts = [];
-  let on = true;
+  let on = true, fl = true;
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.removeItem("sp_saqr_tab"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
-    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; return r.fulfill(body(ST("us", on))); }
-    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on)));
+    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; return r.fulfill(body(ST("us", on, fl))); }
+    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl)));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     return r.fulfill(body([]));
   });
@@ -76,7 +78,15 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     role: c.getAttribute("data-role"), state: c.getAttribute("data-state"), sym: c.querySelector(".sj-sym")?.textContent || "", pl: c.querySelector('[data-role="sj-pl"]')?.textContent || "",
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
   const o = cards.find(c => c.state === "open"), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
-  say(cards.filter(c => c.role === "sj-trade").length === 2 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
+  const fc = cards.find(c => /AAPL 327\.5/.test(c.sym));
+  say(fc && /مسار التدفّق/.test(fc.txt) && /عند 1\.04/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
+    `${label}: ٨ ‏D1030 بطاقةُ مسار التدفّق (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند الضعف (1.04) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
+  const f1 = (await page.locator('[data-role="sj-flow-status"]').textContent().catch(() => "")) || "";
+  await page.locator('[data-role="sj-flow-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
+  const f2 = (await page.locator('[data-role="sj-flow-state"]').textContent().catch(() => "")) || "";
+  say(/السوق هابط/.test(f1) && /عقود البيع/.test(f1) && posts.some(b => b.fwd === false && b.market === "us") && /موقوف/.test(f2),
+    `${label}: ٩ ‏D1030 سطرُ مسار التدفّق (السوقُ هابط ⇐ عقودُ البيع) وزرُّه يرسل ‏{fwd: false}`, JSON.stringify({ f1, f2 }));
+  say(cards.filter(c => c.role === "sj-trade").length === 3 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
       && o.steps.join() === "pick:done,entry:done,exit:now" && /3 بسعر 1\.50/.test(o.txt) && /بلا هدفٍ ولا وقف/.test(o.txt)
       && c && /XLE 90/.test(c.sym) && c.steps.join() === "pick:done,entry:done,exit:done" && /بيع بسعر 2\.40/.test(c.txt) && /\+58\.9%/.test(c.pl),
     `${label}: ٢ بطاقةٌ لكلّ صفقةٍ من القاعدة وحدها بمراحلها: ‏XLF مفتوحةٌ (دخولٌ 3 بسعر 1.50 · ربحٌ ‏+26.1٪) و‏XLE مغلقةٌ بخروجها (بيعٌ بسعر 2.40 · ‏+58.9٪)`,

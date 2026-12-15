@@ -108,8 +108,8 @@ T.save(st5)
 asyncio.run(T.settings({"trend": True}, "us"))
 c5 = T.cfg(T.load("us"))
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-check(c5.get("trend") is True and not c5.get("auto") and not c5.get("fwd") and src.index("_trend_hunt(st, now)") < src.index("_fwd_hunt(st, now)") < src.index("pos = await _hunt(st, now)"),
-      "٤ «قاعدةُ الاتّجاه» توقف الصيدَ المعتاد والاختبارَ الأماميّ، والدورةُ تختارها أوّلاً", str({k: c5.get(k) for k in ("trend", "auto", "fwd")}))
+check(c5.get("trend") is True and not c5.get("auto") and c5.get("fwd") is True and src.index("_trend_hunt(st, now)") < src.index("_fwd_hunt(st, now)") < src.index("pos = await _hunt(st, now)"),
+      "٤ «قاعدةُ الاتّجاه» توقف الصيدَ المعتاد ويبقى مسارُ التدفّق بجانبها (‏D1030)، والدورةُ تختارها أوّلاً", str({k: c5.get(k) for k in ("trend", "auto", "fwd")}))
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

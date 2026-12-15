@@ -11,7 +11,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   target: number | null; target_label?: string | null; delta?: number | null; iv?: number | null; why: string[]; tech?: string | null; src: "saqr" | "manual"; auto: boolean;
   value: number; pl: number; pl_pct: number | null; alert?: string; marked?: string; managed?: boolean;
   owner?: boolean; tp_pct?: number | null; sl_pct?: number | null; take_x?: number | null;
-  tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean };
+  tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean };
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
@@ -71,7 +71,8 @@ export type SaqrState = {
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم
   /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
   budget_advice?: BudgetAdvice | null;
-  trend?: TrendMeta | null;     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
+  trend?: TrendMeta | null;
+  fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number> } | null;   // ‏D1030     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
 };
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";

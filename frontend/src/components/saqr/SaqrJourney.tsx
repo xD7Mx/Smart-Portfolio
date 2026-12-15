@@ -35,7 +35,8 @@ function Steps({ steps }: { steps: Step[] }) {
 function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolean; usd: (v: number | null | undefined, d?: number) => string;
   susd: (v: number | null | undefined, d?: number) => string }) {
   const c = closed ? (p as SClosed) : null;
-  const out = exitDay(p.expiry);
+  /* ‏D1030: مسارُ التدفّق يخرج عند الضعف أو يومَ الانتهاء — فمدّتُه حتى الانتهاء لا قبله بيومين */
+  const out = p.fwd ? (p.expiry ? new Date(p.expiry + "T20:00:00Z").toISOString() : null) : exitDay(p.expiry);
   const t0 = new Date(p.opened).getTime(), t1 = out ? new Date(out).getTime() : t0;
   const done = c ? 1 : Math.min(1, Math.max(0, (Date.now() - t0) / Math.max(1, t1 - t0)));
   const pl = p.pl, pct = p.pl_pct;
@@ -45,6 +46,7 @@ function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolea
     { k: "entry", label: "الدخول", state: "done", main: <><Num v={`${p.qty}`} /> بسعر <Num v={p.entry_px.toFixed(2)} /></>,
       sub: <><Num v={dday(p.opened)} /> · الكلفة <Num v={usd(p.cost, 0)} /></> },
     c ? { k: "exit", label: "الخروج", state: "done", main: <>بيع بسعر <Num v={c.exit_px.toFixed(2)} /></>, sub: <><Num v={dday(c.closed)} /> · {c.reason_ar}</> }
+      : p.fwd ? { k: "exit", label: "الخروج", state: "now", main: <>عند <Num v={(p.entry_px * 2).toFixed(2)} /></>, sub: <>أو قبل الانتهاء <Num v={dday(p.expiry)} /></> }
       : { k: "exit", label: "الخروج", state: "now", main: <>يوم <Num v={dday(out)} /></>, sub: "بالأجل — بلا هدفٍ ولا وقف" },
   ];
   return (
@@ -52,6 +54,7 @@ function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolea
       <header className="sj-head">
         <b className="sj-sym"><Num v={title(p.symbol, p.strike)} /></b>
         <span className={"sq-pill " + (c ? "s-closed" : "s-open")}>{c ? "مغلقة" : "مفتوحة"}</span>
+        <span className="sj-path" data-role="sj-path">{p.fwd ? "مسار التدفّق" : "قاعدة الاتّجاه"}</span>
         <span className={"sj-pl " + tone(pl)} data-role="sj-pl">
           <Num v={pct == null ? "—" : spct(pct)} /><small><Num v={susd(pl)} /></small>
         </span>
@@ -89,8 +92,17 @@ export default function SaqrJourney({ s, owner }: { s: SaqrState; owner: boolean
   const on = !!s.settings?.trend;
   const meta = s.trend;
   const setOn = useMutation({ mutationFn: (v: boolean) => marketApi.saqrSettings({ trend: v }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
-  const open = s.positions.filter(p => p.trend);
-  const shut = s.closed.filter(c => c.trend).slice(0, 12);
+  /* ‏D1030: المساران معاً — قاعدةُ الاتّجاه والتدفّقُ غيرُ الاعتياديّ */
+  const open = s.positions.filter(p => p.trend || p.fwd);
+  const shut = s.closed.filter(c => c.trend || c.fwd).slice(0, 12);
+  const flow = !!s.settings?.fwd;
+  const fm = s.fwd;
+  const setFlow = useMutation({ mutationFn: (v: boolean) => marketApi.saqrSettings({ fwd: v }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
+  const flowTxt = !flow ? "لا صفقاتٍ جديدة من التدفّق، وتُدار القائمة حتى خروجها."
+    : !fm ? "يدخل صقر في الجلسة القادمة مع اتجاه السوق."
+    : fm.want === "put" ? "السوق هابط، فيدخل صقر عقود البيع من الصفقات غير الاعتيادية."
+    : fm.want === "call" ? "السوق صاعد، فيدخل صقر عقود الشراء من الصفقات غير الاعتيادية."
+    : "السوق متذبذب، فلا دخول حتى يتّضح اتجاهه.";
   const over = (meta?.picks || []).filter(k => k.state === "over");
   const status = !on ? "موقوف — لا ترشيحاتٍ جديدة، وتُدار الصفقات القائمة حتى أجلها."
     : !meta ? "مفعَّل — يُرشّح صقر في الجلسة القادمة."
@@ -100,7 +112,9 @@ export default function SaqrJourney({ s, owner }: { s: SaqrState; owner: boolean
 
   return (
     <section className="sj" data-role="sj" data-on={on ? "1" : "0"}>
+      <div className="sj-bars">
       <div className="sj-bar">
+        <b className="sj-pname">قاعدة الاتّجاه</b>
         <span className={"sq-pill " + (on ? (meta?.regime === "up" ? "s-open" : "s-pre") : "s-closed")} data-role="sj-state">{on ? "مفعَّل" : "موقوف"}</span>
         <span className="sj-status" data-role="sj-status">{status.split(" — ")[1]}</span>
         {owner && (
@@ -108,6 +122,18 @@ export default function SaqrJourney({ s, owner }: { s: SaqrState; owner: boolean
             {on ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تفعيل</>}
           </button>
         )}
+      </div>
+      {/* ‏D1030: المسارُ الثاني — التدفّقُ غيرُ الاعتياديّ مع اتجاه السوق، جنيٌ عند الضعف بلا وقف */}
+      <div className="sj-bar" data-role="sj-flow">
+        <b className="sj-pname">مسار التدفّق</b>
+        <span className={"sq-pill " + (flow ? (fm?.want ? "s-open" : "s-pre") : "s-closed")} data-role="sj-flow-state">{flow ? "مفعَّل" : "موقوف"}</span>
+        <span className="sj-status" data-role="sj-flow-status">{flowTxt}</span>
+        {owner && (
+          <button type="button" className={(flow ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => setFlow.mutate(!flow)} disabled={setFlow.isPending} data-role="sj-flow-toggle" aria-pressed={flow}>
+            {flow ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تفعيل</>}
+          </button>
+        )}
+      </div>
       </div>
 
       {open.length > 0 && <h3 className="sq-sec-h">الصفقات المفتوحة <Num v={`${open.length}`} className="sj-n" /></h3>}
