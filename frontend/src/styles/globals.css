@@ -4798,13 +4798,13 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .swh-pill-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
 /* ‏D1028 (المالك 2026-12-15: «الحالةُ تغطّي الرمزَ أو الأيقونة»): الشارةُ لا تمسّ الشعارَ ولا الرمز */
 .swh-pill:has(.swh-badge) { position: relative; }
-.swh-badge { position: absolute; inset-inline-end: -4px; top: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--bg); pointer-events: none; }   /* على زاوية الكبسولة العليا خارجَ الشعار والرمز — بلا عرضٍ زائدٍ في الصفّ */
+.swh-badge { position: absolute; inset-inline-start: 0; bottom: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bg); pointer-events: none; }   /* ‏D1028 (المالك: «بالأسفل أجمل وعلى اليمين، وأعطِ مساحةً أكثرَ لأيقونة الشركة»): على زاوية الكبسولة السفلى اليمنى، والشعارُ مُبعَدٌ عنها بحشوة الكبسولة */
 .swh-info { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; border-top: 1px solid var(--hairline);
   border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }
 .swh-info:hover, .swh-info:focus-visible { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); }
 /* في صفّ الجوال غيرِ المكبَّر: الكبسولةُ بارتفاع رقاقات الصفّ (‏36px) فلا تعلو عليها ولا تُفيضه */
-.troom-mhead .swh-pill { min-height: 36px; gap: 3px; padding-inline: 2px 6px; font-size: 13.5px; border-width: 0; }
+.troom-mhead .swh-pill { min-height: 36px; gap: 4px; padding-inline: 5px 6px; font-size: 13.5px; border-width: 0; }   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
 .troom-mhead .swh-pill-logo > * { width: 22px; height: 22px; }
 .troom-mhead .swh-dock { z-index: 12; }
 @media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }
@@ -4860,7 +4860,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead > :is(.troom-addw, .troom-inlist, .ee-btn, .troom-layctl, .troom-wide-btn, .troom-oc) { margin-inline-start: auto; }
   .troom-mhead .troom-qsearch { width: 36px; height: 36px; margin-inline-start: 1px; padding-inline-end: 4px; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎4px‎ قبل «+» */
   /* ‏D1012: الصفُّ الأمريكيُّ أطولُ (رمزٌ أعرض و«عقود الخيارات») — فالحشوُ الجانبيُّ أصغرُ والفواصلُ ‎1px‎ بين الرقاقات حتى يتّسع سطراً واحداً بلا فيض */
-  .troom-mhead { column-gap: 1px; padding-inline: 4px; }
+  .troom-mhead { column-gap: 1px; padding-inline: 2px; }   /* ‏D1028: ‎2px‎ للكبسولة — فسحةُ الشعار */
   .troom-mhead .troom-colink { gap: 2px; }
   .troom-mhead .lq { margin-inline-start: 0; }
   .troom-mhead .troom-oc { min-width: 32px; width: 32px; }
