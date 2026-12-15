@@ -44,7 +44,7 @@ const ST0 = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capi
   rules: { fee: 0.65, stop: 0.6, take: 2, dte: [150, 430], max_spread: 10, delta: [0.3, 0.85], burn: 3, exit_dte: 14, day_loss: 15, max_new_day: 3, mode: "balanced", scan_min: 20,
     trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2], [2000, 0.3, 3], [10000, 0.2, 5], [null, 0.1, 8]] } });
 
-const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, expiry: day(now + 2 * 864e5), qty: 2, entry_px: 0.52, cost: 105.3, trend: false, fwd: true,
+const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, expiry: day(now + 2 * 864e5), qty: 2, entry_px: 0.52, cost: 105.3, trend: false, fwd: true, take_x: 3,
   bid: 1.10, value: 220, pl: 114.7, pl_pct: 109.0 };   // ‏D1030: مسارُ التدفّق
 const VOLP = { ...OPEN, id: "v1", symbol: "NVDA", strike: 194.62, expiry: day(now + 12 * 864e5), qty: 2, entry_px: 1.2, cost: 241.3, trend: false, vol: true,
   bid: 1.5, value: 300, pl: 58.7, pl_pct: 24.3 };   // ‏D1032: زخمُ الحجم
@@ -82,8 +82,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
   const o = cards.find(c => c.state === "open"), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
   const fc = cards.find(c => /AAPL 327\.5/.test(c.sym));
-  say(fc && /مسار التدفّق/.test(fc.txt) && /عند 1\.04/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
-    `${label}: ٨ ‏D1030 بطاقةُ مسار التدفّق (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند الضعف (1.04) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
+  say(fc && /مسار التدفّق/.test(fc.txt) && /عند 1\.56/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
+    `${label}: ٨ ‏D1030 بطاقةُ مسار التدفّق (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند ثلاثة أضعاف (1.56 — ‏D1034) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
   const f1 = (await page.locator('[data-role="sj-flow-status"]').textContent().catch(() => "")) || "";
   await page.locator('[data-role="sj-flow-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
   const f2 = (await page.locator('[data-role="sj-flow-state"]').textContent().catch(() => "")) || "";

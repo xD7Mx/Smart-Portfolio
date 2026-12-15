@@ -84,7 +84,7 @@ asyncio.run(T._fwd_hunt(st, NOW))
 got = [p["contract"] for p in st["positions"]]
 p1 = next((p for p in st["positions"] if p["contract"] == "P1P"), {})
 check(got[:2] == ["P1P", "P2P"] and "WIDEP" not in got and "RANP" not in got and "C1C" not in got and "OLDP" not in got and len(got) == 6
-      and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 2.0
+      and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 3.0
       and st["fwd_meta"]["skipped"].get("فارقٌ واسع") == 1 and st["fwd_meta"]["skipped"].get("صعد بعد التنبيه — لا لحاق") == 1,
       "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، ‏200$ للصفقة ولو كان حدُّ القاعدة 1,500$ (عقدان بـ1.00) بلا وقف، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — وستٌّ في اليوم",
       f"{got} · {st['fwd_meta']['skipped']}")

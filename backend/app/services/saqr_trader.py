@@ -771,6 +771,15 @@ FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_AS
 # جنيٌ عند ‏+100٪ وإلا البيعُ قبل إغلاق يوم الانتهاء — بلا وقف
 FWD_SL = None
 FWD_BUDGET = 200.0
+# ‏D1034 (المالك 2026-12-15: «التحسّنُ في النتائج دلالةٌ على الطريق الصحيح ما دامت النتيجةُ مربحة»): قِيس على كلّ تنبيهات الراصد بأسعارها
+# الحقيقية (‏uoa_rule_probe — ‏2,119 تنبيهاً): عقودُ البيع بجنيٍ ‏+200٪ بلا وقف ‏+31.9٪ للصفقة (‏911 · النصفان ‏+25.0٪ / ‏+32.5٪) مقابل
+# ‏+14.6٪ بجني ‏+100٪ — فهدفُ البيع ثلاثةُ أضعاف الدخول؛ وعقودُ الشراء على ‏+100٪ (لم يُقس لها تحسّن)
+FWD_TP_PUT = 3.0
+
+
+def fwd_tp(kind: str | None) -> float:
+    """هدفُ مسار التدفّق بجهة العقد: ثلاثةُ أضعافٍ للبيع، وضعفٌ للشراء."""
+    return FWD_TP_PUT if kind == "put" else FWD_TP
 
 
 def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | None:
@@ -780,8 +789,8 @@ def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | Non
     today, exp = ny.date().isoformat(), str(p.get("expiry") or "9999")
     if exp < today:
         return "expiry", "انتهى أجلُ العقد."
-    if bid and bid >= p["entry_px"] * FWD_TP:
-        return "take", f"تضاعف العقد: {p['entry_px']:.2f} ⇐ {bid:.2f}."
+    if bid and bid >= p["entry_px"] * (p.get("take_x") or FWD_TP):
+        return "take", f"بلغ الهدف ×{p.get('take_x') or FWD_TP:g}: {p['entry_px']:.2f} ⇐ {bid:.2f}."
     if FWD_SL and bid and bid <= p["entry_px"] * (1 - FWD_SL):
         return "stop", f"سعرُ الطلب {bid:.2f} عند الوقف −{FWD_SL * 100:.0f}٪ من {p['entry_px']:.2f}."
     if exp == today and (ny.hour, ny.minute) >= (15, 45):
@@ -831,13 +840,13 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
             continue
         k = {"contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": a.get("strike"), "expiry": a.get("expiry"), "t": a.get("t"),
              "ask": float(ask), "bid": float(bid), "price": (ch or {}).get("price"), "dte": a.get("dte"),
-             "stop": round(ask * (1 - FWD_SL), 4) if FWD_SL else 0.0, "take_x": FWD_TP}
+             "stop": round(ask * (1 - FWD_SL), 4) if FWD_SL else 0.0, "take_x": fwd_tp(a["type"])}
         why = [f"مسارُ التدفّق غير الاعتياديّ (‏D1030): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
                f"صفقةٌ غيرُ اعتيادية: حجم {a.get('vol')} مقابل {a.get('oi')} عقداً قائماً، بنحو {(a.get('prem') or 0) / 1e3:,.0f} ألف دولار.",
-               f"القاعدةُ المقيسة على أسعار الراصد الحقيقية: جنيٌ +{(FWD_TP - 1) * 100:.0f}٪ بلا وقف، وإلا البيعُ قبل إغلاق يوم الانتهاء."]
+               f"القاعدةُ المقيسة على أسعار الراصد الحقيقية: جنيٌ +{(fwd_tp(a['type']) - 1) * 100:.0f}٪ بلا وقف، وإلا البيعُ قبل إغلاق يوم الانتهاء."]
         p = buy(st, k, qty, why, src="fwd")
         p.update(auto=True, fwd=True, managed=True, regime=reg, alert_at=a.get("at"), alert_prem=a.get("prem"))
-        log(st, "buy", f"مسارُ التدفّق: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * FWD_TP:.2f}، وإلا البيعُ قبل الانتهاء.", p["symbol"])
+        log(st, "buy", f"مسارُ التدفّق: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * fwd_tp(a['type']):.2f}، وإلا البيعُ قبل الانتهاء.", p["symbol"])
         fwd_open.append(p)
         day_n += 1
         meta["bought"] += 1

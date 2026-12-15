@@ -47,7 +47,7 @@ function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolea
       sub: <><Num v={dday(p.opened)} /> · الكلفة <Num v={usd(p.cost, 0)} /></> },
     c ? { k: "exit", label: "الخروج", state: "done", main: <>بيع بسعر <Num v={c.exit_px.toFixed(2)} /></>, sub: <><Num v={dday(c.closed)} /> · {c.reason_ar}</> }
       : p.vol ? { k: "exit", label: "الخروج", state: "now", main: <>عند <Num v={(p.entry_px * 1.5).toFixed(2)} /></>, sub: <>أو وقف <Num v={(p.entry_px * 0.5).toFixed(2)} /> أو قبل الانتهاء بيومين</> }
-      : p.fwd ? { k: "exit", label: "الخروج", state: "now", main: <>عند <Num v={(p.entry_px * 2).toFixed(2)} /></>, sub: <>أو قبل الانتهاء <Num v={dday(p.expiry)} /></> }
+      : p.fwd ? { k: "exit", label: "الخروج", state: "now", main: <>عند <Num v={(p.entry_px * (p.take_x || 2)).toFixed(2)} /></>, sub: <>أو قبل الانتهاء <Num v={dday(p.expiry)} /></> }
       : { k: "exit", label: "الخروج", state: "now", main: <>يوم <Num v={dday(out)} /></>, sub: "بالأجل — بلا هدفٍ ولا وقف" },
   ];
   return (

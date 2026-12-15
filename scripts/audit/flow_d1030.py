@@ -56,8 +56,15 @@ check(T.FWD_BUDGET == 200.0 and T.FWD_SL is None and T.fwd_exit(p, 2.0, NOW)[0] 
       and 'budget = FWD_BUDGET' in src,
       "٣ ‏200$ للصفقة مستقلّةً عن حدّ القاعدة، وجنيٌ عند الضعف بلا وقف (العقدُ عند 0.05 لا يُباع)")
 
+# ٥ ‏D1034 (المالك 2026-12-15: «التحسّنُ دلالةٌ على الطريق الصحيح»): هدفُ البيع ثلاثةُ أضعاف، والشراءُ ضعف، والخروجُ بهدف المركز نفسِه
+pp = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat(), "take_x": 3.0}
+check(T.fwd_tp("put") == 3.0 and T.fwd_tp("call") == 2.0 and T.fwd_exit(pp, 2.5, NOW) is None and T.fwd_exit(pp, 3.0, NOW)[0] == "take"
+      and '"take_x": fwd_tp(a["type"])' in src,
+      "٥ ‏D1034 هدفُ البيع ‏+200٪ والشراء ‏+100٪، والمركزُ يخرج بهدفه نفسِه (البيعُ عند 2.5 لا يُباع، وعند 3.0 يُجنى)")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
+check("p.take_x || 2" in jr, "٥ب ‏D1034 بطاقةُ التدفّق تعرض الخروجَ بهدف المركز نفسِه")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)
