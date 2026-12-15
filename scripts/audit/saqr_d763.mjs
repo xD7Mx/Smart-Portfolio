@@ -185,7 +185,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2000); await paint();
   const tabs = await page.locator('[data-role="sq-nav"] [data-view]').allTextContents().catch(() => []);
-  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').textContent().catch(() => "");
+  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().textContent().catch(() => "");
   const top = await page.evaluate(() => ({ views: document.querySelectorAll('[data-role="rl-views"]').length, mk: document.querySelectorAll('[data-role="sq-market"] [data-market]').length }));
   say(top.views === 0 && top.mk === 2 && tabs.map(t => t.trim()).includes("عقود الخيارات") && sel.trim() === "عقود الخيارات" && await page.locator('[data-role="op"]').count() === 1
       && await page.locator('[data-role="rl-doc"]').count() === 0,
@@ -249,7 +249,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const logs = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-log-row"]')].map(x => x.dataset.kind));
   await page.locator('[data-role="sq-nav"] [data-view="rules"]').click(); await page.waitForTimeout(500);
   const rules = await page.locator('[data-role="sq-rules"]').textContent().catch(() => "");
-  say(!navUs.includes("signals") && navUs.includes("options") && navUs.slice(0, 4).join() === "trade,perf,paths,dash" /* ‏D1026 · ‏D1036: الرئيسةُ الثلاثة ثمّ الأدوات */ && !navUs.includes("portfolio") /* ‏D980: المحفظةُ في «المحفظة والمتابعة» */ && await page.locator('[data-role="sl"]').count() === 0
+  say(!navUs.includes("signals") && navUs.slice(0, 3).join() === "dash,trade,rules" && navUs.includes("log") /* ‏D1038: ثلاثةُ تبويبات، والسجلُّ داخل «المحفظة» (وعقودُ الخيارات داخل «الصفقات» — ٢) */ && !navUs.includes("portfolio") /* ‏D980: المحفظةُ في «المحفظة والمتابعة» */ && await page.locator('[data-role="sl"]').count() === 0
       && JSON.stringify(logs) === JSON.stringify(["buy", "sell", "alert", "info"]) && /150–430/.test(rules) && /10%/.test(rules) && !/هجوميّ/.test(rules),
       `${label}: ٥ لا «قائمةَ عقود» في صقر الأمريكيّ (‏D778 — «نكتفي بعقود الخيارات»)، والسجلُّ بأنواعه، والقواعدُ بأرقام العقود الطويلة`,
       JSON.stringify({ navUs, rules: (rules || "").slice(0, 50) }).slice(0, 240));

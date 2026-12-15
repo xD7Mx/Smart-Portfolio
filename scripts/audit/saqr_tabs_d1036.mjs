@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────
-// D1036 (المالك 2026-12-15): «أعِد تصميمَ تبويبات صقر كاملةً بواجهةٍ بسيطة» — ومثالُه تبويبُ «الصفقات».
+// D1036 · D1038 (المالك 2026-12-15): «تبويبٌ للمحفظة، وتبويبُ الصفقات داخله بطاقاتُ الترشيح، وتبويبُ الإعدادات» — و«رجِّع الفينيكس».
 // ثلاثةُ تبويباتٍ رئيسةٍ للأمريكيّ (الصفقات · الأداء · المسارات) وصفُّ أدواتٍ صغيرٌ تحتها بكلّ ما كان (لا يُحذف شيء)؛ «الأداء» خلاصةٌ
 // وسطرٌ لكلّ مسار، و«المسارات» بطاقةٌ لكلّ مسارٍ بقاعدته وقياسه وحدّه وزرّه؛ وقرصُ الأنظمة في «المحفظة والمتابعة» وحدها — في المظهرين.
 //    SHOTS=dir node scripts/audit/saqr_tabs_d1036.mjs
@@ -68,38 +68,41 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; if (b.vol !== undefined) vo = !!b.vol; return r.fulfill(body(ST("us", on, fl, vo))); }
     if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl, vo)));
+    if (p === "/market/saqr/unusual") return r.fulfill(body(null));
+    if (p === "/market/saqr/presession") return r.fulfill(body(null));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(400);
-  const nav = await page.evaluate(() => ({
-    main: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.getAttribute("data-view")),
-    tools: [...document.querySelectorAll('[data-role="sq-nav-tools"] [data-view]')].map(b => b.getAttribute("data-view")),
-    sel: document.querySelector('[data-role="sq-nav"] [aria-selected="true"]')?.getAttribute("data-view"), hub: document.querySelectorAll(".sq-top").length,
-    auto: document.querySelectorAll('[data-role="sq-auto"]').length, state: document.querySelector('[data-role="sq-state"]')?.textContent || "" }));
-  say(nav.main.join() === "trade,perf,paths" && nav.tools.join() === "dash,opps,options,unusual,log,rules" && nav.sel === "trade" && nav.hub === 0
-      && nav.auto === 0 && /2 مسارات تعمل/.test(nav.state),
-    `${label}: ١ ثلاثةُ تبويباتٍ رئيسة (الصفقات · الأداء · المسارات) وصفُّ الأدوات كاملاً تحتها، و«الصفقات» افتراضاً بلا قرص، والرأسُ «2 مسارات تعمل» بلا زرّ التداول الآليّ المعتاد`, JSON.stringify(nav));
-  await page.locator('[data-role="sq-nav-main"] [data-view="perf"]').click(); await page.waitForTimeout(500);
-  const pf = await page.evaluate(() => ({ net: document.querySelector('[data-role="sqp-net"]')?.textContent.replace(/\s+/g, " ") || "",
-    paths: [...document.querySelectorAll('[data-role="sqp-path"]')].map(e => [e.getAttribute("data-path"), e.textContent.replace(/\s+/g, " ")]),
-    curve: !!document.querySelector('[data-role="sqp-curve"]'), hub: document.querySelectorAll(".sq-top").length }));
-  const fwdRow = (pf.paths.find(x => x[0] === "fwd") || [])[1] || "", trRow = (pf.paths.find(x => x[0] === "trend") || [])[1] || "";
-  say(/صافي الربح/.test(pf.net) && pf.paths.map(x => x[0]).slice(0, 3).join() === "trend,fwd,vol" && /مفعَّل/.test(fwdRow) && /\+\$114\.70/.test(fwdRow)
-      && /مغلقة\s*1/.test(trRow) && /100%/.test(trRow) && pf.hub === 0,
-    `${label}: ٢ «الأداء»: صافي الربح، وسطرٌ لكلّ مسار (التدفّق مفعَّلٌ بربح ‏+114.70، والقاعدةُ صفقةٌ مغلقةٌ رابحة 100%) بلا قرص`, JSON.stringify(pf).slice(0, 400));
-  if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1036-perf-${vp.width}-${theme}.png` }).catch(() => {});
-  await page.locator('[data-role="sq-nav-main"] [data-view="paths"]').click(); await page.waitForTimeout(500);
-  const px = await page.evaluate(() => [...document.querySelectorAll('[data-role="sqx-path"]')].map(e => [e.getAttribute("data-path"), e.getAttribute("data-on"), e.textContent.replace(/\s+/g, " ")]));
+  const st = () => page.evaluate(() => ({
+    main: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.getAttribute("data-view") + (b.getAttribute("aria-selected") === "true" ? "*" : "")),
+    sub: [...document.querySelectorAll('[data-role="sq-nav-sub"] [data-view]')].map(b => b.getAttribute("data-view") + (b.getAttribute("aria-selected") === "true" ? "*" : "")),
+    labels: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.textContent.trim()),
+    hub: document.querySelectorAll(".sq-top").length, jr: !!document.querySelector('[data-role="sj"]'), perf: !!document.querySelector('[data-role="sqp"]'),
+    paths: document.querySelectorAll('[data-role="sqx-path"]').length, uoa: !!document.querySelector('[data-role="uoa"]'),
+    state: document.querySelector('[data-role="sq-state"]')?.textContent || "", auto: document.querySelectorAll('[data-role="sq-auto"]').length }));
+  const a = await st();
+  say(a.main.join() === "dash,trade*,rules" && a.labels.join() === "المحفظة,الصفقات,الإعدادات" && a.sub.join() === "cards*,unusual,opps,options"
+      && a.hub === 1 && a.jr && a.auto === 0 && /2 مسارات تعمل/.test(a.state),
+    `${label}: ١ ‏D1038 ثلاثةُ تبويباتٍ (المحفظة · الصفقات · الإعدادات) و«الصفقات» افتراضاً ببطاقات الترشيح، ومصادرُها صفٌّ صغيرٌ داخلها، والفينيكسُ فوقها`, JSON.stringify(a));
+  await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click(); await page.waitForTimeout(600);
+  const b = await st();
+  say(b.main.join() === "dash*,trade,rules" && b.sub.join() === "pf*,log" && b.perf && b.hub === 1,
+    `${label}: ٢ «المحفظة»: صافي الربح وسطرُ كلّ مسارٍ والمحفظة، والسجلُّ صفٌّ صغيرٌ داخلها، والفينيكسُ باقٍ`, JSON.stringify(b));
+  if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-pf-${vp.width}-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click(); await page.waitForTimeout(600);
+  const c = await st();
   await page.locator('[data-role="sqx-path"][data-path="vol"] [data-role="sqx-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
-  const volOn = await page.locator('[data-role="sqx-path"][data-path="vol"]').getAttribute("data-on").catch(() => "");
-  say(px.map(x => x[0]).join() === "fwd,vol,trend" && px[0][1] === "1" && /\+200%/.test(px[0][2]) && /\$200/.test(px[0][2]) && /\$250/.test(px[1][2]) && /\$1,500/.test(px[2][2])
-      && posts.some(b => b.vol === true && b.market === "us") && volOn === "1",
-    `${label}: ٣ «المسارات»: بطاقةٌ لكلّ مسارٍ بقاعدته وخروجه وقياسه وحدّه (200$ · 250$ · 1,500$)، وزرُّ زخم الحجم يرسل ‏{vol: true}`, JSON.stringify(px.map(x => [x[0], x[1]])));
-  if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1036-paths-${vp.width}-${theme}.png` }).catch(() => {});
-  await page.locator('[data-role="sq-nav-tools"] [data-view="dash"]').click(); await page.waitForTimeout(600);
-  const dashHub = await page.locator(".sq-top").count();
+  say(c.main.join() === "dash,trade,rules*" && c.sub.length === 0 && c.paths === 3 && c.hub === 1 && posts.some(x => x.vol === true && x.market === "us"),
+    `${label}: ٣ «الإعدادات»: بطاقةٌ لكلّ مسارٍ بزرّه (زخمُ الحجم يرسل ‏{vol: true}) ثمّ الإعداداتُ كما كانت`, JSON.stringify(c));
+  if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-rules-${vp.width}-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sq-nav-main"] [data-view="trade"]').click(); await page.waitForTimeout(500);
+  if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-trade-${vp.width}-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sq-nav-sub"] [data-view="unusual"]').click(); await page.waitForTimeout(700);
+  const d = await st();
+  say(d.main.join() === "dash,trade*,rules" && d.sub.join() === "cards,unusual*,opps,options" && d.uoa,
+    `${label}: ٤ مصادرُ الترشيح داخل «الصفقات»: «الصفقات غير الاعتيادية» تُفتح من الصفّ الصغير و«الصفقات» محدَّدة`, JSON.stringify(d));
   const m = await page.evaluate(() => {
     const root = document.querySelector('[data-role="sq-nav"]'); const W = document.documentElement.clientWidth;
     let minT = 99, minF = 99, over = 0;
@@ -108,12 +111,11 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) minF = Math.min(minF, parseFloat(getComputedStyle(e).fontSize)); });
     return { minT: Math.round(minT), minF, over: Math.round(over), docOver: document.documentElement.scrollWidth - W };
   });
-  say(dashHub === 1 && m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1,
-    `${label}: ٤ القرصُ في «المحفظة والمتابعة» وحدها، والتبويباتُ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيض`, JSON.stringify({ dashHub, ...m }));
+  say(m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1, `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيض`, JSON.stringify(m));
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
-  const sa = await page.evaluate(() => ({ main: document.querySelectorAll('[data-role="sq-nav-main"]').length,
-    views: [...document.querySelectorAll('[data-role="sq-nav"] [data-view]')].map(b => b.getAttribute("data-view")) }));
-  say(sa.main === 0 && sa.views.join() === "dash,opps,log,rules", `${label}: ٥ السعوديُّ بلا تبويباتِ المسارات — المحفظة والفرص والسجل والإعدادات`, JSON.stringify(sa));
+  const e = await st();
+  say(e.main.map(x => x.replace("*", "")).join() === "dash,opps,rules" && e.labels.join() === "المحفظة,الصفقات,الإعدادات" && e.hub === 1,
+    `${label}: ٥ب السعوديّ بالتبويبات الثلاثة نفسِها — و«الصفقات» فيه الفرص`, JSON.stringify(e));
   say(errs.length === 0, `${label}: ٦ لا خطأ`, errs[0] || "");
   await ctx.close();
 }

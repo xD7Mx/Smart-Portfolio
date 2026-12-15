@@ -114,7 +114,7 @@ for (const [label, vp, theme, reduce, mobile] of [["الحاسوب · فاتح",
   const f1 = await page.evaluate(FLOOR, '[data-role="sq-budget"], [data-role="sq-nav"]');
   if (SHOTS) await page.locator(".sq-pane").screenshot({ path: `${SHOTS}/d980-${vp.width}-${theme}.png` }).catch(() => {});
   const o = t1.order;
-  say(!t1.nav.some(n => n[0] === "portfolio") && t1.nav.slice(0, 3).map(n => n[0]).join() === "trade,perf,paths" /* ‏D1026 · ‏D1036: الرئيسةُ الثلاثة أوّلاً */ && t1.nav[3][0] === "dash" && t1.nav[3][1] === "المحفظة والمتابعة" && t1.nav[3][2] === "true"
+  say(!t1.nav.some(n => n[0] === "portfolio") && t1.nav.slice(0, 3).map(n => n[0]).join() === "dash,trade,rules" /* ‏D1038 */ && t1.nav[0][1] === "المحفظة" && t1.nav[0][2] === "true" && t1.nav.some(n => n[0] === "log")
       && o.every(x => x != null) && o[0] < o[1] && o[1] < o[2] && o[2] < o[3] && t1.days[0] === 1 && t1.days[1] === 0
       && /هدفُ اليوم/.test(t1.day) && /صفقاتُ اليوم/.test(t1.day) && t1.navH >= 32,
     `${label}: ١ «المحفظة والمتابعة» تبويبٌ واحدٌ بعد «الصفقات» (ويُفتح عليه من حُفظ على «المحفظة»): الميزانيةُ ثمّ المحفظةُ ثمّ «حالُ صقر»، وبطاقةُ اليوم واحدة`,

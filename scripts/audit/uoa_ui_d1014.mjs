@@ -80,7 +80,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(300);
   const nav = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
-  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').getAttribute("data-view").catch(() => "");
+  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");
   const board = (await page.locator('[data-role="uoa-board"]').textContent().catch(() => "")) || "";
   const rows = await page.locator('.uoa-row').count();
   const orcl = (await page.locator('.uoa-row').filter({ hasText: "ORCL" }).textContent().catch(() => "")) || "";

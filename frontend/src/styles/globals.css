@@ -5798,3 +5798,6 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqx-rows dt { font-size: 11.5px; font-weight: 800; color: var(--ink-muted); }
 .sqx-rows dd { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .sqp-fig, .sqp-path, .sqx-card { animation: none; } .sq-tool { transition: none; } }
+/* ‏D1038: صفٌّ صغيرٌ داخل التبويب (الترشيحاتُ ومصادرُها · المحفظةُ والسجلّ) — يظهر بانسيابٍ تحت تبويبه */
+.sq-nav-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 2px; padding-inline: 4px; animation: fadeDown var(--dur-2, 280ms) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .sq-nav-sub { animation: none; } }

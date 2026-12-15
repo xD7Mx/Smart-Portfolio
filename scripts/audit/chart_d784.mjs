@@ -193,7 +193,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     sig: document.querySelector('[data-role="sq-signals"]')?.textContent || "", sigOpen: document.querySelector('[data-role="sq-signals"]')?.open,
     sideF: !!document.querySelector('[data-role="so-side"]'), chain: !!document.querySelector('[data-role="so-chain"]') }));
   if (SHOTS) await page.locator('[data-role="so"]').screenshot({ path: `${SHOTS}/d784-opps-sa-${vp.width}-${theme}.png` }).catch(() => {});
-  say(nav.some(([k, t, s]) => k === "opps" && t === "الفرص" && s === "true") && !nav.some(([k]) => k === "signals" || k === "options")
+  say(nav.some(([k, t, s]) => k === "opps" && t === "الصفقات" && s === "true") /* ‏D1038: «الصفقات» في السعوديّ هي الفرص */ && !nav.some(([k]) => k === "signals" || k === "options")
       && sa.cards.length === 3 && sa.cards[0].q === "81%" && sa.cards[0].hz === "حتى الربع القادم" && sa.cards.every(c => c.chip === "شراء") && sa.ai
       && /268/.test(sa.meta) && /266/.test(sa.meta) && /الفرص:\s*3/.test(sa.meta) && !/مجلس/.test(sa.meta) &&   /* ‏D807: صقرٌ واحد */ sa.node === "ok" && !sa.oldNode
       && sa.sigOpen === false && /قراراتُ صقر/.test(sa.sig) && !sa.sideF && !sa.chain,

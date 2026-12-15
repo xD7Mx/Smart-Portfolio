@@ -74,9 +74,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(400);
   const nav = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
-  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').getAttribute("data-view").catch(() => "");
+  const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");
   const hub = await page.locator(".sq-top").count();
-  say(nav[0] === "trade" && sel === "trade" && hub === 0, `${label}: ١ «الصفقات» أوّلُ التبويبات وافتراضُها، بلا قرص الأنظمة فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
+  say(nav.slice(0, 3).join() === "dash,trade,rules" && sel === "cards" && hub === 1, `${label}: ١ ‏D1038 «الصفقات» بين «المحفظة» و«الإعدادات» وافتراضُها على الترشيحات، والفينيكسُ فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
   const cards = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-trade"], [data-role="sj-pick"]')].map(c => ({
     role: c.getAttribute("data-role"), state: c.getAttribute("data-state"), sym: c.querySelector(".sj-sym")?.textContent || "", pl: c.querySelector('[data-role="sj-pl"]')?.textContent || "",
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
@@ -119,8 +119,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1 && m.rtl === "rtl", `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيضٍ واتّجاهٌ من اليمين`, JSON.stringify(m));
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
   const navSa = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
-  const selSa = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').getAttribute("data-view").catch(() => "");
-  say(!navSa.includes("trade") && selSa === "dash" && await page.locator('[data-role="sj"]').count() === 0, `${label}: ٦ لا تبويبَ «الصفقات» في السعوديّ، والمحفظةُ افتراضُه`, navSa.join(",") + " · " + selSa);
+  const selSa = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");
+  say(!navSa.includes("trade") && selSa === "opps" && await page.locator('[data-role="sj"]').count() === 0, `${label}: ٦ ‏D1038 «الصفقات» في السعوديّ هي الفرص — لا بطاقاتِ المسارات فيه`, navSa.join(",") + " · " + selSa);
   say(errs.length === 0, `${label}: ٧ لا خطأ`, errs[0] || "");
   await ctx.close();
 }
