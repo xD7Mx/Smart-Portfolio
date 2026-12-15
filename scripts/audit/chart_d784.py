@@ -232,7 +232,7 @@ api = (ROOT / "frontend/src/services/api.ts").read_text(encoding="utf-8")
 check('CronTrigger(day_of_week=TRADING_DAYS, hour=15, minute=50), args=["sa"], id="chart_scan_sa"' in sch
       and 'CronTrigger(day_of_week="tue,wed,thu,fri,sat", hour=0, minute=40), args=["us"], id="chart_scan_us"' in sch and 'id="chart_scan_boot"' in sch
       and '@router.get("/saqr/opportunities")' in mk and '@router.post("/saqr/opportunities/run", dependencies=[Depends(require_owner)])' in mk
-      and "saqrOpps:" in api and "saqrOppsRun:" in api and '["opps", "الفرص", Crosshair]' in desk and '"signals", "الإشارات"' not in desk
+      and "saqrOpps:" in api and "saqrOppsRun:" in api and '["opps", "opps", "الفرص"]' in desk and '["opps", "الصفقات", Crosshair]' in desk   # ‏D1038: الفرصُ داخل «الصفقات» (والسعوديُّ «الصفقات» فيه الفرص) and '"signals", "الإشارات"' not in desk
       and "<SaqrOpps market={market} />" in desk and 'data-role="so-card"' in opps and "saqrOrder" not in opps,
       "٨ المسحُ كلَّ يومٍ بعد إغلاق كلّ سوق (السعوديُّ 15:50 · الأمريكيّ 00:40 بالرياض) وبعد الإقلاع إن قدم، وتبويبُ «الفرص» بدلَ «الإشارات» للسوقين، "
       "والمسحُ الآن بصلاحية المالك وحده — ولا تنفيذَ من القائمة (المالكُ يختار)")
