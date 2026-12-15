@@ -1,0 +1,56 @@
+/* ══ صقر — المسارات ══ (‏D1036 بأمر المالك 2026-12-15: «أعِد تصميمَ تبويبات صقر كاملةً بواجهةٍ بسيطة»)
+   بطاقةٌ لكلّ مسار: قاعدتُه وخروجُه بسطرٍ واحد، وما ثبت به من القياس، وحدُّ صفقته، وزرُّ تفعيله للمالك.
+   والأرقامُ من القياس نفسِه (‏scripts/research/saqr_paths · ‏uoa_rule_probe) — لا تُخمَّن. */
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Play, Pause } from "lucide-react";
+import { marketApi } from "../../services/api";
+import { money, type SaqrState } from "./saqr";
+
+const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
+
+type P = { k: "trend" | "fwd" | "vol"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null };
+const PATHS: P[] = [
+  { k: "fwd", name: "مسار التدفّق", rule: "عقود الصفقات غير الاعتيادية في اتجاه السوق: بيعٌ في الهابط، وشراءٌ في الصاعد.",
+    exit: "البيع عند +200% والشراء عند +100%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
+    proof: "على أسعار الراصد الحقيقية: عقود البيع بهدف +200% متوسطها +31.9% للصفقة (911 صفقة).", limit: () => 200 },
+  { k: "vol", name: "زخم الحجم", rule: "سهمٌ بحجمٍ فوق 150% من متوسطه في يومٍ صاعد، والسوق صاعدٌ أو الخوف منخفض.",
+    exit: "عند +50% أو −50%، وإلا قبل الانتهاء بيومين.",
+    proof: "قِيس على 22 سنة: 61 مساراً يتفوّق على الدخول العشوائي في النصفين، مقابل لا شيء عشوائياً.", limit: () => 250 },
+  { k: "trend", name: "قاعدة الاتّجاه", rule: "شراءٌ عند السعر لصناديق المؤشرات والقطاعات والسوق صاعد، بأجلٍ أقربه إلى 45 يوماً.",
+    exit: "قبل الانتهاء بيومين، بلا هدفٍ ولا وقف.",
+    proof: "قِيست على 22 سنة: الفوز 42% ومتوسط الصفقة نحو +11% للصناديق.", limit: s => (s.settings?.per_trade as number) || null },
+];
+
+export default function SaqrPaths({ s, owner }: { s: SaqrState; owner: boolean }) {
+  const qc = useQueryClient();
+  const usd = money(s.ccy);
+  const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
+  return (
+    <section className="sqx" data-role="sqx">
+      {PATHS.map(p => {
+        const on = !!(s.settings as any)?.[p.k];
+        const lim = p.limit(s);
+        return (
+          <article key={p.k} className="sqx-card card" data-role="sqx-path" data-path={p.k} data-on={on ? "1" : "0"}>
+            <header className="sqx-head">
+              <b className="sqx-name">{p.name}</b>
+              <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>
+              {owner && (
+                <button type="button" className={(on ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => set.mutate({ [p.k]: !on })} disabled={set.isPending}
+                  data-role="sqx-toggle" aria-pressed={on}>
+                  {on ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تفعيل</>}
+                </button>
+              )}
+            </header>
+            <dl className="sqx-rows">
+              <div><dt>القاعدة</dt><dd>{p.rule}</dd></div>
+              <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
+              <div><dt>القياس</dt><dd>{p.proof}</dd></div>
+              <div><dt>حدّ الصفقة</dt><dd>{lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر"}</dd></div>
+            </dl>
+          </article>
+        );
+      })}
+    </section>
+  );
+}

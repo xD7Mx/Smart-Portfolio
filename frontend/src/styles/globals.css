@@ -5751,3 +5751,50 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   .sj-card { animation: none; }
   .sj-step::before, .sj-dot, .sj-hold > i { transition: none; }
 }
+
+/* ══ ‏D1036 صقر — تبويباتٌ بسيطة: ثلاثةٌ رئيسة (الصفقات · الأداء · المسارات) وصفُّ أدواتٍ صغيرٌ تحتها ══ */
+.sq-nav2 { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.sq-nav-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; }
+.sq-nav-main .seg-btn { justify-content: center; min-height: 40px; font-size: 14px; font-weight: 800; }
+.sq-nav-tools { display: flex; align-items: center; gap: 4px 2px; flex-wrap: wrap; padding-inline: 4px; }
+.sq-nav-lab { font-size: 11px; font-weight: 800; letter-spacing: .02em; color: var(--ink-muted); margin-inline-end: 4px; }
+.sq-tool { min-height: 32px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--ink-muted); background: transparent;
+  border: 1px solid transparent; transition: color var(--dur-1, 160ms) var(--ease-out), background-color var(--dur-1, 160ms) var(--ease-out); }
+.sq-tool:hover { color: var(--ink); }
+.sq-tool.on { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); }
+.sq-tool:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+
+/* الأداء */
+.sqp { display: flex; flex-direction: column; gap: 10px; text-align: right; }
+.sqp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.sqp-fig { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.sqp-fig b { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1.2; }
+.sqp-fig small { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+.sqp-fig .pos, .sqp-real.pos, .sqp-facts .pos { color: var(--pos-ink); }
+.sqp-fig .neg, .sqp-real.neg, .sqp-facts .neg { color: var(--neg-ink); }
+.sqp-lab { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); }
+.sqp-curve { width: 100%; height: 64px; display: block; }
+.sqp-curve .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sqp-curve.pos .line { stroke: var(--pos-ink); } .sqp-curve.neg .line { stroke: var(--neg-ink); }
+.sqp-curve .fill { stroke: none; opacity: .12; }
+.sqp-curve.pos .fill { fill: var(--pos-ink); } .sqp-curve.neg .fill { fill: var(--neg-ink); }
+.sqp-paths { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.sqp-path { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.sqp-ph { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.sqp-ph b { font-size: 14.5px; font-weight: 800; color: var(--ink); }
+.sqp-real { justify-self: end; font-size: 15px; font-weight: 800; color: var(--ink); }
+.sqp-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.sqp-facts dt { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.sqp-facts dd { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink); }
+
+/* المسارات */
+.sqx { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; text-align: right; }
+.sqx-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.sqx-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.sqx-name { font-size: 15px; font-weight: 800; color: var(--ink); }
+.sqx-head .sq-btn { justify-self: end; min-height: 32px; }
+.sqx-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.sqx-rows > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.sqx-rows dt { font-size: 11.5px; font-weight: 800; color: var(--ink-muted); }
+.sqx-rows dd { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .sqp-fig, .sqp-path, .sqx-card { animation: none; } .sq-tool { transition: none; } }

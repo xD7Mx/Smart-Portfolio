@@ -19,14 +19,19 @@ import OptionPicks from "../market/OptionPicks";
 import SaqrOpps from "./SaqrOpps";
 import SaqrUnusual from "./SaqrUnusual";
 import SaqrJourney from "./SaqrJourney";
+import SaqrPerf from "./SaqrPerf";
+import SaqrPaths from "./SaqrPaths";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
-type Tab = "trade" | "dash" | "portfolio" | "opps" | "options" | "unusual" | "log" | "rules";
+type Tab = "trade" | "perf" | "paths" | "dash" | "portfolio" | "opps" | "options" | "unusual" | "log" | "rules";
 /* ‏D769 (المالك): «المحفظةُ داخل صقر — بجانب لوحة المعلومات والسجل»؛ و‏D777: «خلِّ عقود الخيارات داخل صقر» — للسوق الأمريكيّ */
 /* ‏D784 (المالك): «في السوق السعوديّ بدلَ الإشارات الفرص» — و«يُطلع لي قائمة، سواءٌ السوقُ الأمريكيّ أو السعوديّ»: فرصُ مسح الرسم للسوقين */
 /* ‏D980 (المالك 2026-12-08: «اجعل لوحةَ المتابعة والمحفظة في تبويبٍ واحد بشكلٍ مرتّبٍ وواضح»): المحفظةُ ثمّ حالُ صقر في تبويبٍ واحد */
 /* ‏D1026 (المالك 2026-12-14: «ترشيحٌ ثمّ دخولٌ ثمّ خروجٌ بربح، بكلّ بساطة — والتعقيدُ في الخلفية»): «الصفقات» أوّلاً وافتراضاً للأمريكيّ */
-const TABS: [Tab, string, any][] = [["trade", "الصفقات", Target], ["dash", "المحفظة والمتابعة", Wallet], ["opps", "الفرص", Crosshair],
+/* ‏D1036 (المالك 2026-12-15: «أعِد تصميمَ تبويبات صقر كاملةً بواجهةٍ بسيطة» — ومثالُه «الصفقات»): ثلاثةُ تبويباتٍ رئيسةٍ للأمريكيّ
+   (الصفقات · الأداء · المسارات)، والأدواتُ التفصيليةُ صفٌّ ثانٍ صغيرٌ تحتها كما هي — لا يُحذف شيء */
+const MAIN: [Tab, string, any][] = [["trade", "الصفقات", Target], ["perf", "الأداء", BarChart3], ["paths", "المسارات", Layers]];
+const TABS: [Tab, string, any][] = [["dash", "المحفظة والمتابعة", Wallet], ["opps", "الفرص", Crosshair],
   ["options", "عقود الخيارات", Layers], ["unusual", "الصفقات غير الاعتيادية", Activity], ["log", "السجل", ScrollText], ["rules", "الإعدادات", SlidersHorizontal]];
 type NState = "ok" | "warn" | "off";
 
@@ -461,7 +466,7 @@ export default function SaqrDesk() {
   const usd = money(s?.ccy), susd = smoney(s?.ccy);
   const [tab0, setTab] = useState<Tab>(() => { try { return (localStorage.getItem("sp_saqr_tab") as Tab) || "trade"; } catch { return "trade"; } });
   // عقودُ الخيارات للسوق الأمريكيّ وحده (‏D778)، و«الفرص» للسوقين (‏D784 — وكانت «الإشارات» للسعوديّ وحده فتُقرأ «الفرص»)
-  const tab: Tab = (sa && (tab0 === "options" || tab0 === "unusual" || tab0 === "trade")) || tab0 === "portfolio" ? "dash" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980: «المحفظة» صارت في «المحفظة والمتابعة»
+  const tab: Tab = (sa && (tab0 === "options" || tab0 === "unusual" || tab0 === "trade" || tab0 === "perf" || tab0 === "paths")) || tab0 === "portfolio" ? "dash" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980: «المحفظة» صارت في «المحفظة والمتابعة»
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrToggle(on, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   /* ‏D771 (المالك): «زرٌّ أوقف التداولَ الآليّ — وهو يطلع العقودَ ويشتغل مثل السكرتير»: الأمريكيُّ ينفّذ أوامرَ المالك، وآلياً من قائمته إن شغّله */
@@ -470,12 +475,24 @@ export default function SaqrDesk() {
   const curve = useMemo(() => (s?.equity_curve || []).map(p => p[1]), [s?.equity_curve]);
   const sw = <MarketSwitch value={market} onChange={setMarket} />;
   const nav = (
-    <nav className="seg inline-flex sq-nav" role="tablist" aria-label="صقر" data-role="sq-nav">
-      {TABS.filter(([k]) => !(sa && (k === "options" || k === "unusual")) && !(sa && k === "trade")).map(([k, t, I]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} className={"seg-btn chip" + (tab === k ? " on" : "")} onClick={() => pick(k)} data-view={k}>
-          <I size={14} /> {t}
-        </button>
-      ))}
+    <nav className={"sq-nav" + (sa ? " seg inline-flex" : " sq-nav2")} role="tablist" aria-label="صقر" data-role="sq-nav">
+      {!sa && (
+        <div className="seg sq-nav-main" data-role="sq-nav-main">
+          {MAIN.map(([k, t, I]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={"seg-btn chip" + (tab === k ? " on" : "")} onClick={() => pick(k)} data-view={k}>
+              <I size={15} /> {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className={sa ? "contents" : "sq-nav-tools"} data-role="sq-nav-tools">
+        {!sa && <span className="sq-nav-lab">الأدوات</span>}
+        {TABS.filter(([k]) => !(sa && (k === "options" || k === "unusual"))).map(([k, t, I]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={(sa ? "seg-btn chip" : "sq-tool") + (tab === k ? " on" : "")} onClick={() => pick(k)} data-view={k}>
+            {sa && <I size={14} />} {t}
+          </button>
+        ))}
+      </div>
     </nav>
   );
   // ‏D777: عقودُ الخيارات لا تنتظر حالَ صقر — تُفتح فوراً
@@ -485,6 +502,8 @@ export default function SaqrDesk() {
       : tab === "opps" ? <div key="opps" className="sq-pane"><SaqrOpps market={market} /></div> : <div className="h-60 skeleton rounded-xl" />}</div>
   );
   const unreal = s.positions.reduce((a, p) => a + p.pl, 0);
+  /* ‏D1036: المساراتُ العاملة — والتداولُ الآليُّ المعتادُ زرُّه حين لا مسارَ يعمل وحده (لا يُخلط بها) */
+  const paths = sa ? 0 : (["trend", "fwd", "vol"] as const).filter(k => !!(s.settings as any)?.[k]).length;
   const busy = s.running?.on || run.isPending;
 
   return (
@@ -493,9 +512,10 @@ export default function SaqrDesk() {
       <header key={market} className="sq-head">
         <span className="sq-id"><SaqrEmblem size={30} live={s.on && sesOpen} /><b>صقر {sa ? "السعوديّ" : "الأمريكيّ"}</b>
           {sa ? <span className={"sq-pill " + (s.on ? (sesOpen ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{s.on ? (sesOpen ? "يعمل الآن" : "يعمل في الجلسة") : "موقوف"}</span>
+            : paths ? <span className={"sq-pill " + (sesOpen ? "s-open" : "s-pre")} data-role="sq-state">{`${paths} ${paths === 1 ? "مسارٌ يعمل" : "مسارات تعمل"}`}</span>
             : <span className={"sq-pill " + (s.settings?.auto ? (sesOpen ? "s-open" : "s-pre") : "s-pre")} data-role="sq-state">{s.settings?.auto ? (sesOpen ? "يتداول آلياً" : "آليٌّ في الجلسة") : "ينفّذ أوامرك"}</span>}
         </span>
-        <span className="sq-sub">{sa ? "أسهمُ الشركات" : "عقودُ الخيارات الطويلة"} · التنفيذُ بأسعار السوق الحقيقية</span>
+        <span className="sq-sub">{sa ? "أسهمُ الشركات" : paths ? "مساراتٌ مقيسة" : "عقودُ الخيارات الطويلة"} · التنفيذُ بأسعار السوق الحقيقية</span>
         {owner && (
           <span className="sq-acts">
             <button type="button" className="btn-ghost sq-btn" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" title={s.running?.msg || "دورةٌ الآن"}>
@@ -505,7 +525,7 @@ export default function SaqrDesk() {
               <button type="button" className={(s.on ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => toggle.mutate(!s.on)} disabled={toggle.isPending} data-role="sq-toggle">
                 {s.on ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تشغيل</>}
               </button>
-            ) : (
+            ) : paths ? null : (
               <button type="button" className={(s.settings?.auto ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => autoM.mutate(!s.settings?.auto)} disabled={autoM.isPending}
                 data-role="sq-auto" aria-pressed={!!s.settings?.auto}>
                 {s.settings?.auto ? <><Pause size={14} /> أوقف التداول الآليّ</> : <><Play size={14} /> شغّل التداول الآليّ</>}
@@ -515,7 +535,7 @@ export default function SaqrDesk() {
         )}
       </header>
 
-      {tab !== "trade" && <section className="sq-top">
+      {(tab === "dash" || sa) && <section className="sq-top">
         <Stat label="صفقات مفتوحة" k="open"><b><Num v={`${s.positions.length}`} /></b><span className="sq-muted">من <Num v={`${s.tier.seats}`} /></span></Stat>
         <Stat label="الربح/الخسارة الحالي" k="unreal"><b className={tone(unreal)}><Num v={susd(unreal)} /></b></Stat>
         <HubWrap s={s} sesOpen={sesOpen} />
@@ -527,6 +547,8 @@ export default function SaqrDesk() {
 
       <div key={tab} className="sq-pane">
         {tab === "trade" && !sa && <SaqrJourney s={s} owner={owner} />}
+        {tab === "perf" && !sa && <SaqrPerf s={s} />}
+        {tab === "paths" && !sa && <SaqrPaths s={s} owner={owner} />}
         {tab === "dash" && !sa && s.budget_advice && <BudgetCard a={s.budget_advice} usd={usd} />}
         {tab === "dash" && <SaqrPortfolio market={market} />}
         {tab === "dash" && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}

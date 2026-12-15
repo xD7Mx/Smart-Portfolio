@@ -249,7 +249,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const logs = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-log-row"]')].map(x => x.dataset.kind));
   await page.locator('[data-role="sq-nav"] [data-view="rules"]').click(); await page.waitForTimeout(500);
   const rules = await page.locator('[data-role="sq-rules"]').textContent().catch(() => "");
-  say(!navUs.includes("signals") && navUs.includes("options") && navUs[0] === "trade" && navUs[1] === "dash" /* ‏D1026: «الصفقات» أوّلاً */ && !navUs.includes("portfolio") /* ‏D980: المحفظةُ في «المحفظة والمتابعة» */ && await page.locator('[data-role="sl"]').count() === 0
+  say(!navUs.includes("signals") && navUs.includes("options") && navUs.slice(0, 4).join() === "trade,perf,paths,dash" /* ‏D1026 · ‏D1036: الرئيسةُ الثلاثة ثمّ الأدوات */ && !navUs.includes("portfolio") /* ‏D980: المحفظةُ في «المحفظة والمتابعة» */ && await page.locator('[data-role="sl"]').count() === 0
       && JSON.stringify(logs) === JSON.stringify(["buy", "sell", "alert", "info"]) && /150–430/.test(rules) && /10%/.test(rules) && !/هجوميّ/.test(rules),
       `${label}: ٥ لا «قائمةَ عقود» في صقر الأمريكيّ (‏D778 — «نكتفي بعقود الخيارات»)، والسجلُّ بأنواعه، والقواعدُ بأرقام العقود الطويلة`,
       JSON.stringify({ navUs, rules: (rules || "").slice(0, 50) }).slice(0, 240));
