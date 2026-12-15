@@ -5,7 +5,7 @@
 //   ١ غرفةُ التداول بلا إعداداتٍ محفوظة: لا لوحةَ ‏CVD (والرسمُ وستوك RSI وRSI ظاهرة)
 //   ٢ الإعداداتُ المحفوظةُ التي حملت ‏CVD بالافتراض القديم تُرحَّل مرّةً فيُطفأ — وما يُظهره المالكُ بعدها يبقى ظاهراً
 //   ٣ الجوال: سحبُ الإصبع عمودياً على الرسم يحرّك الأسعارَ داخل اللوحة (يُطفأ التلقائيّ ويظهر زرُّه كتريدنق فيو)، ولا تتحرّك الصفحة
-//   ٤ الجوال: ويبقى للصفحة ما تُمرَّر منه خارج الرسم (السحبُ فوقه يمرّرها)، وصفحةُ السهم على حالها (‏pan-y)
+//   ٤ الجوال: ويبقى للصفحة ما تُمرَّر منه خارج الرسم (السحبُ فوقه يمرّرها)، وصفحةُ الشركة مثلُها منذ ‏D1037 (‏pan-y)
 //    node scripts/audit/troom_touch_cvd_d929.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -130,9 +130,27 @@ for (const [label, vp] of [["الحاسوب", { width: 1440, height: 900 }], ["�
   await ctx.close();
 }
 {
+  /* ٤ب ‏D1037 (المالك 2026-12-15: «الرسمُ في صفحة الشركة ليس به مرونةُ تحريكٍ من عمود السعر، واللمسُ أحياناً يحرّك الصفحةَ لا الشموع»):
+     صفحةُ الشركة كالغرفة — الإصبعُ العموديُّ على رسمها يحرّك الأسعارَ لا الصفحة، والرسمُ لا يملأ الشاشة فتُمرَّر الصفحةُ من خارجه */
   const { ctx, page } = await open({ width: 390, height: 844 }, { sp_stock_view: "chart" }, "/portfolio/17");
+  const cdp = await ctx.newCDPSession(page);
+  const drag = async (x, y0, y1) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });
+    for (let i = 1; i <= 12; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 + (y1 - y0) * i / 12 }] }); await sleep(16); }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(700);
+  };
+  const scrolled = () => page.evaluate(() => window.scrollY + [...document.querySelectorAll("*")].reduce((a, e) => a + (e.scrollTop || 0), 0));
+  await page.locator('[data-role="pc-stage"]').first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(500);
   const ta = await page.evaluate(() => { const s = document.querySelector('[data-role="pc-stage"]'); return s ? [getComputedStyle(s).touchAction, getComputedStyle(s.querySelector("canvas") || s).touchAction] : []; });
-  say(ta.length === 2 && ta.every(v => v === "pan-y"), "٤ب صفحةُ السهم على حالها: الإصبعُ العموديُّ على رسمها للصفحة (pan-y)", ta.join(" · ") || "لا رسم");
+  const st = await page.locator('[data-role="pc-stage"]').first().boundingBox();
+  const axis = () => page.evaluate(() => { const cv = document.querySelector('[data-role="pc-stage"] table tr:first-child td:last-child canvas'); try { return cv ? cv.toDataURL() : ""; } catch { return ""; } });
+  const s0 = await scrolled(), a0 = await axis();
+  if (st) await drag(st.x + st.width * 0.45, st.y + st.height * 0.3, st.y + st.height * 0.3 + 120);
+  const s1 = await scrolled(), a1 = await axis();
+  say(ta.length === 2 && ta.every(v => v === "none") && st && st.height <= 844 * 0.75 && Math.abs(s1 - s0) < 2 && a0 && a0 !== a1,
+    "٤ب ‏D1037 صفحةُ الشركة كالغرفة: السحبُ العموديُّ على الرسم يحرّك الأسعار لا الصفحة، والرسمُ دون ثلاثة أرباع الشاشة",
+    `${ta.join(" · ") || "لا رسم"} · تمرير ${Math.round(s0)}→${Math.round(s1)} · محور ${a0 && a0 !== a1 ? "تحرّك" : "لم يتحرّك"} · ارتفاع ${st ? Math.round(st.height) : "—"}`);
   await ctx.close();
 }
 await browser.close();

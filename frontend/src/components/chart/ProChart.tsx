@@ -749,7 +749,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
          ‏D929 (المالك 2026-12-05: «على الجوال لا يمكن تحريك قائمة الأسعار للأعلى أو للأسفل — التحريكُ يحرّك الصفحة كلَّها لا لوحةَ الرسم
          كتريدنق فيو»): في غرفة التداول الإصبعُ العموديُّ للرسم (‏.chart-own-touch)، والصفحةُ تُمرَّر من خارجه؛ وفي صفحة السهم — رسمٌ داخل
          صفحةٍ طويلة — يبقى للصفحة كما أمر المالكُ قبلُ. */
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: !preset },
+      // ‏D1037 (المالك 2026-12-15: «الرسمُ في صفحة الشركة ليس به مرونةُ تحريكٍ من عمود السعر، واللمسُ أحياناً يحرّك الصفحةَ لا الشموع»):
+      // صفحةُ الشركة كالغرفة — الإصبعُ العموديُّ للرسم، والصفحةُ تُمرَّر من خارجه
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } },
       kineticScroll: { touch: true, mouse: true },
       localization: { locale: "en-US", timeFormatter: (t: any) => crossLabel(t) },
@@ -830,7 +832,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const onT0 = (e: TouchEvent) => {
       const r = box.getBoundingClientRect(), t = e.touches[0];
       let h0 = 0; try { h0 = chart.paneSize(0).height; } catch { /* لم يُرسم بعد */ }
-      t0 = !preset && e.touches.length === 1 && t && t.clientY - r.top < h0 ? { x: t.clientX, y: t.clientY } : null;
+      t0 = e.touches.length === 1 && t && t.clientY - r.top < h0 ? { x: t.clientX, y: t.clientY } : null;   // ‏D1037: وصفحةُ الشركة أيضاً
     };
     const onT1 = (e: TouchEvent) => {
       const t = e.touches[0];
@@ -1675,7 +1677,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         )}
 
         <div className="pc-main">
-        <div className={`pc-stage chart-lock${preset ? "" : " chart-own-touch"}`} style={{ height: stageH }} data-role="pc-stage" data-noswipe>
+        <div className="pc-stage chart-lock chart-own-touch" style={{ height: stageH }} data-role="pc-stage" data-noswipe>
           <div ref={boxRef} className="pc-box" />
           {!mini && (
             <button ref={plusRef} type="button" className="pc-plus" style={{ right: axisW }} data-role="pc-plus" data-on="0"

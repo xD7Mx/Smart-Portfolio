@@ -4796,9 +4796,9 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .swh-pill-code { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 /* ‏D1015: نقطةُ حالة السوق شارةٌ على زاوية شعار الكبسولة يحوطها لونُ الصفحة — وصفحةُ الشركة سطرٌ أسفلَ الأسطوانة المفتوحة */
 .swh-pill-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
-/* ‏D1028 · ‏D1035 (المالك: «علامةُ الحالة خلِّها باليمين أعلى»): الشارةُ على زاوية الكبسولة العليا اليمنى، لا تمسّ الشعارَ ولا الرمز */
+/* ‏D1028 · ‏D1035 · ‏D1037 (المالك 2026-12-15: «خلِّ الحالةَ للرمز يساراً أسفل»): الشارةُ على زاوية الكبسولة السفلى اليسرى، تحت الرمز لا عليه */
 .swh-pill:has(.swh-badge) { position: relative; }
-.swh-badge { position: absolute; inset-inline-start: -2px; top: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
+.swh-badge { position: absolute; inset-inline-end: -2px; bottom: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
   background: var(--bg); pointer-events: none; }   /* ‏D1028 (المالك: «بالأسفل أجمل وعلى اليمين، وأعطِ مساحةً أكثرَ لأيقونة الشركة»): على زاوية الكبسولة السفلى اليمنى، والشعارُ مُبعَدٌ عنها بحشوة الكبسولة */
 .swh-info { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; border-top: 1px solid var(--hairline);
   border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }

@@ -122,12 +122,13 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     const b2 = await page.evaluate(() => {
       const m = document.querySelector('[data-role="troom-mhead"]');
       const R = e => e?.getBoundingClientRect();
-      const bd = R(m.querySelector(".swh-badge")), lg = R(m.querySelector(".swh-pill-logo")), pill = m.querySelector(".swh-pill");
-      return { top: bd && lg ? Math.round(lg.top - bd.bottom) : null, right: bd && lg ? Math.round(bd.right - lg.right) : null,
+      const bd = R(m.querySelector(".swh-badge")), cd = R(m.querySelector(".swh-pill-code")), pill = m.querySelector(".swh-pill");
+      /* ‏D1037 (المالك: «خلِّ الحالةَ للرمز يساراً أسفل»): الشارةُ تحت الرمز (أعلاها دون أسفله) وعلى يساره */
+      return { below: bd && cd ? Math.round(bd.top - cd.bottom) : null, left: bd && cd ? Math.round(cd.left - bd.left) : null,
         pad: pill ? parseFloat(getComputedStyle(pill).paddingRight) : null, us: !!m.querySelector(".troom-oc") };
     });
-    say(b2.top != null && b2.top >= 0 && b2.right >= 0 && (b2.us || b2.pad >= 8),
-      `${label}: ٤د ‏D1035 شارةُ الحالة أعلى الشعار يميناً، والكبسولةُ أوسع (‏≥8px) في الصفّ السعوديّ`, JSON.stringify(b2));
+    say(b2.below != null && b2.below >= 0 && b2.left >= 0 && (b2.us || b2.pad >= 8),
+      `${label}: ٤د ‏D1035 · ‏D1037 شارةُ الحالة أسفلَ الرمز يساراً، والكبسولةُ أوسع (‏≥8px) في الصفّ السعوديّ`, JSON.stringify(b2));
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');

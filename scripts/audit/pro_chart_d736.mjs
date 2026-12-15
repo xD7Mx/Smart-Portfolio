@@ -125,7 +125,7 @@ const pkg = JSON.parse(rd("package.json") || "{}");
 const code = pc.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
 say(/from "lightweight-charts"/.test(pc) && /^\d+\.\d+\.\d+$/.test(pkg.dependencies?.["lightweight-charts"] || "") && !/unpkg\.com/.test(code),
     "٦ مكتبةُ الرسم مع التطبيق بإصدارٍ مثبَّت — لا تُنزَّل من الشبكة عند فتح الرسم", pkg.dependencies?.["lightweight-charts"] || "غير مثبَّتة");
-say(!/fitContent\(/.test(code) && /setVisibleLogicalRange\(/.test(code) && /mouseWheel: true/.test(code) && /pinch: true/.test(code) && /vertTouchDrag: !preset/.test(code)
+say(!/fitContent\(/.test(code) && /setVisibleLogicalRange\(/.test(code) && /mouseWheel: true/.test(code) && /pinch: true/.test(code) && /vertTouchDrag: true/.test(code) /* ‏D1037: وصفحةُ الشركة أيضاً */
     && (code.match(/createChart\(/g) || []).length === 1,
     "٧ الرسمُ يُنشأ مرّةً، ومشهدُه آخرُ الشموع بعرضٍ مقروء (لا الكلُّ محشوراً)، والعجلةُ والقرصُ يكبّران، والإصبعُ العموديُّ للرسم في الغرفة (‏D929) وللصفحة في صفحة السهم");
 // ‏D781: نقرةُ المكتبة لا تُستعمل للرسم أبداً — نقرةٌ واحدةٌ تفتح إعدادات المؤشّر الذي تحت المؤشّر (والرسمُ طبقتُه فوقها تلتقط الإصبع)
