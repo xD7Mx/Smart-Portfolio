@@ -4796,8 +4796,10 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 .swh-pill-code { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 /* ‏D1015: نقطةُ حالة السوق شارةٌ على زاوية شعار الكبسولة يحوطها لونُ الصفحة — وصفحةُ الشركة سطرٌ أسفلَ الأسطوانة المفتوحة */
 .swh-pill-logo { position: relative; display: inline-grid; place-items: center; flex: none; }
-.swh-badge { position: absolute; inset-inline-start: -3px; bottom: -3px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--raised); pointer-events: none; }
+/* ‏D1028 (المالك 2026-12-15: «الحالةُ تغطّي الرمزَ أو الأيقونة»): الشارةُ لا تمسّ الشعارَ ولا الرمز */
+.swh-pill:has(.swh-badge) { position: relative; }
+.swh-badge { position: absolute; inset-inline-end: -4px; top: -6px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bg); pointer-events: none; }   /* على زاوية الكبسولة العليا خارجَ الشعار والرمز — بلا عرضٍ زائدٍ في الصفّ */
 .swh-info { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; border-top: 1px solid var(--hairline);
   border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }
 .swh-info:hover, .swh-info:focus-visible { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); }
@@ -4836,7 +4838,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .lq-px-wrap { flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }   /* السعرُ ونسبتُه تحته — بلا عرضٍ زائدٍ يُفيض الصفّ */
   .troom-mhead .lq-ch { font-size: 10.5px; }
   .troom-mhead .lq { order: 1; margin-inline-start: 2px; margin-inline-end: 0; flex: none; }
-  .troom-mhead .troom-qsearch { order: 1; margin-inline-start: 4px; margin-inline-end: auto; width: 40px; padding-inline-end: 8px; justify-content: flex-start; }   /* ‏D1008: فسحةٌ ثابتةٌ قبل «+» ولو امتلأ الصفّ */   /* ‏D1004: الرمزُ ثمّ السعرُ ثمّ البحث، والأيقوناتُ بعدها */
+  .troom-mhead .troom-qsearch { order: 1; margin-inline-start: 4px; margin-inline-end: 0; width: 40px; padding-inline-end: 8px; justify-content: flex-start; }   /* ‏D1008: فسحةٌ ثابتةٌ قبل «+» ولو امتلأ الصفّ */   /* ‏D1004: الرمزُ ثمّ السعرُ ثمّ البحث، والأيقوناتُ بعدها */
   /* والحقلُ المفتوحُ يمتدّ على عرض الصفّ كلّه — من الأيقونة كان يخرج عن الشاشة (قِيس: حافّتُه ‎−46px) */
   .troom-mhead { position: relative; }
   /* مفتوحاً وحده: غلافُ مكوّن البحث نفسِه كان مرجعَ الموضع (‏24px)، فيُطلَق ليصير الصفُّ مرجعَه — ومغلقاً تبقى الأيقونةُ في مكانها */
@@ -4849,7 +4851,13 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
      ‎36px‎ ارتفاعاً وعرضاً أدنى، وانحناءٌ واحد، وسطحُ ‏btn-ghost (‏--surface) بلا حدّ، وحبرٌ ثانويٌّ واحد (ونجمةُ التحليل الذهبيةُ هويّتُها) */
   .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc), .troom-mhead .troom-qsearch .inline-search:not([data-open="1"]) {
     box-sizing: border-box; min-width: 32px; height: 36px; min-height: 36px; padding: 0 7px; border-radius: .75rem;
-    background: var(--surface); border: 1px solid transparent; color: var(--ink-muted); justify-content: center; }   /* سطحُ فصيلة ‏btn-ghost نفسُه في المظهرين */
+    background: transparent; border: 1px solid transparent; color: var(--ink-muted); justify-content: center; }   /* ‏D1028 (المالك 2026-12-15: «اجعل الأيقوناتِ بدون مربّعات»): أيقونةٌ بلا صندوق، وهدفُ اللمس كما هو */
+  /* ‏D1028: وفي الفاتح يغلب سطحُ ‏html.light .btn-ghost — فتُطفأ الخلفيةُ في المظهرين صراحةً */
+  html .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc),
+  html .troom-mhead :is(.troom-plus, .ee-btn, .troom-wide-btn, .troom-lay-btn, .troom-oc):hover { background: transparent; border-color: transparent; }
+  /* ‏D1028 (المالك: «الأيقوناتُ غيرُ مرتّبة، توجد مساحةٌ غيرُ مستغلّة»): الفسحةُ الباقية بعد البحث تُقسَم بالتساوي بين الأيقونات */
+  .troom-mhead > .troom-ident > :is(.troom-addw, .troom-inlist, .ee-btn, .troom-layctl, .troom-wide-btn, .troom-oc),
+  .troom-mhead > :is(.troom-addw, .troom-inlist, .ee-btn, .troom-layctl, .troom-wide-btn, .troom-oc) { margin-inline-start: auto; }
   .troom-mhead .troom-qsearch { width: 36px; height: 36px; margin-inline-start: 1px; padding-inline-end: 4px; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎4px‎ قبل «+» */
   /* ‏D1012: الصفُّ الأمريكيُّ أطولُ (رمزٌ أعرض و«عقود الخيارات») — فالحشوُ الجانبيُّ أصغرُ والفواصلُ ‎1px‎ بين الرقاقات حتى يتّسع سطراً واحداً بلا فيض */
   .troom-mhead { column-gap: 1px; padding-inline: 4px; }

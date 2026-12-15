@@ -166,8 +166,10 @@ export default function SymbolWheel({ items: list, current, currentLabel, onPick
       <button type="button" className="swh-pill" data-role="troom-dock-sym" aria-haspopup="listbox" aria-expanded={open}
         aria-label={`الرمز ${it?.label || ""} — اسحب للأعلى أو الأسفل لتبديله، أو اضغط لاختياره`}
         onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={cancel} onKeyDown={onKey}>
-        {logo && it && <span className="swh-pill-logo">{logo(it.s, 22)}{badge && <span className="swh-badge" data-role="troom-sdot">{badge}</span>}</span>}
+        {logo && it && <span className="swh-pill-logo">{logo(it.s, 22)}</span>}
         <bdi dir="ltr" className="swh-pill-code">{it?.label}</bdi>
+        {/* ‏D1028 (المالك 2026-12-15: «الحالةُ تغطّي الرمزَ أو الأيقونة»): الشارةُ بعد الرمز لا على زاوية الشعار */}
+        {logo && it && badge && <span className="swh-badge" data-role="troom-sdot">{badge}</span>}
       </button>
     </div>
   );

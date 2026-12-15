@@ -101,6 +101,22 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
         && chips.every(c => c.h >= 36 && c.w >= 32),
       `${label}: ٤ ‏D1012 أيقوناتُ الصفّ رقاقةٌ واحدة (البحثُ و«+» وأزرارُ الأدوات): ارتفاعٌ ‎36px‎ وعرضٌ ‎≥32px‎ وانحناءٌ وسطحٌ وحدٌّ وحبرٌ واحد`,
       JSON.stringify(chips.map(c => [c.k, c.h, c.w, c.rad, c.bg, c.ink])));
+    /* ٤ج ‏D1028 (المالك 2026-12-15 بصورة: «الحالةُ تغطّي الرمز · الأيقوناتُ غيرُ مرتّبة ومساحةٌ غيرُ مستغلّة · بدون مربّعات»):
+       شارةُ الحالة لا تمسّ الشعارَ ولا الرمز، والأيقوناتُ بلا سطح، والفسحاتُ بينها — ومن البحث إلى أوّلها — متساويةٌ بلا فراغٍ متروك */
+    const g = await page.evaluate(() => {
+      const R = e => { const r = e?.getBoundingClientRect(); return r && r.width ? { l: r.left, r: r.right, t: r.top, b: r.bottom } : null; };
+      const m = document.querySelector('[data-role="troom-mhead"]');
+      const hit = (a, b) => !!(a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5);
+      const badge = R(m.querySelector(".swh-badge")), logo = R(m.querySelector(".swh-pill-logo")), code = R(m.querySelector(".swh-pill-code"));
+      const icons = [...m.querySelectorAll(':scope > .troom-ident > :is(.troom-addw, .troom-inlist, .ee-btn, .troom-layctl, .troom-wide-btn, .troom-oc), :scope > :is(.troom-addw, .troom-inlist, .ee-btn, .troom-layctl, .troom-wide-btn, .troom-oc)')]
+        .map(R).filter(Boolean).sort((a, b) => b.r - a.r);
+      const qs = R(m.querySelector(".troom-qsearch"));
+      const gaps = [qs && icons[0] ? qs.l - icons[0].r : null, ...icons.slice(1).map((x, i) => icons[i].l - x.r)].map(v => v == null ? null : Math.round(v));
+      return { badge: !!badge, onLogo: hit(badge, logo), onCode: hit(badge, code), gaps };
+    });
+    const gs = g.gaps.filter(v => v != null);
+    say(g.badge && !g.onLogo && !g.onCode && gs.length >= 4 && Math.max(...gs) - Math.min(...gs) <= 2 && chips.every(c => c.bg === "rgba(0, 0, 0, 0)"),
+      `${label}: ٤ج ‏D1028 الشارةُ لا تمسّ الشعارَ ولا الرمز، والأيقوناتُ بلا مربّعات، والفسحاتُ متساويةٌ من البحث إلى آخر أيقونة`, JSON.stringify(g));
   }
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');

@@ -7,7 +7,7 @@
 //  ٢ سحبُ الفأرة عمودياً في اللوحة يحرّك الأسعار (المدى يتغيّر) ويُظهر زرَّ العودة؛ والعودةُ تلائم من جديد ويختفي زرُّها والتلقائيُّ مطفأ
 //  ٣ «تلقائي» يشغّله (والسحبُ العموديُّ لا يحرّك الأسعار حينها كما في المكتبة) ثمّ يطفئه — ويبقى مشغَّلاً بإرادة المالك عند تبديل الإطار
 //  ٤ تبديلُ الإطار وهو مطفأ: يلائم المشهدَ الجديد والتلقائيُّ مطفأ
-//  ٥ صفحةُ السهم كما كانت: التلقائيُّ مشغَّل
+//  ٥ ‏D1028: صفحةُ الشركة كالغرفة — التلقائيُّ مطفأٌ افتراضاً
 //    node scripts/audit/chart_auto_d994.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync, readFileSync } from "node:fs";
@@ -136,8 +136,9 @@ await ctx.close();
 {
   const pc = readFileSync(join(FRONT, "src/components/chart/ProChart.tsx"), "utf-8");
   const poc = readFileSync(join(FRONT, "src/components/analysis/PriceOrChart.tsx"), "utf-8");
-  say(/const freeDefault = !preset;/.test(pc) && /if \(!freeDefault \|\| stickyAuto\.current\) return;/.test(pc) && /<ProChart [^>]*preset="stock"/.test(poc),
-    "٥ صفحةُ السهم كما كانت: رسمُها بـ‏preset فالتلقائيُّ فيها مشغَّلٌ كما كان، والإطفاءُ الافتراضيُّ للغرفة وحدها");
+  /* ‏D1028 (المالك 2026-12-15: «ألغِ التلقائيَّ للرسم البيانيّ في صفحة الشركة»): الإطفاءُ الافتراضيُّ للغرفة وصفحة الشركة معاً */
+  say(/const freeDefault = true;/.test(pc) && /if \(!freeDefault \|\| stickyAuto\.current\) return;/.test(pc) && /<ProChart [^>]*preset="stock"/.test(poc),
+    "٥ ‏D1028 صفحةُ الشركة كالغرفة: التلقائيُّ مطفأٌ افتراضاً (تلائم مرّةً ثمّ تتحرّك حرّة)، وزرُّ «تلقائي» يشغّله بإرادة المالك");
 }
 await browser.close();
 stop();
