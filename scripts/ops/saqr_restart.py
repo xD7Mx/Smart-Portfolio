@@ -41,7 +41,7 @@ async def restart(client, market: str, amount: float | None = None) -> dict:
         amount = float(amount if amount is not None else (before.get("capital") or 0))
         if not (10 <= amount <= 1_000_000):
             raise SystemExit(f"✘ رأسُ مال التجربة الحاليّة غيرُ صالح ({amount}) — لم يتغيّر شيء")
-        r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market}, headers=H)
+        r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market, "force": True}, headers=H)   # ‏D1055: بأمر المالك ولو كانت مراكزُ قائمة — تُحفظ في الأرشيف
         if r1.status_code != 200:
             raise SystemExit(f"✘ رُفض الطلب ({r1.status_code}): {(r1.json() or {}).get('detail')} — لم يتغيّر شيء")
         after = r1.json()["data"]

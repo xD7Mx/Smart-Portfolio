@@ -4814,7 +4814,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 /* في صفّ الجوال غيرِ المكبَّر: الكبسولةُ بارتفاع رقاقات الصفّ (‏36px) فلا تعلو عليها ولا تُفيضه */
 .troom-mhead .swh-pill { min-height: 36px; gap: 10px; padding-inline: 8px 14px; font-size: 14.5px; border-width: 0; }   /* ‏D1059 (المالك 2026-12-16: «أضف مسافةً منطقيةً بين أيقونة الرمز واسمه»): الحلقةُ تمتدّ ‎3px‎ حول الشعار، فالفسحةُ المرئيّةُ ‎7px‎ */   /* ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر»): فسحةٌ للرمز */
 /* والصفُّ الأمريكيُّ أطول («عقود الخيارات» ورمزٌ أعرض — قِيس: يفيض ‎43px‎ بالسعة كاملة) فكبسولتُه بسعتها السابقة */
-.troom-mhead:has(.troom-oc) .swh-pill { gap: 8px; padding-inline: 4px 5px; font-size: 13.5px; }   /* ‏D1059: والصفُّ الأمريكيُّ أضيق — ‎5px‎ مرئيّة، والحشوُ ينقص بقدر ما زادت */   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
+.troom-mhead:has(.troom-oc) .swh-pill { gap: 8px; padding-inline: 4px 3px; font-size: 13.5px; }   /* ‏D1059: والصفُّ الأمريكيُّ أضيق — ‎5px‎ مرئيّة، والحشوُ ينقص بقدر ما زادت (قِيس: ‎4px 5px‎ يُفيضه ‎2px‎) */   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
 .troom-mhead .swh-pill-logo > :not(.swh-badge) { width: 22px; height: 22px; }   /* ‏D1040: والحلقةُ تحيط به لا تُقاس مثلَه */
 .troom-mhead .swh-dock { z-index: 12; }
 @media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }

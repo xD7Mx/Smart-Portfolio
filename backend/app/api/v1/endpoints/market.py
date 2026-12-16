@@ -2762,7 +2762,7 @@ async def saqr_capital(payload: dict):
         amount = 0
     if not (payload or {}).get("confirm") or not (10 <= amount <= 1_000_000):
         raise HTTPException(status_code=422, detail="رأسُ المال بين 10 و1,000,000، وبتأكيدٍ صريح.")
-    if SQ.load(m).get("positions"):                               # ‏D1055: المحفظةُ الجديدة لا تترك مركزاً قائماً بلا متابعة
+    if SQ.load(m).get("positions") and not (payload or {}).get("force"):   # ‏D1055: المحفظةُ الجديدة لا تترك مركزاً قائماً بلا متابعة — إلا بمهمّة المالك (‏D920)
         raise HTTPException(status_code=409, detail="أغلقِ المراكزَ المفتوحة أوّلاً — لا تبدأ محفظةٌ جديدة ومراكزُها قائمة.")
     await SQ.set_capital(amount, m)
     return success_response(SQ.view(m))

@@ -136,7 +136,9 @@ if _old5 is None:
 else:
     os.environ["SP_STATE_DIR"] = _old5
 check(not _n5["closed"] and _n5["capital"] == 1000 and _n5["settings"].get("per_trade") == 1500 and _v5["record"].get("fwd", {}).get("n") == 1
-      and _v5["record"]["fwd"]["avg"] == 213.8 and "أغلقِ المراكزَ المفتوحة أوّلاً" in _mk5,
+      and _v5["record"]["fwd"]["avg"] == 213.8 and "أغلقِ المراكزَ المفتوحة أوّلاً" in _mk5 and 'not (payload or {}).get("force")' in _mk5
+      and '"force": True' in (ROOT / "scripts/ops/saqr_restart.py").read_text(encoding="utf-8")
+      and "force" not in (ROOT / "frontend/src/services/api.ts").read_text(encoding="utf-8").split("saqrCapital:")[1].split("\n")[0],
       "١٥ ‏D1055 محفظةٌ جديدة: السجلُّ نظيفٌ والأوامرُ كما هي، ونسبُ المسار باقيةٌ منذ بدأ (‏fwd: 1 · +213.8٪)، ولا تبدأ ومراكزُها قائمة", str(_v5.get("record")))
 
 # ١٦ ‏D1056: العقدُ لا يتجاوز 200$ ولا ربعَ المحفظة — والمحفظةُ الجديدة تُعرض بصفقاتها وحدها
