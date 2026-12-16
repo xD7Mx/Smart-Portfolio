@@ -5820,7 +5820,7 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqb { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; text-align: right; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
 .sqb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sqb-name { font-size: 14.5px; font-weight: 800; color: var(--ink); }
-.sqb-at { margin-inline-start: auto; font-size: 11.5px; font-weight: 700; color: var(--ink-muted); }
+.sqb-at { flex: 1 1 auto; text-align: end; font-size: 11.5px; font-weight: 700; color: var(--ink-muted); }   /* يملأ ما بقي ويصطفّ في آخره (لا هامشاً تلقائيّاً: ‏accounts_d878 ٤) */
 .sqb-err { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--warn-ink); }
 .sqb-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .sqb-figs > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
