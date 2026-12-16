@@ -4,7 +4,7 @@
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
 import { useAuthStore } from "../../store/authStore";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { useBroker, money, smoney, tone, hhmm, type BkContract } from "./saqr";
+import { useBroker, money, smoney, tone, hhmm, stamp, type BkContract } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -21,6 +21,9 @@ const sub = (c: BkContract) => {
   return c.sec === "OPT" ? (d ? `عقد خيار · ${dayMonth(d)}` : "عقد خيار") : c.sec === "STK" ? "سهم" : c.sec;
 };
 const SIDE: Record<string, string> = { BOT: "شراء", BUY: "شراء", SLD: "بيع", SELL: "بيع" };
+/* ‏D1067: حالُ الأمر في سجلّ IBKR بالعربية — وما لا يُعرف يُعرض كما جاء */
+const STATUS: Record<string, string> = { Filled: "منفَّذ", Cancelled: "ملغى", ApiCancelled: "ملغى", Inactive: "غير نشط", Submitted: "مُرسَل",
+  PreSubmitted: "بانتظار التفعيل", PendingSubmit: "قيد الإرسال", PendingCancel: "قيد الإلغاء" };
 /* ‏IBKR تعطي متوسّطَ تكلفة العقد مضروباً في مضاعفه (100) وسعرَه السوقيَّ للسهم الواحد — فيُعرضان بوحدةٍ واحدة */
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
@@ -34,6 +37,7 @@ export default function SaqrBroker() {
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
   const sm = snap?.summary;
   const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, 0)} />);
+  const pl = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={susd(x)} className={tone(x)} />);
   return (
     <section className="sqb card card-rise" data-role="sqb" data-live={live ? "1" : "0"}>
       <header className="sqb-head">
@@ -49,6 +53,12 @@ export default function SaqrBroker() {
             <div><span className="sqp-lab">صافي السيولة</span><b>{fig(sm?.NetLiquidation)}</b></div>
             <div><span className="sqp-lab">النقد</span><b>{fig(sm?.TotalCashValue)}</b></div>
             <div><span className="sqp-lab">القوّة الشرائية</span><b>{fig(sm?.BuyingPower)}</b></div>
+          </div>
+          {/* ‏D1067 (المالك 2026-12-16: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق اراها حتى لا احتاج للدخول»): ربحُ اليوم كما تحسبه IBKR */}
+          <div className="sqb-figs" data-role="sqb-pnl">
+            <div><span className="sqp-lab">ربح اليوم</span><b>{pl(snap.pnl?.daily)}</b></div>
+            <div><span className="sqp-lab">غير المحقّق</span><b>{pl(snap.pnl?.unreal ?? sm?.UnrealizedPnL)}</b></div>
+            <div><span className="sqp-lab">المحقّق</span><b>{pl(snap.pnl?.real ?? sm?.RealizedPnL)}</b></div>
           </div>
           <h4 className="sqb-h">المراكز المفتوحة</h4>
           {snap.positions.length ? (
@@ -87,6 +97,19 @@ export default function SaqrBroker() {
               ))}
             </ul>
           ) : <p className="sqb-empty" data-role="sqb-fills-empty">لا توجد تنفيذات اليوم حالياً.</p>}
+          {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR */}
+          <h4 className="sqb-h">سجلّ الأوامر</h4>
+          {snap.history?.length ? (
+            <ul className="sqb-list" data-role="sqb-history">
+              {snap.history.slice(0, 10).map((h, i) => (
+                <li key={`h-${i}`} data-status={h.status}>
+                  <span className="t">{SIDE[h.side] || h.side} · {title(h)}</span>
+                  <span className={"sq-pill " + (h.status === "Filled" ? "s-open" : "s-closed")}>{STATUS[h.status] || h.status}</span>
+                  <span className="d">الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && <> · بمتوسّط <Num v={usd(h.avg)} /></>}{h.t && <> · <Num v={stamp(h.t)} /></>}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="sqb-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>}
         </>
       ) : <p className="sqb-empty" data-role="sqb-none">لا توجد قراءةٌ من الحساب حالياً.</p>}
     </section>

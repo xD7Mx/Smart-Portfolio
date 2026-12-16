@@ -66,6 +66,7 @@ class Link:
         self.since: float | None = None
         self.err = ""
         self.refused = False
+        self.pnl = None
 
     def connected(self) -> bool:
         return bool(self.ib.isConnected()) and paper_ok(self.accts)
@@ -83,6 +84,10 @@ class Link:
             self.ib.disconnect()
             return
         self.refused, self.since, self.err = False, time.time(), ""
+        try:   # ‏D1067: ربحُ اليوم كما تحسبه IBKR — اشتراكٌ يتحدّث وحده ما دام الاتّصال
+            self.pnl = self.ib.reqPnL(self.accts[0])
+        except Exception:
+            self.pnl = None
 
     async def keep(self) -> None:
         while True:
@@ -122,8 +127,24 @@ class Link:
             fl.append({**_contract(f.contract), "t": e.time.isoformat() if e.time else None, "side": e.side,
                        "qty": num(e.shares), "px": num(e.price), "ref": e.orderRef or None, "exec": e.execId,
                        "fee": num(cr.commission) if cr else None})
+        pn = self.pnl
+        pnl = {"daily": num(getattr(pn, "dailyPnL", None)), "unreal": num(getattr(pn, "unrealizedPnL", None)),
+               "real": num(getattr(pn, "realizedPnL", None))}
+        # ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاةُ كما في تبويب الأوامر في IBKR (أحدثُها أوّلاً، عشرون على الأكثر)
+        try:
+            done = await asyncio.wait_for(ib.reqCompletedOrdersAsync(False), 15)
+        except asyncio.TimeoutError:
+            done = []
+        hist = []
+        for t in done:
+            last = t.log[-1].time if getattr(t, "log", None) else None
+            hist.append({**_contract(t.contract), "side": t.order.action, "qty": num(t.order.totalQuantity),
+                         "type": t.order.orderType, "lmt": num(t.order.lmtPrice), "status": t.orderStatus.status,
+                         "filled": num(t.orderStatus.filled), "avg": num(t.orderStatus.avgFillPrice) or None,
+                         "ref": t.order.orderRef or None, "t": last.isoformat() if last else None})
+        hist.sort(key=lambda h: h["t"] or "", reverse=True)
         return {"account": mask(acct), "paper": True, "ccy": ccy, "at": dt.datetime.now(dt.timezone.utc).isoformat(),
-                "summary": summary, "positions": positions, "orders": orders, "fills": fl}
+                "summary": summary, "pnl": pnl, "positions": positions, "orders": orders, "fills": fl, "history": hist[:20]}
 
 
 def _reply(code: int, body: dict) -> bytes:

@@ -8,7 +8,7 @@
   ٣ الصورة: مثبّتُ IBKR الرسميّ، وIBC بإصدارٍ وبصمةٍ مثبّتَين، ومكتباتُ الوسيط بإصداراتٍ مثبّتة؛ والتشغيلُ يرفض غيرَ التجريبيّ،
     ويقرأ بياناتِ الدخول بلا تنفيذ، ولا يمرّرها في سطر أمر، والقراءةُ فقط هي الأصل
   ٤ الوسيط: لا يقبل إلا حساباً يبدأ بـDU (وغيرُه يُقطع ولا يُعرض)، ويُقنّع رقمَ الحساب، ويرفض بلا رمز أو برمزٍ خاطئ،
-    ولا يعرف إلا GET، ولا رقمَ مقدَّراً (‏nan وأكبرُ عددٍ ⇒ None) — ولا مسارَ لأمرٍ في شيفرته
+    ولا يعرف إلا GET، ولا رقمَ مقدَّراً (‏nan وأكبرُ عددٍ ⇒ None) — ولا مسارَ لأمرٍ في شيفرته؛ و‏D1067 ربحُ اليوم وسجلُّ الأوامر
   ٥ عميلُ خادم التطبيق: بلا رمز «غير مربوط» ولا طلبَ يخرج؛ وما لا يقول إنه تجريبيٌّ يُرفض مرّةً ثانية
   ٦ المسار ‎/market/saqr/broker‎ للمالك وحده — والعضو لا يصل إليه
   ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، وكلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع
@@ -125,6 +125,17 @@ class FakeIB:
     async def reqExecutionsAsync(self):
         return []
 
+    def reqPnL(self, acct):   # ‏D1067
+        return NS(dailyPnL=12.5, unrealizedPnL=float("nan"), realizedPnL=0.0)
+
+    async def reqCompletedOrdersAsync(self, apiOnly):   # ‏D1067
+        c = NS(symbol="QQQ", secType="OPT", right="P", strike=610.0, lastTradeDateOrContractMonth="20261215",
+               multiplier="100", conId=2, localSymbol="QQQ 261215P00610000", currency="USD")
+        mk = lambda st, f, avg, h: NS(contract=c, order=NS(action="BUY", totalQuantity=2.0, orderType="LMT", lmtPrice=0.5, orderRef="saqr:x"),
+                                      orderStatus=NS(status=st, filled=f, avgFillPrice=avg),
+                                      log=[NS(time=__import__("datetime").datetime(2026, 12, 15, h, 0, tzinfo=__import__("datetime").timezone.utc))])
+        return [mk("Cancelled", 0.0, 0.0, 14), mk("Filled", 2.0, 0.49, 16)]
+
 
 async def scenario():
     BR.token = lambda: "t0k"
@@ -159,6 +170,11 @@ pos = (S.get("positions") or [{}])[0]
 check(summ.get("NetLiquidation") == 1015725.5 and summ.get("TotalCashValue") is None and summ.get("BuyingPower") is None
       and summ.get("AvailableFunds") is None and pos.get("px") is None and pos.get("upnl") is None and pos.get("qty") == 2.0,
       "٤ه لا رقمَ مقدَّراً: nan وأكبرُ عددٍ وقيمةُ حسابٍ آخر ⇒ غير متوفّر", json.dumps(summ, ensure_ascii=False))
+PN, HI = S.get("pnl") or {}, S.get("history") or []
+check(PN == {"daily": 12.5, "unreal": None, "real": 0.0} and [h["status"] for h in HI] == ["Filled", "Cancelled"]
+      and HI[0]["avg"] == 0.49 and HI[1]["avg"] is None and HI[0]["t"].startswith("2026-12-15T16"),
+      "٤ط ‏D1067 ربحُ اليوم كما تحسبه IBKR (والغائبُ None)، وسجلُّ الأوامر أحدثُه أوّلاً بمتوسّط تنفيذه — والملغى بلا سعرٍ مقدَّر",
+      json.dumps({"pnl": PN, "h": [(h["status"], h["avg"]) for h in HI]}, ensure_ascii=False))
 check(R["ping"][0] == 200 and R["notok"][0] == 401 and R["wrong"][0] == 401 and R["ok"][0] == 200 and R["unset"][0] == 401,
       "٤و كلُّ طلبٍ غيرِ ‎/ping‎ برمز — وبلا رمزٍ في الوسيط يُغلق كلُّ شيء",
       f"{R['ping'][0]}·{R['notok'][0]}·{R['wrong'][0]}·{R['ok'][0]}·{R['unset'][0]}")

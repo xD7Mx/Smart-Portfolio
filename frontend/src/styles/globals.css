@@ -5835,7 +5835,7 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqb .pos { color: var(--pos-ink); } .sqb .neg { color: var(--neg-ink); }
 .sqb-na { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .sqb-empty { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
-@media (max-width: 480px) { .sqb-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .sqb-figs { gap: 6px; } .sqb-figs b { font-size: 14.5px; } }   /* ‏D1067: ثلاثةٌ في الصفّ على الجوال أيضاً — لا يتيمَ في صفٍّ ثانٍ */
 @media (prefers-reduced-motion: reduce) { .sqb, .sqb-list li { animation: none; } }
 /* ‏D1038: صفٌّ صغيرٌ داخل التبويب (الترشيحاتُ ومصادرُها · المحفظةُ والسجلّ) — يظهر بانسيابٍ تحت تبويبه */
 .sq-nav-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 2px; padding-inline: 4px; animation: fadeDown var(--dur-2, 280ms) var(--ease-out) both; }

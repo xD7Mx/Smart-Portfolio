@@ -6,6 +6,7 @@
 //     والمركزُ باسم عقده وكميّته وربحه، وتنفيذاتُ اليوم — والبطاقةُ قبل خلاصة المسارات
 //   ٣ انقطع: «انقطع الاتصال» بسببه، وآخرُ قراءةٍ موسومةٌ بوقتها
 //   ٤ العرض: يمينٌ، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px — على سطح المكتب والجوال وبالمظهرين
+//   ٥ ‏D1067 (المالك: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق»): ربحُ اليوم والمحقّقُ وغيرُه، وسجلُّ الأوامر
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -48,7 +49,10 @@ const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 
   summary: { NetLiquidation: 1015725.38, TotalCashValue: 1014366.95, BuyingPower: null, AvailableFunds: null, ExcessLiquidity: null,
     GrossPositionValue: 120, UnrealizedPnL: 18, RealizedPnL: 0 },
   positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }], orders: [],
-  fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:f1", exec: "e1", fee: 1.3 }] };
+  fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:f1", exec: "e1", fee: 1.3 }],
+  pnl: { daily: 12.5, unreal: null, real: 0 },   // ‏D1067
+  history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:f1", t: iso(now - 3600e3) },
+    { ...OPT, side: "BUY", qty: 1, type: "LMT", lmt: 0.4, status: "Cancelled", filled: 0, avg: null, ref: "saqr:f0", t: iso(now - 7200e3) }] };
 const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
   live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
@@ -89,6 +93,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       has: !!c, live: c?.getAttribute("data-live"), state: q('[data-role="sqb-state"]'), ro: q('[data-role="sqb-ro"]'), at: q('[data-role="sqb-at"]'),
       err: q('[data-role="sqb-err"]'), figs: [...(c?.querySelectorAll('[data-role="sqb-figs"] > div') || [])].map(d => d.textContent.replace(/\s+/g, " ").trim()),
       pos: q('[data-role="sqb-pos"]'), fills: q('[data-role="sqb-fills"]'),
+      pnl: [...(c?.querySelectorAll('[data-role="sqb-pnl"] > div') || [])].map(d => d.textContent.replace(/\s+/g, " ").trim()),
+      hist: [...(c?.querySelectorAll('[data-role="sqb-history"] li') || [])].map(li => li.getAttribute("data-status") + ":" + li.textContent.replace(/\s+/g, " ").trim()),
       first: !!(c && sqp && (c.compareDocumentPosition(sqp) & Node.DOCUMENT_POSITION_FOLLOWING)),
       align: c ? getComputedStyle(c).textAlign : "", over: c ? c.scrollWidth - c.clientWidth : 0,
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -109,6 +115,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
   say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),
     `${label}: ٢ج المركزُ باسم عقده وربحه ومتوسّطه للسهم الواحد كسعره (لا مضروباً في 100)، والسعرُ الغائب «غير متوفّر»، وتنفيذُ اليوم بسعره`, `${b.pos.slice(0, 90)} ‖ ${b.fills.slice(0, 70)}`);
+  say(b.pnl.length === 3 && /ربح اليوم\s*\+\$12\.50/.test(b.pnl[0]) && /\+\$18\.00/.test(b.pnl[1]) && /\$0\.00/.test(b.pnl[2]),
+    `${label}: ٥ ‏D1067 ربحُ اليوم كما تحسبه IBKR، وغيرُ المحقّق من ملخّص الحساب حين يغيب، والمحقّق`, b.pnl.join(" | "));
+  say(b.hist.length === 2 && /^Filled:.*منفَّذ.*الكمية 2 من 2.*بمتوسّط \$0\.51/.test(b.hist[0]) && /^Cancelled:.*ملغى.*الكمية 0 من 1/.test(b.hist[1]) && !/بمتوسّط/.test(b.hist[1]),
+    `${label}: ٥ب سجلُّ الأوامر: المنفّذُ بكميّته ومتوسّطه، والملغى بلا سعرٍ مقدَّر`, b.hist.map(h => h.slice(0, 60)).join(" ‖ "));
   say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
     `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
 

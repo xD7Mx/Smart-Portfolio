@@ -98,9 +98,12 @@ export type BkContract = { sym: string; sec: string; right: "P" | "C" | null; st
 export type BkPos = BkContract & { qty: number | null; avg: number | null; px: number | null; mv: number | null; upnl: number | null };
 export type BkFill = BkContract & { t: string | null; side: string; qty: number | null; px: number | null; fee: number | null; ref: string | null };
 export type BkOrder = BkContract & { side: string; qty: number | null; type: string; lmt: number | null; status: string; ref: string | null };
+export type BkDone = BkContract & { side: string; qty: number | null; type: string; lmt: number | null; status: string; filled: number | null;
+  avg: number | null; ref: string | null; t: string | null };   // ‏D1067: سجلُّ الأوامر
 export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: string;
   summary: Record<"NetLiquidation" | "TotalCashValue" | "BuyingPower" | "UnrealizedPnL" | "RealizedPnL", number | null>;
-  positions: BkPos[]; orders: BkOrder[]; fills: BkFill[] };
+  pnl?: { daily: number | null; unreal: number | null; real: number | null };   // ‏D1067: كما تحسبه IBKR
+  positions: BkPos[]; orders: BkOrder[]; fills: BkFill[]; history?: BkDone[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null } };
 export function useBroker(enabled: boolean) {
