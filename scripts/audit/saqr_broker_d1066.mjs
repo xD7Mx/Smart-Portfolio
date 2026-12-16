@@ -7,6 +7,7 @@
 //   ٣ انقطع: «انقطع الاتصال» بسببه، وآخرُ قراءةٍ موسومةٌ بوقتها
 //   ٤ العرض: يمينٌ، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px — على سطح المكتب والجوال وبالمظهرين
 //   ٥ ‏D1067 (المالك: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق»): ربحُ اليوم والمحقّقُ وغيرُه، وسجلُّ الأوامر
+//   ٦ ‏D1071 · ‏D1072: الحصصُ (حصّةُ صقر · المختبر) بنتائجها من IBKR، ومفتاحُ أوامر صقر، وعلامةُ صقر على أوامره
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -43,15 +44,20 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
   today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [],
   settings: { per_trade: 200, auto: true, mode: "balanced", fwd: true }, orders: [], day: { pl: 0, target: 100, progress: 0 }, session: SES[m],
   health: { news: true, events: true }, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null },
-  tier: { frac: 0.5, seats: 2 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2]] } });
+  tier: { frac: 0.5, seats: 2 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2]] },
+  /* ‏D1071 · ‏D1072 */
+  sleeves: m === "us" ? { on: SLEEVE_ON.v, paused: false, why: null, last_err: null,
+    main: { sent: 2, filled: 1, unfilled: 1, closed: 1, wins: 1, pl: 166.7, open: 0, slip: [0.01] },
+    labs: { "lab-trail": { label: "وقفٌ متحرّك 65٪ من القمّة بعد ×1.5", capital: 250, sent: 1, filled: 1, unfilled: 0, closed: 1, wins: 1, pl: 2.7, open: 0, slip: [] } } } : null });
+const SLEEVE_ON = { v: true };
 const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
 const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 40e3),
   summary: { NetLiquidation: 1015725.38, TotalCashValue: 1014366.95, BuyingPower: null, AvailableFunds: null, ExcessLiquidity: null,
     GrossPositionValue: 120, UnrealizedPnL: 18, RealizedPnL: 0 },
   positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }], orders: [],
-  fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:f1", exec: "e1", fee: 1.3 }],
+  fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:main:f1:in", exec: "e1", fee: 1.3 }],
   pnl: { daily: 12.5, unreal: null, real: 0 },   // ‏D1067
-  history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:f1", t: iso(now - 3600e3) },
+  history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:main:f1:in", t: iso(now - 3600e3) },
     { ...OPT, side: "BUY", qty: 1, type: "LMT", lmt: 0.4, status: "Cancelled", filled: 0, avg: null, ref: "saqr:f0", t: iso(now - 7200e3) }] };
 const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
@@ -66,7 +72,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
-  const errs = [];
+  const errs = [], posts = [];
   let mode = "off", market = "us";
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
@@ -74,6 +80,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr/broker") return r.fulfill(body(VIEWS[mode]));
+    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.broker !== undefined) SLEEVE_ON.v = !!b.broker; return r.fulfill(body(ST("us"))); }
     if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : market)));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     if (p === "/auth/me") return r.fulfill(body({ username: "d7m", role: "owner" }));
@@ -141,6 +148,18 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     empty: !!document.querySelector('[data-role="sqb-history-empty"]'), daily: document.querySelector('[data-role="sqb-pnl"] > div')?.textContent?.replace(/\s+/g, " ").trim() || "" }));
   say(o.na === "سجلّ الأوامر غير متوفّر." && !o.empty && /ربح اليوم\s*غير متوفّر/.test(o.daily),
     `${label}: ٥ج ‏D1069 وسيطٌ بلا سجلٍّ ⇒ «غير متوفّر» لا «لا توجد أوامر سابقة»، وربحُ اليوم الغائبُ «غير متوفّر»`, `${o.na} · ${o.daily}`);
+
+  /* ‏D1071 · ‏D1072: الحصصُ ومفتاحُ الأوامر وعلامةُ صقر */
+  await open("live");
+  const sv = await page.evaluate(() => ({ on: document.querySelector('[data-role="sqb-on"]')?.textContent?.trim() || "",
+    rows: [...document.querySelectorAll('[data-role="sqb-sleeve"]')].map(x => x.textContent.replace(/\s+/g, " ").trim()),
+    tags: [...document.querySelectorAll('[data-role="sqb-fills"] [data-role="sqb-tag"]')].map(x => x.textContent.trim()) }));
+  say(sv.on === "مفعَّلة" && sv.rows.length === 2 && /^حصّة صقر/.test(sv.rows[0]) && /166\.70/.test(sv.rows[0]) && /^المختبر/.test(sv.rows[1]) && /65٪/.test(sv.rows[1])
+      && sv.tags.includes("صقر"),
+    `${label}: ٦ ‏D1071 الحصصُ بنتائجها من IBKR (حصّةُ صقر · المختبر بقاعدته) وأوامرُ صقر موسومة`, `${sv.on} · ${sv.rows.map(x => x.slice(0, 40)).join(" ‖ ")} · ${sv.tags}`);
+  await page.locator('[data-role="sqb-toggle"]').click().catch(() => {}); await page.waitForTimeout(700);
+  say(posts.some(b => b.broker === false && b.market === "us"), `${label}: ٦ب زرُّ «إيقاف» يوقف أوامرَ صقر إلى IBKR`, JSON.stringify(posts.slice(-1)));
+  SLEEVE_ON.v = true;
 
   await open("down");
   const c = await read();

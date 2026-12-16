@@ -2,9 +2,11 @@
    المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
    ما يُعرض هو ما أكّدته IBKR لا ما نواه صقر: بلا ربطٍ لا تظهر البطاقة، والانقطاعُ يُقال بسببه، وآخرُ قراءةٍ تُعرض بوقتها موسومةً بها،
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
+import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { useBroker, money, smoney, tone, hhmm, stamp, type BkContract } from "./saqr";
+import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BkContract, type SleeveAgg } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -27,11 +29,34 @@ const STATUS: Record<string, string> = { Filled: "منفَّذ", Cancelled: "م�
 /* ‏IBKR تعطي متوسّطَ تكلفة العقد مضروباً في مضاعفه (100) وسعرَه السوقيَّ للسهم الواحد — فيُعرضان بوحدةٍ واحدة */
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
+/* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان — وما بلا علامةٍ أمرٌ للمالك نفسه */
+const tag = (ref: string | null) => {
+  const r = String(ref || "");
+  if (!r.startsWith("saqr:")) return null;
+  const k = r.split(":")[1] || "";
+  return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{k === "main" ? "صقر" : k === "test" ? "امتحان" : "المختبر"}</span>;
+};
+
+/* ‏D1071 · ‏D1072: الحصص — نتائجُها من تنفيذات IBKR (حصّةُ صقر بجانب محفظته المقيسة، وحصصُ المختبر بقاعدتها) */
+function Sleeve({ name, a, usd, susd, sub }: { name: string; a: SleeveAgg; usd: (v: number, d?: number) => string; susd: (v: number) => string; sub?: string }) {
+  return (
+    <li className="sqb-sleeve" data-role="sqb-sleeve">
+      <span className="t">{name}</span>
+      <span className={"v " + tone(a.pl)}><Num v={susd(a.pl)} /></span>
+      <span className="d">{sub ? <>{sub} · </> : null}أُرسل <Num v={`${a.sent}`} /> · نُفّذ <Num v={`${a.filled}`} /> · لم يُنفَّذ <Num v={`${a.unfilled}`} /> · مغلقة <Num v={`${a.closed}`} /> (رابحة <Num v={`${a.wins}`} />) · مفتوحة <Num v={`${a.open}`} /></span>
+    </li>
+  );
+}
+
 export default function SaqrBroker() {
   const owner = useAuthStore((st: any) => st.isOwner);
   const q = useBroker(!!owner);
   const v = q.data;
+  const sq = useSaqr("us").data;
+  const qc = useQueryClient();
+  const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrSettings({ broker: on }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
   if (!owner || !v || !v.linked) return null;
+  const sl = sq?.sleeves;
   const snap = v.snapshot ?? v.stale;
   const live = v.connected && !!v.snapshot;
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
@@ -47,6 +72,22 @@ export default function SaqrBroker() {
         {snap && <span className="sqb-at" data-role="sqb-at">{live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /> · <Num v={snap.account} /></span>}
       </header>
       {!live && <p className="sqb-err" data-role="sqb-err">{v.err || "تعذّر الوصول إلى البوّابة."}</p>}
+      {sl && (
+        <div className="sqb-sleeves" data-role="sqb-sleeves">
+          <div className="sqb-sw">
+            <span className="sqb-sw-l">أوامر صقر إلى IBKR</span>
+            <span className={"sq-pill " + (sl.on ? "s-open" : "s-closed")} data-role="sqb-on">{sl.on ? "مفعَّلة" : "موقوفة"}</span>
+            <button type="button" className="sq-btn" data-role="sqb-toggle" disabled={toggle.isPending} onClick={() => toggle.mutate(!sl.on)}>
+              {sl.on ? "إيقاف" : "تفعيل"}
+            </button>
+          </div>
+          {sl.paused && sl.why && <p className="sqb-err" data-role="sqb-paused">{sl.why}</p>}
+          <ul className="sqb-list">
+            <Sleeve name="حصّة صقر" a={sl.main} usd={usd} susd={susd} sub="مسار التدفّق" />
+            {Object.entries(sl.labs).map(([k, L]) => <Sleeve key={k} name="المختبر" a={L} usd={usd} susd={susd} sub={L.label} />)}
+          </ul>
+        </div>
+      )}
       {snap ? (
         <>
           <div className="sqb-figs" data-role="sqb-figs">
@@ -78,7 +119,7 @@ export default function SaqrBroker() {
             <ul className="sqb-list" data-role="sqb-orders">
               {snap.orders.map((o, i) => (
                 <li key={`o-${i}`}>
-                  <span className="t">{SIDE[o.side] || o.side} · {title(o)}</span>
+                  <span className="t">{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</span>
                   <span className="v"><Num v={`${o.qty ?? "—"}`} /></span>
                   <span className="d">{o.type === "LMT" && o.lmt != null ? <>محدَّد عند <Num v={usd(o.lmt)} /></> : o.type} · {o.status}</span>
                 </li>
@@ -90,7 +131,7 @@ export default function SaqrBroker() {
             <ul className="sqb-list" data-role="sqb-fills">
               {snap.fills.slice(-8).reverse().map((f, i) => (
                 <li key={`f-${i}`}>
-                  <span className="t">{SIDE[f.side] || f.side} · {title(f)}</span>
+                  <span className="t">{SIDE[f.side] || f.side} · {title(f)} {tag(f.ref)}</span>
                   <span className="v"><Num v={f.px == null ? "—" : usd(f.px)} /></span>
                   <span className="d">الكمية <Num v={`${f.qty ?? "—"}`} /> · <Num v={hhmm(f.t)} />{f.fee != null && <> · عمولة <Num v={usd(f.fee)} /></>}</span>
                 </li>
@@ -104,7 +145,7 @@ export default function SaqrBroker() {
             <ul className="sqb-list" data-role="sqb-history">
               {snap.history.slice(0, 10).map((h, i) => (
                 <li key={`h-${i}`} data-status={h.status}>
-                  <span className="t">{SIDE[h.side] || h.side} · {title(h)}</span>
+                  <span className="t">{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</span>
                   <span className={"sq-pill " + (h.status === "Filled" ? "s-open" : "s-closed")}>{STATUS[h.status] || h.status}</span>
                   <span className="d">الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && <> · بمتوسّط <Num v={usd(h.avg)} /></>}{h.t && <> · <Num v={stamp(h.t)} /></>}</span>
                 </li>

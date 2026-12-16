@@ -262,14 +262,15 @@ async def order_scenario():
     for k, o in {"ref": {**O, "ref": "manual:1"}, "qty": {**O, "ref": "saqr:main:p2:in", "qty": 7},
                  "zero": {**O, "ref": "saqr:main:p2:in", "qty": 0}, "money": {**O, "ref": "saqr:main:p2:in", "lmt": 20.0},
                  "mkt_buy": {**O, "ref": "saqr:main:p2:in", "kind": "MKT"}, "oca": {**O, "ref": "saqr:main:p2:tp", "oca": "other:x"},
-                 "naked": {**O, "ref": "saqr:main:p2:out", "side": "SELL"}}.items():
+                 "naked": {**O, "ref": "saqr:main:p2:out", "side": "SELL"},
+                 "gtc_buy": {**O, "ref": "saqr:main:p2:in", "tif": "GTC"}}.items():
         bad[k] = (await BR.route(ln, "POST", "/order", H, json.dumps(o).encode()))[0]
     out["bad"], out["n_after_bad"] = bad, len(ln.ib.placed)
     ln.ib.pos[99] = 1.0
-    gat = {**O, "ref": "saqr:main:p1:tx", "side": "SELL", "kind": "MKT", "gat": "20261218 15:45:00 US/Eastern", "oca": "saqr:main:p1:x"}
+    gat = {**O, "ref": "saqr:main:p1:tx", "side": "SELL", "kind": "MKT", "gat": "20261218 15:45:00 US/Eastern", "oca": "saqr:main:p1:x", "tif": "GTC"}
     out["sell_gat"] = await BR.route(ln, "POST", "/order", H, json.dumps(gat).encode())
     g = ln.ib.placed[-1][1]
-    out["gat_od"] = (g.goodAfterTime, g.ocaGroup, g.ocaType, g.orderType)
+    out["gat_od"] = (g.goodAfterTime, g.ocaGroup, g.ocaType, g.orderType, g.tif)
     tp = {**O, "ref": "saqr:main:p1:tp", "side": "SELL", "lmt": 2.0, "oca": "saqr:main:p1:x"}
     out["tp_same_group"] = (await BR.route(ln, "POST", "/order", H, json.dumps(tp).encode()))[0]
     out["over"] = (await BR.route(ln, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p1:out", "side": "SELL", "lmt": 0.3}).encode()))[0]
@@ -293,10 +294,10 @@ check(Q["kw"].get("readonly") is False and Q["ok"][0] == 200 and Q["ok"][1].get(
 check(Q["again"][0] == 200 and Q["again"][1].get("again") is True and Q["n_placed"] == 1, "١٠ج العلامةُ نفسُها لا تُرسَل مرّتين",
       f"أوامر={Q['n_placed']}")
 check(all(v == 422 for v in Q["bad"].values()) and Q["n_after_bad"] == 1,
-      "١٠د يُرفض: علامةٌ بغير صقر · كميّةٌ خارج 1–6 · مبلغٌ فوق 1,500$ · شراءٌ بالسوق · مجموعةُ إلغاءٍ لغير صقر · بيعٌ على المكشوف",
+      "١٠د يُرفض: علامةٌ بغير صقر · كميّةٌ خارج 1–6 · مبلغٌ فوق 1,500$ · شراءٌ بالسوق · مجموعةُ إلغاءٍ لغير صقر · بيعٌ على المكشوف · شراءٌ يبقى إلى الإلغاء",
       json.dumps(Q["bad"]))
-check(Q["sell_gat"][0] == 200 and Q["gat_od"] == ("20261218 15:45:00 US/Eastern", "saqr:main:p1:x", 1, "MKT"),
-      "١٠هـ البيعُ المؤجَّل إلى 15:45 بإلغاءٍ متبادل — بيعُ ما يملكه الحسابُ وحده", str(Q["gat_od"]))
+check(Q["sell_gat"][0] == 200 and Q["gat_od"] == ("20261218 15:45:00 US/Eastern", "saqr:main:p1:x", 1, "MKT", "GTC"),
+      "١٠هـ البيعُ المؤجَّل إلى 15:45 بإلغاءٍ متبادلٍ يبقى إلى يوم الانتهاء (‏GTC) — بيعُ ما يملكه الحسابُ وحده", str(Q["gat_od"]))
 check(Q["tp_same_group"] == 200 and Q["over"] == 422,
       "١٠هـب أمرا الخروج في مجموعةٍ واحدةٍ يُعدّان مرّةً — وبيعٌ ثالثٌ فوقهما يُرفض حتى يُلغيا", f"{Q['tp_same_group']}·{Q['over']}")
 check(Q["cancel_bad"] == 422 and Q["cancel"][0] == 200 and "manual-owner" not in Q["cancelled"]
@@ -423,8 +424,9 @@ check('case "$P" in place|exits) ;;' in ops and "python /app/scripts/ops/ibkr_or
       and all(r.startswith("saqr:test:") for r in re.findall(r'f"(saqr:[^"{]*)', tst)) and 'base = f"saqr:test:' in tst,
       "١١ امتحانُ الأوامر بوضعَين (‏place · exits) وبعلامة saqr:test وحدها")
 pl = plan.read_text(encoding="utf-8") if plan.exists() else ""
-check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخصّص", "IB Key", "الممارسة التلقائية", "PDT", "أقصى خسارةٍ يومية")),
-      "١١ب خطّةُ الحساب الأساسيّ مكتوبةٌ ببوّاباتها وضوابطها (‏docs/IBKR_LIVE_PLAN.md)")
+check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخصّص", "IB Key", "الممارسة التلقائية", "PDT", "أقصى خسارةٍ يومية",
+                            "بوّابةٌ واحدة في كلّ وقت", "حصص المختبر لا تعمل على الحساب الحقيقي أبداً")),
+      "١١ب خطّةُ الحساب الأساسيّ مكتوبةٌ ببوّاباتها وضوابطها — وبالتدوير لا الترقية، والمختبرُ لا يمسّ الحقيقيّ (‏docs/IBKR_LIVE_PLAN.md)")
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

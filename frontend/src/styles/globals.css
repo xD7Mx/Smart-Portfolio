@@ -5835,6 +5835,12 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqb .pos { color: var(--pos-ink); } .sqb .neg { color: var(--neg-ink); }
 .sqb-na { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .sqb-empty { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+/* ‏D1071 · ‏D1072: الحصص ومفتاحُ الأوامر */
+.sqb-sleeves { display: flex; flex-direction: column; gap: 8px; }
+.sqb-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sqb-sw-l { font-size: 13px; font-weight: 800; color: var(--ink); }
+.sqb-sw .sq-btn { min-height: 32px; flex: 0 0 auto; }
+.sqb-tag { font-size: 10.5px; padding: 1px 7px; vertical-align: middle; }
 @media (max-width: 480px) { .sqb-figs { gap: 6px; } .sqb-figs b { font-size: 14.5px; } }   /* ‏D1067: ثلاثةٌ في الصفّ على الجوال أيضاً — لا يتيمَ في صفٍّ ثانٍ */
 @media (prefers-reduced-motion: reduce) { .sqb, .sqb-list li { animation: none; } }
 /* ‏D1038: صفٌّ صغيرٌ داخل التبويب (الترشيحاتُ ومصادرُها · المحفظةُ والسجلّ) — يظهر بانسيابٍ تحت تبويبه */

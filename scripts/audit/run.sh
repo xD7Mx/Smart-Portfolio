@@ -700,6 +700,9 @@ python3 scripts/audit/trend_d1025.py || _note "$LINENO"   # ‏D1025: قاعدة
 python3 scripts/audit/vol_d1032.py || _note "$LINENO"   # ‏D1032: مسارُ زخم الحجم
 python3 scripts/audit/sa_hi52_d1060.py || _note "$LINENO"   # ‏D1060: مسارُ القمّة السنوية لصقر السعوديّ — الإشارةُ والخروجُ والدورةُ والواجهة
 python3 scripts/audit/ibkr_d1064.py || _note "$LINENO"   # ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ — البوّابةُ والوسيطُ للقراءة فقط، وتجريبيٌّ وحده، والسرّان خارج GitHub
+python3 scripts/audit/broker_mirror_d1071.py || _note "$LINENO"   # ‏D1071 · ‏D1072: مسارُ التدفّق وحصصُ المختبر في حساب IBKR التجريبيّ — إرسالٌ وتنفيذٌ وأمرا خروجٍ مودَعان وإيقاف
+python3 scripts/audit/saqr_method_d1073.py || _note "$LINENO"   # ‏D1073: منهجيّةُ صقر وسجلُّ فرضيّاتها — المعتمَدُ بقراره، والمختبرُ بفرضيّته، ولا مرفوضَ يجري
+python3 scripts/audit/saqr_review_d1074.py || _note "$LINENO"   # ‏D1074: هدفُ اليوم لا يمسّ مراكزَ المسارات، وعقدُ اليوم يُباع ولو غابت سلسلتُه
 python3 scripts/audit/flow_d1030.py || _note "$LINENO"   # ‏D1030: التدفّقُ غيرُ الاعتياديّ مسارٌ ثانٍ بجانب قاعدة الاتّجاه
 python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الصفقات» — ترشيحٌ ثمّ دخولٌ ثمّ خروج
 _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال

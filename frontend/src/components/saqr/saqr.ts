@@ -67,7 +67,7 @@ export type SaqrState = {
   session?: { state: string; label: string; detail: string; next: string | null; holiday?: string } | null;
   last_cycle: string | null; last_check: string | null;
   health: { news?: boolean; events?: boolean; quotes?: string | null };
-  broker: { linked: boolean; name: string }; runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
+  broker: { linked: boolean; name: string }; sleeves?: Sleeves | null; runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
   running: { on: boolean; msg: string; at: string | null };
   rules: any;
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم
@@ -104,6 +104,10 @@ export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: 
   summary: Record<"NetLiquidation" | "TotalCashValue" | "BuyingPower" | "UnrealizedPnL" | "RealizedPnL", number | null>;
   pnl?: { daily: number | null; unreal: number | null; real: number | null };   // ‏D1067: كما تحسبه IBKR
   positions: BkPos[]; orders: BkOrder[]; fills: BkFill[]; history?: BkDone[] };
+/* ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في حساب IBKR التجريبيّ — نتائجُها من تنفيذات IBKR */
+export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed: number; wins: number; pl: number; open: number; slip: number[] };
+export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; main: SleeveAgg;
+  labs: Record<string, SleeveAgg & { label: string; capital: number }> };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null } };
 export function useBroker(enabled: boolean) {

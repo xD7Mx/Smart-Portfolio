@@ -197,13 +197,20 @@ def day_lock(st: dict) -> int:
     if not ds["target"] or ds["pl"] is None or ds["pl"] < ds["target"]:
         return 0
     n = 0
+    # ‏D1074 (قِيس 2026-12-16 · مراجعةُ الليل): مراكزُ المسارات (التدفّق · الاتّجاه · الزخم · القمّة السنويّة) تخرج بقاعدتها المقيسة وحدها،
+    # فلا يُرفع وقفُها هنا — كان السجلُّ يقول «الرابحاتُ محميّةٌ عند سعر دخولها (1)» عن عقد تدفّقٍ لا يقرأ الوقفَ أصلاً، فهبط إلى −98٪
+    # والسجلُّ يقول محميّ. والوقفُ عند الدخول بعد الربح فرضيّةٌ رُفضت بالقياس (‏H008)، وتأمينُ الربح في المختبر (‏H004 · H005)
+    paths = [p for p in st["positions"] if p.get("fwd") or p.get("trend") or p.get("vol") or p.get("hi52")]
     for p in st["positions"]:
+        if p in paths:
+            continue
         if p.get("auto") and not p.get("owner") and (p.get("bid") or 0) > p["entry_px"] and p["stop"] < p["entry_px"]:
             p["stop"] = round(p["entry_px"], 4)
             n += 1
     if not st["day"].get("hit"):
         st["day"]["hit"] = _iso()
-        log(st, "info", f"بلغ هدفَ اليوم: {ds['pl']:+,.2f} من {ds['target']:,.0f} — الرابحاتُ محميّةٌ عند سعر دخولها ({n})، والصيدُ مستمرٌّ بلا سقف.")
+        tail = f" ومراكزُ المسارات ({len(paths)}) تخرج بقاعدتها المقيسة." if paths else ""
+        log(st, "info", f"بلغ هدفَ اليوم: {ds['pl']:+,.2f} من {ds['target']:,.0f} — حُمي عند سعر دخوله {n} من الرابحات خارج المسارات،{tail} والصيدُ مستمرٌّ بلا سقف.")
     return n
 
 
@@ -266,6 +273,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["fwd"]:
             c["auto"] = False
         done.append("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف"))
+    if "broker" in upd and upd["broker"] is not None:        # ‏D1071: إرسالُ أوامر صقر إلى حساب IBKR التجريبيّ — والإيقافُ يُعيد ما أوقفه الخطأُ آلياً
+        c["broker"] = bool(upd["broker"])
+        if c["broker"]:
+            st.setdefault("bk_meta", {}).update(paused=False, why=None)
+        done.append("أوامرُ صقر إلى IBKR: " + ("مفعّلة — مسارُ التدفّق وحصصُ المختبر في الحساب التجريبيّ" if c["broker"] else "موقوفة — وأوامرُ الخروج المودَعةُ باقية"))
     if "auto" in upd and upd["auto"] is not None:
         c["auto"] = bool(upd["auto"])
         done.append("التداولُ الآليّ: " + ("يعمل — من قائمة صقر وحدها" if c["auto"] else "موقوف — صقرٌ يُعدّ القائمةَ وينفّذ أوامرك"))
@@ -627,10 +639,17 @@ async def quote_position(p: dict) -> tuple[float | None, float | None, float | N
         e = next((x for x in (base or {}).get("expirations") or [] if x["date"] == p["expiry"]), None)
         t = p["t"] = e["t"] if e else None
     ch = await chain(p["symbol"], t) if t else None
-    if not ch:
-        return None, None, None, dte
-    row = next((r for r in ch["calls" if p["type"] == "call" else "puts"] if r.get("contract") == p["contract"]), None)
-    S = float(ch.get("price") or 0) or None
+    row = next((r for r in (ch or {}).get("calls" if p["type"] == "call" else "puts") or [] if r.get("contract") == p["contract"]), None)
+    S = float((ch or {}).get("price") or 0) or None
+    if not S:
+        # ‏D1074 (قِيس 2026-12-16 · مراجعةُ الليل): عقدُ اليوم بقي مفتوحاً بعد الإغلاق — غابت سلسلتُه قربَ الانتهاء فلم يُعرف الطلبُ
+        # ولا سعرُ الصندوق، فعادت ‏exit_px بلا سعرٍ وتكرّر ذلك حتى أُغلقت الجلسة. فسعرُ الصندوق من الاقتباس المباشر — وبه القيمةُ الذاتيّة
+        try:
+            from app.services.live_quote import yahoo_quotes
+            last = ((await yahoo_quotes([p["symbol"]])).get(p["symbol"]) or {}).get("regularMarketPrice")
+            S = float(last) if isinstance(last, (int, float)) and last > 0 else None
+        except Exception:                                         # noqa: BLE001
+            S = None
     if not row:
         return None, None, S, dte
     return (row.get("bid") or None), (row.get("ask") or None), S, dte
@@ -895,6 +914,10 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
                f"القاعدةُ المقيسة على أسعار الراصد الحقيقية: جنيٌ +{(fwd_tp(a['type']) - 1) * 100:.0f}٪ بلا وقف، وإلا البيعُ قبل إغلاق يوم الانتهاء."]
         p = buy(st, k, qty, why, src="fwd")
         p.update(auto=True, fwd=True, managed=True, regime=reg, alert_at=a.get("at"), alert_prem=a.get("prem"))
+        from app.services import broker_mirror as BM               # ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في حساب IBKR التجريبيّ
+        if BM.enabled(st):
+            BM.mark_new(p)
+            BM.lab_rows(st, p)
         log(st, "buy", f"مسارُ التدفّق: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الجني {ask * fwd_tp(a['type']):.2f}، وإلا البيعُ قبل الانتهاء.", p["symbol"])
         fwd_open.append(p)
         day_n += 1
@@ -1715,6 +1738,13 @@ async def cycle(force: bool = False) -> dict:
             elif not g and due and cfg(st).get("auto"):
                 st["last_scan"] = _iso()
                 pos = await _hunt(st, now)
+            # ‏D1071 · ‏D1072: الإرسالُ إلى IBKR ومطابقةُ تنفيذاته — لا يكسر الدورةَ ولا يؤخّرها أكثرَ من دقيقة
+            try:
+                from app.services import broker_mirror as BM
+                await asyncio.wait_for(BM.sync(st, now), 60)
+            except Exception as e:                                # noqa: BLE001
+                BMm = st.setdefault("bk_meta", {})
+                BMm.update(last_err=f"تعذّرت مطابقةُ IBKR ({type(e).__name__})", last_at=_iso())
             st["last_cycle"] = _iso()
             st["cycles"] = (st.get("cycles") or 0) + 1
             _point(st)
@@ -1953,6 +1983,16 @@ def _us_rules(st: dict) -> dict:
             "tiers": [[(None if math.isinf(a) else a), b, c] for a, b, c in TIERS]}
 
 
+def _sleeves(st: dict) -> dict | None:
+    if st.get("market", "us") != "us":
+        return None
+    try:
+        from app.services import broker_mirror as BM
+        return BM.summary(st)
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
 def view(market: str = "us") -> dict:
     """حالُ صقر للوحة: الملخّصُ والمراكزُ والمغلقةُ والمنحنى والإشاراتُ والسجلُّ وحالُ الأنظمة."""
     market = _mk(market)
@@ -1982,6 +2022,7 @@ def view(market: str = "us") -> dict:
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
         "record": path_record(st),                                 # ‏D1055
+        "sleeves": _sleeves(st),                                   # ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في IBKR
         "closed": [({**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c) for c in closed[:60]], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
         "win_rate": round(len(wins) / len(closed) * 100, 1) if closed else None,
         "realized": round(sum(c["pl"] for c in closed), 2),

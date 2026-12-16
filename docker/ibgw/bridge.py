@@ -83,8 +83,12 @@ def check_order(o) -> tuple[dict | None, str | None]:
     oca = o.get("oca")
     if oca is not None and not re.fullmatch(r"saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:x", str(oca)):
         return None, "مجموعةُ الإلغاء المتبادل ليست لصقر"
+    # ‏D1071: أمرا الخروج لعقدٍ ينتهي غداً يبقيان إلى يومه (‏GTC) — وإلا أُلغيا عند إغلاق اليوم قبل أن يعملا؛ والشراءُ لليوم وحده
+    tif = o.get("tif", "DAY")
+    if tif not in ("DAY", "GTC") or (tif == "GTC" and side != "SELL"):
+        return None, "مدّةُ الأمر غيرُ مقبولة (الشراءُ لليوم وحده)"
     return {"ref": ref, "sym": sym, "expiry": exp, "strike": strike, "right": o["right"], "side": side, "qty": qty,
-            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca}, None
+            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif}, None
 
 
 def num(x):
@@ -197,7 +201,7 @@ class Link:
             if held < q["qty"] + loose + sum(groups.values()):
                 return 422, {"error": "البيعُ يتجاوز ما يملكه الحسابُ من العقد مع أوامر البيع المعلّقة — لا بيعَ على المكشوف"}
         od = LimitOrder(q["side"], q["qty"], q["lmt"]) if q["kind"] == "LMT" else MarketOrder(q["side"], q["qty"])
-        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], "DAY", acct, False
+        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], acct, False
         if q["gat"]:
             od.goodAfterTime = q["gat"]
         if q["oca"]:
