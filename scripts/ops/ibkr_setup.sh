@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# ══ ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ — بناءُ البوّابة ثمّ الدخولُ للقراءة فقط ══
+# المالك 2026-12-16: «اعتمد الآلية وابدأ البناء». يضع المالكُ سرَّين في GitHub (‏IBKR_PAPER_USER · IBKR_PAPER_PASS)
+# ولا يمرّان في المحادثة ولا في سطر أمر ولا في .env:
+#   · بلا سرَّين (أو ‎smoke‎): تُبنى الصورةُ وتُشغَّل حاويةُ فحصٍ بلا دخول — هل تقوم الشاشةُ الوهميّة وIBC والبوّابةُ والوسيط،
+#     وكم تأخذ من الذاكرة — ثمّ تُزال. لا يُكتب شيءٌ في الخادم.
+#   · بالسرَّين: يُكتبان في ‎.ibkr/creds‎ (المجلّد 700 والملفّ 600، خارج GitHub وخارج النسخ الاحتياطيّ) — والحاويةُ تقرؤه
+#     مربوطاً للقراءة. ثمّ رمزُ الوسيط وCOMPOSE_PROFILES=ibkr في .env (بنسخةٍ قبله)، ثمّ تقوم البوّابة، ثمّ فحصُ قراءةٍ:
+#     الاتّصال، وأنّ الحسابَ تجريبيّ (DU)، والملخّص وعددُ المراكز والأوامر والتنفيذات — بلا اسمٍ ولا كلمةٍ ولا رقمِ حسابٍ كامل.
+#     IBKR_PAPER_USER=… IBKR_PAPER_PASS=… bash scripts/ops/ibkr_setup.sh [smoke|link]
+set -u
+cd "$(dirname "$0")/../.." || exit 2
+MODE="${1:-link}"
+case "$MODE" in smoke|link) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link"; exit 2 ;; esac
+if [ -z "${IBKR_PAPER_USER:-}" ] || [ -z "${IBKR_PAPER_PASS:-}" ]; then
+  [ "$MODE" = link ] && echo "• السرّان غائبان في GitHub (IBKR_PAPER_USER · IBKR_PAPER_PASS) — فحصُ بناءٍ فقط، ولا يُكتب شيء"
+  MODE=smoke
+fi
+
+echo "• الموارد قبل البناء:"; free -m | sed -n 1,3p; df -h / | tail -1
+docker compose version 2>/dev/null | head -1
+bash scripts/ops/mem_gate.sh 350 "بناء بوّابة IBKR" 60 || exit 1
+
+echo "• بناءُ الصورة sp_ibgw:local (المثبّتُ الرسميّ من IBKR · IBC المثبَّت · الوسيط):"
+docker build --progress=plain -t sp_ibgw:local docker/ibgw > /tmp/ibgw_build.log 2>&1
+rc=$?
+grep -E "sha256sum|[0-9a-f]{64}  /tmp/|ibgateway$|^#[0-9]+ [0-9.]+ [0-9]{3,4}$|ERROR|error:|DONE [0-9.]+s$" /tmp/ibgw_build.log | grep -v "^#[0-9]* \[internal\]" | tail -25
+if [ "$rc" != 0 ]; then echo "✘ تعذّر البناء (‏$rc) — آخرُ السجلّ:"; tail -30 /tmp/ibgw_build.log; exit 1; fi
+docker image ls sp_ibgw:local --format '• الصورة: {{.Repository}}:{{.Tag}} · {{.Size}}'
+
+if [ "$MODE" = smoke ]; then
+  docker rm -f sp_ibgw_smoke >/dev/null 2>&1
+  docker run -d --name sp_ibgw_smoke --memory 900m -e IBKR_MODE=paper -e IBKR_BRIDGE_TOKEN=smoke sp_ibgw:local >/dev/null \
+    || { echo "✘ تعذّر تشغيلُ حاوية الفحص"; exit 1; }
+  sleep 100
+  echo "• سجلُّ حاوية الفحص (بلا دخول):"
+  docker logs sp_ibgw_smoke 2>&1 | grep -vE "^\s*$" | grep -E "•|✘|IBC|Gateway|ogin|rror|xception|version|java|Java" | head -60
+  echo "• الموارد:"; docker stats --no-stream --format '  {{.Name}} · ذاكرة {{.MemUsage}} · معالج {{.CPUPerc}}' sp_ibgw_smoke
+  docker exec sp_ibgw_smoke ps -eo rss,comm --sort=-rss | head -6
+  echo "• الوسيط /ping: $(docker exec sp_ibgw_smoke curl -fsS -m 5 http://127.0.0.1:4010/ping 2>&1)"
+  echo "• الوسيط /health: $(docker exec sp_ibgw_smoke curl -fsS -m 5 -H 'X-Bridge-Token: smoke' http://127.0.0.1:4010/health 2>&1)"
+  echo "• الوسيط بلا رمز: $(docker exec sp_ibgw_smoke curl -sS -m 5 http://127.0.0.1:4010/health 2>&1)"
+  docker rm -f sp_ibgw_smoke >/dev/null 2>&1
+  free -m | sed -n 2p
+  echo "✔ فحصُ البناء انتهى — أُزيلت حاويةُ الفحص ولم يُكتب شيءٌ في الخادم"
+  exit 0
+fi
+
+grep -qE "^  ibgw:" docker-compose.yml || { echo "✘ خدمةُ ibgw ليست في docker-compose.yml بعد — الربطُ بعد نشرها"; exit 1; }
+bash scripts/ops/mem_gate.sh 700 "بوّابة IBKR" 60 || exit 1
+
+( umask 077; mkdir -p .ibkr; chmod 700 .ibkr
+  [ -f .ibkr/creds ] && cp -p .ibkr/creds ".ibkr/creds.bak-$(date -u +%Y%m%d%H%M)"
+  printf 'IBKR_USER=%s\nIBKR_PASS=%s\n' "$IBKR_PAPER_USER" "$IBKR_PAPER_PASS" > .ibkr/creds
+  chmod 600 .ibkr/creds ) || { echo "✘ تعذّرت كتابةُ بيانات الدخول"; exit 1; }
+echo "• بياناتُ الدخول في .ibkr/creds (600) — لا تُطبع"
+
+[ -f .env ] || { echo "✘ لا ملفَّ .env في جذر التطبيق"; exit 1; }
+BK=".env.bak-$(date -u +%Y%m%d%H%M)"
+cp -p .env "$BK" && chmod 600 "$BK" || { echo "✘ تعذّرت النسخةُ قبل التعديل"; exit 1; }
+python3 - <<'PY' || { echo "✘ تعذّرت الكتابة — .env كما كان"; cp -p "$BK" .env; exit 1; }
+import os, re, secrets
+lines = open(".env", encoding="utf-8").read().splitlines()
+cur = {}
+for ln in lines:
+    m = re.match(r"^\s*([A-Z_][A-Z0-9_]*)\s*=(.*)$", ln)
+    if m:
+        cur[m.group(1)] = m.group(2).strip()
+prof = [p for p in cur.get("COMPOSE_PROFILES", "").split(",") if p.strip()]
+keys = {"COMPOSE_PROFILES": ",".join(prof + ([] if "ibkr" in prof else ["ibkr"])),
+        "IBKR_BRIDGE_TOKEN": cur.get("IBKR_BRIDGE_TOKEN") or secrets.token_hex(24)}
+out, seen = [], set()
+for ln in lines:
+    m = re.match(r"^\s*([A-Z_][A-Z0-9_]*)\s*=", ln)
+    if m and m.group(1) in keys:
+        out.append(f"{m.group(1)}={keys[m.group(1)]}"); seen.add(m.group(1))
+    else:
+        out.append(ln)
+out += [f"{k}={v}" for k, v in keys.items() if k not in seen]
+open(".env", "w", encoding="utf-8").write("\n".join(out) + "\n")
+os.chmod(".env", 0o600)
+print("• كُتبت في .env: COMPOSE_PROFILES · IBKR_BRIDGE_TOKEN (الرمزُ لا يُطبع)")
+PY
+echo "• نسخةُ .env قبل التعديل: $BK"
+
+docker compose up -d --no-deps --force-recreate ibgw 2>&1 | tail -2
+docker compose up -d --no-deps --force-recreate backend 2>&1 | tail -1
+docker exec sp_nginx nginx -s reload >/dev/null 2>&1 || true
+ok=0
+for _ in $(seq 1 36); do
+  h="$(docker exec sp_ibgw sh -c 'curl -fsS -m 5 -H "X-Bridge-Token: $IBKR_BRIDGE_TOKEN" http://127.0.0.1:4010/health' 2>/dev/null)"
+  case "$h" in *'"connected": true'*) ok=1; break ;; esac
+  sleep 10
+done
+echo "• حالُ الوسيط: ${h:-لا ردّ}"
+echo "• خادمُ التطبيق يصل إلى الوسيط: $(docker exec sp_backend curl -fsS -m 5 http://ibgw:4010/ping 2>&1)"
+docker logs sp_ibgw 2>&1 | grep -E "•|✘|Login|ogin|rror" | tail -15
+if [ "$ok" != 1 ]; then
+  echo "✘ لم تتّصل البوّابة بعد 6 دقائق — تُراجَع بياناتُ الدخول (اسمُ مستخدم الحساب التجريبيّ وكلمتُه) أو السجلّ أعلاه"
+  exit 1
+fi
+docker exec sp_ibgw sh -c 'curl -fsS -m 30 -H "X-Bridge-Token: $IBKR_BRIDGE_TOKEN" http://127.0.0.1:4010/snapshot' | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+s = d.get("summary") or {}
+f = lambda v: "غير متوفّر" if v is None else f"{v:,.2f}"
+print("✔ متّصلٌ بالحساب التجريبيّ", d.get("account"), "· تجريبيّ:", "نعم" if d.get("paper") else "لا", "· العملة:", d.get("ccy"))
+print("  صافي السيولة", f(s.get("NetLiquidation")), "· النقد", f(s.get("TotalCashValue")), "· القوّة الشرائيّة", f(s.get("BuyingPower")))
+print("  المراكز", len(d.get("positions") or []), "· الأوامرُ المعلّقة", len(d.get("orders") or []), "· تنفيذاتُ اليوم", len(d.get("fills") or []))
+'
+docker stats --no-stream --format '• ذاكرةُ البوّابة: {{.MemUsage}} · معالج {{.CPUPerc}}' sp_ibgw
+free -m | sed -n 2p

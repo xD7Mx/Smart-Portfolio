@@ -10,6 +10,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+# ‏D1064: بياناتُ دخول حساب IBKR التجريبيّ على الخادم (‏scripts/ops/ibkr_setup.sh) — لا تُتتبَّع ولا تُحزَم
+.ibkr/
 *.swp
 *.swo
 *.save
