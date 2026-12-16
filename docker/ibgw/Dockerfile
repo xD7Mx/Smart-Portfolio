@@ -19,14 +19,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       unzip curl ca-certificates tini procps tzdata \
     && rm -rf /var/lib/apt/lists/*
 
-# ‏IB Gateway في مكانه الافتراضيّ (‎~/Jts/ibgateway/<الإصدار>‎) — وهناك يبحث عنه IBC. وتُطبع بصمةُ المثبّت في سجلّ البناء
+# ‏IB Gateway: المثبّتُ يضعه في ‎/root/ibgateway‎ (قِيس 2026-12-16)، وIBC يبحث عنه في ‎~/Jts/ibgateway/<الإصدار>‎ — فرابطٌ إليه
+# بالإصدار المقروء من اسم ملفّ الإقلاع. وتُطبع بصمةُ المثبّت في سجلّ البناء
 RUN curl -fsSL -o /tmp/ibgw.sh \
       https://download2.interactivebrokers.com/installers/ibgateway/stable-standalone/ibgateway-stable-standalone-linux-x64.sh \
  && sha256sum /tmp/ibgw.sh \
- && chmod +x /tmp/ibgw.sh && /tmp/ibgw.sh -q \
+ && chmod +x /tmp/ibgw.sh && /tmp/ibgw.sh -q -dir /root/ibgateway \
  && rm -f /tmp/ibgw.sh \
- && ls /root/Jts/ibgateway \
- && [ "$(ls /root/Jts/ibgateway | grep -cE '^[0-9]+$')" = 1 ]
+ && V="$(ls /root/ibgateway/jars | sed -nE 's/^(jts4launch|twslaunch)-([0-9]+)\.jar$/\2/p' | head -1)" \
+ && { [ -n "$V" ] || { ls /root/ibgateway /root/ibgateway/jars; exit 1; }; } \
+ && mkdir -p /root/Jts/ibgateway && ln -s /root/ibgateway "/root/Jts/ibgateway/$V" \
+ && echo "IB Gateway $V"
 
 # ‏IBC بإصدارٍ مثبّت
 RUN curl -fsSL -o /tmp/ibc.zip \

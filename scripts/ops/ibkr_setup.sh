@@ -24,7 +24,7 @@ bash scripts/ops/mem_gate.sh 350 "بناء بوّابة IBKR" 60 || exit 1
 echo "• بناءُ الصورة sp_ibgw:local (المثبّتُ الرسميّ من IBKR · IBC المثبَّت · الوسيط):"
 docker build -t sp_ibgw:local docker/ibgw > /tmp/ibgw_build.log 2>&1   # بانٍ تقليديّ على الخادم (لا buildx) — قِيس 2026-12-16
 rc=$?
-grep -E "^Step [0-9]+/|[0-9a-f]{64}  /tmp/|^[0-9]{3,4}$|ERROR|rror:" /tmp/ibgw_build.log | cut -c1-160 | tail -30
+grep -E "^Step [0-9]+/|[0-9a-f]{64}  /tmp/|^IB Gateway [0-9]+$|ERROR|rror:" /tmp/ibgw_build.log | cut -c1-160 | tail -30
 if [ "$rc" != 0 ]; then echo "✘ تعذّر البناء (‏$rc) — آخرُ السجلّ:"; tail -30 /tmp/ibgw_build.log; exit 1; fi
 docker image ls sp_ibgw:local --format '• الصورة: {{.Repository}}:{{.Tag}} · {{.Size}}'
 
