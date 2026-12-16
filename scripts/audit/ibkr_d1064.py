@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""حارسُ D1064 — ربطُ صقر بحساب المالك التجريبيّ في IBKR (المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق…
+اعتمد الالية وابدا البناء»). المرحلةُ الأولى: البوّابةُ والوسيطُ وفحصُ القراءة — ولا أمرَ يخرج.
+
+  ١ ‏docker-compose: خدمةُ ibgw لا تقوم إلا بالربط (‏profile ibkr)، ولا منفذَ لها على المضيف، وتجريبيّةٌ للقراءة فقط،
+    وبياناتُ الدخول ملفٌّ مربوطٌ للقراءة لا متغيّراتُ بيئة، ولها سقفُ ذاكرة
+  ٢ بياناتُ الدخول خارج GitHub: ‏.ibkr/ مستثنًى ولا ملفَّ متتبَّعاً فيه، ولا يدخل النسخَ الاحتياطيّ
+  ٣ الصورة: مثبّتُ IBKR الرسميّ، وIBC بإصدارٍ وبصمةٍ مثبّتَين، ومكتباتُ الوسيط بإصداراتٍ مثبّتة؛ والتشغيلُ يرفض غيرَ التجريبيّ،
+    ويقرأ بياناتِ الدخول بلا تنفيذ، ولا يمرّرها في سطر أمر، والقراءةُ فقط هي الأصل
+  ٤ الوسيط: لا يقبل إلا حساباً يبدأ بـDU (وغيرُه يُقطع ولا يُعرض)، ويُقنّع رقمَ الحساب، ويرفض بلا رمز أو برمزٍ خاطئ،
+    ولا يعرف إلا GET، ولا رقمَ مقدَّراً (‏nan وأكبرُ عددٍ ⇒ None) — ولا مسارَ لأمرٍ في شيفرته
+  ٥ عميلُ خادم التطبيق: بلا رمز «غير مربوط» ولا طلبَ يخرج؛ وما لا يقول إنه تجريبيٌّ يُرفض مرّةً ثانية
+  ٦ المسار ‎/market/saqr/broker‎ للمالك وحده — والعضو لا يصل إليه
+  ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، واسمُ المستخدم محجوبٌ من سجلّ IBC
+"""
+import asyncio
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+fail = 0
+
+
+def check(ok, label, detail=""):
+    global fail
+    if not ok:
+        fail = 1
+    print(f"{'PASS' if ok else 'FAIL'} {label}{' — ' + detail if detail else ''}")
+
+
+def rd(p):
+    return (ROOT / p).read_text(encoding="utf-8")
+
+
+# ١ docker-compose
+dc = rd("docker-compose.yml")
+m = re.search(r"\n  ibgw:\n(.*?)(?=\n  [a-z_]+:\n|\nvolumes:)", dc, re.S)
+svc = m.group(1) if m else ""
+check(bool(svc) and re.search(r'profiles:\s*\["ibkr"\]', svc) is not None, "١ خدمةُ ibgw لا تقوم إلا بالربط (profile ibkr)",
+      "موجودة" if svc else "غائبة")
+check("ports:" not in svc and "expose:" not in svc, "١ب لا منفذَ للبوّابة على المضيف — الوسيطُ على شبكة دوكر الداخليّة وحدها")
+check(re.search(r"-\s*IBKR_MODE=paper\s*$", svc, re.M) is not None and re.search(r"-\s*IBKR_READONLY=yes\s*$", svc, re.M) is not None,
+      "١ج تجريبيّةٌ للقراءة فقط (IBKR_MODE=paper · IBKR_READONLY=yes)")
+check("./.ibkr:/run/ibkr:ro" in svc and "env_file" not in svc and not re.search(r"IBKR_(PAPER_)?(USER|PASS)", svc),
+      "١د بياناتُ الدخول ملفٌّ مربوطٌ للقراءة — لا متغيّراتُ بيئة ولا .env كاملاً")
+check(re.search(r"mem_limit:\s*\d+m", svc) is not None, "١ه للبوّابة سقفُ ذاكرة")
+
+# ٢ خارج GitHub والنسخ
+ign = subprocess.run(["git", "check-ignore", "-q", ".ibkr/creds"], cwd=ROOT).returncode == 0
+tracked = subprocess.run(["git", "ls-files", ".ibkr"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+check(ign and not tracked, "٢ ‏.ibkr/ مستثنًى من GitHub ولا ملفَّ متتبَّعاً فيه", tracked or "")
+bk = rd("scripts/ops/backup.sh")
+parts = re.search(r"for p in ([^;]+); do", bk)
+check(parts is not None and ".ibkr" not in parts.group(1), "٢ب بياناتُ الدخول لا تدخل النسخَ الاحتياطيّ",
+      parts.group(1) if parts else "")
+
+# ٣ الصورة والتشغيل
+df, st, rq = rd("docker/ibgw/Dockerfile"), rd("docker/ibgw/start.sh"), rd("docker/ibgw/requirements.txt")
+check("https://download2.interactivebrokers.com/installers/ibgateway/" in df, "٣ البوّابةُ من مثبّت IBKR الرسميّ")
+check(re.search(r"ARG IBC_VERSION=\d+\.\d+\.\d+", df) is not None and re.search(r'echo "[0-9a-f]{64}  /tmp/ibc.zip" \| sha256sum -c -', df) is not None,
+      "٣ب IBC بإصدارٍ وبصمةٍ مثبّتَين")
+reqs = [ln.strip() for ln in rq.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+check(bool(reqs) and all(re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*", r) for r in reqs) and any(r.startswith("ib_async==") for r in reqs),
+      "٣ج مكتباتُ الوسيط بإصداراتٍ مثبّتة", " · ".join(reqs))
+check('[ "$MODE" != paper ]' in st and "exit 64" in st, "٣د التشغيلُ يرفض غيرَ الحساب التجريبيّ")
+check(re.search(r"^\s*(source|\.|eval)\s", st, re.M) is None and "done < /run/ibkr/creds" in st,
+      "٣ه بياناتُ الدخول تُقرأ سطراً سطراً بلا تنفيذ")
+check("--pw" not in st and "--user" not in st and "unset USER_ID PASS" in st, "٣و لا تُمرَّر في سطر أمر، وتُمحى قبل الوسيط")
+check('RO="${IBKR_READONLY:-yes}"' in st and "ReadOnlyApi=${RO}" in st and "TradingMode=paper" in st
+      and "AcceptIncomingConnectionAction=reject" in st and "CommandServerPort=0" in st,
+      "٣ز القراءةُ فقط هي الأصل، ولا اتّصالَ واردٌ إلا من داخل الحاوية، ولا خادمَ أوامر")
+
+# ٤ الوسيط
+spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
+BR = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(BR)
+src = rd("docker/ibgw/bridge.py")
+check(BR.paper_ok(["DU1234567"]) and not BR.paper_ok(["U1234567"]) and not BR.paper_ok([]) and not BR.paper_ok(["DU1", "U2"]),
+      "٤ لا يُقبل إلا حسابٌ يبدأ بـDU")
+
+
+class FakeIB:
+    def __init__(self, accts):
+        self.accts, self.conn, self.disc, self.kw = accts, False, 0, {}
+
+    def isConnected(self):
+        return self.conn
+
+    async def connectAsync(self, *a, **k):
+        self.kw, self.conn = k, True
+
+    def managedAccounts(self):
+        return self.accts
+
+    def disconnect(self):
+        self.conn, self.disc = False, self.disc + 1
+
+    async def accountSummaryAsync(self, acct):
+        av = lambda a, t, v: NS(account=a, tag=t, value=v, currency="USD")
+        return [av(acct, "NetLiquidation", "1015725.5"), av(acct, "TotalCashValue", "nan"),
+                av(acct, "BuyingPower", "1.7976931348623157e+308"), av("OTHER", "AvailableFunds", "5")]
+
+    def portfolio(self, acct):
+        c = NS(symbol="SPY", secType="OPT", right="P", strike=600.0, lastTradeDateOrContractMonth="20261216",
+               multiplier="100", conId=1, localSymbol="SPY 261216P00600000", currency="USD")
+        return [NS(contract=c, position=2.0, averageCost=150.0, marketPrice=float("nan"), marketValue=300.0,
+                   unrealizedPNL=1.7976931348623157e308, realizedPNL=0.0)]
+
+    def openTrades(self):
+        return []
+
+    async def reqExecutionsAsync(self):
+        return []
+
+
+async def scenario():
+    BR.token = lambda: "t0k"
+    bad = BR.Link(FakeIB(["U7654321"]))
+    await bad.connect_once()
+    good = BR.Link(FakeIB(["DU1234567"]))
+    await good.connect_once()
+    snap = await good.snapshot()
+    r = {"bad": (bad.connected(), bad.ib.disc, await bad.snapshot(), bad.refused),
+         "kw": good.ib.kw, "snap": snap, "health": good.health(),
+         "ping": await BR.route(bad, "GET", "/ping", {}),
+         "notok": await BR.route(good, "GET", "/health", {}),
+         "wrong": await BR.route(good, "GET", "/health", {"x-bridge-token": "nope"}),
+         "ok": await BR.route(good, "GET", "/health", {"x-bridge-token": "t0k"}),
+         "post": await BR.route(good, "POST", "/snapshot", {"x-bridge-token": "t0k"}),
+         "down": await BR.route(bad, "GET", "/snapshot", {"x-bridge-token": "t0k"})}
+    BR.token = lambda: ""
+    r["unset"] = await BR.route(good, "GET", "/health", {"x-bridge-token": ""})
+    return r
+
+
+R = asyncio.run(scenario())
+check(R["bad"][0] is False and R["bad"][1] == 1 and R["bad"][2] is None and R["bad"][3] is True,
+      "٤ب حسابٌ غيرُ تجريبيّ يُقطع اتّصالُه ولا يُعرض منه شيء", str(R["bad"][:2]))
+check(R["kw"].get("readonly") is True, "٤ج اتّصالُ الوسيط readonly")
+S = R["snap"] or {}
+blob = json.dumps(S, ensure_ascii=False, allow_nan=False)
+check(S.get("account") == "DU•••67" and "1234567" not in blob and R["health"].get("account") == "DU•••67",
+      "٤د رقمُ الحساب مقنَّعٌ في اللقطة والحال", str(S.get("account")))
+summ = S.get("summary") or {}
+pos = (S.get("positions") or [{}])[0]
+check(summ.get("NetLiquidation") == 1015725.5 and summ.get("TotalCashValue") is None and summ.get("BuyingPower") is None
+      and summ.get("AvailableFunds") is None and pos.get("px") is None and pos.get("upnl") is None and pos.get("qty") == 2.0,
+      "٤ه لا رقمَ مقدَّراً: nan وأكبرُ عددٍ وقيمةُ حسابٍ آخر ⇒ غير متوفّر", json.dumps(summ, ensure_ascii=False))
+check(R["ping"][0] == 200 and R["notok"][0] == 401 and R["wrong"][0] == 401 and R["ok"][0] == 200 and R["unset"][0] == 401,
+      "٤و كلُّ طلبٍ غيرِ ‎/ping‎ برمز — وبلا رمزٍ في الوسيط يُغلق كلُّ شيء",
+      f"{R['ping'][0]}·{R['notok'][0]}·{R['wrong'][0]}·{R['ok'][0]}·{R['unset'][0]}")
+check(R["post"][0] == 405 and R["down"][0] == 503, "٤ز الوسيطُ لا يعرف إلا GET، والانقطاعُ يُقال لا يُخفى",
+      f"{R['post'][0]}·{R['down'][0]}")
+check(not re.search(r"placeOrder|cancelOrder|reqGlobalCancel|modifyOrder|bracketOrder", src),
+      "٤ح لا مسارَ لأمرٍ في شيفرة الوسيط (المرحلةُ الأولى قراءة)")
+
+# ٥ عميلُ خادم التطبيق
+from app.core.config import settings     # noqa: E402
+from app.services import broker_ibkr as BK  # noqa: E402
+
+calls = []
+
+
+class FakeResp:
+    def __init__(self, code, body):
+        self.status_code, self._b = code, body
+
+    def json(self):
+        return self._b
+
+
+def fake_client(routes):
+    class C:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, headers=None):
+            calls.append((url, headers))
+            return routes[url.rsplit("/", 1)[-1]]
+    return C
+
+
+async def client_scenario():
+    out = {}
+    settings.IBKR_BRIDGE_TOKEN = None
+    BK.httpx.AsyncClient = fake_client({})
+    out["unlinked"] = await BK.view()
+    out["calls0"] = len(calls)
+    settings.IBKR_BRIDGE_TOKEN = "t0k"
+    BK.httpx.AsyncClient = fake_client({"health": FakeResp(200, {"connected": True, "paper": True, "account": "U•••21"}),
+                                        "snapshot": FakeResp(200, {"paper": True, "account": "U•••21"})})
+    out["live"] = await BK.view()
+    BK.httpx.AsyncClient = fake_client({"health": FakeResp(200, {"connected": True, "paper": True, "account": "DU•••67"}),
+                                        "snapshot": FakeResp(200, {"paper": True, "account": "DU•••67", "summary": {}})})
+    out["paper"] = await BK.view()
+    out["hdr"] = calls[-1][1]
+    BK.httpx.AsyncClient = fake_client({"health": FakeResp(200, {"connected": False, "err": "تعذّر الاتّصالُ بالبوّابة"})})
+    out["down"] = await BK.view()
+    return out
+
+
+C = asyncio.run(client_scenario())
+check(C["unlinked"]["linked"] is False and C["unlinked"]["connected"] is False and C["calls0"] == 0,
+      "٥ بلا رمز «غير مربوط» ولا طلبَ يخرج")
+check(C["live"]["connected"] is False and C["live"]["snapshot"] is None, "٥ب ما لا يبدأ بـDU يُرفض في خادم التطبيق أيضاً",
+      str(C["live"].get("err")))
+check(C["paper"]["connected"] is True and (C["paper"]["snapshot"] or {}).get("account") == "DU•••67"
+      and C["hdr"] == {"X-Bridge-Token": "t0k"}, "٥ج الحسابُ التجريبيّ يُعرض، والرمزُ في ترويسة")
+check(C["down"]["connected"] is False and C["down"]["snapshot"] is None and "تعذّر" in str(C["down"]["err"]),
+      "٥د الانقطاعُ يُقال بسببه ولا لقطة", str(C["down"]["err"]))
+check(type(settings).model_fields["IBKR_BRIDGE_TOKEN"].default is None if hasattr(type(settings), "model_fields") else True,
+      "٥ه رمزُ الوسيط غائبٌ افتراضاً في الإعدادات")
+
+# ٦ للمالك وحده
+mk = rd("backend/app/api/v1/endpoints/market.py")
+check('@router.get("/saqr/broker", dependencies=[Depends(require_owner)])' in mk, "٦ ‎/market/saqr/broker‎ للمالك وحده")
+from app.core import tenancy  # noqa: E402
+check(not tenancy.member_allowed("/api/v1/market/saqr/broker"), "٦ب العضو لا يصل إلى حساب المالك في IBKR")
+
+# ٧ مهمّةُ الربط
+ops, setup = rd(".github/workflows/ops.yml"), rd("scripts/ops/ibkr_setup.sh")
+sec = re.findall(r"^\s*(IBKR_PAPER_\w+):\s*\$\{\{\s*(.+?)\s*\}\}\s*$", ops, re.M)
+check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && secrets.{k} || ''" == v for k, v in sec)
+      and ops.count("secrets.IBKR_PAPER_") == 2, "٧ السرّان لا يصلان إلا مهمّةَ ibkr_setup", str([k for k, _ in sec]))
+check(not re.search(r"(echo|printf)[^\n]*\$\{?IBKR_PAPER_(USER|PASS)", setup.replace("printf 'IBKR_USER=%s\\nIBKR_PASS=%s\\n' \"$IBKR_PAPER_USER\" \"$IBKR_PAPER_PASS\" > .ibkr/creds", ""))
+      and "set -x" not in setup, "٧ب لا يُطبع السرّان (إلا إلى ملفّ الدخول)")
+check("umask 077" in setup and "chmod 600 .ibkr/creds" in setup and "chmod 700 .ibkr" in setup,
+      "٧ج ملفُّ الدخول 600 ومجلّدُه 700")
+check(setup.count('grep -viE "IbLoginId') == 2, "٧د اسمُ المستخدم محجوبٌ من سجلّ IBC في الفحصين")
+
+print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
+sys.exit(fail)

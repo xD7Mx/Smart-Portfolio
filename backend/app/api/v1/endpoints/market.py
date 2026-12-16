@@ -2576,6 +2576,13 @@ async def saqr_state(market: str = "us"):
     return success_response(SQ.view(_mkt(market)))
 
 
+@router.get("/saqr/broker", dependencies=[Depends(require_owner)])
+async def saqr_broker():
+    """‏D1064: حسابُ المالك التجريبيّ في IBKR كما أكّدته البوّابة — قراءةٌ فقط، وللمالك وحده."""
+    from app.services import broker_ibkr as BK
+    return success_response(await BK.view())
+
+
 @router.post("/saqr/run", dependencies=[Depends(require_owner)])
 async def saqr_run(payload: dict | None = None):
     """دورةٌ الآن بأمر المالك (صيدٌ وإن لم تحن العشرون دقيقة) — في الخلفية، واللوحةُ تتابع."""

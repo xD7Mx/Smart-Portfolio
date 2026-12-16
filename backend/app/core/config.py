@@ -118,6 +118,11 @@ class Settings(BaseSettings):
     MAIL_DAILY_CAP: int = 50
     MAIL_MONTHLY_CAP: int = 1000
 
+    # ‏D1064: وسيطُ بوّابة IBKR للحساب التجريبيّ (‏docker/ibgw) — يُكتب رمزُه في .env بمهمّة ibkr_setup، وبلا رمزٍ «غير مربوط»
+    IBKR_BRIDGE_URL: str = "http://ibgw:4010"
+    IBKR_BRIDGE_TOKEN: Optional[str] = None
+    COMPOSE_PROFILES: Optional[str] = None   # ‏D1064: يُقرأ من .env نفسِه (‏ibkr) — مفتاحٌ معروفٌ لا زائد
+
     # Scheduler
     SCHEDULER_ENABLED: bool = True
 

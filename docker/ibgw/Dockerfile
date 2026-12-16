@@ -31,10 +31,10 @@ RUN curl -fsSL -o /tmp/ibgw.sh \
  && mkdir -p /root/Jts/ibgateway && ln -s /root/ibgateway "/root/Jts/ibgateway/$V" \
  && echo "IB Gateway $V"
 
-# ‏IBC بإصدارٍ مثبّت
+# ‏IBC بإصدارٍ مثبّتٍ وبصمةٍ مثبّتة (قِيست على الخادم 2026-12-16) — ملفٌّ غيرُه يوقف البناء
 RUN curl -fsSL -o /tmp/ibc.zip \
       "https://github.com/IbcAlpha/IBC/releases/download/${IBC_VERSION}/IBCLinux-${IBC_VERSION}.zip" \
- && sha256sum /tmp/ibc.zip \
+ && echo "cc097ca1dfa75413a5fbe02e4743050af15f3308eb6a97c769b3cff9850c80c5  /tmp/ibc.zip" | sha256sum -c - \
  && mkdir -p /opt/ibc && unzip -q /tmp/ibc.zip -d /opt/ibc && rm -f /tmp/ibc.zip \
  && chmod +x /opt/ibc/*.sh /opt/ibc/scripts/*.sh
 

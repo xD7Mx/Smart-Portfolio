@@ -34,7 +34,7 @@ if [ "$MODE" = smoke ]; then
     || { echo "✘ تعذّر تشغيلُ حاوية الفحص"; exit 1; }
   sleep 100
   echo "• سجلُّ حاوية الفحص (بلا دخول):"
-  docker logs sp_ibgw_smoke 2>&1 | grep -vE "^\s*$" | grep -E "•|✘|IBC|Gateway|ogin|rror|xception|version|java|Java" | head -60
+  docker logs sp_ibgw_smoke 2>&1 | grep -viE "IbLoginId|password|jxBrowserKey|^Classpath|^\"" | grep -E "•|✘|IBC:|ogin|rror|xception|java.runtime.version" | cut -c1-200 | head -40
   echo "• الموارد:"; docker stats --no-stream --format '  {{.Name}} · ذاكرة {{.MemUsage}} · معالج {{.CPUPerc}}' sp_ibgw_smoke
   docker exec sp_ibgw_smoke ps -eo rss,comm --sort=-rss | head -6
   echo "• الوسيط /ping: $(docker exec sp_ibgw_smoke curl -fsS -m 5 http://127.0.0.1:4010/ping 2>&1)"
@@ -94,7 +94,7 @@ for _ in $(seq 1 36); do
 done
 echo "• حالُ الوسيط: ${h:-لا ردّ}"
 echo "• خادمُ التطبيق يصل إلى الوسيط: $(docker exec sp_backend curl -fsS -m 5 http://ibgw:4010/ping 2>&1)"
-docker logs sp_ibgw 2>&1 | grep -E "•|✘|Login|ogin|rror" | tail -15
+docker logs sp_ibgw 2>&1 | grep -viE "IbLoginId|password|jxBrowserKey|^Classpath|^\"" | grep -E "•|✘|IBC:|ogin|rror" | cut -c1-200 | tail -20   # ‏IBC يطبع اسمَ المستخدم في إعداداته — يُحجب (قِيس 2026-12-16)
 if [ "$ok" != 1 ]; then
   echo "✘ لم تتّصل البوّابة بعد 6 دقائق — تُراجَع بياناتُ الدخول (اسمُ مستخدم الحساب التجريبيّ وكلمتُه) أو السجلّ أعلاه"
   exit 1

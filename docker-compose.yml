@@ -100,5 +100,26 @@ services:
       - ./docker/nginx-app.conf:/etc/nginx/sp-app.conf:ro
       - ./docker/certbot-www:/var/www/certbot:ro
 
+  # ══ ‏D1064: بوّابةُ IBKR للحساب التجريبيّ (المالك 2026-12-16: «اعتمد الآلية وابدأ البناء») ══
+  # لا تقوم إلا بعد الربط: ‏scripts/ops/ibkr_setup.sh يضع COMPOSE_PROFILES=ibkr في .env — وقبله لا يراها أيُّ أمر.
+  # ولا منفذَ لها على المضيف: خادمُ التطبيق يصل إلى وسيطها (‏ibgw:4010) على شبكة دوكر الداخليّة وحدَها، ومنفذُ البوّابة
+  # نفسِها (4002) لا يخرج من الحاوية. وبياناتُ الدخول ملفٌّ مربوطٌ للقراءة (‏.ibkr/creds · 600) لا متغيّراتُ بيئة؛
+  # والمرحلةُ الأولى قراءةٌ فقط (‏IBKR_READONLY=yes) — والأوامرُ بقرارٍ وحارسٍ في مرحلتها.
+  ibgw:
+    build:
+      context: ./docker/ibgw
+    image: sp_ibgw:local
+    container_name: sp_ibgw
+    restart: unless-stopped
+    profiles: ["ibkr"]
+    environment:
+      - IBKR_MODE=paper
+      - IBKR_READONLY=yes
+      - IBKR_BRIDGE_TOKEN=${IBKR_BRIDGE_TOKEN:-}
+      - IBGW_XMX=512m
+    volumes:
+      - ./.ibkr:/run/ibkr:ro
+    mem_limit: 900m
+
 volumes:
   postgres_data:

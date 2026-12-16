@@ -1,0 +1,66 @@
+"""‏D1064 — صقرُ الأمريكيّ وحسابُ المالك التجريبيّ في IBKR: عميلُ خادم التطبيق لوسيط البوّابة (‏docker/ibgw/bridge.py).
+
+المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
+والمرحلةُ الأولى قراءةٌ فقط — حالُ الربط والملخّصُ والمراكزُ والأوامرُ والتنفيذات كما أكّدتها IBKR، لا كما نواها صقر:
+
+- لا رمزَ للوسيط ⇒ «غير مربوط»، ولا طلبَ يخرج.
+- خطٌّ ثانٍ بعد الوسيط: ما لا يقول عن نفسه إنه تجريبيٌّ (‏paper) ورقمُه المقنَّعُ يبدأ بـDU يُرفض ولا يُعرض.
+- لا رقمَ مقدَّراً: الغائبُ يبقى None، والانقطاعُ يُقال بوقته.
+"""
+from __future__ import annotations
+
+import httpx
+
+from app.core.config import settings
+
+
+def configured() -> bool:
+    return bool(settings.IBKR_BRIDGE_TOKEN)
+
+
+def paper_view(d) -> bool:
+    return isinstance(d, dict) and d.get("paper") is True and str(d.get("account") or "").startswith("DU")
+
+
+async def _get(path: str, timeout: float):
+    if not configured():
+        return None, "غير مربوط"
+    url = settings.IBKR_BRIDGE_URL.rstrip("/") + path
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.get(url, headers={"X-Bridge-Token": settings.IBKR_BRIDGE_TOKEN or ""})
+    except Exception as e:
+        return None, f"تعذّر الوصولُ إلى وسيط IBKR ({type(e).__name__})"
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    if r.status_code == 200:
+        return body, None
+    return None, (body.get("error") if isinstance(body, dict) else None) or f"ردّ الوسيط {r.status_code}"
+
+
+async def health() -> dict:
+    d, err = await _get("/health", 6.0)
+    if d is None:
+        return {"linked": configured(), "connected": False, "err": err}
+    if d.get("connected") and not paper_view(d):
+        return {"linked": True, "connected": False, "err": "الحسابُ ليس تجريبيّاً — لا يُعرض منه شيء"}
+    return {"linked": True, **d}
+
+
+async def snapshot() -> tuple[dict | None, str | None]:
+    d, err = await _get("/snapshot", 30.0)
+    if d is None:
+        return None, err
+    if not paper_view(d):
+        return None, "الحسابُ ليس تجريبيّاً — لا يُعرض منه شيء"
+    return d, None
+
+
+async def view() -> dict:
+    """حالُ الربط ولقطةُ الحساب معاً — لصقر الأمريكيّ (‏/market/saqr/broker، للمالك وحده)."""
+    h = await health()
+    snap, err = (await snapshot()) if h.get("connected") else (None, h.get("err"))
+    return {"linked": h.get("linked", False), "connected": bool(h.get("connected")) and snap is not None,
+            "health": h, "snapshot": snap, "err": err}

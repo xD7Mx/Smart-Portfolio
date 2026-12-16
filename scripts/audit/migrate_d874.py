@@ -35,7 +35,8 @@ mig = (OPS / "migrate.sh").read_text(encoding="utf-8")
 rem = (OPS / "migrate_remote.sh").read_text(encoding="utf-8")
 bk = (OPS / "backup.sh").read_text(encoding="utf-8")
 # ‏D892: كلُّ سرٍّ مقيَّدٌ بمهمّته «${{ inputs.task == 'X' && secrets.Y || '' }}» — وهذه الأربعةُ وحدها
-SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD")}
+SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD"),
+           ("ibkr_setup", "IBKR_PAPER_USER"), ("ibkr_setup", "IBKR_PAPER_PASS")}   # ‏D1064: سرّا حساب IBKR التجريبيّ لمهمّة ربطه وحدها
 _gated = re.findall(r"\$\{\{ inputs\.task == '(\w+)' && secrets\.(\w+) \|\| '' \}\}", wf)
 fail = 0
 
