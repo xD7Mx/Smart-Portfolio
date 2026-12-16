@@ -189,6 +189,15 @@ async def main() -> None:
     # ── ج) المتانة: شبكةُ الاختراق (20 · 55 · 120 · 250 يوماً) × الوقفُ المتحرّك (6 · 8 · 10 · 12٪) × أقصى الإمساك (20 · 40 · 60) × مرشّحُ السوق
     print("══ ج) متانةُ الاختراق — المتوسّطُ في النصفين مقابل العشوائيّ بالخروج نفسِه")
     grid = []
+    from numpy.lib.stride_tricks import sliding_window_view as _sw
+    HI = {}
+    for nb in (20, 55, 120, 250):
+        for k in range(len(S)):
+            x = np.where(np.isnan(C[k]), -np.inf, C[k])
+            h_ = np.full(N, np.inf)
+            if N > nb:
+                h_[nb:] = _sw(x, nb).max(axis=1)[:N - nb]
+            HI[(nb, k)] = np.where(np.isfinite(h_), h_, np.inf)
     for nb in (20, 55, 120, 250):
         for tr in (0.06, 0.08, 0.10, 0.12):
             for mh in (20, 40, 60):
@@ -198,7 +207,7 @@ async def main() -> None:
                         cc = C[k]; tv = np.nan_to_num(cc * V[k])
                         if (~np.isnan(cc)).sum() < 300:
                             continue
-                        hi = np.array([np.nanmax(cc[max(0, i - nb):i]) if i > nb and not np.isnan(cc[max(0, i - nb):i]).all() else np.inf for i in range(N)])
+                        hi = HI[(nb, k)]
                         def fx(i):
                             pk = cc[i]
                             for j in range(i + 1, min(N, i + mh + 1)):
