@@ -43,17 +43,18 @@ check("- saqr_restart" in ops and 'us|sa) ;;' in blk and 'exit 2' in blk and "/a
 import asyncio as _aio  # noqa: E402
 import importlib.util as _iu  # noqa: E402
 _sp = _iu.spec_from_file_location("sr", ROOT / "scripts/ops/saqr_restart.py"); _sr = _iu.module_from_spec(_sp); _sp.loader.exec_module(_sr)
-def _rej(v):
+def _rej(v, m="us"):
     try:
-        _aio.run(_sr.restart(None, "us", v))
+        _aio.run(_sr.restart(None, m, v))
     except SystemExit as e:
         return "خارج حدّ المالك" in str(e)
     except Exception:                                             # noqa: BLE001
         return False
     return False
-check("us:[0-9]*|sa:[0-9]*)" in blk and "*[!0-9]*" in blk and _sr.OWNER_MAX == 5000 and _rej(5001) and _rej(5) and not _rej(5000),
+check("us:[0-9]*|sa:[0-9]*)" in blk and "*[!0-9]*" in blk and _sr.OWNER_MAX["us"] == 5000 and _rej(5001) and _rej(5) and not _rej(5000)
+      and _sr.OWNER_MAX["sa"] == 100000 and _rej(100001, "sa") and not _rej(50000, "sa"),   # ‏D1061: السعوديُّ بالريال حتى 100,000
       "٤ب ‏D1020 ميزانيةٌ مسمّاة (‏us:5000): أرقامٌ وحدها في مهمّة الخادم، والسكربتُ يرفض ما فوق 5000 أو دون 10 قبل أيّ طلب",
-      f"5001 مرفوض {_rej(5001)} · 5 مرفوض {_rej(5)} · السقف {_sr.OWNER_MAX}")
+      f"5001 مرفوض {_rej(5001)} · 5 مرفوض {_rej(5)} · السقف {_sr.OWNER_MAX} · السعوديّ 50000 مقبول {not _rej(50000, 'sa')}")
 
 # ٤ج ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): مهمّةُ ‏saqr_auto — صيغٌ أربعٌ لا غير، وعبر واجهة التطبيق (‏/saqr/settings) بتوكنٍ قصيرٍ يُبطَل
 ba = ops[ops.find("            saqr_auto)"):]

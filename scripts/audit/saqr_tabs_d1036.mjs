@@ -130,18 +130,21 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
   const e = await st();
   const saPeak = await page.evaluate(() => document.querySelectorAll('.sq-pane [data-role="sj-hi52"]').length);   /* ‏D1060 */
+  const saOld = await page.evaluate(() => document.querySelectorAll('.sq-pane [data-role="so"], .sq-pane [data-role="sq-signals"]').length);   /* ‏D1062 */
   const saCard = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-sa"] [data-role="sj-trade"]')].map(c => c.textContent.replace(/\s+/g, " ")));
   say(saCard.length === 1 && /24\.20/.test(saCard[0]) && /28/.test(saCard[0]) && /أرامكو/.test(saCard[0]) && /25\.00/.test(saCard[0]),
     `${label}: ٥د ‏D1060 بطاقةُ القمّة السنوية: الترشيحُ ثمّ الدخولُ (10 بسعر 25.00) ثمّ الخروجُ بوقفٍ عند 24.20 (12٪ دون 27.50) أو بعد 28 جلسة`, saCard[0] || "");
   if (SHOTS) await page.locator('[data-role="sj-sa"]').screenshot({ path: `${SHOTS}/d1060-sa-${vp.width}-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click().catch(() => {}); await page.waitForTimeout(600);
   const saRules = await page.evaluate(() => [...document.querySelectorAll('[data-role="sqx-path"]')].map(x => x.getAttribute("data-path")).join());
-  say(saPeak === 1 && saRules === "hi52", `${label}: ٥ج ‏D1060 السعوديّ: «الصفقات» فيها مسارُ القمّة السنوية بزرّه، و«الإعدادات» بطاقتُه وحدها`, JSON.stringify({ saPeak, saRules }));
+  const saSet = await page.evaluate(() => [document.querySelector('.sq-pane [data-role="sq-settings"]')?.getAttribute("data-lean") || "", document.querySelectorAll('.sq-pane [data-role="sq-rules"]').length].join("|"));
+  say(saPeak === 1 && saRules === "hi52" && saOld === 0 && saSet === "1|0",
+    `${label}: ٥ج ‏D1060 · ‏D1062 السعوديّ: «الصفقات» مسارُ القمّة السنوية وحده (لا الفرصُ القديمة)، و«الإعدادات» بطاقتُه ثمّ قيمةُ المحفظة وحدها`, JSON.stringify({ saPeak, saOld, saRules, saSet }));
   await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click().catch(() => {}); await page.waitForTimeout(600);
   const e2 = await st();
   say(e.main.map(x => x.replace("*", "")).join() === "dash,opps,rules" && e.labels.join() === "المحفظة,الصفقات,الإعدادات" && e.hub === 1
-      && /sp-sum:1/.test(e2.pf) && /sq-status-h:1/.test(e2.pf) && /sqp:0/.test(e2.pf),
-    `${label}: ٥ب السعوديّ بالتبويبات الثلاثة نفسِها — و«الصفقات» فيه الفرص، و«المحفظة» فيه كما كانت (‏D1043 للأمريكيّ وحده)`, JSON.stringify({ e, pf: e2.pf }));
+      && /sp-sum:0/.test(e2.pf) && /sq-status-h:0/.test(e2.pf) && /sqp:1/.test(e2.pf) /* ‏D1062: السعوديُّ بالتصميم الموحّد */,
+    `${label}: ٥ب ‏D1062 السعوديّ بالتبويبات الثلاثة نفسِها وبالتصميم الموحّد — «المحفظة» خلاصةُ المسارات ثمّ المراكزُ والمغلقة`, JSON.stringify({ e, pf: e2.pf }));
   say(errs.length === 0, `${label}: ٦ لا خطأ`, errs[0] || "");
   await ctx.close();
 }

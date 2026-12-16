@@ -237,8 +237,8 @@ check(eq is not None and 35 <= eq < 50 and long_h is not None and 47 <= long_h <
 # ── ٧ الواجهة ──
 desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8")
 blk = desk[desk.index('data-role="sq-signals"') - 200:desk.index('data-role="sq-signals"')]
-# ‏D1060: وتُخفى ما دام مسارُ القمّة يعمل
-check('{tab === "opps" && (sa || s.hunt) && !(sa && s.settings?.hi52) && (' in blk and 'data-role="sq-hunt"' in desk and '"hunt": st.get("hunt_meta")' in (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8"),
+# ‏D1060 · ‏D1062: وفي السعوديّ خلف مفتاح الفحص (التصميمُ الموحّد)
+check('{tab === "opps" && (sa || s.hunt) && (!sa || tools) && (' in blk and 'data-role="sq-hunt"' in desk and '"hunt": st.get("hunt_meta")' in (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8"),
       "٧ الواجهة: «قراراتُ صقر في آخر دورة» في السوقين، والأمريكيُّ بسطر بحثه (التوصيات · الفرص · حدُّ النجاح)")
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")

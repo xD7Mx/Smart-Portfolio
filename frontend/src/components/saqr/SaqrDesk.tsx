@@ -410,7 +410,7 @@ function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; ow
       setMsg(lean ? "حُفظت قيمةُ المحفظة — والفرقُ أُضيف إلى النقد أو سُحب منه." : "حُفظت الأوامر — تسري على الصفقات الجديدة، وقيمةُ المحفظة فوراً."); },
     onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر الحفظ"),
   });
-  const presets = sa ? [1000, 5000, 10000] : [100, 150, 300, 500];
+  const presets = sa ? (lean ? [10000, 50000, 100000] : [1000, 5000, 10000]) : [100, 150, 300, 500];
   /* ‏D1055 (المالك 2026-12-16: «رأسُ المال بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): محفظةٌ جديدةٌ بهذه القيمة —
      السجلُّ الحاليُّ إلى الأرشيف، وسجلُّ المسارات ونسبُها باقٍ؛ ولا تبدأ ومراكزُها قائمة */
   const [fresh, setFresh] = useState(false);
@@ -579,13 +579,14 @@ export default function SaqrDesk() {
 
       <div key={tab} className="sq-pane">
         {tab === "trade" && !sa && <SaqrJourney s={s} owner={owner} />}
-        {tab === "dash" && !sa && <SaqrPerf s={s} />}
+        {/* ‏D1062 (المالك 2026-12-16: «اعتمد تصميمَ الواجهة للتبويبات لصقر السعوديّ تصميماً موحّداً كتصميم تبويبات صقر الأمريكيّ»): السوقان سواء */}
+        {tab === "dash" && <SaqrPerf s={s} />}
         {/* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي: تجربةٌ جديدة وحالُ صقر والميزانيةُ المناسبة لفرص اليوم،
             ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): «المحفظة» في صقر الأمريكيّ خلاصةُ المسارات ثمّ المراكزُ والصفقاتُ المغلقة — وما سواها خلف مفتاح الفحص */}
         {tab === "dash" && !sa && tools && s.budget_advice && <BudgetCard a={s.budget_advice} usd={usd} />}
-        {tab === "dash" && <SaqrPortfolio market={market} lean={!sa && !tools} />}
-        {tab === "dash" && (sa || tools) && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}
-        {tab === "dash" && (sa || tools) && (
+        {tab === "dash" && <SaqrPortfolio market={market} lean={!tools} />}
+        {tab === "dash" && tools && <h3 className="sq-sec-h" data-role="sq-status-h"><LayoutDashboard size={15} aria-hidden /> حالُ صقر</h3>}
+        {tab === "dash" && tools && (
           <div className="sq-grid">
             <div className="sq-card card card-rise" data-role="sq-health">
               <h4>حالة الأنظمة</h4>
@@ -636,9 +637,9 @@ export default function SaqrDesk() {
 
         {/* ‏D1060: «الصفقات» في السعوديّ مسارُ القمّة السنوية بطاقاتٍ — والفرصُ المعتادةُ ما دام موقوفاً */}
         {tab === "opps" && sa && <SaqrPeak s={s} owner={owner} />}
-        {tab === "opps" && !(sa && s.settings?.hi52) && <SaqrOpps market={market} />}
+        {tab === "opps" && (!sa || tools) && <SaqrOpps market={market} />}
         {/* ‏D832: قراراتُ صقر في السوقين — بابٌ واحد: فرصُ اليوم بموافقته الكاملة، وحكمٌ جديدٌ لحظةَ الشراء، وحدُّ النجاح الواحد */}
-        {tab === "opps" && (sa || s.hunt) && !(sa && s.settings?.hi52) && (
+        {tab === "opps" && (sa || s.hunt) && (!sa || tools) && (
           <details className="robo-held sq-card card" data-role="sq-signals">
             <summary><span>قراراتُ صقر في آخر دورة {(sa ? s.scan?.at : s.hunt?.at) && <span className="sq-muted"><Num v={`${dday((sa ? s.scan?.at : s.hunt?.at)!)} ${hhmm((sa ? s.scan?.at : s.hunt?.at)!)}`} /></span>}
               {s.signals.length > 0 && <> (<Num v={`${s.signals.length}`} />)</>}</span></summary>
@@ -704,9 +705,9 @@ export default function SaqrDesk() {
         )}
 
         {tab === "rules" && <SaqrPaths s={s} owner={owner} market={sa ? "sa" : "us"} />}
-        {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!sa && !tools} />}
+        {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!tools} />}
 
-        {tab === "rules" && sa && (
+        {tab === "rules" && sa && tools && (
           <div className="sq-grid">
             <div className="sq-card card card-rise wide" data-role="sq-rules">
               <h4>منهجيةُ الاختيار — أسهمُ السوق السعوديّ</h4>

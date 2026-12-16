@@ -16,7 +16,7 @@ for _p in ("/app", "backend", "."):
         sys.path.insert(0, _p)
 
 API = os.environ.get("SP_API", "http://localhost:8000")
-OWNER_MAX = 5000.0   # ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
+OWNER_MAX = {"us": 5000.0, "sa": 100000.0}   # ‏D1061 (المالك 2026-12-16: «ابدأ محفظةً جديدةً لصقر السعوديّ وبمبلغ 50000») · ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
 UA = "sp-ops/saqr-restart (D920, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
 
 
@@ -29,8 +29,9 @@ def _brief(s: dict) -> str:
 async def restart(client, market: str, amount: float | None = None) -> dict:
     """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — أو بميزانيةٍ سمّاها المالك (‏D1020: ‎10…5000$‎) — ويعيد (قبل، بعد).
     ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
-    if amount is not None and not (10 <= amount <= OWNER_MAX):
-        raise SystemExit(f"✘ الميزانيةُ المسمّاة خارج حدّ المالك (10…{OWNER_MAX:.0f}): {amount} — لم يتغيّر شيء")
+    cap = OWNER_MAX.get(market, 5000.0)
+    if amount is not None and not (10 <= amount <= cap):
+        raise SystemExit(f"✘ الميزانيةُ المسمّاة خارج حدّ المالك (10…{cap:.0f}): {amount} — لم يتغيّر شيء")
     from app.core.auth import create_access_token
     tok = create_access_token(minutes=5)
     H = {"Authorization": f"Bearer {tok}", "User-Agent": UA}
