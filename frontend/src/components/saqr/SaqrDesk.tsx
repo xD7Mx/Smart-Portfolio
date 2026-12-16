@@ -21,6 +21,7 @@ import SaqrUnusual from "./SaqrUnusual";
 import SaqrJourney from "./SaqrJourney";
 import SaqrPeak from "./SaqrPeak";
 import SaqrPerf from "./SaqrPerf";
+import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -580,6 +581,8 @@ export default function SaqrDesk() {
       <div key={tab} className="sq-pane">
         {tab === "trade" && !sa && <SaqrJourney s={s} owner={owner} />}
         {/* ‏D1062 (المالك 2026-12-16: «اعتمد تصميمَ الواجهة للتبويبات لصقر السعوديّ تصميماً موحّداً كتصميم تبويبات صقر الأمريكيّ»): السوقان سواء */}
+        {/* ‏D1066 (المالك 2026-12-16: «صقر مرآةٌ للحساب داخل التطبيق»): حسابُ IBKR التجريبيّ أوّلَ «المحفظة» — لا يظهر بلا ربط */}
+        {tab === "dash" && !sa && <SaqrBroker />}
         {tab === "dash" && <SaqrPerf s={s} />}
         {/* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي: تجربةٌ جديدة وحالُ صقر والميزانيةُ المناسبة لفرص اليوم،
             ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): «المحفظة» في صقر الأمريكيّ خلاصةُ المسارات ثمّ المراكزُ والصفقاتُ المغلقة — وما سواها خلف مفتاح الفحص */}

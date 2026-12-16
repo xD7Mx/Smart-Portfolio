@@ -12,6 +12,7 @@
   ٥ عميلُ خادم التطبيق: بلا رمز «غير مربوط» ولا طلبَ يخرج؛ وما لا يقول إنه تجريبيٌّ يُرفض مرّةً ثانية
   ٦ المسار ‎/market/saqr/broker‎ للمالك وحده — والعضو لا يصل إليه
   ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، وكلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع
+  ٩ ‏D1066: آخرُ قراءةٍ صحيحةٍ تُعرض موسومةً بوقتها عند الانقطاع، ولا شيءَ بلا ربط
   ٨ ‏D1065: المقنِّعُ يحجب معرّفَ الحساب واسمَ المستخدم بأيّ حالةٍ للحروف، ولا يطبع سطورَ النوافذ (المستودعُ عامّ)
 """
 import asyncio
@@ -218,6 +219,26 @@ async def client_scenario():
 
 
 C = asyncio.run(client_scenario())
+
+
+async def stale_scenario():
+    """‏D1066: آخرُ لقطةٍ صحيحةٍ تُعرض موسومةً عند الانقطاع — ولا تُعرض بلا ربط."""
+    settings.IBKR_BRIDGE_TOKEN = "t0k"
+    BK._LAST.clear()
+    BK.httpx.AsyncClient = fake_client({"health": FakeResp(200, {"connected": True, "paper": True, "account": "DU•••67"}),
+                                        "snapshot": FakeResp(200, {"paper": True, "account": "DU•••67", "at": "T1", "summary": {}})})
+    v1 = await BK.view()
+    BK.httpx.AsyncClient = fake_client({"health": FakeResp(200, {"connected": False, "err": "تعذّر الاتّصالُ بالبوّابة"})})
+    v2 = await BK.view()
+    settings.IBKR_BRIDGE_TOKEN = None
+    v3 = await BK.view()
+    return v1, v2, v3
+
+
+V1, V2, V3 = asyncio.run(stale_scenario())
+check(V1["stale"] is None and V2["connected"] is False and V2["snapshot"] is None and (V2["stale"] or {}).get("at") == "T1"
+      and V3["linked"] is False and V3["stale"] is None,
+      "٩ ‏D1066 الانقطاعُ يعرض آخرَ قراءةٍ بوقتها (لا لقطةً حيّة)، وبلا ربطٍ لا شيء", f"{(V2.get('stale') or {}).get('at')} · {V3.get('stale')}")
 check(C["unlinked"]["linked"] is False and C["unlinked"]["connected"] is False and C["calls0"] == 0,
       "٥ بلا رمز «غير مربوط» ولا طلبَ يخرج")
 check(C["live"]["connected"] is False and C["live"]["snapshot"] is None, "٥ب ما لا يبدأ بـDU يُرفض في خادم التطبيق أيضاً",

@@ -704,6 +704,7 @@ python3 scripts/audit/flow_d1030.py || _note "$LINENO"   # ‏D1030: التدف�
 python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الصفقات» — ترشيحٌ ثمّ دخولٌ ثمّ خروج
 _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال
 _node scripts/audit/saqr_tabs_d1036.mjs || _note "$LINENO"   # ‏D1036 · ‏D1038: ثلاثةُ تبويبات (المحفظة · الصفقات · الإعدادات) والفينيكسُ فوقها
+_node scripts/audit/saqr_broker_d1066.mjs || _note "$LINENO"   # ‏D1066: حسابُ IBKR التجريبيّ أوّلَ «المحفظة» — مرآةٌ للقراءة، ولا بطاقةَ بلا ربط
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ

@@ -1,0 +1,131 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// D1066 (المالك 2026-12-16): «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
+// بطاقةُ «حساب IBKR التجريبي» أوّلَ «المحفظة» في صقر الأمريكيّ — قراءةٌ فقط:
+//   ١ بلا ربطٍ لا بطاقة، وفي السعوديّ لا بطاقة
+//   ٢ متّصلٌ: الحالُ «متّصل» و«قراءةٌ فقط»، وصافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر» لا رقمٌ مقدَّر،
+//     والمركزُ باسم عقده وكميّته وربحه، وتنفيذاتُ اليوم — والبطاقةُ قبل خلاصة المسارات
+//   ٣ انقطع: «انقطع الاتصال» بسببه، وآخرُ قراءةٍ موسومةٌ بوقتها
+//   ٤ العرض: يمينٌ، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px — على سطح المكتب والجوال وبالمظهرين
+//    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
+// ─────────────────────────────────────────────────────────────────────────────
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FRONT = join(ROOT, "frontend");
+const PORT = 5341;
+const CHROME = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+const pw = [join(FRONT, "node_modules", "playwright", "index.js"), "/opt/node22/lib/node_modules/playwright/index.js",
+  "/usr/lib/node_modules/playwright/index.js", "/usr/local/lib/node_modules/playwright/index.js"].find(p => existsSync(p));
+if (!pw || !existsSync(CHROME)) { console.log("… تعذّر الفحص: المتصفّحُ أو playwright غيرُ متاح."); process.exit(0); }
+const _pw = await import(pathToFileURL(pw).href);
+const chromium = _pw.chromium || _pw.default?.chromium;
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
+process.on("exit", stop);
+let up = false;
+for (let i = 0; i < 60 && !up; i++) { await new Promise(r => setTimeout(r, 500)); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { /* */ } }
+if (!up) { console.log("… تعذّر إقلاعُ خادم التطوير — لا حكم."); stop(); process.exit(0); }
+
+let fail = 0;
+const say = (ok, l, d = "") => { if (!ok) fail = 1; console.log(`${ok ? "PASS" : "FAIL"} ${l}${d ? " — " + d : ""}`); };
+const body = data => ({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
+const SHOTS = process.env.SHOTS;
+const now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
+const ymd = ms => new Date(ms).toISOString().slice(0, 10).replace(/-/g, "");
+const SES = { us: { market: "us", state: "open", label: "مفتوح", detail: "", next: iso(now + 3 * 3600e3) },
+  sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * 3600e3) } };
+const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: 250, goal: 10000, cash: 250, equity: 250, pl: 0, pl_pct: 0, progress: 2,
+  started: iso(now - 9e8), positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0,
+  today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [],
+  settings: { per_trade: 200, auto: true, mode: "balanced", fwd: true }, orders: [], day: { pl: 0, target: 100, progress: 0 }, session: SES[m],
+  health: { news: true, events: true }, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null },
+  tier: { frac: 0.5, seats: 2 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2]] } });
+const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
+const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 40e3),
+  summary: { NetLiquidation: 1015725.38, TotalCashValue: 1014366.95, BuyingPower: null, AvailableFunds: null, ExcessLiquidity: null,
+    GrossPositionValue: 120, UnrealizedPnL: 18, RealizedPnL: 0 },
+  positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }], orders: [],
+  fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:f1", exec: "e1", fee: 1.3 }] };
+const VIEWS = {
+  off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
+  live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
+  down: { linked: true, connected: false, snapshot: null, stale: SNAP, err: "تعذّر الاتّصالُ بالبوّابة (ConnectionRefusedError)", health: { readonly: true } },
+};
+
+const browser = await chromium.launch({ executablePath: CHROME });
+for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1366, height: 900 }, "light"], ["الجوال · داكن", { width: 390, height: 844 }, "dark"]]) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(6000);
+  const errs = [];
+  let mode = "off", market = "us";
+  page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
+  const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
+  await page.route("**/api/v1/**", async r => {
+    const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
+    if (p === "/market/saqr/broker") return r.fulfill(body(VIEWS[mode]));
+    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : market)));
+    if (p === "/market/sessions") return r.fulfill(body(SES));
+    if (p === "/auth/me") return r.fulfill(body({ username: "d7m", role: "owner" }));
+    return r.fulfill(body([]));
+  });
+  const open = async m => {
+    mode = m;
+    await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(1800); await paint();
+    await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click().catch(() => {});
+    await page.waitForTimeout(900);
+  };
+  const read = () => page.evaluate(() => {
+    const c = document.querySelector('[data-role="sqb"]');
+    const q = s => c?.querySelector(s)?.textContent?.trim() || "";
+    const all = c ? [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim()) : [];
+    const sqp = document.querySelector('[data-role="sqp"]');
+    return {
+      has: !!c, live: c?.getAttribute("data-live"), state: q('[data-role="sqb-state"]'), ro: q('[data-role="sqb-ro"]'), at: q('[data-role="sqb-at"]'),
+      err: q('[data-role="sqb-err"]'), figs: [...(c?.querySelectorAll('[data-role="sqb-figs"] > div') || [])].map(d => d.textContent.replace(/\s+/g, " ").trim()),
+      pos: q('[data-role="sqb-pos"]'), fills: q('[data-role="sqb-fills"]'),
+      first: !!(c && sqp && (c.compareDocumentPosition(sqp) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      align: c ? getComputedStyle(c).textAlign : "", over: c ? c.scrollWidth - c.clientWidth : 0,
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      minFont: all.length ? Math.min(...all.map(e => parseFloat(getComputedStyle(e).fontSize))) : 99,
+    };
+  });
+
+  await open("off");
+  const a = await read();
+  say(!a.has, `${label}: ١ بلا ربطٍ لا بطاقة`, a.has ? "ظهرت" : "");
+
+  await open("live");
+  const b = await read();
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-live-${theme}.png` }).catch(() => {});
+  say(b.has && b.live === "1" && b.state === "متّصل" && b.ro === "قراءةٌ فقط" && /آخر تحديث/.test(b.at) && b.at.includes("DU•••30") && b.first,
+    `${label}: ٢ متّصل، وقراءةٌ فقط، وآخرُ تحديثٍ ورقمُ الحساب مقنَّعاً — والبطاقةُ قبل خلاصة المسارات`, `${b.state} · ${b.ro} · ${b.at}`);
+  say(b.figs.length === 3 && b.figs[0].includes("1,015,725") && b.figs[1].includes("1,014,367") && b.figs[2].includes("غير متوفّر"),
+    `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
+  say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),
+    `${label}: ٢ج المركزُ باسم عقده وربحه ومتوسّطه للسهم الواحد كسعره (لا مضروباً في 100)، والسعرُ الغائب «غير متوفّر»، وتنفيذُ اليوم بسعره`, `${b.pos.slice(0, 90)} ‖ ${b.fills.slice(0, 70)}`);
+  say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
+    `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
+
+  await open("down");
+  const c = await read();
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-down-${theme}.png` }).catch(() => {});
+  say(c.has && c.live === "0" && c.state === "انقطع الاتصال" && /تعذّر/.test(c.err) && /آخر قراءة/.test(c.at) && c.figs[0]?.includes("1,015,725"),
+    `${label}: ٣ انقطع: يُقال بسببه، وآخرُ قراءةٍ موسومةٌ بوقتها`, `${c.state} · ${c.err.slice(0, 40)} · ${c.at}`);
+
+  market = "sa";
+  await page.addInitScript(() => { try { localStorage.setItem("sp_saqr_market", "sa"); } catch { /* */ } });
+  await open("live");
+  const d = await read();
+  say(!d.has, `${label}: ١ب في صقر السعوديّ لا بطاقة`, d.has ? "ظهرت" : "");
+  say(!errs.length, `${label}: بلا خطأٍ في الصفحة`, errs.join(" · "));
+  await ctx.close();
+}
+await browser.close(); stop();
+console.log("\nالنتيجة: " + (fail ? "عطب ✖" : "نظيف ✔"));
+process.exit(fail);

@@ -93,6 +93,24 @@ export function useSaqr(market: Market = "us") {
   });
 }
 
+/* ‏D1066: حسابُ المالك التجريبيّ في IBKR كما أكّدته البوّابة — لا يُطلب إلا للمالك، ويُحدَّث كلَّ نصف دقيقة */
+export type BkContract = { sym: string; sec: string; right: "P" | "C" | null; strike: number | null; expiry: string | null; mult: number | null; local: string | null };
+export type BkPos = BkContract & { qty: number | null; avg: number | null; px: number | null; mv: number | null; upnl: number | null };
+export type BkFill = BkContract & { t: string | null; side: string; qty: number | null; px: number | null; fee: number | null; ref: string | null };
+export type BkOrder = BkContract & { side: string; qty: number | null; type: string; lmt: number | null; status: string; ref: string | null };
+export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: string;
+  summary: Record<"NetLiquidation" | "TotalCashValue" | "BuyingPower" | "UnrealizedPnL" | "RealizedPnL", number | null>;
+  positions: BkPos[]; orders: BkOrder[]; fills: BkFill[] };
+export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
+  health: { readonly?: boolean; since?: string | null } };
+export function useBroker(enabled: boolean) {
+  return useQuery<BrokerView | null>({
+    queryKey: ["saqr-broker"], enabled,
+    queryFn: () => marketApi.saqrBroker().then(r => r.data?.data ?? null),
+    staleTime: 10_000, retry: 0, refetchInterval: () => (hidden() ? false : 30_000),
+  });
+}
+
 /* ‏D764: السوقُ المختار يُحفظ ويتشاركه التبويبان */
 const readMarket = (): Market => { try { return localStorage.getItem("sp_saqr_market") === "sa" ? "sa" : "us"; } catch { return "us"; } };
 export function useSaqrMarket(): [Market, (m: Market) => void] {

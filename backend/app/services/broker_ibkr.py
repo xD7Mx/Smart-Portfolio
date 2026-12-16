@@ -58,9 +58,16 @@ async def snapshot() -> tuple[dict | None, str | None]:
     return d, None
 
 
+# ‏D1066: آخرُ لقطةٍ صحيحةٍ في ذاكرة الخادم — فإن انقطعت البوّابةُ عُرضت بوقتها موسومةً «آخرُ قراءة»، لا أرقاماً حيّةً ولا مقدَّرة
+_LAST: dict = {}
+
+
 async def view() -> dict:
     """حالُ الربط ولقطةُ الحساب معاً — لصقر الأمريكيّ (‏/market/saqr/broker، للمالك وحده)."""
     h = await health()
     snap, err = (await snapshot()) if h.get("connected") else (None, h.get("err"))
+    if snap is not None:
+        _LAST["snap"] = snap
+    stale = None if snap is not None or not h.get("linked") else _LAST.get("snap")
     return {"linked": h.get("linked", False), "connected": bool(h.get("connected")) and snap is not None,
-            "health": h, "snapshot": snap, "err": err}
+            "health": h, "snapshot": snap, "stale": stale, "err": err}
