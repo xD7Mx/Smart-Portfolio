@@ -58,6 +58,7 @@ on:
           - deps_retag     # ‏D973: أسماءُ الصور إلى صور حاوياتها العاملة
           - mail_setup       # ‏D892: البريدُ الصادر (Amazon SES) من سرَّي GitHub ‏SES_SMTP_USER · SES_SMTP_PASSWORD — المنطقةُ في probe_name (us-east-1)
           - ibkr_setup       # ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ من سرَّي GitHub ‏IBKR_PAPER_USER · IBKR_PAPER_PASS — «smoke» في probe_name فحصُ بناءٍ بلا دخول
+          - ibkr_order_test  # ‏D1070: امتحانُ أوامر الحساب التجريبيّ — «place» (والسوقُ مغلق) أو «exits» (والسوقُ مفتوح) في probe_name
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -434,6 +435,11 @@ jobs:
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               case "$P" in ""|link|smoke) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke"; exit 2 ;; esac
               bash scripts/ops/ibkr_setup.sh "${P:-link}" ;;
+            ibkr_order_test)
+              # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              case "$P" in place|exits) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو exits"; exit 2 ;; esac
+              docker exec "$C" python /app/scripts/ops/ibkr_order_test.py "$P" ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
               case "$P" in

@@ -12,6 +12,7 @@
   ٥ عميلُ خادم التطبيق: بلا رمز «غير مربوط» ولا طلبَ يخرج؛ وما لا يقول إنه تجريبيٌّ يُرفض مرّةً ثانية
   ٦ المسار ‎/market/saqr/broker‎ للمالك وحده — والعضو لا يصل إليه
   ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، وكلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع
+  ١٠ ‏D1070: أوامرُ الحساب التجريبيّ موقوفةٌ بلا IBKR_READONLY=no، وبسقوفها، وبلا تكرار، وبلا بيعٍ على المكشوف، والإلغاءُ لصقر وحده
   ٩ ‏D1066: آخرُ قراءةٍ صحيحةٍ تُعرض موسومةً بوقتها عند الانقطاع، ولا شيءَ بلا ربط
   ٨ ‏D1065: المقنِّعُ يحجب معرّفَ الحساب واسمَ المستخدم بأيّ حالةٍ للحروف، ولا يطبع سطورَ النوافذ (المستودعُ عامّ)
 """
@@ -52,8 +53,11 @@ svc = m.group(1) if m else ""
 check(bool(svc) and re.search(r'profiles:\s*\["ibkr"\]', svc) is not None, "١ خدمةُ ibgw لا تقوم إلا بالربط (profile ibkr)",
       "موجودة" if svc else "غائبة")
 check("ports:" not in svc and "expose:" not in svc, "١ب لا منفذَ للبوّابة على المضيف — الوسيطُ على شبكة دوكر الداخليّة وحدها")
-check(re.search(r"-\s*IBKR_MODE=paper\s*$", svc, re.M) is not None and re.search(r"-\s*IBKR_READONLY=yes\s*$", svc, re.M) is not None,
-      "١ج تجريبيّةٌ للقراءة فقط (IBKR_MODE=paper · IBKR_READONLY=yes)")
+# ‏D1070: الأوامرُ للتجريبيّ وحده (قرارُ المالك) — فـ‏IBKR_READONLY=no لا يُقبل إلا مع IBKR_MODE=paper، ومعه سقوفُ الوسيط كلُّها
+check(re.search(r"-\s*IBKR_MODE=paper\s*$", svc, re.M) is not None and re.search(r"-\s*IBKR_READONLY=(yes|no)\s*$", svc, re.M) is not None
+      and (re.search(r"-\s*IBKR_READONLY=yes\s*$", svc, re.M) is not None
+           or all(re.search(rf"-\s*{k}=\d+\s*$", svc, re.M) for k in ("IBKR_MAX_QTY", "IBKR_MAX_NOTIONAL", "IBKR_MAX_ORDERS_DAY"))),
+      "١ج تجريبيّةٌ وحدها — والأوامرُ (‏IBKR_READONLY=no) لا تُفتح إلا بسقوف الوسيط الثلاثة (‏D1070)")
 check("./.ibkr:/run/ibkr:ro" in svc and "env_file" not in svc and not re.search(r"IBKR_(PAPER_)?(USER|PASS)", svc),
       "١د بياناتُ الدخول ملفٌّ مربوطٌ للقراءة — لا متغيّراتُ بيئة ولا .env كاملاً")
 check(re.search(r"mem_limit:\s*\d+m", svc) is not None, "١ه للبوّابة سقفُ ذاكرة")
@@ -180,8 +184,125 @@ check(R["ping"][0] == 200 and R["notok"][0] == 401 and R["wrong"][0] == 401 and 
       f"{R['ping'][0]}·{R['notok'][0]}·{R['wrong'][0]}·{R['ok'][0]}·{R['unset'][0]}")
 check(R["post"][0] == 405 and R["down"][0] == 503, "٤ز الوسيطُ لا يعرف إلا GET، والانقطاعُ يُقال لا يُخفى",
       f"{R['post'][0]}·{R['down'][0]}")
-check(not re.search(r"placeOrder|cancelOrder|reqGlobalCancel|modifyOrder|bracketOrder", src),
-      "٤ح لا مسارَ لأمرٍ في شيفرة الوسيط (المرحلةُ الأولى قراءة)")
+check(not re.search(r"reqGlobalCancel|modifyOrder|bracketOrder|exerciseOptions", src) and src.count("placeOrder(") == 1
+      and src.count("cancelOrder(") == 1, "٤ح ‏D1070 بابٌ واحدٌ للأمر وبابٌ واحدٌ للإلغاء في الوسيط — لا إلغاءَ شاملاً ولا ممارسة")
+
+
+# ‏D1070: أوامرُ الحساب التجريبيّ — موقوفةٌ بلا IBKR_READONLY=no، وبحدودها، وبلا تكرار، وبلا بيعٍ على المكشوف، والإلغاءُ لصقر وحده
+class OrdIB(FakeIB):
+    def __init__(self, accts):
+        super().__init__(accts)
+        self.placed, self.cancelled, self._trades = [], [], []
+        self.pos = {}
+
+    async def qualifyContractsAsync(self, c):
+        c.conId = 99
+        return [c]
+
+    def positions(self, acct=""):
+        return [NS(contract=NS(conId=k), position=v) for k, v in self.pos.items()]
+
+    def trades(self):
+        return self._trades
+
+    def openTrades(self):
+        return [t for t in self._trades if t.orderStatus.status not in ("Cancelled",)]
+
+    def placeOrder(self, c, od):
+        od.orderId, od.permId = 1000 + len(self.placed), 5000 + len(self.placed)
+        t = NS(contract=c, order=od, orderStatus=NS(status="PreSubmitted", filled=0.0, avgFillPrice=0.0), log=[])
+        self.placed.append((c, od)); self._trades.append(t)
+        return t
+
+    def cancelOrder(self, od):
+        self.cancelled.append(od.orderRef)
+        for t in self._trades:
+            if t.order is od:
+                t.orderStatus.status = "Cancelled"
+
+
+# ‏ib_async ليست في بيئة اللجنة (هي في صورة البوّابة وحدها) — فبدائلُ صغيرةٌ لأصناف العقد والأمر بالأسماء نفسِها
+import types as _types  # noqa: E402
+
+
+class _Ord:
+    def __init__(self, action, totalQuantity, lmtPrice=None, kind="LMT"):
+        self.action, self.totalQuantity, self.lmtPrice, self.orderType = action, totalQuantity, lmtPrice, kind
+        self.orderRef, self.tif, self.account, self.outsideRth, self.goodAfterTime, self.ocaGroup, self.ocaType = "", "", "", False, "", "", 0
+
+
+_fake = _types.ModuleType("ib_async")
+_fake.Option = lambda sym, exp, strike, right, exch, multiplier="", currency="": NS(symbol=sym, lastTradeDateOrContractMonth=exp, strike=strike,
+                                                                                  right=right, exchange=exch, multiplier=multiplier, currency=currency, conId=0)
+_fake.LimitOrder = lambda a, q, p: _Ord(a, q, p, "LMT")
+_fake.MarketOrder = lambda a, q: _Ord(a, q, None, "MKT")
+sys.modules.setdefault("ib_async", _fake)
+
+
+async def order_scenario():
+    import os as _os
+    BR.token = lambda: "t0k"
+    sleep0 = BR.asyncio.sleep
+    BR.asyncio.sleep = lambda *a, **k: sleep0(0)
+    H = {"x-bridge-token": "t0k"}
+    O = {"ref": "saqr:main:p1:in", "sym": "SPY", "expiry": "20261218", "strike": 600, "right": "P", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.5}
+    out = {}
+    _os.environ.pop("IBKR_READONLY", None)
+    ln = BR.Link(OrdIB(["DU1234567"])); await ln.connect_once()
+    out["off"] = await BR.route(ln, "POST", "/order", H, json.dumps(O).encode())
+    _os.environ["IBKR_READONLY"] = "no"
+    ln = BR.Link(OrdIB(["DU1234567"])); await ln.connect_once()
+    out["kw"] = ln.ib.kw
+    out["ok"] = await BR.route(ln, "POST", "/order", H, json.dumps(O).encode())
+    out["again"] = await BR.route(ln, "POST", "/order", H, json.dumps(O).encode())
+    out["n_placed"] = len(ln.ib.placed)
+    od = ln.ib.placed[0][1]
+    out["od"] = (od.orderRef, od.tif, od.action, od.totalQuantity, getattr(od, "lmtPrice", None))
+    bad = {}
+    for k, o in {"ref": {**O, "ref": "manual:1"}, "qty": {**O, "ref": "saqr:main:p2:in", "qty": 7},
+                 "zero": {**O, "ref": "saqr:main:p2:in", "qty": 0}, "money": {**O, "ref": "saqr:main:p2:in", "lmt": 20.0},
+                 "mkt_buy": {**O, "ref": "saqr:main:p2:in", "kind": "MKT"}, "oca": {**O, "ref": "saqr:main:p2:tp", "oca": "other:x"},
+                 "naked": {**O, "ref": "saqr:main:p2:out", "side": "SELL"}}.items():
+        bad[k] = (await BR.route(ln, "POST", "/order", H, json.dumps(o).encode()))[0]
+    out["bad"], out["n_after_bad"] = bad, len(ln.ib.placed)
+    ln.ib.pos[99] = 1.0
+    gat = {**O, "ref": "saqr:main:p1:tx", "side": "SELL", "kind": "MKT", "gat": "20261218 15:45:00 US/Eastern", "oca": "saqr:main:p1:x"}
+    out["sell_gat"] = await BR.route(ln, "POST", "/order", H, json.dumps(gat).encode())
+    g = ln.ib.placed[-1][1]
+    out["gat_od"] = (g.goodAfterTime, g.ocaGroup, g.ocaType, g.orderType)
+    tp = {**O, "ref": "saqr:main:p1:tp", "side": "SELL", "lmt": 2.0, "oca": "saqr:main:p1:x"}
+    out["tp_same_group"] = (await BR.route(ln, "POST", "/order", H, json.dumps(tp).encode()))[0]
+    out["over"] = (await BR.route(ln, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p1:out", "side": "SELL", "lmt": 0.3}).encode()))[0]
+    ln.ib._trades.append(NS(contract=NS(conId=1), order=NS(orderRef="manual-owner", orderId=1, permId=1), orderStatus=NS(status="Submitted")))
+    out["cancel_bad"] = (await BR.route(ln, "POST", "/cancel", H, json.dumps({"prefix": "manual"}).encode()))[0]
+    out["cancel"] = await BR.route(ln, "POST", "/cancel", H, json.dumps({"prefix": "saqr:main:p1"}).encode())
+    out["cancelled"] = list(ln.ib.cancelled)
+    BR.MAX_DAY, ln.day = 2, {BR.dt.date.today().isoformat(): 2}
+    out["day"] = (await BR.route(ln, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p9:in"}).encode()))[0]
+    BR.MAX_DAY = 60
+    _os.environ.pop("IBKR_READONLY", None)
+    BR.asyncio.sleep = sleep0
+    return out
+
+
+Q = asyncio.run(order_scenario())
+check(Q["off"][0] == 403, "١٠ ‏D1070 بلا IBKR_READONLY=no كلُّ أمرٍ مرفوض", str(Q["off"]))
+check(Q["kw"].get("readonly") is False and Q["ok"][0] == 200 and Q["ok"][1].get("again") is False
+      and Q["od"] == ("saqr:main:p1:in", "DAY", "BUY", 1, 0.5),
+      "١٠ب والأوامرُ مفعّلة: أمرٌ محدَّدُ السعر لليوم بعلامة صقر", str(Q["od"]))
+check(Q["again"][0] == 200 and Q["again"][1].get("again") is True and Q["n_placed"] == 1, "١٠ج العلامةُ نفسُها لا تُرسَل مرّتين",
+      f"أوامر={Q['n_placed']}")
+check(all(v == 422 for v in Q["bad"].values()) and Q["n_after_bad"] == 1,
+      "١٠د يُرفض: علامةٌ بغير صقر · كميّةٌ خارج 1–6 · مبلغٌ فوق 1,500$ · شراءٌ بالسوق · مجموعةُ إلغاءٍ لغير صقر · بيعٌ على المكشوف",
+      json.dumps(Q["bad"]))
+check(Q["sell_gat"][0] == 200 and Q["gat_od"] == ("20261218 15:45:00 US/Eastern", "saqr:main:p1:x", 1, "MKT"),
+      "١٠هـ البيعُ المؤجَّل إلى 15:45 بإلغاءٍ متبادل — بيعُ ما يملكه الحسابُ وحده", str(Q["gat_od"]))
+check(Q["tp_same_group"] == 200 and Q["over"] == 422,
+      "١٠هـب أمرا الخروج في مجموعةٍ واحدةٍ يُعدّان مرّةً — وبيعٌ ثالثٌ فوقهما يُرفض حتى يُلغيا", f"{Q['tp_same_group']}·{Q['over']}")
+check(Q["cancel_bad"] == 422 and Q["cancel"][0] == 200 and "manual-owner" not in Q["cancelled"]
+      and set(Q["cancelled"]) == {"saqr:main:p1:in", "saqr:main:p1:tx", "saqr:main:p1:tp"},
+      "١٠و الإلغاءُ لأوامر صقر ببادئتها وحدها — وأمرُ المالك لا يُمسّ", str(Q["cancelled"]))
+check(Q["day"] == 429, "١٠ز سقفُ أوامر اليوم", str(Q["day"]))
 
 # ٥ عميلُ خادم التطبيق
 from app.core.config import settings     # noqa: E402
@@ -295,6 +416,15 @@ out = subprocess.run(["bash", "-c", "ibc_log() {\n" + fn.group(1) + "}\nibc_log"
 check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper() and "dialog" not in out
       and "• البوّابة 1050" in out and "Auto restart time" in out,
       "٨ ‏D1065 لا معرّفَ حسابٍ ولا اسمَ مستخدمٍ يخرج من سجلّ IBC (بأيّ حالةٍ للحروف)، وسطورُ النوافذ لا تُطبع", out.strip().replace("\n", " ⏎ ")[:200])
+
+# ١١ ‏D1070: امتحانُ الأوامر مهمّةٌ مستقلّة بوضعَين لا غير، وأوامرُه بعلامة ‏saqr:test — وخطّةُ الحساب الأساسيّ مكتوبةٌ قبل البدء به
+tst, plan = rd("scripts/ops/ibkr_order_test.py"), (ROOT / "docs/IBKR_LIVE_PLAN.md")
+check('case "$P" in place|exits) ;;' in ops and "python /app/scripts/ops/ibkr_order_test.py" in ops
+      and all(r.startswith("saqr:test:") for r in re.findall(r'f"(saqr:[^"{]*)', tst)) and 'base = f"saqr:test:' in tst,
+      "١١ امتحانُ الأوامر بوضعَين (‏place · exits) وبعلامة saqr:test وحدها")
+pl = plan.read_text(encoding="utf-8") if plan.exists() else ""
+check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخصّص", "IB Key", "الممارسة التلقائية", "PDT", "أقصى خسارةٍ يومية")),
+      "١١ب خطّةُ الحساب الأساسيّ مكتوبةٌ ببوّاباتها وضوابطها (‏docs/IBKR_LIVE_PLAN.md)")
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

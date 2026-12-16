@@ -104,7 +104,7 @@ services:
   # لا تقوم إلا بعد الربط: ‏scripts/ops/ibkr_setup.sh يضع COMPOSE_PROFILES=ibkr في .env — وقبله لا يراها أيُّ أمر.
   # ولا منفذَ لها على المضيف: خادمُ التطبيق يصل إلى وسيطها (‏ibgw:4010) على شبكة دوكر الداخليّة وحدَها، ومنفذُ البوّابة
   # نفسِها (4002) لا يخرج من الحاوية. وبياناتُ الدخول ملفٌّ مربوطٌ للقراءة (‏.ibkr/creds · 600) لا متغيّراتُ بيئة؛
-  # والمرحلةُ الأولى قراءةٌ فقط (‏IBKR_READONLY=yes) — والأوامرُ بقرارٍ وحارسٍ في مرحلتها.
+  # والمرحلةُ الأولى قراءةٌ فقط (‏IBKR_READONLY=yes) — والأوامرُ بقرارٍ وحارسٍ في مرحلتها (‏D1070: قرارُ المالك، للتجريبيّ وحده).
   ibgw:
     build:
       context: ./docker/ibgw
@@ -114,7 +114,11 @@ services:
     profiles: ["ibkr"]
     environment:
       - IBKR_MODE=paper
-      - IBKR_READONLY=yes
+      # ‏D1070 (المالك 2026-12-16: «أضف حصصَ المختبر وابدأ البناء»): أوامرُ الحساب التجريبيّ وحده — وسقوفُها في الوسيط
+      - IBKR_READONLY=no
+      - IBKR_MAX_QTY=6
+      - IBKR_MAX_NOTIONAL=1500
+      - IBKR_MAX_ORDERS_DAY=60
       - IBKR_BRIDGE_TOKEN=${IBKR_BRIDGE_TOKEN:-}
       - IBGW_XMX=512m
     volumes:

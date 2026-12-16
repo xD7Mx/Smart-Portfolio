@@ -58,6 +58,35 @@ async def snapshot() -> tuple[dict | None, str | None]:
     return d, None
 
 
+async def _post(path: str, payload: dict, timeout: float = 30.0):
+    """‏D1070: طلبٌ يكتب إلى الوسيط (أمرٌ أو إلغاء) — والوسيطُ نفسُه يحرس حدودَه ويرفض غيرَ التجريبيّ."""
+    if not configured():
+        return None, "غير مربوط"
+    url = settings.IBKR_BRIDGE_URL.rstrip("/") + path
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.post(url, json=payload, headers={"X-Bridge-Token": settings.IBKR_BRIDGE_TOKEN or ""})
+    except Exception as e:
+        return None, f"تعذّر الوصولُ إلى وسيط IBKR ({type(e).__name__})"
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    if r.status_code == 200:
+        return body, None
+    return None, (body.get("error") if isinstance(body, dict) else None) or f"ردّ الوسيط {r.status_code}"
+
+
+async def place(order: dict) -> tuple[dict | None, str | None]:
+    """أمرٌ واحدٌ إلى الحساب التجريبيّ (‏ref بعلامة صقر) — يعيد رقمَه وحالَه أو سببَ رفضه."""
+    return await _post("/order", order)
+
+
+async def cancel(prefix: str) -> tuple[dict | None, str | None]:
+    """إلغاءُ أوامر صقر المفتوحة ببادئة علامتها."""
+    return await _post("/cancel", {"prefix": prefix})
+
+
 # ‏D1066: آخرُ لقطةٍ صحيحةٍ في ذاكرة الخادم — فإن انقطعت البوّابةُ عُرضت بوقتها موسومةً «آخرُ قراءة»، لا أرقاماً حيّةً ولا مقدَّرة
 _LAST: dict = {}
 

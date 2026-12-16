@@ -28,6 +28,9 @@ case "$XMX" in ""|*[!0-9mg]*) XMX=512m ;; esac
 sed -i "s/^-Xmx.*/-Xmx${XMX}/" "$GW_DIR/ibgateway.vmoptions"
 echo "• البوّابة ${GW_VER} · ذاكرةُ جافا ${XMX} · وضعُ API: $([ "$RO" = yes ] && echo 'قراءةٌ فقط' || echo 'قراءةٌ وأوامر')"
 
+# ‏D1070: والأوامرُ مفعّلة (‏IBKR_READONLY=no) — لا اشتراكَ بيانات في الحساب التجريبيّ، فنافذةُ «تداولٌ بلا بيانات» وتحذيراتُ الاحتياط
+# تُقبل آلياً وإلا علِق الأمرُ عندها بلا أحدٍ يضغط؛ والسقوفُ في الوسيط (‏bridge.py) لا في هذه النوافذ
+BLIND=$([ "$RO" = no ] && echo yes || echo no)
 mkdir -p /root/ibc/logs
 ( umask 077
   cat > /root/ibc/config.ini <<INI
@@ -42,7 +45,8 @@ ReadOnlyLogin=no
 ReadOnlyApi=${RO}
 OverrideTwsApiPort=4002
 AcceptIncomingConnectionAction=reject
-AllowBlindTrading=no
+AllowBlindTrading=${BLIND}
+BypassOrderPrecautions=${BLIND}
 AutoRestartTime=11:45 PM
 ColdRestartTime=07:05
 CommandServerPort=0

@@ -8,6 +8,9 @@
 - كلُّ طلبٍ غيرِ ‎/ping‎ برمزٍ مشترك (‏IBKR_BRIDGE_TOKEN)، وبلا رمزٍ يُغلق كلُّ شيء.
 - المرحلةُ الأولى قراءةٌ: الاتّصالُ readonly، والوسيطُ لا يقرأ جسمَ طلب ولا يعرف إلا GET.
 - لا رقمَ مقدَّراً: ما لا تعطيه IBKR يبقى None («غير متوفّر» في الواجهة).
+- ‏D1070 (المالك 2026-12-16: «أضف حصصَ المختبر وابدأ البناء»): أوامرُ الحساب التجريبيّ — لا تعمل إلا و‏IBKR_READONLY=no،
+  وبسقوفٍ هنا لا في التطبيق وحده (الكميّة · المبلغ · عددُ أوامر اليوم)، وكلُّ أمرٍ بعلامة صقر (‏saqr:<الحصّة>:<المركز>:<النوع>)،
+  والعلامةُ نفسُها لا تُرسَل مرّتين، والبيعُ لا يتجاوز ما يملكه الحسابُ من العقد، والإلغاءُ لا يمسّ أمراً بغير علامة صقر.
 """
 from __future__ import annotations
 
@@ -17,12 +20,19 @@ import hmac
 import json
 import math
 import os
+import re
 import time
 
 GW_HOST, GW_PORT = "127.0.0.1", 4002
 CLIENT_ID = 17
 LISTEN = ("0.0.0.0", 4010)
 RETRY_S, REFUSE_S = 15, 300
+# ‏D1070: سقوفُ الأوامر في الوسيط نفسه — تُقرأ من البيئة ولها حدودٌ افتراضيّةٌ محافظة
+MAX_QTY = int(os.environ.get("IBKR_MAX_QTY", "6"))
+MAX_NOTIONAL = float(os.environ.get("IBKR_MAX_NOTIONAL", "1500"))
+MAX_DAY = int(os.environ.get("IBKR_MAX_ORDERS_DAY", "60"))
+REF_RX = re.compile(r"^saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:(in|tp|tx|out|test)$")
+GAT_RX = re.compile(r"^\d{8} \d{2}:\d{2}:\d{2} US/Eastern$")
 WANT = ("NetLiquidation", "TotalCashValue", "BuyingPower", "AvailableFunds", "ExcessLiquidity",
         "GrossPositionValue", "UnrealizedPnL", "RealizedPnL")
 
@@ -37,6 +47,44 @@ def mask(acct: str) -> str:
 
 def paper_ok(accts) -> bool:
     return bool(accts) and all(isinstance(a, str) and a.startswith("DU") for a in accts)
+
+
+def orders_on() -> bool:
+    return os.environ.get("IBKR_READONLY", "yes") == "no"
+
+
+def check_order(o) -> tuple[dict | None, str | None]:
+    """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة وحدها."""
+    if not isinstance(o, dict):
+        return None, "طلبٌ غيرُ مفهوم"
+    ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
+    if not REF_RX.match(ref):
+        return None, "علامةُ الأمر ليست علامةَ صقر"
+    if not re.fullmatch(r"[A-Z]{1,6}", sym) or not re.fullmatch(r"\d{8}", exp) or o.get("right") not in ("P", "C"):
+        return None, "العقدُ غيرُ مفهوم"
+    try:
+        strike, qty = float(o.get("strike")), o.get("qty")
+    except (TypeError, ValueError):
+        return None, "سعرُ التنفيذ غيرُ مفهوم"
+    if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_QTY:
+        return None, f"الكميّةُ خارج حدّها (1–{MAX_QTY})"
+    if side not in ("BUY", "SELL") or kind not in ("LMT", "MKT") or strike <= 0:
+        return None, "نوعُ الأمر غيرُ مقبول"
+    lmt = num(o.get("lmt")) if kind == "LMT" else None
+    if kind == "LMT" and (lmt is None or not 0 < lmt <= 100):
+        return None, "السعرُ المحدَّد غيرُ مقبول"
+    if kind == "MKT" and (side != "SELL" or not o.get("gat")):
+        return None, "أمرُ السوق للبيع المؤجَّل وحده (البيعُ قبل الإغلاق)"
+    if side == "BUY" and qty * lmt * 100 > MAX_NOTIONAL:
+        return None, f"مبلغُ الأمر فوق حدّه ({MAX_NOTIONAL:,.0f}$)"
+    gat = o.get("gat")
+    if gat is not None and not GAT_RX.match(str(gat)):
+        return None, "وقتُ التفعيل غيرُ مفهوم"
+    oca = o.get("oca")
+    if oca is not None and not re.fullmatch(r"saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:x", str(oca)):
+        return None, "مجموعةُ الإلغاء المتبادل ليست لصقر"
+    return {"ref": ref, "sym": sym, "expiry": exp, "strike": strike, "right": o["right"], "side": side, "qty": qty,
+            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca}, None
 
 
 def num(x):
@@ -67,13 +115,14 @@ class Link:
         self.err = ""
         self.refused = False
         self.pnl = None
+        self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
 
     def connected(self) -> bool:
         return bool(self.ib.isConnected()) and paper_ok(self.accts)
 
     async def connect_once(self) -> None:
         try:
-            await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=True)
+            await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
             self.since, self.err = None, f"تعذّر الاتّصالُ بالبوّابة ({type(e).__name__})"
             return
@@ -101,6 +150,79 @@ class Link:
                 "account": mask(self.accts[0]) if self.accts else None,
                 "since": dt.datetime.fromtimestamp(self.since, dt.timezone.utc).isoformat() if self.since else None,
                 "readonly": os.environ.get("IBKR_READONLY", "yes") != "no", "err": self.err or None}
+
+    def _by_ref(self, ref: str):
+        for t in list(self.ib.trades()):
+            if (t.order.orderRef or "") == ref:
+                return t
+        return None
+
+    async def place(self, o: dict) -> tuple[int, dict]:
+        """‏D1070: أمرٌ واحدٌ إلى الحساب التجريبيّ بعد حدوده — والعلامةُ المرسَلةُ من قبلُ تعيد أمرَها لا أمراً ثانياً."""
+        if not orders_on():
+            return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
+        if not self.connected():
+            return 503, {"error": "البوّابةُ غيرُ متّصلة"}
+        q, err = check_order(o)
+        if err:
+            return 422, {"error": err}
+        old = self._by_ref(q["ref"])
+        if old is not None:
+            return 200, {"ref": q["ref"], "id": old.order.orderId, "perm": old.order.permId, "status": old.orderStatus.status, "again": True}
+        today = dt.date.today().isoformat()
+        if self.day.get(today, 0) >= MAX_DAY:
+            return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
+        from ib_async import Option, LimitOrder, MarketOrder
+        c = Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD")
+        got = await asyncio.wait_for(self.ib.qualifyContractsAsync(c), 15)
+        if not got or not getattr(got[0], "conId", 0):
+            return 422, {"error": "العقدُ غيرُ موجودٍ عند IBKR"}
+        c = got[0]
+        acct = self.accts[0]
+        if q["side"] == "SELL":
+            # لا بيعَ على المكشوف: الكميّةُ مع أوامر البيع المعلّقة لا تتجاوز ما يملكه الحساب — ومجموعةُ الإلغاء المتبادل تُعدّ مرّةً واحدة
+            held = sum(float(p.position) for p in self.ib.positions(acct) if p.contract.conId == c.conId)
+            groups, loose = {}, 0.0
+            for t in list(self.ib.openTrades()):
+                if getattr(t.contract, "conId", None) != c.conId or getattr(t.order, "action", "") != "SELL":
+                    continue
+                rem = float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0)
+                g = getattr(t.order, "ocaGroup", "") or ""
+                if g and g == q["oca"]:
+                    continue
+                if g:
+                    groups[g] = max(groups.get(g, 0.0), rem)
+                else:
+                    loose += rem
+            if held < q["qty"] + loose + sum(groups.values()):
+                return 422, {"error": "البيعُ يتجاوز ما يملكه الحسابُ من العقد مع أوامر البيع المعلّقة — لا بيعَ على المكشوف"}
+        od = LimitOrder(q["side"], q["qty"], q["lmt"]) if q["kind"] == "LMT" else MarketOrder(q["side"], q["qty"])
+        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], "DAY", acct, False
+        if q["gat"]:
+            od.goodAfterTime = q["gat"]
+        if q["oca"]:
+            od.ocaGroup, od.ocaType = q["oca"], 1
+        t = self.ib.placeOrder(c, od)
+        self.day[today] = self.day.get(today, 0) + 1
+        await asyncio.sleep(1.5)
+        return 200, {"ref": q["ref"], "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": False}
+
+    async def cancel(self, prefix: str) -> tuple[int, dict]:
+        """‏D1070: إلغاءُ أوامر صقر المفتوحة ببادئة علامتها — ولا يمسّ أمراً بغير علامة صقر."""
+        if not orders_on():
+            return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
+        if not self.connected():
+            return 503, {"error": "البوّابةُ غيرُ متّصلة"}
+        if not re.fullmatch(r"saqr:[a-z0-9-]{1,16}(:[A-Za-z0-9_-]{1,40})?(:[a-z]{1,4})?", str(prefix or "")):
+            return 422, {"error": "البادئةُ ليست لصقر"}
+        n = 0
+        for t in list(self.ib.openTrades()):
+            ref = t.order.orderRef or ""
+            if ref.startswith(str(prefix)) and ref.startswith("saqr:"):
+                self.ib.cancelOrder(t.order)
+                n += 1
+        await asyncio.sleep(1.0)
+        return 200, {"cancelled": n}
 
     async def snapshot(self) -> dict | None:
         if not self.connected():
@@ -154,12 +276,26 @@ def _reply(code: int, body: dict) -> bytes:
     return head.encode("ascii") + data
 
 
-async def route(link: Link, method: str, path: str, hdr: dict) -> tuple[int, dict]:
+async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b"") -> tuple[int, dict]:
     if path == "/ping":
         return 200, {"ok": True}
     tok = token()
     if not tok or not hmac.compare_digest(hdr.get("x-bridge-token", ""), tok):
         return 401, {"error": "رمزُ الوسيط مفقودٌ أو غيرُ مطابق"}
+    if method == "POST" and path in ("/order", "/cancel"):
+        # ‏D1070: الأوامرُ — وبلا ‏IBKR_READONLY=no تُرفض كلُّها
+        if not orders_on():
+            return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
+        try:
+            o = json.loads(body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            return 400, {"error": "طلبٌ غيرُ مفهوم"}
+        try:
+            if path == "/order":
+                return await link.place(o)
+            return await link.cancel(o.get("prefix") if isinstance(o, dict) else None)
+        except asyncio.TimeoutError:
+            return 504, {"error": "لم تردّ البوّابةُ في وقتها"}
     if method != "GET":
         return 405, {"error": "الوسيطُ للقراءة فقط"}
     if path == "/health":
@@ -184,7 +320,11 @@ async def handle(link: Link, reader, writer) -> None:
             if ":" in ln:
                 k, v = ln.split(":", 1)
                 hdr[k.strip().lower()] = v.strip()
-        code, body = await route(link, method, path.split("?")[0], hdr)
+        n = int(hdr.get("content-length") or 0)
+        if n > 4096:
+            raise ValueError("body")
+        body = await asyncio.wait_for(reader.readexactly(n), 10) if n else b""
+        code, body = await route(link, method, path.split("?")[0], hdr, body)
     except Exception as e:
         code, body = 400, {"error": f"طلبٌ غيرُ مفهوم ({type(e).__name__})"}
     try:

@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""‏D1070 — امتحانُ أوامر الحساب التجريبيّ قبل أن يرسل صقر أمراً (بوّابةُ التنفيذ في ‏docs/IBKR_LIVE_PLAN.md).
+
+  place : أمرُ شراءٍ لا يُنفَّذ (عقدُ بيعٍ بعيدٌ عن السعر بسعر 0.01$)، ثمّ إعادتُه بالعلامة نفسها (لا أمرَ ثانٍ)، ثمّ إلغاؤه،
+          ومعه أوامرُ يجب أن يرفضها الوسيط — يعمل والسوقُ مغلق.
+  exits : والسوقُ مفتوح — شراءُ عقدٍ رخيص (0.05–0.30$)، ثمّ أمرا الخروج المودَعان بإلغاءٍ متبادل (الهدفُ ×4، والبيعُ عند 15:45 بتوقيت
+          نيويورك)، ثمّ يُلغيان ويُباع العقدُ بسعر الطلب — ليُعرف أنّ IBKR تقبلهما على عقود الخيارات قبل أن يعتمد عليهما صقر.
+
+للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
+    python /app/scripts/ops/ibkr_order_test.py place|exits
+"""
+import asyncio
+import sys
+import time
+from datetime import datetime
+
+sys.path.insert(0, "/app")
+from app.services import broker_ibkr as BK              # noqa: E402
+from app.services.options_chain import chain           # noqa: E402
+
+fail = 0
+
+
+def say(ok: bool, label: str, detail: str = "") -> None:
+    global fail
+    if not ok:
+        fail = 1
+    print(f"{'✔' if ok else '✘'} {label}{' — ' + detail if detail else ''}")
+
+
+async def snap() -> dict:
+    s, err = await BK.snapshot()
+    return s or {}
+
+
+async def status_of(ref: str) -> str | None:
+    s = await snap()
+    for o in (s.get("orders") or []) + (s.get("history") or []):
+        if o.get("ref") == ref:
+            return o.get("status")
+    return None
+
+
+async def filled_px(ref: str) -> float | None:
+    s = await snap()
+    xs = [f for f in s.get("fills") or [] if f.get("ref") == ref]
+    return xs[-1].get("px") if xs else None
+
+
+async def pick(sym: str, min_dte: int, ask_lo: float | None = None, ask_hi: float | None = None, far: bool = False):
+    ch = await chain(sym)
+    exps = [e for e in (ch or {}).get("expirations") or [] if e["dte"] >= min_dte]
+    if not exps:
+        return None
+    e = exps[0]
+    ch2 = await chain(sym, e["t"])
+    px = (ch2 or {}).get("price")
+    puts = (ch2 or {}).get("puts") or []
+    if far:
+        rows = [r for r in puts if r.get("strike") and px and r["strike"] <= px * 0.85]
+        r = rows[-1] if rows else None
+    else:
+        rows = [r for r in puts if r.get("ask") and r.get("bid") and ask_lo <= r["ask"] <= ask_hi]
+        r = max(rows, key=lambda r: r["strike"]) if rows else None
+    if not r:
+        return None
+    return {"sym": sym, "expiry": e["date"].replace("-", ""), "strike": r["strike"], "right": "P", "ask": r.get("ask"), "bid": r.get("bid")}
+
+
+async def place_test() -> None:
+    v = await BK.view()
+    say(bool(v.get("connected")) and str((v.get("snapshot") or {}).get("account") or "").startswith("DU"), "متّصلٌ بالحساب التجريبيّ")
+    if not v.get("connected"):
+        return
+    k = await pick("SPY", 3, far=True)
+    say(k is not None, "عقدُ الامتحان", f"SPY {k['strike']} بيع · {k['expiry']}" if k else "لا عقد")
+    if not k:
+        return
+    ref = f"saqr:test:{int(time.time())}:test"
+    o = {"ref": ref, "sym": k["sym"], "expiry": k["expiry"], "strike": k["strike"], "right": "P", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.01}
+    r1, e1 = await BK.place(o)
+    say(r1 is not None and r1.get("again") is False, "أمرُ شراءٍ بسعر 0.01$ قُبل", f"{(r1 or {}).get('status')} · {e1 or ''}")
+    r2, e2 = await BK.place(o)
+    say(r2 is not None and r2.get("again") is True and r2.get("id") == (r1 or {}).get("id"), "العلامةُ نفسُها لا تُنشئ أمراً ثانياً",
+        f"{(r2 or {}).get('id')} = {(r1 or {}).get('id')}")
+    await asyncio.sleep(3)
+    st = await status_of(ref)
+    say(st in ("PreSubmitted", "Submitted", "PendingSubmit"), "الأمرُ ظاهرٌ عند IBKR بانتظار التنفيذ", str(st))
+    for bad, why in (({**o, "ref": "manual:1:x:in"}, "علامةٌ بغير صقر"), ({**o, "ref": ref[:-4] + "in", "qty": 7}, "كميّةٌ فوق الحدّ"),
+                     ({**o, "ref": ref[:-4] + "in", "lmt": 30.0}, "مبلغٌ فوق الحدّ"),
+                     ({**o, "ref": ref[:-4] + "out", "side": "SELL"}, "بيعٌ على المكشوف")):
+        r, e = await BK.place(bad)
+        say(r is None and bool(e), f"الوسيطُ يرفض: {why}", e or "قُبل!")
+    c, ce = await BK.cancel(ref)
+    say(c is not None and (c.get("cancelled") or 0) >= 1, "الإلغاءُ ببادئة العلامة", f"{(c or {}).get('cancelled')} · {ce or ''}")
+    await asyncio.sleep(3)
+    st = await status_of(ref)
+    say(st in ("Cancelled", "ApiCancelled", None), "الأمرُ أُلغي عند IBKR", str(st))
+    rest = [x for x in (await snap()).get("orders") or [] if str(x.get("ref") or "").startswith("saqr:test")]
+    say(not rest, "لا أمرَ امتحانٍ معلّقٌ بعده", str(len(rest)))
+
+
+async def exits_test() -> None:
+    from app.services.market_session import NY
+    ny = datetime.now(NY)
+    if not (9 * 60 + 45 <= ny.hour * 60 + ny.minute <= 15 * 60 + 15) or ny.weekday() > 4:
+        say(False, "امتحانُ الخروج والسوقُ مفتوح وحده (9:45–15:15 بتوقيت نيويورك)", ny.strftime("%a %H:%M"))
+        return
+    k = await pick("SPY", 0, 0.05, 0.30)
+    say(k is not None, "عقدٌ رخيصٌ للامتحان", f"SPY {k['strike']} بيع · {k['expiry']} · العرض {k['ask']}" if k else "لا عقد")
+    if not k:
+        return
+    base = f"saqr:test:{int(time.time())}"
+    c = {x: k[x] for x in ("sym", "expiry", "strike", "right")}
+    r, e = await BK.place({**c, "ref": base + ":in", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": round(k["ask"] + 0.01, 2)})
+    say(r is not None, "شراءُ عقدٍ واحد", e or (r or {}).get("status", ""))
+    fp = None
+    for _ in range(12):
+        await asyncio.sleep(5)
+        fp = await filled_px(base + ":in")
+        if fp:
+            break
+    say(fp is not None, "نُفّذ الشراء", f"{fp}")
+    if not fp:
+        await BK.cancel(base + ":in")
+        return
+    gat = ny.strftime("%Y%m%d") + " 15:45:00 US/Eastern"
+    t1, e1 = await BK.place({**c, "ref": base + ":tp", "side": "SELL", "qty": 1, "kind": "LMT", "lmt": round(min(fp * 4, 100), 2), "oca": base + ":x"})
+    t2, e2 = await BK.place({**c, "ref": base + ":tx", "side": "SELL", "qty": 1, "kind": "MKT", "gat": gat, "oca": base + ":x"})
+    await asyncio.sleep(5)
+    s1, s2 = await status_of(base + ":tp"), await status_of(base + ":tx")
+    say(t1 is not None and s1 in ("PreSubmitted", "Submitted"), "أمرُ الهدف ×4 مودَعٌ عند IBKR", f"{s1} · {e1 or ''}")
+    say(t2 is not None and s2 in ("PreSubmitted", "Submitted"), "أمرُ البيع عند 15:45 مودَعٌ عند IBKR (مؤجَّلٌ بإلغاءٍ متبادل)", f"{s2} · {e2 or ''}")
+    await BK.cancel(base + ":tp")
+    await BK.cancel(base + ":tx")
+    await asyncio.sleep(3)
+    bid = None
+    ch = await chain("SPY")
+    for e_ in (ch or {}).get("expirations") or []:
+        if e_["date"].replace("-", "") == k["expiry"]:
+            ch2 = await chain("SPY", e_["t"])
+            row = next((x for x in (ch2 or {}).get("puts") or [] if x.get("strike") == k["strike"]), None)
+            bid = (row or {}).get("bid")
+    lmt = round(max((bid or 0.01) - 0.01, 0.01), 2)
+    o, oe = await BK.place({**c, "ref": base + ":out", "side": "SELL", "qty": 1, "kind": "LMT", "lmt": lmt})
+    sp = None
+    for _ in range(12):
+        await asyncio.sleep(5)
+        sp = await filled_px(base + ":out")
+        if sp:
+            break
+    say(sp is not None, "بِيع العقدُ بعد الامتحان", f"{fp} ⇐ {sp}" if sp else (oe or "لم يُنفَّذ — يُراجَع في تبويب «الوسيط»"))
+
+
+mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
+if mode not in ("place", "exits"):
+    print("✘ وضعٌ غيرُ مقبول — place أو exits")
+    sys.exit(2)
+asyncio.run(place_test() if mode == "place" else exits_test())
+print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))
+sys.exit(fail)
