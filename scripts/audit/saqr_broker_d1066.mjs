@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // D1066 (المالك 2026-12-16): «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
-// بطاقةُ «حساب IBKR التجريبي» أوّلَ «المحفظة» في صقر الأمريكيّ — قراءةٌ فقط:
+// بطاقةُ «حساب IBKR التجريبي» — قراءةٌ فقط — و‏D1068 (المالك: «تبويبٌ جديدٌ بين المحفظة والسجل باسم الوسيط… الأبسطُ والأكثرُ اعتمادية»): في تبويبها وحده:
 //   ١ بلا ربطٍ لا بطاقة، وفي السعوديّ لا بطاقة
 //   ٢ متّصلٌ: الحالُ «متّصل» و«قراءةٌ فقط»، وصافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر» لا رقمٌ مقدَّر،
 //     والمركزُ باسم عقده وكميّته وربحه، وتنفيذاتُ اليوم — والبطاقةُ قبل خلاصة المسارات
@@ -82,8 +82,13 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(1800); await paint();
     await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click().catch(() => {});
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
+    subs = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav-sub"] [data-view]')].map(b => b.textContent.trim()));
+    inDash = await page.evaluate(() => !!document.querySelector('.sq-pane [data-role="sqb"]'));
+    await page.locator('[data-role="sq-nav-sub"] [data-view="broker"]').click({ timeout: 1500 }).catch(() => {});   // ‏D1068
+    await page.waitForTimeout(800);
   };
+  let subs = [], inDash = false;
   const read = () => page.evaluate(() => {
     const c = document.querySelector('[data-role="sqb"]');
     const q = s => c?.querySelector(s)?.textContent?.trim() || "";
@@ -95,7 +100,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       pos: q('[data-role="sqb-pos"]'), fills: q('[data-role="sqb-fills"]'),
       pnl: [...(c?.querySelectorAll('[data-role="sqb-pnl"] > div') || [])].map(d => d.textContent.replace(/\s+/g, " ").trim()),
       hist: [...(c?.querySelectorAll('[data-role="sqb-history"] li') || [])].map(li => li.getAttribute("data-status") + ":" + li.textContent.replace(/\s+/g, " ").trim()),
-      first: !!(c && sqp && (c.compareDocumentPosition(sqp) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      sqpHere: !!sqp,
       align: c ? getComputedStyle(c).textAlign : "", over: c ? c.scrollWidth - c.clientWidth : 0,
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       minFont: all.length ? Math.min(...all.map(e => parseFloat(getComputedStyle(e).fontSize))) : 99,
@@ -104,13 +109,20 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
 
   await open("off");
   const a = await read();
-  say(!a.has, `${label}: ١ بلا ربطٍ لا بطاقة`, a.has ? "ظهرت" : "");
+  say(!a.has && subs.join() === "المحفظة,السجل", `${label}: ١ بلا ربطٍ لا بطاقةَ ولا تبويبَ «الوسيط»`, `${a.has ? "ظهرت · " : ""}${subs.join()}`);
+  /* ‏D1068: من فُتح عنده «الوسيط» ثمّ فُكّ الربط يعود إلى «المحفظة» */
+  await page.evaluate(() => { try { localStorage.setItem("sp_saqr_tab", "broker"); } catch { /* */ } });
+  await page.reload({ waitUntil: "load" }).catch(() => {}); await page.waitForTimeout(1800);
+  const back = await page.evaluate(() => ({ sqp: !!document.querySelector('[data-role="sqp"]'), on: document.querySelector('[data-role="sq-nav-main"] [aria-selected="true"]')?.getAttribute("data-view") }));
+  say(back.sqp && back.on === "dash", `${label}: ١ج ‏D1068 «الوسيط» المحفوظ بلا ربطٍ يعود إلى «المحفظة»`, JSON.stringify(back));
 
   await open("live");
   const b = await read();
   if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-live-${theme}.png` }).catch(() => {});
-  say(b.has && b.live === "1" && b.state === "متّصل" && b.ro === "قراءةٌ فقط" && /آخر تحديث/.test(b.at) && b.at.includes("DU•••30") && b.first,
-    `${label}: ٢ متّصل، وقراءةٌ فقط، وآخرُ تحديثٍ ورقمُ الحساب مقنَّعاً — والبطاقةُ قبل خلاصة المسارات`, `${b.state} · ${b.ro} · ${b.at}`);
+  say(subs.join() === "المحفظة,الوسيط,السجل" && !inDash && b.has && !b.sqpHere,
+    `${label}: ٢ ‏D1068 تبويبُ «الوسيط» بين «المحفظة» و«السجل»، والبطاقةُ فيه وحده — و«المحفظة» محفظةُ صقر وحدها`, `${subs.join()} · inDash=${inDash}`);
+  say(b.has && b.live === "1" && b.state === "متّصل" && b.ro === "قراءةٌ فقط" && /آخر تحديث/.test(b.at) && b.at.includes("DU•••30"),
+    `${label}: ٢أ متّصل، وقراءةٌ فقط، وآخرُ تحديثٍ ورقمُ الحساب مقنَّعاً`, `${b.state} · ${b.ro} · ${b.at}`);
   say(b.figs.length === 3 && b.figs[0].includes("1,015,725") && b.figs[1].includes("1,014,367") && b.figs[2].includes("غير متوفّر"),
     `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
   say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),
@@ -125,6 +137,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await open("down");
   const c = await read();
   if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-down-${theme}.png` }).catch(() => {});
+  say(subs.join() === "المحفظة,الوسيط,السجل", `${label}: ٣أ المنقطعُ مربوطٌ — فالتبويبُ باقٍ ويقول حالَه`, subs.join());
   say(c.has && c.live === "0" && c.state === "انقطع الاتصال" && /تعذّر/.test(c.err) && /آخر قراءة/.test(c.at) && c.figs[0]?.includes("1,015,725"),
     `${label}: ٣ انقطع: يُقال بسببه، وآخرُ قراءةٍ موسومةٌ بوقتها`, `${c.state} · ${c.err.slice(0, 40)} · ${c.at}`);
 
@@ -132,7 +145,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.addInitScript(() => { try { localStorage.setItem("sp_saqr_market", "sa"); } catch { /* */ } });
   await open("live");
   const d = await read();
-  say(!d.has, `${label}: ١ب في صقر السعوديّ لا بطاقة`, d.has ? "ظهرت" : "");
+  say(!d.has && !subs.includes("الوسيط"), `${label}: ١ب في صقر السعوديّ لا بطاقةَ ولا تبويب`, `${d.has ? "ظهرت · " : ""}${subs.join()}`);
   say(!errs.length, `${label}: بلا خطأٍ في الصفحة`, errs.join(" · "));
   await ctx.close();
 }

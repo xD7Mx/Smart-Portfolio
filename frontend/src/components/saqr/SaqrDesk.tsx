@@ -11,7 +11,7 @@ import { Radar, ShieldCheck, Cpu, ShieldAlert, Target, Newspaper, Sparkles, Play
 import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useLive, useSessions } from "../chart/LiveQuote";
-import { useSaqr, useSaqrMarket, money, smoney, spct, hhmm, dday, tone, type SaqrState, type Market, type BudgetAdvice } from "./saqr";
+import { useSaqr, useSaqrMarket, money, smoney, spct, hhmm, dday, tone, type SaqrState, type Market, type BudgetAdvice, useBroker } from "./saqr";
 import MarketSwitch from "./MarketSwitch";
 import SaqrEmblem from "./SaqrEmblem";
 import SaqrPortfolio from "./SaqrPortfolio";
@@ -25,7 +25,7 @@ import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
-type Tab = "trade" | "perf" | "paths" | "dash" | "portfolio" | "opps" | "options" | "unusual" | "log" | "rules";
+type Tab = "trade" | "perf" | "paths" | "dash" | "portfolio" | "opps" | "options" | "unusual" | "log" | "rules" | "broker";
 /* ‏D769 (المالك): «المحفظةُ داخل صقر — بجانب لوحة المعلومات والسجل»؛ و‏D777: «خلِّ عقود الخيارات داخل صقر» — للسوق الأمريكيّ */
 /* ‏D784 (المالك): «في السوق السعوديّ بدلَ الإشارات الفرص» — و«يُطلع لي قائمة، سواءٌ السوقُ الأمريكيّ أو السعوديّ»: فرصُ مسح الرسم للسوقين */
 /* ‏D980 (المالك 2026-12-08: «اجعل لوحةَ المتابعة والمحفظة في تبويبٍ واحد بشكلٍ مرتّبٍ وواضح»): المحفظةُ ثمّ حالُ صقر في تبويبٍ واحد */
@@ -40,6 +40,9 @@ const MAIN_SA: [Tab, string, any][] = [["dash", "المحفظة", Wallet], ["opp
 /* الصفُّ الصغير داخل التبويب: [مفتاحُ الزرّ، التبويبُ الذي يفتحه، اسمُه] */
 const SUB_TRADE: [string, Tab, string][] = [["cards", "trade", "الترشيحات"], ["unusual", "unusual", "الصفقات غير الاعتيادية"], ["opps", "opps", "الفرص"], ["options", "options", "عقود الخيارات"]];
 const SUB_DASH: [string, Tab, string][] = [["pf", "dash", "المحفظة"], ["log", "log", "السجل"]];
+/* ‏D1068 (المالك 2026-12-16: «تبويبٌ جديدٌ بين المحفظة والسجل باسم الوسيط… الأبسطُ والأكثرُ اعتمادية»): حسابُ IBKR في تبويبه وحده —
+   يظهر متى رُبط ويغيب بفكّ الربط، فلا خيارَ يُنسى، ولا تختلط محفظةُ صقر المقيسة بحساب الوسيط في شاشةٍ واحدة */
+const SUB_DASH_BK: [string, Tab, string][] = [SUB_DASH[0], ["broker", "broker", "الوسيط"], SUB_DASH[1]];
 type NState = "ok" | "warn" | "off";
 
 const ago = (iso?: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 60000 : Infinity);
@@ -497,10 +500,13 @@ export default function SaqrDesk() {
   const tools = (() => { try { return localStorage.getItem("sp_saqr_tools") === "1"; } catch { return false; } })();
   const t0: Tab = tab0 === "portfolio" || tab0 === "perf" ? "dash" : tab0 === "paths" ? "rules" : (tab0 as string) === "signals" ? "opps" : tab0;   // ‏D980 · ‏D1038
   const t1: Tab = !sa && !tools && (t0 === "unusual" || t0 === "opps" || t0 === "options") ? "trade" : t0;
-  const tab: Tab = sa && (t1 === "options" || t1 === "unusual" || t1 === "trade") ? "opps" : t1;
+  const t2: Tab = sa && (t1 === "options" || t1 === "unusual" || t1 === "trade") ? "opps" : t1;
+  /* ‏D1068: «الوسيط» للأمريكيّ وللمالك وحده ومتى رُبط — وإلا عاد «المحفظة» */
+  const linked = !!useBroker(!!owner && !sa).data?.linked && !sa;
+  const tab: Tab = t2 === "broker" && !linked ? "dash" : t2;
   /* ‏D1038: التبويبُ الرئيسُ الذي يحوي ما فُتح */
-  const main: Tab = tab === "dash" || tab === "log" ? "dash" : tab === "rules" ? "rules" : sa ? "opps" : "trade";
-  const sub = !sa && main === "trade" ? (tools ? SUB_TRADE : null) : main === "dash" ? SUB_DASH : null;
+  const main: Tab = tab === "dash" || tab === "log" || tab === "broker" ? "dash" : tab === "rules" ? "rules" : sa ? "opps" : "trade";
+  const sub = !sa && main === "trade" ? (tools ? SUB_TRADE : null) : main === "dash" ? (linked ? SUB_DASH_BK : SUB_DASH) : null;
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrToggle(on, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   /* ‏D771 (المالك): «زرٌّ أوقف التداولَ الآليّ — وهو يطلع العقودَ ويشتغل مثل السكرتير»: الأمريكيُّ ينفّذ أوامرَ المالك، وآلياً من قائمته إن شغّله */
@@ -581,8 +587,8 @@ export default function SaqrDesk() {
       <div key={tab} className="sq-pane">
         {tab === "trade" && !sa && <SaqrJourney s={s} owner={owner} />}
         {/* ‏D1062 (المالك 2026-12-16: «اعتمد تصميمَ الواجهة للتبويبات لصقر السعوديّ تصميماً موحّداً كتصميم تبويبات صقر الأمريكيّ»): السوقان سواء */}
-        {/* ‏D1066 (المالك 2026-12-16: «صقر مرآةٌ للحساب داخل التطبيق»): حسابُ IBKR التجريبيّ أوّلَ «المحفظة» — لا يظهر بلا ربط */}
-        {tab === "dash" && !sa && <SaqrBroker />}
+        {/* ‏D1066 (المالك 2026-12-16: «صقر مرآةٌ للحساب داخل التطبيق») و‏D1068: حسابُ IBKR التجريبيّ في تبويب «الوسيط» — و«المحفظة» محفظةُ صقر وحدها */}
+        {tab === "broker" && <SaqrBroker />}
         {tab === "dash" && <SaqrPerf s={s} />}
         {/* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي: تجربةٌ جديدة وحالُ صقر والميزانيةُ المناسبة لفرص اليوم،
             ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): «المحفظة» في صقر الأمريكيّ خلاصةُ المسارات ثمّ المراكزُ والصفقاتُ المغلقة — وما سواها خلف مفتاح الفحص */}
