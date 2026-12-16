@@ -30,9 +30,11 @@ export default function SaqrPerf({ s }: { s: SaqrState }) {
   const rows = keys.map(k => {
     const op = s.positions.filter(p => pathOf(p) === k), cl = s.closed.filter(c => pathOf(c) === k);
     const wins = cl.filter(c => c.pl > 0).length;
-    return { k, on: k === "other" ? null : !!(s.settings as any)?.[k], open: op.length, closed: cl.length, wins,
+    /* ‏D1055: النسبُ من سجلّ المسار منذ بدأ (عبر كلّ محفظةٍ جديدة) — والمالُ من المحفظة الحاليّة وحدها */
+    const rec = s.record?.[k];
+    return { k, on: k === "other" ? null : !!(s.settings as any)?.[k], open: op.length, closed: rec ? rec.n : cl.length, wins: rec ? rec.wins : wins,
       real: cl.reduce((a, c) => a + c.pl, 0), unreal: op.reduce((a, p) => a + p.pl, 0),
-      avg: cl.length ? cl.reduce((a, c) => a + (c.pl_pct || 0), 0) / cl.length : null };
+      avg: rec ? rec.avg : cl.length ? cl.reduce((a, c) => a + (c.pl_pct || 0), 0) / cl.length : null };
   }).filter(r => r.k !== "other" || r.open || r.closed);
   return (
     <section className="sqp" data-role="sqp">

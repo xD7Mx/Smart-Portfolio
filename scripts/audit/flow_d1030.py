@@ -122,6 +122,23 @@ check('want = "put" if reg == "down" else None' in src and 'want = "call" if reg
       and "عقود الشراء لم تجتز القياس" in _jr and 'fm.want === "call"' not in _jr,
       "١٢ ‏D1052 مسارُ التدفّق: عقودُ البيع والسوقُ هابط وحده، والصاعدُ بلا دخولٍ بسببه المقيس — والواجهةُ تقوله")
 
+# ١٥ ‏D1055: سجلُّ المسارات مستقلٌّ عن المحفظة — المحفظةُ الجديدة تبدأ بسجلٍّ نظيف، ونسبُ كلّ مسارٍ باقيةٌ منذ بدأ؛ ولا تبدأ ومراكزُها قائمة
+_d5 = tempfile.mkdtemp(); _old5 = os.environ.get("SP_STATE_DIR"); os.environ["SP_STATE_DIR"] = _d5
+_s5 = T.fresh(5000, True, "us"); _s5["settings"] = {"fwd": True, "per_trade": 1500}
+_s5["closed"] = [{"id": "x1", "fwd": True, "symbol": "SPY", "type": "put", "opened": "2026-12-15T15:10:00+00:00", "closed": "2026-12-15T18:10:00+00:00",
+                  "pl": 407.7, "pl_pct": 213.8, "reason": "take", "cost": 190.65}]
+T.save(_s5)
+_n5 = asyncio.run(T.set_capital(1000, "us"))
+_v5 = T.view("us")
+_mk5 = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
+if _old5 is None:
+    os.environ.pop("SP_STATE_DIR", None)
+else:
+    os.environ["SP_STATE_DIR"] = _old5
+check(not _n5["closed"] and _n5["capital"] == 1000 and _n5["settings"].get("per_trade") == 1500 and _v5["record"].get("fwd", {}).get("n") == 1
+      and _v5["record"]["fwd"]["avg"] == 213.8 and "أغلقِ المراكزَ المفتوحة أوّلاً" in _mk5,
+      "١٥ ‏D1055 محفظةٌ جديدة: السجلُّ نظيفٌ والأوامرُ كما هي، ونسبُ المسار باقيةٌ منذ بدأ (‏fwd: 1 · +213.8٪)، ولا تبدأ ومراكزُها قائمة", str(_v5.get("record")))
+
 # ١٤ ‏D1054: أجلُ عقد التدفّق يومٌ أو أقلّ
 from datetime import timezone as _tz2  # noqa: E402
 _nw = datetime(2026, 12, 15, 15, 10, tzinfo=_tz2.utc)

@@ -83,6 +83,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     paths: document.querySelectorAll('[data-role="sqx-path"]').length, uoa: !!document.querySelector('[data-role="uoa"]'),
     state: document.querySelector('[data-role="sq-state"]')?.textContent || "", auto: document.querySelectorAll('[data-role="sq-auto"]').length,
     /* ‏D1043: ما في «المحفظة» */
+    newrun: (() => { const b = document.querySelector('.sq-pane [data-role="sq-newrun"]'); return b ? (b.disabled ? "off" : "on") : "none"; })(),   /* ‏D1055 */
     /* ‏D1044: ما في «الإعدادات» */
     set: ["sq-settings", "sq-budget", "sq-per-trade", "sq-max-pos", "sq-day-target", "sq-rules", "sq-rules-exit", "sq-rules-size"].map(r => r + ":" + document.querySelectorAll(`.sq-pane [data-role="${r}"]`).length).join()
       + "|" + (document.querySelector('.sq-pane [data-role="sq-settings"]')?.getAttribute("data-lean") || "") + "|" + (document.querySelector('.sq-pane [data-role="sq-settings"] h4')?.textContent || ""),
@@ -101,7 +102,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const c = await st();
   await page.locator('[data-role="sqx-path"][data-path="vol"] [data-role="sqx-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
   say(c.main.join() === "dash,trade,rules*" && c.sub.length === 0 && c.paths === 3 && c.hub === 1 && posts.some(x => x.vol === true && x.market === "us")
-      && c.set === "sq-settings:1,sq-budget:1,sq-per-trade:0,sq-max-pos:0,sq-day-target:0,sq-rules:0,sq-rules-exit:0,sq-rules-size:0|1|قيمةُ المحفظة",
+      && c.set === "sq-settings:1,sq-budget:1,sq-per-trade:0,sq-max-pos:0,sq-day-target:0,sq-rules:0,sq-rules-exit:0,sq-rules-size:0|1|قيمةُ المحفظة"
+      && c.newrun === "off" /* ‏D1055: «محفظةٌ جديدة» موقوفةٌ ومراكزُها قائمة */,
     `${label}: ٣ ‏D1044 «الإعدادات»: بطاقةٌ لكلّ مسارٍ بزرّه (زخمُ الحجم يرسل ‏{vol: true}) ثمّ قيمةُ المحفظة وحدها — لا «أوامرُك لصقر» ولا قواعدُ الصيد المعتاد`, JSON.stringify(c));
   if (SHOTS) await page.locator('[data-role="sq"]').screenshot({ path: `${SHOTS}/d1038-rules-${vp.width}-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="sq-nav-main"] [data-view="trade"]').click(); await page.waitForTimeout(500);

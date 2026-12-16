@@ -410,6 +410,14 @@ function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; ow
     onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر الحفظ"),
   });
   const presets = sa ? [1000, 5000, 10000] : [100, 150, 300, 500];
+  /* ‏D1055 (المالك 2026-12-16: «رأسُ المال بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): محفظةٌ جديدةٌ بهذه القيمة —
+     السجلُّ الحاليُّ إلى الأرشيف، وسجلُّ المسارات ونسبُها باقٍ؛ ولا تبدأ ومراكزُها قائمة */
+  const [fresh, setFresh] = useState(false);
+  const newRun = useMutation({
+    mutationFn: () => marketApi.saqrCapital(Number(f.budget), market),
+    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setFresh(false); setBudDirty(false); setMsg("بدأت محفظةٌ جديدة — وسجلُّ المسارات كما هو."); },
+    onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر البدء"),
+  });
   const set = (k: string, v: string) => { setF(x => ({ ...x, [k]: v })); setMsg(null); if (k === "budget") setBudDirty(true); };
   const Seg = ({ k, opts }: { k: "instruments" | "sides" | "mode"; opts: [string, string][] }) => (
     <span className="seg inline-flex" role="group">
@@ -453,6 +461,13 @@ function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; ow
       {owner && (
         <div className="sq-set-act">
           <button type="submit" className="btn-primary sq-btn" disabled={save.isPending || (lean && !budDirty)} data-role="sq-save"><Check size={14} /> {lean ? "حفظ القيمة" : "حفظ الأوامر"}</button>
+          {lean && !fresh && <button type="button" className="btn-ghost sq-btn" onClick={() => { setFresh(true); setMsg(null); }} disabled={!!s.positions.length || !(Number(f.budget) >= 10)}
+            data-role="sq-newrun" title={s.positions.length ? "أغلق المراكز المفتوحة أولاً" : undefined}><RefreshCw size={14} /> محفظةٌ جديدة بهذه القيمة</button>}
+          {lean && fresh && <span className="sq-newrun" data-role="sq-newrun-confirm">
+            <small className="sq-muted">يُحفظ السجلّ الحالي في الأرشيف وتبدأ محفظةٌ جديدة بـ<Num v={usd(Number(f.budget) || 0)} />، ويبقى سجلّ المسارات ونسبها.</small>
+            <button type="button" className="btn-primary sq-btn" onClick={() => newRun.mutate()} disabled={newRun.isPending} data-role="sq-newrun-ok">ابدأ</button>
+            <button type="button" className="btn-ghost sq-btn" onClick={() => setFresh(false)}>تراجع</button>
+          </span>}
           {msg && <span className={save.isError ? "sp-err" : "sq-ok"} role="status" data-role="sq-save-msg">{msg}</span>}
         </div>
       )}

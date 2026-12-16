@@ -54,6 +54,7 @@ export type SaqrState = {
   market: Market; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
+  record?: Partial<Record<"trend" | "fwd" | "vol" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة
   win_rate: number | null; realized: number; fees: number;
   today: { wins: number; losses: number; realized: number; new: number };
   exposure: { contracts: number; cost: number; value: number; ret: number | null };

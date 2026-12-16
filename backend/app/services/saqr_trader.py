@@ -1843,6 +1843,25 @@ def _archive(market: str) -> str | None:
     return name
 
 
+def _rec_row(c: dict) -> dict:
+    """صفقةٌ مغلقةٌ في سجلّ المسارات — نسبتُها وسببُها لا مالُها (المالُ للمحفظة، والنسبةُ للمحرّك)."""
+    return {"path": "vol" if c.get("vol") else "fwd" if c.get("fwd") else "trend" if c.get("trend") else "other", "symbol": c.get("symbol"),
+            "type": c.get("type"), "opened": c.get("opened"), "closed": c.get("closed"), "pl_pct": c.get("pl_pct"), "reason": c.get("reason")}
+
+
+def path_record(st: dict) -> dict:
+    """‏D1055 (المالك 2026-12-16: «أن تكون المحفظةُ ورأسُ المال مستقلّين نسبياً عن المحرّكات — نجاحُ المحرّكات ثابتٌ ومتطوّر، ورأسُ المال
+    بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): سجلُّ كلّ مسارٍ بنسبه منذ بدأ — عبر كلّ محفظةٍ جديدة."""
+    rows = list(st.get("record") or []) + [_rec_row(c) for c in st.get("closed") or []]
+    out = {}
+    for k in ("trend", "fwd", "vol", "other"):
+        xs = [r for r in rows if r.get("path") == k and isinstance(r.get("pl_pct"), (int, float))]
+        if xs:
+            out[k] = {"n": len(xs), "wins": sum(1 for r in xs if r["pl_pct"] > 0), "avg": round(sum(r["pl_pct"] for r in xs) / len(xs), 1),
+                      "since": min(str(r.get("opened") or "") for r in xs)[:10]}
+    return out
+
+
 async def set_capital(amount: float, market: str = "us") -> dict:
     """بدءُ تجربةٍ جديدة برأس مالٍ يحدّده المالك (والهدفُ مئةُ ضعفه) — والتجربةُ السابقة تُحفظ ملخّصةً في «التجارب».
     ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): كانت التجربةُ الجديدة تمحو أوامرَ المالك أيضاً
@@ -1854,6 +1873,7 @@ async def set_capital(amount: float, market: str = "us") -> dict:
         arch = _archive(market)
         st = fresh(amount, old.get("on", True), market)
         st["settings"] = dict(old.get("settings") or {})
+        st["record"] = (list(old.get("record") or []) + [_rec_row(c) for c in old.get("closed") or []])[-5000:]   # ‏D1055: سجلُّ المسارات يبقى
         st["_d845"] = 1
         if old.get("closed") or old.get("positions"):
             st["runs"] = ([{"started": old["started"], "ended": _iso(), "capital": old["capital"], "equity": equity(old),
@@ -1938,6 +1958,7 @@ def view(market: str = "us") -> dict:
         "positions": [{**p, "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
+        "record": path_record(st),                                 # ‏D1055
         "closed": [({**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c) for c in closed[:60]], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
         "win_rate": round(len(wins) / len(closed) * 100, 1) if closed else None,
         "realized": round(sum(c["pl"] for c in closed), 2),
