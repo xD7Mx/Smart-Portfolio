@@ -279,6 +279,9 @@ check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && secrets.{k} || ''" 
       and ops.count("secrets.IBKR_PAPER_") == 2, "٧ السرّان لا يصلان إلا مهمّةَ ibkr_setup", str([k for k, _ in sec]))
 check(not re.search(r"(echo|printf)[^\n]*\$\{?IBKR_PAPER_(USER|PASS)", setup.replace("printf 'IBKR_USER=%s\\nIBKR_PASS=%s\\n' \"$IBKR_PAPER_USER\" \"$IBKR_PAPER_PASS\" > .ibkr/creds", ""))
       and "set -x" not in setup, "٧ب لا يُطبع السرّان (إلا إلى ملفّ الدخول)")
+check("NEED=700" in setup and "then NEED=350; fi" in setup and 'docker ps -q -f name=\'^sp_ibgw$\'' in setup
+      and 'mem_gate.sh "$NEED" "بوّابة IBKR"' in setup and 'mem_gate.sh 700 "بوّابة IBKR"' not in setup,
+      "٧هـ ‏D1069 حدُّ الذاكرة 700 لأوّل تشغيلٍ وحده — واستبدالُ بوّابةٍ قائمةٍ يكفيه 350 (ذاكرتُها تعود)")
 check("umask 077" in setup and "chmod 600 .ibkr/creds" in setup and "chmod 700 .ibkr" in setup,
       "٧ج ملفُّ الدخول 600 ومجلّدُه 700")
 # ‏D1065: سجلُّ IBC يُسمّي نوافذَ البوّابة باسم الحساب — فكلُّ سطرٍ منه يمرّ بالمقنِّع، ويُجرَّب المقنِّعُ نفسُه على سجلٍّ مصطنع

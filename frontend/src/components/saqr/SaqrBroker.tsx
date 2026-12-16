@@ -99,7 +99,8 @@ export default function SaqrBroker() {
           ) : <p className="sqb-empty" data-role="sqb-fills-empty">لا توجد تنفيذات اليوم حالياً.</p>}
           {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR */}
           <h4 className="sqb-h">سجلّ الأوامر</h4>
-          {snap.history?.length ? (
+          {/* ‏D1069: وسيطٌ لا يحمل السجلَّ (أقدمُ من ‏D1067) ⇒ «غير متوفّر» — لا «لا توجد أوامر» كأنّ الحسابَ بلا أوامر */}
+          {snap.history === undefined ? <p className="sqb-empty" data-role="sqb-history-na">سجلّ الأوامر غير متوفّر.</p> : snap.history.length ? (
             <ul className="sqb-list" data-role="sqb-history">
               {snap.history.slice(0, 10).map((h, i) => (
                 <li key={`h-${i}`} data-status={h.status}>

@@ -57,6 +57,8 @@ const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
   live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
   down: { linked: true, connected: false, snapshot: null, stale: SNAP, err: "تعذّر الاتّصالُ بالبوّابة (ConnectionRefusedError)", health: { readonly: true } },
+  /* ‏D1069: وسيطٌ أقدمُ من ‏D1067 — لقطةٌ بلا سجلٍّ ولا ربحِ يوم */
+  old: { linked: true, connected: true, snapshot: (({ pnl, history, ...rest }) => rest)(SNAP), stale: null, err: null, health: { readonly: true } },
 };
 
 const browser = await chromium.launch({ executablePath: CHROME });
@@ -133,6 +135,12 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     `${label}: ٥ب سجلُّ الأوامر: المنفّذُ بكميّته ومتوسّطه، والملغى بلا سعرٍ مقدَّر`, b.hist.map(h => h.slice(0, 60)).join(" ‖ "));
   say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
     `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
+
+  await open("old");
+  const o = await page.evaluate(() => ({ na: document.querySelector('[data-role="sqb-history-na"]')?.textContent?.trim() || "",
+    empty: !!document.querySelector('[data-role="sqb-history-empty"]'), daily: document.querySelector('[data-role="sqb-pnl"] > div')?.textContent?.replace(/\s+/g, " ").trim() || "" }));
+  say(o.na === "سجلّ الأوامر غير متوفّر." && !o.empty && /ربح اليوم\s*غير متوفّر/.test(o.daily),
+    `${label}: ٥ج ‏D1069 وسيطٌ بلا سجلٍّ ⇒ «غير متوفّر» لا «لا توجد أوامر سابقة»، وربحُ اليوم الغائبُ «غير متوفّر»`, `${o.na} · ${o.daily}`);
 
   await open("down");
   const c = await read();

@@ -65,7 +65,11 @@ if [ "$MODE" = smoke ]; then
 fi
 
 grep -qE "^  ibgw:" docker-compose.yml || { echo "✘ خدمةُ ibgw ليست في docker-compose.yml بعد — الربطُ بعد نشرها"; exit 1; }
-bash scripts/ops/mem_gate.sh 700 "بوّابة IBKR" 60 || exit 1
+# ‏D1069 (قِيس 2026-12-16): إعادةُ الربط والبوّابةُ تعمل تستبدلها — فذاكرتُها الحاليّة (~370 م.ب) تعود قبل أن تقوم الجديدة؛ وكان الحدُّ
+# 700 لكلّ مرّة فرُفضت إعادةُ الربط مرّتين والمتاحُ 676 و685 م.ب. فالـ700 لأوّل تشغيلٍ وحده، و350 لاستبدال بوّابةٍ قائمة
+NEED=700
+if docker ps -q -f name='^sp_ibgw$' | grep -q .; then NEED=350; fi
+bash scripts/ops/mem_gate.sh "$NEED" "بوّابة IBKR" 60 || exit 1
 
 ( umask 077; mkdir -p .ibkr; chmod 700 .ibkr
   [ -f .ibkr/creds ] && cp -p .ibkr/creds ".ibkr/creds.bak-$(date -u +%Y%m%d%H%M)"
