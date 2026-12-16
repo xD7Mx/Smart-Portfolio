@@ -16,7 +16,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
 export type TrendMeta = { at: string; regime: "up" | "down" | "mixed" | null; bought: number; skipped: Record<string, string>; why?: string;
-  picks?: TrendPick[]; per_trade?: number };
+  picks?: TrendPick[]; per_trade?: number; small?: number };
 export type SOrder = { id: string; contract: string; symbol: string; name?: string | null; type: "call" | "put"; strike: number; expiry: string; qty: number;
   limit: number | null; tp_pct: number | null; sl_pct: number | null; created: string; note?: string;
   otype?: "mkt" | "lmt" | "stp" | "stp_lmt"; stop?: number | null; tif?: "day" | "gtc"; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null;

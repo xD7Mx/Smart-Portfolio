@@ -111,5 +111,10 @@ src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 check(c5.get("trend") is True and not c5.get("auto") and c5.get("fwd") is True and src.index("_trend_hunt(st, now)") < src.index("_fwd_hunt(st, now)") < src.index("pos = await _hunt(st, now)"),
       "٤ «قاعدةُ الاتّجاه» توقف الصيدَ المعتاد ويبقى مسارُ التدفّق بجانبها (‏D1030)، والدورةُ تختارها أوّلاً", str({k: c5.get(k) for k in ("trend", "auto", "fwd")}))
 
+# ‏D1058: عقدُ الاتّجاه لا يتجاوز ربعَ المحفظة
+_tsrc = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
+_tj = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
+check("if equity(st) * 0.25 < budget:" in _tsrc and "عقدُ الاتّجاه" in _tsrc and 'meta["small"] = budget * 4' in _tsrc and "meta.small ?" in _tj,
+      "‏D1058 قاعدةُ الاتّجاه تبدأ حين يكون حدُّ صفقتها ربعَ المحفظة (1,500$ ⇐ 6,000$) — لا عقدَ بالمحفظة كلِّها")
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

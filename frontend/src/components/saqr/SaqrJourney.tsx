@@ -117,6 +117,7 @@ export default function SaqrJourney({ s, owner }: { s: SaqrState; owner: boolean
   const over = (meta?.picks || []).filter(k => k.state === "over");
   const status = !on ? "موقوف — لا ترشيحاتٍ جديدة، وتُدار الصفقات القائمة حتى أجلها."
     : !meta ? "مفعَّل — يُرشّح صقر في الجلسة القادمة."
+    : meta.small ? `مفعَّل — يبدأ عند ${usd(meta.small, 0)}: عقده لا يتجاوز ربع المحفظة.`   /* ‏D1058 */
     : meta.regime === "up" ? "مفعَّل — السوق صاعد، ويُرشّح صقر عقود الشراء عند السعر."
     : "مفعَّل — السوق ليس صاعداً، فلا دخول جديد حتى يصعد.";
   const realized = shut.reduce((a, c) => a + c.pl, 0);

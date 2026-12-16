@@ -937,6 +937,12 @@ async def _trend_hunt(st: dict, now: datetime) -> dict | None:
     if reg != "up":
         meta["why"] = "السوقُ ليس صاعداً — لا دخولَ جديد (والقائمُ إلى أجله)."
         return None
+    if equity(st) * 0.25 < budget:
+        # ‏D1058 (المالك 2026-12-16: «يبدأ مسارُ التدفّق حتى يزيد الرصيدُ للزخم ثمّ يصل للاتّجاه»): عقدُ الاتّجاه لا يتجاوز ربعَ المحفظة
+        # — كالتدفّق (‏D1056) والزخم (‏D1057): عقدٌ بالمحفظة كلِّها يُنهي الصغيرةَ في خسارةٍ واحدة
+        meta["why"] = f"المحفظةُ دون {budget * 4:,.0f}$ — عقدُ الاتّجاه ({budget:,.0f}$) يتجاوز ربعَها، فلا دخول."
+        meta["small"] = budget * 4
+        return None
     today = now.date()
     last: dict[str, str] = {}
     for p in st["positions"] + st.get("closed", []):
