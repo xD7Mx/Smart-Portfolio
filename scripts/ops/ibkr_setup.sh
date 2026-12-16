@@ -12,6 +12,24 @@ set -u
 cd "$(dirname "$0")/../.." || exit 2
 MODE="${1:-link}"
 case "$MODE" in smoke|link) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link"; exit 2 ;; esac
+
+# ‏D1065 (قِيس 2026-12-16): IBC يُسمّي نوافذَ البوّابة باسم الحساب («‏<المعرّف> Trader Workstation Configuration») — والمستودعُ عامّ
+# وسجلُّ المهمّة يراه كلُّ أحد، وإقناعُ GitHub للأسرار حرفيٌّ بحالة الحروف فلا يمسك المعرّفَ بحروفٍ كبيرة. فلا يُطبع سطرُ نافذة،
+# ويُقنَّع اسمُ المستخدم بلا اعتبارٍ لحالة الحروف، وكلُّ ما يشبه معرّفَ حسابٍ تجريبيّ (‏DU…) — قبل أن يخرج أيُّ سطرٍ من سجلّ IBC
+ibc_log() {
+  U="${IBKR_PAPER_USER:-}" python3 -c '
+import os, re, sys
+u = os.environ.get("U", "")
+keep = re.compile(r"•|✘|IBC:|ogin|rror|xception|java\.runtime\.version")
+drop = re.compile(r"IbLoginId|password|jxBrowserKey|^Classpath|^\x22|dialog entitled|config dialog", re.I)
+for ln in sys.stdin:
+    if drop.search(ln) or not keep.search(ln):
+        continue
+    if u:
+        ln = re.sub(re.escape(u), "•••", ln, flags=re.I)
+    ln = re.sub(r"\bDU[A-Z0-9]{3,}\b", "DU•••", ln, flags=re.I)
+    print(ln.rstrip()[:200])'
+}
 if [ -z "${IBKR_PAPER_USER:-}" ] || [ -z "${IBKR_PAPER_PASS:-}" ]; then
   [ "$MODE" = link ] && echo "• السرّان غائبان في GitHub (IBKR_PAPER_USER · IBKR_PAPER_PASS) — فحصُ بناءٍ فقط، ولا يُكتب شيء"
   MODE=smoke
@@ -34,7 +52,7 @@ if [ "$MODE" = smoke ]; then
     || { echo "✘ تعذّر تشغيلُ حاوية الفحص"; exit 1; }
   sleep 100
   echo "• سجلُّ حاوية الفحص (بلا دخول):"
-  docker logs sp_ibgw_smoke 2>&1 | grep -viE "IbLoginId|password|jxBrowserKey|^Classpath|^\"" | grep -E "•|✘|IBC:|ogin|rror|xception|java.runtime.version" | cut -c1-200 | head -40
+  docker logs sp_ibgw_smoke 2>&1 | ibc_log | head -40
   echo "• الموارد:"; docker stats --no-stream --format '  {{.Name}} · ذاكرة {{.MemUsage}} · معالج {{.CPUPerc}}' sp_ibgw_smoke
   docker exec sp_ibgw_smoke ps -eo rss,comm --sort=-rss | head -6
   echo "• الوسيط /ping: $(docker exec sp_ibgw_smoke curl -fsS -m 5 http://127.0.0.1:4010/ping 2>&1)"
@@ -94,7 +112,7 @@ for _ in $(seq 1 36); do
 done
 echo "• حالُ الوسيط: ${h:-لا ردّ}"
 echo "• خادمُ التطبيق يصل إلى الوسيط: $(docker exec sp_backend curl -fsS -m 5 http://ibgw:4010/ping 2>&1)"
-docker logs sp_ibgw 2>&1 | grep -viE "IbLoginId|password|jxBrowserKey|^Classpath|^\"" | grep -E "•|✘|IBC:|ogin|rror" | cut -c1-200 | tail -20   # ‏IBC يطبع اسمَ المستخدم في إعداداته — يُحجب (قِيس 2026-12-16)
+docker logs sp_ibgw 2>&1 | ibc_log | tail -20
 if [ "$ok" != 1 ]; then
   echo "✘ لم تتّصل البوّابة بعد 6 دقائق — تُراجَع بياناتُ الدخول (اسمُ مستخدم الحساب التجريبيّ وكلمتُه) أو السجلّ أعلاه"
   exit 1

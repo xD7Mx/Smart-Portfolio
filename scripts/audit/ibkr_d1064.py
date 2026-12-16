@@ -11,7 +11,8 @@
     ولا يعرف إلا GET، ولا رقمَ مقدَّراً (‏nan وأكبرُ عددٍ ⇒ None) — ولا مسارَ لأمرٍ في شيفرته
   ٥ عميلُ خادم التطبيق: بلا رمز «غير مربوط» ولا طلبَ يخرج؛ وما لا يقول إنه تجريبيٌّ يُرفض مرّةً ثانية
   ٦ المسار ‎/market/saqr/broker‎ للمالك وحده — والعضو لا يصل إليه
-  ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، واسمُ المستخدم محجوبٌ من سجلّ IBC
+  ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، وكلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع
+  ٨ ‏D1065: المقنِّعُ يحجب معرّفَ الحساب واسمَ المستخدم بأيّ حالةٍ للحروف، ولا يطبع سطورَ النوافذ (المستودعُ عامّ)
 """
 import asyncio
 import importlib.util
@@ -243,7 +244,17 @@ check(not re.search(r"(echo|printf)[^\n]*\$\{?IBKR_PAPER_(USER|PASS)", setup.rep
       and "set -x" not in setup, "٧ب لا يُطبع السرّان (إلا إلى ملفّ الدخول)")
 check("umask 077" in setup and "chmod 600 .ibkr/creds" in setup and "chmod 700 .ibkr" in setup,
       "٧ج ملفُّ الدخول 600 ومجلّدُه 700")
-check(setup.count('grep -viE "IbLoginId') == 2, "٧د اسمُ المستخدم محجوبٌ من سجلّ IBC في الفحصين")
+# ‏D1065: سجلُّ IBC يُسمّي نوافذَ البوّابة باسم الحساب — فكلُّ سطرٍ منه يمرّ بالمقنِّع، ويُجرَّب المقنِّعُ نفسُه على سجلٍّ مصطنع
+check(setup.count("docker logs ") == 2 and setup.count("2>&1 | ibc_log |") == 2, "٧د كلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع (‏ibc_log) في الفحصين")
+fn = re.search(r"^ibc_log\(\) \{\n(.*?)^\}\n", setup, re.S | re.M)
+sample = "\n".join(["2026 IBC: detected dialog entitled: DUX999111 Trader Workstation Configuration (Simulated Trading); event=Opened",
+                    "2026 IBC: Got config dialog from future", "2026 IBC: Login completed for dux999111", "2026 IBC: Login as abcuser9 ok",
+                    "IBC Settings: IbLoginId=abcuser9", "• البوّابة 1050 · ذاكرةُ جافا 512m", "2026 IBC: Auto restart time set to 11:45 PM"]) + "\n"
+out = subprocess.run(["bash", "-c", "ibc_log() {\n" + fn.group(1) + "}\nibc_log"], input=sample, capture_output=True, text=True,
+                     env={"PATH": "/usr/bin:/bin:/usr/local/bin", "IBKR_PAPER_USER": "ABCUSER9"}).stdout if fn else ""
+check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper() and "dialog" not in out
+      and "• البوّابة 1050" in out and "Auto restart time" in out,
+      "٨ ‏D1065 لا معرّفَ حسابٍ ولا اسمَ مستخدمٍ يخرج من سجلّ IBC (بأيّ حالةٍ للحروف)، وسطورُ النوافذ لا تُطبع", out.strip().replace("\n", " ⏎ ")[:200])
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)
