@@ -772,6 +772,7 @@ FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_AS
 FWD_SL = None
 FWD_BUDGET = 200.0
 FWD_EQ_PER = 2000.0                         # ‏D1053: عقدٌ في اليوم لكلّ 2,000$ من قيمة المحفظة (1–6) — عقودُ اليوم الواحد رهانٌ واحد
+FWD_MAX_DTE = 1                               # ‏D1054: عقدُ البيع لأجل يومٍ أو أقلّ — المقيسُ على 22 سنة وعلى أسعار الراصد
 FWD_SKIP = {"^SPX"}                          # ‏D1051: عقدُ المؤشّر في حدّ 200$ بعيدٌ عن السعر — والرخيصُ البعيدُ أضعفُ الشرائح المقيسة (‏uoa_bucket_probe)
 # ‏D1034 (المالك 2026-12-15: «التحسّنُ في النتائج دلالةٌ على الطريق الصحيح ما دامت النتيجةُ مربحة»): قِيس على كلّ تنبيهات الراصد بأسعارها
 # الحقيقية (‏uoa_rule_probe — ‏2,119 تنبيهاً): عقودُ البيع بجنيٍ ‏+200٪ بلا وقف ‏+31.9٪ للصفقة (‏911 · النصفان ‏+25.0٪ / ‏+32.5٪) مقابل
@@ -788,6 +789,17 @@ def path_qty(st: dict, ask: float, budget: float) -> int:
     if not ask or ask <= 0:
         return 0
     return max(0, min(int(budget // (ask * 100)), int(st["cash"] // (ask * 100 + FEE))))
+
+
+def fwd_dte_ok(a: dict, now: datetime) -> bool:
+    """‏D1054 (المالك 2026-12-16: «أنت قرّر ما تراه مناسباً — المهمّ أن نتفوّق على منافسنا»): أجلُ العقد يومٌ أو أقلّ. على تنبيهات الراصد
+    المحسومة مع السوق في الأسابيع نفسها: البيعُ لأجل 0–1 يوم ‏+127٪ للصفقة (283) مقابل ‏−10٪ لـ2–7 أيام (24) و‏−75٪ لـ8–14 (7)؛
+    وهيكلُ المسار المقيسُ على 22 سنة عقدٌ لأجل يومه — فالأطولُ خارج ما ثبت."""
+    from app.services.market_session import NY
+    try:
+        return 0 <= (datetime.fromisoformat(str(a.get("expiry"))).date() - now.astimezone(NY).date()).days <= FWD_MAX_DTE
+    except Exception:                                             # noqa: BLE001
+        return False
 
 
 def fwd_day_cap(eq: float) -> int:
@@ -840,7 +852,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
                     and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"
-                    and a.get("symbol") not in FWD_SKIP), key=lambda a: -(a.get("prem") or 0))
+                    and a.get("symbol") not in FWD_SKIP and fwd_dte_ok(a, now)), key=lambda a: -(a.get("prem") or 0))
     bought = None
 
     def skip(why: str) -> None:

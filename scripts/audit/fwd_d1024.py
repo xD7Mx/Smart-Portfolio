@@ -58,11 +58,11 @@ NOW = datetime.now(timezone.utc)
 TODAY = NOW.date().isoformat()
 
 
-def AL(sym, typ, prem, entry=1.0, date=TODAY):
-    return {"contract": f"{sym}{typ[0].upper()}", "symbol": sym, "type": typ, "strike": 100, "expiry": (NOW + timedelta(days=3)).date().isoformat(),
-            "t": 1, "date": date, "at": NOW.isoformat(), "vol": 5000, "oi": 100, "prem": prem, "entry": entry, "src": "live", "status": "مستمرة", "dte": 3}
+def AL(sym, typ, prem, entry=1.0, date=TODAY, days=1):                 # ‏D1054: أجلُ يومٍ — الأطولُ لا يدخله المسار
+    return {"contract": f"{sym}{typ[0].upper()}", "symbol": sym, "type": typ, "strike": 100, "expiry": (NOW + timedelta(days=days)).date().isoformat(),
+            "t": 1, "date": date, "at": NOW.isoformat(), "vol": 5000, "oi": 100, "prem": prem, "entry": entry, "src": "live", "status": "مستمرة", "dte": days}
 alerts = [AL("P1", "put", 900_000), AL("P2", "put", 800_000), AL("WIDE", "put", 700_000), AL("RAN", "put", 600_000), AL("C1", "call", 990_000),
-          AL("OLD", "put", 999_999, date="2020-01-01")] + [AL(f"Q{i}", "put", 500_000 - i) for i in range(8)]
+          AL("OLD", "put", 999_999, date="2020-01-01"), AL("LONG", "put", 950_000, days=3)] + [AL(f"Q{i}", "put", 500_000 - i) for i in range(8)]
 d = U.load(); d["alerts"] = alerts; U.save(d)
 QUOTES = {"P1P": (1.0, 0.95), "P2P": (0.5, 0.48), "WIDEP": (1.0, 0.5), "RANP": (1.5, 1.45)}
 
@@ -83,7 +83,7 @@ st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030:
 asyncio.run(T._fwd_hunt(st, NOW))
 got = [p["contract"] for p in st["positions"]]
 p1 = next((p for p in st["positions"] if p["contract"] == "P1P"), {})
-check(got[:2] == ["P1P", "P2P"] and "WIDEP" not in got and "RANP" not in got and "C1C" not in got and "OLDP" not in got and len(got) == 6
+check(got[:2] == ["P1P", "P2P"] and "LONGP" not in got and "WIDEP" not in got and "RANP" not in got and "C1C" not in got and "OLDP" not in got and len(got) == 6
       and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 4.0
       and st["fwd_meta"]["skipped"].get("فارقٌ واسع") == 1 and st["fwd_meta"]["skipped"].get("صعد بعد التنبيه — لا لحاق") == 1,
       "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، ‏200$ للصفقة ولو كان حدُّ القاعدة 1,500$ (عقدان بـ1.00) بلا وقف، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — وستٌّ في اليوم",

@@ -122,6 +122,13 @@ check('want = "put" if reg == "down" else None' in src and 'want = "call" if reg
       and "عقود الشراء لم تجتز القياس" in _jr and 'fm.want === "call"' not in _jr,
       "١٢ ‏D1052 مسارُ التدفّق: عقودُ البيع والسوقُ هابط وحده، والصاعدُ بلا دخولٍ بسببه المقيس — والواجهةُ تقوله")
 
+# ١٤ ‏D1054: أجلُ عقد التدفّق يومٌ أو أقلّ
+from datetime import timezone as _tz2  # noqa: E402
+_nw = datetime(2026, 12, 15, 15, 10, tzinfo=_tz2.utc)
+check(T.fwd_dte_ok({"expiry": "2026-12-15"}, _nw) and T.fwd_dte_ok({"expiry": "2026-12-16"}, _nw) and not T.fwd_dte_ok({"expiry": "2026-12-18"}, _nw)
+      and not T.fwd_dte_ok({"expiry": "2026-12-14"}, _nw) and not T.fwd_dte_ok({}, _nw) and "fwd_dte_ok(a, now)" in src,
+      "١٤ ‏D1054 مسارُ التدفّق: عقدُ البيع لأجل يومٍ أو أقلّ (0DTE و1DTE) — والأطولُ خارجه")
+
 # ١٣ ‏D1053: صفقاتُ اليوم بقدر قيمة المحفظة — عقدٌ لكلّ 2,000$ (1–6)
 check(T.fwd_day_cap(200) == 1 and T.fwd_day_cap(1999) == 1 and T.fwd_day_cap(4000) == 2 and T.fwd_day_cap(6200) == 3 and T.fwd_day_cap(50000) == 6
       and "day_n >= cap" in src and "day_n >= FWD_MAX_DAY" not in src,
