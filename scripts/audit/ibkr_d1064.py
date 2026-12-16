@@ -16,14 +16,19 @@
 import asyncio
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d1064_")   # مخزنُ حالةٍ مؤقّتٌ قبل استيراد المحرّك (‏audit_sandbox)
+os.environ["SP_STATE_DIR"] = _SB
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 fail = 0
 
 
