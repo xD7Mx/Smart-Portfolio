@@ -186,6 +186,51 @@ async def main() -> None:
                 r, _ = fx(i)
                 if r is not None:
                     out[name]["z"].append((days[i], r))
+    # ── ج) المتانة: شبكةُ الاختراق (20 · 55 · 120 · 250 يوماً) × الوقفُ المتحرّك (6 · 8 · 10 · 12٪) × أقصى الإمساك (20 · 40 · 60) × مرشّحُ السوق
+    print("══ ج) متانةُ الاختراق — المتوسّطُ في النصفين مقابل العشوائيّ بالخروج نفسِه")
+    grid = []
+    for nb in (20, 55, 120, 250):
+        for tr in (0.06, 0.08, 0.10, 0.12):
+            for mh in (20, 40, 60):
+                for flt in ("mkt", "any"):
+                    rr, zz = [], []
+                    for k in range(len(S)):
+                        cc = C[k]; tv = np.nan_to_num(cc * V[k])
+                        if (~np.isnan(cc)).sum() < 300:
+                            continue
+                        hi = np.array([np.nanmax(cc[max(0, i - nb):i]) if i > nb and not np.isnan(cc[max(0, i - nb):i]).all() else np.inf for i in range(N)])
+                        def fx(i):
+                            pk = cc[i]
+                            for j in range(i + 1, min(N, i + mh + 1)):
+                                if np.isnan(cc[j]):
+                                    continue
+                                pk = max(pk, cc[j])
+                                if cc[j] <= pk * (1 - tr) or j == i + mh:
+                                    return cc[j] / cc[i] - 1 - 2 * COST, j
+                            return None, None
+                        busy = -1; cnt = 0
+                        for i in range(260, N - mh - 1):
+                            if i <= busy or np.isnan(cc[i]) or tv[i] < 5e6 or not (cc[i] >= hi[i]) or (flt == "mkt" and not ew[i] > ew200[i]):
+                                continue
+                            r, j = fx(i)
+                            if r is not None:
+                                rr.append((days[i], r)); busy = j; cnt += 1
+                        pool = [i for i in range(260, N - mh - 1) if not np.isnan(cc[i]) and tv[i] >= 5e6]
+                        for i in (rnd.sample(pool, min(len(pool), 2 * cnt)) if pool and cnt else []):
+                            r, _ = fx(i)
+                            if r is not None:
+                                zz.append((days[i], r))
+                    f = lambda xs, h: [r for d, r in xs if (d < mid) == h]
+                    a1, a2, z1, z2 = f(rr, True), f(rr, False), f(zz, True), f(zz, False)
+                    if a1 and a2 and z1 and z2:
+                        grid.append(((nb, tr, mh, flt), len(rr), np.mean(a1), np.mean(a2), np.mean(z1), np.mean(z2)))
+    ok = [g for g in grid if g[2] > 0 and g[3] > 0 and g[2] > g[4] and g[3] > g[5]]
+    print(f"  التركيبات {len(grid)} · رابحةٌ وفوق العشوائيّ في النصفين {len(ok)}")
+    for g in sorted(grid, key=lambda g: -min(g[2] - g[4], g[3] - g[5]))[:16]:
+        print(f"    {g[0]} · n={g[1]} · النصفان {g[2] * 100:+.2f}% / {g[3] * 100:+.2f}% · العشوائيّ {g[4] * 100:+.2f}% / {g[5] * 100:+.2f}%")
+    for nb in (20, 55, 120, 250):
+        sub = [g for g in grid if g[0][0] == nb]
+        print(f"  اختراقُ {nb}: ناجحةٌ {sum(1 for g in sub if g in ok)} من {len(sub)}")
     for name, v in out.items():
         rr, zz = v["r"], v["z"]
         def m(xs, f):
