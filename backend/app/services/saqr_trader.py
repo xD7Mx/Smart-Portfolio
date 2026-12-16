@@ -771,6 +771,7 @@ FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_AS
 # جنيٌ عند ‏+100٪ وإلا البيعُ قبل إغلاق يوم الانتهاء — بلا وقف
 FWD_SL = None
 FWD_BUDGET = 200.0
+FWD_SKIP = {"^SPX"}                          # ‏D1051: عقدُ المؤشّر في حدّ 200$ بعيدٌ عن السعر — والرخيصُ البعيدُ أضعفُ الشرائح المقيسة (‏uoa_bucket_probe)
 # ‏D1034 (المالك 2026-12-15: «التحسّنُ في النتائج دلالةٌ على الطريق الصحيح ما دامت النتيجةُ مربحة»): قِيس على كلّ تنبيهات الراصد بأسعارها
 # الحقيقية (‏uoa_rule_probe — ‏2,119 تنبيهاً): عقودُ البيع بجنيٍ ‏+200٪ بلا وقف ‏+31.9٪ للصفقة (‏911 · النصفان ‏+25.0٪ / ‏+32.5٪) مقابل
 # ‏+14.6٪ بجني ‏+100٪ — فهدفُ البيع ثلاثةُ أضعاف الدخول؛ وعقودُ الشراء على ‏+100٪ (لم يُقس لها تحسّن)
@@ -825,7 +826,8 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     if not want:
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
-                    and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"), key=lambda a: -(a.get("prem") or 0))
+                    and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"
+                    and a.get("symbol") not in FWD_SKIP), key=lambda a: -(a.get("prem") or 0))
     bought = None
 
     def skip(why: str) -> None:

@@ -35,7 +35,8 @@ from loguru import logger
 
 CORE = ["SPY", "QQQ", "IWM", "AAPL", "NVDA", "TSLA", "AMD", "META", "MSFT", "AMZN", "GOOGL", "NFLX", "ORCL", "AVGO", "PLTR", "COIN",
         "MSTR", "SMCI", "MU", "INTC", "BABA", "NIO", "SOFI", "UBER", "SHOP", "CRM", "ADBE", "DIS", "BA", "JPM", "XOM", "SNOW", "ARM",
-        "HOOD", "RIVN", "LULU", "COST", "WMT", "PYPL", "TSM"]
+        "HOOD", "RIVN", "LULU", "COST", "WMT", "PYPL", "TSM",
+        "^SPX"]                                 # ‏D1051 (المالك 2026-12-16: «لا مشكلة بالإضافة»): مؤشّرُ S&P 500 نفسُه — يُرصد ويُقاس ولا يشتريه مسارُ التدفّق
 ETFS = {"SPY", "QQQ", "IWM", "DIA", "XLF", "XLE", "XLK", "SMH", "GLD", "SLV", "TLT", "ARKK", "SOXL", "TQQQ", "SQQQ", "UVXY"}
 MAX_DTE, MIN_VOL, VOL_OI, MIN_PREM, MIN_ASK = 14, 500, 2.0, 50_000.0, 0.05
 HIST_DTE, HIST_EXP, HIST_PER, HIST_MIN_OI, HIST_SKIP = 60, 5, 6, 500, 3
@@ -141,12 +142,53 @@ def load() -> dict:
         return {"alerts": []}
 
 
+def _archive_path() -> str:
+    return os.path.join(os.path.dirname(_path()), "uoa_archive.jsonl")
+
+
+def _trim(alerts: list[dict]) -> tuple[list[dict], list[dict]]:
+    """‏D1050: ما يبقى في المخزن (‏KEEP) وما يُنقل إلى الأرشيف — المحسومُ الأقدمُ أوّلاً ثمّ الأقدمُ من القائم، بترتيبه."""
+    over = len(alerts) - KEEP
+    if over <= 0:
+        return alerts, []
+    done = [i for i, a in enumerate(alerts) if a.get("status") == "منتهية"]
+    drop = set(done[:over])
+    if len(drop) < over:
+        drop |= set([i for i in range(len(alerts)) if i not in drop][: over - len(drop)])
+    return [a for i, a in enumerate(alerts) if i not in drop], [a for i, a in enumerate(alerts) if i in drop]
+
+
 def save(d: dict) -> None:
-    d["alerts"] = (d.get("alerts") or [])[-KEEP:]
+    """‏D1050 (المالك 2026-12-16: «نتائجُ الماضي واختباراتُه إثباتُنا للمستقبل»): المخزنُ يبقى بحجمه (‏KEEP) لسرعة الدورة، وما يخرج منه
+    يُلحق بالأرشيف لا يُمحى — كان ‏[-KEEP:] يمحو الأقدمَ، والمسحُ الواسعُ (‏D1017) يرصد نحو ألف تنبيهٍ يومياً، فلم يبقَ من الحيّ إلا يومان."""
+    keep, gone = _trim(d.get("alerts") or [])
+    if gone:
+        with open(_archive_path(), "a", encoding="utf-8") as f:
+            for a in gone:
+                f.write(json.dumps(a, ensure_ascii=False) + "\n")
+    d["alerts"] = keep
     tmp = _path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
     os.replace(tmp, _path())
+
+
+def history() -> list[dict]:
+    """كلُّ التنبيهات للقياس: الأرشيفُ ثمّ المخزن — والأحدثُ من التنبيه الواحد (العقدُ ويومُه ومصدرُه) يغلب."""
+    seen: dict[tuple, dict] = {}
+    try:
+        with open(_archive_path(), encoding="utf-8") as f:
+            for ln in f:
+                try:
+                    a = json.loads(ln)
+                    seen[(a.get("contract"), a.get("date"), a.get("src", "live"))] = a
+                except Exception:                                 # noqa: BLE001
+                    continue
+    except FileNotFoundError:
+        pass
+    for a in load().get("alerts") or []:
+        seen[(a.get("contract"), a.get("date"), a.get("src", "live"))] = a
+    return list(seen.values())
 
 
 def _now() -> datetime:

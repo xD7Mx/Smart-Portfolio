@@ -34,7 +34,7 @@ def line(name: str, xs: list[tuple[str, float]], mid: str) -> None:
 async def main() -> None:
     today = U._today()
     reg = await U.regime_map()
-    al = U.load().get("alerts") or []
+    al = U.history()
     live_days = Counter(a["date"] for a in al if a.get("src", "live") == "live")
     print(f"══ ٤ السجلّ: {len(al)} تنبيهاً · الحيُّ في {len(live_days)} يوماً {sorted(live_days.items())[:3]} … {sorted(live_days.items())[-3:]}"
           f" · المنتهي {sum(1 for a in al if (a.get('expiry') or '9999') < today)}")

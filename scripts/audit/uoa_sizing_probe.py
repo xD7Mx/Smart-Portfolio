@@ -28,7 +28,7 @@ def trade(a: dict, today: str):
 async def main() -> None:
     today = U._today()
     reg = await U.regime_map()
-    w = [a for a in U.load().get("alerts") or [] if a.get("entry") and a.get("path") and U.with_regime(a, reg) == "with"]
+    w = [a for a in U.history() if a.get("entry") and a.get("path") and U.with_regime(a, reg) == "with"]
     rows = []
     for a in w:
         t = trade(a, today)

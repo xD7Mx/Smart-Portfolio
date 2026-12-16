@@ -26,7 +26,7 @@ LADDERS = {
 
 
 async def main() -> None:
-    al = [a for a in U.load().get("alerts") or [] if a.get("entry") and a.get("path") is not None]
+    al = [a for a in U.history() if a.get("entry") and a.get("path") is not None]
     reg = await U.regime_map()
     today = U._today()
     days = sorted({str(a.get("date") or "")[:10] for a in al}); mid = days[len(days) // 2] if days else ""

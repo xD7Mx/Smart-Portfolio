@@ -95,6 +95,27 @@ check(T.exit_px(_p, None, 629.57, _e, _n) == 0.43 and T.exit_px(_p, 0.41, 629.57
       and src.count("px = exit_px(p, bid, S, r, now)") == 3 and "bid or 0.0, r[0], r[1]" not in src,
       "٩ ‏D1049 خروجُ الأجل بلا طلبٍ حيّ: القيمةُ الذاتيةُ من سعر السهم (0.43 لا 0.00)، وبلا سعرٍ يُعاد في الدورة التالية، وما انتهى بلا سعرٍ يُحسم بالصفر")
 
+# ١٠ ‏D1050: المخزنُ لا يمحو — ما يخرج منه (المحسومُ الأقدمُ أوّلاً) يُلحق بالأرشيف، والقياسُ يقرأ الاثنين
+import json as _js  # noqa: E402
+_d = tempfile.mkdtemp()
+_old = os.environ.get("SP_STATE_DIR"); os.environ["SP_STATE_DIR"] = _d
+_k = U.KEEP; U.KEEP = 3
+_al = [{"contract": f"C{i}", "date": "2026-12-1%d" % i, "status": "منتهية" if i in (1, 3) else "مستمرة"} for i in range(5)]
+U.save({"alerts": list(_al)})
+_kept = [a["contract"] for a in U.load()["alerts"]]; _arch = [_js.loads(x)["contract"] for x in open(U._archive_path(), encoding="utf-8")]
+_hist = sorted(a["contract"] for a in U.history())
+U.KEEP = _k
+if _old is None:
+    os.environ.pop("SP_STATE_DIR", None)
+else:
+    os.environ["SP_STATE_DIR"] = _old
+check(_kept == ["C0", "C2", "C4"] and _arch == ["C1", "C3"] and _hist == ["C0", "C1", "C2", "C3", "C4"],
+      "١٠ ‏D1050 المخزنُ بحجمه، وما يخرج منه (المحسومُ الأقدمُ أوّلاً) يُلحق بالأرشيف ولا يُمحى، والقياسُ يقرأ الاثنين", f"{_kept} · {_arch} · {_hist}")
+
+# ١١ ‏D1051: مؤشّرُ S&P 500 يُرصد، ومسارُ التدفّق لا يشتريه
+check("^SPX" in U.CORE and "^SPX" in T.FWD_SKIP and 'a.get("symbol") not in FWD_SKIP' in src,
+      "١١ ‏D1051 مؤشّرُ S&P 500 في الراصد للقياس، ومسارُ التدفّق لا يشتريه (عقدُه في حدّ 200$ بعيدٌ عن السعر — أضعفُ الشرائح المقيسة)")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
