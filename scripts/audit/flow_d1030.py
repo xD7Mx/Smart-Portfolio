@@ -53,7 +53,7 @@ check(blk and 'if cfg(st).get("trend"):' in blk and 'if cfg(st).get("fwd"):' in 
 
 p = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat()}
 check(T.FWD_BUDGET == 200.0 and T.FWD_SL is None and T.fwd_exit(p, 2.0, NOW)[0] == "take" and T.fwd_exit(p, 0.05, NOW) is None
-      and 'budget = FWD_BUDGET' in src,
+      and 'budget = fwd_budget(equity(st))' in src and T.fwd_budget(5000) == T.FWD_BUDGET,   # ‏D1056: وربعُ المحفظة الصغيرة
       "٣ ‏200$ للصفقة مستقلّةً عن حدّ القاعدة، وجنيٌ عند الضعف بلا وقف (العقدُ عند 0.05 لا يُباع)")
 
 # ٥ ‏D1034 (المالك 2026-12-15: «التحسّنُ دلالةٌ على الطريق الصحيح»): هدفُ البيع ثلاثةُ أضعاف، والشراءُ ضعف، والخروجُ بهدف المركز نفسِه
@@ -138,6 +138,12 @@ else:
 check(not _n5["closed"] and _n5["capital"] == 1000 and _n5["settings"].get("per_trade") == 1500 and _v5["record"].get("fwd", {}).get("n") == 1
       and _v5["record"]["fwd"]["avg"] == 213.8 and "أغلقِ المراكزَ المفتوحة أوّلاً" in _mk5,
       "١٥ ‏D1055 محفظةٌ جديدة: السجلُّ نظيفٌ والأوامرُ كما هي، ونسبُ المسار باقيةٌ منذ بدأ (‏fwd: 1 · +213.8٪)، ولا تبدأ ومراكزُها قائمة", str(_v5.get("record")))
+
+# ١٦ ‏D1056: العقدُ لا يتجاوز 200$ ولا ربعَ المحفظة — والمحفظةُ الجديدة تُعرض بصفقاتها وحدها
+_pf = (ROOT / "frontend/src/components/saqr/SaqrPerf.tsx").read_text(encoding="utf-8")
+check(T.fwd_budget(200) == 50 and T.fwd_budget(500) == 125 and T.fwd_budget(800) == 200 and T.fwd_budget(6200) == 200 and "budget = fwd_budget(equity(st))" in src
+      and "s.record" not in _pf,
+      "١٦ ‏D1056 حدُّ عقد التدفّق: 200$ أو ربعُ المحفظة أيّهما أقلّ (200$ ⇐ 50$ · 500$ ⇐ 125$ · 800$ فأعلى ⇐ 200$)، والواجهةُ لا تُظهر سجلَّ ما قبل المحفظة الجديدة")
 
 # ١٤ ‏D1054: أجلُ عقد التدفّق يومٌ أو أقلّ
 from datetime import timezone as _tz2  # noqa: E402

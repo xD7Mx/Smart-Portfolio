@@ -802,6 +802,13 @@ def fwd_dte_ok(a: dict, now: datetime) -> bool:
         return False
 
 
+def fwd_budget(eq: float) -> float:
+    """‏D1056 (المالك 2026-12-16: «شخصٌ يريد أن يبدأ بـ200 و300 و500 دولار… أكلُ العنب حبّةً حبّة — صقرٌ أقدرُ على التصرّف تحت ضغط رأس المال
+    بكفاءة»): العقدُ لا يتجاوز 200$ ولا ربعَ قيمة المحفظة — فالمحفظةُ الصغيرة تُبقي احتياطاً لمحاولاتٍ تالية. على 22 سنة: فقدُ 80٪ فأكثر
+    عند 200$ ‏3٪ بدل 72٪ والوسيطُ ×0.72 بدل ×0.07، وعند 500$ ‏6٪ بدل 44٪؛ ومن 800$ فأعلى الحدُّ 200$ كما كان."""
+    return min(FWD_BUDGET, max(0.0, (eq or 0) * 0.25))
+
+
 def fwd_day_cap(eq: float) -> int:
     """‏D1053 (المالك 2026-12-16: «المحرّكُ… يسخّر المساراتِ بالتكيّف مع رأس المال المتغيّر» ثمّ «اعمل اختباراً على 22 سنة… المهمّ نسبةُ النجاح»):
     صفقاتُ اليوم بقدر قيمة المحفظة — عقودُ اليوم الواحد تتحرّك معاً فهي رهانٌ واحد. على 22 سنة (240 نافذةَ سنة): السنواتُ الرابحة
@@ -842,7 +849,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     fwd_open = [p for p in st["positions"] if p.get("fwd")]
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
     held = {p["contract"] for p in st["positions"]} | {c["contract"] for c in st.get("closed", []) if str(c.get("opened") or "")[:10] == today}
-    budget = FWD_BUDGET                                           # ‏D1030: حدُّ هذا المسار وحده
+    budget = fwd_budget(equity(st))                               # ‏D1030: حدُّ هذا المسار وحده · ‏D1056: وربعُ المحفظة الصغيرة
     cap = fwd_day_cap(equity(st))                                 # ‏D1053
     meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "cap": cap, "bought": 0, "skipped": {}}
     st["fwd_meta"] = meta
