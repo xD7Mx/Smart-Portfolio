@@ -151,6 +151,13 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
     say(dk.encloses && dk.radius === "50%" && dk.inner === 0 && dk.loose === 0 && dk.icons.length >= 3 && new Set(dk.icons).size === 1 && /^rgba\(0, 0, 0, 0\) - /.test(dk.icons[0]),
       `${label}: ٤ه ‏D1045 الكمبيوترُ كالجوال: الحالةُ حلقةٌ تحيط بالشعار لا نقطةٌ بجانب الاسم، والأيقوناتُ بلا صندوق بحبرٍ واحد`, JSON.stringify(dk));
   }
+  /* ٤ز ‏D1059 (المالك 2026-12-16: «أضف مسافةً منطقيةً بين أيقونة الرمز واسم الرمز»): بين حلقة الشعار والرمز فسحةٌ مرئيّة ‎≥6px‎ */
+  const lg = await page.evaluate(() => {
+    const m = document.querySelector('[data-role="troom-mhead"]');
+    const ring = m.querySelector(".swh-pill-logo .swh-badge, .troom-logo .swh-badge")?.getBoundingClientRect();
+    const code = m.querySelector(".swh-pill-code, .troom-code")?.getBoundingClientRect();
+    return ring && code ? Math.round((ring.left >= code.right ? ring.left - code.right : code.left - ring.right) * 10) / 10 : null; });
+  say(lg != null && lg >= 6 && lg <= 12, `${label}: ٤ز ‏D1059 بين حلقة الشعار واسم الرمز فسحةٌ مرئيّة`, String(lg));
   // ٤ب لا تراكبَ في الصفّ: الشعارُ والرمزُ والسعرُ والبحثُ و«+» والأيقوناتُ كلٌّ في مكانه (كان السعرُ يركب الرمزَ حين ضاق الصفّ)
   const ov = await page.evaluate(() => { const m = document.querySelector('[data-role="troom-mhead"]');
     const els = [...m.querySelectorAll('.troom-logo, .troom-code, .troom-sdot, .swh-pill, [data-role="lq-price"], .troom-qsearch .inline-search, .troom-plus, :scope > button, :scope > * > button.ee-btn, .troom-lay-btn, .troom-wide-btn')]

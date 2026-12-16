@@ -4416,7 +4416,7 @@ html.light {
 .troom-mhead .lq { margin-inline-start: 4px; }
 /* ‏D1004: الشركةُ زرٌّ يفتح نافذتها — بلا شكل زرّ، واسمُها يُسطَّر عند المرور؛ والبحثُ المباشرُ بعد السعر يطفو فوق الصفّ حين يُفتح
    فلا يدفع ما بعده (المالك 2026-12-11: «ضع علامةَ البحث بعد السعر بدون شرط الإضافة للقائمة») */
-.troom-colink { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; padding: 0 2px; border: 0; border-radius: 8px;
+.troom-colink { display: inline-flex; align-items: center; gap: 10px; min-width: 0; min-height: 32px; padding: 0 2px; border: 0; border-radius: 8px;
   background: transparent; color: inherit; cursor: pointer; text-align: start; transition: background-color .15s ease; }
 .troom-colink:hover .troom-code, .troom-colink:focus-visible .troom-code { text-decoration: underline; text-underline-offset: 3px; }
 .troom-colink:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
@@ -4791,7 +4791,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   background: var(--bg); border-bottom: 1px solid var(--hairline); animation: fadeDown .22s ease-out both; }
 @keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .swh-dock { position: relative; flex: none; }
-.swh-pill { min-height: 42px; display: inline-flex; align-items: center; gap: 8px; padding-block: 0; padding-inline: 10px 14px; border-radius: 999px;
+.swh-pill { min-height: 42px; display: inline-flex; align-items: center; gap: 10px; padding-block: 0; padding-inline: 10px 14px; border-radius: 999px;
   background: var(--raised); border: 1px solid var(--hairline); color: var(--ink); font-size: 14.5px; font-weight: 800; cursor: pointer;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color .2s ease, background-color .2s ease; }
 .swh-dock.open .swh-pill { border-color: color-mix(in srgb, var(--brand-ink) 55%, transparent); }
@@ -4812,9 +4812,9 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   border-radius: 0 0 16px 16px; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); transition: background-color .2s ease; }
 .swh-info:hover, .swh-info:focus-visible { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); }
 /* في صفّ الجوال غيرِ المكبَّر: الكبسولةُ بارتفاع رقاقات الصفّ (‏36px) فلا تعلو عليها ولا تُفيضه */
-.troom-mhead .swh-pill { min-height: 36px; gap: 7px; padding-inline: 8px 14px; font-size: 14.5px; border-width: 0; }   /* ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر»): فسحةٌ للرمز */
+.troom-mhead .swh-pill { min-height: 36px; gap: 10px; padding-inline: 8px 14px; font-size: 14.5px; border-width: 0; }   /* ‏D1059 (المالك 2026-12-16: «أضف مسافةً منطقيةً بين أيقونة الرمز واسمه»): الحلقةُ تمتدّ ‎3px‎ حول الشعار، فالفسحةُ المرئيّةُ ‎7px‎ */   /* ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر»): فسحةٌ للرمز */
 /* والصفُّ الأمريكيُّ أطول («عقود الخيارات» ورمزٌ أعرض — قِيس: يفيض ‎43px‎ بالسعة كاملة) فكبسولتُه بسعتها السابقة */
-.troom-mhead:has(.troom-oc) .swh-pill { gap: 4px; padding-inline: 5px 6px; font-size: 13.5px; }   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
+.troom-mhead:has(.troom-oc) .swh-pill { gap: 8px; padding-inline: 4px 5px; font-size: 13.5px; }   /* ‏D1059: والصفُّ الأمريكيُّ أضيق — ‎5px‎ مرئيّة، والحشوُ ينقص بقدر ما زادت */   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
 .troom-mhead .swh-pill-logo > :not(.swh-badge) { width: 22px; height: 22px; }   /* ‏D1040: والحلقةُ تحيط به لا تُقاس مثلَه */
 .troom-mhead .swh-dock { z-index: 12; }
 @media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }
@@ -4873,7 +4873,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .troom-qsearch { width: 32px; height: 36px; margin-inline-start: auto; padding-inline-end: 0; }   /* الرقاقةُ ‎32px‎ وفسحةُ ‎4px‎ قبل «+» */
   /* ‏D1012: الصفُّ الأمريكيُّ أطولُ (رمزٌ أعرض و«عقود الخيارات») — فالحشوُ الجانبيُّ أصغرُ والفواصلُ ‎1px‎ بين الرقاقات حتى يتّسع سطراً واحداً بلا فيض */
   .troom-mhead { column-gap: 1px; padding-inline: 2px; }   /* ‏D1028: ‎2px‎ للكبسولة — فسحةُ الشعار */
-  .troom-mhead .troom-colink { gap: 2px; }
+  .troom-mhead .troom-colink { gap: 8px; }   /* ‏D1059: كانت ‎2px‎ فتمسّ الحلقةُ الرمز */
   .troom-mhead .lq { margin-inline-start: 8px; }   /* ‏D1046 (المالك 2026-12-15: «أضف مساحةً بين الرمز والسعر — ونسبةُ التغيّر تحته ملاصقةٌ للرمز»): كان ‎0‎ */
   .troom-mhead:has(.troom-oc) .lq { margin-inline-start: 4px; }   /* والصفُّ الأمريكيُّ أضيق («عقود الخيارات» ورمزٌ أعرض) — قِيس: ‎6px‎ يُفيضه ‎2px‎ */
   .troom-mhead .troom-oc { min-width: 32px; width: 32px; }
