@@ -771,6 +771,7 @@ FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_AS
 # جنيٌ عند ‏+100٪ وإلا البيعُ قبل إغلاق يوم الانتهاء — بلا وقف
 FWD_SL = None
 FWD_BUDGET = 200.0
+FWD_EQ_PER = 2000.0                         # ‏D1053: عقدٌ في اليوم لكلّ 2,000$ من قيمة المحفظة (1–6) — عقودُ اليوم الواحد رهانٌ واحد
 FWD_SKIP = {"^SPX"}                          # ‏D1051: عقدُ المؤشّر في حدّ 200$ بعيدٌ عن السعر — والرخيصُ البعيدُ أضعفُ الشرائح المقيسة (‏uoa_bucket_probe)
 # ‏D1034 (المالك 2026-12-15: «التحسّنُ في النتائج دلالةٌ على الطريق الصحيح ما دامت النتيجةُ مربحة»): قِيس على كلّ تنبيهات الراصد بأسعارها
 # الحقيقية (‏uoa_rule_probe — ‏2,119 تنبيهاً): عقودُ البيع بجنيٍ ‏+200٪ بلا وقف ‏+31.9٪ للصفقة (‏911 · النصفان ‏+25.0٪ / ‏+32.5٪) مقابل
@@ -787,6 +788,13 @@ def path_qty(st: dict, ask: float, budget: float) -> int:
     if not ask or ask <= 0:
         return 0
     return max(0, min(int(budget // (ask * 100)), int(st["cash"] // (ask * 100 + FEE))))
+
+
+def fwd_day_cap(eq: float) -> int:
+    """‏D1053 (المالك 2026-12-16: «المحرّكُ… يسخّر المساراتِ بالتكيّف مع رأس المال المتغيّر» ثمّ «اعمل اختباراً على 22 سنة… المهمّ نسبةُ النجاح»):
+    صفقاتُ اليوم بقدر قيمة المحفظة — عقودُ اليوم الواحد تتحرّك معاً فهي رهانٌ واحد. على 22 سنة (240 نافذةَ سنة): السنواتُ الرابحة
+    عند 1,500$ ‏72٪ (والحاليّ ستٌّ في اليوم 41٪) · 3,000$ ‏70٪ (48٪) · 5,000$ ‏61٪ (58٪)، وفقدُ 80٪ فأكثر 0–1٪ (الحاليّ حتى 51٪)."""
+    return min(FWD_MAX_DAY, max(1, int((eq or 0) // FWD_EQ_PER)))
 
 
 def fwd_tp(kind: str | None) -> float:
@@ -823,7 +831,8 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
     held = {p["contract"] for p in st["positions"]} | {c["contract"] for c in st.get("closed", []) if str(c.get("opened") or "")[:10] == today}
     budget = FWD_BUDGET                                           # ‏D1030: حدُّ هذا المسار وحده
-    meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "bought": 0, "skipped": {}}
+    cap = fwd_day_cap(equity(st))                                 # ‏D1053
+    meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "cap": cap, "bought": 0, "skipped": {}}
     st["fwd_meta"] = meta
     if not want:
         meta["why"] = ("السوقُ صاعد — عقودُ الشراء لم تجتز القياس (دون الدخول العشوائيّ على 22 سنة)، فلا دخول." if reg == "up"
@@ -837,7 +846,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     def skip(why: str) -> None:
         meta["skipped"][why] = meta["skipped"].get(why, 0) + 1
     for a in cands:
-        if len(fwd_open) >= FWD_MAX_OPEN or day_n >= FWD_MAX_DAY or st["cash"] < budget:
+        if len(fwd_open) >= FWD_MAX_OPEN or day_n >= cap or st["cash"] < budget:
             break
         ch = await chain(a["symbol"], a.get("t")) if a.get("t") else None
         row = next((r for r in ((ch or {}).get("calls" if want == "call" else "puts") or []) if r.get("contract") == a["contract"]), None)

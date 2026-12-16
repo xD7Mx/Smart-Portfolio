@@ -122,6 +122,11 @@ check('want = "put" if reg == "down" else None' in src and 'want = "call" if reg
       and "عقود الشراء لم تجتز القياس" in _jr and 'fm.want === "call"' not in _jr,
       "١٢ ‏D1052 مسارُ التدفّق: عقودُ البيع والسوقُ هابط وحده، والصاعدُ بلا دخولٍ بسببه المقيس — والواجهةُ تقوله")
 
+# ١٣ ‏D1053: صفقاتُ اليوم بقدر قيمة المحفظة — عقدٌ لكلّ 2,000$ (1–6)
+check(T.fwd_day_cap(200) == 1 and T.fwd_day_cap(1999) == 1 and T.fwd_day_cap(4000) == 2 and T.fwd_day_cap(6200) == 3 and T.fwd_day_cap(50000) == 6
+      and "day_n >= cap" in src and "day_n >= FWD_MAX_DAY" not in src,
+      "١٣ ‏D1053 صفقاتُ التدفّق في اليوم بقدر قيمة المحفظة: 200$ ⇐ 1 · 4,000$ ⇐ 2 · 6,200$ ⇐ 3 · 50,000$ ⇐ 6")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")

@@ -78,7 +78,7 @@ OC.chain = fake_chain
 async def reg_down():
     return "down"
 U.regime_now = reg_down
-st = T.fresh(5000, True, "us")
+st = T.fresh(12000, True, "us")                                     # ‏D1053: عقدٌ لكلّ 2,000$ — 12,000$ تتّسع لستّة
 st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030: حدُّ قاعدة الاتّجاه لا يمسّ هذا المسار (‏200$ له وحده)
 asyncio.run(T._fwd_hunt(st, NOW))
 got = [p["contract"] for p in st["positions"]]
@@ -96,6 +96,12 @@ st2 = T.fresh(5000, True, "us")
 none_ = asyncio.run(T._fwd_hunt(st2, NOW))
 check(again is None and len(st["positions"]) == 6 and none_ is None and not st2["positions"] and st2["fwd_meta"]["want"] is None,
       "٣ب لا تكرارَ ولا فوقَ ستٍّ في اليوم، والسوقُ المتذبذبُ لا صفقةَ فيه", f"{len(st['positions'])} · {st2['fwd_meta']}")
+U.regime_now = reg_down
+d = U.load(); d["alerts"] = alerts; U.save(d)
+st4 = T.fresh(5000, True, "us")
+asyncio.run(T._fwd_hunt(st4, NOW))
+check(len(st4["positions"]) == 2 and st4["fwd_meta"].get("cap") == 2,
+      "٣ج ‏D1053 صفقاتُ اليوم بقدر قيمة المحفظة: 5,000$ تتّسع لعقدين لا لستّة", f"{len(st4['positions'])} · {st4['fwd_meta'].get('cap')}")
 
 # ٤ الخروج
 p = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat()}
