@@ -1180,10 +1180,14 @@ def exit_px(p: dict, bid: float | None, S: float | None, r: tuple[str, str] | No
         return bid
     if r[0] != "expiry":
         return None
+    # ‏D1075: ما انتهى أجلُه ولا طلبَ له يُحسم بالصفر — لا بقيمةٍ ذاتيّةٍ من سعر الصندوق بعد انتهائه (سعرُ الغد لا يسعّر عقدَ الأمس)؛
+    # والقيمةُ الذاتيّةُ من سعر الصندوق ليوم الانتهاء نفسِه وحده
+    if str(p.get("expiry") or "9999") < now.astimezone(NY).date().isoformat():
+        return 0.0
     K = p.get("strike")
     if S and K:
         return round(max(0.0, (S - float(K)) if p.get("type") == "call" else (float(K) - S)), 4)
-    return 0.0 if str(p.get("expiry") or "9999") < now.astimezone(NY).date().isoformat() else None
+    return None
 
 
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:

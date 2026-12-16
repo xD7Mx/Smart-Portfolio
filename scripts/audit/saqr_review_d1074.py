@@ -68,5 +68,16 @@ px = T.exit_px(p, bid, S, r, now)
 check(S == 641.2 and bid is None and r and r[0] == "expiry" and px == 0.0,
       "٢ غابت السلسلةُ عند 15:45 ⇒ سعرُ الصندوق من الاقتباس المباشر، فيُباع العقدُ بقيمته الذاتيّة (0) ولا يبقى مفتوحاً", f"S={S} · {r} · px={px}")
 
+# ٢ب ‏D1075: العقدُ المنتهي أمس لا يُسعَّر من سعر الصندوق اليوم — بلا طلبٍ يُحسم بالصفر
+nxt = datetime(2026, 12, 17, 14, 35, tzinfo=timezone.utc)
+async def quotes_low(syms):
+    return {s: {"regularMarketPrice": 610.0} for s in syms}
+LQ.yahoo_quotes = quotes_low
+b2, a2, S2, d2 = asyncio.run(T.quote_position(p))
+r2 = T.fwd_exit({**p, "entry_px": 0.55, "take_x": 4.0}, b2, nxt)
+px2 = T.exit_px(p, b2, S2, r2, nxt)
+check(S2 == 610.0 and r2 and r2[0] == "expiry" and px2 == 0.0,
+      "٢ب ‏D1075 العقدُ المنتهي أمس بلا طلبٍ يُحسم بالصفر — لا بقيمةٍ ذاتيّةٍ من سعر اليوم (627 − 610)", f"px={px2}")
+
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)
