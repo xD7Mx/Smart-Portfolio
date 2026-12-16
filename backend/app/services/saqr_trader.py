@@ -815,7 +815,9 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     from app.services import uoa
     from app.services.options_chain import chain
     reg = await uoa.regime_now()
-    want = "call" if reg == "up" else "put" if reg == "down" else None
+    # ‏D1052 (المالك 2026-12-16: «اعمل اختباراً بمعاييرنا للماضي وعلى 22 سنة»): عقودُ البيع لأجل اليوم والسوقُ هابط ‏+25.5٪ للصفقة مقابل ‏+0.6٪
+    # للدخول العشوائيّ في النصفين؛ وعقودُ الشراء والسوقُ صاعد دون العشوائيّ في النصفين بكلّ معايرةٍ للتسعير — فالصاعدُ بلا دخول
+    want = "put" if reg == "down" else None
     today = now.date().isoformat()
     fwd_open = [p for p in st["positions"] if p.get("fwd")]
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
@@ -824,6 +826,8 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "bought": 0, "skipped": {}}
     st["fwd_meta"] = meta
     if not want:
+        meta["why"] = ("السوقُ صاعد — عقودُ الشراء لم تجتز القياس (دون الدخول العشوائيّ على 22 سنة)، فلا دخول." if reg == "up"
+                       else "السوقُ متذبذب — لا دخولَ حتى يتّضح اتّجاهُه.")
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
                     and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"

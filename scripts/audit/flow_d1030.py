@@ -116,6 +116,12 @@ check(_kept == ["C0", "C2", "C4"] and _arch == ["C1", "C3"] and _hist == ["C0", 
 check("^SPX" in U.CORE and "^SPX" in T.FWD_SKIP and 'a.get("symbol") not in FWD_SKIP' in src,
       "١١ ‏D1051 مؤشّرُ S&P 500 في الراصد للقياس، ومسارُ التدفّق لا يشتريه (عقدُه في حدّ 200$ بعيدٌ عن السعر — أضعفُ الشرائح المقيسة)")
 
+# ١٢ ‏D1052: مسارُ التدفّق عقودُ بيعٍ والسوقُ هابط وحده — عقودُ الشراء في الصاعد دون الدخول العشوائيّ على 22 سنة
+_jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
+check('want = "put" if reg == "down" else None' in src and 'want = "call" if reg == "up"' not in src and "عقودُ الشراء لم تجتز القياس" in src
+      and "عقود الشراء لم تجتز القياس" in _jr and 'fm.want === "call"' not in _jr,
+      "١٢ ‏D1052 مسارُ التدفّق: عقودُ البيع والسوقُ هابط وحده، والصاعدُ بلا دخولٍ بسببه المقيس — والواجهةُ تقوله")
+
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
