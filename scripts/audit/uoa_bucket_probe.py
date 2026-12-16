@@ -61,11 +61,18 @@ async def main() -> None:
             line(f"{kind} · {lab}", [(a["date"], x) for a in xs if f(a) and (x := r(a)) is not None], mid)
 
     print("\n══ ٣ مقاعدُ اليوم (ستّة · بأعلى قيمة)")
-    for name, per in (("الحاليّ", 99), ("عقدٌ لكلّ رمز", 1), ("عقدان لكلّ رمز", 2)):
+    PREM = lambda a: -(a.get("prem") or 0)
+    VOI = lambda a: -((a.get("vol") or 0) / max(a.get("oi") or 0, 1))
+    for name, per, flt, key in (("الحاليّ", 99, lambda a: True, PREM), ("عقدٌ لكلّ رمز", 1, lambda a: True, PREM), ("عقدان لكلّ رمز", 2, lambda a: True, PREM),
+                                ("الأجلُ ≤ يوم وحده · بأعلى قيمة", 99, lambda a: 0 <= dte(a) <= 1, PREM),
+                                ("الأجلُ ≤ يوم · عقدٌ لكلّ رمز", 1, lambda a: 0 <= dte(a) <= 1, PREM),
+                                ("الأجلُ ≤ يوم · بأعلى حجمٍ إلى القائم", 99, lambda a: 0 <= dte(a) <= 1, VOI),
+                                ("الأجلُ ≤ 7 · بأعلى قيمة", 99, lambda a: 0 <= dte(a) <= 7, PREM),
+                                ("كلُّ الآجال · بأعلى حجمٍ إلى القائم", 99, lambda a: True, VOI)):
         out = []
         for d in days:
             seen: Counter = Counter(); n = 0
-            for a in sorted((a for a in w if a["date"] == d), key=lambda a: -(a.get("prem") or 0)):
+            for a in sorted((a for a in w if a["date"] == d and flt(a)), key=key):
                 if n >= 6:
                     break
                 if seen[a["symbol"]] >= per or (x := r(a)) is None:
