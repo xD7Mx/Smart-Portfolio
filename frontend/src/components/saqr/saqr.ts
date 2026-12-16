@@ -74,7 +74,7 @@ export type SaqrState = {
   budget_advice?: BudgetAdvice | null;
   trend?: TrendMeta | null;
   /* ‏D1032: زخمُ الحجم — آخرُ قراءةٍ في يومها وإشاراتُها */
-  vol?: { at: string; date: string | null; regime?: string | null; vix?: number | null; why?: string; bought?: number;
+  vol?: { at: string; date: string | null; regime?: string | null; vix?: number | null; why?: string; bought?: number; small?: number;
     signals?: { symbol: string; ratio: number; chg: number }[]; skipped?: Record<string, string> } | null;
   fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number> } | null;   // ‏D1030     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
 };

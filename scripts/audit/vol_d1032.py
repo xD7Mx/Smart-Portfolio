@@ -132,5 +132,10 @@ check(c4.get("trend") and c4.get("fwd") and c4.get("vol") and not c4.get("auto")
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
 check('data-role="sj-vol"' in jr and "p.trend || p.fwd || p.vol" in jr and '"زخم الحجم"' in jr and "{ vol: v }" in jr,
       "٥ «الصفقات»: سطرُ زخم الحجم وزرُّه، وبطاقاتُه باسمه")
+# ٦ ‏D1057: عقدُ الزخم لا يتجاوز ربعَ المحفظة — دون 1,000$ لا دخول
+_vsrc = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
+_vj = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
+check("if equity(st) * 0.25 < VOL_BUDGET:" in _vsrc and "عقدُ الزخم" in _vsrc and 'meta["small"] = VOL_BUDGET * 4' in _vsrc and "vm.small ?" in _vj,
+      "٦ ‏D1057 زخمُ الحجم يبدأ من 1,000$ (عقدُه 250$ ربعُها) — المحفظةُ الأصغر لا تضع مالَها كلَّه في عقدٍ واحد")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

@@ -106,6 +106,7 @@ export default function SaqrJourney({ s, owner }: { s: SaqrState; owner: boolean
   const volTxt = !vol ? "لا صفقاتٍ جديدة من زخم الحجم، وتُدار القائمة حتى خروجها."
     : !vm?.date ? "يقرأ صقر الأسهم في آخر نصف ساعةٍ من الجلسة."
     : !volUp ? "السوق ليس صاعداً والخوف ليس منخفضاً، فلا دخول."
+    : vm.small ? `يبدأ عند ${usd(vm.small, 0)}: عقده 250$ لا يتجاوز ربع المحفظة.`   /* ‏D1057 */
     : (vm.signals || []).length ? `إشاراتُ اليوم ${(vm.signals || []).length}، ودخل صقر ${vm.bought || 0}.`
     : "لا سهم اليوم بحجمٍ فوق 150% في يومٍ صاعد.";
   const flowTxt = !flow ? "لا صفقاتٍ جديدة من التدفّق، وتُدار القائمة حتى خروجها."

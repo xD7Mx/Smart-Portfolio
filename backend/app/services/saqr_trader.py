@@ -1071,6 +1071,12 @@ async def _vol_hunt(st: dict, now: datetime) -> dict | None:
     if not ok:
         meta["why"] = "السوقُ ليس صاعداً والخوفُ ليس منخفضاً — لا دخول (والقائمُ إلى خروجه)."
         return None
+    if equity(st) * 0.25 < VOL_BUDGET:
+        # ‏D1057 (المالك 2026-12-16: «نجعلها 250 دولاراً ونكسب مسارين يعملان بدل الواحد»): عقدُ الزخم (250$) لا يتجاوز ربعَ المحفظة —
+        # على 22 سنة: الزخمُ وحده من 250$ بعقدٍ بالمحفظة كلِّها رابحٌ في 4٪ من السنوات ووسيطُه ‏−58٪؛ فيبدأ من 1,000$
+        meta["why"] = f"المحفظةُ دون {VOL_BUDGET * 4:,.0f}$ — عقدُ الزخم ({VOL_BUDGET:,.0f}$) يتجاوز ربعَها، فلا دخول."
+        meta["small"] = VOL_BUDGET * 4
+        return None
     last: dict[str, str] = {}
     for p in st["positions"] + st.get("closed", []):
         if p.get("vol"):
