@@ -63,6 +63,10 @@ check('pos = None if SQ.cfg(st).get("hi52") else await _hunt(st, now, snap, reg,
       "٣ مسارُ القمّة يوقف الصيدَ المعتاد، ومراكزُه تخرج بقاعدتها وحدها قبل وقف الصيد المعتاد")
 
 st = T.fresh(10000, True, "sa")
+check(T.cfg(st).get("hi52") is True and T.cfg(T.fresh(5000, True, "us")).get("hi52") is None,
+      "٥ ‏D1063 مسارُ القمّة السنوية مفعّلٌ تلقائياً في صقر السعوديّ (والأمريكيُّ بلا هذا المسار)")
+st2 = T.fresh(10000, True, "sa"); T.apply_settings(st2, {"hi52": False})
+check(T.cfg(st2).get("hi52") is False, "٥ب ‏D1063 وإيقافُ المالك يبقى إيقافاً")
 done = T.apply_settings(st, {"hi52": True})
 tsrc = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8")

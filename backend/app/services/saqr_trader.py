@@ -162,7 +162,8 @@ def log(st: dict, kind: str, text: str, sym: str | None = None) -> None:
 def cfg(st: dict) -> dict:
     """إعداداتُ المالك فوق الافتراضيّ — وما لم يُضبط فصقرٌ يقرّره بطبقته."""
     if st.get("market") == "sa":
-        return {**DEFAULTS, "stock_stop": 6, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
+        # ‏D1063 (المالك 2026-12-16: «والمساراتُ أيضاً مفعّلةٌ تلقائياً لصقر السعوديّ مثل الأمريكيّ»): مسارُ القمّة السنوية مفعّلٌ ما لم يوقفه المالك
+        return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
     return {**DEFAULTS, **US_DEFAULTS, **(st.get("settings") or {})}
 
 
