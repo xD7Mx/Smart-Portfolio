@@ -19,6 +19,7 @@ import OptionPicks from "../market/OptionPicks";
 import SaqrOpps from "./SaqrOpps";
 import SaqrUnusual from "./SaqrUnusual";
 import SaqrJourney from "./SaqrJourney";
+import SaqrPeak from "./SaqrPeak";
 import SaqrPerf from "./SaqrPerf";
 import SaqrPaths from "./SaqrPaths";
 
@@ -633,9 +634,11 @@ export default function SaqrDesk() {
         )}
 
 
-        {tab === "opps" && <SaqrOpps market={market} />}
+        {/* ‏D1060: «الصفقات» في السعوديّ مسارُ القمّة السنوية بطاقاتٍ — والفرصُ المعتادةُ ما دام موقوفاً */}
+        {tab === "opps" && sa && <SaqrPeak s={s} owner={owner} />}
+        {tab === "opps" && !(sa && s.settings?.hi52) && <SaqrOpps market={market} />}
         {/* ‏D832: قراراتُ صقر في السوقين — بابٌ واحد: فرصُ اليوم بموافقته الكاملة، وحكمٌ جديدٌ لحظةَ الشراء، وحدُّ النجاح الواحد */}
-        {tab === "opps" && (sa || s.hunt) && (
+        {tab === "opps" && (sa || s.hunt) && !(sa && s.settings?.hi52) && (
           <details className="robo-held sq-card card" data-role="sq-signals">
             <summary><span>قراراتُ صقر في آخر دورة {(sa ? s.scan?.at : s.hunt?.at) && <span className="sq-muted"><Num v={`${dday((sa ? s.scan?.at : s.hunt?.at)!)} ${hhmm((sa ? s.scan?.at : s.hunt?.at)!)}`} /></span>}
               {s.signals.length > 0 && <> (<Num v={`${s.signals.length}`} />)</>}</span></summary>
@@ -700,7 +703,7 @@ export default function SaqrDesk() {
           </div>
         )}
 
-        {tab === "rules" && !sa && <SaqrPaths s={s} owner={owner} />}
+        {tab === "rules" && <SaqrPaths s={s} owner={owner} market={sa ? "sa" : "us"} />}
         {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!sa && !tools} />}
 
         {tab === "rules" && sa && (

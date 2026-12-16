@@ -698,6 +698,7 @@ python3 scripts/audit/presession_d1018.py || _note "$LINENO"   # ‏D1018: خط�
 python3 scripts/audit/fwd_d1024.py || _note "$LINENO"   # ‏D1024: الاختبارُ الأماميّ — الصفقاتُ غيرُ الاعتيادية باتّجاه السوق بدفتر صقر
 python3 scripts/audit/trend_d1025.py || _note "$LINENO"   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
 python3 scripts/audit/vol_d1032.py || _note "$LINENO"   # ‏D1032: مسارُ زخم الحجم
+python3 scripts/audit/sa_hi52_d1060.py || _note "$LINENO"   # ‏D1060: مسارُ القمّة السنوية لصقر السعوديّ — الإشارةُ والخروجُ والدورةُ والواجهة
 python3 scripts/audit/flow_d1030.py || _note "$LINENO"   # ‏D1030: التدفّقُ غيرُ الاعتياديّ مسارٌ ثانٍ بجانب قاعدة الاتّجاه
 python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الصفقات» — ترشيحٌ ثمّ دخولٌ ثمّ خروج
 _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال

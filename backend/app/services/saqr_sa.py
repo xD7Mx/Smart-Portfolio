@@ -259,6 +259,52 @@ def gates(st: dict, now: datetime, clock: tuple[datetime, datetime] | None, reg:
     return out
 
 
+# ── ‏D1060: مسارُ القمّة السنوية (المالك 2026-12-16: «طوّر صقرَ السعوديّ وأعطه المساراتِ الصحيحةَ الناجحة… يحتاج رصانةً في الترشيح») ──
+# قِيس على عشر سنين (380 سهماً · ‏sa_paths_probe): سهمٌ سائلٌ يغلق عند أعلى إغلاقٍ في 250 جلسة، ووقفٌ متحرّكٌ 12٪ من أعلى إغلاقٍ بعده أو
+# 40 جلسة — متوسّطُ الصفقة بعد الكلفة ‏+4.81٪ / ‏+1.51٪ في النصفين مقابل ‏+1.69٪ / ‏−1.70٪ للدخول العشوائيّ، والقمّةُ السنويةُ تجتاز
+# التركيباتِ الأربعَ والعشرين كلَّها (الوقفُ 6–12٪ × الإمساكُ 20–60 × بمرشّح السوق وبلاه)؛ وشراءُ التراجع (‏RSI2) دون العشوائيّ —
+# فالرصانةُ في السوق السعوديّ شراءُ القوّة عند قمّتها لا التقاطُ الهابط.
+HI52_LOOK, HI52_TRAIL, HI52_HOLD, HI52_MIN_VAL = 250, 0.12, 40, 5_000_000
+HI52_WINDOW = (14 * 60 + 5, 14 * 60 + 39)                         # بتوقيت الرياض — قبل حاجز آخر عشرين دقيقة (‏CLOSE_WAIT)
+
+
+def hi52_window(now: datetime) -> bool:
+    from app.services.market_session import RY
+    n = now.astimezone(RY)
+    return HI52_WINDOW[0] <= n.hour * 60 + n.minute <= HI52_WINDOW[1]
+
+
+def hi52_signal(bars: list[dict], live: float | None, today: str) -> dict | None:
+    """إشارةُ القمّة السنوية: السعرُ الآن ≥ أعلى إغلاقٍ في 250 جلسةً قبل اليوم، ووسيطُ قيمة التداول في 60 جلسة ≥ 5 ملايين ريال."""
+    rows = [b for b in bars or [] if b.get("close") and str(b.get("date") or "")[:10] < today]
+    if not live or len(rows) < HI52_LOOK:
+        return None
+    hi = max(float(b["close"]) for b in rows[-HI52_LOOK:])
+    vals = sorted(float(b["close"]) * float(b.get("volume") or 0) for b in rows[-60:])
+    med = vals[len(vals) // 2] if vals else 0.0
+    if live >= hi and med >= HI52_MIN_VAL:
+        return {"hi": round(hi, 2), "value": round(med), "over": round((live / hi - 1) * 100, 2)}
+    return None
+
+
+def hi52_exit(p: dict, last: float | None, now: datetime) -> tuple[str, str] | None:
+    """خروجُ القمّة السنوية — مرّةً في اليوم قربَ الإغلاق: وقفٌ متحرّكٌ 12٪ من أعلى سعرٍ بعد الدخول، أو 40 جلسة."""
+    from app.services.market_session import RY
+    if not last or not hi52_window(now):
+        return None
+    today = now.astimezone(RY).date().isoformat()
+    if p.get("last_day") == today:
+        return None
+    p["last_day"] = today
+    p["held_n"] = int(p.get("held_n") or 0) + 1
+    p["hi52_pk"] = round(max(float(p.get("hi52_pk") or p["entry_px"]), float(last)), 4)
+    if last <= p["hi52_pk"] * (1 - HI52_TRAIL):
+        return "trail", f"السعرُ {last:.2f} دون أعلى سعرٍ بعد الدخول ({p['hi52_pk']:.2f}) بـ{HI52_TRAIL * 100:.0f}٪."
+    if p["held_n"] >= HI52_HOLD:
+        return "hold", f"أتمّ {HI52_HOLD} جلسة — الخروجُ بالقاعدة المقيسة."
+    return None
+
+
 def size_factor(reg: dict | None, g: dict | None) -> tuple[float, str]:
     """نصفُ الحجم مع تاسي العرضيّ، أو الخطرِ المتوسّط، أو تعذّرِ قراءة الأحداث."""
     why = []
@@ -374,6 +420,20 @@ async def _review(st: dict, now: datetime, snap: dict, reg: dict | None, g: dict
     for p in list(st["positions"]):
         row = snap.get(p["symbol"]) or {}
         bid, ask, last = row.get("bid"), row.get("ask"), row.get("price")
+        if p.get("hi52"):                                         # ‏D1060: القمّةُ السنويةُ بقاعدتها وحدها
+            if bid:
+                p.update(bid=bid, marked=SQ._iso())
+            if last:
+                p["S"] = last
+            r = hi52_exit(p, last, now)
+            if r and bid:
+                c = SQ.sell(st, p["id"], bid, r[0], r[1])
+                if c:
+                    out.append(c)
+                    _mirror("on_sell", c)
+                    SQ.log(st, "sell", f"مسارُ القمّة السنوية: بيع {c['qty']:g} سهم من {SQ._title(c)} بسعر {bid:.2f} — {SQ.REASON_AR[r[0]]}: {r[1]} · "
+                                       f"النتيجة {c['pl']:+,.2f} ريال ({c['pl_pct']:+.1f}٪) بعد العمولات.", c["symbol"])
+            continue
         if bid:
             p.update(bid=bid, marked=SQ._iso())
             SQ.trail(p, bid)
@@ -570,6 +630,62 @@ async def _hunt(st: dict, now: datetime, snap: dict, reg: dict, g: dict | None) 
     return pos
 
 
+async def _hi52_hunt(st: dict, now: datetime, snap: dict) -> dict | None:
+    """صيدُ القمّة السنوية — مرّةً في اليوم قربَ الإغلاق: الأسهمُ قربَ قمّة سنتها في اللقطة، ثمّ شموعُها اليومية للحكم، ثمّ الأعلى قيمةَ تداول."""
+    from app.data.saudi_directory import SUSPENDED, SYMBOL_TO_NAME
+    from app.services.market_data import market_service as M
+    from app.services.market_session import RY
+    today = now.astimezone(RY).date().isoformat()
+    meta = st.get("hi52_meta") or {}
+    if not hi52_window(now) or meta.get("date") == today:
+        if not meta:
+            st["hi52_meta"] = {"at": SQ._iso(), "date": None, "why": "يُقرأ قربَ إغلاق الجلسة (14:05–14:39)."}
+        return None
+    eq = SQ.equity(st)
+    frac, seats = tier(eq)
+    seats, budget = SQ.seats_budget(st, eq, frac, seats)
+    meta = {"at": SQ._iso(), "date": today, "signals": [], "bought": 0, "skipped": {}, "seats": seats, "budget": round(budget, 2)}
+    st["hi52_meta"] = meta
+    held = {p["symbol"] for p in st["positions"]}
+    near = sorted(((s_, r) for s_, r in snap.items() if s_ not in held and s_ not in SUSPENDED and main_company(s_) and r.get("price") and r.get("week52_high")
+                   and r["price"] >= r["week52_high"] * 0.98 and (r.get("turnover") or 0) >= 1_000_000), key=lambda x: -(x[1].get("turnover") or 0))[:40]
+    for sym, row in near:
+        try:
+            bars = await asyncio.wait_for(M.get_bars(f"{sym}.SR", "1d"), 25) or []
+        except Exception:                                         # noqa: BLE001
+            continue
+        sg = hi52_signal(bars, row.get("price"), today)
+        if sg:
+            meta["signals"].append({"symbol": sym, "name": SYMBOL_TO_NAME.get(sym) or row.get("name_en"), "price": row.get("price"), **sg,
+                                    "turnover": row.get("turnover")})
+    bought = None
+    for x in meta["signals"]:
+        if len(st["positions"]) >= seats:
+            meta["skipped"][x["symbol"]] = "المقاعدُ ممتلئة"; continue
+        if (st.get("day") or {}).get("new", 0) >= MAX_NEW_DAY:
+            meta["skipped"][x["symbol"]] = "الحدُّ اليوميّ"; continue
+        row = snap.get(x["symbol"]) or {}
+        ask = row.get("ask") or row.get("price")
+        qty = shares(min(budget, st["cash"]), ask) if ask else 0
+        if qty < 1:
+            meta["skipped"][x["symbol"]] = f"الميزانية {budget:,.0f} ريال لا تتّسع لسهمٍ بـ{ask or 0:.2f}"; continue
+        k = {"contract": x["symbol"], "symbol": x["symbol"], "name": x["name"], "ask": float(ask), "bid": row.get("bid"), "price": row.get("price"), "stop": 0.0}
+        why = [f"مسارُ القمّة السنوية (‏D1060): أغلق السهمُ عند {x['price']:.2f} — فوق أعلى إغلاقٍ في سنة ({x['hi']:.2f}).",
+               f"سيولتُه: وسيطُ قيمة التداول في 60 جلسة {x['value'] / 1e6:,.1f} مليون ريال.",
+               "القاعدةُ المقيسة على عشر سنين: وقفٌ متحرّكٌ 12٪ من أعلى سعرٍ بعد الدخول، أو 40 جلسة."]
+        p = SQ.buy(st, k, qty, why, src="hi52", kind="stock")
+        p.update(auto=True, managed=True, hi52=True, hi52_pk=p["entry_px"], held_n=0, last_day=today, hi52_hi=x["hi"])
+        st["day"]["new"] = (st["day"].get("new") or 0) + 1
+        meta["bought"] += 1
+        SQ.log(st, "buy", f"مسارُ القمّة السنوية: شراء {qty} سهم من {SQ._title(p)} بسعر {p['entry_px']:.2f} (الكلفة {p['cost']:,.2f} ريال) — "
+                          f"وقفٌ متحرّكٌ 12٪ من أعلى سعرٍ بعده، أو 40 جلسة.", p["symbol"])
+        _mirror("on_buy", st, p)
+        bought = bought or p
+    if not meta["signals"]:
+        meta["why"] = "لا سهمَ سائلاً يغلق اليوم عند أعلى إغلاقٍ في سنة."
+    return bought
+
+
 def _mirror(fn: str, *args) -> None:
     """‏D935: صقرُ الأعضاء يتبع صقرَ المالك — وخطأٌ في دفتر عضوٍ لا يمسّ دورةَ المالك ولا دفترَه."""
     try:
@@ -638,7 +754,9 @@ async def cycle(force: bool = False) -> dict:
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= SCAN_EVERY - 30
             if not gt and due and reg:
                 st["last_scan"] = SQ._iso()
-                pos = await _hunt(st, now, snap, reg, g)
+                pos = None if SQ.cfg(st).get("hi52") else await _hunt(st, now, snap, reg, g)   # ‏D1060: مسارُ القمّة يوقف الصيدَ المعتاد
+            if not gt and reg and SQ.cfg(st).get("hi52"):
+                pos = await _hi52_hunt(st, now, snap) or pos
             st["last_cycle"] = SQ._iso()
             st["cycles"] = (st.get("cycles") or 0) + 1
             SQ._point(st)

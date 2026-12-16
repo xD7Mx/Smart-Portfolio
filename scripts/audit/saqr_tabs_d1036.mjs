@@ -41,14 +41,16 @@ const ST0 = (m) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capi
   exposure: { contracts: 0, cost: 0, value: 0, ret: 0 }, equity_curve: [], signals: [], log: [], gates: [], settings: { per_trade: 200, auto: true, mode: "balanced" },
   orders: [], day: { pl: 0, target: 100, progress: 0 }, session: SES[m], health: { news: true, events: true }, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null },
   tier: { frac: 0.5, seats: 2 }, scan: { at: iso(now - 600e3), universe: 131, movers: 41, pool: 24, deep: 8, budget: 100, tier: { frac: 0.5, seats: 2 } },
-  rules: { fee: 0.65, stop: 0.6, take: 2, dte: [150, 430], max_spread: 10, delta: [0.3, 0.85], burn: 3, exit_dte: 14, day_loss: 15, max_new_day: 3, mode: "balanced", scan_min: 20,
+  rules: { fee: 0.65, fee_pct: 0.155, tasi_panic: -2, growth: 10, min_turnover: 10e6, /* ‏D1060: ما تقرؤه «الإعدادات» في السعوديّ */ stop: 0.6, take: 2, dte: [150, 430], max_spread: 10, delta: [0.3, 0.85], burn: 3, exit_dte: 14, day_loss: 15, max_new_day: 3, mode: "balanced", scan_min: 20,
     trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2], [2000, 0.3, 3], [10000, 0.2, 5], [null, 0.1, 8]] } });
 
 const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, expiry: day(now + 2 * 864e5), qty: 2, entry_px: 0.52, cost: 105.3, trend: false, fwd: true, take_x: 3,
   bid: 1.10, value: 220, pl: 114.7, pl_pct: 109.0 };   // ‏D1030: مسارُ التدفّق
 const VOLP = { ...OPEN, id: "v1", symbol: "NVDA", strike: 194.62, expiry: day(now + 12 * 864e5), qty: 2, entry_px: 1.2, cost: 241.3, trend: false, vol: true,
   bid: 1.5, value: 300, pl: 58.7, pl_pct: 24.3 };   // ‏D1032: زخمُ الحجم
-const ST = (m, on, fl, vo = true) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, VOLP, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
+const HIP = { id: "h1", kind: "stock", contract: "2222", symbol: "2222", name: "أرامكو السعودية", type: "stock", qty: 10, entry_px: 25.0, cost: 250.39, opened: iso(now - 17 * 864e5),
+  stop: 0, peak: 25, bid: 27.0, S: 27.05, hi52: true, hi52_pk: 27.5, hi52_hi: 24.9, held_n: 12, src: "hi52", auto: true, managed: true, value: 270, pl: 19.61, pl_pct: 7.8 };   // ‏D1060
+const ST = (m, on, fl, vo = true) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, VOLP, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [HIP], closed: m === "us" ? [SHUT] : [],
   settings: { per_trade: 1500, auto: false, trend: on, fwd: fl, vol: vo, mode: "balanced" },
   vol: { at: iso(now - 600e3), date: day(now), regime: "up", vix: 15.2, bought: 1, signals: [{ symbol: "NVDA", ratio: 3.0, chg: 2.0 }], skipped: {} }, fwd: { at: iso(now - 600e3), regime: "down", want: "put", open: 1, today: 1, bought: 1, skipped: {} },
   trend: { at: iso(now - 600e3), regime: "up", bought: 0, skipped: {}, per_trade: 1500,
@@ -127,6 +129,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1, `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيض`, JSON.stringify(m));
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
   const e = await st();
+  const saPeak = await page.evaluate(() => document.querySelectorAll('.sq-pane [data-role="sj-hi52"]').length);   /* ‏D1060 */
+  const saCard = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-sa"] [data-role="sj-trade"]')].map(c => c.textContent.replace(/\s+/g, " ")));
+  say(saCard.length === 1 && /24\.20/.test(saCard[0]) && /28/.test(saCard[0]) && /أرامكو/.test(saCard[0]) && /25\.00/.test(saCard[0]),
+    `${label}: ٥د ‏D1060 بطاقةُ القمّة السنوية: الترشيحُ ثمّ الدخولُ (10 بسعر 25.00) ثمّ الخروجُ بوقفٍ عند 24.20 (12٪ دون 27.50) أو بعد 28 جلسة`, saCard[0] || "");
+  if (SHOTS) await page.locator('[data-role="sj-sa"]').screenshot({ path: `${SHOTS}/d1060-sa-${vp.width}-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click().catch(() => {}); await page.waitForTimeout(600);
+  const saRules = await page.evaluate(() => [...document.querySelectorAll('[data-role="sqx-path"]')].map(x => x.getAttribute("data-path")).join());
+  say(saPeak === 1 && saRules === "hi52", `${label}: ٥ج ‏D1060 السعوديّ: «الصفقات» فيها مسارُ القمّة السنوية بزرّه، و«الإعدادات» بطاقتُه وحدها`, JSON.stringify({ saPeak, saRules }));
   await page.locator('[data-role="sq-nav-main"] [data-view="dash"]').click().catch(() => {}); await page.waitForTimeout(600);
   const e2 = await st();
   say(e.main.map(x => x.replace("*", "")).join() === "dash,opps,rules" && e.labels.join() === "المحفظة,الصفقات,الإعدادات" && e.hub === 1

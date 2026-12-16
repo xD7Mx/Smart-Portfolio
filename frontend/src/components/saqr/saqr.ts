@@ -11,7 +11,8 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   target: number | null; target_label?: string | null; delta?: number | null; iv?: number | null; why: string[]; tech?: string | null; src: "saqr" | "manual"; auto: boolean;
   value: number; pl: number; pl_pct: number | null; alert?: string; marked?: string; managed?: boolean;
   owner?: boolean; tp_pct?: number | null; sl_pct?: number | null; take_x?: number | null;
-  tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean };
+  tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean;
+  hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number };   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
@@ -42,7 +43,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
@@ -73,6 +74,8 @@ export type SaqrState = {
   /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
   budget_advice?: BudgetAdvice | null;
   trend?: TrendMeta | null;
+  hi52?: { at: string; date: string | null; why?: string; bought?: number; seats?: number; budget?: number; skipped?: Record<string, string>;
+    signals?: { symbol: string; name?: string | null; price: number; hi: number; value: number; over: number }[] } | null;   // ‏D1060
   /* ‏D1032: زخمُ الحجم — آخرُ قراءةٍ في يومها وإشاراتُها */
   vol?: { at: string; date: string | null; regime?: string | null; vix?: number | null; why?: string; bought?: number; small?: number;
     signals?: { symbol: string; ratio: number; chg: number }[]; skipped?: Record<string, string> } | null;

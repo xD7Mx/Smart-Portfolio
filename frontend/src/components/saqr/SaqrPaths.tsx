@@ -8,7 +8,7 @@ import { money, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
-type P = { k: "trend" | "fwd" | "vol"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null };
+type P = { k: "trend" | "fwd" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null };
 const PATHS: P[] = [
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، ولا دخول في الصاعد. وعقدٌ في اليوم لكل 2,000$ من قيمة المحفظة حتى ستة، لا يتجاوز ربعها.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
@@ -21,13 +21,21 @@ const PATHS: P[] = [
     proof: "قِيست على 22 سنة: الفوز 42% ومتوسط الصفقة نحو +11% للصناديق.", limit: s => (s.settings?.per_trade as number) || null },
 ];
 
-export default function SaqrPaths({ s, owner }: { s: SaqrState; owner: boolean }) {
+/* ‏D1060: مسارُ صقر السعوديّ — القمّةُ السنوية */
+const PATHS_SA: P[] = [
+  { k: "hi52", name: "مسار القمّة السنوية", rule: "سهمٌ سائلٌ يغلق فوق أعلى إغلاقٍ في سنة، يُشترى قرب إغلاق الجلسة.",
+    exit: "وقفٌ متحرّك 12% من أعلى سعرٍ بعد الدخول، أو بعد 40 جلسة.",
+    proof: "قِيس على عشر سنين (380 سهماً): متوسط الصفقة +4.8% و+1.5% في النصفين مقابل +1.7% و−1.7% للدخول العشوائي، ونجح في التركيبات الأربع والعشرين كلها. وشراء التراجع في الشركات القوية دون العشوائي.",
+    limit: s => (s.hi52?.budget as number) || null },
+];
+
+export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; owner: boolean; market?: "us" | "sa" }) {
   const qc = useQueryClient();
   const usd = money(s.ccy);
-  const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
+  const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   return (
     <section className="sqx" data-role="sqx">
-      {PATHS.map(p => {
+      {(market === "sa" ? PATHS_SA : PATHS).map(p => {
         const on = !!(s.settings as any)?.[p.k];
         const lim = p.limit(s);
         return (

@@ -65,7 +65,7 @@ STOCK_STOP = 0.93                             # وقفُ السهم: −7٪
 STOCK_TRAIL = (1.08, 1.12, 0.94)              # من +8٪ إلى الدخول، ومن +12٪ إلى 94٪ من القمّة
 STOCK_TIME_DAYS, STOCK_TIME_GAIN = 42, 1.03   # سهمٌ لم يتقدّم 3٪ في ستّة أسابيع يُحرّر مالُه
 REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "بلغ الهدف — جنيُ الربح", "target": "بلغ السهمُ الهدف",
-             "time": "اقترب الأجل", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
+             "time": "اقترب الأجل", "hold": "أتمّ مدّتَه المقيسة", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
              "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة",
              "algo": "انقلبت الخوارزمية", "expiry": "يومُ الانتهاء"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
 # ‏D767 (المالك): «أضف خيارَ تحديد الميزانية… خلّ فيه مرونة، أقدر أغيّر الخيارات — هو العقلُ المدبّر وأنا أضع الأوامر»
@@ -252,6 +252,9 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["trend"]:
             c["auto"] = False                                     # ‏D1030: والتدفّقُ يبقى بجانبها
         done.append("قاعدةُ الاتّجاه: " + ("تعمل — شراءٌ عند السعر للصناديق والسوقُ صاعد، حتى قبل الانتهاء بيومين" if c["trend"] else "موقوفة"))
+    if "hi52" in upd and upd["hi52"] is not None:            # ‏D1060: مسارُ القمّة السنوية للسوق السعوديّ — يوقف صيدَه المعتاد
+        c["hi52"] = bool(upd["hi52"])
+        done.append("مسارُ القمّة السنوية: " + ("يعمل — سهمٌ يغلق عند أعلى إغلاقٍ في سنة، ووقفٌ متحرّكٌ 12٪ أو 40 جلسة" if c["hi52"] else "موقوف"))
     if "vol" in upd and upd["vol"] is not None:              # ‏D1032: زخمُ الحجم — بجانب المسارين الآخرين
         c["vol"] = bool(upd["vol"])
         if c["vol"]:
@@ -1864,7 +1867,7 @@ def _archive(market: str) -> str | None:
 
 def _rec_row(c: dict) -> dict:
     """صفقةٌ مغلقةٌ في سجلّ المسارات — نسبتُها وسببُها لا مالُها (المالُ للمحفظة، والنسبةُ للمحرّك)."""
-    return {"path": "vol" if c.get("vol") else "fwd" if c.get("fwd") else "trend" if c.get("trend") else "other", "symbol": c.get("symbol"),
+    return {"path": "vol" if c.get("vol") else "fwd" if c.get("fwd") else "trend" if c.get("trend") else "hi52" if c.get("hi52") else "other", "symbol": c.get("symbol"),
             "type": c.get("type"), "opened": c.get("opened"), "closed": c.get("closed"), "pl_pct": c.get("pl_pct"), "reason": c.get("reason")}
 
 
@@ -1988,7 +1991,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),
