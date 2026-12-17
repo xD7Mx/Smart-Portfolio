@@ -164,7 +164,8 @@ def cfg(st: dict) -> dict:
     if st.get("market") == "sa":
         # ‏D1063 (المالك 2026-12-16: «والمساراتُ أيضاً مفعّلةٌ تلقائياً لصقر السعوديّ مثل الأمريكيّ»): مسارُ القمّة السنوية مفعّلٌ ما لم يوقفه المالك
         return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
-    return {**DEFAULTS, **US_DEFAULTS, **(st.get("settings") or {})}
+    # ‏D1077 (المالك 2026-12-17: «الماضي هو دليلُ وإثباتُ المستقبل»): مسارُ الفجوة مفعّلٌ ما لم يوقفه المالك
+    return {**DEFAULTS, **US_DEFAULTS, "gap": True, **(st.get("settings") or {})}
 
 
 def win_floor() -> float:
@@ -200,7 +201,7 @@ def day_lock(st: dict) -> int:
     # ‏D1074 (قِيس 2026-12-16 · مراجعةُ الليل): مراكزُ المسارات (التدفّق · الاتّجاه · الزخم · القمّة السنويّة) تخرج بقاعدتها المقيسة وحدها،
     # فلا يُرفع وقفُها هنا — كان السجلُّ يقول «الرابحاتُ محميّةٌ عند سعر دخولها (1)» عن عقد تدفّقٍ لا يقرأ الوقفَ أصلاً، فهبط إلى −98٪
     # والسجلُّ يقول محميّ. والوقفُ عند الدخول بعد الربح فرضيّةٌ رُفضت بالقياس (‏H008)، وتأمينُ الربح في المختبر (‏H004 · H005)
-    paths = [p for p in st["positions"] if p.get("fwd") or p.get("trend") or p.get("vol") or p.get("hi52")]
+    paths = [p for p in st["positions"] if p.get("fwd") or p.get("trend") or p.get("vol") or p.get("hi52") or p.get("gap")]
     for p in st["positions"]:
         if p in paths:
             continue
@@ -273,6 +274,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["fwd"]:
             c["auto"] = False
         done.append("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف"))
+    if "gap" in upd and upd["gap"] is not None:              # ‏D1077: مسارُ الفجوة — بجانب المسارات الأخرى
+        c["gap"] = bool(upd["gap"])
+        if c["gap"]:
+            c["auto"] = False
+        done.append("مسارُ الفجوة: " + ("يعمل — فجوةٌ هابطة 1٪ ⇐ عقدُ شراءٍ لأجل اليوم فوق الافتتاح بـ1٪، ×4 وإلا قبل الإغلاق" if c["gap"] else "موقوف"))
     if "broker" in upd and upd["broker"] is not None:        # ‏D1071: إرسالُ أوامر صقر إلى حساب IBKR التجريبيّ — والإيقافُ يُعيد ما أوقفه الخطأُ آلياً
         c["broker"] = bool(upd["broker"])
         if c["broker"]:
@@ -928,6 +934,82 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     return bought
 
 
+# ══ ‏D1077 مسارُ الفجوة — من صفقة المنافس الثاني (MGT · ‏SPX 6965 Call يوم 2026-12-16)، مقيسٌ بمعاييرنا واعتُمد بقرار المالك ══
+# المالك 2026-12-17: «أخبرتك سابقاً أن نعمل بذكاءٍ وبجهدٍ أقلّ — الماضي هو دليلُ وإثباتُ المستقبل». يومٌ يفتح فيه الصندوقُ هابطاً 1٪ أو
+# أكثر عن إغلاق أمسه ⇐ عقدُ شراءٍ لأجل اليوم فوق سعر الافتتاح بـ1٪، والخروجُ كالتدفّق (×4 وإلا البيعُ عند 15:45). قِيس (‏H024):
+#   22 سنة يوميّاً (‏SPY · QQQ · IWM · تقلّبُ الافتتاح ×1.6): +48.7٪ للصفقة (+48.3٪/+49.1٪ في النصفين) مقابل −18.5٪ لكلّ الأيّام؛
+#   وسنتان بالساعة: +31.7٪ (+40.4٪/+21.2٪) مقابل −34.8٪؛ ويتفوّق على العشوائيّ بكلّ معايرةٍ وفي النصفين.
+GAP_UNIV = ["SPY", "QQQ", "IWM"]
+GAP_MIN, GAP_OTM, GAP_MAX_SPREAD = -0.01, 0.01, 0.25
+GAP_WINDOW = (9 * 60 + 35, 10 * 60)            # بعد الافتتاح بخمس دقائق إلى العاشرة بتوقيت نيويورك — المقيسُ دخولٌ عند الافتتاح
+
+
+def gap_of(q: dict) -> float | None:
+    """فجوةُ الافتتاح: سعرُ افتتاح اليوم إلى إغلاق الأمس — أو None إن غاب أحدُهما."""
+    o, pc = q.get("regularMarketOpen"), q.get("regularMarketPreviousClose")
+    if not isinstance(o, (int, float)) or not isinstance(pc, (int, float)) or o <= 0 or pc <= 0:
+        return None
+    return o / pc - 1
+
+
+async def _gap_hunt(st: dict, now: datetime) -> dict | None:
+    """صيدُ مسار الفجوة: مرّةً في اليوم بعد الافتتاح — الأعمقُ فجوةً أوّلاً، ضمن ربع المحفظة."""
+    from app.services.live_quote import yahoo_quotes
+    from app.services.market_session import NY
+    from app.services.options_chain import chain
+    ny = now.astimezone(NY)
+    today = ny.date().isoformat()
+    mins = ny.hour * 60 + ny.minute
+    day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("gap") and str(p.get("opened") or "")[:10] == today)
+    if not (GAP_WINDOW[0] <= mins <= GAP_WINDOW[1]) or day_n:
+        if not (st.get("gap_meta") or {}).get("date") == today:
+            st["gap_meta"] = {"at": _iso(), "date": None, "why": "يُقرأ بين 9:35 و10:00 بتوقيت نيويورك."}
+        return None
+    q = await yahoo_quotes(GAP_UNIV)
+    gaps = {s_: gap_of(q.get(s_) or {}) for s_ in GAP_UNIV}
+    meta = {"at": _iso(), "date": today, "gaps": {k: (round(v * 100, 2) if v is not None else None) for k, v in gaps.items()}, "bought": 0, "skipped": {}}
+    st["gap_meta"] = meta
+    cands = sorted(((s_, g) for s_, g in gaps.items() if g is not None and g <= GAP_MIN), key=lambda x: x[1])
+    if not cands:
+        meta["why"] = "لا فجوةَ هابطةً 1٪ أو أكثر اليوم — لا دخول."
+        return None
+    budget = fwd_budget(equity(st))
+
+    def skip(sym: str, why: str) -> None:
+        meta["skipped"][sym] = why
+    for sym, g in cands:
+        o = float((q.get(sym) or {}).get("regularMarketOpen"))
+        base = await chain(sym)
+        e = next((x for x in (base or {}).get("expirations") or [] if x.get("date") == today), None)
+        if not e:
+            skip(sym, "لا أجلَ لليوم"); continue
+        ch = await chain(sym, e["t"])
+        rows = sorted((r for r in (ch or {}).get("calls") or [] if r.get("strike") and r["strike"] >= o * (1 + GAP_OTM)), key=lambda r: r["strike"])
+        row = rows[0] if rows else None
+        ask, bid = (row or {}).get("ask"), (row or {}).get("bid")
+        if not ask or not bid:
+            skip(sym, "لا عرضَ وطلبَ حيّين"); continue
+        if (ask - bid) / ask > GAP_MAX_SPREAD:
+            skip(sym, "فارقٌ واسع"); continue
+        qty = path_qty(st, ask, budget)
+        if qty < 1:
+            skip(sym, "فوق حدّ الصفقة"); continue
+        k = {"contract": row["contract"], "symbol": sym, "type": "call", "strike": row["strike"], "expiry": today, "t": e["t"],
+             "ask": float(ask), "bid": float(bid), "price": (ch or {}).get("price"), "dte": 0, "stop": 0.0, "take_x": FWD_TP_PUT}
+        why = [f"مسارُ الفجوة (‏D1077): افتتح {sym} هابطاً {g * 100:.1f}٪ عن إغلاق أمسه — عقدُ شراءٍ لأجل اليوم فوق الافتتاح بـ1٪.",
+               "قِيس على 22 سنة: +48.7٪ للصفقة في النصفين مقابل −18.5٪ لكلّ الأيّام؛ وعلى سنتين بالساعة +31.7٪ مقابل −34.8٪.",
+               f"الخروج: ×{FWD_TP_PUT:g} وإلا البيعُ عند 15:45 — بلا وقف."]
+        p = buy(st, k, qty, why, src="gap")
+        p.update(auto=True, gap=True, managed=True, gap_pct=round(g * 100, 2))
+        log(st, "buy", f"مسارُ الفجوة: شراء {qty} × {_title(p)} بسعر {ask:.2f} (الكلفة {p['cost']:,.2f}$) — الفجوة {g * 100:.1f}٪، الجني {ask * FWD_TP_PUT:.2f}، وإلا البيعُ قبل الإغلاق.", sym)
+        from app.services import broker_mirror as BM               # ‏D1071: حصّةُ صقر في حساب IBKR التجريبيّ (لا مختبرَ لهذا المسار)
+        if BM.enabled(st):
+            BM.mark_new(p)
+        meta["bought"] = 1
+        return p
+    return None
+
+
 # ══ ‏D1025 قاعدةُ الاتّجاه — المقيسةُ على 22 سنة (المالك 2026-12-14: «طبّق القاعدة») ══
 # أُعيد تشغيلُ خوارزمية صقر يوماً بيوم من 2005 (28,154 صفقة · 51 رمزاً · تسعيرٌ بنموذج بلاك-شولز بتقلّب مؤشّر الخوف): الإشارةُ لا تزيد
 # على اتّجاه السوق (الشراءُ في كلّ يومٍ صاعدٍ للصناديق +13.8٪ للصفقة مقابل +10.8٪ بالإشارة)، والبيعُ في الهابط خاسرٌ في كلّ القواعد،
@@ -1218,7 +1300,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
                     out.append(c)
                     log(st, "sell", f"زخمُ الحجم: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
-        if p.get("fwd"):                                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها
+        if p.get("fwd") or p.get("gap"):                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها · ‏D1077: ومسارُ الفجوة بقاعدته نفسِها
             if bid:
                 p.update(bid=bid, marked=_iso())
             r = fwd_exit(p, bid, now)
@@ -1227,7 +1309,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
                 c = sell(st, p["id"], px, r[0], r[1])
                 if c:
                     out.append(c)
-                    log(st, "sell", f"اختبارٌ أماميّ: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+                    log(st, "sell", f"{'مسارُ الفجوة' if c.get('gap') else 'اختبارٌ أماميّ'}: بيع {c['qty']:g} × {_title(c)} بسعر {px:.2f} — {REASON_AR[r[0]]}: {r[1]} · النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
             continue
         if bid:
             p.update(bid=bid, marked=_iso())
@@ -1731,6 +1813,9 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
+            # ‏D1077: مسارُ الفجوة في كلّ دورةٍ بين 9:35 و10:00 — والمقيسُ دخولٌ عند الافتتاح، فلا تنتظره بوّابةُ أوّل الجلسة وحدها
+            g_gap = [x for x in g if not x.startswith("أوّلُ ")]
+            gpos = (await _gap_hunt(st, now)) if not g_gap and cfg(st).get("gap") else None
             if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd") or cfg(st).get("vol")):   # ‏D1030 · ‏D1032: المساراتُ معاً مكانَ الصيد المعتاد
                 st["last_scan"] = _iso()
                 if cfg(st).get("trend"):                       # ‏D1025: قاعدةُ الاتّجاه
@@ -1749,6 +1834,7 @@ async def cycle(force: bool = False) -> dict:
             except Exception as e:                                # noqa: BLE001
                 BMm = st.setdefault("bk_meta", {})
                 BMm.update(last_err=f"تعذّرت مطابقةُ IBKR ({type(e).__name__})", last_at=_iso())
+            pos = pos or gpos
             st["last_cycle"] = _iso()
             st["cycles"] = (st.get("cycles") or 0) + 1
             _point(st)
@@ -2037,7 +2123,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "gap": st.get("gap_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),

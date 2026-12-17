@@ -12,7 +12,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   value: number; pl: number; pl_pct: number | null; alert?: string; marked?: string; managed?: boolean;
   owner?: boolean; tp_pct?: number | null; sl_pct?: number | null; take_x?: number | null;
   tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean;
-  hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number };   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
+  hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number; gap?: boolean; gap_pct?: number };   // ‏D1077: مسارُ الفجوة   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
@@ -43,7 +43,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
@@ -79,7 +79,8 @@ export type SaqrState = {
   /* ‏D1032: زخمُ الحجم — آخرُ قراءةٍ في يومها وإشاراتُها */
   vol?: { at: string; date: string | null; regime?: string | null; vix?: number | null; why?: string; bought?: number; small?: number;
     signals?: { symbol: string; ratio: number; chg: number }[]; skipped?: Record<string, string> } | null;
-  fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number> } | null;   // ‏D1030     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
+  fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number> } | null;
+  gap?: { at: string; date: string | null; gaps?: Record<string, number | null>; bought?: number; skipped?: Record<string, string>; why?: string } | null;   // ‏D1077   // ‏D1030     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
 };
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";

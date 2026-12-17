@@ -6,7 +6,7 @@
   ٢ سجلُّ الفرضيّات صالح: لكلٍّ رقمٌ فريدٌ وفكرةٌ وحالٌ من أربع ودرجةٌ ودليلٌ وتاريخُ تسجيل
   ٢ب ومصدرُها (المالك · صقر · المنافس) — والمعاييرُ واحدة: فكرةُ المالك تُرفض إن لم تتفوّق (قرارُه)
   ٣ المعتمَدُ له قرارٌ في سجلّ الأعطال (‏registry.json) — ولا قرارَ مذكورٌ إلا وهو فيه
-  ٤ كلُّ مسارٍ يعمل في صقر (التدفّق · الاتّجاه · الزخم · القمّة السنويّة) له فرضيّةٌ معتمدة
+  ٤ كلُّ مسارٍ يعمل في صقر (التدفّق · الاتّجاه · الزخم · القمّة السنويّة · الفجوة) له فرضيّةٌ معتمدة
   ٥ كلُّ حصّة مختبرٍ في الوسيط لها فرضيّةٌ في المختبر، ولا فرضيّةَ مختبرٍ بلا حصّة — والمرفوضُ لا يجري في المختبر
 """
 import json
@@ -54,7 +54,7 @@ adopted_noref = [h["id"] for h in H if h.get("status") == "adopted" and not h.ge
 check(not refs_bad and not adopted_noref, "٣ المعتمَدُ له قرارٌ في سجلّ الأعطال، وكلُّ قرارٍ مذكورٍ موجود", str(refs_bad or adopted_noref))
 
 paths = {h.get("path") for h in H if h.get("status") == "adopted"}
-check({"fwd", "trend", "vol", "hi52"} <= paths, "٤ كلُّ مسارٍ يعمل في صقر له فرضيّةٌ معتمدة", str(sorted(p for p in paths if p)))
+check({"fwd", "trend", "vol", "hi52", "gap"} <= paths, "٤ كلُّ مسارٍ يعمل في صقر له فرضيّةٌ معتمدة", str(sorted(p for p in paths if p)))
 
 sys.path.insert(0, str(ROOT / "backend"))
 src = (ROOT / "backend/app/services/broker_mirror.py").read_text(encoding="utf-8")
