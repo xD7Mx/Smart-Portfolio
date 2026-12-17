@@ -114,6 +114,35 @@ check(p["bk"]["state"] == "closed" and p["bk"]["exit_ref"] == "tp" and abs(p["bk
       and (st["cash"], len(st["positions"])) == eq0,
       "٣ خرج عند IBKR بسعره وعمولتيه وربحه — ومحفظةُ صقر كما هي", f"{p['bk'].get('pl')}")
 
+# ٣ب ‏D1088: إغلاقُ المالك في صقر يُغلق نسختَه عند IBKR — وخروجُ صقر بقاعدته تتولّاه الأوامرُ المودَعة
+def opened_with_exits(ask=0.98):
+    st = new_state()
+    p = position(st, ask=ask)
+    run(st, T0 + timedelta(seconds=20))
+    F.fills.append({"ref": f"saqr:main:{p['id']}:in", "qty": 1, "px": ask, "fee": 0.65})
+    run(st, T0 + timedelta(minutes=1))
+    run(st, T0 + timedelta(minutes=2))
+    return st, p
+
+
+st, p = opened_with_exits()
+c = T.sell(st, p["id"], 0.19, "manual")
+n0, k0 = len(F.placed), len(F.cancelled)
+run(st, T0 + timedelta(minutes=5))
+out = [o for o in F.placed[n0:] if o["ref"] == f"saqr:main:{p['id']}:out"]
+cx = F.cancelled[k0:]
+F.fills.append({"ref": f"saqr:main:{p['id']}:out", "qty": 1, "px": 0.18, "fee": 0.65})
+run(st, T0 + timedelta(minutes=6))
+st2, p2 = opened_with_exits()
+T.sell(st2, p2["id"], 3.92, "take")
+n2 = len(F.placed)
+run(st2, T0 + timedelta(minutes=5))
+check(out and out[0]["side"] == "SELL" and out[0]["kind"] == "LMT" and out[0]["lmt"] == 0.18 and out[0]["qty"] == 1
+      and f"saqr:main:{p['id']}:tp" in cx and f"saqr:main:{p['id']}:tx" in cx and c["bk"]["state"] == "closed" and c["bk"]["exit_ref"] == "out"
+      and len(F.placed) == n2,
+      "٣ب ‏D1088 أغلق المالكُ المركزَ في صقر (0.19) ⇐ يُلغى أمرا الخروج عند IBKR ويُباع بسعرٍ محدَّد 0.18 ثمّ يُغلق بتنفيذه — وخروجُ صقر بقاعدته (×4) لا يُرسل بيعاً ثانياً",
+      f"{out[:1]} · {cx} · {c['bk'].get('state')}")
+
 # ٤
 st = new_state()
 q = position(st, opened=T0)

@@ -197,6 +197,20 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
                 row["pl"] = pl
                 log(st, "sell" if pl < 0 else "buy", f"IBKR ({_sl(sleeve)}): خرج {row['symbol']} {row['strike']:g} بسعر {px:.2f} — {pl:+.2f}$.", row["symbol"])
                 return
+        # ‏D1088 (المالك 2026-12-17: «الانتظارُ لن يغيّر شيئاً طالما القاعدةُ لم تنجح» — وأُغلق المركزُ في محفظة صقر): إغلاقُ المالك في
+        # صقر يُغلق نسختَه عند IBKR — يُلغى أمرا الخروج المودَعان ويُباع بسعرٍ محدَّدٍ عند سعر إغلاقه؛ وخروجُ صقر بقاعدته تتولّاه الأوامرُ المودَعة
+        if sleeve == "main" and row.get("reason") == "manual" and st_ in ("exits", "open-noexit"):
+            await BK.cancel(r_tp)
+            await BK.cancel(r_tx)
+            px = tick(max(float(row.get("exit_px") or 0) - 0.01, 0.01))
+            res, err = await BK.place({**c, "ref": r_out, "side": "SELL", "qty": int(b["fill_qty"]), "kind": "LMT", "lmt": px})
+            if res is None:
+                _err(st, row, f"تعذّر بيعُ ما أغلقه المالك ({err}) — أغلقه من IBKR", now)
+                b["state"] = "open-noexit"
+                return
+            b.update(state="closing", trig=px)
+            log(st, "info", f"IBKR ({_sl(sleeve)}): أغلق المالكُ {row['symbol']} {row['strike']:g} في صقر — أُلغي أمرا الخروج وأُرسل البيعُ بـ{px:.2f}.", row["symbol"])
+            return
         if lab and st_ == "exits":
             await _lab_rule(st, row, now, lab, c, r_tp, r_tx, r_out)
 
