@@ -21,12 +21,43 @@ import json
 import math
 import os
 import re
+import signal
 import time
 
 GW_HOST, GW_PORT = "127.0.0.1", 4002
 CLIENT_ID = 17
 LISTEN = ("0.0.0.0", 4010)
 RETRY_S, REFUSE_S = 15, 300
+# ‏D1083 (صورة المالك 2026-12-17 «انقطع الاتصال — لم تردّ البوّابة في وقتها»): بعد إعادة البوّابة الليليّة (11:45 م بتوقيت نيويورك) بقي
+# الاتّصالُ قائماً والبوّابةُ لا تجيب نحو تسع ساعات — فالوسيطُ يرى نفسَه «متّصلاً» ولا يعيد الاتّصال. فحارسٌ يسأل الحسابَ كلَّ دقيقتين:
+# لا ردَّ ⇐ يُقطع الاتّصالُ ليُعاد؛ وربعُ ساعةٍ بلا ردٍّ ⇐ تُعاد الحاويةُ كلُّها لدخولٍ جديد (مرّةً في الساعة على الأكثر، ولا في نافذة
+# إعادة IBKR الليليّة ولا صيانة نهاية الأسبوع)
+WATCH_S, PROBE_T, DEAD_S, MIN_UP_S = 120, 15, 15 * 60, 60 * 60
+
+
+def quiet_window(et: dt.datetime) -> bool:
+    """إعادةُ IBKR الليليّة (23:30–01:15 بتوقيت نيويورك) وصيانةُ نهاية الأسبوع (الجمعة 23:00 حتى الأحد 18:00) — لا إعادةَ قسريّةً فيهما."""
+    wd, m = et.weekday(), et.hour * 60 + et.minute
+    if m >= 23 * 60 + 30 or m < 75:
+        return True
+    return wd == 5 or (wd == 4 and m >= 23 * 60) or (wd == 6 and m < 18 * 60)
+
+
+def uptime_s() -> float:
+    """عمرُ الحاوية (منذ بدء العمليّة الأولى) — وما لا يُقرأ صفرٌ فلا إعادة."""
+    try:
+        with open("/proc/1/stat") as f:
+            start = int(f.read().rsplit(")", 1)[1].split()[19])
+        with open("/proc/uptime") as f:
+            up = float(f.read().split()[0])
+        return up - start / os.sysconf("SC_CLK_TCK")
+    except Exception:
+        return 0.0
+
+
+def et_now() -> dt.datetime:
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("America/New_York"))
 # ‏D1070: سقوفُ الأوامر في الوسيط نفسه — تُقرأ من البيئة ولها حدودٌ افتراضيّةٌ محافظة
 MAX_QTY = int(os.environ.get("IBKR_MAX_QTY", "6"))
 MAX_NOTIONAL = float(os.environ.get("IBKR_MAX_NOTIONAL", "1500"))
@@ -120,6 +151,8 @@ class Link:
         self.refused = False
         self.pnl = None
         self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
+        self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
+        self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
     def connected(self) -> bool:
         return bool(self.ib.isConnected()) and paper_ok(self.accts)
@@ -149,8 +182,46 @@ class Link:
                 await self.connect_once()
             await asyncio.sleep(REFUSE_S if self.refused else RETRY_S)
 
+    async def probe(self) -> bool:
+        """الحسابُ يجيب؟ — ما فشل في الحادثة: الاتّصالُ قائمٌ وملخّصُ الحساب لا يأتي."""
+        try:
+            await asyncio.wait_for(self.ib.accountSummaryAsync(self.accts[0]), PROBE_T)
+            return True
+        except Exception:
+            return False
+
+    async def watch_step(self, now: float, et: dt.datetime, up: float) -> str:
+        """خطوةُ الحارس (‏D1083): ok · reconnect · wait · restart · refused."""
+        if self.refused:
+            return "refused"
+        if self.connected():
+            if await self.probe():
+                self.bad_since = None
+                return "ok"
+            self.bad_since = self.bad_since or now
+            self.err = "البوّابةُ متّصلةٌ ولا تجيب — يُعاد الاتّصال"
+            self.ib.disconnect()                       # ‏keep() يعيده خلال ثوانٍ
+            act = "reconnect"
+        else:
+            self.bad_since = self.bad_since or now
+            act = "wait"
+        if now - self.bad_since >= DEAD_S and not quiet_window(et) and up >= MIN_UP_S:
+            print(f"• البوّابةُ لا تجيب منذ {int((now - self.bad_since) // 60)} دقيقة — تُعاد الحاويةُ لدخولٍ جديد", flush=True)
+            self.kill()
+            return "restart"
+        return act
+
+    async def watch(self) -> None:
+        while True:
+            await asyncio.sleep(WATCH_S)
+            try:
+                await self.watch_step(time.time(), et_now(), uptime_s())
+            except Exception as e:                     # الحارسُ لا يسقط الوسيط
+                self.err = f"تعذّر فحصُ البوّابة ({type(e).__name__})"
+
     def health(self) -> dict:
         return {"connected": self.connected(), "paper": paper_ok(self.accts),
+                "stale_since": dt.datetime.fromtimestamp(self.bad_since, dt.timezone.utc).isoformat() if self.bad_since else None,
                 "account": mask(self.accts[0]) if self.accts else None,
                 "since": dt.datetime.fromtimestamp(self.since, dt.timezone.utc).isoformat() if self.since else None,
                 "readonly": os.environ.get("IBKR_READONLY", "yes") != "no", "err": self.err or None}
@@ -341,6 +412,7 @@ async def handle(link: Link, reader, writer) -> None:
 async def main() -> None:
     link = Link()
     asyncio.ensure_future(link.keep())
+    asyncio.ensure_future(link.watch())                 # ‏D1083
     server = await asyncio.start_server(lambda r, w: handle(link, r, w), *LISTEN)
     print("• الوسيطُ يستمع على", LISTEN[1], "· الرمز:", "موجود" if token() else "غائب — كلُّ طلبٍ يُرفض")
     async with server:

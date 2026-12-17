@@ -428,5 +428,52 @@ check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخ�
                             "بوّابةٌ واحدة في كلّ وقت", "حصص المختبر لا تعمل على الحساب الحقيقي أبداً")),
       "١١ب خطّةُ الحساب الأساسيّ مكتوبةٌ ببوّاباتها وضوابطها — وبالتدوير لا الترقية، والمختبرُ لا يمسّ الحقيقيّ (‏docs/IBKR_LIVE_PLAN.md)")
 
+
+# ١٢ ‏D1083 (صورة المالك 2026-12-17 «انقطع الاتصال — لم تردّ البوّابة في وقتها»): بوّابةٌ متّصلةٌ لا تجيب نحو تسع ساعات بعد إعادتها الليليّة
+class HangIB(FakeIB):
+    def __init__(self, accts):
+        super().__init__(accts)
+        self.hang = True
+
+    async def accountSummaryAsync(self, acct):
+        if self.hang:
+            await asyncio.sleep(5)
+        return await super().accountSummaryAsync(acct)
+
+
+async def watchdog():
+    import datetime as _dt
+    BR.PROBE_T = 0.05
+    ny = lambda *a: _dt.datetime(*a, tzinfo=_dt.timezone(_dt.timedelta(hours=-5)))
+    WED, NIGHT, SAT = ny(2026, 12, 16, 11, 0), ny(2026, 12, 16, 23, 50), ny(2026, 12, 19, 11, 0)
+    ln = BR.Link(HangIB(["DU1234567"])); await ln.connect_once()
+    kills = []
+    ln.kill = lambda: kills.append(1)
+    t0 = 1_000_000.0
+    out = {"first": await ln.watch_step(t0, WED, 9e9), "disc": ln.ib.disc, "since": ln.bad_since == t0, "stale": bool(ln.health().get("stale_since"))}
+    out["early"] = await ln.watch_step(t0 + 600, WED, 9e9)                  # عشرُ دقائق: لم تبلغ الربع
+    out["night"] = await ln.watch_step(t0 + BR.DEAD_S + 60, NIGHT, 9e9)     # نافذةُ إعادة IBKR الليليّة
+    out["sat"] = await ln.watch_step(t0 + BR.DEAD_S + 60, SAT, 9e9)         # صيانةُ نهاية الأسبوع
+    out["young"] = await ln.watch_step(t0 + BR.DEAD_S + 60, WED, 1800)      # الحاويةُ أُعيدت قبل نصف ساعة
+    out["kills0"] = len(kills)
+    out["dead"] = await ln.watch_step(t0 + BR.DEAD_S + 60, WED, 9e9)
+    out["kills"] = len(kills)
+    ok = BR.Link(HangIB(["DU1234567"])); await ok.connect_once(); ok.ib.hang = False; ok.bad_since = t0
+    out["heal"] = (await ok.watch_step(t0 + 30, WED, 9e9), ok.bad_since)
+    ref = BR.Link(FakeIB(["U7654321"])); await ref.connect_once()
+    out["ref"] = await ref.watch_step(t0 + BR.DEAD_S * 9, WED, 9e9)
+    return out
+
+
+W = asyncio.run(watchdog())
+check(W["first"] == "reconnect" and W["disc"] == 1 and W["since"] and W["stale"] and W["early"] in ("reconnect", "wait"),
+      "١٢ ‏D1083 بوّابةٌ متّصلةٌ لا يجيب حسابُها ⇐ يُقطع الاتّصالُ ليُعاد، ويُعرض منذ متى لا تجيب", json.dumps(W, ensure_ascii=False, default=str)[:300])
+check(W["night"] != "restart" and W["sat"] != "restart" and W["young"] != "restart" and W["kills0"] == 0 and W["dead"] == "restart" and W["kills"] == 1
+      and W["heal"] == ("ok", None) and W["ref"] == "refused",
+      "١٢ب ربعُ ساعةٍ بلا ردٍّ ⇐ تُعاد الحاويةُ لدخولٍ جديد — لا في نافذة إعادة IBKR الليليّة ولا صيانة نهاية الأسبوع ولا قبل ساعةٍ من آخر إعادة؛ والردُّ يمحو العطل، والحسابُ غيرُ التجريبيّ لا يُعاد له")
+br = rd("docker/ibgw/bridge.py")
+check("asyncio.ensure_future(link.watch())" in br and "os.kill(1, signal.SIGTERM)" in br and "restart: unless-stopped" in rd("docker-compose.yml"),
+      "١٢ج الحارسُ يعمل مع الوسيط، والإعادةُ بإنهاء العمليّة الأولى فيعيد دوكر الحاويةَ (unless-stopped) ببيانات الدخول المربوطة")
+
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)
