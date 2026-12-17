@@ -6,7 +6,7 @@
 - **حصّةُ صقر (‏main):** كلُّ شراءٍ لمسار التدفّق في محفظة صقر يُرسَل أمراً محدَّداً إلى IBKR بالكميّة نفسِها، ومتى نُفّذ أُودِع عند IBKR أمرا
   الخروج بإلغاءٍ متبادل (الهدفُ ×4، والبيعُ عند 15:45 من يوم الانتهاء) — فيخرج المركزُ ولو انقطع صقر. ومحفظةُ صقر تبقى سجلَّه المقيس كما هي،
   وما نفّذته IBKR يُسجَّل بجانبه (السعرُ والعمولةُ وما لم يُنفَّذ) فيُقاس الفرق.
-- **حصصُ المختبر:** كلٌّ منها 250$ تشتري عقدَ الإشارة نفسِه بقواعد الحجم نفسِها، وتخرج بقاعدةٍ مرشّحةٍ لم يحسمها الاختبار — وتُحسب من تنفيذات
+- **حصصُ المختبر:** كلٌّ منها 800$ تشتري عقدَ الإشارة نفسَه بكميّة حصّة صقر نفسِها (‏D1086)، وتخرج بقاعدةٍ مرشّحةٍ لم يحسمها الاختبار — وتُحسب من تنفيذات
   IBKR وحدها. ولا يُعتمد منها شيءٌ في صقر إلا بما يتفوّق به وبمعاييرنا.
 - **الإيقاف:** إعدادُ ‏broker (مفعّلٌ افتراضاً متى رُبط الحساب) يوقف الإرسالَ كلَّه، وخطآن في يومٍ يوقفانه آلياً حتى يُراجَع؛ وما عند IBKR من
   أوامر خروجٍ مودَعةٍ يبقى ليُخرج ما فُتح.
@@ -19,7 +19,10 @@ from datetime import datetime, timedelta, timezone
 
 from app.services import broker_ibkr as BK
 
-CAP_LAB = 250.0
+# ‏D1086: كانت 250$ فحدُّ صفقتها ربعُها (62.5$) لا يتّسع لعقد الإشارة المعتاد (0.98 = 98$) — فلم تشترِ حصّتا المختبر شيئاً يومَ أوّل صفقةٍ
+# لصقر عبر الوسيط (2026-12-17)، وتجربةُ تأمين الربح (‏H004 · ‏H005) — أقربُ ما عندنا لأيّامٍ خضراءَ أكثر — نائمة. فرأسُ مالها رأسُ مال
+# مسار التدفّق بقوّته (800$ — ‏D1079) وتشتري الكميّةَ نفسَها التي اشترتها حصّةُ صقر، فالفرقُ بينها قاعدةُ الخروج وحدها
+CAP_LAB = 800.0
 UNFILLED_MIN = 10                      # دقائقُ انتظار التنفيذ قبل إلغاء الشراء
 MAX_ERR_DAY = 2
 # المختبر: (الاسم، العتبة، نسبةُ الوقف المتحرّك من القمّة أو None، الوقفُ الثابتُ بعد العتبة من سعر الدخول أو None)
@@ -97,18 +100,19 @@ def mark_new(p: dict) -> None:
 
 def lab_rows(st: dict, p: dict) -> None:
     """حصصُ المختبر تشتري عقدَ الإشارة نفسِه بقواعد الحجم نفسِها — كلٌّ من نقدها."""
-    from app.services.saqr_trader import fwd_budget, fwd_day_cap
+    from app.services.saqr_trader import fwd_day_cap
     labs = st.setdefault("lab", {})
     today = str(p.get("opened") or "")[:10]
     for name in LABS:
         L = labs.setdefault(name, {"capital": CAP_LAB, "cash": CAP_LAB, "rows": []})
+        if not L["rows"] and L.get("capital") != CAP_LAB:          # ‏D1086: حصّةٌ لم تشترِ بعدُ تبدأ برأس مالها الجديد
+            L["capital"] = L["cash"] = CAP_LAB
         eq = L["capital"] + sum(r.get("pl") or 0 for r in L["rows"] if r["bk"].get("state") == "closed")
         n_today = sum(1 for r in L["rows"] if str(r.get("opened") or "")[:10] == today)
         if n_today >= fwd_day_cap(eq):
             continue
         ask = float(p["entry_px"])
-        budget = fwd_budget(eq)
-        qty = max(0, min(int(budget // (ask * 100)), int(L["cash"] // (ask * 100 + 0.65))))
+        qty = max(0, min(int(p.get("qty") or 0), int(L["cash"] // (ask * 100 + 0.65))))   # ‏D1086: كميّةُ حصّة صقر نفسُها
         if qty < 1:
             continue
         L["rows"].append({"id": p["id"], "contract": p["contract"], "symbol": p["symbol"], "type": p["type"], "strike": p["strike"],
