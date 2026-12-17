@@ -332,13 +332,24 @@ class Link:
             done = await asyncio.wait_for(ib.reqCompletedOrdersAsync(False), 15)
         except asyncio.TimeoutError:
             done = []
+        # ‏D1087 (فحصُ منتصف الجلسة 2026-12-17: «Filled 0.0 / 0.0 · بلا سعرٍ ولا وقت»): الأوامرُ المكتملةُ من IBKR بلا حال تنفيذٍ ولا سجلّ —
+        # الكميّةُ المنفّذة في ‏order.filledQuantity، والمتوسّطُ والوقتُ من تنفيذات اليوم بالمعرّف الدائم (‏permId)، وما لا مصدرَ له غيرُ متوفّر
+        ex: dict = {}
+        for f in fills:
+            e = f.execution
+            q, v, tm = ex.get(e.permId, (0.0, 0.0, None))
+            ex[e.permId] = (q + (num(e.shares) or 0), v + (num(e.shares) or 0) * (num(e.price) or 0), max(x for x in (tm, e.time) if x) if (tm or e.time) else None)
         hist = []
         for t in done:
-            last = t.log[-1].time if getattr(t, "log", None) else None
-            hist.append({**_contract(t.contract), "side": t.order.action, "qty": num(t.order.totalQuantity),
-                         "type": t.order.orderType, "lmt": num(t.order.lmtPrice), "status": t.orderStatus.status,
-                         "filled": num(t.orderStatus.filled), "avg": num(t.orderStatus.avgFillPrice) or None,
-                         "ref": t.order.orderRef or None, "t": last.isoformat() if last else None})
+            o, s = t.order, t.orderStatus
+            e = ex.get(getattr(o, "permId", None))
+            filled = num(s.filled) or num(getattr(o, "filledQuantity", None)) or (e[0] if e else None) or 0.0
+            avg = num(s.avgFillPrice) or ((e[1] / e[0]) if e and e[0] else None)
+            last = t.log[-1].time if getattr(t, "log", None) else (e[2] if e else None)
+            hist.append({**_contract(t.contract), "side": o.action, "qty": num(o.totalQuantity) or filled or None,
+                         "type": o.orderType, "lmt": num(o.lmtPrice), "status": s.status,
+                         "filled": filled, "avg": round(avg, 4) if avg else None,
+                         "ref": o.orderRef or None, "t": last.isoformat() if last else None})
         hist.sort(key=lambda h: h["t"] or "", reverse=True)
         return {"account": mask(acct), "paper": True, "ccy": ccy, "at": dt.datetime.now(dt.timezone.utc).isoformat(),
                 "summary": summary, "pnl": pnl, "positions": positions, "orders": orders, "fills": fl, "history": hist[:20]}

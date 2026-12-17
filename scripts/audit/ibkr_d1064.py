@@ -180,6 +180,34 @@ check(PN == {"daily": 12.5, "unreal": None, "real": 0.0} and [h["status"] for h 
       and HI[0]["avg"] == 0.49 and HI[1]["avg"] is None and HI[0]["t"].startswith("2026-12-15T16"),
       "٤ط ‏D1067 ربحُ اليوم كما تحسبه IBKR (والغائبُ None)، وسجلُّ الأوامر أحدثُه أوّلاً بمتوسّط تنفيذه — والملغى بلا سعرٍ مقدَّر",
       json.dumps({"pnl": PN, "h": [(h["status"], h["avg"]) for h in HI]}, ensure_ascii=False))
+class DoneIB(FakeIB):                                            # ‏D1087: شكلُ الأمر المكتمل كما يرسله IBKR فعلاً
+    async def reqCompletedOrdersAsync(self, apiOnly):
+        c = NS(symbol="SPY", secType="OPT", right="P", strike=707.0, lastTradeDateOrContractMonth="20261217",
+               multiplier="100", conId=3, localSymbol="SPY 261217P00707000", currency="USD")
+        return [NS(contract=c, order=NS(action="BUY", totalQuantity=0.0, filledQuantity=2.0, permId=77, orderType="LMT", lmtPrice=0.99, orderRef="saqr:main:x:in"),
+                   orderStatus=NS(status="Filled", filled=0.0, avgFillPrice=0.0), log=[]),
+                NS(contract=c, order=NS(action="SELL", totalQuantity=1.0, filledQuantity=1.7976931348623157e308, permId=78, orderType="LMT", lmtPrice=1.2,
+                                        orderRef="saqr:test:y:tp"), orderStatus=NS(status="Cancelled", filled=0.0, avgFillPrice=0.0), log=[])]
+
+    async def reqExecutionsAsync(self):
+        import datetime as _d
+        c = NS(symbol="SPY", secType="OPT", right="P", strike=707.0, lastTradeDateOrContractMonth="20261217", multiplier="100", conId=3,
+               localSymbol="SPY 261217P00707000", currency="USD")
+        mk = lambda sh, px, m: NS(contract=c, execution=NS(permId=77, shares=sh, price=px, side="BOT", orderRef="saqr:main:x:in", execId=f"e{m}",
+                                                            time=_d.datetime(2026, 12, 17, 15, 10, m, tzinfo=_d.timezone.utc)), commissionReport=None)
+        return [mk(1.0, 0.98, 1), mk(1.0, 0.98, 2)]
+
+
+async def done_scn():
+    ln = BR.Link(DoneIB(["DU1234567"])); await ln.connect_once()
+    return (await ln.snapshot())["history"]
+
+
+DH = asyncio.run(done_scn())
+dh = {h["side"]: (h["status"], h["qty"], h["filled"], h["avg"], (h["t"] or "")[:16]) for h in DH}
+check(dh.get("BUY") == ("Filled", 2.0, 2.0, 0.98, "2026-12-17T15:10") and dh.get("SELL") == ("Cancelled", 1.0, 0.0, None, ""),
+      "٤ي ‏D1087 الأمرُ المكتملُ كما يرسله IBKR (بلا حالٍ ولا سجلّ): المنفّذُ 2 بمتوسّط 0.98 ووقتِ تنفيذه من تنفيذات اليوم — والملغى 0 من 1 بلا سعرٍ ولا وقتٍ مقدَّرين",
+      json.dumps(dh, ensure_ascii=False))
 check(R["ping"][0] == 200 and R["notok"][0] == 401 and R["wrong"][0] == 401 and R["ok"][0] == 200 and R["unset"][0] == 401,
       "٤و كلُّ طلبٍ غيرِ ‎/ping‎ برمز — وبلا رمزٍ في الوسيط يُغلق كلُّ شيء",
       f"{R['ping'][0]}·{R['notok'][0]}·{R['wrong'][0]}·{R['ok'][0]}·{R['unset'][0]}")
