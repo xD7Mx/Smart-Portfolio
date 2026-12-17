@@ -16,8 +16,7 @@ from app.services import uoa as U                   # noqa: E402
 
 async def main() -> None:
     from app.services.market_data import market_service as M
-    d = U.load()
-    al = [a for a in d.get("alerts") or [] if a.get("entry") and a.get("path") is not None and (a.get("dte") if a.get("dte") is not None else 99) <= 2]
+    al = [a for a in U.history() if a.get("entry") and a.get("path") is not None and (a.get("dte") if a.get("dte") is not None else 99) <= 2]
     reg = await U.regime_map()
     sb = await asyncio.wait_for(M.get_bars("SPY", "1d"), 40) or []
     rows = sorted((U._bdate(b), b.get("open"), b.get("close")) for b in sb if U._bdate(b))
