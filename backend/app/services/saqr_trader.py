@@ -2079,6 +2079,15 @@ def _us_rules(st: dict) -> dict:
 SA_HI52_FULL = 10_000.0                                         # خمسةُ مراكزَ بألفَي ريال (‏tier)
 
 
+def net_curve(pts: list, fundings: list) -> list:
+    """‏D1082 (المالك 2026-12-17 رفع المحفظةَ 195.35 ⇐ 1,000 فقفز المنحنى أخضرَ وصافي الربح ‏−54.65): التمويلُ مساهمةٌ لا ربح — فكلُّ نقطةٍ
+    قبل تمويلٍ تُرفع بقدره، فيبقى شكلُ المنحنى أداءً وحده وآخرُه قيمةُ المحفظة الآن (صافي الربح = القيمة − صافي المساهمات)."""
+    fund = [(str(f.get("at") or ""), float(f.get("delta") or 0)) for f in fundings if f.get("at") and f.get("delta")]
+    if not fund:
+        return pts
+    return [[t, round(v + sum(d for a, d in fund if a > t), 2)] for t, v in pts]
+
+
 def path_caps(st: dict) -> dict:
     if st.get("market", "us") == "sa":
         return {"hi52": {"full": SA_HI52_FULL, "mode": "scale"}}
@@ -2114,7 +2123,7 @@ def view(market: str = "us") -> dict:
     else:
         frac, seats = tier(eq)
     seats, _b = seats_budget(st, eq, frac, seats)
-    pts = st.get("equity") or []
+    pts = net_curve(st.get("equity") or [], st.get("fundings") or [])
     return {
         "market": market, "ccy": st.get("ccy", "USD"), "on": st.get("on"), "capital": st["capital"], "goal": st.get("goal", GOAL), "cash": st["cash"], "equity": eq,
         "pl": round(eq - st["capital"], 2), "pl_pct": round((eq / st["capital"] - 1) * 100, 2) if st["capital"] else None,

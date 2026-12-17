@@ -725,6 +725,7 @@ python3 scripts/audit/nginx_headers_d917.py || _note "$LINENO"   # ‏D917: «/�
 python3 scripts/audit/committee_build_d918.py || _note "$LINENO"   # ‏D918: الفحوصُ التي تفتح الواجهةَ مبنيّةً تأتي بعد بنائها — لا تخطّيَ صامتاً
 python3 scripts/audit/saqr_restart_d920.py || _note "$LINENO"   # ‏D920: تجربةُ صقرٍ جديدة تُبقي أوامرَ المالك والدفترَ القديمَ كاملاً في الأرشيف
 python3 scripts/audit/saqr_fund_d1080.py || _note "$LINENO"   # ‏D1080: قيمةُ محفظة صقر بأمر المالك — تمويلٌ في النقد، وصافي الربح والمراكزُ والأوامرُ كما هي
+python3 scripts/audit/saqr_curve_d1082.py || _note "$LINENO"   # ‏D1082: التمويلُ لا يظهر ربحاً في منحنى صقر
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار
