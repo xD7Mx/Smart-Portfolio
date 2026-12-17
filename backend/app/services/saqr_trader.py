@@ -241,20 +241,24 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         tgt = round(float(upd["equity_to"]), 2)
         if not (10 <= tgt <= 1_000_000):
             raise ValueError("قيمةُ المحفظة بين 10 و1,000,000.")
-        upd = {**upd, "budget": round(st["capital"] + tgt - equity(st), 2)}
+        # ‏D1085 (المالك 2026-12-17: «أسحب منه مبالغَ الربح بشكلٍ طبيعيٍّ كأيّ حسابٍ أموّله وأصرف منه — صقرٌ مسؤولُ الربح عن رأس المال
+        # الموجود في المحفظة»): صافي المساهمات قد ينزل دون 10 أو دون الصفر بسحب الربح، فالحدُّ للقيمة المكتوبة لا للفرق
+        upd = {**upd, "budget": round(st["capital"] + tgt - equity(st), 2), "_from_equity": True}
     if upd.get("budget") not in (None, ""):
         nb = round(float(upd["budget"]), 2)
-        if not (10 <= nb <= 1_000_000):
+        if not upd.get("_from_equity") and not (10 <= nb <= 1_000_000):
             raise ValueError("الميزانيةُ بين 10 و1,000,000.")
         delta = round(nb - st["capital"], 2)
         if delta < 0 and -delta > st["cash"] + 1e-9:
             raise ValueError(f"لا يُسحب {-delta:,.2f} والنقدُ الحرّ {st['cash']:,.2f} — أغلق مراكزَ أوّلاً أو اختر ميزانيةً أعلى.")
         if delta:
+            eq0 = round(equity(st), 2)                            # ‏D1085: القيمةُ قبل التمويل — لعائد صقر بين التمويلات
             st["cash"] = round(st["cash"] + delta, 2)
             st["capital"] = nb
-            st["goal"] = round(nb * GOAL_X, 2)
+            if nb > 0:
+                st["goal"] = round(nb * GOAL_X, 2)
             st["day"]["start_eq"] = round((st["day"].get("start_eq") or 0) + delta, 2)
-            st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb})
+            st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb, "eq": eq0})
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
     if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
         c["trend"] = bool(upd["trend"])
@@ -2100,6 +2104,27 @@ def _us_rules(st: dict) -> dict:
 SA_HI52_FULL = 10_000.0                                         # خمسةُ مراكزَ بألفَي ريال (‏tier)
 
 
+def twr(st: dict) -> float | None:
+    """‏D1085 (المالك 2026-12-17: «صقرٌ مسؤولُ الربح عن رأس المال الموجود في المحفظة» — ويسحب الربحَ ويودع): عائدُ صقر مركَّباً بين
+    التمويلات — كلُّ فترةٍ من قيمتها بعد التمويل إلى قيمتها قبل التالي، فلا يُحسب الإيداعُ ربحاً ولا السحبُ خسارة. وبلا تمويلٍ هو
+    القيمةُ ÷ رأس المال − 1 نفسُه."""
+    fl = sorted((f for f in st.get("fundings") or [] if f.get("delta")), key=lambda f: str(f.get("at") or ""))
+    base = round(float(st["capital"]) - sum(float(f["delta"]) for f in fl), 2)   # رأسُ المال الأوّل
+    pts = st.get("equity") or []
+    g = 1.0
+    for f in fl:
+        eb = f.get("eq")
+        if eb is None:                                            # تمويلٌ قبل ‏D1085: آخرُ نقطةٍ قبله في المنحنى
+            prev = [v for t, v in pts if t <= str(f.get("at") or "")]
+            eb = prev[-1] if prev else base
+        if base > 0:
+            g *= float(eb) / base
+        base = float(eb) + float(f["delta"])
+    if base <= 0:
+        return None
+    return round((g * equity(st) / base - 1) * 100, 2)
+
+
 def net_curve(pts: list, fundings: list) -> list:
     """‏D1082 (المالك 2026-12-17 رفع المحفظةَ 195.35 ⇐ 1,000 فقفز المنحنى أخضرَ وصافي الربح ‏−54.65): التمويلُ مساهمةٌ لا ربح — فكلُّ نقطةٍ
     قبل تمويلٍ تُرفع بقدره، فيبقى شكلُ المنحنى أداءً وحده وآخرُه قيمةُ المحفظة الآن (صافي الربح = القيمة − صافي المساهمات)."""
@@ -2147,9 +2172,9 @@ def view(market: str = "us") -> dict:
     pts = net_curve(st.get("equity") or [], st.get("fundings") or [])
     return {
         "market": market, "ccy": st.get("ccy", "USD"), "on": st.get("on"), "capital": st["capital"], "goal": st.get("goal", GOAL), "cash": st["cash"], "equity": eq,
-        "pl": round(eq - st["capital"], 2), "pl_pct": round((eq / st["capital"] - 1) * 100, 2) if st["capital"] else None,
+        "pl": round(eq - st["capital"], 2), "pl_pct": twr(st),     # ‏D1085: عائدُ صقر على رأس المال الموجود (مركَّبٌ بين التمويلات)
         "progress": round(min(1.0, max(0.0, math.log(max(eq, 1) / st["capital"]) / math.log(st.get("goal", GOAL) / st["capital"]))) * 100, 1)
-        if st["capital"] and st.get("goal", GOAL) > st["capital"] else None,
+        if st["capital"] > 0 and st.get("goal", GOAL) > st["capital"] else None,
         "started": st["started"], "tier": {"frac": frac, "seats": seats},
         "positions": [{**p, "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],

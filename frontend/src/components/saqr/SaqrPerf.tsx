@@ -42,7 +42,7 @@ export default function SaqrPerf({ s }: { s: SaqrState }) {
         <div className="sqp-fig card"><span className="sqp-lab">رأس المال المخصّص</span><b><Num v={usd(s.capital, 0)} /></b></div>
         <div className="sqp-fig card"><span className="sqp-lab">النقد</span><b><Num v={usd(s.cash, 0)} /></b></div>
         <div className="sqp-fig card" data-role="sqp-net"><span className="sqp-lab">صافي الربح</span>
-          <b className={tone(net)}><Num v={susd(net)} /></b><small className={tone(net)}><Num v={spct(s.capital ? (net / s.capital) * 100 : null)} /></small></div>
+          <b className={tone(net)}><Num v={susd(net)} /></b><small className={tone(s.pl_pct)}><Num v={spct(s.pl_pct)} /></small></div>
         <div className="sqp-fig card"><span className="sqp-lab">المراكز المفتوحة</span><b><Num v={`${s.positions.length}`} /></b><small><Num v={usd(openVal, 0)} /></small></div>
       </div>
       <Curve pts={s.equity_curve || []} />
