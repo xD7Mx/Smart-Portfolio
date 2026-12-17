@@ -66,7 +66,10 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
   {
     const { ctx, page, errs, posts } = await open("member", vp);
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-    await page.waitForTimeout(2500);
+    /* ‏D1081: أوّلُ صفحةٍ بعد إقلاع خادم المعاينة وسط اللجنة تُترجَم على البارد فتتجاوز انتظاراً ثابتاً (2.5 ثانية) — سقطت مرّتين على الحاسوب وحده
+       (أوّلِ الجولة) بقائمةٍ فارغة. فيُنتظر ظهورُ التبويبات نفسِها حتى عشرين ثانية، وما لم يظهر يسقط كما كان */
+    await page.waitForSelector('[data-role="room-tab"]', { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(400);
     const t = await tabs(page);
     say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ١ العضو: غرفةُ التداول «الرسم البياني» · «صقر» — بلا مختبر`, t.join(" · "));
     await page.locator('[data-role="room-tab"]', { hasText: "التداول الآلي" }).first().click({ timeout: 5000 }).catch(() => {});
@@ -104,7 +107,10 @@ for (const [label, vp] of [["الحاسوب", { width: 1280, height: 900 }], ["�
   {
     const { ctx, page, errs } = await open("owner", vp);
     await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-    await page.waitForTimeout(2500);
+    /* ‏D1081: أوّلُ صفحةٍ بعد إقلاع خادم المعاينة وسط اللجنة تُترجَم على البارد فتتجاوز انتظاراً ثابتاً (2.5 ثانية) — سقطت مرّتين على الحاسوب وحده
+       (أوّلِ الجولة) بقائمةٍ فارغة. فيُنتظر ظهورُ التبويبات نفسِها حتى عشرين ثانية، وما لم يظهر يسقط كما كان */
+    await page.waitForSelector('[data-role="room-tab"]', { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(400);
     const t = await tabs(page);
     say(t.join("|") === "الرسم البياني|التداول الآلي", `${label}: ٤ المالك: «مختبر الأبحاث» كما كان — بلا «صقر»`, t.join(" · "));
     say(errs.length === 0, `${label}: المالك — لا خطأ`, errs[0] || "");
