@@ -67,7 +67,9 @@ export type SaqrState = {
   session?: { state: string; label: string; detail: string; next: string | null; holiday?: string } | null;
   last_cycle: string | null; last_check: string | null;
   health: { news?: boolean; events?: boolean; quotes?: string | null };
-  broker: { linked: boolean; name: string }; sleeves?: Sleeves | null; runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
+  broker: { linked: boolean; name: string }; sleeves?: Sleeves | null;
+  path_caps?: Record<string, { full: number; mode: "scale" | "gate" }>;   // ‏D1079: أفضلُ بدايةٍ لكلّ مسار
+  runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
   running: { on: boolean; msg: string; at: string | null };
   rules: any;
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم

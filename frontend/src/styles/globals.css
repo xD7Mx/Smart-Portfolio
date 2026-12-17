@@ -5805,17 +5805,24 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqp-facts dt { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
 .sqp-facts dd { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink); }
 
-/* المسارات */
-.sqx { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; text-align: right; }
-.sqx-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
-.sqx-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; }
+/* المسارات — ‏D1079: قائمةٌ مطويّةٌ افتراضاً، تُفتح بانسيابٍ (صفوفُ الشبكة ‎0fr→1fr‎) */
+.sqx { display: flex; flex-direction: column; gap: 8px; text-align: right; }
+.sqx-card { padding: 6px 10px; display: flex; flex-direction: column; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.sqx-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.sqx-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 4px 2px; background: none; border: 0; color: inherit; font: inherit; text-align: right; cursor: pointer; border-radius: 8px; }
+.sqx-sum:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.sqx-ic { color: var(--ink-muted); flex: none; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.sqx-card[data-open="1"] .sqx-ic { transform: rotate(180deg); }
 .sqx-name { font-size: 15px; font-weight: 800; color: var(--ink); }
-.sqx-head .sq-btn { justify-self: end; min-height: 32px; }
-.sqx-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.sqx-head .sq-btn { min-height: 32px; }
+.sqx-body { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility .32s; }
+.sqx-body > div { overflow: hidden; min-height: 0; }
+.sqx-card[data-open="1"] .sqx-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.sqx-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 6px 0 8px; }
 .sqx-rows > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .sqx-rows dt { font-size: 11.5px; font-weight: 800; color: var(--ink-muted); }
 .sqx-rows dd { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { .sqp-fig, .sqp-path, .sqx-card { animation: none; } .sq-tool { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sqp-fig, .sqp-path, .sqx-card { animation: none; } .sq-tool, .sqx-ic, .sqx-body { transition: none; } }
 /* ‏D1066: حسابُ IBKR التجريبيّ — مرآةٌ للقراءة أوّلَ «المحفظة» في صقر الأمريكيّ */
 .sqb { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; text-align: right; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
 .sqb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

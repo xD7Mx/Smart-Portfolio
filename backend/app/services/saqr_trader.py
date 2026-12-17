@@ -2073,6 +2073,19 @@ def _us_rules(st: dict) -> dict:
             "tiers": [[(None if math.isinf(a) else a), b, c] for a, b, c in TIERS]}
 
 
+# ‏D1079 (المالك 2026-12-17: «ضع أفضلَ سعرٍ ابتدائيٍّ لكلّ مسارٍ حتى لا نظلمَ المسارَ وقوّتَه» ثمّ «اجعلها هجينة: البدايةُ من مبلغٍ صغير
+# وحتى الوصول للسعر المناسب للمسار — فلا اختيارَ يلغي آخر»): رأسُ المال الذي يعمل عنده كلُّ مسارٍ بحدّه المقيس كاملاً (حدُّ صفقته ربعُ المحفظة).
+# ما يتدرّج (‏scale) يعمل دونه بحجمٍ مخفَّف بقاعدة الربع، وما لا يتدرّج (‏gate — عقدُه بكلفةٍ ثابتة) ينتظره
+SA_HI52_FULL = 10_000.0                                         # خمسةُ مراكزَ بألفَي ريال (‏tier)
+
+
+def path_caps(st: dict) -> dict:
+    if st.get("market", "us") == "sa":
+        return {"hi52": {"full": SA_HI52_FULL, "mode": "scale"}}
+    return {"fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
+            "vol": {"full": VOL_BUDGET * 4, "mode": "gate"}, "trend": {"full": float(cfg(st).get("per_trade") or 200) * 4, "mode": "gate"}}
+
+
 def _sleeves(st: dict) -> dict | None:
     if st.get("market", "us") != "us":
         return None
@@ -2113,6 +2126,7 @@ def view(market: str = "us") -> dict:
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
         "record": path_record(st),                                 # ‏D1055
         "sleeves": _sleeves(st),                                   # ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في IBKR
+        "path_caps": path_caps(st),                                # ‏D1079: أفضلُ بدايةٍ لكلّ مسار
         "closed": [({**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c) for c in closed[:60]], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
         "win_rate": round(len(wins) / len(closed) * 100, 1) if closed else None,
         "realized": round(sum(c["pl"] for c in closed), 2),
