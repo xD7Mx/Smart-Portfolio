@@ -10,16 +10,18 @@ import { money, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
-type P = { k: "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null };
+type P = { k: "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string };
+/* ‏D1089 (المالك: «اعتمد 3 بالمئة»): الحدُّ 200$ أو ربعُ المحفظة الصغيرة، ومتى زاد 3٪ منها على 200$ فهو الحدّ — وللتدفّق لليوم كلِّه */
+const dayLimit = (s: SaqrState) => Math.round(Math.max(Math.min(200, (s.equity || 0) * 0.25), (s.equity || 0) * 0.03)) || null;
 const PATHS: P[] = [
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، وعقدٌ لكل 2,000$ من المحفظة حتى ستة.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
-    proof: "22 سنة: +25.5% للصفقة مقابل +0.6% للدخول العشوائي في النصفين، و+105% على أسعار الراصد (331 صفقة).", limit: s => Math.min(200, Math.round((s.equity || 0) * 0.25)) },   /* ‏D1056 */
+    proof: "22 سنة: +25.5% للصفقة مقابل +0.6% للدخول العشوائي في النصفين، و+105% على أسعار الراصد (331 صفقة).", limit: dayLimit, limLab: "حدّ اليوم" },   /* ‏D1056 · ‏D1089 */
   /* ‏D1077 (المالك 2026-12-17: «الماضي هو دليلُ وإثباتُ المستقبل»): من صفقة المنافس الثاني، مقيسٌ بمعاييرنا */
   { k: "gap", name: "مسار الفجوة", rule: "يفتح SPY أو QQQ أو IWM هابطاً 1% أو أكثر: عقد شراءٍ لأجل اليوم فوق الافتتاح بـ1%، صفقةٌ واحدة في اليوم.",
     exit: "عند ×4، وإلا قبل إغلاق اليوم، بلا وقف.",
     proof: "22 سنة: +48.7% للصفقة في النصفين مقابل −18.5% لكل الأيام، وسنتان بالساعة +31.7% مقابل −34.8%.",
-    limit: s => Math.min(200, Math.floor((s.equity || 0) / 4)) || null },
+    limit: dayLimit },
   { k: "vol", name: "زخم الحجم", rule: "سهمٌ بحجمٍ فوق 150% من متوسطه في يومٍ صاعد، والسوق صاعدٌ أو الخوف منخفض.",
     exit: "عند +50% أو −50%، وإلا قبل الانتهاء بيومين.",
     proof: "22 سنة: 61 مساراً يتفوّق على الدخول العشوائي في النصفين، ولا شيء عشوائياً.", limit: () => 250 },
@@ -80,7 +82,7 @@ export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; o
                   <div><dt>القاعدة</dt><dd>{p.rule}</dd></div>
                   <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
                   <div><dt>القياس</dt><dd>{p.proof}</dd></div>
-                  <div><dt>حدّ الصفقة</dt><dd>{lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر"}</dd></div>
+                  <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر"}</dd></div>
                   {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.at} /> {cap.note}</dd></div>}
                 </dl>
               </div>

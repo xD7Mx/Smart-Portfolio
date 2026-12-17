@@ -804,6 +804,7 @@ FWD_TP, FWD_SL, FWD_MAX_OPEN, FWD_MAX_DAY, FWD_MAX_SPREAD, FWD_CHASE, FWD_MIN_AS
 # جنيٌ عند ‏+100٪ وإلا البيعُ قبل إغلاق يوم الانتهاء — بلا وقف
 FWD_SL = None
 FWD_BUDGET = 200.0
+FWD_GROW = 0.03                         # ‏D1089: حدُّ اليوم 3٪ من المحفظة متى زاد على 200$
 FWD_EQ_PER = 2000.0                         # ‏D1053: عقدٌ في اليوم لكلّ 2,000$ من قيمة المحفظة (1–6) — عقودُ اليوم الواحد رهانٌ واحد
 FWD_MAX_DTE = 1                               # ‏D1054: عقدُ البيع لأجل يومٍ أو أقلّ — المقيسُ على 22 سنة وعلى أسعار الراصد
 FWD_SKIP = {"^SPX"}                          # ‏D1051: عقدُ المؤشّر في حدّ 200$ بعيدٌ عن السعر — والرخيصُ البعيدُ أضعفُ الشرائح المقيسة (‏uoa_bucket_probe)
@@ -839,7 +840,9 @@ def fwd_budget(eq: float) -> float:
     """‏D1056 (المالك 2026-12-16: «شخصٌ يريد أن يبدأ بـ200 و300 و500 دولار… أكلُ العنب حبّةً حبّة — صقرٌ أقدرُ على التصرّف تحت ضغط رأس المال
     بكفاءة»): العقدُ لا يتجاوز 200$ ولا ربعَ قيمة المحفظة — فالمحفظةُ الصغيرة تُبقي احتياطاً لمحاولاتٍ تالية. على 22 سنة: فقدُ 80٪ فأكثر
     عند 200$ ‏3٪ بدل 72٪ والوسيطُ ×0.72 بدل ×0.07، وعند 500$ ‏6٪ بدل 44٪؛ ومن 800$ فأعلى الحدُّ 200$ كما كان."""
-    return min(FWD_BUDGET, max(0.0, (eq or 0) * 0.25))
+    # ‏D1089 (المالك 2026-12-17: «اعتمد 3 بالمئة»): وتعظيمُ القيمة — متى كبرت المحفظةُ فوق 6,667$ صار الحدُّ 3٪ منها. على 2006–2026 بأسعار
+    # الراصد المعايَرة (‏IVM 1.45): الشهورُ الخضراء 67٪ كالحدّ الثابت، وأعمقُ هبوط −41٪ (‏5٪: −63٪)، والنموُّ البعيدُ أضعافُه (‏H037)
+    return max(min(FWD_BUDGET, max(0.0, (eq or 0) * 0.25)), max(0.0, (eq or 0) * FWD_GROW))
 
 
 def fwd_day_cap(eq: float) -> int:
@@ -898,8 +901,13 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
     held = {p["contract"] for p in st["positions"]} | {c["contract"] for c in st.get("closed", []) if str(c.get("opened") or "")[:10] == today}
     budget = fwd_budget(equity(st))                               # ‏D1030: حدُّ هذا المسار وحده · ‏D1056: وربعُ المحفظة الصغيرة
+    # ‏D1089: الحدُّ لليوم كلِّه لا لكلّ صفقة — صفقاتُ اليوم الواحد متلازمة (‏H009)، فحدٌّ لكلٍّ منها يضاعف المخاطرةَ بعددها
+    spent = sum(float(p.get("cost") or 0) for p in st["positions"] + st.get("closed", [])
+                if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
+    left = max(0.0, budget - spent)
     cap = fwd_day_cap(equity(st))                                 # ‏D1053
-    meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "cap": cap, "bought": 0, "skipped": {}}
+    meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "cap": cap, "bought": 0, "skipped": {},
+            "day_budget": round(budget, 2), "day_left": round(left, 2)}
     st["fwd_meta"] = meta
     if not want:
         meta["why"] = ("السوقُ صاعد — عقودُ الشراء لم تجتز القياس (دون الدخول العشوائيّ على 22 سنة)، فلا دخول." if reg == "up"
@@ -919,7 +927,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     def skip(why: str) -> None:
         meta["skipped"][why] = meta["skipped"].get(why, 0) + 1
     for a in cands:
-        if len(fwd_open) >= FWD_MAX_OPEN or day_n >= cap or st["cash"] < budget:
+        if len(fwd_open) >= FWD_MAX_OPEN or day_n >= cap or left < FWD_MIN_ASK * 100:
             break
         ch = await chain(a["symbol"], a.get("t")) if a.get("t") else None
         row = next((r for r in ((ch or {}).get("calls" if want == "call" else "puts") or []) if r.get("contract") == a["contract"]), None)
@@ -933,7 +941,7 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
         if ask > (a.get("entry") or ask) * FWD_CHASE:
             skip("صعد بعد التنبيه — لا لحاق")
             continue
-        qty = path_qty(st, ask, budget)
+        qty = path_qty(st, ask, left)
         if qty < 1:
             skip("فوق حدّ الصفقة")
             continue
@@ -953,9 +961,10 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
         fwd_open.append(p)
         day_n += 1
         meta["bought"] += 1
+        left = max(0.0, left - float(p.get("cost") or 0))         # ‏D1089
         held.add(a["contract"])
         bought = bought or p
-    meta.update(open=len(fwd_open), today=day_n)
+    meta.update(open=len(fwd_open), today=day_n, day_left=round(left, 2))
     return bought
 
 

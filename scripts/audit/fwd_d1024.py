@@ -90,25 +90,37 @@ st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030:
 asyncio.run(T._fwd_hunt(st, NOW))
 got = [p["contract"] for p in st["positions"]]
 p1 = next((p for p in st["positions"] if p["contract"] == "P1P"), {})
-check(got[:2] == ["P1P", "P2P"] and "LONGP" not in got and "WIDEP" not in got and "RANP" not in got and "C1C" not in got and "OLDP" not in got and len(got) == 6
-      and p1.get("qty") == 2 and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 4.0
-      and st["fwd_meta"]["skipped"].get("فارقٌ واسع") == 1 and st["fwd_meta"]["skipped"].get("صعد بعد التنبيه — لا لحاق") == 1,
-      "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، ‏200$ للصفقة ولو كان حدُّ القاعدة 1,500$ (عقدان بـ1.00) بلا وقف، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — وستٌّ في اليوم",
-      f"{got} · {st['fwd_meta']['skipped']}")
+p2_ = next((p for p in st["positions"] if p["contract"] == "P2P"), {})
+spent = sum(p["cost"] for p in st["positions"])
+check(got == ["P1P", "P2P"] and p1.get("qty") == 3 and p2_.get("qty") == 1 and spent <= 360 + 2 * 0.65 * 4
+      and p1.get("fwd") and p1.get("auto") and p1.get("managed") and p1["stop"] == 0.0 and p1.get("take_x") == 4.0
+      and st["fwd_meta"].get("day_budget") == 360.0 and st["fwd_meta"].get("day_left", 99) < 50,
+      "٣ الصيد في سوقٍ هابط: بيعٌ وحده من تنبيهات اليوم، الأعلى مالاً أوّلاً، بلا وقف، ولا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمس — و‏D1089 حدُّ اليوم "
+      "360$ (3٪ من 12,000$) لصفقات اليوم كلّها: ثلاثةٌ بـ1.00 ثمّ واحدٌ بـ0.50 ثمّ يقف (ولو كان حدُّ القاعدة 1,500$)",
+      f"{got} · {[p['qty'] for p in st['positions']]} · {st['fwd_meta']}")
+d = U.load(); d["alerts"] = [a_ for a_ in alerts if a_["symbol"] not in ("P1", "P2")]; U.save(d)
+st5 = T.fresh(12000, True, "us")
+asyncio.run(T._fwd_hunt(st5, NOW))
+g5 = [p["contract"] for p in st5["positions"]]
+check(st5["fwd_meta"]["skipped"].get("فارقٌ واسع") == 1 and st5["fwd_meta"]["skipped"].get("صعد بعد التنبيه — لا لحاق") == 1
+      and "WIDEP" not in g5 and "RANP" not in g5 and "C1C" not in g5 and "OLDP" not in g5 and "LONGP" not in g5 and g5[:1] == ["Q0P"],
+      "٣د لا فارقَ واسع ولا لحاقَ ولا شراءَ ولا أمسَ ولا أجلَ فوق يوم — والتالي مالاً يُشترى", f"{g5} · {st5['fwd_meta']['skipped']}")
+d = U.load(); d["alerts"] = alerts; U.save(d)
 again = asyncio.run(T._fwd_hunt(st, NOW))
 async def reg_mixed():
     return "mixed"
 U.regime_now = reg_mixed
 st2 = T.fresh(5000, True, "us")
 none_ = asyncio.run(T._fwd_hunt(st2, NOW))
-check(again is None and len(st["positions"]) == 6 and none_ is None and not st2["positions"] and st2["fwd_meta"]["want"] is None,
-      "٣ب لا تكرارَ ولا فوقَ ستٍّ في اليوم، والسوقُ المتذبذبُ لا صفقةَ فيه", f"{len(st['positions'])} · {st2['fwd_meta']}")
+check(again is None and len(st["positions"]) == 2 and none_ is None and not st2["positions"] and st2["fwd_meta"]["want"] is None,
+      "٣ب لا تكرارَ ولا فوقَ حدّ اليوم في الدورة التالية، والسوقُ المتذبذبُ لا صفقةَ فيه", f"{len(st['positions'])} · {st2['fwd_meta']}")
 U.regime_now = reg_down
 d = U.load(); d["alerts"] = alerts; U.save(d)
 st4 = T.fresh(5000, True, "us")
 asyncio.run(T._fwd_hunt(st4, NOW))
-check(len(st4["positions"]) == 2 and st4["fwd_meta"].get("cap") == 2,
-      "٣ج ‏D1053 صفقاتُ اليوم بقدر قيمة المحفظة: 5,000$ تتّسع لعقدين لا لستّة", f"{len(st4['positions'])} · {st4['fwd_meta'].get('cap')}")
+check(len(st4["positions"]) == 1 and st4["positions"][0]["qty"] == 2 and st4["fwd_meta"].get("cap") == 2 and st4["fwd_meta"].get("day_budget") == 200.0,
+      "٣ج ‏D1053 · ‏D1089 5,000$: صفقتان في اليوم على الأكثر، وحدُّ اليوم 200$ (3٪ منها دون 200$) يذهب كلُّه في عقدين بـ1.00 — فلا ثانية",
+      f"{len(st4['positions'])} · {st4['fwd_meta'].get('cap')} · {st4['fwd_meta'].get('day_budget')}")
 
 # ٤ الخروج
 p = {"entry_px": 1.0, "expiry": (NOW + timedelta(days=2)).date().isoformat()}
