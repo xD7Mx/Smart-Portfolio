@@ -14,4 +14,8 @@ for k, L in ((v.get("sleeves") or {}).get("labs") or {}).items():
     print("المختبر", k, L)
 for p in st.get("positions") or []:
     print("  مركز", p.get("contract"), "· IBKR:", (p.get("bk") or {}).get("state"), (p.get("bk") or {}).get("why") or "")
+# ‏D1079: أفضلُ بدايةٍ لكلّ مسار كما يعرضها «الإعدادات»
+print("قيمةُ المحفظة:", round(v.get("equity") or 0, 2), "· المسارات:", {k: (c["full"], c["mode"], "كاملة" if (v.get("equity") or 0) >= c["full"] else "دونها") for k, c in (v.get("path_caps") or {}).items()})
+vs = T.view("sa")
+print("السعوديّ:", round(vs.get("equity") or 0, 2), vs.get("ccy"), vs.get("path_caps"))
 print("آخرُ مطابقة:", (st.get("bk_meta") or {}).get("last_at"), "·", (st.get("bk_meta") or {}).get("last_err"))
