@@ -25,6 +25,7 @@ COST, FEE = 0.03, 0.65
 T0, TEND = 6.0 / 8760, 0.25 / 8760
 IVM = float(os.environ.get("IVM", "1.6"))
 START = float(os.environ.get("START", "1000"))
+TGT = float(os.environ.get("TGT", "4"))              # هدفُ الخروج (×4 المعتمد · ×11 «ربحُ ألفٍ بالمئة»)
 vix, reg, _a, _v = p2.market()
 vx = {d: v / 100 for d, v in vix.items()}
 vxn = {b["date"]: b["close"] / 100 for b in bars("VXN")}
@@ -53,7 +54,7 @@ def option(sym, d, call, K_rel):
         return None
     ph = float(bs(H if call else L, K, T0 / 2, iv, call))
     end = float(bs(C, K, TEND, iv, call))
-    r = ((4 * p0 if ph >= 4 * p0 else end) * (1 - COST)) / (p0 * (1 + COST)) - 1
+    r = ((TGT * p0 if ph >= TGT * p0 else end) * (1 - COST)) / (p0 * (1 + COST)) - 1
     return p0 * 100 * NOW[sym] / S0 * (1 + COST), r
 
 
@@ -143,15 +144,16 @@ def report(name, pts, n):
           f" · أعمقُ هبوط {dd * 100:4.0f}% · تدفّق {n['fwd']} فجوة {n['gap']} (تُرك لكلفته {n['fwd_skip'] + n['gap_skip']})")
 
 
-print(f"══ المنظومةُ اليوميّة من {START:,.0f}$ · ‏IVM={IVM} · {'أسبوعٌ يقف عند −%d٪ · ' % (WEEK_STOP * 100) if WEEK_STOP else ''}{'حدٌّ %d٪ · ' % (FRAC * 100) if FRAC else ''}{'صفقةٌ في اليوم · ' if ONE else ''}{'الأبعدُ أوّلاً' if OTM else ''}")
-pts, n = simulate(days[260], days[-1])
-report("2006→2026 كاملة", pts, n)
-print("  سنةً سنة (كلُّ سنةٍ تبدأ من جديد بـ1,000$):")
-ends = []
-for y in range(2006, 2027):
-    pts, n = simulate(f"{y}-01-01", f"{y}-12-31")
-    if pts:
-        ends.append(pts[-1][1])
-        report(f"   {y}", pts, n)
-e = np.array(ends)
-print(f"  ⇐ سنواتٌ رابحة {np.mean(e > START) * 100:.0f}% · وسيطُ نهاية السنة {np.median(e):,.0f}$ · أسوؤها {e.min():,.0f}$ · أفضلُها {e.max():,.0f}$")
+if __name__ == "__main__":
+    print(f"══ المنظومةُ اليوميّة من {START:,.0f}$ · ‏IVM={IVM} · {'أسبوعٌ يقف عند −%d٪ · ' % (WEEK_STOP * 100) if WEEK_STOP else ''}{'حدٌّ %d٪ · ' % (FRAC * 100) if FRAC else ''}{'صفقةٌ في اليوم · ' if ONE else ''}{'الأبعدُ أوّلاً' if OTM else ''}")
+    pts, n = simulate(days[260], days[-1])
+    report("2006→2026 كاملة", pts, n)
+    print("  سنةً سنة (كلُّ سنةٍ تبدأ من جديد بـ1,000$):")
+    ends = []
+    for y in range(2006, 2027):
+        pts, n = simulate(f"{y}-01-01", f"{y}-12-31")
+        if pts:
+            ends.append(pts[-1][1])
+            report(f"   {y}", pts, n)
+    e = np.array(ends)
+    print(f"  ⇐ سنواتٌ رابحة {np.mean(e > START) * 100:.0f}% · وسيطُ نهاية السنة {np.median(e):,.0f}$ · أسوؤها {e.min():,.0f}$ · أفضلُها {e.max():,.0f}$")
