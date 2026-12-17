@@ -67,7 +67,8 @@ for (const [label, vp, cols] of [["الجوال", { width: 390, height: 844, isM
   // ١ · ‏D736 (المالك 2026-11-15): «ألغِ الشركات، ما أشوف لها داعي» — غرفةُ التداول تبويبان: «الرسم البياني» و«مختبر الأبحاث»،
   //     ولا شبكةَ بطاقاتٍ فيها؛ والرابطُ القديم ?tab=board يفتح الرسم. (كان هنا فحصُ شبكة البطاقات · D677 · D685)
   await page.goto(`http://localhost:${PORT}/watchlist?tab=board`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(2500);
+  await page.waitForSelector('[data-role="room-tab"]', { timeout: 20000 }).catch(() => {});   /* ‏D1081: لا انتظارَ ثابتاً قبل قراءة التبويبات — تُترجَم على البارد وسط اللجنة */
+  await page.waitForTimeout(400);
   const wl = await page.evaluate(() => {
     const W = document.documentElement.clientWidth;
     const main = document.querySelector(".app-main");
