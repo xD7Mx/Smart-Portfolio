@@ -80,6 +80,11 @@ OC.chain = fake_chain
 async def reg_down():
     return "down"
 U.regime_now = reg_down
+
+
+async def _no_gap():                                                   # ‏D1084: فجوةُ SPY ثابتةٌ في الحارس لا من السوق الحيّ
+    return None
+T.spy_gap = _no_gap
 st = T.fresh(12000, True, "us")                                     # ‏D1053: عقدٌ لكلّ 2,000$ — 12,000$ تتّسع لستّة
 st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030: حدُّ قاعدة الاتّجاه لا يمسّ هذا المسار (‏200$ له وحده)
 asyncio.run(T._fwd_hunt(st, NOW))

@@ -56,3 +56,4 @@ docker/certbot-www/
 # ‏D892: روابطُ البريد (بصماتٌ لا نصوص) وعدّادُ البريد الصادر — ملفّاتُ تشغيلٍ لا تُتتبَّع
 auth_tokens.json
 mail_quota.json
+scripts/research/saqr_paths/data/

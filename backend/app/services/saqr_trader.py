@@ -866,6 +866,21 @@ def fwd_exit(p: dict, bid: float | None, now: datetime) -> tuple[str, str] | Non
     return None
 
 
+# ‏D1084 (المالك 2026-12-17 بعد صورة المنافس «كلُّها دخلناها مع الافتتاح» ومحفظتُنا حمراء: افتتح SPY ‏+1.26٪ وصعد، واشترى التدفّقُ عقدَي بيعٍ
+# عند 10:10 فهبطا نصفَهما): يومُ الفجوة الصاعدة لا عقودَ بيعٍ فيه — على 22 سنة (بلاك-شولز · ×1.3 · ×1.6 · ×2.0) وسنتين بالساعة (دخولٌ 10:30)
+# القاعدةُ بلا أيّام الفجوة الصاعدة ≥ 0.5٪ أعلى في النصفين بكلّ معايرة (‏H029)، ويومُها أضعفُ أيّامها؛ وعقدُ الشراء فيه لم يجتز الساعيّ (‏H030)
+FWD_GAP_UP = 0.005
+
+
+async def spy_gap() -> float | None:
+    """فجوةُ افتتاح SPY اليوم — أو None إن تعذّرت (فلا يُمنع الدخولُ بلا قراءة)."""
+    try:
+        from app.services.live_quote import yahoo_quotes
+        return gap_of((await asyncio.wait_for(yahoo_quotes(["SPY"]), 15)).get("SPY") or {})
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
 async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     """صيدُ الاختبار الأماميّ من تنبيهات اليوم الحيّة باتّجاه السوق."""
     from app.services import uoa
@@ -885,6 +900,12 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     if not want:
         meta["why"] = ("السوقُ صاعد — عقودُ الشراء لم تجتز القياس (دون الدخول العشوائيّ على 22 سنة)، فلا دخول." if reg == "up"
                        else "السوقُ متذبذب — لا دخولَ حتى يتّضح اتّجاهُه.")
+        return None
+    g = await spy_gap()                                           # ‏D1084
+    meta["gap"] = round(g * 100, 2) if g is not None else None
+    if g is not None and g >= FWD_GAP_UP:
+        meta["why"] = (f"افتتح SPY صاعداً {g * 100:+.2f}٪ — عقودُ البيع في يوم الفجوة الصاعدة أضعفُ أيّام المسار، والقاعدةُ بدونها أعلى في النصفين"
+                       " على 22 سنة وبالساعة، فلا دخولَ اليوم.")
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
                     and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"
