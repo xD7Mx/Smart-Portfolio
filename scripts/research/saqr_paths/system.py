@@ -76,6 +76,8 @@ WEEK_STOP = float(os.environ.get("WEEK_STOP", "0"))   # خطّةُ دعم: لا 
 FRAC = float(os.environ.get("FRAC", "0"))             # تعظيمُ القيمة: حدُّ الصفقة نسبةٌ من المحفظة فوق 200$ متى كبرت
 ONE = os.environ.get("ONE") == "1"                    # صفقةٌ واحدةٌ في اليوم (الفجوةُ أوّلاً)
 OTM = os.environ.get("OTM") == "1"                    # التدفّقُ من الأبعد عن السعر إلى الأقرب
+LIVE = os.environ.get("LIVE", "1") == "1"             # الحجمُ كما يعمل الحيّ (افتراضاً)
+DAYB = os.environ.get("DAYB") == "1"                  # ‏D1089: حدُّ المسار لليوم كلِّه
 
 
 def simulate(d0, d1, start=START, day_stop=None):
@@ -105,7 +107,13 @@ def simulate(d0, d1, start=START, day_stop=None):
                 n[path + "_skip"] += 1
                 continue
             cost, r = o
-            q = max(1, min(cap, int(budget // cost))) if path == "fwd" else 1
+            per = int(budget // cost)
+            # الحجمُ كما في الحيّ: التدفّقُ حتى ‏cap صفقةً في اليوم (عقدٌ لكلّ 2,000$) لكلٍّ منها ‏budget//cost — وصفقاتُ اليوم متلازمة (‏H009)
+            # فتُحسب بعائدٍ واحد؛ و‏LIVE=0 يعيد الحجمَ القديم في القياس (‏min(cap, budget//cost) عقداً في اليوم)
+            if DAYB:                                      # ‏D1089 المقترح: حدُّ المسار لليوم كلِّه (لا لكلّ صفقة) — عقودُه ‏budget//cost
+                q = max(1, per)
+            else:
+                q = (cap * per if LIVE else max(1, min(cap, per))) if path == "fwd" else max(1, per if LIVE else 1)
             if q * cost + 2 * FEE * q > eq:
                 continue
             pl += q * cost * r - 2 * FEE * q
