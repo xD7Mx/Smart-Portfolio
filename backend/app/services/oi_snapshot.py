@@ -1,0 +1,74 @@
+"""‏D1078 — لقطةُ العقود القائمة اليوميّة لكلّ سعر تنفيذ (‏SPY · QQQ · IWM).
+
+المالك 2026-12-17: «نعم ابدأ الحفظ، لكن إذا كانت غيرَ مجديةٍ أو تأخذ مساحةً من الذاكرة فلنوفّر العناء والجهد». فهي صغيرةٌ عمداً:
+مرّةً في اليوم بعد الافتتاح (العقودُ القائمة تُحدَّث قبله)، الآجالُ حتى 14 يوماً، وأسعارُ التنفيذ في ‏±8٪ من السعر، ملفٌّ مضغوطٌ واحدٌ
+لليوم (نحو عشرات الكيلوبايتات)، ويُحذف ما مضى عليه 400 يوم. وغايتُها قياسُ مستويات «جاما» وحوائط الشراء والبيع الحقيقيّة (‏H025) بعد
+شهرين أو ثلاثة — فإن لم تجتز القياسَ أُوقف الحفظ. والقياسُ البديلُ اليوم (الأسعارُ المستديرة حيث تتكدّس العقود) لم يجد لها أثراً (‏H026).
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+from datetime import datetime, timedelta
+
+UNIV = ["SPY", "QQQ", "IWM"]
+MAX_DTE, BAND, KEEP_DAYS = 14, 0.08, 400
+
+
+def _dir() -> str:
+    d = os.path.join(os.environ.get("SP_STATE_DIR", "/app/storage"), "oi")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def prune(today: str, keep: int = KEEP_DAYS) -> int:
+    """يحذف لقطاتٍ مضى عليها أكثرُ من ‏keep يوماً — ويعيد عددَها."""
+    cut = (datetime.fromisoformat(today) - timedelta(days=keep)).date().isoformat()
+    n = 0
+    for f in os.listdir(_dir()):
+        if f.endswith(".json.gz") and f[:10] < cut:
+            os.remove(os.path.join(_dir(), f))
+            n += 1
+    return n
+
+
+async def snap(now: datetime | None = None) -> dict:
+    """لقطةُ اليوم إن لم تكن — {‏bytes · rows} أو سببُ تركها."""
+    from app.services.market_session import NY
+    from app.services.options_chain import chain
+    now = now or datetime.now(NY)
+    today = now.astimezone(NY).date().isoformat()
+    path = os.path.join(_dir(), f"{today}.json.gz")
+    if os.path.exists(path):
+        return {"skip": "لقطةُ اليوم موجودة"}
+    out, rows = {"date": today, "at": now.isoformat(), "band": BAND, "max_dte": MAX_DTE, "syms": {}}, 0
+    for sym in UNIV:
+        base = await chain(sym)
+        px = (base or {}).get("price")
+        if not px:
+            continue
+        exps = {}
+        for e in (base or {}).get("expirations") or []:
+            if (e.get("dte") or 0) > MAX_DTE:
+                continue
+            ch = await chain(sym, e["t"])
+            book: dict[float, list] = {}
+            for side, i in (("calls", 0), ("puts", 1)):
+                for r in (ch or {}).get(side) or []:
+                    k = r.get("strike")
+                    if not k or abs(k / px - 1) > BAND:
+                        continue
+                    b = book.setdefault(float(k), [None, None, None, None])
+                    b[i], b[2 + i] = r.get("oi"), r.get("iv")
+            exps[e["date"]] = [[k, *v] for k, v in sorted(book.items())]
+            rows += len(exps[e["date"]])
+        out["syms"][sym] = {"price": px, "exp": exps}
+    if not rows:
+        return {"skip": "لا سلسلةَ اليوم"}
+    data = gzip.compress(json.dumps(out, separators=(",", ":")).encode("utf-8"))
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+    return {"bytes": len(data), "rows": rows, "pruned": prune(today)}

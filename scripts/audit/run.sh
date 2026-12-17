@@ -704,6 +704,7 @@ python3 scripts/audit/broker_mirror_d1071.py || _note "$LINENO"   # ‏D1071 · 
 python3 scripts/audit/saqr_method_d1073.py || _note "$LINENO"   # ‏D1073: منهجيّةُ صقر وسجلُّ فرضيّاتها — المعتمَدُ بقراره، والمختبرُ بفرضيّته، ولا مرفوضَ يجري
 python3 scripts/audit/saqr_review_d1074.py || _note "$LINENO"   # ‏D1074: هدفُ اليوم لا يمسّ مراكزَ المسارات، وعقدُ اليوم يُباع ولو غابت سلسلتُه
 python3 scripts/audit/gap_d1077.py || _note "$LINENO"   # ‏D1077: مسارُ الفجوة — فجوةٌ هابطة 1٪ ⇐ عقدُ شراءٍ لأجل اليوم فوق الافتتاح بـ1٪، ×4 وإلا 15:45
+python3 scripts/audit/oi_d1078.py || _note "$LINENO"   # ‏D1078: لقطةُ العقود القائمة اليوميّة — صغيرةٌ مضغوطة، ولقياس حوائط جاما لاحقاً
 python3 scripts/audit/flow_d1030.py || _note "$LINENO"   # ‏D1030: التدفّقُ غيرُ الاعتياديّ مسارٌ ثانٍ بجانب قاعدة الاتّجاه
 python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الصفقات» — ترشيحٌ ثمّ دخولٌ ثمّ خروج
 _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال

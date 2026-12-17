@@ -526,6 +526,19 @@ async def job_presession():
         logger.error(f"خطّةُ ما قبل الافتتاح: {e}")
 
 
+async def job_oi_snapshot():
+    """‏D1078: لقطةُ العقود القائمة اليوميّة (‏SPY · QQQ · IWM) بعد الافتتاح الأمريكيّ — صغيرةٌ مضغوطة، ويُحذف ما مضى عليه 400 يوم."""
+    try:
+        from app.services.live_quote import sessions
+        if ((await sessions()).get("us") or {}).get("state") != "open":
+            return
+        from app.services import oi_snapshot
+        r = await oi_snapshot.snap()
+        logger.info(f"لقطةُ العقود القائمة: {r}")
+    except Exception as e:
+        logger.error(f"لقطةُ العقود القائمة: {type(e).__name__}")
+
+
 async def job_uoa_night():
     """‏D1016: ليلاً بعد إغلاق السوق الأمريكيّ — تُستبدل عيّناتُ اليوم بشموع المصدر اليومية، ثمّ يُملأ الماضي بحصّته حتى يكتمل.
     وبعد الإقلاع أيضاً (‏uoa_night_boot) فلا ينتظر الماضي ليلةً كاملة — والجلسةُ مفتوحةً لا يعمل (حصّتُها للحيّ)."""
@@ -1088,6 +1101,7 @@ def start_scheduler():
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017
     _scheduler.add_job(job_presession, CronTrigger(day_of_week=US_TRADING_DAYS, hour="15,16", minute=45), id="presession", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1018
     _scheduler.add_job(job_uoa_night, CronTrigger(hour=1, minute=20), id="uoa_night", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1016
+    _scheduler.add_job(job_oi_snapshot, CronTrigger(day_of_week=US_TRADING_DAYS, hour=17, minute=50), id="oi_snapshot", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1078: 9:50 بتوقيت نيويورك شتاءً
     # ‏D764: صقر السعوديّ — كلَّ خمس دقائق في جلسة تداول (10:00–15:00) من الأحد إلى الخميس
     _scheduler.add_job(job_saqr_sa_cycle, CronTrigger(day_of_week=TRADING_DAYS, hour="10-14", minute="*/5"), id="saqr_sa_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D771: قائمةُ صقر تُبنى من دورته في الجلسة (saqr_list.kick) — خارجها يُصفّر المصدرُ العرضَ والطلب (قيس)
