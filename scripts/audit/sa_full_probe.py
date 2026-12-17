@@ -20,6 +20,32 @@ import numpy as np                                   # noqa: E402
 COST = 0.00255
 
 
+async def _daily(sym: str) -> list:
+    """اليوميُّ بكامل التاريخ المتاح: ‏range=max يُرجع شموعاً أسبوعيّةً وشهريّةً لأكثر الأسهم (أوّلُ تشغيل: 59 سهماً و877 يوماً منذ 2017)،
+    فيُطلب بفترةٍ صريحة ‏period1=0 · ‏period2=الآن بفاصلٍ يوميّ."""
+    import time
+    from datetime import datetime, timezone
+    import httpx
+    async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}) as c:
+        for host in ("query1", "query2"):
+            r = await c.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?period1=0&period2={int(time.time())}&interval=1d")
+            res = (r.json().get("chart", {}).get("result") or [None])[0] if r.status_code == 200 else None
+            if res:
+                break
+        else:
+            return []
+    if (res.get("meta") or {}).get("dataGranularity") != "1d":
+        return []
+    q = (res.get("indicators", {}).get("quote") or [{}])[0]
+    out = []
+    for i, t in enumerate(res.get("timestamp") or []):
+        row = {k: (q.get(k) or [None] * (i + 1))[i] for k in ("open", "high", "low", "close", "volume")}
+        if row["close"] is None:
+            continue
+        out.append({"date": datetime.fromtimestamp(t, tz=timezone.utc).date().isoformat(), **row})
+    return out
+
+
 async def main() -> None:
     from app.services import bars as B
     from app.services import tadawul_market as TM
@@ -33,7 +59,7 @@ async def main() -> None:
             print("الحصّةُ نفدت — يتوقّف الجلب"); break
         record("yahoo")
         try:
-            b = B.clean_daily(await asyncio.wait_for(M._yahoo()._fetch_chart_points(f"{s}.SR", "max", "1d"), 40))
+            b = B.clean_daily(await asyncio.wait_for(_daily(f"{s}.SR"), 40))
         except Exception:                                  # noqa: BLE001
             continue
         b = [x for x in b if x.get("close") and x.get("high") and x.get("low") and x.get("open")]
@@ -48,7 +74,8 @@ async def main() -> None:
         idx = np.array([Di[d] for d in ds])
         O[k, idx], H[k, idx], L[k, idx], C[k, idx], V[k, idx] = a[:, 0], a[:, 1], a[:, 2], a[:, 3], a[:, 4]
     first = {s: days[int(np.argmax(~np.isnan(C[k])))] for k, s in enumerate(S)}
-    print(f"أسهم {len(S)} · أيّام {N} · من {days[0]} إلى {days[-1]} · أقدمُ عشرة: {sorted(first.values())[:10]}")
+    print(f"أسهم {len(S)} من {len(syms)} · أيّام {N} · من {days[0]} إلى {days[-1]} · أقدمُ عشرة: {sorted(first.values())[:10]}")
+    print("   الأسهمُ بحسب سنة البداية: " + " · ".join(f"{y}:{n}" for y, n in sorted(__import__('collections').Counter(v[:4] for v in first.values()).items())))
     from numpy.lib.stride_tricks import sliding_window_view as SW
     VAL = (C.astype(np.float64) * V)
     med = np.full((len(S), N), np.nan)
