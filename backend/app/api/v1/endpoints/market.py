@@ -2583,6 +2583,16 @@ async def saqr_broker():
     return success_response(await BK.view())
 
 
+@router.post("/saqr/broker/reconnect", dependencies=[Depends(require_owner)])
+async def saqr_broker_reconnect():
+    """‏D1091 (المالك 2026-12-18): «زرُّ تحديثٍ يدويّ… لمثل هذه الظروف» — تُعاد البوّابةُ بدخولٍ جديد، والحالُ يُقرأ بعدها."""
+    from app.services import broker_ibkr as BK
+    res, err = await BK.reconnect()
+    if res is None:
+        raise HTTPException(status_code=409 if err and "قبل قليل" in err else 502, detail=err or "تعذّرت إعادةُ الاتّصال.")
+    return success_response({"restarting": True})
+
+
 @router.post("/saqr/run", dependencies=[Depends(require_owner)])
 async def saqr_run(payload: dict | None = None):
     """دورةٌ الآن بأمر المالك (صيدٌ وإن لم تحن العشرون دقيقة) — في الخلفية، واللوحةُ تتابع."""

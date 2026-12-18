@@ -87,6 +87,11 @@ async def cancel(prefix: str) -> tuple[dict | None, str | None]:
     return await _post("/cancel", {"prefix": prefix})
 
 
+async def reconnect() -> tuple[dict | None, str | None]:
+    """‏D1091: إعادةُ البوّابة بطلب المالك (زرُّ «تحديث» في «الوسيط» والاتّصالُ منقطع) — دخولٌ جديدٌ خلال دقيقتين."""
+    return await _post("/reconnect", {}, timeout=10.0)
+
+
 # ‏D1066: آخرُ لقطةٍ صحيحةٍ في ذاكرة الخادم — فإن انقطعت البوّابةُ عُرضت بوقتها موسومةً «آخرُ قراءة»، لا أرقاماً حيّةً ولا مقدَّرة
 _LAST: dict = {}
 

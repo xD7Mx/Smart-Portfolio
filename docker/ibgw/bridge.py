@@ -183,9 +183,10 @@ class Link:
             await asyncio.sleep(REFUSE_S if self.refused else RETRY_S)
 
     async def probe(self) -> bool:
-        """الحسابُ يجيب؟ — ما فشل في الحادثة: الاتّصالُ قائمٌ وملخّصُ الحساب لا يأتي."""
+        """البوّابةُ تجيب؟ — ‏D1090 (2026-12-18: انقطع الوسيطُ بعد الإعادة الليليّة مرّةً ثانيةً والحارسُ يراه سليماً): ملخّصُ الحساب يأتي من
+        ذاكرة ‏ib_async بعد أوّل طلبٍ فلا يكشف شيئاً، والذي توقّف هو التنفيذات — فيُسأل عنها هي (طلبٌ إلى البوّابة في كلّ مرّة)."""
         try:
-            await asyncio.wait_for(self.ib.accountSummaryAsync(self.accts[0]), PROBE_T)
+            await asyncio.wait_for(self.ib.reqExecutionsAsync(), PROBE_T)
             return True
         except Exception:
             return False
@@ -368,6 +369,13 @@ async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b""
     tok = token()
     if not tok or not hmac.compare_digest(hdr.get("x-bridge-token", ""), tok):
         return 401, {"error": "رمزُ الوسيط مفقودٌ أو غيرُ مطابق"}
+    if method == "POST" and path == "/reconnect":
+        # ‏D1091 (المالك 2026-12-18: «ضع حالةَ الاتّصال بالوسيط وبنفس الصفّ زرَّ تحديثٍ يدويّ… لمثل هذه الظروف أعمل له تحديثاً بنفسي»):
+        # إعادةُ الحاوية كلِّها لدخولٍ جديد — ما أصلح العطلَ مرّتين — ولا تُعاد قبل دقيقتين من آخر إعادة؛ والأوامرُ المودَعة عند IBKR باقية
+        if uptime_s() < 120:
+            return 429, {"error": "أُعيدت البوّابةُ قبل قليل — تتّصل الآن"}
+        asyncio.get_running_loop().call_later(1.0, link.kill)
+        return 202, {"restarting": True}
     if method == "POST" and path in ("/order", "/cancel"):
         # ‏D1070: الأوامرُ — وبلا ‏IBKR_READONLY=no تُرفض كلُّها
         if not orders_on():
@@ -392,6 +400,7 @@ async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b""
         try:
             return 200, await link.snapshot()
         except asyncio.TimeoutError:
+            link.bad_since = link.bad_since or time.time()          # ‏D1090: لقطةٌ لا تأتي عطلٌ يراه الحارسُ أيضاً
             return 504, {"error": "لم تردّ البوّابةُ في وقتها"}
     return 404, {"error": "لا مسارَ بهذا الاسم"}
 

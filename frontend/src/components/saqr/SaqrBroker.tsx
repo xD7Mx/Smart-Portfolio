@@ -2,7 +2,9 @@
    المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
    ما يُعرض هو ما أكّدته IBKR لا ما نواه صقر: بلا ربطٍ لا تظهر البطاقة، والانقطاعُ يُقال بسببه، وآخرُ قراءةٍ تُعرض بوقتها موسومةً بها،
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
@@ -48,17 +50,44 @@ function Sleeve({ name, a, usd, susd, sub }: { name: string; a: SleeveAgg; usd: 
   );
 }
 
+/* ‏D1091 (المالك 2026-12-18: «صفُّ أوامر صقر مفعّلة مكانُه في الإعدادات لا في الواجهة — الواجهةُ بسيطةٌ واحترافية»): مفتاحُ إرسال أوامر صقر
+   إلى IBKR وسببُ إيقافه الآليّ في «الإعدادات» */
+export function SaqrBrokerSwitch() {
+  const owner = useAuthStore((st: any) => st.isOwner);
+  const v = useBroker(!!owner).data;
+  const sl = useSaqr("us").data?.sleeves;
+  const qc = useQueryClient();
+  const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrSettings({ broker: on }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
+  if (!owner || !v?.linked || !sl) return null;
+  return (
+    <section className="sqb-switch card" data-role="sqb-switch">
+      <div className="sqb-sw">
+        <span className="sqb-sw-l">أوامر صقر إلى IBKR</span>
+        <span className={"sq-pill " + (sl.on ? "s-open" : "s-closed")} data-role="sqb-on">{sl.on ? "مفعَّلة" : "موقوفة"}</span>
+        <button type="button" className="sq-btn" data-role="sqb-toggle" disabled={toggle.isPending} onClick={() => toggle.mutate(!sl.on)}>
+          {sl.on ? "إيقاف" : "تفعيل"}
+        </button>
+      </div>
+      {sl.paused && sl.why && <p className="sqb-err" data-role="sqb-paused">{sl.why}</p>}
+    </section>
+  );
+}
+
 export default function SaqrBroker() {
   const owner = useAuthStore((st: any) => st.isOwner);
   const q = useBroker(!!owner);
   const v = q.data;
   const sq = useSaqr("us").data;
-  const qc = useQueryClient();
-  const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrSettings({ broker: on }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
+  /* ‏D1091 (المالك: «بدل جملة لم تردّ البوّابة في وقتها — حالةُ الاتّصال، وبنفس الصفّ زرُّ تحديثٍ يدويّ»): متّصلٌ ⇐ يُقرأ الحسابُ الآن،
+     ومنقطعٌ ⇐ تُعاد البوّابةُ بدخولٍ جديد (نحو دقيقتين) ويُتابَع حتى تتّصل */
+  const [retry, setRetry] = useState<number>(0);
+  const re = useMutation({ mutationFn: () => marketApi.saqrBrokerReconnect(), onSettled: () => { setRetry(Date.now() + 4 * 60e3); setTimeout(() => q.refetch(), 15e3); } });
   if (!owner || !v || !v.linked) return null;
   const sl = sq?.sleeves;
   const snap = v.snapshot ?? v.stale;
   const live = v.connected && !!v.snapshot;
+  const waking = !live && (re.isPending || Date.now() < retry);
+  const refresh = () => (live ? q.refetch() : re.mutate());
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
   const sm = snap?.summary;
   const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, 0)} />);
@@ -67,21 +96,18 @@ export default function SaqrBroker() {
     <section className="sqb card card-rise" data-role="sqb" data-live={live ? "1" : "0"}>
       <header className="sqb-head">
         <b className="sqb-name">حساب IBKR التجريبي</b>
-        <span className={"sq-pill " + (live ? "s-open" : "s-pre")} data-role="sqb-state">{live ? "متّصل" : "انقطع الاتصال"}</span>
+        <span className={"sq-pill " + (live ? "s-open" : waking ? "s-pre" : "s-closed")} data-role="sqb-state">
+          {live ? "متّصل" : waking ? "يعيد الاتصال…" : "غير متّصل"}
+        </span>
         {v.health?.readonly !== false && <span className="sq-pill s-closed" data-role="sqb-ro">قراءةٌ فقط</span>}
         {snap && <span className="sqb-at" data-role="sqb-at">{live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /> · <Num v={snap.account} /></span>}
+        <button type="button" className="sq-btn sqb-refresh" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || q.isFetching || waking}
+          aria-label={live ? "تحديث" : "إعادة الاتصال"} title={live ? "تحديث" : "إعادة الاتصال"}>
+          <RefreshCw size={14} className={q.isFetching || waking ? "spin" : ""} aria-hidden /> تحديث
+        </button>
       </header>
-      {!live && <p className="sqb-err" data-role="sqb-err">{v.err || "تعذّر الوصول إلى البوّابة."}</p>}
       {sl && (
         <div className="sqb-sleeves" data-role="sqb-sleeves">
-          <div className="sqb-sw">
-            <span className="sqb-sw-l">أوامر صقر إلى IBKR</span>
-            <span className={"sq-pill " + (sl.on ? "s-open" : "s-closed")} data-role="sqb-on">{sl.on ? "مفعَّلة" : "موقوفة"}</span>
-            <button type="button" className="sq-btn" data-role="sqb-toggle" disabled={toggle.isPending} onClick={() => toggle.mutate(!sl.on)}>
-              {sl.on ? "إيقاف" : "تفعيل"}
-            </button>
-          </div>
-          {sl.paused && sl.why && <p className="sqb-err" data-role="sqb-paused">{sl.why}</p>}
           <ul className="sqb-list">
             <Sleeve name="حصّة صقر" a={sl.main} usd={usd} susd={susd} sub="مسار التدفّق" />
             {Object.entries(sl.labs).map(([k, L]) => <Sleeve key={k} name="المختبر" a={L} usd={usd} susd={susd} sub={L.label} />)}

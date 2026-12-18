@@ -5847,6 +5847,12 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sqb-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sqb-sw-l { font-size: 13px; font-weight: 800; color: var(--ink); }
 .sqb-sw .sq-btn { min-height: 32px; flex: 0 0 auto; }
+/* ‏D1091: حالُ الاتّصال وزرُّ «تحديث» في صفّ العنوان، ومفتاحُ أوامر صقر في «الإعدادات» */
+.sqb-refresh { min-height: 32px; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+.sqb-refresh .spin { animation: sqbSpin 1s linear infinite; }
+@keyframes sqbSpin { to { transform: rotate(360deg); } }
+.sqb-switch { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: right; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .sqb-refresh .spin { animation: none; } .sqb-switch { animation: none; } }
 .sqb-tag { font-size: 10.5px; padding: 1px 7px; vertical-align: middle; }
 @media (max-width: 480px) { .sqb-figs { gap: 6px; } .sqb-figs b { font-size: 14.5px; } }   /* ‏D1067: ثلاثةٌ في الصفّ على الجوال أيضاً — لا يتيمَ في صفٍّ ثانٍ */
 @media (prefers-reduced-motion: reduce) { .sqb, .sqb-list li { animation: none; } }

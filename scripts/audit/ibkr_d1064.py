@@ -469,6 +469,19 @@ class HangIB(FakeIB):
             await asyncio.sleep(5)
         return await super().accountSummaryAsync(acct)
 
+    async def reqExecutionsAsync(self):                              # ‏D1090: ما توقّف فعلاً بعد الإعادة الليليّة
+        if self.hang:
+            await asyncio.sleep(5)
+        return await super().reqExecutionsAsync()
+
+
+class CachedIB(HangIB):                                             # ‏D1090: ملخّصُ الحساب من الذاكرة يجيب والتنفيذاتُ لا تجيب
+    async def accountSummaryAsync(self, acct):
+        return await FakeIB.accountSummaryAsync(self, acct)
+
+    async def reqExecutionsAsync(self):                              # تنقضي المهلةُ (بلا انتظارها في الحارس)
+        raise asyncio.TimeoutError
+
 
 async def watchdog():
     import datetime as _dt
@@ -491,6 +504,21 @@ async def watchdog():
     out["heal"] = (await ok.watch_step(t0 + 30, WED, 9e9), ok.bad_since)
     ref = BR.Link(FakeIB(["U7654321"])); await ref.connect_once()
     out["ref"] = await ref.watch_step(t0 + BR.DEAD_S * 9, WED, 9e9)
+    ca = BR.Link(CachedIB(["DU1234567"])); await ca.connect_once()          # ‏D1090
+    out["cached"] = await ca.watch_step(t0, WED, 9e9)
+    BR.token = lambda: "t0k"
+    sn = BR.Link(CachedIB(["DU1234567"])); await sn.connect_once()
+    code504, _ = await BR.route(sn, "GET", "/snapshot", {"x-bridge-token": "t0k"})
+    out["snap504"] = (code504, sn.bad_since is not None)
+    kills2 = []
+    rc = BR.Link(FakeIB(["DU1234567"])); await rc.connect_once(); rc.kill = lambda: kills2.append(1)
+    BR.uptime_s = lambda: 30.0
+    young = await BR.route(rc, "POST", "/reconnect", {"x-bridge-token": "t0k"})
+    BR.uptime_s = lambda: 9e9
+    ok = await BR.route(rc, "POST", "/reconnect", {"x-bridge-token": "t0k"})
+    await asyncio.sleep(1.2)
+    noauth = await BR.route(rc, "POST", "/reconnect", {})
+    out["reconnect"] = (young[0], ok[0], len(kills2), noauth[0])
     return out
 
 
@@ -504,5 +532,10 @@ br = rd("docker/ibgw/bridge.py")
 check("asyncio.ensure_future(link.watch())" in br and "os.kill(1, signal.SIGTERM)" in br and "restart: unless-stopped" in rd("docker-compose.yml"),
       "١٢ج الحارسُ يعمل مع الوسيط، والإعادةُ بإنهاء العمليّة الأولى فيعيد دوكر الحاويةَ (unless-stopped) ببيانات الدخول المربوطة")
 
+check(W["cached"] == "reconnect" and W["snap504"] == (504, True),
+      "١٢د ‏D1090 الحارسُ يسأل عن التنفيذات لا ملخّصِ الحساب المخبوء — فيكشف بوّابةً تجيب من ذاكرتها ولا تجيب عن التنفيذات، ولقطةٌ لا تأتي (504) تُحسب عطلاً",
+      str((W["cached"], W["snap504"])))
+check(W["reconnect"] == (429, 202, 1, 401),
+      "١٢هـ ‏D1091 «تحديث» من «الوسيط» يعيد الحاويةَ لدخولٍ جديد (202) — لا قبل دقيقتين من آخر إعادة (429)، ولا بلا رمز (401)", str(W["reconnect"]))
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

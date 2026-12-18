@@ -21,7 +21,7 @@ import SaqrUnusual from "./SaqrUnusual";
 import SaqrJourney from "./SaqrJourney";
 import SaqrPeak from "./SaqrPeak";
 import SaqrPerf from "./SaqrPerf";
-import SaqrBroker from "./SaqrBroker";
+import SaqrBroker, { SaqrBrokerSwitch } from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -715,6 +715,7 @@ export default function SaqrDesk() {
 
         {tab === "rules" && <SaqrPaths s={s} owner={owner} market={sa ? "sa" : "us"} />}
         {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!tools} />}
+        {tab === "rules" && !sa && <SaqrBrokerSwitch />}
 
         {tab === "rules" && sa && tools && (
           <div className="sq-grid">
