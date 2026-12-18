@@ -888,6 +888,27 @@ async def spy_gap() -> float | None:
         return None
 
 
+# ‏D1093 (عتابُ المالك 2026-12-18: «لماذا اختار عقدَ بيعٍ والسوقُ صاعد؟» — ثالثُ بيعٍ خاسرٍ في ثلاثة أيّامٍ صعد فيها SPY من 696 إلى 726، والمتوسّطان
+# ما زالا «هابطاً»): المتوسّطان يتأخّران عند الانعطاف، فحركةُ اليومين الأخيرين تكشفه — بعد يومين صعد فيهما SPY ‏2٪ فأكثر لا عقودَ بيعٍ
+# (‏H043: بالساعة سنتين −87٪ للصفقة في النصفين، والقاعدةُ بدونها أعلى في النصفين بكلّ معايرة؛ ويوميّاً 22 سنة أعلى إجمالاً وفي النصف الثاني)
+FWD_RALLY2 = 0.02
+
+
+async def spy_rally2(now: datetime) -> float | None:
+    """حركةُ SPY في الجلستين المكتملتين الأخيرتين (إغلاقُ الأمس ÷ إغلاق ما قبله بجلستين − 1) — أو None إن تعذّرت."""
+    try:
+        from app.services.market_data import market_service as M
+        from app.services.market_session import NY
+        from app.services.uoa import _bdate
+        today = now.astimezone(NY).date().isoformat()
+        rows = sorted((_bdate(b), b.get("close")) for b in (await asyncio.wait_for(M.get_bars("SPY", "1d"), 30) or [])
+                      if _bdate(b) and isinstance(b.get("close"), (int, float)))
+        c = [x for d, x in rows if d < today]
+        return c[-1] / c[-3] - 1 if len(c) >= 3 and c[-3] > 0 else None
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
 async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     """صيدُ الاختبار الأماميّ من تنبيهات اليوم الحيّة باتّجاه السوق."""
     from app.services import uoa
@@ -918,6 +939,12 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     if g is not None and g >= FWD_GAP_UP:
         meta["why"] = (f"افتتح SPY صاعداً {g * 100:+.2f}٪ — عقودُ البيع في يوم الفجوة الصاعدة أضعفُ أيّام المسار، والقاعدةُ بدونها أعلى في النصفين"
                        " على 22 سنة وبالساعة، فلا دخولَ اليوم.")
+        return None
+    r2 = await spy_rally2(now)                                    # ‏D1093
+    meta["rally2"] = round(r2 * 100, 2) if r2 is not None else None
+    if r2 is not None and r2 >= FWD_RALLY2:
+        meta["why"] = (f"صعد SPY {r2 * 100:+.2f}٪ في الجلستين الأخيرتين — بعد ارتدادٍ كهذا يتأخّر المتوسّطان عن الانعطاف، وعقودُ البيع فيه خاسرةٌ"
+                       " بالساعة سنتين في النصفين، فلا دخولَ اليوم.")
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
                     and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"

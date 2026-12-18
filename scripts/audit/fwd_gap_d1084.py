@@ -53,6 +53,11 @@ OC.chain = chain
 U.regime_now = down
 
 
+async def _no_rally(now=None):                                       # ‏D1093: حركةُ اليومين ثابتةٌ في الحارس
+    return None
+T.spy_rally2 = _no_rally
+
+
 def run(g):
     async def gap():
         if isinstance(g, Exception):
