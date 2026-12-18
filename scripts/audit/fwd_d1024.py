@@ -90,6 +90,11 @@ T.spy_gap = _no_gap
 async def _no_rally(now=None):                                        # ‏D1093: حركةُ اليومين ثابتةٌ في الحارس
     return None
 T.spy_rally2 = _no_rally
+
+
+async def _no_pivot(now=None):                                        # ‏D1094: المحورُ ثابتٌ في الحارس
+    return None, None
+T.spy_pivot = _no_pivot
 st = T.fresh(12000, True, "us")                                     # ‏D1053: عقدٌ لكلّ 2,000$ — 12,000$ تتّسع لستّة
 st["settings"] = {**(st.get("settings") or {}), "per_trade": 1500}   # ‏D1030: حدُّ قاعدة الاتّجاه لا يمسّ هذا المسار (‏200$ له وحده)
 asyncio.run(T._fwd_hunt(st, NOW))

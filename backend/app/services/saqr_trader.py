@@ -909,6 +909,28 @@ async def spy_rally2(now: datetime) -> float | None:
         return None
 
 
+# ‏D1094 (المالك 2026-12-18: «اقترح منهجيّةً لنقطة محور السوق اليوميّة كنقطةٍ فاصلةٍ بين الاتّجاه الصاعد والهابط»): لا عقودَ بيعٍ والسعرُ فوق محور
+# اليوم (‏P = (أعلى + أدنى + إغلاق الأمس) ÷ 3 لـSPY) — يوميّاً 2006–2026 البيعُ دون المحور +38.3٪ مقابل +23.0٪ فوقه، وبالساعة سنتين +32.0٪
+# مقابل −5.7٪، والقاعدةُ به أعلى في النصفين بالطريقين وبكلّ معايرة (‏H046)
+async def spy_pivot(now: datetime) -> tuple[float | None, float | None]:
+    """(سعرُ SPY الآن، محورُ اليوم من أعلى الأمس وأدناه وإغلاقه) — أو None لما تعذّر."""
+    try:
+        from app.services.live_quote import yahoo_quotes
+        from app.services.market_data import market_service as M
+        from app.services.market_session import NY
+        from app.services.uoa import _bdate
+        today = now.astimezone(NY).date().isoformat()
+        rows = sorted((_bdate(b), b) for b in (await asyncio.wait_for(M.get_bars("SPY", "1d"), 30) or []) if _bdate(b))
+        y = [b for d, b in rows if d < today]
+        piv = None
+        if y and all(isinstance(y[-1].get(k), (int, float)) for k in ("high", "low", "close")):
+            piv = (y[-1]["high"] + y[-1]["low"] + y[-1]["close"]) / 3
+        px = ((await asyncio.wait_for(yahoo_quotes(["SPY"]), 15)).get("SPY") or {}).get("regularMarketPrice")
+        return (float(px) if isinstance(px, (int, float)) else None), piv
+    except Exception:                                             # noqa: BLE001
+        return None, None
+
+
 async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     """صيدُ الاختبار الأماميّ من تنبيهات اليوم الحيّة باتّجاه السوق."""
     from app.services import uoa
@@ -945,6 +967,12 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     if r2 is not None and r2 >= FWD_RALLY2:
         meta["why"] = (f"صعد SPY {r2 * 100:+.2f}٪ في الجلستين الأخيرتين — بعد ارتدادٍ كهذا يتأخّر المتوسّطان عن الانعطاف، وعقودُ البيع فيه خاسرةٌ"
                        " بالساعة سنتين في النصفين، فلا دخولَ اليوم.")
+        return None
+    px, piv = await spy_pivot(now)                               # ‏D1094
+    meta["pivot"] = round(piv, 2) if piv else None
+    if px is not None and piv is not None and px >= piv:
+        meta["why"] = (f"SPY ‏{px:,.2f} فوق محور اليوم {piv:,.2f} — عقودُ البيع فوق المحور أضعفُ بكثير (بالساعة سنتين −5.7٪ مقابل +32٪ دونه)،"
+                       " فلا دخولَ حتى ينزل دونه.")
         return None
     cands = sorted((a for a in uoa.load().get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == today
                     and a.get("type") == want and a.get("contract") not in held and a.get("status") != "منتهية"

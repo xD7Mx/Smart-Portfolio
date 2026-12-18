@@ -730,6 +730,7 @@ python3 scripts/audit/fwd_gap_d1084.py || _note "$LINENO"   # ‏D1084: يومُ
 python3 scripts/audit/saqr_twr_d1085.py || _note "$LINENO"   # ‏D1085: عائدُ صقر على رأس المال الموجود — السحبُ والإيداعُ لا ربحٌ ولا خسارة
 python3 scripts/audit/fwd_day_d1089.py || _note "$LINENO"   # ‏D1089: تعظيمُ القيمة — حدُّ اليوم 3٪ فوق 200$ وتتقاسمه صفقاتُ اليوم
 python3 scripts/audit/fwd_rally_d1093.py || _note "$LINENO"   # ‏D1093: لا عقودَ بيعٍ بعد يومين صعد فيهما SPY ‏2٪ (H043)
+python3 scripts/audit/fwd_pivot_d1094.py || _note "$LINENO"   # ‏D1094: لا عقودَ بيعٍ وSPY فوق محور اليوم (H046)
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار

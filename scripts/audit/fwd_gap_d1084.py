@@ -58,6 +58,11 @@ async def _no_rally(now=None):                                       # ‏D1093:
 T.spy_rally2 = _no_rally
 
 
+async def _no_pivot(now=None):                                        # ‏D1094: المحورُ ثابتٌ في الحارس
+    return None, None
+T.spy_pivot = _no_pivot
+
+
 def run(g):
     async def gap():
         if isinstance(g, Exception):

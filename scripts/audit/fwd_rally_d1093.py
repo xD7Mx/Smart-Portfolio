@@ -68,7 +68,9 @@ async def down():
 
 async def no_gap():
     return None
-OC.chain, U.regime_now, T.spy_gap = chain, down, no_gap
+async def no_pivot(now=None):                                       # ‏D1094: المحورُ ثابتٌ في الحارس
+    return None, None
+OC.chain, U.regime_now, T.spy_gap, T.spy_pivot = chain, down, no_gap, no_pivot
 
 
 def hunt(v):
