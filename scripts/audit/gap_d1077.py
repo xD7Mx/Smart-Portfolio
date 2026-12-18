@@ -63,6 +63,7 @@ async def chain(sym, t=None):
 
 OC.chain = chain
 LQ.yahoo_quotes = quotes
+T._now = lambda: NOW          # ‏D1092: ساعةُ صقر ثابتةٌ على يوم الحارس — كان «فتحُ» المركز بالساعة الحقيقيّة، فسقط «مرّةً في اليوم» في اليوم التالي
 
 
 def state():
