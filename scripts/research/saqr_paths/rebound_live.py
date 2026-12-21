@@ -53,7 +53,7 @@ class Index:
     def __init__(self, sym, fund=None):
         q = {**load(sym + "-old"), **load(sym)}; F = load(fund) if fund else {}; self.sym, self.d = sym, sorted(q); self.real = 0
         self.c = np.array([q[x][-1][1] for x in self.d]); self.ix = {x: i for i, x in enumerate(self.d)}; n = len(self.d)
-        g, l = np.zeros(n), np.zeros(n); self.r = np.full(n, np.nan); self.ry = np.full(n, np.nan); self.up = np.zeros(n, bool); self.p = np.zeros(n); self.f1 = np.ones(n); self.f2 = np.ones(n)
+        g, l = np.zeros(n), np.zeros(n); self.r = np.full(n, np.nan); self.ry = np.full(n, np.nan); self.up = np.zeros(n, bool); self.p = np.zeros(n); self.f0 = np.ones(n); self.f1 = np.ones(n); self.f2 = np.ones(n)
         for i in range(1, n):
             ch = self.c[i] - self.c[i - 1]; g[i], l[i] = (g[i - 1] + max(ch, 0)) / 2, (l[i - 1] + max(-ch, 0)) / 2
             a, b, z = marks(q[self.d[i]]); a = a or z; b = b or z; y, d = self.d[i - 1], self.d[i]
@@ -62,10 +62,10 @@ class Index:
             if i >= N:
                 self.up[i] = a > (self.c[i - N + 1:i].sum() + a) / N
             if d in F and y in F:
-                _, fb, fz = marks(F[d]); fy = F[y][-1][1]; self.f1[i], self.f2[i] = (fb or fz) / fy, fz / fy; self.real += 1
+                fa, fb, fz = marks(F[d]); fy = F[y][-1][1]; self.f0[i], self.f1[i], self.f2[i] = (fa or fz) / fy, (fb or fz) / fy, fz / fy; self.real += 1
             else:
                 h = lambda x: 1 + 3 * (x / self.c[i - 1] - 1) - DRAG                      # noqa: E731
-                self.f1[i], self.f2[i] = h(b), h(z)
+                self.f0[i], self.f1[i], self.f2[i] = h(a), h(b), h(z)
 
 
 def sim(b0, U, a, b, mn=.35, calm=True, panic=True):
