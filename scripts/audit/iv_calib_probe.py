@@ -66,7 +66,8 @@ async def main() -> None:
         if not iv or not pd_:
             continue
         base = (daily["^VXN"].get(pd_) if sym == "QQQ" else None) or daily["^VIX"][pd_] * (1.25 if sym == "IWM" else 1.0)
-        rows.append((sym, a.get("type"), abs(K / S - 1), T * 365 * 24, iv / (base / 100)))
+        et = u - dt.timedelta(hours=5)                     # نيويورك شتاءً (‏EST)
+        rows.append((sym, a.get("type"), abs(K / S - 1), T * 365 * 24, iv / (base / 100), et.hour * 60 + et.minute))
     print(f"تنبيهاتٌ قريبةٌ من السعر بأسعارها الحقيقية: {len(rows)}")
     for name, sel in (("الكلّ", lambda r: True), ("عند السعر (≤ 0.5٪)", lambda r: r[2] <= 0.005), ("0.5–2٪ عن السعر", lambda r: r[2] > 0.005),
                       ("باقٍ ≤ 7 ساعات (يومُ الانتهاء)", lambda r: r[3] <= 7), ("باقٍ > 7 ساعات", lambda r: r[3] > 7),
@@ -76,6 +77,14 @@ async def main() -> None:
         if len(x) >= 5:
             q = stt.quantiles(x, n=4)
             print(f"  {name:32s} n={len(x):4d} · وسيطُ ‏IVM {stt.median(x):.2f} · الربيعان {q[0]:.2f}–{q[2]:.2f}")
+    # ‏D1095: عند السعر (≤ 0.5٪) بحسب ساعة التنبيه بتوقيت نيويورك — تقلّبُ الدخول عند 10:30 هو أكبرُ مجهولٍ في القياس
+    print("  ── عند السعر (≤ 0.5٪) بحسب الساعة:")
+    for lab, lo, hi in (("9:30–10:30", 570, 630), ("10:30–12:00", 630, 720), ("12:00–14:00", 720, 840), ("14:00–16:00", 840, 960)):
+        for dl, f in (("يومُ الانتهاء", lambda r: r[3] <= 7), ("الغدُ فأبعد", lambda r: r[3] > 7)):
+            x = [r[4] for r in rows if r[2] <= 0.005 and lo <= r[5] < hi and f(r)]
+            if len(x) >= 5:
+                q = stt.quantiles(x, n=4)
+                print(f"    {lab:12s} {dl:12s} n={len(x):4d} · وسيطُ ‏IVM {stt.median(x):.2f} · الربيعان {q[0]:.2f}–{q[2]:.2f}")
 
 
 asyncio.run(main())
