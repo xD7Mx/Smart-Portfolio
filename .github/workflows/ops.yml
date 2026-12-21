@@ -60,6 +60,7 @@ on:
           - mail_setup       # ‏D892: البريدُ الصادر (Amazon SES) من سرَّي GitHub ‏SES_SMTP_USER · SES_SMTP_PASSWORD — المنطقةُ في probe_name (us-east-1)
           - ibkr_setup       # ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ من سرَّي GitHub ‏IBKR_PAPER_USER · IBKR_PAPER_PASS — «smoke» في probe_name فحصُ بناءٍ بلا دخول
           - ibkr_order_test  # ‏D1070: امتحانُ أوامر الحساب التجريبيّ — «place» (والسوقُ مغلق) أو «exits» (والسوقُ مفتوح) في probe_name
+          - ibkr_hist        # ‏D1095: قراءةٌ فقط — ما تعطيه بوّابةُ IBKR من تاريخ الأسعار (SPY وعقودُه القائمة والمنتهية) بعميلٍ مستقلّ
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -441,6 +442,10 @@ jobs:
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               case "$P" in place|exits) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو exits"; exit 2 ;; esac
               docker exec "$C" python /app/scripts/ops/ibkr_order_test.py "$P" ;;
+            ibkr_hist)
+              # ‏D1095 (المالك 2026-12-21: «ألا يوفّرها IBKR الموجودُ لدينا؟»): يُقرأ داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها — لا أوامر
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              docker exec -i sp_ibgw python - < scripts/ops/ibkr_hist_test.py ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
               case "$P" in
