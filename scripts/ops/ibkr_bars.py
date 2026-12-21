@@ -2,7 +2,7 @@
 
 يُشغَّل داخل حاوية البوّابة (‏sp_ibgw) بعميلٍ مستقلٍّ للقراءة وحدها (لا يمسّ الوسيطَ ولا الأوامر):
     docker exec -i sp_ibgw python - SPY 10 < scripts/ops/ibkr_bars.py > SPY.csv.gz
-شهرٌ في كلّ طلبٍ رجوعاً من اليوم، وبين الطلبين أربعُ ثوانٍ (حدُّ الستّين طلباً في عشر دقائق لشموع الثواني وحدها)، وما يُرفض يُعاد بعد نصف دقيقة.
+شهرٌ في كلّ طلبٍ رجوعاً من اليوم (أو من تاريخٍ ثالثٍ في الأمر: ‏SPY 10 2016-12-28)، وبين الطلبين أربعُ ثوانٍ (حدُّ الستّين طلباً في عشر دقائق لشموع الثواني وحدها)، وما يُرفض يُعاد بعد نصف دقيقة.
 المخرَج CSV مضغوطٌ إلى المخرج القياسيّ: الزمنُ (ثوانٍ UTC لبداية الشمعة) والأسعارُ الأربعة والحجمُ ومتوسّطُ السعر المرجَّح بالحجم.
 وتقدّمُه وأخطاؤه إلى مخرج الأخطاء. لا يُطبع رقمُ الحساب ولا شيءٌ من بيانات الدخول.
 """
@@ -15,6 +15,7 @@ from ib_async import IB, Stock
 
 SYM = sys.argv[1] if len(sys.argv) > 1 else "SPY"
 YEARS = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+END = sys.argv[3] if len(sys.argv) > 3 else ""
 errs: list = []
 
 
@@ -33,7 +34,7 @@ async def main():
     await ib.connectAsync("127.0.0.1", 4002, clientId=92, timeout=20, readonly=True)
     c = Stock(SYM, "SMART", "USD")
     await ib.qualifyContractsAsync(c)
-    end = dt.datetime.now(dt.timezone.utc)
+    end = dt.datetime.fromisoformat(END).replace(tzinfo=dt.timezone.utc) if END else dt.datetime.now(dt.timezone.utc)
     stop = end - dt.timedelta(days=365 * YEARS)
     rows: dict = {}
     n = 0
