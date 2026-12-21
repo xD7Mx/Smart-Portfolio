@@ -61,7 +61,8 @@ on:
           - ibkr_setup       # ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ من سرَّي GitHub ‏IBKR_PAPER_USER · IBKR_PAPER_PASS — «smoke» في probe_name فحصُ بناءٍ بلا دخول
           - ibkr_order_test  # ‏D1070: امتحانُ أوامر الحساب التجريبيّ — «place» (والسوقُ مغلق) أو «exits» (والسوقُ مفتوح) في probe_name
           - ibkr_hist        # ‏D1095: قراءةٌ فقط — ما تعطيه بوّابةُ IBKR من تاريخ الأسعار (SPY وعقودُه القائمة والمنتهية) بعميلٍ مستقلّ
-          - ibkr_bars        # ‏D1095: قراءةٌ فقط — شموعُ الخمس دقائق لعشر سنواتٍ من IBKR لرمزٍ في probe_name (SPY · QQQ · IWM · DIA) — أثرٌ يُحذف بعد تنزيله
+          - ibkr_bars        # ‏D1095: قراءةٌ فقط — شموعُ الخمس دقائق لعشر سنواتٍ من IBKR لرمزٍ في probe_name (SPY · QQQ · IWM · DIA · TQQQ · SQQQ) تبقى على الخادم
+          - ibkr_measure     # ‏D1098: قراءةٌ فقط — قياسٌ على الشموع المحفوظة في الخادم (noise_live.py في probe_name) يطبع النتيجةَ وحدها
           - ibkr_archive     # ‏D1095: أرشيفُ أسعار العقود اليوميّ من IBKR — setup · remove · now · list · pack في probe_name
       probe_name:
         description: >-
@@ -449,14 +450,18 @@ jobs:
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               docker exec -i sp_ibgw python - < scripts/ops/ibkr_hist_test.py ;;
             ibkr_bars)
-              # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم
-              # ويُرفع أثراً ليومٍ واحدٍ للقياس ثمّ يُحذف
+              # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم والقياسُ عليه هناك (‏ibkr_measure)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in SPY|QQQ|IWM|DIA) ;; *) echo "رمزٌ غيرُ مقبول: [$P] — SPY أو QQQ أو IWM أو DIA"; exit 2 ;; esac
+              case "$P" in SPY|QQQ|IWM|DIA|TQQQ|SQQQ) ;; *) echo "رمزٌ غيرُ مقبول: [$P] — SPY · QQQ · IWM · DIA · TQQQ · SQQQ"; exit 2 ;; esac
               mkdir -p "$HOME/ibkr_bars"
               docker exec -i sp_ibgw python - "$P" 10 < scripts/ops/ibkr_bars.py > "$HOME/ibkr_bars/$P.csv.gz" || exit 1
-              cp "$HOME/ibkr_bars/$P.csv.gz" "$RUNNER_TEMP/ibkr-bars.csv.gz"
               ls -la "$HOME/ibkr_bars/$P.csv.gz" ;;
+            ibkr_measure)
+              # ‏D1098: القياسُ حيث البيانات — حاويةٌ عابرةٌ من صورة البوّابة نفسِها تقرأ الشموعَ المحفوظة للقراءة وحدها وتطبع النتيجةَ لا البيانات
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              case "$P" in noise_live.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
+              bash scripts/ops/mem_gate.sh 300 "القياس $P" 60 || exit 1
+              docker run --rm -i --network none -m 400m --entrypoint python -v "$HOME/ibkr_bars":/d:ro sp_ibgw:local - < "scripts/research/saqr_paths/$P" ;;
             ibkr_archive)
               # ‏D1095: سطرٌ في جدول مستخدم الخادم يحفظ أسعارَ العقود القريبة كلَّ يومٍ قبل الإغلاق (قراءةٌ وحدها) — يُزال بـremove
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
@@ -505,14 +510,6 @@ jobs:
               docker exec "$C" python "/app/scripts/audit/$P" ;;
             *) echo "مهمّةٌ غيرُ معروفة: $T"; exit 2 ;;
           esac
-
-      - name: شموعُ IBKR
-        if: inputs.task == 'ibkr_bars'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ibkr-bars-${{ inputs.probe_name }}
-          path: ${{ runner.temp }}/ibkr-bars.csv.gz
-          retention-days: 1
 
       - name: أرشيفُ العقود
         if: inputs.task == 'ibkr_archive' && inputs.probe_name == 'pack'
