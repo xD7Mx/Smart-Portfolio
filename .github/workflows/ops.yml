@@ -62,6 +62,7 @@ on:
           - ibkr_order_test  # ‏D1070: امتحانُ أوامر الحساب التجريبيّ — «place» (والسوقُ مغلق) أو «exits» (والسوقُ مفتوح) في probe_name
           - ibkr_hist        # ‏D1095: قراءةٌ فقط — ما تعطيه بوّابةُ IBKR من تاريخ الأسعار (SPY وعقودُه القائمة والمنتهية) بعميلٍ مستقلّ
           - ibkr_bars        # ‏D1095: قراءةٌ فقط — شموعُ الخمس دقائق لعشر سنواتٍ من IBKR لرمزٍ في probe_name (SPY · QQQ · IWM · DIA) — أثرٌ يُحذف بعد تنزيله
+          - ibkr_archive     # ‏D1095: أرشيفُ أسعار العقود اليوميّ من IBKR — setup · remove · now · list · pack في probe_name
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -456,6 +457,11 @@ jobs:
               docker exec -i sp_ibgw python - "$P" 10 < scripts/ops/ibkr_bars.py > "$HOME/ibkr_bars/$P.csv.gz" || exit 1
               cp "$HOME/ibkr_bars/$P.csv.gz" "$RUNNER_TEMP/ibkr-bars.csv.gz"
               ls -la "$HOME/ibkr_bars/$P.csv.gz" ;;
+            ibkr_archive)
+              # ‏D1095: سطرٌ في جدول مستخدم الخادم يحفظ أسعارَ العقود القريبة كلَّ يومٍ قبل الإغلاق (قراءةٌ وحدها) — يُزال بـremove
+              [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              case "$P" in setup|remove|now|list|pack) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack"; exit 2 ;; esac
+              bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
               case "$P" in
@@ -506,4 +512,12 @@ jobs:
         with:
           name: ibkr-bars-${{ inputs.probe_name }}
           path: ${{ runner.temp }}/ibkr-bars.csv.gz
+          retention-days: 1
+
+      - name: أرشيفُ العقود
+        if: inputs.task == 'ibkr_archive' && inputs.probe_name == 'pack'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ibkr-opt
+          path: ${{ runner.temp }}/ibkr-opt.tgz
           retention-days: 1
