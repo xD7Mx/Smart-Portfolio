@@ -48,7 +48,8 @@ async def main():
     px = last[-1].close if last else None
     print("══ ٢ عقدُ SPY عند السعر لأقرب أجل · السعر", px)
     chains = await asyncio.wait_for(ib.reqSecDefOptParamsAsync("SPY", "", "STK", spy.conId), 60)
-    ch = next((c for c in chains if c.exchange == "SMART"), chains[0] if chains else None)
+    ch = next((c for c in chains if c.exchange == "SMART" and c.tradingClass == "SPY"), None) or next((c for c in chains if c.exchange == "SMART"), None)
+    print("  السلاسل:", [(c.exchange, c.tradingClass, len(c.expirations), min(c.expirations) if c.expirations else None) for c in chains][:6])
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).strftime("%Y%m%d")
     exp = min((e for e in (ch.expirations if ch else []) if e >= today), default=None)
     if px and exp:
