@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """كاشفٌ للقراءة وحدها — كلفةُ التنفيذ الحقيقية وانحرافُ التقلّب بين الجهتين (المالك 2026-12-19: «أريد فرصةً جيدةً كلَّ يوم»).
 نماذجُ القياس كلُّها تحسب فارقاً ثابتاً 3٪ لكلّ جهةٍ وتقلّباً واحداً للشراء والبيع — وهذا يظلم العقودَ القريبة من السعر (فارقُها سنتٌ
-على عقدٍ بدولارين) ويظلم عقودَ الشراء إن كانت أرخصَ تسعيراً. فمن سلسلة «سيبوي» المؤجَّلة (مصدرُ التطبيق القائم) أثناء الجلسة:
+على عقدٍ بدولارين) ويظلم عقودَ الشراء إن كانت أرخصَ تسعيراً. فمن سلسلة التطبيق أثناء الجلسة:
 لكلّ رمزٍ (‏SPY · QQQ · IWM) وأجلٍ (اليوم · الغد) وبُعدٍ عن السعر: الفارقُ بالدولار ونسبتُه من المنتصف، ودلتا العقد،
 والتقلّبُ الضمنيُّ من المنتصف ÷ مؤشّر الخوف لكلّ جهة. لا يكتب شيئاً.
+(سلسلةُ التطبيق نفسُها — ‏options_chain.chain — لا مصدرٌ جديد.)
 """
+import asyncio
 import datetime as dt
+import sys
 import math
 import statistics as stt
 
 import httpx
 
-URL = "https://cdn.cboe.com/api/global/delayed_quotes/options/{}.json"
+sys.path.insert(0, "/app")
+from app.services import options_chain as OC        # noqa: E402
+
 H = {"User-Agent": "Mozilla/5.0"}
 N = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
@@ -40,35 +45,40 @@ def vix_prev(sym):
     return [c for d, c in cs if d < today][-1] / 100
 
 
-def main():
+async def main():
     now = dt.datetime.now(dt.timezone.utc)
     vix, vxn = vix_prev("^VIX"), vix_prev("^VXN")
     print(f"الآن {now:%Y-%m-%d %H:%M}Z · مؤشّرُ الخوف للأمس {vix * 100:.2f} · ‏VXN {vxn * 100:.2f}")
     for sym in ("SPY", "QQQ", "IWM"):
-        d = (httpx.get(URL.format(sym), headers=H, timeout=40).json().get("data") or {})
-        S = float(d.get("current_price") or 0)
+        first = await OC.chain(sym)
+        if not first:
+            print(f"\n══ {sym} · لا سلسلة"); continue
+        S = float(first.get("price") or 0)
         base = vxn if sym == "QQQ" else vix * (1.25 if sym == "IWM" else 1.0)
-        exps = sorted({o["option"][len(sym):len(sym) + 6] for o in d.get("options") or [] if o.get("option", "").startswith(sym)})
-        print(f"\n══ {sym} · السعر {S:.2f} · الآجالُ الأولى {exps[:3]}")
-        for ex in exps[:2]:
-            exp_close = dt.datetime.strptime("20" + ex, "%Y%m%d").replace(hour=21, tzinfo=dt.timezone.utc)
+        exps = [e for e in first.get("expirations") or [] if e["dte"] <= 3][:2]
+        print(f"\n══ {sym} · السعر {S:.2f} · الآجالُ {[e['date'] for e in exps]}")
+        for e in exps:
+            ch = first if e["t"] == first.get("expiry") else await OC.chain(sym, e["t"])
+            if not ch:
+                continue
+            exp_close = dt.datetime.fromisoformat(e["date"] + "T21:00:00+00:00")
             T = (exp_close - now).total_seconds() / (365 * 86400)
             if T <= 0:
                 continue
             rows = []
-            for o in d.get("options") or []:
-                c = o.get("option", "")
-                if not c.startswith(sym + ex):
-                    continue
-                call = c[len(sym) + 6] == "C"
-                K = int(c[-8:]) / 1000
-                b, a = float(o.get("bid") or 0), float(o.get("ask") or 0)
-                if b <= 0 or a <= 0 or a < b:
-                    continue
-                mid = (a + b) / 2
-                m = (K / S - 1) * (1 if call else -1)            # موجبٌ = خارجَ السعر
-                iv = implied(mid, S, K, T, call)
-                rows.append((call, m, a - b, (a - b) / mid, abs(float(o.get("delta") or 0)), mid, iv / base if iv else None))
+            for call, lst in ((True, ch.get("calls") or []), (False, ch.get("puts") or [])):
+                for o in lst:
+                    K, b, a = o.get("strike"), float(o.get("bid") or 0), float(o.get("ask") or 0)
+                    if not K or b <= 0 or a <= 0 or a < b:
+                        continue
+                    mid = (a + b) / 2
+                    m = (K / S - 1) * (1 if call else -1)            # موجبٌ = خارجَ السعر
+                    iv = implied(mid, S, K, T, call)
+                    dl = None
+                    if iv:
+                        d1 = (math.log(S / K) + iv * iv / 2 * T) / (iv * math.sqrt(T)); dl = N(d1) if call else 1 - N(d1)
+                    rows.append((call, m, a - b, (a - b) / mid, dl or 0, mid, iv / base if iv else None))
+            ex = e["date"][2:].replace("-", "")
             print(f"  الأجل 20{ex} · باقٍ {T * 365 * 24:.1f} ساعة")
             for lab, lo, hi in (("عند السعر ±0.25٪", -0.0025, 0.0025), ("خارجَه 0.25–0.75٪", 0.0025, 0.0075), ("خارجَه 0.75–1.5٪", 0.0075, 0.015),
                                 ("داخلَه 0.25–0.75٪", -0.0075, -0.0025)):
@@ -82,4 +92,4 @@ def main():
                           f" · ‏IVM {stt.median(ivm) if ivm else float('nan'):.2f}")
 
 
-main()
+asyncio.run(main())
