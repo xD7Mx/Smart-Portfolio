@@ -36,9 +36,11 @@ async def main():
         print(f"  آخرُ سعر {px}")
         if not px:
             continue
-        for q, kind in ((1, "LMT"), (3, "LMT"), (16, "LMT"), (90, "LMT"), (300, "LMT"), (3, "MOC")):
+        # ‏1.05: حدُّ أمر المزاد في مسار الارتداد — وفي البوّابة قيدٌ على ما يبتعد عن السعر، فيُسأل عنه قبل أن يُعتمد عليه
+        for q, kind, k in ((1, "LMT", 1.005), (3, "LMT", 1.005), (16, "LMT", 1.005), (90, "LMT", 1.005), (300, "LMT", 1.005), (3, "MOC", None), (3, "LOC", 1.05), (90, "LOC", 1.05), (3, "LMT", 1.05)):
             errs.clear()
-            o = LimitOrder("BUY", q, round(px * 1.005, 2)) if kind == "LMT" else Order(action="BUY", totalQuantity=q, orderType=kind)
+            o = Order(action="BUY", totalQuantity=q, orderType=kind) if k is None else LimitOrder("BUY", q, round(px * k, 2))
+            o.orderType = kind
             o.tif = "DAY"
             try:
                 s = await asyncio.wait_for(ib.whatIfOrderAsync(x.contract, o), 20)
@@ -46,7 +48,7 @@ async def main():
                 s = None
                 errs.append(("timeout", type(e).__name__))
             fee = [getattr(s, k, None) for k in ("commission", "minCommission", "maxCommission", "commissionCurrency")] if s else None
-            print(f"  شراءُ {q} سهماً {kind} (ماذا لو): الحال {getattr(s, 'status', None)} · العمولة/الأدنى/الأقصى {fee} · تنبيه {str(getattr(s, 'warningText', '') or '')[:200]} · أخطاء {errs[:2]}")
+            print(f"  شراءُ {q} سهماً {kind} {f'×{k:g}' if k else ''} (ماذا لو): الحال {getattr(s, 'status', None)} · العمولة/الأدنى/الأقصى {fee} · تنبيه {str(getattr(s, 'warningText', '') or '')[:200]} · أخطاء {errs[:2]}")
     ib.disconnect()
 
 
