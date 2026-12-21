@@ -2,6 +2,8 @@
 
   «الارتداد» (‏TPS، ‏Connors & Alvarez، «High Probability ETF Trading»، 2009): QQQ فوق متوسّط 200 يوم وRSI(2) دون 25 يومين متتاليين ⇐ شراءُ
      10٪ من الخطّة، ثمّ 20٪ ثمّ 30٪ ثمّ 40٪ كلّما أغلق دون آخر شراء، والخروجُ كلُّه متى صار RSI(2) فوق 70. يُقرَّر بسعر 15:50 ويُنفَّذ 15:55 بـTQQQ.
+     وتعديلٌ واحدٌ كُتب قبل قياسه (المالك 2026-12-22: «لو أمكن أن نجعلها 95»): لا يُباع بخسارةٍ ما دام QQQ فوق متوسّط 200 يوم منذ الدخول؛
+     فإن أغلق دونه انكسر الاتّجاهُ وخرج عند RSI(2) فوق 70 ولو بخسارة (‏keep=True، ومقابلُه المطبوعُ keep=False).
   «الزخم اليوميّ» (‏noise_live.py، ‏Zarattini · Aziz · Barbon، 2024): بما بقي من الرصيد، بـTQQQ وSQQQ، ولا مبيت.
 عمولةُ IBKR بحدّها الأدنى لكلّ أمر، ونصفُ الفارق جزءٌ من عشرة آلاف، والتنفيذُ متأخّرٌ خمسَ دقائق. يُشغَّل على الخادم: ‏ibkr_measure two_engines.py
 """
@@ -75,9 +77,9 @@ HIST = [{int(m) + 5: abs(c / Q[d][0, 1] - 1) for m, c in zip(Q[d][:, 0], Q[d][:,
 NT = [noise_trades(i, HIST) for i in range(len(DS))]
 
 
-def sim(bal0, fee, dip=True, mom=True, plan=1.0, share=1.0, one=False):
+def sim(bal0, fee, dip=True, mom=True, plan=1.0, share=1.0, one=False, keep=True):
     """‏share حصّةُ الزخم من الرصيد الحرّ · ‏one صفقةُ زخمٍ واحدةٌ في اليوم (حسابٌ نقديّ)."""
-    cash, u, n, last, cost, target = float(bal0), 0.0, 0, 0.0, 0.0, 0.0; E, D, deals, mt, paid = [], [], [], [], 0.0
+    cash, u, n, last, cost, target, broke = float(bal0), 0.0, 0, 0.0, 0.0, 0.0, False; E, D, deals, mt, paid = [], [], [], [], 0.0
     c_ = lambda v: max(fee, 0.0035 * v / 60)                          # noqa: E731
     for i in range(205, len(DS)):
         d = DS[i]; T = L[d]
@@ -91,8 +93,9 @@ def sim(bal0, fee, dip=True, mom=True, plan=1.0, share=1.0, one=False):
         if dip and p50 and p55:
             ch = p50 - CL[i - 1]; g, l = (G[i - 1] + max(ch, 0)) / 2, (D_[i - 1] + max(-ch, 0)) / 2; r = 100.0 if l == 0 else 100 - 100 / (1 + g / l)
             up = p50 > (CL[i - 199:i].sum() + p50) / 200
-            if n and r > 70:
-                v = u * p55 * (1 - HALF); k = c_(v); cash += v - k; paid += k; deals.append((d, v - k - cost)); u, n, cost = 0.0, 0, 0.0
+            broke = bool(n) and (broke or not up); v = u * p55 * (1 - HALF)
+            if n and r > 70 and (not keep or broke or v - c_(v) > cost):
+                k = c_(v); cash += v - k; paid += k; deals.append((d, v - k - cost)); u, n, cost, broke = 0.0, 0, 0.0, False
             elif (n == 0 and up and r < 25 and R2[i - 1] < 25) or (0 < n < 4 and p50 < last):
                 if n == 0:
                     target = (cash + u * p55) * plan
@@ -119,8 +122,12 @@ def say(name, bal0, res):
 
 if __name__ == "__main__":
     print(f"أيّام {len(DS)} · القياسُ من {DS[205]} إلى {DS[-1]}")
-    for bal0, fee in ((1000, .35), (2000, .35), (5000, .35), (5000, 1.0), (25000, .35)):
+    for bal0, fee in ((1000, .35), (2000, .35), (5000, .35), (5000, 1.0)):
         print(f"══ {bal0:,}$ · أدنى عمولة {fee}$")
-        _, a, _ = say("الارتدادُ وحده", bal0, sim(bal0, fee, mom=False)); _, b, _ = say("الزخمُ وحده", bal0, sim(bal0, fee, dip=False))
-        D, r, yr = say("المحرّكان معاً", bal0, sim(bal0, fee)); say("المحرّكان · زخمٌ واحدٌ في اليوم", bal0, sim(bal0, fee, one=True)); say("المحرّكان · الزخمُ بنصف الرصيد الحرّ", bal0, sim(bal0, fee, share=.5))
-        n = min(len(a), len(b)); print(f"     ارتباطُ المحرّكين {np.corrcoef(a[:n], b[:n])[0, 1]:+.2f} · سنةً بسنة: " + " ".join(f"{k}:{(np.prod(1 + np.array(v)) - 1) * 100:+.0f}%" for k, v in yr.items()))
+        say("الارتدادُ بخروجه المطبوع", bal0, sim(bal0, fee, mom=False, keep=False)); x = sim(bal0, fee, mom=False); say("الارتدادُ · لا بيعَ بخسارةٍ والاتّجاهُ قائم", bal0, x)
+        say("المحرّكان معاً", bal0, sim(bal0, fee)); D, r, yr = say("المحرّكان · زخمٌ واحدٌ في اليوم (حسابٌ نقديّ)", bal0, sim(bal0, fee, one=True)); y5 = sim(bal0, fee, one=True)
+        print("     سنةً بسنة (حسابٌ نقديّ): " + " ".join(f"{k}:{(np.prod(1 + np.array(v)) - 1) * 100:+.0f}%" for k, v in yr.items()) + f" · أسوأُ يوم {r.min() * 100:+.1f}% · آخرُ 12 شهراً {(np.prod(1 + r[-252:]) - 1) * 100:+.0f}%")
+        if bal0 == 1000:
+            w, l = [p for _, p in x[2] if p > 0], [p for _, p in x[2] if p <= 0]
+            print(f"     صفقاتُ الارتداد: رابحةٌ {len(w)} بمتوسّط {np.mean(w):+.1f}$ · خاسرةٌ {len(l)} بمتوسّط {np.mean(l) if l else 0:+.1f}$ · آخرُ عشرين: " + " ".join(f"{p:+.0f}" for _, p in x[2][-20:]))
+            mt = y5[3][-40:]; print("     آخرُ 40 صفقةَ زخم: " + " ".join(f"{p:+.0f}" for p in mt))
