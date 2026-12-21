@@ -95,8 +95,11 @@ def build():
             piv = (P[:, 2].max() + P[:, 3].min() + P[-1, 4]) / 3
             cv = np.cumsum(B[:, 6] * B[:, 5]); vv = np.cumsum(B[:, 5])
             vwap = np.where(vv > 0, cv / np.maximum(vv, 1), B[:, 4])
+            yh, yl, yc = P[:, 2].max(), P[:, 3].min(), P[-1, 4]
+            rg = (yh - yl) * 1.1
             out.append({"d": d, "sym": sym, "B": B, "piv": piv, "vwap": vwap, "e200": eb, "base": base, "open": B[0, 1],
-                        "orh": B[B[:, 0] < 600, 2].max(), "orl": B[B[:, 0] < 600, 3].min()})
+                        "orh": B[B[:, 0] < 600, 2].max(), "orl": B[B[:, 0] < 600, 3].min(),
+                        "yh": yh, "yl": yl, "h3": yc + rg / 4, "h4": yc + rg / 2, "l3": yc - rg / 4, "l4": yc - rg / 2})
     return out
 
 
@@ -148,6 +151,47 @@ def vwap_pullback(x):
     return 0, None
 
 
+# مستوياتُ المنافس (شاشتُه 2026-12-21: «قمّةُ الأمس» · H3 كاماريلا · «دعمٌ بعد الكسر» · EMA والزخم): الحدثُ الأوّلُ بين 10:00 و14:00 على إغلاق
+# شمعة الخمس دقائق — والدخولُ عند إغلاقها
+def _cross(B, j, lvl, up):
+    return (B[j, 4] > lvl >= B[j - 1, 4]) if up else (B[j, 4] < lvl <= B[j - 1, 4])
+
+
+EVENTS = {
+    "اختراقُ قمّة الأمس أو قاعه": lambda x, j: 1 if _cross(x["B"], j, x["yh"], True) else -1 if _cross(x["B"], j, x["yl"], False) else 0,
+    "اختراقُ H4 أو كسرُ L4 (كاماريلا)": lambda x, j: 1 if _cross(x["B"], j, x["h4"], True) else -1 if _cross(x["B"], j, x["l4"], False) else 0,
+    "اختراقُ H3 أو كسرُ L3": lambda x, j: 1 if _cross(x["B"], j, x["h3"], True) else -1 if _cross(x["B"], j, x["l3"], False) else 0,
+    "ارتدادٌ عن H3 أو L3": lambda x, j: (-1 if (x["B"][j, 2] >= x["h3"] > x["B"][j, 4]) else 1 if (x["B"][j, 3] <= x["l3"] < x["B"][j, 4]) else 0),
+    "اختراقُ مستوى الأمس مع البوصلة وVWAP": lambda x, j: (lambda d: d if d and (x["B"][j, 4] > x["e200"][j]) == (d > 0) and (x["B"][j, 4] > x["vwap"][j]) == (d > 0) else 0)(
+        1 if _cross(x["B"], j, x["yh"], True) else -1 if _cross(x["B"], j, x["yl"], False) else 0),
+    "اختراقُ نطاق الافتتاح (حدث)": lambda x, j: 1 if _cross(x["B"], j, x["orh"], True) else -1 if _cross(x["B"], j, x["orl"], False) else 0,
+}
+
+
+def event(x, rule):
+    B = x["B"]
+    for j in range(1, len(B)):
+        if B[j, 0] < 595:
+            continue
+        if B[j, 0] >= 835:
+            break
+        dr = EVENTS[rule](x, j)
+        if dr:
+            return dr, j
+    return 0, None
+
+
+def touched(x, j, call, ivm, hs, lvl=0.4):
+    """مقياسُ المنافس: هل لمس العقدُ +40٪ (بعد الكلفة) في أيّ وقتٍ قبل 15:45 — بلا وقف."""
+    B = x["B"]; S0 = B[j, 4]; K = round(S0); s = x["base"] * ivm
+    p0 = float(bsv(S0, K, 960 - (B[j, 0] + 5), s, call))
+    rest = B[j + 1:]; rest = rest[rest[:, 0] < 945]
+    if p0 < 0.05 or not len(rest):
+        return None
+    fav = bsv(rest[:, 2] if call else rest[:, 3], K, 960 - (rest[:, 0] + 2.5), s, call)
+    return bool(np.max(fav) - hs - COMM >= (p0 + hs + COMM) * (1 + lvl))
+
+
 def trade(x, j, call, ivm, hs, tgt=None, stp=None, inval=False):
     """عقدٌ عند السعر لأجل اليوم يُشترى عند إغلاق الشمعة ‏j ويُباع بهدفٍ أو وقفٍ أو إبطال (إغلاقٌ في الجهة الخطأ من VWAP) وإلا عند 15:45."""
     B = x["B"]; S0 = B[j, 4]; K = round(S0); s = x["base"] * ivm
@@ -193,6 +237,8 @@ def run(days, rule, m, ivm_mul=1.0, hs=0.01, tgt=None, stp=None, inval=False, sy
             continue
         if rule == "الارتدادُ إلى VWAP":
             dr, j = vwap_pullback(x)
+        elif rule in EVENTS:
+            dr, j = event(x, rule)
         else:
             dr, j = signal(x, rule, m)
         if j is None:
@@ -204,7 +250,10 @@ def run(days, rule, m, ivm_mul=1.0, hs=0.01, tgt=None, stp=None, inval=False, sy
         rc, rp = both(x, j, ivm, hs, tgt, stp, inval)
         if rc is None or rp is None:
             continue
-        rows.append((x["d"], x["sym"], (rc if dr > 0 else rp) if dr else None, (rc + rp) / 2))
+        # ‏D1096: مهارةُ الجهة من الزوج بلا إبطال — فالإبطالُ بـVWAP يطرد الجهةَ المعاكسةَ في الشمعة التالية (96–97٪) فتبدو القاعدةُ ماهرةً آليّاً
+        c0, p0 = both(x, j, ivm, hs, tgt, stp, False) if inval else (rc, rp)
+        sk = ((c0 if dr > 0 else p0) - (c0 + p0) / 2) if dr else None
+        rows.append((x["d"], x["sym"], (rc if dr > 0 else rp) if dr else None, (rc + rp) / 2, sk))
     return rows
 
 
@@ -217,7 +266,29 @@ def judge(rows, split):
     h = lambda f, k: float(np.mean([r[k] for r in sig if f(r[0])])) if any(f(r[0]) for r in sig) else float("nan")   # noqa: E731
     al = lambda f: float(np.mean([r[3] for r in rows if f(r[0])]))          # noqa: E731
     f1, f2 = (lambda d: d < split), (lambda d: d >= split)
-    return (len(a), a.mean(), (a > 0).mean(), (h(f1, 2) - h(f1, 3), h(f2, 2) - h(f2, 3)), (h(f1, 3) - al(f1), h(f2, 3) - al(f2)), (h(f1, 2), h(f2, 2)))
+    return (len(a), a.mean(), (a > 0).mean(), (h(f1, 4), h(f2, 4)), (h(f1, 3) - al(f1), h(f2, 3) - al(f2)), (h(f1, 2), h(f2, 2)))
+
+
+def tstat(a):
+    a = np.asarray(a, float)
+    return float(a.mean() / (a.std(ddof=1) / math.sqrt(len(a)))) if len(a) > 2 and a.std(ddof=1) > 0 else float("nan")
+
+
+def signed(days, pick, split, syms=SYMS):
+    """‏D1096: الجهةُ على الأصل وحده بلا تسعيرٍ ولا خروج — حركتُه بجهة القاعدة إلى 15:45 (جزءٌ من عشرة آلاف) ودلالتُها ‏t في النصفين، لكلّ رمز.
+    ‏pick(x) تعطي (الجهة، فهرسَ شمعة الدخول). ومع عشراتِ القواعد المجرَّبة لا يُعتدّ بما دون ‏t ≈ 3."""
+    out = {}
+    for sym in syms:
+        h = ([], [])
+        for x in days:
+            if x["sym"] != sym:
+                continue
+            dr, j = pick(x)
+            if dr and j is not None:
+                e = x["B"][x["B"][:, 0] == 940]
+                h[x["d"] >= split].append(dr * ((e[0, 4] if len(e) else x["B"][-1, 4]) / x["B"][j, 4] - 1) * 1e4)
+        out[sym] = tuple((float(np.mean(a)) if a else float("nan"), tstat(a), len(a)) for a in (*h, h[0] + h[1]))
+    return out
 
 
 RULES = ["الافتتاح", "المحور", "VWAP", "البوصلة", "شمعةُ الثلاثين", "اختراقُ نطاق الافتتاح", "المحورُ والافتتاح", "البوصلةُ وVWAP",
@@ -243,3 +314,54 @@ if __name__ == "__main__":
             skl = " ".join(f"{s}:{v[3][0] * 100:+.1f}/{v[3][1] * 100:+.1f}" for s, v in res.items() if v)
             print(f"  {'✔' if ok else ' '} {rule:46s} n={n:5d} · {mu * 100:+6.1f}% فوز {w * 100:3.0f}% · المطلقُ {ab[0] * 100:+6.1f}/{ab[1] * 100:+6.1f}"
                   f" · الجهة {skl} · اليوم {sel[0] * 100:+.1f}/{sel[1] * 100:+.1f}")
+
+    print("\n══ مستوياتُ المنافس (الحدثُ الأوّل بين 10:00 و14:00) · عقدُ اليوم عند السعر · المعايرةُ الحقيقيّة · لمسُ +40٪ مقياسُ المنافس")
+    EXS = [(None, None, False), (0.2, 0.2, False), (0.3, 0.3, False), (0.4, 0.4, False), (0.5, 0.3, False), (1.0, 0.5, False), (0.4, None, False), (None, None, True)]
+    best = []
+    for rule in EVENTS:
+        for ex in EXS:
+            res = {s_: judge(run(days, rule, 600, tgt=ex[0], stp=ex[1], inval=ex[2], syms=(s_,)), split) for s_ in SYMS}
+            allj = judge(run(days, rule, 600, tgt=ex[0], stp=ex[1], inval=ex[2]), split)
+            hi = judge(run(days, rule, 600, ivm_mul=1.15, tgt=ex[0], stp=ex[1], inval=ex[2]), split)
+            if not allj or not hi:
+                continue
+            n, mu, w, sk, sel, ab = allj
+            ok_skill = all(v and v[3][0] > 0 and v[3][1] > 0 for v in res.values())
+            ok_abs = ab[0] > 0 and ab[1] > 0 and hi[5][0] > 0 and hi[5][1] > 0
+            tag = "✔✔" if ok_skill and ok_abs else "✔ " if ok_abs else "  "
+            ex_s = f"هدف {'—' if ex[0] is None else f'+{ex[0] * 100:.0f}٪'} وقف {'—' if ex[1] is None else f'−{ex[1] * 100:.0f}٪'}{' إبطال' if ex[2] else ''}"
+            skl = " ".join(f"{s_}:{v[3][0] * 100:+.1f}/{v[3][1] * 100:+.1f}" for s_, v in res.items() if v)
+            print(f"  {tag} {rule:38s} {ex_s:22s} n={n:5d} · {mu * 100:+6.1f}% فوز {w * 100:3.0f}% · المطلقُ {ab[0] * 100:+6.1f}/{ab[1] * 100:+6.1f}"
+                  f" (×1.15: {hi[5][0] * 100:+.1f}/{hi[5][1] * 100:+.1f}) · الجهة {skl}")
+            if ok_abs:
+                best.append((min(ab[0], ab[1], hi[5][0], hi[5][1]), rule, ex, ok_skill))
+    # مقياسُ المنافس لكلّ قاعدة: نسبةُ ما لمس +40٪
+    print("\n══ مقياسُ المنافس: كم لمس +40٪ قبل 15:45 (بلا وقف) مقابل ما يُحقَّق بخروجٍ ثابت")
+    for rule in EVENTS:
+        hits = []
+        for x in days:
+            dr, j = event(x, rule)
+            if dr:
+                t_ = touched(x, j, dr > 0, ivm_at(x["B"][j, 0] + 5), HS["حقيقيّ"])
+                if t_ is not None:
+                    hits.append(t_)
+        print(f"  {rule:38s} لمس +40٪: {np.mean(hits) * 100:4.0f}٪ من {len(hits)}")
+    best.sort(key=lambda b: -b[0])
+    print("\n══ الأثرُ الماليّ لأفضل ما ثبت مطلقاً (صفقةٌ في اليوم بنسبةٍ من المحفظة، تراكمياً)")
+    for worst, rule, ex, sk_ok in best[:3]:
+        rows = sorted((r for r in run(days, rule, 600, tgt=ex[0], stp=ex[1], inval=ex[2], syms=("SPY",)) if r[2] is not None), key=lambda r: r[0])
+        for f in (0.05, 0.10, 0.20):
+            eq, peak, dd, curve = 1.0, 1.0, 0.0, []
+            for r in rows:
+                eq *= 1 + f * r[2]; peak = max(peak, eq); dd = min(dd, eq / peak - 1); curve.append((r[0], eq))
+            mon: dict = {}
+            for d_, e_ in curve:
+                mon.setdefault(d_[:7], []).append(e_)
+            mr = []
+            prev = 1.0
+            for k_ in sorted(mon):
+                mr.append(mon[k_][-1] / prev - 1); prev = mon[k_][-1]
+            mr = np.array(mr)
+            print(f"  {rule} · {ex} · SPY · {f * 100:.0f}٪ للصفقة: ×{eq:.1f} في {len(rows)} صفقة · أعمقُ تراجع {dd * 100:.0f}٪"
+                  f" · الشهرُ الوسيط {np.median(mr) * 100:+.1f}٪ · أفضلُه {mr.max() * 100:+.0f}٪ · أسوؤه {mr.min() * 100:+.0f}٪ · أشهرٌ خضراء {np.mean(mr > 0) * 100:.0f}٪ · مهارةُ الجهة {'ثابتة' if sk_ok else 'غيرُ ثابتة'}")
+

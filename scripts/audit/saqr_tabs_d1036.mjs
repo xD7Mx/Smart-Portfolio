@@ -76,6 +76,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  /* ‏D1097 (كـD1081): تُنتظر التبويباتُ نفسُها حتى عشرين ثانية — أوّلُ صفحةٍ وسط اللجنة المزدحمة تتأخّر عن المهلة الثابتة */
+  await page.waitForSelector('[data-role="sq-nav-main"] [data-view]', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(400);
   const st = () => page.evaluate(() => ({
     main: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.getAttribute("data-view") + (b.getAttribute("aria-selected") === "true" ? "*" : "")),
@@ -113,6 +115,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   /* ٤ ‏D1042 (المالك 2026-12-15: «التبويباتُ القديمة… تشوّش عليّ»): لا «غير الاعتيادية» ولا «الفرص» ولا «عقود الخيارات» في صقر الأمريكيّ،
      ومن حُفظ على إحداها يُفتح على بطاقات الترشيح */
   await page.evaluate(() => localStorage.setItem("sp_saqr_tab", "unusual")); await page.reload({ waitUntil: "load" }).catch(() => {});
+  await page.waitForSelector('[data-role="sq-nav-main"] [data-view]', { timeout: 20000 }).catch(() => {});   /* ‏D1097 */
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(300);
   const d = await st();
   const allViews = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav"] [data-view]')].map(b => b.getAttribute("data-view")));
