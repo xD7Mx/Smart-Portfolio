@@ -448,9 +448,16 @@ jobs:
             ibkr_hist)
               # ‏D1095 (المالك 2026-12-21: «ألا يوفّرها IBKR الموجودُ لدينا؟»): يُقرأ داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها — لا أوامر
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              # ‏D1101: ‏ibc-log — هل تعود البوّابةُ كلَّ ليلةٍ بلا دخولٍ جديد؟ أسطرُ IBC عن الإعادة والدخول وحدها، بلا مسارٍ فيه اسمُ الحساب
+              if [ "$P" = ibc-log ]; then
+                docker inspect -f 'بدأت الحاوية {{.State.StartedAt}} · أُعيدت {{.RestartCount}}' sp_ibgw
+                docker logs --since 40h sp_ibgw 2>&1 | grep -E 'Starting IBC version|autorestart file (found|not found)|exit status|restart shortly|Login has completed|Second factor|Auto restart time set' \
+                  | sed -E 's#/root/Jts/[^ :]*#…#g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/…/g' | cut -c1-160 | tail -40
+                exit 0
+              fi
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
               # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
-              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly"; exit 2 ;; esac
+              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly أو ibc-log"; exit 2 ;; esac
               case "$P" in *-weekly) set -- weekly ;; *) set -- ;; esac
               docker exec -i sp_ibgw python - "$@" < "scripts/ops/$F" ;;
             ibkr_bars)
