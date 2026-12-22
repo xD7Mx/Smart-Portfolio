@@ -4,6 +4,8 @@ IBKR لا تعطي تاريخَ العقود المنتهية (قِيس 2026-12-
 الإغلاق ما يُحتاج لضبط التسعير: لـSPY وQQQ وIWM، أجلُ اليوم والأجلُ التالي، كلُّ أسعار التنفيذ بين أدنى اليوم وأعلاه (±3)، الشراءُ والبيع،
 شموعُ الدقيقة للمنتصف وللطلب والعرض. للقراءة وحدها بعميلٍ مستقلّ، ويُشغَّل داخل حاوية البوّابة:
     docker exec -i sp_ibgw python - < scripts/ops/ibkr_opt_archive.py > YYYY-MM-DD.csv.gz
+‏D1105: ومعها عقدُ النطاق اليوميّ الثنائيّ على XSP (‏XSPBW) لأجل اليوم والذي يليه، طلباً وعرضاً، وليومين وبما بعد الإغلاق — ففيه الربعُ الذي
+يُشترى فيه النطاق (16:00–16:15) من أمس.
 المخرَجُ CSV مضغوط: الرمز، الأجل، السعر، الجهة، النوع (‏MIDPOINT · BID_ASK)، الزمن (ثوانٍ UTC)، الأربعة. ولا يعمل خارج 15:30–16:00 بتوقيت نيويورك
 إلا بالمعامل now (للتجربة). لا يُطبع رقمُ الحساب ولا شيءٌ من بيانات الدخول.
 """
@@ -13,7 +15,7 @@ import gzip
 import sys
 from zoneinfo import ZoneInfo
 
-from ib_async import IB, Option, Stock
+from ib_async import IB, Contract, Index, Option, Stock
 
 NY = ZoneInfo("America/New_York")
 errs: list = []
@@ -26,6 +28,36 @@ def note(reqId, code, msg, contract=None):
 
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
+
+
+async def binaries(ib, out, today):
+    """سلّمُ ‏XSPBW حول المؤشّر (±1.5٪، درجةٌ كلَّ نقطة) — ما لا يصل منه يُترك، ولا يُضيع ما حُفظ قبله."""
+    n0, n = len(out), 0
+    try:
+        x = Index("XSP", "CBOE", "USD")
+        await ib.qualifyContractsAsync(x)
+        day = await asyncio.wait_for(ib.reqHistoricalDataAsync(x, "", "2 D", "5 mins", "TRADES", True, 2), 60)
+        for b in day or []:
+            out.append(f"XSP,,,,TRADES,{int(b.date.timestamp())},{b.open},{b.high},{b.low},{b.close}")
+        months = sorted({today[:6], (dt.datetime.strptime(today, "%Y%m%d") + dt.timedelta(days=5)).strftime("%Y%m")})
+        ds = []
+        for m in months:
+            ds += await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSPBW", exchange="CBOE", currency="USD", lastTradeDateOrContractMonth=m)), 60)
+        cs = [d.contract for d in ds if d.contract.lastTradeDateOrContractMonth >= today]
+        exps, spot = sorted({c.lastTradeDateOrContractMonth for c in cs})[:2], day[-1].close
+        for c in sorted((c for c in cs if c.lastTradeDateOrContractMonth in exps and abs(c.strike / spot - 1) <= .015 and float(c.strike).is_integer()),
+                        key=lambda c: (c.lastTradeDateOrContractMonth, c.strike, c.right)):
+            try:
+                bs = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", "2 D", "1 min", "BID_ASK", False, 2), 60)
+            except Exception:                                    # noqa: BLE001
+                bs = None
+            n += 1
+            for b in bs or []:
+                out.append(f"XSPBW,{c.lastTradeDateOrContractMonth},{c.strike:g},{c.right},BID_ASK,{int(b.date.timestamp())},{b.open},{b.high},{b.low},{b.close}")
+            await asyncio.sleep(0.4)
+        log(f"  XSPBW: الآجال {exps} · العقود {n} · الشموع {len(out) - n0}")
+    except Exception as e:                                       # noqa: BLE001
+        log(f"✘ XSPBW: {type(e).__name__} {errs[:2]}")
 
 
 async def main():
@@ -68,6 +100,7 @@ async def main():
                             out.append(f"{sym},{exp},{k:g},{right},{what},{int(b.date.timestamp())},{b.open},{b.high},{b.low},{b.close}")
                         await asyncio.sleep(0.6)
         log(f"  {sym}: الآجال {exps} · أسعارُ التنفيذ {len(ks)} ({ks[0] if ks else '—'}–{ks[-1] if ks else '—'}) · الطلبات حتى الآن {nreq}")
+    await binaries(ib, out, today)
     ib.disconnect()
     sys.stdout.buffer.write(gzip.compress("\n".join(out).encode()))
     log(f"✔ {len(out) - 1} شمعة في {nreq} طلباً")
