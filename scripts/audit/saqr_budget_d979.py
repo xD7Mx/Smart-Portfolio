@@ -118,7 +118,7 @@ src_op = (ROOT / "backend/app/services/option_picks.py").read_text(encoding="utf
 src_t = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 run_src = src_op[src_op.index("async def run(budget"):src_op.index("def _costs_path(")]
 check("costs.append(" in run_src and "if low:" in run_src and run_src.index("cache.set(f\"optpicks:res2:") < run_src.index("save_costs(costs)")
-      and '"budget_advice": budget_advice(st, eq, seats) if market == "us" else None' in src_t,
+      and '"budget_advice": budget_advice(st, eq, seats) if is_us(market) else None' in src_t,
       "٥ تجديدُ دفتر العقود يحفظ كلفةَ أرخصِ عقدٍ صالحٍ لكلّ فرصة، والعرضُ يحمل الميزانيةَ المناسبة للأمريكيّ وحده")
 
 # ٦ الواجهة

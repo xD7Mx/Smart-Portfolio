@@ -27,17 +27,18 @@ export function legOf(idx: string, px: number | null | undefined, at: number | n
   return { k, idx, px: px ?? null, at: at ?? null, away, fill: away == null ? 0 : Math.max(0, Math.min(1, 1 - away / SPAN)) };
 }
 
-const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const byAway = (l: Leg[]) => l.filter(x => x.away != null).sort((a, b) => a.away! - b.away!);
 
 /** ما يعيشه صقرٌ الآن: حالُه وجملتُه وسرعةُ نبضه — من حال الخادم وحدها */
 export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number | null): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
   const dm = s.dip, rm = s.rng, dip = !!s.settings?.dip, rng = !!s.settings?.rng, pos = s.positions.find(p => p.rng) || s.positions.find(p => p.dip);
   const rest = open ? 2.6 : 4.8, spx = <Num v={SPX} />;
+  if (s.stopped) return { mode: "off", beat: 0, title: "أوامر صقر متوقفة", sub: "الحساب المربوط الآن غير حساب هذه المحفظة" };   // ‏D1107: ولا يُقال «يحتفظ» أو «ينتظر» ولا أمرَ يخرج
   if (dm?.order) return { mode: "order", beat: 1.3, title: dm.order.side === "BUY" ? "أمر شراء في مزاد الإغلاق" : "أمر بيع في مزاد الإغلاق",
     sub: <>{sharesOf(dm.order.qty)[0] && <><Num v={sharesOf(dm.order.qty)[0]} /> </>}{sharesOf(dm.order.qty)[1]} من <Num v={dm.order.fund} /> بحدّ <Num v={`$${n2(dm.order.lmt)}`} /></> };
   if (rm?.order) return { mode: "order", beat: 1.3, title: "أمر شراء نطاق الجلسة القادمة", sub: <>{spx} {rm.order.name}، بكلفةٍ لا تتجاوز <Num v={`$${n2(rm.order.cost)}`} /></> };
-  if (pos?.rng) return { mode: "hold", beat: rest, title: <>يحتفظ بنطاقٍ على {spx}</>, sub: <>يربح إن أُغلق المؤشر {pos.name}</> };
+  if (pos?.rng) return { mode: "hold", beat: rest, title: <>{pos.sides?.length === 1 ? "يحتفظ بعقدٍ على" : "يحتفظ بنطاقٍ على"} {spx}</>, sub: <>يربح إن أُغلق المؤشر {pos.name}</> };
   if (pos) return { mode: "hold", beat: rest, title: <>يحتفظ بـ{sharesOf(pos.qty)[0] && <><Num v={sharesOf(pos.qty)[0]} /> </>}{sharesOf(pos.qty)[1]} من <Num v={pos.symbol} /></>,
     sub: pos.owner ? "يُباع بأوامرك على المركز" : pos.mode === "calm" ? "يبيع عند الارتداد والمركز رابح" : "يبيع في أول يومٍ يُغلق فيه المركز رابحاً" };
   if (!s.on || !(dip || rng)) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات" };
@@ -94,12 +95,12 @@ const dayOf = (d?: string) => {
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
 export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Session | undefined; compact?: boolean }) {
-  const open = ses?.state === "open", dipOn = dipRuns(s), rngOn = rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, left = useToClose(ses);
+  const open = ses?.state === "open", dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, left = useToClose(ses);
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
   const dips = IDX.map(i => legOf(i, (open && lv && live[i]) || lv?.idx[i]?.px, lv?.idx[i]?.buy_at));
   const legs: Leg[] = rngOn ? [byAway(dips)[0] || dips[0], legOf(SPX, (open && rl && live["^GSPC"]) || rl?.px, rl?.line, "rng")] : dips;
-  const done = !!s.dip?.done && s.dip.date === nyDay(), dipNext = !!s.settings?.dip && !done;
+  const done = !!s.stopped || (!!s.dip?.done && s.dip.date === nyDay()), dipNext = !!s.settings?.dip && !done;
   const mins = left == null ? null : dipNext || !s.settings?.rng ? (done ? null : left - DIP_BEFORE) : left + RNG_AFTER;
   const p = pulseOf(s, open, legs, mins);
   const pos = p.mode === "hold" ? s.positions.find(x => x.rng) || s.positions.find(x => x.dip) : null;
@@ -110,8 +111,9 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
   const deciding = mins != null && mins <= 0 && mins > -7;
   const best = byAway(legs)[0];
   const edge = (x: "C" | "P") => { const k = pos?.sides?.find(z => z.right === x)?.k; return k == null ? "—" : (k * 10).toLocaleString("en-US"); };
-  const leg = (l: Leg) => <span className="su-leg" data-role="su-leg" data-idx={l.idx} data-k={l.k}><small>يبقى لـ<Num v={l.idx} /></small><b><Num v={l.away == null ? "—" : `${l.away.toFixed(1)}%`} /></b></span>;
   const side = (name: string, v: string) => <span className="su-leg"><small>{name}</small><b><Num v={v} /></b></span>;
+  const spot = (open && live["^GSPC"]) || rl?.px, bound = (x: "C" | "P", name: string) => (edge(x) === "—" ? side("المؤشر الآن", spot ? Math.round(spot).toLocaleString("en-US") : "—") : side(name, edge(x)));   // ‏D1115: للعقد الواحد حدٌّ واحد
+  const leg = (l: Leg) => <span className="su-leg" data-role="su-leg" data-idx={l.idx} data-k={l.k}><small>يبقى لـ<Num v={l.idx} /></small><b><Num v={l.away == null ? "—" : `${l.away.toFixed(1)}%`} /></b></span>;
   const say = <><b data-role="su-title">{p.title}</b>{p.sub && <span data-role="su-sub">{p.sub}</span>}</>;
   const mark = { "data-mode": p.mode, "data-tone": pos ? tone(pos.pl) || "flat" : undefined, "data-beat": p.beat || undefined, style: { "--beat": `${p.beat || 4.8}s` } as CSSProperties };
   return (
@@ -119,6 +121,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
       <div className="su-hw-f"><div>
         <figure className="su-heart" data-role="su-heart" {...mark}>
           <div className="su-dial">
+            {s.acct === "sim" && <span className="su-stamp" data-role="su-stamp">محاكاة</span>}
             <svg viewBox="0 0 320 320" role="img" data-role="su-arcs"
               aria-label={legs.map(l => (l.away == null ? `${l.idx}: غير متوفّر` : `${l.idx}: يبقى ${l.away.toFixed(1)}% حتى نقطة الشراء`)).join(" · ")}>
               <defs><linearGradient id="su-heat" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="20"><stop offset="0" className="su-heat-a" /><stop offset="1" className="su-heat-b" /></linearGradient></defs>
@@ -132,9 +135,9 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
           </div>
           <div className="su-base" data-role="su-base">
             {pos ? <>
-              {pos.rng ? side("الحد الأدنى", edge("C")) : side("متوسّط الشراء", pos.entry_px.toFixed(2))}
+              {pos.rng ? bound("C", "الحد الأدنى") : side("متوسّط الشراء", pos.entry_px.toFixed(2))}
               <span className="su-mid"><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small><b className={tone(pos.pl)} data-role="su-pl"><Num v={spct(pos.pl_pct)} /></b></span>
-              {pos.rng ? side("الحد الأعلى", edge("P")) : side("السعر الآن", pos.bid == null ? "—" : pos.bid.toFixed(2))}
+              {pos.rng ? bound("P", "الحد الأعلى") : side("السعر الآن", pos.bid == null ? "—" : pos.bid.toFixed(2))}
             </> : <>
               {leg(legs[0])}
               <span className="su-mid" data-role="su-when">{p.mode === "order" ? <><small>الأمر</small><b>قيد التنفيذ</b></> : deciding ? <><small>القرار</small><b>الآن</b></>

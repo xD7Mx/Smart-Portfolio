@@ -27,6 +27,11 @@ def live() -> bool:
     return configured() and settings.IBKR_MODE == "live"
 
 
+def mode() -> str:
+    """‏D1107: نوعُ الحساب المربوط — ‏live أو paper؛ وبه يُقارَن ختمُ كلّ أمر."""
+    return "live" if live() else "paper"
+
+
 def live_readonly() -> bool:
     """‏D1101: الأساسيُّ مربوطٌ للقراءة، ولم يفتح المالكُ أوامرَه بعد."""
     return live() and settings.IBKR_LIVE_ORDERS != "yes"
@@ -67,7 +72,8 @@ async def health() -> dict:
         return {"linked": configured(), "connected": False, "err": err}
     if d.get("connected") and not ours(d):
         return {"linked": True, "connected": False, "err": NOT_OURS}
-    return {"linked": True, **{k: v for k, v in d.items() if k != "fp"}}
+    # ‏D1113: «قراءةٌ فقط» قفلُ التطبيق أيضاً — ففحصٌ لم يُجتَز يُبقيه مقفلاً والبوّابةُ مفتوحة
+    return {"linked": True, **{k: v for k, v in d.items() if k != "fp"}, **({"readonly": True} if live_readonly() else {})}
 
 
 async def snapshot() -> tuple[dict | None, str | None]:
@@ -98,9 +104,23 @@ async def _post(path: str, payload: dict, timeout: float = 30.0):
     return None, (body.get("error") if isinstance(body, dict) else None) or f"ردّ الوسيط {r.status_code}"
 
 
+OTHER = "الأمرُ لحسابٍ غيرِ الحساب المربوط — لم يُرسَل"
+
+
 async def place(order: dict) -> tuple[dict | None, str | None]:
-    """أمرٌ واحدٌ إلى الحساب المربوط (‏ref بعلامة صقر) — يعيد رقمَه وحالَه أو سببَ رفضه."""
-    return await _post("/order", order)
+    """أمرٌ واحدٌ إلى الحساب المربوط (‏ref بعلامة صقر) — يعيد رقمَه وحالَه أو سببَ رفضه.
+    ‏D1107: وعلى كلّ أمرٍ ختمُ حساب دفتره (‏acct — وما لا ختمَ له فللتجريبيّ)، ويُقابَل هنا بنوع الحساب المربوط ثمّ في الوسيط بحساب البوّابة نفسِها."""
+    o = {**order, "acct": order.get("acct") or "paper"}
+    if o["acct"] != mode():
+        return None, OTHER
+    return await _post("/order", o)
+
+
+async def quotes(legs: list[dict]) -> tuple[list[dict] | None, str | None]:
+    """‏D1107: طلبُ عقود XSPBW وعرضُها كما تقولهما IBKR الآن (متأخّرَين ربعَ ساعة) — قراءةٌ بلا أمر، لمحاكاة محفظة التجارب."""
+    d, err = await _post("/quotes", {"legs": legs}, timeout=30.0)
+    got = d.get("quotes") if isinstance(d, dict) else None
+    return (got, None) if isinstance(got, list) and len(got) == len(legs) else (None, err or "ردٌّ غيرُ مفهوم من الوسيط")
 
 
 async def cancel(prefix: str) -> tuple[dict | None, str | None]:

@@ -2514,7 +2514,17 @@ async def options_picks_run(payload: dict):
 
 # ══ ‏D763 · ‏D764: صقر — وكيلُ التداول الآليّ ومحفظتاه المستقلّتان (الأمريكيّ · السعوديّ) — لا تمسّان محفظةَ المالك ══
 def _mkt(v) -> str:
-    return "sa" if str(v or "").lower() == "sa" else "us"
+    """الدفترُ المطلوب. ‏D1107: ‏lab محفظةُ التجارب للمالك وحده — وطلبُها وليست موجودةً يُرفض ولا يذهب إلى دفتر الحساب."""
+    x = str(v or "").strip().lower()
+    if x == "lab":
+        from app.core.tenancy import member_uid
+        from app.services.saqr_trader import has_lab
+        if member_uid():
+            raise HTTPException(status_code=403, detail="محفظة التجارب للمالك وحده.")
+        if not has_lab():
+            raise HTTPException(status_code=404, detail="لا توجد محفظة تجارب حالياً.")
+        return "lab"
+    return "sa" if x == "sa" else "us"
 
 
 # ══ ‏D935: صقرُ العضو السعوديّ — دفترُه وحده، يتبع قراراتِ صقر المالك الآليّة بالنسبة نفسها من الثروة («عقلٌ واحد ومحافظُ كثيرة») ══
@@ -2605,7 +2615,7 @@ async def saqr_run(payload: dict | None = None):
 
     async def _go():
         try:
-            r = await (SA.cycle(force=True) if m == "sa" else SQ.cycle(force=True))
+            r = await (SA.cycle(force=True) if m == "sa" else SQ.cycle(force=True, market=m))
             if not r.get("ran"):
                 st = SQ.load(m)
                 SQ.log(st, "info", r.get("why") or "لم تعمل الدورة.")
@@ -2641,7 +2651,7 @@ async def saqr_settings(payload: dict):
 async def _saqr_list_bg():
     from app.services import saqr_list as SL
     from app.services import saqr_trader as SQ
-    st = SQ.load("us")
+    st = SQ.load(SQ.trial())                                      # ‏D1107: العقودُ لمحفظة التجارب متى وُجدت — والحسابُ الأساسيُّ لا يشتريها
     try:
         await SL.build(SQ.cfg(st), {p["symbol"] for p in st["positions"]})
     except Exception as e:                                        # noqa: BLE001
@@ -2652,7 +2662,7 @@ def _saqr_list_view():
     """القائمةُ بميزانية العقد عند المالك الآن واتجاهه، بلا ما في محفظة صقر (‏D775)."""
     from app.services import saqr_list as SL
     from app.services import saqr_trader as SQ
-    st = SQ.load("us")
+    st = SQ.load(SQ.trial())
     c = SQ.cfg(st)
     return SL.view(SL.load(), SL.budget_of(c), c.get("sides") == "calls", {p["symbol"] for p in st["positions"]},
                    float(c.get("min_win") or 0), float(c.get("opt_stop") or 40) / 100)   # ‏D776: بنسبة النجاح الدنيا ووقف المالك
@@ -2686,7 +2696,7 @@ async def _opps_bg(m: str):
 async def saqr_opportunities(market: str = "sa"):
     """فرصُ صقر من مسح الرسم اليوميّ للسوق كلِّه (‏D784): كلُّ فرصةٍ بجودتها ومدّتها ومنطقة دخولها وهدفها وحدّها — والتنفيذُ للمالك."""
     from app.services import chart_scan as CS
-    return success_response(CS.view(_mkt(market)))
+    return success_response(CS.view("sa" if _mkt(market) == "sa" else "us"))
 
 
 @router.get("/saqr/unusual")
@@ -2694,6 +2704,13 @@ async def saqr_unusual(limit: int = 200):
     """‏D1014: الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية — كلُّ تنبيهٍ بسعر دخوله وذروته ونتيجةِ القاعدة المعلنة، ولوحةُ النتائج."""
     from app.services import uoa
     return success_response(uoa.view(max(1, min(int(limit or 200), 500))))
+
+
+@router.get("/saqr/alerts")
+async def saqr_alerts():
+    """‏D1114: تنبيهاتُ الراصد لليوم بجهتيها — أعلاها قيمةً بسعرها الآن وأعلى ما بلغته."""
+    from app.services import uoa
+    return success_response(uoa.today())
 
 
 @router.get("/saqr/presession")
@@ -2715,7 +2732,7 @@ async def saqr_unusual_backfill():
 async def saqr_opportunities_run(payload: dict | None = None):
     """يُمسح السوقُ الآن بأمر المالك (في الخلفية — دقائق)، والقائمةُ تتابع."""
     from app.services import chart_scan as CS
-    m = _mkt((payload or {}).get("market"))
+    m = "sa" if _mkt((payload or {}).get("market")) == "sa" else "us"
     if not CS._JOB[m]["on"]:
         asyncio.create_task(_opps_bg(m))
     v = CS.view(m)
@@ -2737,22 +2754,24 @@ async def saqr_order(payload: dict):
     """أمرُ المالك (‏D771): شراءُ عقدٍ بسعره (أو بالعرض الحيّ) ومعه جنيُ الربح ووقفُ الخسارة — يُنفَّذ الآن أو يُعلَّق حتى يبلغ العرضُ سعرَه."""
     from app.services import saqr_trader as SQ
     p = payload or {}
+    m = _mkt(p.get("market"))
     try:
-        await SQ.place_order(str(p.get("contract") or ""), p.get("qty") or 1, p.get("limit"), p.get("tp_pct"), p.get("sl_pct"), _mkt(p.get("market")),
+        await SQ.place_order(str(p.get("contract") or ""), p.get("qty") or 1, p.get("limit"), p.get("tp_pct"), p.get("sl_pct"), m,
                              **{k: p.get(k) for k in ("otype", "stop", "tif", "tp_px", "sl_px", "trail_pct")})   # ‏D777: التذكرةُ كاملة
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e) or "مدخلاتٌ غيرُ صالحة.")
-    return success_response(SQ.view("us"))
+    return success_response(SQ.view("lab" if m == "lab" else "us"))
 
 
 @router.post("/saqr/order/{oid}/cancel", dependencies=[Depends(require_owner)])
 async def saqr_order_cancel(oid: str, payload: dict | None = None):
     from app.services import saqr_trader as SQ
+    m = _mkt((payload or {}).get("market"))
     try:
-        await SQ.cancel_order(oid, _mkt((payload or {}).get("market")))
+        await SQ.cancel_order(oid, m)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    return success_response(SQ.view("us"))
+    return success_response(SQ.view("lab" if m == "lab" else "us"))
 
 
 @router.post("/saqr/orders/{pid}", dependencies=[Depends(require_owner)])
@@ -2772,14 +2791,16 @@ async def saqr_set_orders(pid: str, payload: dict | None = None):
 async def saqr_capital(payload: dict):
     """تجربةٌ جديدة برأس مالٍ يحدّده المالك — بتأكيدٍ صريح، والسابقةُ تُحفظ ملخّصة."""
     from app.services import saqr_trader as SQ
-    m = _mkt((payload or {}).get("market"))
+    # ‏D1114: محفظةُ التجارب تُبدأ من هنا وحده وليست موجودةً بعد — وللمالك وحده كسائر هذه النقطة
+    m = "lab" if str((payload or {}).get("market") or "").strip().lower() == "lab" else _mkt((payload or {}).get("market"))
     try:
         amount = float((payload or {}).get("amount"))
     except (TypeError, ValueError):
         amount = 0
     if not (payload or {}).get("confirm") or not (10 <= amount <= 1_000_000):
         raise HTTPException(status_code=422, detail="رأسُ المال بين 10 و1,000,000، وبتأكيدٍ صريح.")
-    if SQ.load(m).get("positions") and not (payload or {}).get("force"):   # ‏D1055: المحفظةُ الجديدة لا تترك مركزاً قائماً بلا متابعة — إلا بمهمّة المالك (‏D920)
+    old = SQ.load(m)
+    if old.get("positions") and not (payload or {}).get("force") and not SQ.unclosable(old):   # ‏D1055: المحفظةُ الجديدة لا تترك مركزاً قائماً بلا متابعة — إلا بمهمّة المالك (‏D920)، أو والمربوطُ الآن غيرُ حسابه (‏D1107)
         raise HTTPException(status_code=409, detail="أغلقِ المراكزَ المفتوحة أوّلاً — لا تبدأ محفظةٌ جديدة ومراكزُها قائمة.")
     try:
         await SQ.set_capital(amount, m)

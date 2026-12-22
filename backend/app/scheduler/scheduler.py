@@ -476,7 +476,7 @@ async def job_option_book():
         from app.services import option_picks as OP
         from app.services import saqr_trader as SQ
         # ‏D779: ودفترُ ميزانية العقد عند صقر — منه يشتري التداولُ الآليّ
-        per = SQ.cfg(SQ.load("us")).get("per_trade")
+        per = SQ.cfg(SQ.load(SQ.trial())).get("per_trade")
         for b in sorted(set(OP.book_budgets() or [150]) | ({int(per)} if per else set())):
             await OP.run(float(b))
     except Exception as e:
@@ -486,11 +486,24 @@ async def job_option_book():
 async def job_saqr_cycle():
     """صقر (‏D763): دورةٌ كلَّ خمس دقائق في نافذة الجلسة الأمريكية بتوقيت الرياض (16–23 تغطّي الصيفَ والشتاء) — والدورةُ نفسُها
     لا تعمل إلا والسوقُ في جلسته الرسمية: تراجع المراكزَ بقواعد خروجها كلَّ دورة، وتبحث عن جديدٍ كلَّ عشرين دقيقة."""
+    import asyncio
     try:
         from app.services import saqr_trader as SQ
-        await SQ.cycle()
+        from app.services.broker_ibkr import live
+        # ‏D1112: الدورةُ والمزادُ قفلٌ واحد — فدورةٌ معلّقةٌ كانت تمنع قرارَ 15:50 والبيعَ معه. وفي الحساب الأساسيّ تُقطع دورةُ 15:45 قبل 15:50 (لا بحثَ فيها يطول)، وما أُرسل محفوظٌ
+        await asyncio.wait_for(SQ.cycle(), 240 if live() else 1500)
     except Exception as e:
-        logger.error(f"صقر: {e}")
+        logger.error(f"صقر: {type(e).__name__} {e}")
+    await _saqr_lab("cycle")
+
+
+async def _saqr_lab(step: str):
+    """‏D1107: محفظةُ التجارب بعد الحساب في العمل نفسِه — في محاولةٍ مستقلّة: خطأُ أحدهما لا يمسّ الآخر."""
+    try:
+        from app.services import saqr_trader as SQ
+        await SQ.beside(step)
+    except Exception as e:
+        logger.error(f"صقر/محفظةُ التجارب: {e}")
 
 
 async def job_saqr_auction():
@@ -505,6 +518,7 @@ async def job_saqr_auction():
         await BD.tick()
     except Exception as e:
         logger.error(f"امتحانُ التنفيذ: {e}")
+    await _saqr_lab("auction")
     await job_saqr_levels()
 
 
@@ -515,6 +529,7 @@ async def job_saqr_levels():
         await SQ.after_close()
     except Exception as e:
         logger.error(f"صقر/مستوياتُ الجلسة القادمة: {e}")
+    await _saqr_lab("after_close")
 
 
 async def job_uoa():

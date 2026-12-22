@@ -210,7 +210,7 @@ A, st = acct(), state()
 SAVED.clear()
 q = decide(st)
 o = A.log[0]
-check(len(A.log) == 1 and o == {"sec": "STK", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 9, "kind": "LOC", "lmt": round(54.19 * 1.05, 2)} and SAVED == [o["ref"]]
+check(len(A.log) == 1 and o == {"sec": "STK", "acct": "paper", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 9, "kind": "LOC", "lmt": round(54.19 * 1.05, 2)} and SAVED == [o["ref"]]
       and not st["positions"] and st["cash"] == 1000.0 and q["bk"]["state"] == "sent" and q["held"] == 0 and "أمرُ شراء 9 أسهم من TQQQ" in st["dip_meta"]["why"],
       "١ الشراءُ أمرٌ محدَّدٌ في مزاد الإغلاق يقبله الوسيط، محفوظٌ قبل إرساله، ولا مركزَ قبل التنفيذ", f"{o} · {st['dip_meta']['why']}")
 decide(st, mm=51)
@@ -665,6 +665,9 @@ class IB:
 
     def openTrades(self):
         return [x for x in self.t if x.orderStatus.status == "PreSubmitted"]
+
+    async def reqOpenOrdersAsync(self):                           # ‏D1112: يُسأل عنها قبل كلّ أمرٍ جديد
+        return self.openTrades()
 
     def fills(self):
         return []

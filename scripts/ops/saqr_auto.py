@@ -81,7 +81,7 @@ async def main(market: str, on) -> int:
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
     m, _, v = arg.partition(":")
-    if m not in ("us", "sa") or not (v in ("on", "off", "fwd", "fwd-off", "trend", "trend-off", "vol", "vol-off")
+    if m not in ("us", "sa", "lab") or not (v in ("on", "off", "fwd", "fwd-off", "trend", "trend-off", "vol", "vol-off")
                                      or re.fullmatch(r"trend=\d{2,7}", v)):
         print("الصيغة: us:off · us:on · us:fwd · us:fwd-off · us:trend · us:trend-off · us:trend=1500 · us:vol · us:vol-off")
         sys.exit(2)

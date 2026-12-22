@@ -98,7 +98,7 @@ check(p1 and p1["symbol"] == "TOP" and p1["entry_px"] == 1.2 and p1["stop"] == r
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 sch = (ROOT / "backend/app/scheduler/scheduler.py").read_text(encoding="utf-8")
 job = sch[sch.index("async def job_option_book("):sch.index("async def job_saqr_cycle(")]
-check("SL.kick(" not in src and "SL.kick_track(" not in src and 'SQ.cfg(SQ.load("us")).get("per_trade")' in job and "set(OP.book_budgets() or [150])" in job,
+check("SL.kick(" not in src and "SL.kick_track(" not in src and 'SQ.cfg(SQ.load(SQ.trial())).get("per_trade")' in job and "set(OP.book_budgets() or [150])" in job,
       "٣ لا فحصَ لـ«قائمة صقر» في الخلفية (لا قارئَ لها — حِملٌ بلا فائدة)، ودفترُ «عقود الخيارات» اليوميُّ يشمل ميزانيةَ العقد عند صقر")
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فشل ✘")

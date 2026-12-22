@@ -311,14 +311,30 @@ cases = []
 for nm, edit, want, word in (
         ("سوقٌ دون المستوى", {}, "none", "دون 7,295.00"), ("مركزُ ارتدادٍ قائم", {"positions": [{"id": "x", "dip": True, "kind": "stock", "symbol": "TQQQ", "qty": 5, "bid": 50, "cost": 250}]}, "busy", "الارتداد"),
         ("ارتدادٌ بيع اليوم", {"closed": [{"dip": True, "closed": at(22, 16, 0).isoformat()}]}, "busy", "الارتداد"), ("صقرٌ موقوف", {"on": False}, "blocked", "موقوف"),
-        ("محفظةٌ من 200$", {"cash": 200.0}, "small", "60$"), ("أوامرُ IBKR موقوفة", {"broker": False}, "blocked", "موقوفة"), ("خوفٌ خارج ما قيس", {"v": 3.0}, "none", "VIX1D")):
+        ("نقدٌ لا يكفي عقداً", {"cash": 85.0}, "small", "لا يكفي عقداً"), ("أوامرُ IBKR موقوفة", {"broker": False}, "blocked", "موقوفة"), ("خوفٌ خارج ما قيس", {"v": 3.0}, "none", "VIX1D")):
     st = state(**({"broker": False} if "broker" in edit else {}))
     st.update({k_: v_ for k_, v_ in edit.items() if k_ not in ("broker", "v")})
     tick(st, px=7294.0 if want == "none" and "v" not in edit else 7310.0, vol=edit.get("v", 12.0))
     m = st.get("rng_meta") or {}
     cases.append((nm, m.get("do") == want and m.get("done") and word in m.get("why", "") and not st.get("rng_q")))
 check(all(x[1] for x in cases) and not A.log, "٧ لا نطاقَ في سبع حالات، وسببُ كلٍّ مقول، ولا أمرَ يخرج", [x[0] for x in cases if not x[1]])
-st = state()
+# ‏D1115 (المالك 2026-12-22: «من 200 دولار… أوّل أسبوع»): دون 400$ نطاقٌ واحدٌ ما كفى النقد، وإلا فعقدٌ واحد — وما فوقها كما كان
+pick = {c: RG.choose(c, c, RG.plan(7310.0, 12.0), 7310.0, 12.0) for c in (85.0, 95.0, 140.0, 200.0, 399.0, 400.0, 1300.0)}
+check(RG.one(7310.0, 12.0) == {"k": 726, "cap": .89} and [(n_, len(x) if n_ else 0) for n_, x in pick.values()] == [(0, 0), (1, 1), (1, 1), (1, 2), (1, 2), (1, 2), (2, 2)]
+      and pick[140.0][1] == [("C", 726, .89)] and RG.choose(500.0, 85.0, RG.plan(7310.0, 12.0), 7310.0, 12.0)[0] == 0 and RG.one(7310.0, 3.0) is None and RG.START * RG.SPEND >= 93,
+      "٧د الانطلاق: 200$ نطاقٌ واحد، و140$ عقدٌ واحدٌ عند −1 فأعلى، ودون ثمنه لا شيء — ومحفظةٌ فوق 400$ بلا نقدٍ لا تنزل إليه", {k_: (n_, len(x)) for k_, (n_, x) in pick.items()})
+A, st = acct(), state(200.0)
+tick(st), tick(st, mm=3)
+A1, s1 = acct(C=.86), state(140.0)
+tick(s1), tick(s1, mm=3)
+p1 = s1["positions"][0] if s1["positions"] else {}
+BOX["px"] = 7262.0
+tick(s1, day=23, mm=20, px=None)
+c1 = s1["closed"][0] if s1["closed"] else {}
+check(len(st["positions"]) == 1 and len(st["positions"][0]["sides"]) == 2 and st["cash"] == round(200 - 150.36, 2) and [(o["right"], o["strike"], o["lmt"], o["qty"]) for o in A1.log] == [("C", 726.0, .89, 1)]
+      and p1.get("name") == "عند 7,260 فأعلى" and p1.get("cost") == 86.18 and p1.get("win") == 13.82 and p1.get("loss") == -86.18 and "عقد واحد" in "".join(x["text"] for x in s1["log"]) and c1.get("pl") == 13.82 and s1["cash"] == 153.82,
+      "٧هـ والأمرُ إلى IBKR كذلك: 200$ بعقدين، و140$ بعقدٍ واحدٍ يُحسم وحده — ثمّ يعود النطاقُ متى كفى النقد", [p1.get("name"), c1.get("pl")])
+st, A = state(), acct()
 st["dip_q"] = {"ref": "r", "side": "BUY"}
 tick(st)
 w1 = st["rng_meta"]["why"]
@@ -439,7 +455,7 @@ BR.MAX_NOTIONAL = rich
 check(BR.check_order(good)[1] is None and not let and "فوق حدّه" in (over or ""), "١٠ الوسيطُ لا يقبل إلا شراءً محدَّداً لليوم من هذا العقد بسقفيه — وأربعةَ عشرَ أمراً غيرَه تُرفض", let)
 lv_ = BR.live
 BR.live = lambda: True
-onlive = BR.check_order(good)[1]
+onlive = BR.check_order({**good, "acct": "live"})[1]             # ‏D1107: ولو جاءه بختم الأساسيّ
 BR.live = lv_
 check(onlive and "الأساسيُّ" in onlive, "١٠ب وعلى الحساب الأساسيّ يرفضه الوسيطُ نفسُه", onlive)
 

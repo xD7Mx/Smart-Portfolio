@@ -167,8 +167,12 @@ def _minutes(now: datetime, clock: tuple[datetime, datetime]) -> tuple[int, int,
 def due(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> bool:
     """هل لدقيقة المزاد عملٌ الآن: أمرٌ ينتظر التسجيل بعد الإغلاق، أو قرارُ اليوم في وقته."""
     q = st.get("dip_q")
-    if q and now >= datetime.fromisoformat(q["close"]) + timedelta(seconds=AFTER_S):
-        return True
+    return bool(q) and now >= datetime.fromisoformat(q["close"]) + timedelta(seconds=AFTER_S) or waits(st, now, clock)
+
+
+def waits(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> bool:
+    """قرارُ اليوم في دقائقه ولم يُتَّخذ بعد، أو أمرٌ لم يؤكَّد وصولُه — ولأجلهما تنتظر محفظةُ التجارب دقيقتَها (‏D1107)."""
+    q = st.get("dip_q")
     if not clock:
         return False
     m, close_m, today = _minutes(now, clock)
@@ -210,6 +214,7 @@ async def read(now: datetime) -> tuple[dict | None, str]:
             return None, f"إغلاقُ أمس لـ{idx} يختلف بين مصدرين"
         px, at = row.get("regularMarketPrice"), row.get("regularMarketTime")
         live = isinstance(px, (int, float)) and isinstance(at, (int, float)) and now.timestamp() - at <= 150
+        live = live and abs(px / hist[need[0]] - 1) <= 0.2        # ‏D1112: السوقُ نفسُه يقف عند ‎−20٪‎ — فما وراءه رقمٌ فاسدٌ لا هبوط، ولا يُشترى به ولا يُباع
         bid, ask, last = clean_quote(frow)
         fat = frow.get("regularMarketTime")
         if not isinstance(fat, (int, float)) or now.timestamp() - fat > 150:
@@ -454,8 +459,8 @@ async def _queue(st: dict, T, meta: dict, q: dict, pos: dict | None) -> None:
     """أمرُ المزاد: يُحفظ في الدفتر أوّلاً ثمّ يُرسَل إلى IBKR — فلا أمرَ عندها لا يعرفه صقر. وبلا وسيطٍ يحكمه سعرُ الإغلاق الرسميّ وحده."""
     from app.services import broker_mirror as BM
     way = BM.channel(st, q["side"], pos)
-    if way in ("off", "paused", "readonly"):
-        meta.update(done=True, do="blocked", why="حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها." if way == "readonly"
+    if way in ("off", "paused", "readonly", "other"):
+        meta.update(done=True, do="blocked", why=BM.mismatch(st) if way == "other" else "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها." if way == "readonly"
                     else "أوامر صقر إلى IBKR موقوفة: لا يُباع المركز حتى تُفعَّل من الإعدادات." if way == "off" and q["side"] == "SELL"
                     else "أوامر صقر إلى IBKR موقوفة: لا مشتريات حتى تُفعَّل من الإعدادات.")
         T.log(st, "alert", f"{NAME}: {meta['why']}", q["fund"])
@@ -465,7 +470,7 @@ async def _queue(st: dict, T, meta: dict, q: dict, pos: dict | None) -> None:
     if way == "ledger":
         _tell(st, T, meta, q)
         return
-    q.update(ref=BM.ref("main", f"dip-{q['date']}-{q['fund']}", "in" if q["side"] == "BUY" else "out"), bk={"state": "retry"})
+    q.update(acct=BM.acct_of(st), ref=BM.ref("main", f"dip-{q['date']}-{q['fund']}", "in" if q["side"] == "BUY" else "out"), bk={"state": "retry"})
     T.save(st)
     await _send(st, meta, q)
 

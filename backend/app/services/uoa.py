@@ -519,6 +519,21 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
         _BF["on"] = False
 
 
+def today(n: int = 10) -> dict:
+    """‏D1114 (المالك 2026-12-22: «وين التنبيهات وين الراصد»): تنبيهاتُ آخر يومٍ رصده الراصدُ حيّاً — عددُها بجهتيها وكم بلغ الضعفَ منها،
+    وأعلاها قيمةً في كلّ جهةٍ بسعر تنبيهه وسعره الآن وأعلى ما بلغه. قراءةٌ خفيفةٌ للوحة «الصفقات»."""
+    d = load()
+    al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("entry") and a.get("date")]
+    day = max((a["date"] for a in al), default=None)
+    out = {"date": day, "at": d.get("at")}
+    for side in ("put", "call"):
+        v = sorted((a for a in al if a["date"] == day and a.get("type") == side), key=lambda a: -(a.get("prem") or 0))
+        out[side] = {"n": len(v), "x2": sum(1 for a in v if (a.get("peak_pct") or 0) >= 100),
+                     "rows": [{**{k: a.get(k) for k in ("contract", "symbol", "type", "strike", "expiry", "prem", "entry", "cur", "peak_pct", "at")},
+                               "now_pct": round((a["cur"] / a["entry"] - 1) * 100, 1) if a.get("cur") is not None else None} for a in v[:n]]}
+    return out
+
+
 def view(limit: int = 200) -> dict:
     d = load()
     al = d.get("alerts") or []

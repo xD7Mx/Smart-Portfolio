@@ -40,9 +40,9 @@ us["settings"] = {"per_trade": 1500}
 c = T.path_caps(us)
 sa = T.path_caps(T.fresh(1000, True, "sa"))
 v = T.view("us")
-check(c == {"dip": {"full": 200.0, "mode": "scale"}, "rng": {"full": 400.0, "mode": "gate"}, "fwd": {"full": 800.0, "mode": "scale"}, "gap": {"full": 800.0, "mode": "scale"}, "vol": {"full": 1000.0, "mode": "gate"},
+check(c == {"dip": {"full": 200.0, "mode": "scale"}, "rng": {"full": 95.0, "mode": "gate"}, "fwd": {"full": 800.0, "mode": "scale"}, "gap": {"full": 800.0, "mode": "scale"}, "vol": {"full": 1000.0, "mode": "gate"},
             "trend": {"full": 6000.0, "mode": "gate"}} and sa == {"hi52": {"full": 10000.0, "mode": "scale"}} and "path_caps" in v,
-      "١ الارتدادُ من 200$ (‏D1098)، والنطاقُ من 400$ (‏D1105)، والتدفّقُ والفجوةُ 800$ متدرّجان، والزخمُ 1,000$ والاتّجاهُ 6,000$ (حدُّه 1,500$) منتظران، والقمّةُ 10,000 ر.س — في العرض", str(c))
+      "١ الارتدادُ من 200$ (‏D1098)، والنطاقُ من 95$ (‏D1115)، والتدفّقُ والفجوةُ 800$ متدرّجان، والزخمُ 1,000$ والاتّجاهُ 6,000$ (حدُّه 1,500$) منتظران، والقمّةُ 10,000 ر.س — في العرض", str(c))
 
 # ٢
 small = [T.fwd_budget(e) for e in (200, 500, 799)]

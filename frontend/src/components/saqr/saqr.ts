@@ -1,10 +1,17 @@
 /* ══ صقر — حالُه المشترك بين «المحفظة» و«صقر» ══ (‏D763 بأمر المالك 2026-11-18)
    نداءٌ واحدٌ لحاله كلِّه (‏/market/saqr) يقرؤه التبويبان، ويتجدّد كلَّ خمس عشرة ثانيةً والصفحةُ ظاهرة — وكلَّ ثلاثٍ والدورةُ تعمل. */
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { marketApi } from "../../services/api";
+import { marketApi, type SaqrBook } from "../../services/api";
 
 export type Market = "us" | "sa";
+/* ‏D1107 (المالك 2026-12-22: «سندخل بالحساب الأساسيّ… وبإمكانك عمل التجارب على محفظة صقر العادية»): الأمريكيُّ دفتران —
+   ‏us الحسابُ المربوط بـIBKR، و‏lab محفظةُ التجارب: محاكاةٌ بأسعار السوق بلا وسيط، تُعرض متى وُجدت وحدها */
+export type Book = SaqrBook;
+/** الدفترُ المعروضُ في لوحة الأمريكيّ: ما تحتها من أوامر المالك يذهب إليه لا إلى غيره */
+export const BookCtx = createContext<"us" | "lab">("us");
+export function useUsBook(): "us" | "lab" { return useContext(BookCtx); }
+export function useBook(market: Market): Book { const b = useUsBook(); return market === "us" ? b : market; }
 export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null; contract: string; symbol: string; type: "call" | "put" | "stock";
   strike: number | null; expiry: string | null; qty: number;
   entry_px: number; cost: number; opened: string; stop: number; peak: number; bid: number | null; ask: number | null; S: number | null; S0: number | null;
@@ -68,7 +75,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
@@ -77,7 +84,9 @@ export type BudgetAdvice = {
 };
 
 export type SaqrState = {
-  market: Market; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
+  /* ‏D1107: حسابُ الدفتر (الأساسيّ · التجريبيّ · محاكاة)، وهل لصقر محفظةُ تجارب، وسببُ توقّف الأوامر متى خالف الدفترُ الحسابَ المربوط */
+  acct?: "live" | "paper" | "sim"; has_lab?: boolean; stopped?: string | null;
+  market: Book; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
   record?: Partial<Record<"dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
@@ -110,13 +119,13 @@ export type SaqrState = {
   /* ‏D1032: زخمُ الحجم — آخرُ قراءةٍ في يومها وإشاراتُها */
   vol?: { at: string; date: string | null; regime?: string | null; vix?: number | null; why?: string; bought?: number; small?: number;
     signals?: { symbol: string; ratio: number; chg: number }[]; skipped?: Record<string, string> } | null;
-  fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number> } | null;
+  fwd?: { at: string; regime: string | null; want: "call" | "put" | null; open: number; today: number; bought: number; skipped: Record<string, number>; move?: number | null; why?: string } | null;
   gap?: { at: string; date: string | null; gaps?: Record<string, number | null>; bought?: number; skipped?: Record<string, string>; why?: string } | null;   // ‏D1077   // ‏D1030     // ‏D1025/‏D1026: آخرُ دورةٍ لقاعدة الاتّجاه وبطاقاتُها
 };
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
-export function useSaqr(market: Market = "us") {
+export function useSaqr(market: Book = "us") {
   return useQuery<SaqrState | null>({
     queryKey: ["saqr", market],
     queryFn: () => marketApi.saqr(market).then(r => r.data?.data ?? null),
@@ -156,6 +165,13 @@ const readMarket = (): Market => { try { return localStorage.getItem("sp_saqr_ma
 export function useSaqrMarket(): [Market, (m: Market) => void] {
   const [m, setM] = useState<Market>(readMarket);
   return [m, (v: Market) => { setM(v); try { localStorage.setItem("sp_saqr_market", v); } catch { /* */ } }];
+}
+/* ‏D1107: وأيُّ محفظتَي الأمريكيّ عُرضت آخرَ مرّة — تفضيلٌ للحساب (‏ACCOUNT_PREF_KEYS) */
+export const BOOK_KEY = "sp_saqr_book";
+const readBook = (): "us" | "lab" => { try { return localStorage.getItem(BOOK_KEY) === "lab" ? "lab" : "us"; } catch { return "us"; } };
+export function useSaqrBook(): ["us" | "lab", (b: "us" | "lab") => void] {
+  const [b, setB] = useState<"us" | "lab">(readBook);
+  return [b, v => { setB(v); try { localStorage.setItem(BOOK_KEY, v); } catch { /* */ } }];
 }
 
 /** المبلغُ بعملة السوق: «$1,234.56» و«-$21.50» للأمريكيّ، و«1,234.56 ر.س» للسعوديّ */

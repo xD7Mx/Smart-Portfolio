@@ -36,8 +36,8 @@ def check(ok, label, detail=""):
 ops = (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8")
 blk = ops[ops.find("            saqr_restart)"):]
 blk = blk[:blk.find('saqr_restart.py "$P" ;;') + 24]
-check("- saqr_restart" in ops and 'us|sa) ;;' in blk and 'exit 2' in blk and "/app/scripts/ops/saqr_restart.py \"$P\"" in blk,
-      "٤ مهمّةُ الخادم ‏saqr_restart: السوقُ us أو sa لا غير، وتشغّل ‏scripts/ops/saqr_restart.py")
+check("- saqr_restart" in ops and 'us|sa|us:cash) ;;' in blk and 'exit 2' in blk and "/app/scripts/ops/saqr_restart.py \"$P\"" in blk,
+      "٤ مهمّةُ الخادم ‏saqr_restart: السوقُ us أو sa لا غير (ومعه ‏us:cash بنقد الحساب الأساسيّ — ‏D1113)، وتشغّل ‏scripts/ops/saqr_restart.py")
 
 # ٤ب ‏D1020 (المالك 2026-12-11: رأسُ مالٍ افتراضيٌّ حتى 5000$ والصفقةُ 200$): ميزانيةٌ مسمّاةٌ بعد نقطتين (‏us:5000) — أرقامٌ وحدها في المهمّة، وسقفُها 5000 في السكربت
 import asyncio as _aio  # noqa: E402

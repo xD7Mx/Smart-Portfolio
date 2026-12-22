@@ -10,7 +10,7 @@ import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import CompanyLogo from "../common/CompanyLogo";
 import { optionTitle, parseOption, dayMonth, daysTo } from "../../lib/options";
-import { useSaqr, useSaqrMarket, money, smoney, spct, px, dday, hhmm, stamp, held, tone, type SPos, type SOrder, type Market, type SaqrState } from "./saqr";
+import { useSaqr, useSaqrMarket, useBook, useUsBook, money, smoney, spct, px, dday, hhmm, stamp, held, tone, type SPos, type SOrder, type Market, type SaqrState } from "./saqr";
 import MarketSwitch from "./MarketSwitch";
 import ContractPicker from "./ContractPicker";
 import { ExitFields, exitInit, exitPayload, type Exit, type Att } from "./OrderForm";
@@ -38,14 +38,14 @@ function ordDesc(o: SOrder) {
 
 /* ‏D1104: ‏bare للوحة الأمريكيّ الجديدة — رأسُ المركز وأرقامُه في اللوحة، وهنا رسمُه وأوامرُه وإغلاقُه وحدها */
 export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos; owner: boolean; onChart: (c: string) => void; i: number; market: Market; ccy: string; bare?: boolean }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useBook(market);   // ‏D1107: أوامرُ المركز إلى دفتره
   const [closing, setClosing] = useState(false);
   /* ‏D780 (المالك): «عند الضغط على إغلاق المركز: أغلق الآن كما هو، وخيارُ أغلق بسعرٍ محدَّد» */
   const [closeHow, setCloseHow] = useState<"now" | "lmt">("now");
   const [closePx, setClosePx] = useState(() => (p.close_px ?? p.bid ?? p.entry_px).toFixed(2));
   const closeLim = useMutation({
-    mutationFn: (v: number | null) => marketApi.saqrCloseLimit(p.id, v, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setClosing(false); },
+    mutationFn: (v: number | null) => marketApi.saqrCloseLimit(p.id, v, book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); },
   });
   const cpx = Number(closePx) > 0 ? Number(closePx) : null;
   const cpl = cpx != null ? (cpx - p.entry_px) * (p.kind === "stock" ? 1 : 100) * p.qty : null;
@@ -59,13 +59,13 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
     return { att, tp: tpPx ? tpPx.toFixed(2) : "", tpPct: p.tp_pct ?? null, sl: stopPx ? stopPx.toFixed(2) : "", slPct: p.sl_pct ?? null, trail: p.trail_pct ?? 15 };
   });
   const ord = useMutation({
-    mutationFn: () => marketApi.saqrSetOrders(p.id, exitPayload(ex), market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setOrdEdit(false); },
+    mutationFn: () => marketApi.saqrSetOrders(p.id, exitPayload(ex), book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setOrdEdit(false); },
   });
   const usd = money(ccy), susd = smoney(ccy);
   const close = useMutation({
-    mutationFn: () => marketApi.saqrClose(p.id, null, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setClosing(false); },
+    mutationFn: () => marketApi.saqrClose(p.id, null, book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); },
   });
   const stock = p.kind === "stock";
   const call = p.type === "call";
@@ -173,13 +173,13 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
 
 /** ما ينفّذه المالكُ بنفسه: اختيارُ عقدٍ يشتريه صقر الآن، وتسجيلُ مركزٍ نفّذه (‏D763 · ‏D777) — وفي ‏D1104 تقرؤه «الإعدادات» أيضاً */
 export function ManualTools({ s, owner, market, title }: { s: SaqrState; owner: boolean; market: Market; title: ReactNode }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useBook(market);
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ contract: "", qty: "1", price: "" });
   const open = useMutation({
-    mutationFn: () => marketApi.saqrOpen(f.contract.trim().toUpperCase(), Number(f.qty) || 1, f.price ? Number(f.price) : null, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setAdding(false); setF({ contract: "", qty: "1", price: "" }); },
+    mutationFn: () => marketApi.saqrOpen(f.contract.trim().toUpperCase(), Number(f.qty) || 1, f.price ? Number(f.price) : null, book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setAdding(false); setF({ contract: "", qty: "1", price: "" }); },
   });
   return (
     <>
@@ -220,10 +220,10 @@ export function ManualTools({ s, owner, market, title }: { s: SaqrState; owner: 
 
 /** أوامرُ الشراء المعلّقة — تظهر متى وُجدت (‏D777)؛ وفي ‏D1104 تقرؤها لوحةُ «الصفقات» أيضاً */
 export function PendingOrders({ s, owner }: { s: SaqrState; owner: boolean }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useUsBook();
   const cancel = useMutation({
-    mutationFn: (id: string) => marketApi.saqrOrderCancel(id),
-    onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
+    mutationFn: (id: string) => marketApi.saqrOrderCancel(id, book),
+    onSuccess: r => qc.setQueryData(["saqr", book], r.data.data),
   });
   const rows = s.orders || [];
   if (!rows.length) return null;

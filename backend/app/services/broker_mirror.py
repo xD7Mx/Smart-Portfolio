@@ -20,6 +20,8 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from asyncio import get_running_loop
+from contextlib import suppress
 from datetime import datetime
 
 from app.services import broker_ibkr as BK
@@ -84,15 +86,49 @@ def meta(st: dict) -> dict:
     return m
 
 
+# ══ ‏D1107: دفترٌ وحساب — لا يخرج أمرٌ من دفترٍ إلى حسابٍ ليس حسابَه ══
+# (المالك 2026-12-22: «حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ التجارب على محفظة صقر العادية»). كان الدفترُ لا يعرف حسابَه: بين فتح أوامر الأساسيّ
+# وبدء محفظته كان دفترُ التجريبيّ بمبلغه يقود المالَ الحقيقيّ. فالختمُ في الدفتر، ويُقابَل بالحساب المربوط قبل كلّ شراءٍ وبيعٍ وإلغاءٍ وقراءةِ تنفيذ
+
+OTHER = {"paper": "الحساب الأساسي مربوط، ومحفظة صقر ما زالت للحساب التجريبي: لا شراء ولا بيع حتى تبدأ محفظة الحساب الأساسي بمبلغه من «الإعدادات».",
+         "live": "هذه محفظة الحساب الأساسي، وهو غير مربوط الآن: لا شراء ولا بيع حتى يُعاد ربطه."}
+
+
+def acct_of(st: dict) -> str:
+    """ختمُ الدفتر: ‏live الحسابُ الأساسيّ · paper التجريبيّ (وما كُتب قبل الختم) · sim محاكاةٌ بلا وسيط: محفظةُ التجارب والسعوديّ."""
+    if st.get("market", "us") != "us":
+        return "sim"
+    return "live" if st.get("acct") == "live" else "paper"
+
+
+def mismatch(st: dict) -> str | None:
+    """سببُ منع كلّ أمرٍ وكلّ قراءةٍ من الحساب متى لم يكن المربوطُ حسابَ هذا الدفتر — أو None. ودفترُ الأساسيّ بلا ربطٍ ممنوعٌ أيضاً: لا يصير محاكاة."""
+    a = acct_of(st)
+    return None if a == "sim" or (a == "live") == BK.live() else OTHER[a]
+
+
 def enabled(st: dict) -> bool:
     """هل تُرسَل صفقاتُ العقود وحصصُ المختبر — وفي الحساب الأساسيّ لا يُرسَل إلا مسارُ الارتداد (‏D1101)."""
     from app.services.saqr_trader import cfg
-    return st.get("market", "us") == "us" and BK.configured() and not BK.live() and cfg(st).get("broker", True) is not False and not meta(st).get("paused")
+    return acct_of(st) == "paper" and BK.configured() and not BK.live() and cfg(st).get("broker", True) is not False and not meta(st).get("paused")
 
 
 def _err(st: dict, row: dict, text: str, now: datetime) -> None:
     row["bk"].update(state="error", err=text)
     _fault(st, row, text, now)
+
+
+_SAY: set = set()                      # إشعاراتٌ في الطريق — مرجعُها هنا حتى تصل
+
+
+def _shout(text: str) -> None:
+    """‏D1112: خطأُ تنفيذٍ في الحساب الأساسيّ يصل المالكَ في الحال — كان يُكتب في سجلّ صقر وحده، وقد يبقى مركزٌ لم يُبع ولا يدري. ولا تنتظره الدورة."""
+    from app.services.advisor_memory import notify
+    said = re.sub(r"[\u064B-\u0652\u0640]", "", text).rstrip(". ")
+    with suppress(RuntimeError):                                  # لا حلقةَ تعمل
+        t = get_running_loop().create_task(notify("حساب IBKR الأساسي", [f"{said}.", "أوقف صقر الشراء حتى تراجعه، والبيع باقٍ. التفاصيل في تبويب «الوسيط»."]))
+        _SAY.add(t)
+        t.add_done_callback(_SAY.discard)
 
 
 def _fault(st: dict, row: dict, text: str, now: datetime) -> None:
@@ -102,6 +138,8 @@ def _fault(st: dict, row: dict, text: str, now: datetime) -> None:
     day = now.date().isoformat()
     m["errors"][day] = m["errors"].get(day, 0) + 1
     log(st, "error", f"IBKR: {text}", row.get("symbol"))
+    if BK.live():
+        _shout(text)
     if m["errors"][day] >= (1 if BK.live() else MAX_ERR_DAY):
         n = "خطأُ تنفيذٍ في الحساب الأساسيّ" if BK.live() else "خطآن في يومٍ واحد"
         m.update(paused=True, why=f"{n} — أُوقف إرسالُ الأوامر حتى يُراجَع ({'' if BK.live() else 'آخرُهما: '}{text})", at=now.isoformat())
@@ -115,7 +153,7 @@ def mark_new(p: dict) -> None:
 
 def lab_rows(st: dict, p: dict) -> None:
     """حصصُ المختبر تشتري عقدَ الإشارة نفسِه بقواعد الحجم نفسِها — كلٌّ من نقدها. ولا مختبرَ على الحساب الأساسيّ (‏D1101)."""
-    if BK.live():
+    if BK.live() or acct_of(st) != "paper":
         return
     from app.services.saqr_trader import fwd_day_cap
     labs = st.setdefault("lab", {})
@@ -268,8 +306,12 @@ def _sl(s: str) -> str:
 
 def channel(st: dict, side: str, pos: dict | None = None) -> str:
     """أين يُنفَّذ أمرُ المزاد: ‏broker حسابُ IBKR · ledger محفظةُ صقر وحدها (لا وسيطَ مربوطاً، أو مركزٌ اشتُري بلا وسيط) · off أوقفه المالك · paused أوقفه خطآن (والبيعُ لا يوقفه خطأ)
-    · readonly الحسابُ الأساسيُّ مربوطٌ للقراءة (‏D1101)."""
+    · readonly الحسابُ الأساسيُّ مربوطٌ للقراءة (‏D1101) · other المربوطُ ليس حسابَ هذا الدفتر، فلا شراءَ ولا بيع (‏D1107). ومحفظةُ التجارب ledger دائماً."""
     from app.services.saqr_trader import cfg
+    if acct_of(st) == "sim":
+        return "ledger"
+    if mismatch(st):
+        return "other"
     if (not BK.configured()) if pos is None else (not pos.get("bk")):
         return "ledger"
     if BK.live_readonly():
@@ -293,7 +335,9 @@ def _held(snap: dict, sym: str) -> int:
 
 async def spendable(st: dict) -> float | None:
     """ما يُشترى به الآن: نقدُ المحفظة — وفي الحساب الأساسيّ لا يتجاوز النقدَ المسوّى فيه بالدولار كما تقوله IBKR (‏D1101)؛ وNone ما لم يصل."""
-    if not BK.live():
+    if mismatch(st):
+        return None
+    if acct_of(st) != "live":
         return st["cash"]
     snap = (await BK.snapshot())[0] or {}
     s = snap.get("summary") or {}
@@ -303,13 +347,16 @@ async def spendable(st: dict) -> float | None:
 
 async def funded(st: dict, now: datetime) -> None:
     """‏D1101 (المالك: «أسحب منه مبالغَ الربح بشكلٍ طبيعيٍّ كأيّ حسابٍ أموّله وأصرف منه»): نقدُ صقر في الأساسيّ هو نقدُ الحساب — فما تغيّر فيه بلا صفقةٍ من صقر
-    إيداعٌ أو سحبٌ يُسجَّل تمويلاً لا ربحاً ولا خسارة، بعد نظرتين بينهما أربعُ دقائق، ولا يُقرأ ولصقر أمرٌ لم يُسجَّل."""
+    إيداعٌ أو سحبٌ يُسجَّل تمويلاً لا ربحاً ولا خسارة، بعد نظرتين بينهما أربعُ دقائق، ولا يُقرأ ولصقر أمرٌ لم يُسجَّل، ولا وأسهمُ مركزٍ خرجت من الحساب
+    ولم يُسجَّل بيعُها بعد (‏D1112: كان بيعُ المالك بيده يُكتب إيداعاً ثمّ سحباً بمبلغه)."""
     from app.services import saqr_trader as T
-    if not BK.live() or BK.live_readonly() or st.get("market", "us") != "us":
+    if acct_of(st) != "live" or mismatch(st) or BK.live_readonly():
         return
     m = meta(st)
-    busy = st.get("dip_q") or st.get("rng_q") or any(c.get("bk") and c["bk"].get("state") not in TERMINAL for c in (st.get("closed") or [])[:60] + (st.get("bk_left") or []))
+    busy = st.get("dip_q") or st.get("rng_q") or any((p.get("bk") or {}).get("gone") for p in st.get("positions") or []) or any(c.get("bk") and c["bk"].get("state") not in TERMINAL for c in (st.get("closed") or [])[:60] + (st.get("bk_left") or []))
     snap = None if busy else (await BK.snapshot())[0]
+    if snap:
+        await strangers(st, snap, now)
     cash = ((snap or {}).get("summary") or {}).get("TotalCashValue")
     if cash is None or snap.get("ccy") != "USD" or snap.get("orders"):
         m.pop("fund", None)
@@ -328,6 +375,32 @@ async def funded(st: dict, now: datetime) -> None:
     T.fund(st, diff)
     T.log(st, "manual", f"IBKR: {'زاد' if diff > 0 else 'نقص'} نقدُ الحساب {abs(diff):,.2f}$ بلا صفقةٍ من صقر ({'إيداعٌ أو توزيع' if diff > 0 else 'سحبٌ أو رسوم'}) — سُجّل تمويلاً لا "
                         f"{'ربحاً' if diff > 0 else 'خسارة'}، والنقدُ الآن {st['cash']:,.2f}$.")
+
+
+async def strangers(st: dict, snap: dict, now: datetime) -> None:
+    """‏D1112: أسهمٌ من صندوقَي المسار في الأساسيّ لا يعرفها دفترُ صقر (اشتراها المالك، أو نُفّذ شيءٌ لم يُسجَّل): لا يبيعها صقرُ ولا يحسبها —
+    فإشعارٌ واحدٌ للمالك كلّما تغيّر عددُها، بعد نظرتين بينهما أربعُ دقائق. ولا يوقف ذلك شيئاً."""
+    from app.services import saqr_trader as T
+    from app.services.saqr_rebound import PAIRS
+    m, more = meta(st), {}
+    for _, sym in PAIRS:
+        n = _held(snap, sym) - sum(int(p["qty"]) for p in st.get("positions") or [] if p.get("legs") and p.get("bk") and p["symbol"] == sym)
+        if n > 0:
+            more[sym] = n
+    if not more:
+        m.pop("more", None)
+        return
+    seen = m.get("more") or {}
+    if seen.get("n") != more:
+        m["more"] = {"n": more, "at": now.isoformat()}
+        return
+    if seen.get("told") or _age(seen["at"], now) < AGAIN_S:
+        return
+    seen["told"] = True
+    text = " و".join(f"{n} من أسهم {sym}" for sym, n in more.items())
+    T.log(st, "alert", f"IBKR: في الحساب {text} ليست في محفظة صقر — لا يبيعها ولا يحسبها.")
+    from app.services.advisor_memory import notify
+    await notify("حساب IBKR الأساسي", [f"في الحساب {text} ليست في محفظة صقر، فلا يبيعها ولا يحسبها.", "إن لم تشترها بنفسك فبعها من تطبيق IBKR."])
 
 
 WAITS = ["البوابة غير متصلة بالحساب، ولا يشتري صقر ولا يبيع حتى تتصل.", "افتح تبويب «الوسيط» في صقر الأمريكي واضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك."]
@@ -362,7 +435,7 @@ async def auction(q: dict) -> str | None:
         snap, _ = await BK.snapshot()
         if snap is not None:
             q["held"] = _held(snap, q["fund"])
-    o = {"sec": "STK", "sym": q["fund"], "ref": q["ref"], "side": q["side"], "qty": q["qty"], "kind": "LOC", "lmt": q["lmt"]}
+    o = {"sec": "STK", "acct": q.get("acct") or "paper", "sym": q["fund"], "ref": q["ref"], "side": q["side"], "qty": q["qty"], "kind": "LOC", "lmt": q["lmt"]}
     res, err = await BK.place(o)
     if res is None:                                               # العلامةُ نفسُها فلا أمرَ ثانياً إن كان الأوّلُ قد وصل وضاع ردُّه
         await asyncio.sleep(LOOK_S)
@@ -372,7 +445,7 @@ async def auction(q: dict) -> str | None:
 
 async def halt(st: dict) -> list[str]:
     """‏D1102: أوقف المالكُ أوامرَ صقر إلى IBKR ⇐ يُطلب إلغاءُ مشترياته التي لم تُنفَّذ ولا تُعاد. والبيعُ باقٍ (يُنقص المخاطرة)، وما دخل المزادَ قد لا تقبل البورصةُ إلغاءَه فيُسجَّل ما نُفّذ."""
-    if not BK.configured():
+    if not BK.configured() or acct_of(st) == "sim" or mismatch(st):   # ‏D1107: ولا يُلغى في حسابٍ ليس حسابَه
         return []
     from app.services import broker_drill as BD
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
@@ -392,14 +465,22 @@ async def halt(st: dict) -> list[str]:
 async def auction_fill(q: dict, now: datetime, px: float | None) -> tuple[int, float | None, float | None] | None:
     """ما نفّذته IBKR من أمر المزاد: (العدد، السعر، العمولة) — أو None ما لم يُحسم بعد. وتنفيذاتُها ليومها وحده، فبعده يُعرف ما نُفّذ من تغيّر أسهم الحساب، بسعر الإغلاق الرسميّ."""
     from app.services.market_session import NY
+    if (q.get("acct") or "paper") != BK.mode():                   # ‏D1107: أُرسل إلى حسابٍ آخر — فلا يُقرأ تنفيذُه من هذا
+        return None
     snap, _ = await BK.snapshot()
     if snap is None:
         return None
     late, f = _age(q["close"], now), _fills(snap).get(q["ref"])
+    wait = any(x.get("ref") == q["ref"] for x in snap.get("orders") or [])
     if f and f["qty"]:
-        return None if not f["fee"] and late < FEE_S else (int(round(f["qty"])), f["px"], round(f["fee"], 2) or None)
+        # ‏D1112: التنفيذُ يصل على أجزاء — فلا يُسجَّل جزءٌ وباقيه في الطريق (قِيس: 3 من 7 في الدفتر و7 في الحساب، فلا يبيع صقرُ الأربعة أبداً)
+        part = int(round(f["qty"])) < q["qty"]
+        if late < (LATE_S if part and wait else FEE_S) and (part or not f["fee"]):
+            return None
+        if wait:
+            await BK.cancel(q["ref"])
+        return int(round(f["qty"])), f["px"], round(f["fee"], 2) or None
     if now.astimezone(NY).date().isoformat() == q["date"]:
-        wait = any(x.get("ref") == q["ref"] for x in snap.get("orders") or [])
         if late < (LATE_S if wait else FEE_S):
             return None
         if wait:
@@ -486,7 +567,7 @@ async def _leave(st: dict, p: dict, F: dict, snap: dict, now: datetime) -> bool:
     x.update(sent=now.isoformat(), cut=False)
     b["state"] = "closing"
     lmt = round(bid * (1 - LIFT), 2)
-    res, err = await BK.place({"sec": "STK", "sym": sym, "ref": r, "side": "SELL", "qty": need, "kind": "LMT", "lmt": lmt})
+    res, err = await BK.place({"sec": "STK", "acct": acct_of(st), "sym": sym, "ref": r, "side": "SELL", "qty": need, "kind": "LMT", "lmt": lmt})
     if res is None:
         x["bad"] = x.get("bad", 0) + 1
         if x["bad"] == 1 or x["bad"] % 12 == 0:
@@ -510,7 +591,7 @@ def _booked(st: dict, c: dict, n: int, px: float, fee: float, now: datetime) -> 
 
 async def sync(st: dict, now: datetime) -> None:
     """في كلّ دورةٍ والسوقُ مفتوح: حصّةُ صقر وحصصُ المختبر خطوةً خطوة — بلقطةٍ واحدةٍ من الوسيط، وثانيةٍ لأمر أسهمٍ أُرسل الآن (‏D1098)."""
-    if st.get("market", "us") != "us" or not BK.configured():
+    if acct_of(st) == "sim" or not BK.configured() or mismatch(st):
         return
     m = meta(st)
     rows = [(p, None) for p in (st.get("positions") or []) + (st.get("closed") or [])[:60] + (st.get("bk_left") or [])
@@ -576,5 +657,5 @@ def summary(st: dict) -> dict:
     main = [p for p in (st.get("positions") or []) + (st.get("closed") or []) if (p.get("bk") or {}).get("sleeve") == "main"]
     labs = {k: {"label": LABS[k][0], "capital": L.get("capital"), **agg(L.get("rows") or [])} for k, L in (st.get("lab") or {}).items() if k in LABS}
     m = meta(st)
-    return {"on": st.get("market", "us") == "us" and channel(st, "BUY") == "broker", "paused": bool(m.get("paused")), "why": m.get("why"), "last_err": m.get("last_err"),
+    return {"on": acct_of(st) != "sim" and channel(st, "BUY") == "broker", "paused": bool(m.get("paused")), "why": mismatch(st) or m.get("why"), "last_err": m.get("last_err"),
             "main": agg(main), "labs": labs}

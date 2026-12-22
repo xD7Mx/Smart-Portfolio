@@ -448,7 +448,8 @@ jobs:
               # ‏D1064: البوّابةُ تُبنى من مثبّت IBKR الرسميّ وتدخل بالحساب التجريبيّ للقراءة فقط — وبلا سرَّين فحصُ بناءٍ لا يكتب شيئاً
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               # ‏D1101: ‏live الحسابُ الأساسيُّ قراءةً · live-orders أوامرُه · live-readonly إيقافُها — وكلُّ خطوةٍ بقرارٍ من المالك
-              case "$P" in ""|link|smoke|live|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو live أو live-orders أو live-readonly"; exit 2 ;; esac
+              # ‏D1113: ‏word كلمةُ المالك ليومٍ واحد — يُربط قبل اكتمال عشر صفقات الامتحان
+              case "$P" in ""|link|smoke|word|live|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو word أو live أو live-orders أو live-readonly"; exit 2 ;; esac
               bash scripts/ops/ibkr_setup.sh "${P:-link}" ;;
             ibkr_order_test)
               # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)
@@ -504,6 +505,7 @@ jobs:
                 us:fwd|us:fwd-off) ;;   # ‏D1024: الاختبارُ الأماميّ لصقر الأمريكيّ
                 us:trend|us:trend-off) ;;   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
                 us:vol|us:vol-off) ;;   # ‏D1032: زخمُ الحجم
+                lab:on|lab:off|lab:fwd|lab:fwd-off|lab:trend|lab:trend-off|lab:vol|lab:vol-off) ;;   # ‏D1107: محفظةُ التجارب
                 us:trend=[0-9]*) case "${P#*=}" in *[!0-9]*) echo "حدٌّ غيرُ مقبول: [$P]"; exit 2 ;; esac ;;   # ‏D1025: مع حدّ الصفقة
                 *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off"; exit 2 ;;
               esac
@@ -512,15 +514,18 @@ jobs:
               # ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): عبر واجهة التطبيق نفسِها فيكتب الدفترَ خادمُه
               # وحده تحت قفله (دورةُ صقرٍ تعمل والسوقُ مفتوح)؛ والسوقُ اسمٌ من اثنين لا غير
               case "$P" in
-                us|sa) ;;
+                us|sa|us:cash) ;;   # ‏D1113: ‏us:cash بنقد الحساب الأساسيّ كما تقوله IBKR — فلا يُكتب المبلغُ هنا، وطلبُ المهمّة يراه كلُّ أحد
+                lab) ;;   # ‏D1107: محفظةُ التجارب
+                lab:[0-9]*) case "${P#*:}" in *[!0-9]*) echo "ميزانيةٌ غيرُ مقبولة: [$P]"; exit 2 ;; esac ;;   # ‏D1107: وبدؤها بمبلغها والحسابُ كما هو
                 us:[0-9]*|sa:[0-9]*) case "${P#*:}" in *[!0-9]*) echo "ميزانيةٌ غيرُ مقبولة: [$P]"; exit 2 ;; esac ;;   # ‏D1020: «us:5000» بميزانيةٍ جديدة (‎≤5000‎ يفرضها السكربت)
-                *) echo "سوقٌ غيرُ مقبول: [$P] — us أو sa أو us:5000"; exit 2 ;;
+                *) echo "سوقٌ غيرُ مقبول: [$P] — us أو sa أو lab أو us:5000 أو lab:200 أو us:cash"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_restart.py "$P" ;;
             saqr_fund)
               # ‏D1080 (المالك 2026-12-17: «ارفعه إلى ألف»): كبطاقة «قيمةُ المحفظة» في الإعدادات (‏D769) عبر واجهة التطبيق نفسِها — السوقُ وأرقامٌ وحدها
               case "$P" in
                 us:[0-9]*|sa:[0-9]*) case "${P#*:}" in *[!0-9]*) echo "قيمةٌ غيرُ مقبولة: [$P]"; exit 2 ;; esac ;;
+                lab:[0-9]*) case "${P#*:}" in *[!0-9]*) echo "قيمةٌ غيرُ مقبولة: [$P]"; exit 2 ;; esac ;;   # ‏D1107
                 *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:1000 أو sa:50000"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_fund.py "$P" ;;

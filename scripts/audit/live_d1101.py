@@ -109,6 +109,9 @@ class IB:
 
     openTrades = trades
 
+    async def reqOpenOrdersAsync(self):                           # ‏D1112: يُسأل عنها قبل كلّ أمرٍ جديد
+        return self.openTrades()
+
     def placeOrder(self, c, o):
         t = NS(contract=c, order=o, orderStatus=NS(status="PreSubmitted", filled=0.0, avgFillPrice=0.0), log=[])
         self.placed.append(t)
@@ -136,7 +139,7 @@ BR.asyncio = NS(**{k: getattr(asyncio, k) for k in ("wait_for", "TimeoutError", 
 H = {"x-bridge-token": "t0k"}
 ME = "U1234567"
 FP = BR.fp(ME)
-BUY = {"sec": "STK", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 2, "kind": "LOC", "lmt": 56.9}
+BUY = {"sec": "STK", "acct": "live", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 2, "kind": "LOC", "lmt": 56.9}   # ‏D1107: بختم حسابه
 
 
 async def link(ib):
@@ -176,7 +179,7 @@ check(got == [(403, True, 0)] * 3 + [(200, False, 1)], "١ب لا يخرج أم�
 
 # ٢ أوامرُه
 env(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes", IBKR_ACCT=FP)
-OPT = {"ref": "saqr:main:p1:in", "sym": "SPY", "expiry": "20261224", "strike": 600, "right": "C", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.5}
+OPT = {"acct": "live", "ref": "saqr:main:p1:in", "sym": "SPY", "expiry": "20261224", "strike": 600, "right": "C", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.5}
 bad = [go(send(IB([ME]), o))[0] for o in (OPT, {**BUY, "ref": "saqr:lab-trail:a:in"}, {**BUY, "ref": "saqr:test:drill-2026-12-22-TQQQ:in"}, {**BUY, "sym": "AAPL"}, {**BUY, "sec": "OPT"})]
 check(bad == [422] * 5, "٢ لا عقودَ ولا مختبرَ ولا امتحانَ ولا سهمَ من خارج المسار على الأساسيّ", bad)
 rows = {k: go(send(IB([ME], **kw), {**BUY, "qty": q})) for k, (kw, q) in {"يكفي": (dict(cash=200.0, settled=200.0), 3), "يفوق": (dict(cash=200.0, settled=200.0), 4), "غيرُ مسوّى": (dict(cash=200.0, settled=60.0), 2),
@@ -272,8 +275,11 @@ if a[0] == "logs":
 elif a[:2] == ["ps", "-q"]:
     print("abc")
 elif a[:2] == ["compose", "up"] and "ibgw" in a:
+    json.dump(env, open(sim + "/gw.json", "w"))                   # الحاويةُ على بيئة قيامها، لا على ما كُتب في .env بعدها
     open(sim + "/ups", "a").write(env.get("IBKR_MODE", "-") + ":" + env.get("IBKR_LIVE_ORDERS", "-") + ":" + ("acct" if env.get("IBKR_ACCT") else "none") + ":" + open(".ibkr/creds").read().split("\n")[0] + "\n")
 elif a[0] == "exec":
+    if os.path.exists(sim + "/gw.json"):
+        env = json.load(open(sim + "/gw.json"))
     live = env.get("IBKR_MODE") == "live"
     if "ibkr_ready.py" in s:
         print("ready?"); sys.exit(st["ready"])

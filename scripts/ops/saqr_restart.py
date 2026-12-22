@@ -16,29 +16,54 @@ for _p in ("/app", "backend", "."):
         sys.path.insert(0, _p)
 
 API = os.environ.get("SP_API", "http://localhost:8000")
-OWNER_MAX = {"us": 5000.0, "sa": 100000.0}   # ‏D1061 (المالك 2026-12-16: «ابدأ محفظةً جديدةً لصقر السعوديّ وبمبلغ 50000») · ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
+OWNER_MAX = {"us": 5000.0, "lab": 5000.0, "sa": 100000.0}   # ‏D1061 (المالك 2026-12-16: «ابدأ محفظةً جديدةً لصقر السعوديّ وبمبلغ 50000») · ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
 UA = "sp-ops/saqr-restart (D920, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
 
 
 def _brief(s: dict) -> str:
     st = s.get("settings") or {}
+    if s.get("acct") == "live":                                   # ‏D1107: سجلُّ المهمّة عامّ — ولا يُطبع من الحساب الأساسيّ رقم
+        return f"محفظةُ الحساب الأساسيّ — أرقامُها في التطبيق وحده · مراكز {len(s.get('positions') or [])} · يعمل {s.get('on')}"
     return (f"رأسُ المال {s.get('capital')} · الآن {s.get('equity')} · النقد {s.get('cash')} {s.get('ccy') or ''} · مراكز {len(s.get('positions') or [])}"
             f" · مغلقة {len(s.get('closed') or [])} · آليّ {st.get('auto')} · حدُّ الصفقة {st.get('per_trade')} · يعمل {s.get('on')}")
 
 
-async def restart(client, market: str, amount: float | None = None) -> dict:
+async def account_cash(client, headers: dict) -> float:
+    """‏D1113 · ‏D1107: نقدُ الحساب الأساسيّ كما تقوله IBKR — فلا يُكتب المبلغُ في مدخل مهمّةٍ يراه كلُّ أحد، ولا يختلف الدفترُ عن الحساب بسنت."""
+    r = await client.get("/api/v1/market/saqr/broker", headers=headers)
+    r.raise_for_status()
+    d = r.json()["data"]
+    snap = d.get("snapshot") or {}
+    cash = (snap.get("summary") or {}).get("TotalCashValue")
+    if not d.get("connected") or snap.get("paper") is not False or snap.get("ccy") != "USD" or cash is None:
+        raise SystemExit("✘ لم يصل نقدُ الحساب الأساسيّ بالدولار من IBKR — لم يتغيّر شيء")
+    if not 10 <= float(cash) <= OWNER_MAX["us"]:
+        raise SystemExit("✘ نقدُ الحساب خارج حدّ البداية (من 10 إلى 5000 دولار) — لم يصل الإيداعُ بعد، أو يُراجَع المبلغ. لم يتغيّر شيء")
+    return round(float(cash), 2)
+
+
+async def restart(client, market: str, amount: float | str | None = None) -> dict:
     """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — أو بميزانيةٍ سمّاها المالك (‏D1020: ‎10…5000$‎) — ويعيد (قبل، بعد).
     ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
     cap = OWNER_MAX.get(market, 5000.0)
-    if amount is not None and not (10 <= amount <= cap):
+    if amount is not None and amount != "cash" and not (10 <= amount <= cap):
         raise SystemExit(f"✘ الميزانيةُ المسمّاة خارج حدّ المالك (10…{cap:.0f}): {amount} — لم يتغيّر شيء")
     from app.core.auth import create_access_token
     tok = create_access_token(minutes=5)
     H = {"Authorization": f"Bearer {tok}", "User-Agent": UA}
     try:
         r0 = await client.get("/api/v1/market/saqr", params={"market": market}, headers=H)
-        r0.raise_for_status()
-        before = r0.json()["data"]
+        new_lab = market == "lab" and r0.status_code == 404       # ‏D1114: أوّلُ بدءٍ لمحفظة التجارب — لا «قبل» لها
+        if new_lab and amount is None:
+            raise SystemExit("✘ أوّلُ بدءٍ لمحفظة التجارب يلزمه مبلغ: lab:200 — لم يتغيّر شيء")
+        if not new_lab:
+            r0.raise_for_status()
+        before = {} if new_lab else r0.json()["data"]
+        if amount == "cash":
+            # أسهمُ الارتداد لا تُترك في حسابٍ بلا دفتر — إلا محفظةَ التجريبيّ والمربوطُ الأساسيّ: لا يُباع من أحدهما ما اشتُري في الآخر، فتنتقل كاملةً (‏D1107)
+            if any(p.get("legs") for p in before.get("positions") or []) and not (before.get("stopped") and before.get("acct") == "paper"):
+                raise SystemExit("✘ لصقر أسهمٌ لم تُبع بعد — لم يتغيّر شيء")
+            amount = await account_cash(client, H)
         amount = float(amount if amount is not None else (before.get("capital") or 0))
         if not (10 <= amount <= 1_000_000):
             raise SystemExit(f"✘ رأسُ مال التجربة الحاليّة غيرُ صالح ({amount}) — لم يتغيّر شيء")
@@ -54,27 +79,29 @@ async def restart(client, market: str, amount: float | None = None) -> dict:
             pass
 
 
-async def main(market: str, amount: float | None = None) -> int:
+async def main(market: str, amount: float | str | None = None) -> int:
     import httpx
     async with httpx.AsyncClient(base_url=API, timeout=60) as c:
         res = await restart(c, market, amount)
     b, a = res["before"], res["after"]
-    print(f"قبل: {_brief(b)}")
+    print(f"قبل: {_brief(b) if b else 'لا محفظةَ تجارب'}")
     print(f"بعد: {_brief(a)}")
-    runs = a.get("runs") or []
-    if runs:
+    runs, live = a.get("runs") or [], a.get("acct") == "live"
+    if runs and not live and b.get("acct") != "live":             # ولا ما كانت عليه محفظةُ الحساب الأساسيّ
         print(f"التجربةُ السابقة محفوظة: {runs[0]}")
+    if market == "us" and a.get("has_lab") and not b.get("has_lab"):
+        print("ومحفظةُ الحساب التجريبيّ كاملةً بسجلّها صارت محفظةَ التجارب")
     ok = (float(a.get("capital") or 0) == res["amount"] and not (a.get("positions") or [])
-          and (a.get("settings") or {}) == (b.get("settings") or {}))
-    print((f"✔ بدأت تجربةٌ جديدة بميزانية {res['amount']:.0f}" if amount is not None else "✔ بدأت تجربةٌ جديدة بالميزانية نفسِها")
+          and (not b or (a.get("settings") or {}) == (b.get("settings") or {})))
+    print(("✔ بدأت محفظةُ الحساب الأساسيّ بمبلغها" if live else f"✔ بدأت تجربةٌ جديدة بميزانية {'النقد الموجود في الحساب' if amount == 'cash' else format(res['amount'], '.0f')}" if amount is not None else "✔ بدأت تجربةٌ جديدة بالميزانية نفسِها")
           + "، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
-    m, _, amt = arg.partition(":")                 # ‏D1020: «us» بالميزانية نفسِها، أو «us:1000» بميزانيةٍ جديدة
-    if m not in ("us", "sa") or (amt and not amt.isdigit()):
-        print("السوق: us أو sa — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000")
+    m, _, amt = arg.partition(":")                 # ‏D1020: «us» بالميزانية نفسِها، أو «us:1000» بميزانيةٍ جديدة · ‏D1113: ‏us:cash بنقد الحساب الأساسيّ · ‏D1107: وlab محفظةُ التجارب
+    if m not in ("us", "sa", "lab") or (amt and not amt.isdigit() and arg != "us:cash"):
+        print("السوق: us أو sa أو lab — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000 أو lab:200 أو us:cash")
         sys.exit(2)
-    sys.exit(asyncio.run(main(m, float(amt) if amt else None)))
+    sys.exit(asyncio.run(main(m, "cash" if amt == "cash" else float(amt) if amt else None)))

@@ -700,6 +700,7 @@ python3 scripts/audit/trend_d1025.py || _note "$LINENO"   # ‏D1025: قاعدة
 python3 scripts/audit/vol_d1032.py || _note "$LINENO"   # ‏D1032: مسارُ زخم الحجم
 python3 scripts/audit/sa_hi52_d1060.py || _note "$LINENO"   # ‏D1060: مسارُ القمّة السنوية لصقر السعوديّ — الإشارةُ والخروجُ والدورةُ والواجهة
 python3 scripts/audit/ibkr_d1064.py || _note "$LINENO"   # ‏D1064: ربطُ صقر بحساب IBKR التجريبيّ — البوّابةُ والوسيطُ للقراءة فقط، وتجريبيٌّ وحده، والسرّان خارج GitHub
+python3 scripts/audit/link_d1113.py || _note "$LINENO"   # ‏D1113: بروفةُ ربط الحساب الأساسيّ كاملةً بدوكر بديل — كلُّ وقفةٍ تعود إلى التجريبيّ أو تبقى قراءة، والسرُّ لا يظهر
 python3 scripts/audit/broker_mirror_d1071.py || _note "$LINENO"   # ‏D1071 · ‏D1072: مسارُ التدفّق وحصصُ المختبر في حساب IBKR التجريبيّ — إرسالٌ وتنفيذٌ وأمرا خروجٍ مودَعان وإيقاف
 python3 scripts/audit/saqr_method_d1073.py || _note "$LINENO"   # ‏D1073: منهجيّةُ صقر وسجلُّ فرضيّاتها — المعتمَدُ بقراره، والمختبرُ بفرضيّته، ولا مرفوضَ يجري
 python3 scripts/audit/saqr_review_d1074.py || _note "$LINENO"   # ‏D1074: هدفُ اليوم لا يمسّ مراكزَ المسارات، وعقدُ اليوم يُباع ولو غابت سلسلتُه
@@ -711,6 +712,7 @@ python3 scripts/audit/journey_d1026.py || _note "$LINENO"   # ‏D1026: «الص
 _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطاقاتُ الصفقات في المظهرين على الحاسوب والجوال
 _node scripts/audit/saqr_tabs_d1036.mjs || _note "$LINENO"   # ‏D1036 · ‏D1038: ثلاثةُ تبويبات (المحفظة · الصفقات · الإعدادات) والفينيكسُ فوقها
 _node scripts/audit/saqr_broker_d1066.mjs || _note "$LINENO"   # ‏D1066: حسابُ IBKR التجريبيّ أوّلَ «المحفظة» — مرآةٌ للقراءة، ولا بطاقةَ بلا ربط
+_node scripts/audit/books_ui_d1107.mjs || _note "$LINENO"   # ‏D1107: محفظتا صقر الأمريكيّ — المبدّلُ متى وُجدت التجاربُ وحدها، وأمرُ كلّ محفظةٍ إلى دفترها، وبدءُ الأساسيّ بنقد الحساب
 _node scripts/audit/saqr_paths_d1079.mjs || _note "$LINENO"   # ‏D1079: المساراتُ قائمةٌ مطويّةٌ افتراضاً بحال رأس مال كلٍّ منها
 _node scripts/audit/saqr_us_d1104.mjs || _note "$LINENO"   # ‏D1104: صقرُ الأمريكيّ — تبويباتٌ ثلاثة، والفونيكسُ قلبٌ نابضٌ داخل دائرته، والصفقاتُ لوحةٌ واضحة، والأهدافُ من 30٪ بلا سقف
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
@@ -740,6 +742,9 @@ python3 scripts/audit/shares_d1098.py || _note "$LINENO"   # ‏D1098 · D1100 �
 python3 scripts/audit/range_d1105.py || _note "$LINENO"   # ‏D1105: النطاقُ اليوميّ — قرارُه وأوامرُه وتسجيلُه وحسمُه وحدودُ خسارته، ولا يعمل على الحساب الأساسيّ (H070 · H071)
 python3 scripts/audit/live_quota_d1110.py || _note "$LINENO"   # ‏D1110: شاشةُ صقر المفتوحة لا تستنفد حصّةَ السعر قبل قرار 23:50، والوسيطُ لا يُعدّ متّصلاً قبل تحميل أوامره
 python3 scripts/audit/live_d1101.py || _note "$LINENO"   # ‏D1101: الحسابُ الأساسيّ بالبوّابة نفسِها — قراءةٌ أوّلاً، وأسهمُ المسار من النقد المسوّى وحدها، ولا مبلغَ في سجلّ مهمّة
+python3 scripts/audit/books_d1107.py || _note "$LINENO"   # ‏D1107: الحسابُ الأساسيُّ محميّاً بجانب محفظة التجارب — لا أمرَ من دفترٍ إلى حسابٍ غيرِ حسابه، ولا أمرَ من التجارب من أيّ طريق
+python3 scripts/audit/lab_day_d1114.py || _note "$LINENO"   # ‏D1114: محفظةُ التجارب تبدأ قبل ربط الأساسيّ، والراصدُ فيها باتّجاه اليوم نفسِه، ولا أمرَ منها إلى IBKR
+python3 scripts/audit/money_d1112.py || _note "$LINENO"   # ‏D1112: المالُ الحقيقيّ — أمرٌ واحدٌ بعد أيّ انقطاع، والتنفيذُ على أجزاء، والقفل، والسعرُ الفاسد، وإشعارُ المالك
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار

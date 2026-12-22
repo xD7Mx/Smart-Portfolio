@@ -59,7 +59,10 @@ SHORTLIST, DEEP = 24, 8
 TIERS = ((500, 0.50, 2), (2000, 0.30, 3), (10_000, 0.20, 5), (math.inf, 0.10, 8))
 # ‏D764: سوقان ودفتران — الأمريكيّ (عقودٌ وأسهم) والسعوديّ (أسهمٌ وحدها)، والهدفُ مئةُ ضعفٍ لكلٍّ منهما
 MARKETS = {"us": {"file": "ledger.json", "ccy": "USD", "start": START, "broker": "IBKR"},
-           "sa": {"file": "ledger_sa.json", "ccy": "SAR", "start": 1_000.0, "broker": "الوسيط السعوديّ"}}
+           "sa": {"file": "ledger_sa.json", "ccy": "SAR", "start": 1_000.0, "broker": "الوسيط السعوديّ"},
+           # ‏D1107 (المالك 2026-12-22: «حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ التجارب على محفظة صقر العادية»): محفظةُ التجارب —
+           # السوقُ الأمريكيُّ نفسُه وقواعدُه، محاكاةٌ بلا وسيط. ولا دفترَ لها حتى يبدأ الحسابُ الأساسيّ فتنتقل إليها محفظةُ صقر بسجلّها كلِّه
+           "lab": {"file": "ledger_lab.json", "ccy": "USD", "start": START, "broker": "محاكاة"}}
 GOAL_X = 100
 FEE_SA = 0.00155                              # عمولةُ الوسيط السعوديّ مع ضريبتها لكلّ جهة
 STOCK_STOP = 0.93                             # وقفُ السهم: −7٪
@@ -115,19 +118,40 @@ def _mk(market: str) -> str:
     return market if market in MARKETS else "us"
 
 
+def is_us(m) -> bool:
+    """السوقُ الأمريكيُّ لا الحساب (‏D1107): الدفترُ الأمريكيّ ومحفظةُ التجارب معاً — من اسم الدفتر أو من الدفتر نفسِه."""
+    return (m.get("market", "us") if isinstance(m, dict) else m) != "sa"
+
+
 def _path(market: str = "us") -> str:
     d = os.path.join(os.environ.get("SP_STATE_DIR", "/app/storage"), "saqr")
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, MARKETS[_mk(market)]["file"])
 
 
+def has_lab() -> bool:
+    return os.path.exists(_path("lab"))
+
+
+def trial() -> str:
+    """الدفترُ الذي تقرأ منه الدروسُ والتجاربُ وما يخرج من التطبيق: محفظةُ التجارب متى وُجدت، وإلا الأمريكيّ — فلا يخرج من الحساب الأساسيّ رقم (‏D1107)."""
+    return "lab" if has_lab() else "us"
+
+
 def fresh(capital: float | None = None, on: bool = True, market: str = "us") -> dict:
     m = MARKETS[_mk(market)]
     cap = round(float(capital if capital is not None else m["start"]), 2)
-    return {"market": _mk(market), "ccy": m["ccy"], "capital": cap, "goal": round(cap * GOAL_X, 2), "cash": cap, "started": _iso(), "on": on,
+    # ‏D1107: ختمُ الدفتر — ‏live للحساب الأساسيّ · paper للتجريبيّ · sim بلا وسيط. وبه وحدَه يعرف ‏broker_mirror أيَّ حسابٍ يجوز أن يصله منه أمر
+    return {"market": _mk(market), "acct": "sim" if _mk(market) != "us" else "live" if _live() else "paper", "ccy": m["ccy"], "capital": cap, "goal": round(cap * GOAL_X, 2), "cash": cap, "started": _iso(), "on": on,
             "positions": [], "closed": [], "equity": [[_iso(), cap]], "log": [], "signals": [],
             "day": {"date": None, "start_eq": cap, "new": 0}, "last_cycle": None, "last_scan": None, "cycles": 0,
             "health": {}, "runs": [], "broker": {"linked": False, "name": m["broker"]}, "settings": {}, "_d845": 1, "_d1098": 1}
+
+
+def _blank(market: str) -> dict:
+    """دفترٌ لا ملفَّ له أو لا يُفهم. ولا يُختم بختم الحساب الأساسيّ: مالٌ حقيقيٌّ لا يُتداول إلا من دفترٍ بدأه المالكُ بمبلغه (‏set_capital — ‏D1107)."""
+    st = fresh(market=market)
+    return {**st, "acct": "paper"} if st["acct"] == "live" else st
 
 
 def load(market: str = "us") -> dict:
@@ -136,10 +160,11 @@ def load(market: str = "us") -> dict:
     path = _path(market)
     st = load_json(path)
     if not st:
-        return fresh(market=market)
+        return _blank(market)
     try:
         base = fresh(st.get("capital"), st.get("on", True), market)
-        out = {**base, **st, "market": _mk(market), "ccy": MARKETS[_mk(market)]["ccy"]}
+        out = {**base, **st, "market": _mk(market), "ccy": MARKETS[_mk(market)]["ccy"],
+               "acct": "sim" if _mk(market) != "us" else "live" if st.get("acct") == "live" else "paper"}   # ‏D1107: وما كُتب قبل الختم فدفترُ التجريبيّ
         # ‏D845 (المالك 2026-11-30: «يجد الفرصَ ولا يطبّقها — والسببُ نسبةُ النجاح التي جعلناها 90٪. لا، ما يحتاج»): حدُّ النجاح يُرفع مرّةً
         # بأمر المالك (والإعدادُ باقٍ له يضبطه متى شاء بعدها)
         if not st.get("_d845"):                                   # ما في الملفّ نفسِه — لا ما أضافه القالبُ الجديد
@@ -156,7 +181,7 @@ def load(market: str = "us") -> dict:
         return out
     except Exception as e:                                        # noqa: BLE001 — بياناتٌ لا تُفهم: تُحفظ جانباً لا تُمحى
         quarantine(path, e)
-        return fresh(market=market)
+        return _blank(market)
 
 
 def save(st: dict) -> None:
@@ -175,7 +200,7 @@ def cfg(st: dict) -> dict:
         return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
     # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077) — وعلى الحساب الأساسيّ وحدَه (‏D1101)
     # ‏D1105: ومعه النطاقُ اليوميّ (‏saqr_range) على الحساب التجريبيّ — ما لم يوقفه المالك
-    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "rng": True, "gap": False, **(st.get("settings") or {}), **(DIP_ONLY if _live() else {})}
+    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "rng": True, "gap": False, **(st.get("settings") or {}), **(DIP_ONLY if main_book(st) else {})}
 
 
 DIP_ONLY = {"rng": False, "trend": False, "fwd": False, "vol": False, "gap": False, "auto": False}
@@ -188,16 +213,21 @@ def _live() -> bool:
     return live()
 
 
-def _paper_only(market: str = "us") -> None:
+def main_book(st: dict) -> bool:
+    """الدفترُ الأمريكيُّ والحسابُ الأساسيُّ مربوط، أو دفترُ الأساسيّ نفسُه: قيمتُه من الحساب، ولا يعمل فيه إلا مسارُ الارتداد. ومحفظةُ التجارب بمساراتها كلِّها (‏D1107)."""
+    return st.get("market", "us") == "us" and (_live() or st.get("acct") == "live")
+
+
+def _paper_only(st: dict) -> None:
     """ما لا يُنفَّذ في الحساب الأساسيّ لا يدخل دفترَه (‏D1101) — فنقدُ الدفتر هو نقدُ الحساب."""
-    if _mk(market) == "us" and _live():
+    if main_book(st):
         raise ValueError(LIVE_ONLY_DIP)
 
 
 def win_floor() -> float:
     """‏D832 (المالك: «مستوى النجاح والاختيار في ليفل موحّد — صقرٌ واحد»): حدُّ النجاح الأدنى واحدٌ للسوقين — أعلى ما ضبطه المالك في أيٍّ منهما."""
     vals = []
-    for mk in ("us", "sa"):
+    for mk in ("us", "sa", *(["lab"] if has_lab() else [])):
         try:
             vals.append(float(cfg(load(mk)).get("min_win") or 0))
         except Exception:                                         # noqa: BLE001
@@ -207,7 +237,7 @@ def win_floor() -> float:
 
 def profile(st: dict) -> dict:
     """عتباتُ النمط (‏D768): الهجوميُّ للأمريكيّ افتراضاً، والمتوازنُ بأمر المالك وللسعوديّ دائماً."""
-    return PROFILES["attack" if cfg(st).get("mode") == "attack" and st.get("market", "us") == "us" else "balanced"]
+    return PROFILES["attack" if cfg(st).get("mode") == "attack" and is_us(st) else "balanced"]
 
 
 def day_status(st: dict) -> dict:
@@ -244,7 +274,7 @@ def day_lock(st: dict) -> int:
 def seats_budget(st: dict, eq: float, frac: float, seats: int) -> tuple[int, float]:
     """(أقصى المراكز، ميزانيةُ الصفقة الواحدة) بعد أوامر المالك: لا تتجاوز ما حدّده ولا ما في النقد."""
     c = cfg(st)
-    if st.get("market", "us") == "us" and c["per_trade"]:
+    if is_us(st) and c["per_trade"]:
         # ‏D768: ميزانيةُ الصفقة أمرُ المالك لا نصفُ رأس المال، ومقعدٌ لكلّ ميزانيةِ صفقةٍ في رأس المال (1–12)
         unit = float(c["per_trade"])
         seats = int(c["max_positions"]) if c["max_positions"] else max(1, min(12, int(eq // unit)))
@@ -286,7 +316,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if not upd.get("_from_equity") and not (10 <= nb <= 1_000_000):
             raise ValueError("الميزانيةُ بين 10 و1,000,000.")
         delta = round(nb - st["capital"], 2)
-        if delta and st.get("market", "us") == "us" and _live():   # ‏D1101: المالُ في الحساب نفسِه، وما يُودع أو يُسحب هناك يقرؤه صقر
+        if delta and main_book(st):                               # ‏D1101: المالُ في الحساب نفسِه، وما يُودع أو يُسحب هناك يقرؤه صقر
             raise ValueError("قيمة المحفظة من حساب IBKR الأساسي: أودع فيه أو اسحب منه، ويقرؤها صقر وحده.")
         if delta < 0 and -delta > st["cash"] + 1e-9:
             raise ValueError(f"لا يُسحب {-delta:,.2f} والنقدُ الحرّ {st['cash']:,.2f} — أغلق مراكزَ أوّلاً أو اختر ميزانيةً أعلى.")
@@ -294,7 +324,9 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             fund(st, delta)
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
     if any(upd.get(k) for k in DIP_ONLY):                    # ‏D1101
-        _paper_only(st.get("market", "us"))
+        _paper_only(st)
+    if upd.get("broker") is not None and st.get("market") == "lab":   # ‏D1107
+        raise ValueError("محفظة التجارب محاكاة بلا وسيط: لا أوامر منها إلى IBKR.")
     if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
         c["trend"] = bool(upd["trend"])
         if c["trend"]:
@@ -313,6 +345,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["fwd"]:
             c["auto"] = False
         done.append("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف"))
+    if upd.get("day") is not None:                           # ‏D1114: اتّجاهُ اليوم — تجربةٌ لمحفظة التجارب وحدها
+        if st.get("market") != "lab":
+            raise ValueError("اتجاه اليوم تجربةٌ في محفظة التجارب وحدها.")
+        c["day"] = bool(upd["day"])
+        done.append("مسار التدفّق: " + ("باتجاه اليوم نفسه" if c["day"] else "باتجاه السوق"))
     if "gap" in upd and upd["gap"] is not None:              # ‏D1077: مسارُ الفجوة — بجانب المسارات الأخرى
         c["gap"] = bool(upd["gap"])
         if c["gap"]:
@@ -1015,6 +1052,27 @@ async def spy_pivot(now: datetime) -> tuple[float | None, float | None]:
         return None, None
 
 
+# ‏D1114 (المالك 2026-12-22: «اليوم كان فيه هبوطٌ قويّ وتوقّعت مسارَ التدفّق يعمل… وين التنبيهات وين الراصد»): المتوسّطان يقرآن اتّجاهَ الأسابيع
+# فيبقيان «متذبذباً» في يومٍ هبط فيه QQQ ‏1.5٪ — فمحفظةُ التجارب وحدَها تقرأ اتّجاهَ اليوم نفسِه: متوسّطُ حركة SPY وQQQ عن إغلاق أمس.
+# تجربةٌ مسجَّلة (‏H078) لا قاعدةٌ معتمدة: لا تُفتح على حسابٍ مربوطٍ بالوسيط
+DAY_MOVE = 0.003
+
+
+async def day_dir() -> tuple[str | None, float | None]:
+    """(جهةُ العقد باتّجاه اليوم، متوسّطُ حركة SPY وQQQ عن إغلاق أمس) — وما لم يصل السعران معاً فلا جهة."""
+    try:
+        from app.services.live_quote import yahoo_quotes
+        q = await asyncio.wait_for(yahoo_quotes(["SPY", "QQQ"]), 15)
+        ch = []
+        for s in ("SPY", "QQQ"):
+            px, prev = ((q.get(s) or {}).get(k) for k in ("regularMarketPrice", "regularMarketPreviousClose"))
+            ch.append(px / prev - 1)
+        m = sum(ch) / 2
+        return ("put" if m <= -DAY_MOVE else "call" if m >= DAY_MOVE else None), m
+    except Exception:                                             # noqa: BLE001
+        return None, None
+
+
 async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     """صيدُ الاختبار الأماميّ من تنبيهات اليوم الحيّة باتّجاه السوق."""
     from app.services import uoa
@@ -1023,6 +1081,10 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     # ‏D1052 (المالك 2026-12-16: «اعمل اختباراً بمعاييرنا للماضي وعلى 22 سنة»): عقودُ البيع لأجل اليوم والسوقُ هابط ‏+25.5٪ للصفقة مقابل ‏+0.6٪
     # للدخول العشوائيّ في النصفين؛ وعقودُ الشراء والسوقُ صاعد دون العشوائيّ في النصفين بكلّ معايرةٍ للتسعير — فالصاعدُ بلا دخول
     want = "put" if reg == "down" else None
+    by_day = st.get("market") == "lab" and bool(cfg(st).get("day"))   # ‏D1114
+    move = None
+    if by_day:
+        want, move = await day_dir()
     today = now.date().isoformat()
     fwd_open = [p for p in st["positions"] if p.get("fwd")]
     day_n = sum(1 for p in st["positions"] + st.get("closed", []) if p.get("fwd") and str(p.get("opened") or "")[:10] == today)
@@ -1036,23 +1098,30 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     meta = {"at": _iso(), "regime": reg, "want": want, "open": len(fwd_open), "today": day_n, "cap": cap, "bought": 0, "skipped": {},
             "day_budget": round(budget, 2), "day_left": round(left, 2)}
     st["fwd_meta"] = meta
+    if by_day:
+        meta["move"] = round(move * 100, 2) if move is not None else None
+        if not want:
+            meta["why"] = ("لم تصل حركة SPY وQQQ في وقتها، فلا دخول." if move is None
+                           else f"حركة SPY وQQQ اليوم {move * 100:+.2f}%، وهي دون 0.3% في أي اتجاه، فلا دخول.")
+            return None
     if not want:
         meta["why"] = ("السوقُ صاعد — عقودُ الشراء لم تجتز القياس (دون الدخول العشوائيّ على 22 سنة)، فلا دخول." if reg == "up"
                        else "السوقُ متذبذب — لا دخولَ حتى يتّضح اتّجاهُه.")
         return None
-    g = await spy_gap()                                           # ‏D1084
+    # ومرشّحاتُ «السوق هابط» الثلاثةُ (الفجوةُ والارتدادُ والمحور) لقاعدته وحدها — واتّجاهُ اليوم يقرأ الحركةَ نفسَها
+    g = None if by_day else await spy_gap()                       # ‏D1084
     meta["gap"] = round(g * 100, 2) if g is not None else None
     if g is not None and g >= FWD_GAP_UP:
         meta["why"] = (f"افتتح SPY صاعداً {g * 100:+.2f}٪ — عقودُ البيع في يوم الفجوة الصاعدة أضعفُ أيّام المسار، والقاعدةُ بدونها أعلى في النصفين"
                        " على 22 سنة وبالساعة، فلا دخولَ اليوم.")
         return None
-    r2 = await spy_rally2(now)                                    # ‏D1093
+    r2 = None if by_day else await spy_rally2(now)                # ‏D1093
     meta["rally2"] = round(r2 * 100, 2) if r2 is not None else None
     if r2 is not None and r2 >= FWD_RALLY2:
         meta["why"] = (f"صعد SPY {r2 * 100:+.2f}٪ في الجلستين الأخيرتين — بعد ارتدادٍ كهذا يتأخّر المتوسّطان عن الانعطاف، وعقودُ البيع فيه خاسرةٌ"
                        " بالساعة سنتين في النصفين، فلا دخولَ اليوم.")
         return None
-    px, piv = await spy_pivot(now)                               # ‏D1094
+    px, piv = (None, None) if by_day else await spy_pivot(now)   # ‏D1094
     meta["pivot"] = round(piv, 2) if piv else None
     if px is not None and piv is not None and px >= piv:
         meta["why"] = (f"SPY ‏{px:,.2f} فوق محور اليوم {piv:,.2f} — عقودُ البيع فوق المحور أضعفُ بكثير (بالساعة سنتين −5.7٪ مقابل +32٪ دونه)،"
@@ -1068,6 +1137,10 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
     for a in cands:
         if len(fwd_open) >= FWD_MAX_OPEN or day_n >= cap or left < FWD_MIN_ASK * 100:
             break
+        # ‏D1114: مئاتُ التنبيهات في اليوم وحدُّ المحفظة الصغيرة 50$ — فما سعرُه المرصودُ فوق الحدّ بربعه لا تُقرأ سلسلتُه، وتنتهي الدورةُ في مهلتها
+        if by_day and (a.get("cur") or a.get("entry") or 0) * 100 > left * FWD_CHASE:
+            skip("فوق حدّ الصفقة")
+            continue
         ch = await chain(a["symbol"], a.get("t")) if a.get("t") else None
         row = next((r for r in ((ch or {}).get("calls" if want == "call" else "puts") or []) if r.get("contract") == a["contract"]), None)
         ask, bid = (row or {}).get("ask"), (row or {}).get("bid")
@@ -1087,7 +1160,8 @@ async def _fwd_hunt(st: dict, now: datetime) -> dict | None:
         k = {"contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": a.get("strike"), "expiry": a.get("expiry"), "t": a.get("t"),
              "ask": float(ask), "bid": float(bid), "price": (ch or {}).get("price"), "dte": a.get("dte"),
              "stop": round(ask * (1 - FWD_SL), 4) if FWD_SL else 0.0, "take_x": fwd_tp(a["type"])}
-        why = [f"مسارُ التدفّق غير الاعتياديّ (‏D1030): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
+        why = [f"مسار التدفّق باتجاه اليوم: حركة SPY وQQQ {move * 100:+.2f}%، فالعقد {'شراء' if want == 'call' else 'بيع'}." if by_day else
+               f"مسارُ التدفّق غير الاعتياديّ (‏D1030): السوقُ {'صاعد' if reg == 'up' else 'هابط'} فـ{'شراءٌ' if want == 'call' else 'بيعٌ'} مع اتّجاهه.",
                f"صفقةٌ غيرُ اعتيادية: حجم {a.get('vol')} مقابل {a.get('oi')} عقداً قائماً، بنحو {(a.get('prem') or 0) / 1e3:,.0f} ألف دولار.",
                f"القاعدةُ المقيسة على أسعار الراصد الحقيقية: جنيٌ +{(fwd_tp(a['type']) - 1) * 100:.0f}٪ بلا وقف، وإلا البيعُ قبل إغلاق يوم الانتهاء."]
         p = buy(st, k, qty, why, src="fwd")
@@ -1863,9 +1937,10 @@ async def place_order(contract: str, qty, limit=None, tp_pct=None, sl_pct=None, 
     from app.services.live_quote import sessions
     from app.services.market_session import NY
     from app.services.saqr_list import for_session
-    if _mk(market) != "us":
+    market = _mk(market)
+    if not is_us(market):
         raise ValueError("الأوامرُ لعقود السوق الأمريكيّ.")
-    _paper_only(market)
+    _paper_only(load(market))
     sym = str(contract or "").strip().upper()
     q = await contract_quote(sym)
     if not q:
@@ -1874,7 +1949,7 @@ async def place_order(contract: str, qty, limit=None, tp_pct=None, sl_pct=None, 
     us = (await sessions()).get("us") or {}
     open_now = us.get("state") == "open"
     async with _LOCK:
-        st = load("us")
+        st = load(market)
         o = {"id": _pid(sym), "contract": sym, "symbol": q["o"]["root"], "name": q.get("name"), "type": q["o"]["type"], "strike": q["o"]["strike"],
              "expiry": q["o"]["expiry"], "t": q["t"], **t, "created": _iso(),
              "for": for_session(us.get("state"), _now().astimezone(NY).date())[0]}     # يومُ أمر «اليوم»: الجلسةُ الجارية أو القادمة
@@ -2014,15 +2089,15 @@ async def _funded(st: dict, now: datetime) -> None:
             logger.warning("صقر/الحسابُ الأساسيّ ({}): {}", step.__name__, type(e).__name__)
 
 
-async def auction() -> dict | None:
+async def auction(market: str = "us") -> dict | None:
     """‏D1098: دقائقُ مزاد الإغلاق (كلَّ دقيقةٍ حول الإغلاق): قرارُ مسار الارتداد في وقته — ويُعاد حتى يصل السعرُ ويُؤكَّد الأمر — ثمّ تسجيلُ ما نُفّذ بعد الإغلاق بدقيقة."""
     from app.services import saqr_range as RG
     from app.services import saqr_rebound as RB
-    now, st = _now(), load()
+    now, st = _now(), load(market)
     if not RB.due(st, now, us_clock(now)) and not RG.due(st, now, us_clock(now)):
         return None
     async with _LOCK:
-        now, st = _now(), load()
+        now, st = _now(), load(market)
         clock = us_clock(now)
         dip, rng = RB.due(st, now, clock), RG.due(st, now, clock)
         if not dip and not rng:                                   # سبقته الدورةُ وهي تحمل القفل
@@ -2039,31 +2114,52 @@ async def auction() -> dict | None:
         return st.get("dip_meta")
 
 
-async def after_close() -> dict | None:
+async def after_close(market: str = "us") -> dict | None:
     """‏D1104: بعد الإغلاق بدقائق (ومرّةً بعد الإقلاع) تُحسب مستوياتُ الجلسة القادمة لتُعرض — وحدَها: لا تمسّ أمراً ولا مركزاً ولا نقداً."""
     from app.services import saqr_range as RG
     from app.services import saqr_rebound as RB
-    now, st = _now(), load()
+    now, st = _now(), load(market)
     got = {k: await M.levels(now) for k, M in (("dip_meta", RB), ("rng_meta", RG)) if M.levels_due(st, now)}   # الشبكةُ خارج القفل — فلا تؤخّر قراءةُ عرضٍ أمراً
     got = {k: v for k, v in got.items() if v}
     if not got:
         return None
     async with _LOCK:
-        st = load()
+        st = load(market)
         for k, v in got.items():
             st[k] = {**(st.get(k) or {}), "next": v}
         save(st)
     return got
 
 
-async def cycle(force: bool = False) -> dict:
+LAB_CYCLE_S, LAB_MINUTE_S = 180, 40
+
+
+async def beside(step: str) -> None:
+    """‏D1107: محفظةُ التجارب بعد الحساب في العمل المجدول نفسِه — متى وُجد دفترُها وحده، وخطؤها يُكتب ولا يُرفع. والقفلُ واحد، فلا تحمله وللحساب قرارٌ
+    أو أمرٌ لم يكتمل: دورتُها بمهلةٍ تنتهي قبل دقائق المزاد، ودقيقتُها بعد أن يفرغ الحسابُ من دقيقته — المالُ الحقيقيُّ أوّلاً."""
+    if not has_lab():
+        return
+    from app.services import saqr_rebound as RB
+    now = _now()
+    clock = us_clock(now)
+    if step == "cycle" and clock and clock[1] - timedelta(minutes=RB.DIP_FROM, seconds=LAB_CYCLE_S) < now < clock[1]:
+        return
+    if step == "auction" and RB.waits(load("us"), now, clock):
+        return
+    try:
+        await asyncio.wait_for({"cycle": cycle, "auction": auction, "after_close": after_close}[step](market="lab"), LAB_CYCLE_S if step == "cycle" else LAB_MINUTE_S)
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("صقر/محفظةُ التجارب ({}): {}", step, type(e).__name__)
+
+
+async def cycle(force: bool = False, market: str = "us") -> dict:
     """دورةُ صقر: في الجلسة الرسمية وحدها — مراجعةُ المراكز كلَّ دورة، والبحثُ عن جديدٍ كلَّ عشرين دقيقة (أو بأمر المالك)."""
     from app.services.econ_calendar import raw_week, shape
     from app.services.live_quote import sessions
     async with _LOCK:
         _JOB.update(on=True, msg="يبدأ", at=_iso())
         try:
-            st = load()
+            st = load(market)
             now = _now()
             ses = (await sessions()).get("us") or {}
             st["session"] = {k: ses.get(k) for k in ("state", "label", "detail", "next", "holiday")}
@@ -2149,10 +2245,10 @@ async def manual_open(contract: str, qty: float, price: float | None = None, mar
     from app.services.options_chain import chain, parse_option
     market = _mk(market)
     sym = str(contract or "").strip().upper().replace(".SR", "")
-    o = parse_option(sym) if market == "us" else None
+    o = parse_option(sym) if is_us(market) else None
     if not sym or qty <= 0:
         raise ValueError("رمزٌ غيرُ صالح أو كمّيةٌ صفر.")
-    _paper_only(market)
+    _paper_only(load(market))
     async with _LOCK:
         st = load(market)
         if o:
@@ -2249,7 +2345,7 @@ async def close_limit(pid: str, limit, market: str = "us") -> dict:
         p["close_px"] = lim
         log(st, "manual", f"أمرُ إغلاقٍ محدَّد: يُباع {_title(p)} متى بلغ الطلبُ {lim:.2f}.", p["symbol"])
         live_bid = None
-        if ((await sessions()).get(market) or {}).get("state") == "open":
+        if ((await sessions()).get("sa" if market == "sa" else "us") or {}).get("state") == "open":
             if market == "sa":
                 _, live_bid, _ = await _stock_quote("sa", p["symbol"])
             else:
@@ -2296,31 +2392,80 @@ def path_record(st: dict) -> dict:
     return out
 
 
+# ‏D1114 (المالك 2026-12-22: «بإمكانك عملُ التجارب على محفظة صقر العادية»): تبدأ بالمسارين اللذين ثبتا (الارتدادُ والنطاق) كما سيبدأ الحسابُ الأساسيّ من 200$.
+# وشراءُ التنبيهات باتّجاه اليوم موقوفٌ فيها: خسر على أسعار الراصد الحقيقيّة (‏H078) — وزرُّه بيد المالك وحده
+LAB_START = {"fwd": False, "day": True}
+
+
+def moves(old: dict) -> bool:
+    """بدءُ محفظة الحساب الأساسيّ: البوّابةُ عليه، والدفترُ للتجريبيّ وله ملفّ، ولا محفظةَ للتجارب بعد — فينتقل كلُّه إليها، ومراكزُه معه (‏D1107)."""
+    return unclosable(old) and not has_lab() and os.path.exists(_path("us"))
+
+
+def unclosable(old: dict) -> bool:
+    """دفترُ التجريبيّ والبوّابةُ على الأساسيّ: مراكزُه لا تُغلق من هنا — فلا تمنع بدءَ محفظة الأساسيّ، وتُحفظ معه (‏D1107)."""
+    from app.services.broker_mirror import acct_of
+    return acct_of(old) == "paper" and _live()
+
+
+def _past_runs(old: dict, new: dict, arch: str) -> list[dict]:
+    """ملخّصُ التجارب السابقة. ‏D1107: وما كان في الحساب الأساسيّ لا تُنقل أرقامُه إلى دفترٍ غيرِه — سجلّاتُ مهامّ التجريبيّ عامّة، وهي كاملةٌ في الأرشيف."""
+    from app.services.broker_mirror import acct_of
+    out = list(old.get("runs") or [])
+    if old.get("closed") or old.get("positions"):
+        out.insert(0, {"started": old["started"], "ended": _iso(), "capital": old["capital"], "equity": equity(old), "trades": len(old["closed"]),
+                       **({"archive": arch} if arch else {}), **({"acct": "live"} if acct_of(old) == "live" else {})})
+    return [r for r in out if r.get("acct") != "live" or acct_of(new) == "live"][:20]
+
+
+def _to_lab(old: dict, arch: str) -> None:
+    """‏D1107: محفظةُ الحساب التجريبيّ كاملةً — مراكزُها وصفقاتُها ومنحناها وسجلُّها — تصير محفظةَ التجارب: محاكاةٌ بلا وسيط. ولا يُمحى منها سطر: ما كان
+    لمركزٍ في حساب IBKR التجريبيّ يبقى مكتوباً معه (‏bk0) ولا يُنتظر منه تنفيذ، وأمرٌ لم يُعرف ما نُفّذ منه قبل تبديل الحساب يُحفظ ويُقال."""
+    import copy
+    from app.services.broker_mirror import TERMINAL
+    lab = {**copy.deepcopy(old), "market": "lab", "acct": "sim", "broker": {"linked": False, "name": MARKETS["lab"]["broker"]}, "moved": {"at": _iso(), "archive": arch}}
+    for p in [*(lab.get("positions") or []), *(lab.get("closed") or [])]:
+        if p.get("bk") and p["bk"].get("state") not in TERMINAL:
+            p["bk0"] = p.pop("bk")
+    for k in ("dip_q", "rng_q"):
+        if (lab.get(k) or {}).get("bk"):
+            lab[f"{k}0"] = lab.pop(k)
+            log(lab, "alert", "أمرٌ إلى حساب IBKR التجريبيّ لم يُعرف ما نُفّذ منه قبل ربط الحساب الأساسيّ — لا يُحسب مركزاً ولا نقداً.")
+    log(lab, "info", f"صارت هذه محفظةَ التجارب: محاكاةٌ بلا وسيط، بمراكزها وصفقاتها وسجلّها كما كانت. ونسخةٌ منها في الأرشيف ({arch}).")
+    save(lab)
+
+
 async def set_capital(amount: float, market: str = "us") -> dict:
     """بدءُ تجربةٍ جديدة برأس مالٍ يحدّده المالك (والهدفُ مئةُ ضعفه) — والتجربةُ السابقة تُحفظ ملخّصةً في «التجارب».
     ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): كانت التجربةُ الجديدة تمحو أوامرَ المالك أيضاً
     (‏fresh() بلا إعدادات ⇐ التداولُ الآليُّ يُطفأ وحدُّ الصفقة والنمطُ يعودان افتراضيّين) والدفترُ القديمُ لا يبقى منه إلا سطرُ ملخّص.
-    فأوامرُه كما هي، والدفترُ القديمُ كاملاً في الأرشيف قبل الاستبدال."""
+    فأوامرُه كما هي، والدفترُ القديمُ كاملاً في الأرشيف قبل الاستبدال.
+    ‏D1107: وبدءُ محفظة الحساب الأساسيّ من هنا وحده — والبوّابةُ عليه والدفترُ ما زال للتجريبيّ: الدفترُ كلُّه يصير محفظةَ التجارب (إن لم تكن)، ويبدأ دفترٌ جديدٌ
+    بختم الأساسيّ وسجلٍّ من صفر. ولا ينتقل بين حسابين سهمٌ ينتظر البيع: أسهمُ حسابٍ لا تُباع من حساب."""
+    from app.services.broker_mirror import acct_of, left_rows
     market = _mk(market)
     async with _LOCK:
+        first_lab = market == "lab" and not has_lab()             # ‏D1114: محفظةُ التجارب تبدأ بأمر المالك قبل ربط الأساسيّ أيضاً
         old = load(market)
+        moved = moves(old)
         if _in_auction(old):                                      # ‏D1098: أمرٌ عند IBKR لا يعرفه الدفترُ الجديد
             raise ValueError("المحفظةُ " + IN_AUCTION.replace("له", "لها", 1))
+        if acct_of(old) == "live" and not _live() and (old.get("positions") or old.get("bk_left")):   # ‏D1107: مركزٌ بمالٍ حقيقيٍّ لا يُترك بلا متابعة
+            raise ValueError("في الحساب الأساسي مركزٌ قائم وهو غير مربوط الآن: أعِد ربطه وأغلق المركز أولاً، ثم ابدأ محفظةً جديدة.")
         arch = _archive(market)
         st = fresh(amount, old.get("on", True), market)
-        st["settings"] = dict(old.get("settings") or {})
-        st["record"] = (list(old.get("record") or []) + [_rec_row(c) for c in old.get("closed") or []])[-5000:]   # ‏D1055: سجلُّ المسارات يبقى
+        st["settings"] = dict(LAB_START if first_lab else old.get("settings") or {})
         st["_d845"] = 1
-        from app.services.broker_mirror import left_rows
-        if left := left_rows(old):                                # ‏D1098
-            st["bk_left"] = left
-        if old.get("closed") or old.get("positions"):
-            st["runs"] = ([{"started": old["started"], "ended": _iso(), "capital": old["capital"], "equity": equity(old),
-                            "trades": len(old["closed"]), **({"archive": arch} if arch else {})}] + old.get("runs", []))[:20]
+        if acct_of(old) == acct_of(st):
+            st["record"] = (list(old.get("record") or []) + [_rec_row(c) for c in old.get("closed") or []])[-5000:]   # ‏D1055: سجلُّ المسارات يبقى
+            if left := left_rows(old):                            # ‏D1098
+                st["bk_left"] = left
+        if moved:                                                 # وما مضى كلُّه هناك — فلا تُنسب تجاربُ التجريبيّ إلى الأساسيّ
+            _to_lab(old, arch)
         else:
-            st["runs"] = list(old.get("runs") or [])[:20]
+            st["runs"] = _past_runs(old, st, arch)
         log(st, "info", f"بدأت تجربةٌ جديدة برأس مال {amount:,.2f} {st['ccy']} — والهدف {st['goal']:,.0f}. أوامرُ المالك كما هي"
-                        + (f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
+                        + (f"، والمحفظةُ السابقةُ كاملةً بسجلّها في محفظة التجارب، ونسخةٌ منها في الأرشيف ({arch})." if moved else f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
         save(st)
         return st
 
@@ -2492,14 +2637,14 @@ def _dip_view(st: dict) -> dict | None:
 
 def _rng_view(st: dict) -> dict | None:
     from app.services.saqr_range import view as rng_view
-    return rng_view(st) if st.get("market", "us") == "us" else None
+    return rng_view(st) if is_us(st) else None
 
 
 def path_caps(st: dict) -> dict:
     if st.get("market", "us") == "sa":
         return {"hi52": {"full": SA_HI52_FULL, "mode": "scale"}}
-    from app.services.saqr_range import FULL as RNG_FULL
-    return {"dip": {"full": DIP_FULL, "mode": "scale"}, "rng": {"full": RNG_FULL, "mode": "gate"},             # ‏D1098 · ‏D1105
+    from app.services.saqr_range import START as RNG_START
+    return {"dip": {"full": DIP_FULL, "mode": "scale"}, "rng": {"full": RNG_START, "mode": "gate"},            # ‏D1098 · ‏D1105 · ‏D1115
             "fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
             "vol": {"full": VOL_BUDGET * 4, "mode": "gate"}, "trend": {"full": float(cfg(st).get("per_trade") or 200) * 4, "mode": "gate"}}
 
@@ -2513,6 +2658,14 @@ def _sleeves(st: dict) -> dict | None:
         return {**BM.summary(st), "drill": BD.view()}             # ‏D1100
     except Exception:                                             # noqa: BLE001
         return None
+
+
+def _book_view(st: dict) -> dict:
+    """‏D1107: أيُّ حسابٍ هذا الدفتر، وهل للتجارب محفظة، وسببُ منع الأوامر وخطوةُ حلّه متى خالف الدفترُ الحسابَ المربوط."""
+    if not is_us(st):
+        return {}
+    from app.services.broker_mirror import acct_of, mismatch
+    return {"acct": acct_of(st), "has_lab": has_lab(), "stopped": mismatch(st)}
 
 
 def view(market: str = "us") -> dict:
@@ -2534,7 +2687,7 @@ def view(market: str = "us") -> dict:
         frac, seats = tier(eq)
     seats, _b = seats_budget(st, eq, frac, seats)
     c = cfg(st)
-    if market == "us" and c.get("dip") and not any(c.get(k) for k in ("trend", "fwd", "gap", "vol", "auto")):
+    if is_us(market) and c.get("dip") and not any(c.get(k) for k in ("trend", "fwd", "gap", "vol", "auto")):
         seats = 1                                                  # ‏D1098: مسارُ الارتداد مركزٌ واحدٌ في كلّ وقت
     return {
         "market": market, "ccy": st.get("ccy", "USD"), "on": st.get("on"), "capital": st["capital"], "goal": st.get("goal", GOAL), "cash": st["cash"], "equity": eq,
@@ -2557,14 +2710,15 @@ def view(market: str = "us") -> dict:
                   "new": (st.get("day") or {}).get("new", 0) if (st.get("day") or {}).get("date") == today else 0},
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
-        "equity_curve": _curve(st), "weeks": weeks(st) if market == "us" else None, "goals": goals(st) if market == "us" else None, "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
+        "equity_curve": _curve(st), "weeks": weeks(st) if is_us(market) else None, "goals": goals(st) if is_us(market) else None, "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
         "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "gap": st.get("gap_meta"), "dip": _dip_view(st), "rng": _rng_view(st), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
-        "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
+        "runs": st.get("runs") or [], "running": dict(_JOB if is_us(market) else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),
         "rules": _sa_rules() if market == "sa" else _us_rules(st),
-        "opps": _opps(market),                                    # ‏D784: خلاصةُ آخر مسحٍ للرسم (وقتُه وأعدادُه) لعقدة «الفرص»
-        "budget_advice": budget_advice(st, eq, seats) if market == "us" else None,   # ‏D979
+        "opps": _opps("us" if is_us(market) else "sa"),                                    # ‏D784: خلاصةُ آخر مسحٍ للرسم (وقتُه وأعدادُه) لعقدة «الفرص»
+        "budget_advice": budget_advice(st, eq, seats) if is_us(market) else None,   # ‏D979
+        **_book_view(st),                                         # ‏D1107
     }
 
 

@@ -942,7 +942,7 @@ def win(k: dict, S: float | None) -> dict:
     from app.services import saqr_team as TEAM
     from app.services import saqr_trader as TR
     try:
-        stop = float(TR.cfg(TR.load("us")).get("opt_stop") or TEAM.STOP * 100) / 100
+        stop = float(TR.cfg(TR.load(TR.trial())).get("opt_stop") or TEAM.STOP * 100) / 100
     except Exception:                                             # noqa: BLE001
         stop = TEAM.STOP
     try:

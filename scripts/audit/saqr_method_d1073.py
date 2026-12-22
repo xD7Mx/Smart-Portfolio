@@ -73,6 +73,7 @@ check(set(T.PATHS) == set(MAIN) and on == judged and "dip" in on, "٤ ما يع�
 src = (ROOT / "backend/app/services/broker_mirror.py").read_text(encoding="utf-8")
 m = re.search(r"LABS = \{(.*?)\n\}", src, re.S)
 labs = set(re.findall(r'"(lab-[a-z0-9-]+)"\s*:', m.group(1))) if m else set()
+labs |= {"book-day"} if T.LAB_START.get("fwd") else set()             # ‏D1114: والراصدُ في محفظة التجارب فرضيّةٌ كحصص المختبر متى بدأ مفعَّلاً (‏H078 رُفضت فهو موقوف)
 hl = {h.get("lab") for h in H if h.get("status") == "lab"}
 rej_labs = {h.get("lab") for h in H if h.get("status") == "rejected" and h.get("lab")}
 check(labs and labs == hl and not (labs & rej_labs), "٥ كلُّ حصّة مختبرٍ لها فرضيّةٌ في المختبر، ولا مرفوضَ يجري فيه",

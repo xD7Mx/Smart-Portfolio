@@ -270,6 +270,8 @@ export const goalsApi = {
 };
 
 // ── Market ────────────────────────────────────────────────────
+/** ‏D1107: دفاترُ صقر — ‏us الحسابُ المربوط بـIBKR · ‏lab محفظةُ التجارب (محاكاةٌ بلا وسيط) · ‏sa السعوديّ */
+export type SaqrBook = "us" | "sa" | "lab";
 export const marketApi = {
   directory: () => api.get<APIResponse>("/market/directory"),
   // رسومُ الشارت محفوظةٌ على الخادم لكلّ شركة (D496)
@@ -337,24 +339,24 @@ export const marketApi = {
   optionPicks: (budget: number) => api.get<APIResponse>("/market/options-picks", { params: { budget } }),
   optionPicksRun: (budget: number) => api.post<APIResponse>("/market/options-picks/run", { budget }),
   /* ‏D763: صقر — وكيلُ التداول الآليّ ومحفظتُه المستقلّة */
-  saqr: (market: "us" | "sa" = "us") => api.get<APIResponse>("/market/saqr", { params: { market } }),
+  saqr: (market: SaqrBook = "us") => api.get<APIResponse>("/market/saqr", { params: { market } }),
   // ‏D935: صقرُ الحساب السعوديّ — دفترُه وحده، يتبع صقرَ المالك
   saqrMine: () => api.get<APIResponse>("/market/saqr-mine"),
   saqrMineStart: (capital?: number) => api.post<APIResponse>("/market/saqr-mine/start", capital != null ? { capital } : {}),
   saqrMineStop: () => api.post<APIResponse>("/market/saqr-mine/stop", {}),
   saqrMineCapital: (amount: number) => api.post<APIResponse>("/market/saqr-mine/capital", { amount }),
-  saqrRun: (market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/run", { market }),
-  saqrSettings: (upd: Record<string, any>, market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/settings", { ...upd, market }),
-  saqrToggle: (on: boolean, market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/toggle", { on, market }),
-  saqrCapital: (amount: number, market: "us" | "sa" = "us") => api.post<APIResponse>("/market/saqr/capital", { amount, confirm: true, market }),
+  saqrRun: (market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/run", { market }),
+  saqrSettings: (upd: Record<string, any>, market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/settings", { ...upd, market }),
+  saqrToggle: (on: boolean, market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/toggle", { on, market }),
+  saqrCapital: (amount: number, market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/capital", { amount, confirm: true, market }),
   saqrBrokerReconnect: () => api.post<APIResponse>("/market/saqr/broker/reconnect", {}),   // ‏D1091: إعادةُ البوّابة بطلب المالك
   saqrBroker: () => api.get<APIResponse>("/market/saqr/broker"),   // ‏D1066: حسابُ المالك التجريبيّ في IBKR — قراءةٌ فقط
-  saqrOpen: (contract: string, qty: number, price?: number | null, market: "us" | "sa" = "us", managed = false) =>
+  saqrOpen: (contract: string, qty: number, price?: number | null, market: SaqrBook = "us", managed = false) =>
     api.post<APIResponse>("/market/saqr/open", { contract, qty, price: price ?? null, market, managed }, { timeout: 60000 }),
-  saqrClose: (id: string, price?: number | null, market: "us" | "sa" = "us") =>
+  saqrClose: (id: string, price?: number | null, market: SaqrBook = "us") =>
     api.post<APIResponse>(`/market/saqr/close/${encodeURIComponent(id)}`, { price: price ?? null, market }, { timeout: 60000 }),
   /* ‏D780: «أغلق بسعرٍ محدَّد» — أمرُ بيعٍ محدَّدٌ للمركز كلِّه (وnull يلغيه) */
-  saqrCloseLimit: (id: string, limit: number | null, market: "us" | "sa" = "us") =>
+  saqrCloseLimit: (id: string, limit: number | null, market: SaqrBook = "us") =>
     api.post<APIResponse>(`/market/saqr/close-limit/${encodeURIComponent(id)}`, { limit, market }),
   /* ‏D771: قائمةُ صقر وأوامرُ المالك (شراءٌ بسعره، وجنيُ الربح ووقفُ الخسارة، وأوامرٌ معلّقة) */
   saqrList: () => api.get<APIResponse>("/market/saqr/list"),
@@ -365,16 +367,17 @@ export const marketApi = {
   /* ‏D1014: الصفقاتُ غير الاعتيادية — الذروةُ والمحقَّقُ بقاعدةٍ معلنة */
   /* ‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ */
   saqrPresession: () => api.get<APIResponse>("/market/saqr/presession"),
+  saqrAlerts: () => api.get<APIResponse>("/market/saqr/alerts"),   // ‏D1114
   saqrUnusual: (limit = 200) => api.get<APIResponse>("/market/saqr/unusual", { params: { limit } }),
   /* ‏D778: طلبُ العقد وعرضُه الآن — رأسُ تذكرة الأمر */
   saqrQuote: (contract: string) => api.get<APIResponse>(`/market/saqr/quote/${encodeURIComponent(contract)}`),
   /* ‏D777: تذكرةُ الشراء كإنتراكتف بروكرز — النوعُ والمدّةُ والأوامرُ المرفقة */
   saqrOrder: (p: { contract: string; qty: number; limit?: number | null; tp_pct?: number | null; sl_pct?: number | null; otype?: "mkt" | "lmt" | "stp" | "stp_lmt";
-    stop?: number | null; tif?: "day" | "gtc"; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null }) =>
-    api.post<APIResponse>("/market/saqr/order", { ...p, market: "us" }, { timeout: 60000 }),
-  saqrOrderCancel: (id: string) => api.post<APIResponse>(`/market/saqr/order/${encodeURIComponent(id)}/cancel`, { market: "us" }),
+    stop?: number | null; tif?: "day" | "gtc"; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null }, market: "us" | "lab" = "us") =>
+    api.post<APIResponse>("/market/saqr/order", { ...p, market }, { timeout: 60000 }),
+  saqrOrderCancel: (id: string, market: "us" | "lab" = "us") => api.post<APIResponse>(`/market/saqr/order/${encodeURIComponent(id)}/cancel`, { market }),
   saqrSetOrders: (pid: string, p: { tp_pct?: number | null; sl_pct?: number | null; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null },
-    market: "us" | "sa" = "us") =>
+    market: SaqrBook = "us") =>
     api.post<APIResponse>(`/market/saqr/orders/${encodeURIComponent(pid)}`, { ...p, market }),
   optionChain: (symbol: string, date?: number | null) =>
     api.get<APIResponse>(`/market/options/${encodeURIComponent(symbol)}`, { params: date ? { date } : {} }),

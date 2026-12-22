@@ -128,6 +128,9 @@ class FakeIB:
     def openTrades(self):
         return []
 
+    async def reqOpenOrdersAsync(self):                           # ‏D1112: يُسأل عنها قبل كلّ أمرٍ جديد
+        return self.openTrades()
+
     async def reqExecutionsAsync(self):
         return []
 

@@ -75,6 +75,7 @@ MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
 MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
 # ‏D1105: عقدُ النطاق اليوميّ الثنائيّ على XSP — شراءً وحده، ويُحسم عند انتهائه
 BIN = os.environ.get("IBKR_BIN", "XSPBW")
+QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
 LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
 REF_RX = re.compile(r"^saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:(in|tp|tx|out|test)$")
@@ -165,7 +166,7 @@ def check_shares(o: dict) -> tuple[dict | None, str | None]:
         return None, "علامةُ الأمر ليست علامةَ صقر"
     if sym not in STK:
         return None, "السهمُ ليس من صندوقَي المسار"
-    if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_SHARES:
+    if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1 or (side == "BUY" and qty > MAX_SHARES):      # ‏D1112: السقفُ للشراء — فلا يحبس بيعَ ما كبر أو انقسم، ويحدّه ما يملكه الحساب
         return None, f"عددُ الأسهم خارج حدّه (1–{MAX_SHARES})"
     if side not in ("BUY", "SELL") or kind not in ("LMT", "LOC") or o.get("tif", "DAY") != "DAY" or o.get("gat") or o.get("oca"):
         return None, "أمرُ الأسهم محدَّدُ السعر لليوم وحده"
@@ -176,12 +177,26 @@ def check_shares(o: dict) -> tuple[dict | None, str | None]:
     return {"sec": "STK", "ref": ref, "sym": sym, "exch": STK[sym], "side": side, "qty": qty, "kind": kind, "lmt": round(lmt, 2), "gat": None, "oca": None, "tif": "DAY"}, None
 
 
+def is_binary(o: dict) -> bool:
+    """العقدُ الثنائيُّ على XSP وحده، بدرجةٍ على نصف نقطة."""
+    strike = num(o.get("strike"))
+    return o.get("sym") == BIN and re.fullmatch(r"\d{8}", str(o.get("expiry") or "")) is not None and o.get("right") in ("P", "C") and strike is not None and strike > 0 and strike * 2 == int(strike * 2)
+
+
+def check_quotes(o) -> tuple[list[dict] | None, str | None]:
+    """‏D1107: عقودٌ تُقرأ أسعارُها بلا أمر — العقدُ الثنائيُّ وحده، وأربعةٌ على الأكثر في الطلب."""
+    legs = o.get("legs") if isinstance(o, dict) else None
+    if not isinstance(legs, list) or not 1 <= len(legs) <= 4 or not all(isinstance(g, dict) and is_binary(g) for g in legs):
+        return None, "العقدُ غيرُ مفهوم"
+    return [{"expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": g["right"]} for g in legs], None
+
+
 def check_binary(o: dict) -> tuple[dict | None, str | None]:
     """‏D1105: عقدٌ ثنائيٌّ على XSP — شراءٌ بسعرٍ محدَّدٍ لليوم وحده، بدرجةٍ على نصف نقطة، وثمنُه دون الدولار الذي يدفعه."""
     ref, exp, strike, qty, lmt = str(o.get("ref") or ""), str(o.get("expiry") or ""), num(o.get("strike")), o.get("qty"), num(o.get("lmt"))
     if not REF_RX.match(ref):
         return None, "علامةُ الأمر ليست علامةَ صقر"
-    if o.get("sym") != BIN or not re.fullmatch(r"\d{8}", exp) or o.get("right") not in ("P", "C") or strike is None or strike <= 0 or strike * 2 != int(strike * 2):
+    if not is_binary(o):
         return None, "العقدُ غيرُ مفهوم"
     if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_QTY:
         return None, f"الكميّةُ خارج حدّها (1–{MAX_QTY})"
@@ -198,6 +213,8 @@ def check_order(o) -> tuple[dict | None, str | None]:
     """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة، وأسهمُ صندوقَي الارتداد (‏D1098)."""
     if not isinstance(o, dict):
         return None, "طلبٌ غيرُ مفهوم"
+    if (o.get("acct") or "paper") != ("live" if live() else "paper"):   # ‏D1107: ختمُ دفتر الأمر حسابُ هذه البوّابة نفسُه — وما لا ختمَ له فللتجريبيّ
+        return None, "الأمرُ لحسابٍ غيرِ حساب البوّابة"
     if live() and (o.get("sec") != "STK" or not str(o.get("ref") or "").startswith("saqr:main:")):
         return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد وحدها"
     if o.get("sec") == "STK":
@@ -268,6 +285,7 @@ class Link:
         self.loading = False                           # ‏D1110: الاتّصالُ يُحمِّل الأوامرَ والمراكز ولم يكتمل
         self.pnl = None
         self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
+        self.one = asyncio.Lock()                      # ‏D1112: أمرٌ بعد أمر — فلا يسبق طلبٌ ثانٍ تسجيلَ الأوّل
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
@@ -358,6 +376,11 @@ class Link:
                 "since": dt.datetime.fromtimestamp(self.since, dt.timezone.utc).isoformat() if self.since else None,
                 "readonly": not orders_on(), "err": self.err or None}
 
+    def _pending(self) -> float:
+        """‏D1112: ثمنُ أوامر الشراء المعلّقة — لا يُنقصها النقدُ المسوّى عند IBKR حتى تُنفَّذ."""
+        return sum(float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0) * float(num(t.order.lmtPrice) or 0)
+                   for t in list(self.ib.openTrades()) if t.order.action == "BUY")
+
     def _by_ref(self, ref: str):
         for t in list(self.ib.trades()):
             if (t.order.orderRef or "") == ref:
@@ -365,6 +388,11 @@ class Link:
         return None
 
     async def place(self, o: dict) -> tuple[int, dict]:
+        """‏D1112: طلبٌ واحدٌ في كلّ مرّة — بين النظر في الأوامر وإرسالِ أمرٍ انتظارٌ يمرّ فيه طلبٌ ثانٍ بالعلامة نفسِها (قِيس: ثلاثةُ أوامر من ثلاثة طلبات)."""
+        async with self.one:
+            return await self._place(o)
+
+    async def _place(self, o: dict) -> tuple[int, dict]:
         """‏D1070: أمرٌ واحدٌ إلى الحساب بعد حدوده — والعلامةُ المرسَلةُ من قبلُ تعيد أمرَها لا أمراً ثانياً."""
         if not orders_on():
             return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
@@ -374,6 +402,9 @@ class Link:
         if err:
             return 422, {"error": err}
         old = self._by_ref(q["ref"])
+        if old is None:                                 # ‏D1112: ذاكرةُ الوسيط قد تنقصها أوامرُ ما قبل إعادته — فتُسأل IBKR قبل كلّ أمرٍ جديد، وما لم تُجب لا يُرسَل (ويُعاد بعد دقيقة)
+            await asyncio.wait_for(self.ib.reqOpenOrdersAsync(), 10)
+            old = self._by_ref(q["ref"])
         if old is not None:
             return self._said(old, q["ref"], True)
         if any((getattr(f.execution, "orderRef", "") or "") == q["ref"] for f in list(self.ib.fills())):
@@ -381,8 +412,8 @@ class Link:
         today = dt.date.today().isoformat()
         if self.day.get(today, 0) >= MAX_DAY:
             return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
-        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] > (await self.settled() or 0):
-            return 422, {"error": "مبلغُ الأمر فوق النقد المسوّى في الحساب"}
+        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] + self._pending() > (await self.settled() or 0):
+            return 422, {"error": "مبلغُ الأمر مع المشتريات المعلّقة فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"
         c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD",
@@ -432,6 +463,42 @@ class Link:
                 return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
         return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again}
 
+    async def quotes(self, o) -> tuple[int, dict]:
+        """‏D1107: طلبُ العقد الثنائيّ وعرضُه كما تقولهما IBKR الآن — قراءةٌ بلا أمر، ولو كان الوسيطُ للقراءة. ويُقال نوعُ البيان (3 · 4 متأخّرٌ ربعَ ساعة)، وما لم يصل يبقى None."""
+        legs, err = check_quotes(o)
+        if err:
+            return 422, {"error": err}
+        if not self.connected():
+            return 503, {"error": "البوّابةُ غيرُ متّصلة"}
+        from ib_async import Option
+        cs = [Option(BIN, g["expiry"], g["strike"], g["right"], "CBOE", multiplier="100", currency="USD", tradingClass=BIN) for g in legs]
+        await asyncio.wait_for(self.ib.qualifyContractsAsync(*cs), 12)
+        if not all(getattr(c, "conId", 0) for c in cs):
+            return 422, {"error": "العقدُ غيرُ موجودٍ عند IBKR"}
+        late = set()
+
+        def heard(_id, code, _msg, contract=None):
+            if code == 10167:                           # «لا اشتراكَ فالمعروضُ متأخّر»
+                late.add(getattr(contract, "conId", None))
+        self.ib.errorEvent += heard
+        self.ib.reqMarketDataType(4)
+        ts = [self.ib.reqMktData(c, "", False, False) for c in cs]
+        for t in ts:                                    # ‏ib_async يعيد كائنَ العقد من القراءة السابقة بأسعاره — فلا يُقرأ قديمُه جديداً
+            t.bid = t.ask = t.last = t.bidSize = t.askSize = math.nan
+        ok = lambda x: x if (x := num(x)) and x > 0 else None      # noqa: E731 — ‏−1 عند IBKR: لا طلبَ أو لا عرض
+        try:
+            for _ in range(int(QUOTE_S * 2)):
+                await asyncio.sleep(0.5)
+                if all(ok(t.ask) and num(t.askSize) is not None for t in ts):
+                    break
+        finally:
+            self.ib.errorEvent -= heard
+            for c in cs:
+                self.ib.cancelMktData(c)
+        return 200, {"at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                     "quotes": [{**g, "bid": ok(t.bid), "ask": ok(t.ask), "bid_size": num(t.bidSize), "ask_size": num(t.askSize), "last": ok(t.last), "type": 3 if c.conId in late else getattr(t, "marketDataType", None)}
+                                for g, t, c in zip(legs, ts, cs)]}
+
     async def cancel(self, prefix: str) -> tuple[int, dict]:
         """‏D1070: إلغاءُ أوامر صقر المفتوحة ببادئة علامتها — ولا يمسّ أمراً بغير علامة صقر."""
         if not orders_on():
@@ -441,11 +508,12 @@ class Link:
         if not re.fullmatch(r"saqr:[a-z0-9-]{1,16}(:[A-Za-z0-9_-]{1,40})?(:[a-z]{1,4})?", str(prefix or "")):
             return 422, {"error": "البادئةُ ليست لصقر"}
         n = 0
-        for t in list(self.ib.openTrades()):
-            ref = t.order.orderRef or ""
-            if ref.startswith(str(prefix)) and ref.startswith("saqr:"):
-                self.ib.cancelOrder(t.order)
-                n += 1
+        async with self.one:                            # ‏D1112: بعد أمرٍ في طريقه — فلا يفوت الإيقافَ أمرٌ لم يُسجَّل بعد
+            for t in list(self.ib.openTrades()):
+                ref = t.order.orderRef or ""
+                if ref.startswith(str(prefix)) and ref.startswith("saqr:"):
+                    self.ib.cancelOrder(t.order)
+                    n += 1
         await asyncio.sleep(1.0)
         return 200, {"cancelled": n}
 
@@ -540,6 +608,14 @@ async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b""
             if path == "/order":
                 return await link.place(o)
             return await link.cancel(o.get("prefix") if isinstance(o, dict) else None)
+        except asyncio.TimeoutError:
+            return 504, {"error": "لم تردّ البوّابةُ في وقتها"}
+    if method == "POST" and path == "/quotes":
+        # ‏D1107: قراءةُ أسعارٍ بلا أمر — تعمل والوسيطُ للقراءة، لأيّ الحسابين
+        try:
+            return await link.quotes(json.loads(body.decode("utf-8") or "{}"))
+        except (ValueError, UnicodeDecodeError):
+            return 400, {"error": "طلبٌ غيرُ مفهوم"}
         except asyncio.TimeoutError:
             return 504, {"error": "لم تردّ البوّابةُ في وقتها"}
     if method != "GET":

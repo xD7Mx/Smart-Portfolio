@@ -21,6 +21,13 @@ if [ -r /run/ibkr/creds ]; then
     esac
   done < /run/ibkr/creds
 fi
+# ‏D1113: ملفُّ IBC بصيغة خصائص جافا — الشرطةُ المائلةُ فيها محرفُ هروب (وفي آخر الكلمة تبتلع السطرَ الذي بعدها)، والحرفُ غيرُ اللاتينيّ يُكتب برقمه.
+# وفراغُ الطرفين من لوحة الجوال لا من الكلمة. وتمرّ بالمدخل القياسيّ لا بسطر أمر
+prop() { python3 -c 'import re, sys
+s = sys.stdin.buffer.read().decode("utf-8", "replace").strip().replace("\\", "\\\\")
+print(re.sub(r"[^\x00-\x7f]", lambda m: "".join("\\u%04x" % int.from_bytes(m[0].encode("utf-16-be")[i:i + 2], "big") for i in range(0, len(m[0].encode("utf-16-be")), 2)), s))'; }
+USER_ID="$(printf '%s' "$USER_ID" | prop)"
+PASS="$(printf '%s' "$PASS" | prop)"
 [ -n "$USER_ID" ] && echo "• بياناتُ الدخول موجودة (الاسمُ والكلمة لا يُطبعان)" || echo "• لا بياناتِ دخول — تقف البوّابةُ عند نافذة الدخول (فحصُ بناءٍ فقط)"
 
 GW_VER="$(ls /root/Jts/ibgateway | grep -E '^[0-9]+$' | head -1)"
@@ -35,6 +42,7 @@ echo "• البوّابة ${GW_VER} · الحساب $([ "$MODE" = live ] && ech
 BLIND=$([ "$RO" = no ] && echo yes || echo no)
 # ‏D1108: والإعادةُ الليليّة 9:30 م بتوقيت نيويورك — بعد الإغلاق بساعاتٍ وقبل إعادة خوادم IBKR (23:45–01:45): كانت 11:45 م فتعود
 # البوّابةُ إلى خادمٍ يُعاد هو نفسُه، فلا تجيب حتى يعيدها الحارسُ بدخولٍ جديد — وهو في الأساسيّ طلبُ موافقةٍ على جوال المالك
+# ‏D1113: ولو كان للحساب أكثرُ من طريقة موافقة عرضت البوّابةُ قائمةً وانتظرت من يختار — فتُختار طريقةُ تطبيق IBKR على الجوال
 mkdir -p /root/ibc/logs
 ( umask 077
   cat > /root/ibc/config.ini <<INI
@@ -58,6 +66,7 @@ StoreSettingsOnServer=no
 MinimizeMainWindow=no
 DismissPasswordExpiryWarning=yes
 ReloginAfterSecondFactorAuthenticationTimeout=no
+SecondFactorDevice=$([ "$MODE" = live ] && echo 'IB Key')
 SuppressInfoMessages=yes
 INI
 )

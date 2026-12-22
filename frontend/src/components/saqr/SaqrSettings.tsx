@@ -4,15 +4,46 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
-import { money, type Market, type SaqrState } from "./saqr";
+import { money, useBook, useBroker, type Market, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
+
+/** ‏D1107: بدءُ محفظة الحساب الأساسيّ — بنقد الحساب كما تقوله IBKR لا برقمٍ يُكتب؛ والمحفظةُ الحاليّةُ كاملةً تصير محفظةَ التجارب (أو تُؤرشف إن كانت) */
+function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone: (m: string) => void }) {
+  const qc = useQueryClient(), usd = money("USD");
+  const v = useBroker(owner).data, snap = v?.connected ? v.snapshot : null;
+  const cash = snap && !snap.paper && snap.ccy === "USD" ? snap.summary?.TotalCashValue ?? null : null;
+  const amt = cash == null ? null : Math.floor(cash * 100 + 1e-6) / 100, ok = amt != null && amt >= 10;
+  const [sure, setSure] = useState(false), [bad, setBad] = useState<string | null>(null);
+  const go = useMutation({
+    mutationFn: () => marketApi.saqrCapital(amt!, "us"),
+    onSuccess: r => { onDone("تم بدء محفظة الحساب الأساسي."); qc.setQueryData(["saqr", "us"], r.data.data); },
+    onError: (e: any) => { setSure(false); setBad(e?.response?.data?.detail || "تعذّر البدء، يُرجى المحاولة مرة أخرى."); },
+  });
+  return (
+    <section className="sq-card card card-rise wide sq-set" data-role="sq-start" data-ok={ok ? "1" : "0"}>
+      <h4>بدء محفظة الحساب الأساسي</h4>
+      <p className="su-livev"><small>نقد الحساب الأساسي الآن</small><b data-role="sq-start-cash">{amt == null ? "غير متوفّر" : <Num v={usd(amt)} />}</b></p>
+      <small className="sq-muted">{amt == null ? "يُقرأ متى اتصل الحساب من تبويب «الوسيط»." : ok ? "تبدأ المحفظة بهذا المبلغ، ويتبعه ما يُودع في الحساب أو يُسحب منه."
+        : <>أقل مبلغٍ للبدء <Num v={usd(10, 0)} />، ويُقرأ الإيداع فور وصوله إلى الحساب.</>}</small>
+      {owner && <div className="sq-set-act">
+        {!sure && <button type="button" className="btn-primary sq-btn" onClick={() => { setSure(true); setBad(null); }} disabled={!ok} data-role="sq-start-go"><Check size={14} /> بدء المحفظة</button>}
+        {sure && <span className="sq-newrun" data-role="sq-start-confirm">
+          <small className="sq-muted">{s.has_lab ? "تُحفظ المحفظة الحالية كاملةً في الأرشيف" : "تنتقل المحفظة الحالية بمراكزها وسجلّها إلى محفظة التجارب"}، وتبدأ محفظة الحساب الأساسي بـ<Num v={usd(amt)} />. هل تريد المتابعة؟</small>
+          <button type="button" className="btn-primary sq-btn" onClick={() => go.mutate()} disabled={go.isPending || !ok} data-role="sq-start-ok">بدء المحفظة</button>
+          <button type="button" className="btn-ghost sq-btn" onClick={() => setSure(false)} disabled={go.isPending}>تراجع</button>
+        </span>}
+        {bad && <span className="sp-err" role="status" data-role="sq-save-msg">{bad}</span>}
+      </div>}
+    </section>
+  );
+}
 
 export default function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; owner: boolean; lean?: boolean }) {
   /* ‏D1044 (المالك 2026-12-15: «ألغِ أوامرَك لصقر في الإعدادات — غيرُ ضرورية، غيرُ مبنيّةٍ على اختبارات وتجعل الأخطاءَ واردة… إذا كانت لا تفيدك أو تفيدني»):
      المساراتُ لا تقرأ منها شيئاً (قواعدُها ثابتةٌ مقيسة، وحدُّ قاعدة الاتّجاه محفوظٌ كما هو) — فـ‏lean قيمةُ المحفظة وحدها: مالُ المالك يزيده أو ينقصه */
   /* ‏D767 (المالك): «أضف خيارَ تحديد الميزانية — 150 أو 100 — وخلّ فيه مرونة، أقدر أغيّر الخيارات؛ هو العقلُ المدبّر وأنا أضع الأوامر» */
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useBook(market);   // ‏D1107
   const sa = market === "sa";
   const st = s.settings || {};
   const usd = money(s.ccy);
@@ -24,8 +55,8 @@ export default function Settings({ s, market, owner, lean }: { s: SaqrState; mar
   const [msg, setMsg] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () => marketApi.saqrSettings(lean ? { equity_to: f.budget } : { ...(budDirty ? { equity_to: f.budget } : {}), per_trade: f.per_trade || null, max_positions: f.max_positions || null,
-      ...(sa ? {} : { instruments: f.instruments, sides: f.sides, opt_stop: f.opt_stop, take_x: f.take_x, day_target: f.day_target || null }), stock_stop: f.stock_stop }, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setBudDirty(false);
+      ...(sa ? {} : { instruments: f.instruments, sides: f.sides, opt_stop: f.opt_stop, take_x: f.take_x, day_target: f.day_target || null }), stock_stop: f.stock_stop }, book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setBudDirty(false);
       setMsg(lean ? "تم حفظ القيمة، وأُضيف الفرق إلى النقد أو سُحب منه." : "حُفظت الأوامر — تسري على الصفقات الجديدة، وقيمةُ المحفظة فوراً."); },
     onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر الحفظ"),
   });
@@ -34,8 +65,8 @@ export default function Settings({ s, market, owner, lean }: { s: SaqrState; mar
      السجلُّ الحاليُّ إلى الأرشيف، وسجلُّ المسارات ونسبُها باقٍ؛ ولا تبدأ ومراكزُها قائمة */
   const [fresh, setFresh] = useState(false);
   const newRun = useMutation({
-    mutationFn: () => marketApi.saqrCapital(Number(f.budget), market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setFresh(false); setBudDirty(false); setMsg("تم بدء محفظة جديدة، وسجلّ المسارات كما هو."); },
+    mutationFn: () => marketApi.saqrCapital(Number(f.budget), book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setFresh(false); setBudDirty(false); setMsg("تم بدء محفظة جديدة، وسجلّ المسارات كما هو."); },
     onError: (e: any) => setMsg(e?.response?.data?.detail || "تعذّر البدء"),
   });
   const set = (k: string, v: string) => { setF(x => ({ ...x, [k]: v })); setMsg(null); if (k === "budget") setBudDirty(true); };
@@ -43,6 +74,16 @@ export default function Settings({ s, market, owner, lean }: { s: SaqrState; mar
     <span className="seg inline-flex" role="group">
       {opts.map(([v, t]) => <button key={v} type="button" disabled={!owner} className={"seg-btn chip" + (f[k] === v ? " on" : "")} onClick={() => set(k, v)} data-v={v}>{t}</button>)}
     </span>
+  );
+  /* ‏D1107: ومحفظةُ الحساب الأساسيّ قيمتُها من الحساب نفسِه (‏D1101) — تُعرض ولا تُكتب */
+  if (lean && s.stopped && s.acct === "paper") return <StartMain s={s} owner={owner} onDone={setMsg} />;
+  if (lean && s.acct === "live") return (
+    <section className="sq-card card card-rise wide sq-set" data-role="sq-live">
+      <h4>قيمة المحفظة</h4>
+      <p className="su-livev"><small>من الحساب الأساسي لدى الوسيط</small><b data-role="sq-live-v"><Num v={usd(s.equity)} /></b></p>
+      <small className="sq-muted">ما يُودع في الحساب أو يُسحب منه يُضاف إلى القيمة تمويلاً، بلا أثرٍ على الربح.</small>
+      {msg && <span className="sq-ok" role="status" data-role="sq-save-msg">{msg}</span>}
+    </section>
   );
   return (
     <form className="sq-card card card-rise wide sq-set" data-role="sq-settings" data-lean={lean ? "1" : undefined} onSubmit={e => { e.preventDefault(); if (owner && (!lean || budDirty)) save.mutate(); }}>

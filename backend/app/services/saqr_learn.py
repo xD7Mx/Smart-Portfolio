@@ -95,7 +95,7 @@ def lessons(market: str) -> dict:
     closed: list[dict] = []
     try:
         from app.services import saqr_trader as SQ
-        st = SQ.load(market)
+        st = SQ.load(SQ.trial() if market == "us" else market)    # ‏D1107: الدروسُ من محفظة التجارب متى وُجدت — وهي تصل إلى تقاريرَ يقرؤها غيرُ المالك
         closed = list(st.get("closed") or [])
     except Exception:                                             # noqa: BLE001
         pass
@@ -144,7 +144,7 @@ def gaps(market: str = "sa") -> dict:
         pass
     try:
         from app.services import saqr_trader as SQ
-        syms |= {str(p.get("symbol")) for p in SQ.load(market).get("positions") or [] if p.get("symbol")}
+        syms |= {str(p.get("symbol")) for p in SQ.load(SQ.trial() if market == "us" else market).get("positions") or [] if p.get("symbol")}
     except Exception:                                             # noqa: BLE001
         pass
     syms = {s.replace(".SR", "") for s in syms if s}

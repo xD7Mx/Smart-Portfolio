@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Minus, Plus } from "lucide-react";
 import { marketApi } from "../../services/api";
-import { usd, px } from "./saqr";
+import { usd, px, useUsBook } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const err = (e: any) => e?.response?.data?.detail || "تعذّر التنفيذ";
@@ -117,7 +117,7 @@ export function ExitFields({ ex, set, base, role }: { ex: Exit; set: (e: Exit) =
 
 export default function OrderForm({ contract, ask: ask0, bid: bid0 = null, onDone }: { contract: string; ask: number | null; bid?: number | null;
   onDone?: (msg: string) => void }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useUsBook();   // ‏D1107: من لوحة التجارب تذهب التذكرةُ إلى محفظتها
   /* ‏D778 (المالك): «أضغط شراء… يطلع لي سعرُ العرض وسعرُ الطلب» — رأسُ التذكرة بطلب العقد وعرضه الآن (حيّين، أو من آخر جلسة) */
   const qq = useQuery({ queryKey: ["saqr-quote", contract], queryFn: async () => (await marketApi.saqrQuote(contract)).data.data as
     { bid: number | null; ask: number | null; live: boolean; price: number | null }, refetchInterval: 15000, staleTime: 10000, retry: false });
@@ -139,10 +139,10 @@ export default function OrderForm({ contract, ask: ask0, bid: bid0 = null, onDon
   const pay = exitPayload(ex);
   const send = useMutation({
     mutationFn: () => marketApi.saqrOrder({ contract, qty, otype: ot, limit: ot === "lmt" || ot === "stp_lmt" ? L : null, stop: ot === "stp" || ot === "stp_lmt" ? S : null,
-      tif, ...pay }),
+      tif, ...pay }, book),
     onSuccess: r => {
       const v = r.data.data;
-      qc.setQueryData(["saqr", "us"], v);
+      qc.setQueryData(["saqr", book], v);
       const pending = (v?.orders || []).some((o: any) => o.contract === contract);
       const m = pending ? "سُجّل أمرٌ معلّق — يُنفَّذ متى استوفى العرضُ شرطَه، وتجده في المحفظة." : "نُفّذ — المركزُ في المحفظة بأوامره المرفقة.";
       setMsg(m); onDone?.(m);

@@ -31,7 +31,7 @@ export const USER_SCOPED_KEYS = [
 
 /** ‏D1021: إعداداتُ الرسم والغرفة للحساب — تُخبّأ باسم صاحبها عند التبديل وتُعاد له */
 export const ACCOUNT_PREF_KEYS = ["sp_d7m_cfg_v2", "sp_cvd_cfg", "sp_rsi_cfg", "sp_stochrsi_cfg", "sp_room_sizes", "sp_room_presets", "sp_room_layout",
-  "sp_room_bare", "sp_room_mine_order", "sp_room_screens_ts", "sp_oc_budget", "sp_optpicks_budget", "sp_saqr_tab", "sp_saqr_market", "sp_lab_view",
+  "sp_room_bare", "sp_room_mine_order", "sp_room_screens_ts", "sp_oc_budget", "sp_optpicks_budget", "sp_saqr_tab", "sp_saqr_market", "sp_saqr_book", "sp_lab_view",
   "sp_ap_tab", "sp_stock_view"];
 export const ACCOUNT_PREF_PREFIXES = ["sp_chart_", "sp_stock_"];
 const isPref = (k: string) => !k.includes("@") && (ACCOUNT_PREF_KEYS.includes(k) || ACCOUNT_PREF_PREFIXES.some(p => k.startsWith(p)));

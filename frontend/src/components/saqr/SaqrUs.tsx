@@ -3,13 +3,16 @@
    المساراتُ الأربعةُ الموقوفةُ لم تثبت أفضليّتُها منذ 2006، فخرجت من الشاشات كلِّها إلى سطرٍ واحدٍ مطويٍّ في «الإعدادات» — لا يُحذف شيء.
    والباقي: شريطٌ واحد (السوقُ والحال)، وصفُّ تبويباتٍ واحدٌ ثابتُ الموضع بلا صفٍّ ثانٍ، وقلبُ صقر النابض: كاملٌ في «المحفظة»، وشريطٌ في غيرها على الجوّال.
    وعلى الشاشة العريضة يبقى القلبُ كاملاً بجانب ما يُقرأ.
-   والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك). */
+   والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك).
+   ‏D1107: ومتى وُجدت محفظةُ التجارب فاللوحةُ لمحفظتين بالتبويبات نفسِها: الحسابُ الأساسيُّ ومعه «الوسيط»، والتجاربُ محاكاةٌ مختومةٌ بلا وسيط.
+   وما يأمر به المالكُ في إحداهما يذهب إلى دفترها وحده (‏BookCtx). */
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { useSessions } from "../chart/LiveQuote";
-import { useBroker, useSaqr, type Market, type SaqrState } from "./saqr";
+import { BookCtx, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState } from "./saqr";
+import BookSwitch from "./BookSwitch";
 import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
 import SaqrHome from "./SaqrHome";
@@ -39,25 +42,33 @@ function More({ s, owner }: { s: SaqrState; owner: boolean }) {
 }
 
 export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
-  const q = useSaqr("us"), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
+  const [want, setBook] = useSaqrBook(), acc = useSaqr("us"), hasLab = !!acc.data?.has_lab;
+  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : "us";   /* وما لا محفظةَ تجارب له يُفتح على حسابه */
+  const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
   const linked = !!useBroker(!!owner).data?.linked;
   const [tab0, setTab] = useState<UsTab>(readTab);
-  const tabs = (["dash", "trade", "broker", "rules"] as UsTab[]).filter(t => t !== "broker" || linked);
+  const tabs = (["dash", "trade", "broker", "rules"] as UsTab[]).filter(t => t !== "broker" || (linked && book === "us"));
   const tab = tabs.includes(tab0) ? tab0 : "dash";
   const pick = (t: UsTab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
-  const run = useMutation({ mutationFn: () => marketApi.saqrRun("us"), onSuccess: () => setTimeout(() => q.refetch(), 700) });
+  const run = useMutation({ mutationFn: () => marketApi.saqrRun(book), onSuccess: () => setTimeout(() => q.refetch(), 700) });
   const ready = !!s && Array.isArray(s.positions);
   const busy = !!s?.running?.on || run.isPending;
-  const works = ready && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
+  const works = ready && !s.stopped && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
     trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
     broker: () => <SaqrBroker />,
-    rules: () => <div className="su-set"><SaqrPaths s={s!} owner={owner} only="live" /><SaqrBrokerSwitch /><Settings s={s!} market="us" owner={owner} lean /><More s={s!} owner={owner} /></div>,
+    /* والأساسيُّ لا يعمل فيه إلا مسارُ الارتداد (‏D1101)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
+    rules: () => {
+      const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean />;
+      return <div className="su-set">{s!.stopped ? [value, paths]
+        : [paths, book === "us" ? <SaqrBrokerSwitch key="switch" /> : null, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+    },
   };
   const at = tabs.indexOf(tab);
   return (
-    <div className="sq su" data-role="sq" data-market="us" data-design="us">
+    <BookCtx.Provider value={book}>
+    <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={book}>
       <div className="su-top" data-role="su-top">
         <MarketSwitch value="us" onChange={setMarket} />
         {ready && <span className="su-top-e">
@@ -66,16 +77,22 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
             <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
         </span>}
       </div>
+      {hasLab && <BookSwitch value={book} acct={acc.data!.acct} onChange={setBook} />}
+      {ready && s.stopped && <div className="su-stop" role="alert" data-role="su-stop" key={book}>
+        <p>{s.stopped}</p>
+        {owner && s.acct === "paper" && tab !== "rules" && <button type="button" className="btn-primary sq-btn" onClick={() => pick("rules")} data-role="su-stop-go">بدء محفظة الحساب الأساسي</button>}
+      </div>}
       <div className="su-body">
         <nav className="su-nav" role="tablist" aria-label="صقر الأمريكي" data-role="sq-nav-main" style={{ "--n": tabs.length, "--i": at } as any}>
           {tabs.map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : ""} onClick={() => pick(t)} data-view={t}>{NAMES[t]}</button>)}
           <i className="su-ink" aria-hidden />
         </nav>
-        {ready ? <SaqrHeart s={s} ses={ses} compact={tab !== "dash"} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
-        <div key={tab} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
+        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
+        <div key={`${book}-${tab}`} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
         </div>
       </div>
     </div>
+    </BookCtx.Provider>
   );
 }

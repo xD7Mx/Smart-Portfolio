@@ -11,8 +11,9 @@ import { useLive } from "../chart/LiveQuote";
 import { money, smoney, spct, px, dday, stamp, held, tone, sharesOf, byBroker, dipLevels, dipRuns, rngLevels, rngRuns, SPX, type SaqrState, type SPos, type SClosed } from "./saqr";
 import { PATH_NAMES, pathOf } from "./SaqrPerf";
 import { Position, PendingOrders } from "./SaqrPortfolio";
-import { legOf } from "./SaqrHeart";
+import { legOf, nyDay } from "./SaqrHeart";
 import SaqrLog from "./SaqrLog";
+import SaqrAlerts from "./SaqrAlerts";
 import Fold from "./SaqrFold";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -20,13 +21,15 @@ const n2 = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStri
 /* ‏D1105: النطاقُ باسمه «S&P 500 بين 7,310 و7,380» */
 const Name = ({ p }: { p: SPos | SClosed }) => (p.rng ? <><Num v={SPX} /> {p.name}</> : <Num v={nameOf(p)} />);
 const nameOf = (p: SPos | SClosed) => { const o = p.kind === "stock" ? null : parseOption(p.contract); return o ? optionTitle(o) : p.symbol; };
-const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng ? (p.qty === 1 ? "نطاق واحد" : p.qty === 2 ? "نطاقان" : <><Num v={`${p.qty}`} /> نطاقات</>) : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> {p.qty > 2 && p.qty < 11 ? "عقود" : "عقد"}</>);
+const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng && p.sides?.length === 1 ? (p.qty === 1 ? "عقد واحد" : p.qty === 2 ? "عقدان" : <><Num v={`${p.qty}`} /> عقود</>) : p.rng ? (p.qty === 1 ? "نطاق واحد" : p.qty === 2 ? "نطاقان" : <><Num v={`${p.qty}`} /> نطاقات</>) : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> {p.qty > 2 && p.qty < 11 ? "عقود" : "عقد"}</>);
 
 function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
   const open = ses?.state === "open", on = dipRuns(s), lv = on ? dipLevels(s.dip) : null;
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price };
   const rng = rngRuns(s), rl = rng ? rngLevels(s.rng) : null, sp = useLive(open && rng ? "^GSPC" : null).data?.price, rx = legOf(SPX, (open && rl && sp) || rl?.px, rl?.line, "rng");
   const at = lv?.at || (on ? s.dip?.next_at : null) || rl?.at;
+  /* ‏D1114: والراصدُ باتّجاه اليوم في محفظة التجارب — حركةُ السوق كما قرأتها آخرُ دورةٍ اليوم، وسببُ الدخول أو الامتناع */
+  const uoa = !!s.settings?.fwd && !!s.settings?.day, f = uoa && s.fwd && nyDay(new Date(s.fwd.at)) === nyDay() ? s.fwd : null, mv = f?.move ?? null;
   return (
     <section className="su-sec" data-role="su-watch">
       <header className="su-h"><h3>الرصد</h3>
@@ -52,7 +55,16 @@ function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
             </div>
           );
         })}
+        {uoa && (
+          <div className="su-tr" role="row" data-role="su-watch-row" data-idx="UOA">
+            <span role="cell"><b>تنبيهات الراصد</b><small>{f?.want ? `عقود ${f.want === "put" ? "بيع" : "شراء"} باتجاه اليوم` : "تنتظر اتجاه اليوم"}</small></span>
+            <span role="cell"><Num v={mv == null ? "—" : `${mv > 0 ? "+" : ""}${mv.toFixed(2)}%`} /></span>
+            <span role="cell"><b><Num v="±0.30%" /></b></span>
+            <span role="cell" className="su-away"><b><Num v={mv == null ? "—" : `${Math.max(0, 0.3 - Math.abs(mv)).toFixed(2)}%`} /></b><i aria-hidden><i style={{ width: `${mv == null ? 0 : Math.min(1, Math.abs(mv) / 0.3) * 100}%` }} /></i></span>
+          </div>
+        )}
       </div>
+      {f && !f.today && <p className="su-exit" data-role="su-uoa-why">{f.why || "لا تنبيه يوافق حد اليوم حتى الآن."}</p>}
     </section>
   );
 }
@@ -68,8 +80,8 @@ function OpenTrade({ p, s, owner, i, onChart, open }: { p: SPos; s: SaqrState; o
       </header>
       {/* ‏D1105: النطاقُ يُحسم وحده — فما يُعرض ربحُه وخسارتُه المعروفان ووقتُ حسمه، ولا أوامرَ عليه */}
       {p.rng ? <><dl className="su-facts" data-role="su-pos-rng">
-        <div><dt>الربح داخل النطاق</dt><dd className={tone(p.win)}><Num v={susd(p.win)} /></dd></div>
-        <div><dt>الخسارة خارجه</dt><dd className={tone(p.loss)}><Num v={susd(p.loss)} /></dd></div>
+        <div><dt>{p.sides?.length === 1 ? "الربح إن تحقّق" : "الربح داخل النطاق"}</dt><dd className={tone(p.win)}><Num v={susd(p.win)} /></dd></div>
+        <div><dt>{p.sides?.length === 1 ? "الخسارة إن لم يتحقّق" : "الخسارة خارجه"}</dt><dd className={tone(p.loss)}><Num v={susd(p.loss)} /></dd></div>
         <div><dt>يُحسم</dt><dd><Num v={stamp(p.close)} /></dd></div>
         <div><dt>الكلفة</dt><dd><Num v={usd(p.cost)} /></dd></div>
         <div><dt>القيمة الآن</dt><dd><Num v={usd(p.value)} /></dd></div>
@@ -158,6 +170,7 @@ export default function SaqrTrades({ s, owner, ses, statement }: { s: SaqrState;
           {s.closed.length > 8 && <button type="button" className="su-more" onClick={() => setAll(v => !v)} data-role="su-closed-all">{all ? "عرض الأحدث" : <>عرض الكل (<Num v={`${s.closed.length}`} />)</>}</button>}
         </> : <p className="su-empty" data-role="su-closed-empty">لا توجد صفقات مغلقة حالياً.</p>}
       </section>
+      <SaqrAlerts s={s} />
       {statement}
       <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
         {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}

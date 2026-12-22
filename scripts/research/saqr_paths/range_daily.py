@@ -4,10 +4,11 @@
   rule    القاعدةُ كما في التطبيق (تُقرأ منه دالّتا ‏plan و‏sets): الكلفةُ والربحُ والخسارةُ ونسبةُ الفوز في كلّ عهد، وبسعرٍ أغلى، وبخطأٍ في VIX1D
   search  كلُّ حالٍ وكلُّ زوج: الفرزُ على 1990–2012 ثمّ الامتحانُ على 2013–2026 وبالسعر الأغلى، ومعه ثلاثُ خلطاتٍ للأيّام
   port    محفظةٌ مع مسار الارتداد: سنةٌ تبدأ من كلّ شهر، بالحجم الذي يحسبه التطبيق
+  launch  ‏D1115 (‏H079): الانطلاقُ من 200$ بدالّة التطبيق ‏choose — ومعه الوقوفُ حين لا يكفي النقد، والأسبوعُ الأوّلُ الذي يبدأ بيوم قوّة
 
 السعرُ تقديرٌ لا سجلّ: من منحنى تقلّبٍ عويِر على سلّم أسعار IBKR الحقيقيّ عند إغلاق 2026-12-21 (خطؤه 0.8 سنت)، ومعه نصفُ الفارق والعمولة.
 و‏VIX1D حقيقيٌّ منذ 2022، وما قبله من علاقته بـVIX9D، وما قبل 2011 من علاقة VIX9D بـVIX.
-    python range_daily.py fetch|rule|search|port
+    python range_daily.py fetch|rule|search|port|launch
 """
 import datetime as dt
 import importlib.util
@@ -238,7 +239,8 @@ def show_search():
 
 # ══ المحفظة ══
 
-def show_port():
+def with_rebound():
+    """أيّامُ المؤشّر ومعها عائدُ مسار الارتداد اليوميّ وأيّامُ مركزه."""
     D = Days()
     ix = {x: i for i, x in enumerate(D.d)}
     E, T, ds = RD.sim(50000.0, [(RD.prep("QQQ"), 54.0), (RD.prep("SPY"), 123.0)], "2000-01-10", "2027")
@@ -251,6 +253,11 @@ def show_port():
         a, b = ix.get(t[3]), ix.get(t[0])
         if a is not None and b is not None:
             busy[a:b + 1] = True
+    return D, reb, busy
+
+
+def show_port():
+    D, reb, busy = with_rebound()
     s0, cut = (int(np.searchsorted(D.d, x)) for x in ("2000-01-10", "2013-01-01"))
     for nm, curve in CURVE.items():
         L = {x[0]: x for x in sets(D, np.where(D.sig & ~busy)[0], curve)}
@@ -277,6 +284,55 @@ def show_port():
             print(f"  {cap}$ | " + " | ".join(say))
 
 
+def show_launch(cap=200.0, goal=400.0):
+    D, reb, busy = with_rebound()
+    s0, cut = (int(np.searchsorted(D.d, x)) for x in ("2000-01-10", "2013-01-01"))
+    days = [i for i in np.where(D.sig & ~busy)[0] if not np.isnan(D.x1[i])]
+
+    def buy(i, eq, curve, back):
+        """ما يشتريه التطبيقُ بهذا المبلغ في هذا اليوم: (الكلفةُ، والمدفوعُ غداً) — و‏back=False يقف حين لا يكفي النقدُ لنطاق."""
+        k = AR.plan(LEVEL, D.v1[i])
+        n, legs = AR.choose(eq, eq, k, LEVEL, D.v1[i]) if k else (0, [])
+        if not n or not back and len(legs) < 2:
+            return 0.0, 0.0
+        F, s, end = LEVEL / 10, curve[0] * D.v1[i] / 100 / math.sqrt(252), LEVEL / 10 * math.exp(D.x1[i])
+        got = [(a, right, K) for right, K, lim in legs if (a := ask(F, K, s, curve[1], right)) - AR.FEE / 100 <= lim]
+        return n * 100 * sum(a for a, _, _ in got), n * 100.0 * sum(end >= K if r == "C" else end < K for _, r, K in got)
+
+    def walk(a, m, eq, curve, back, rebound):
+        path, pend, won = [], (0.0, 0.0), []
+        for i in range(a, a + m):
+            if pend[0]:
+                eq += pend[1] - pend[0]
+                won.append(pend[1] > pend[0])
+            eq *= 1 + (reb[i] if rebound else 0)
+            path.append(eq)
+            pend = buy(i, eq, curve, back) if i in sig else (0.0, 0.0)
+        return path, won
+    sig = set(days)
+    for nm in ("كما عويِر", "أغلى 5٪"):
+        print("──", nm)
+        for lab, back in (("يقف حين لا يكفي النقد", False), ("وعقدٌ واحدٌ حين لا يكفي", True)):
+            res = {0: [], 1: []}
+            for a in range(s0, D.n - 252, 21):
+                path, won = walk(a, 252, cap, CURVE[nm], back, True)
+                hit = next((j for j, e in enumerate(path) if e >= goal), 9999)
+                res[int(a >= cut)].append((hit, path[-1], len(won), sum(won)))
+            print(f"  {lab:24}", " | ".join(
+                f"{era}: بلغ {goal:.0f}$ في 6 أشهر {np.mean(y[:, 0] < 126) * 100:.0f}% وفي سنة {np.mean(y[:, 0] < 252) * 100:.0f}% · وسيطُ السنة {np.median(y[:, 1]):.0f}$ · العُشرُ الأسوأ {np.percentile(y[:, 1], 10):.0f}$ · "
+                f"رابحة {np.mean(y[:, 1] > cap) * 100:.0f}% · {y[:, 2].mean():.0f} صفقةً فاز {y[:, 3].sum() / y[:, 2].sum() * 100:.0f}%" for era, y in (("2000–2012", np.array(res[0])), ("2013–2026", np.array(res[1])))))
+        w = {0: [], 1: []}
+        for a in days:
+            if a + 6 < D.n:
+                path, _ = walk(a, 6, cap, CURVE[nm], True, False)
+                w[int(a >= cut)].append((path[-1] / cap - 1, max(path) / cap - 1))
+        print("  الأسبوعُ الذي يبدأ بيوم قوّة:", " | ".join(
+            f"{era}: {len(y)} · رابح {np.mean(y[:, 0] > 0) * 100:.0f}% · وسيطُه {np.median(y[:, 0]) * 100:+.0f}% ومتوسّطُه {y[:, 0].mean() * 100:+.0f}% · أُغلق عند ‏+30٪ فأكثر {np.mean(y[:, 0] >= .3) * 100:.0f}% (وبلغها في أثنائه {np.mean(y[:, 1] >= .3) * 100:.0f}%) · "
+            f"العُشرُ الأسوأ {np.percentile(y[:, 0], 10) * 100:+.0f}% والأفضل {np.percentile(y[:, 0], 90) * 100:+.0f}%" for era, y in (("حتى 2012", np.array(w[0])), ("منذ 2013", np.array(w[1])))))
+    weeks = [D.sig[a:a + 5].any() for a in range(0, D.n - 5, 5) if D.base[a]]
+    print(f"أسابيعُ فيها يومُ قوّة: {np.mean(weeks) * 100:.0f}% من كلّ الأسابيع")
+
+
 if __name__ == "__main__":
     for a in sys.argv[1:] or ["rule"]:
-        {"fetch": fetch, "rule": show_rule, "search": show_search, "port": show_port}[a]()
+        {"fetch": fetch, "rule": show_rule, "search": show_search, "port": show_port, "launch": show_launch}[a]()

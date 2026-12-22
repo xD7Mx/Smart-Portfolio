@@ -102,7 +102,7 @@ pf_src = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(enc
 pk = (ROOT / "frontend/src/components/saqr/ContractPicker.tsx").read_text(encoding="utf-8")
 check('["dash", "المحفظة", Wallet]' in desk   # ‏D1038: «المحفظة» تبويبٌ من الثلاثة
        and "<SaqrPortfolio market={market} lean={!tools} />" in desk  # ‏D1043   # ‏D980: المحفظةُ واللوحةُ تبويبٌ واحد and "SaqrPortfolio" not in lab and "const VIEWS" not in lab   # ‏D777: لا تبويبَ فوق صقر
-      and 'data-role="sp-closef"' in pf_src and "يُغلق الآن بسعر السوق" in pf_src and "marketApi.saqrClose(p.id, null, market)" in pf_src
+      and 'data-role="sp-closef"' in pf_src and "يُغلق الآن بسعر السوق" in pf_src and "marketApi.saqrClose(p.id, null, book)" in pf_src
       and "equity_to: b" in pf_src and "equity_to: f.budget" in desk and "budDirty" in desk and 'data-role="sp-pick"' in pf_src
       and all(x in pk for x in ('data-role="pk-exp"', 'data-role="pk-strike"', 'data-role="pk-analysis"', "التعادل عند الانتهاء", "احتمالُ الربح", "التآكلُ اليوميّ",
                                  "marketApi.optionAdvice", "marketApi.optionChain", "<OrderForm contract={k!} ask={ask}")),   # ‏D771: التنفيذُ بأمر المالك

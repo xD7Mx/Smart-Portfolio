@@ -9,9 +9,13 @@
   النطاقُ للجلسة القادمة: من −0.64 إلى +0.47 من حركتها المتوقَّعة (‏0.9 × VIX1D ÷ √252)، بدرجاتٍ صحيحة تُقرَّب إلى الخارج.
   السعرُ: حدٌّ أعلى لكلّ عقدٍ هو أدنى نسبةِ تحقّقٍ قيست لبُعده في العهدين (1990–2012 · 2013–2026) ناقص سنتين — وما طلب السوقُ أكثرَ منه لا يُشترى.
   الحجمُ: أكبرُ خسارةٍ للصفقة عُشرُ المحفظة، أو نطاقٌ واحدٌ ما دامت خسارتُه دون 15٪ منها. ولا يُفتح ومسارُ الارتداد في مركز.
+  الانطلاق (‏D1115 · ‏H079): دون 400$ نطاقٌ واحدٌ ما كفى النقد، وإلا فعقدٌ واحدٌ عند −1 فأعلى (نحو 88$) — فلا تقف محفظةٌ صغيرةٌ بعد خسارتين.
 
 ويُشترى بين 16:02 و16:14 بتوقيت نيويورك (العقدُ يُتداول حتى 16:15)، ويُحسم بإغلاق المؤشّر الرسميّ في الجلسة القادمة بلا أمرِ بيعٍ ولا عمولة.
 القياسُ في ‏scripts/research/saqr_paths/range_daily.py (‏H070 · ‏H071)، والحارسُ ‏scripts/audit/range_d1105.py. ولا يعمل على الحساب الأساسيّ.
+
+‏D1107: وفي محفظة التجارب محاكاةٌ بلا أمر: القاعدةُ والحدّان والحجمُ كما هي، والسعرُ عرضُ IBKR الحقيقيُّ للعقدين (متأخّرٌ ربعَ ساعة) كما كان في دقائق الشراء —
+متى كان عند الحدّ فأدنى سُجّلت به، وإلا قيل لماذا لم تُسجَّل. ولا سعرَ سواه.
 """
 from __future__ import annotations
 
@@ -29,8 +33,12 @@ HIGH = (0.45, (.714, .740, .755, .777, .792, .804, .820, .828, .842, .854, .865,
 RISK, RISK_ONE, SPEND, MAX_SETS = 0.10, 0.15, 0.98, 6
 FROM_M, TO_M = 2, 13                            # دقائقُ القرار والإرسال بعد الإغلاق
 CUT_S, SETTLE_M, NEAR_M = 14 * 60 + 30, 20, 50  # إلغاءُ ما لم يُنفَّذ، ووقتُ الحسم — ومتى قارب الإغلاقُ حدّاً انتُظر رقمُه النهائيّ
-FEE = 0.18                                      # عمولةُ العقد كما قالتها IBKR — لِما تأخّر خبرُ عمولته وحده
+FEE = 0.18                                      # عمولةُ العقد كما قالتها IBKR — لِما تأخّر خبرُ عمولته، ولمحفظة التجارب
+QUOTE_M = 17, 29                                # ‏D1107: دقائقُ قراءة العرض المتأخّر ربعَ ساعة — يقول ما كان بين 16:02 و16:14
 FULL = 400.0                                    # أصغرُ محفظةٍ يتّسع حدُّ خسارتها لنطاقٍ واحد
+ONE_DOWN = 1.0                                  # ‏D1115: العقدُ الوحيدُ في الانطلاق — يُغلق المؤشّرُ عند −1 من حركته المتوقَّعة فأعلى (92٪ من 1,601 يوم)
+ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
+START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
 NAME = "النطاق اليومي"
 
 
@@ -76,6 +84,28 @@ def sets(eq: float, cash: float, cl: float, ch: float) -> int:
     return max(0, min(k, int(SPEND * cash / (100 * (cl + ch))), MAX_SETS))
 
 
+def one(px: float, vol: float) -> dict | None:
+    """‏D1115: العقدُ الوحيدُ حين لا يكفي النقدُ لنطاق — حدُّه الأدنى وحده، أبعدَ قليلاً، وبحدّ سعرٍ من الجدول نفسِه."""
+    if not 4 < vol < 100 or px <= 0:
+        return None
+    s, x = VOL_K * vol / 100 / math.sqrt(252), px / 10
+    lo = math.floor(x * math.exp(-ONE_DOWN * s) + 1e-9)
+    c = cap(LOW, math.log(lo / x) / s)
+    return None if c is None else {"k": lo, "cap": c}
+
+
+def choose(eq: float, cash: float, k: dict, px: float, vol: float) -> tuple[int, list[tuple]]:
+    """كم ومن أيّ عقد: النطاقُ بحجمه — وما دام حدُّ الخسارة لا يتّسع لنطاق (‏D1115، نحو 400$ فأدنى) فنطاقٌ واحدٌ ما كفى النقد، وإلا فالعقدُ الوحيد، وإلا فلا شيء."""
+    both = [("C", k["lo"], k["cl"]), ("P", k["hi"], k["ch"])]
+    n = sets(eq, cash, k["cl"], k["ch"])
+    if n or (eq >= FULL and 100 * (k["cl"] + k["ch"] - 1) <= RISK_ONE * eq):
+        return n, both
+    if 100 * (k["cl"] + k["ch"]) <= SPEND * cash:
+        return 1, both
+    o = one(px, vol)
+    return (1, [("C", o["k"], o["cap"])]) if o and 100 * o["cap"] <= SPEND * cash else (0, both)
+
+
 def paid(sides: list[dict], px: float) -> int:
     """كم عقداً دفع: ‏XSP عُشرُ المؤشّر بخانتين، والأوّلُ يدفع عند حدّه فأعلى والثاني دونه."""
     x = round(px / 10, 2)
@@ -92,7 +122,9 @@ def dm(day: str) -> str:
     return f"{int(day[8:10])}/{int(day[5:7])}"
 
 
-def sized(n: int) -> str:
+def sized(n: int, legs: int = 2) -> str:
+    if legs == 1:
+        return "عقد واحد" if n == 1 else "عقدين" if n == 2 else f"{n} عقود"
     return "نطاق واحد" if n == 1 else "نطاقين" if n == 2 else f"{n} نطاقات"
 
 
@@ -103,8 +135,8 @@ def mine(st: dict) -> list[dict]:
 
 
 def on(st: dict) -> bool:
-    from app.services.saqr_trader import cfg
-    return st.get("market", "us") == "us" and bool(cfg(st).get("rng"))
+    from app.services.saqr_trader import cfg, is_us
+    return is_us(st) and bool(cfg(st).get("rng"))
 
 
 def ripe(p: dict, now: datetime) -> bool:
@@ -189,7 +221,7 @@ async def step(st: dict, now: datetime, clock: tuple[datetime, datetime] | None)
     """تُحسم صفقةُ الجلسة، ثمّ يُقرأ ما نُفّذ من أمر الليلة، ثمّ يُقرَّر نطاقُ الغد مرّةً واحدة."""
     await settle(st, now)
     if st.get("rng_q"):
-        await follow(st, now)
+        await (asked if st["rng_q"].get("sim") else follow)(st, now)
     elif clock and _after(now, clock) and on(st):
         await decide(st, now, clock)
 
@@ -201,6 +233,7 @@ def _meta(st: dict, now: datetime) -> dict:
 
 
 async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
+    from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
     from app.services import saqr_rebound as RB
     from app.services import saqr_trader as T
@@ -234,21 +267,25 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
-    n = sets(T.equity(st), st["cash"], k["cl"], k["ch"])
+    n, pick = choose(T.equity(st), st["cash"], k, px, d["vol"])
     if not n:
-        meta.update(done=True, do="small", why=f"أكبر خسارة لنطاق واحد {100 * (k['cl'] + k['ch'] - 1):.0f}$، وحدّ المحفظة {RISK_ONE * T.equity(st):.0f}$: لا صفقة.")
+        meta.update(done=True, do="small", why=f"النقد {st['cash']:,.2f}$ لا يكفي {'نطاقاً واحداً' if T.equity(st) >= FULL else 'عقداً واحداً'}: لا صفقة.")
         return
-    way = BM.channel(st, "BUY")
-    if way != "broker":
-        meta.update(done=True, do="blocked", why={"ledger": "أسعار النطاق من IBKR وحده، والحساب غير مربوط.", "readonly": "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها."}
+    way, sim = BM.channel(st, "BUY"), BM.acct_of(st) == "sim" and BK.configured()
+    if way != "broker" and not sim:
+        meta.update(done=True, do="blocked", why=BM.mismatch(st) or {"ledger": "أسعار النطاق من IBKR وحده، والحساب غير مربوط.", "readonly": "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها."}
                     .get(way, "أوامر صقر إلى IBKR موقوفة: لا مشتريات حتى تُفعَّل من الإعدادات."))
         T.log(st, "alert", f"{NAME}: {meta['why']}")
         return
     nxt = RB._next_day(datetime.fromisoformat(meta["date"]).date(), 1)
-    legs = [{"right": r, "k": x, "cap": c, "ref": BM.ref("main", f"rg-{meta['date']}-{r}", "in")} for r, x, c in (("C", k["lo"], k["cl"]), ("P", k["hi"], k["ch"]))]
+    legs = [{"right": r, "k": x, "cap": c, **({} if sim else {"ref": BM.ref("main", f"rg-{meta['date']}-{r}", "in")})} for r, x, c in pick]
     st["rng_q"] = q = {"date": meta["date"], "close": clock[1].isoformat(), "exp": nxt.isoformat(), "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(),
-                       "px": round(px, 2), "vol": round(d["vol"], 2), "line": round(w["line"], 2), "qty": n, "legs": legs, "bk": {"state": "retry"}}
+                       "px": round(px, 2), "vol": round(d["vol"], 2), "line": round(w["line"], 2), "qty": n, "legs": legs, **({"sim": True} if sim else {"acct": BM.acct_of(st), "bk": {"state": "retry"}})}
     meta.update(done=True, do="order")
+    if sim:
+        meta["why"] = f"محاكاة {sized(n, len(legs))}: S&P 500 {say(legs)} لجلسة {dm(q['exp'])}، وتُسجَّل بأسعار IBKR متى وصلت، وهي متأخرة ربع ساعة."
+        T.log(st, "info", f"{NAME}: {meta['why']}")
+        return
     T.save(st)                                                    # الأمرُ في الدفتر قبل أن يخرج — فلا أمرَ عند IBKR لا يعرفه صقر
     await _send(st, meta, q)
 
@@ -258,13 +295,13 @@ async def _send(st: dict, meta: dict, q: dict) -> None:
     from app.services import saqr_trader as T
     for g in q["legs"]:                                           # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
         if not g.get("sent"):
-            res, err = await BK.place({"sec": "BIN", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"], "ref": g["ref"], "side": "BUY", "qty": q["qty"],
+            res, err = await BK.place({"sec": "BIN", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"], "ref": g["ref"], "side": "BUY", "qty": q["qty"],
                                        "kind": "LMT", "lmt": g["cap"]})
             g.update({"sent": T._iso(), "err": None} if res is not None else {"err": err or "بلا سبب"})
     left = [g for g in q["legs"] if not g.get("sent")]
-    head = f"أمر شراء {sized(q['qty'])}: S&P 500 {say(q['legs'])} لجلسة {dm(q['exp'])}"
+    head = f"أمر شراء {sized(q['qty'], len(q['legs']))}: S&P 500 {say(q['legs'])} لجلسة {dm(q['exp'])}"
     if left:
-        meta["why"] = f"{head}، ولم يؤكَّد وصول {'أحد عقديه' if len(left) == 1 else 'عقديه'} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
+        meta["why"] = f"{head}، ولم يؤكَّد وصول {'عقده' if len(q['legs']) == 1 else 'أحد عقديه' if len(left) == 1 else 'عقديه'} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
         return
     q["bk"] = {"state": "sent"}
     meta["why"] = f"{head} بكلفة لا تتجاوز {100 * q['qty'] * sum(g['cap'] for g in q['legs']):,.0f}$."
@@ -294,6 +331,8 @@ async def follow(st: dict, now: datetime) -> None:
     from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
     from app.services import saqr_trader as T
+    if BM.mismatch(st) or (st["rng_q"].get("acct") or "paper") != BK.mode():   # ‏D1107: لا يُقرأ تنفيذُه ولا يُلغى في حسابٍ ليس حسابَه
+        return
     q, meta = st["rng_q"], _meta(st, now)
     end = datetime.fromisoformat(q["close"])
     late, today = (now - end).total_seconds(), _today(now) == q["date"]
@@ -327,6 +366,51 @@ async def follow(st: dict, now: datetime) -> None:
         T.log(st, "info", f"{NAME}: {meta['why']}")
 
 
+def pair(px) -> str:
+    return " و".join(f"{x:.2f}$" for x in px)
+
+
+def ask_of(x: dict) -> float | None:
+    """عرضُ العقد إن كان عرضاً: بيانٌ متأخّر (3 · 4) — فالحيُّ في هذه الدقائق ليس من وقت الشراء — وبين الصفر والدولار الذي يدفعه، ولا عددَ صفرٌ معه."""
+    a, n = x.get("ask"), x.get("ask_size")
+    return float(a) if x.get("type") in (3, 4) and isinstance(a, (int, float)) and 0 < a <= 1 and n != 0 else None
+
+
+async def asked(st: dict, now: datetime) -> None:
+    """‏D1107: محفظةُ التجارب بلا وسيط — يُقرأ عرضُ العقدين من IBKR كلَّ دقيقةٍ في وقته، وكلُّ عقدٍ يُسجَّل بأوّل عرضٍ عند حدّه فأدنى وبما عُرض من عدد. وما لم يبلغ حدَّه لا يُسجَّل."""
+    from app.services import broker_ibkr as BK
+    from app.services import saqr_trader as T
+    q, meta = st["rng_q"], _meta(st, now)
+    late, open_ = (now - datetime.fromisoformat(q["close"])).total_seconds() / 60, _today(now) == q["date"]
+    open_ = open_ and late < QUOTE_M[1]
+    if open_ and late < QUOTE_M[0]:
+        return
+    if open_:
+        rows, err = await BK.quotes([{"sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"]} for g in q["legs"]])
+        asks = [ask_of(x) for x in rows or []]
+        if rows is None:
+            q["err"] = err
+        elif all(asks) and sum(asks) < (1 if len(asks) == 2 else ONE_MIN):   # أحدُ العقدين يدفع دولاراً دائماً — فعرضان مجموعُهما دونه ليسا سوقاً
+            q["err"] = "قراءة غير متسقة"
+        else:
+            for g, x, a in zip(q["legs"], rows, asks):
+                g["seen"] = a or g.get("seen")
+                if a and a <= g["cap"] + 1e-9 and not g.get("px"):
+                    g.update(px=a, n=min(q["qty"], int(x.get("ask_size") or q["qty"])), at=T._iso())
+        if not all(g.get("px") for g in q["legs"]):
+            return
+    st.pop("rng_q")
+    got = {g["right"]: (g["n"], g["px"], round(FEE * g["n"], 2)) for g in q["legs"] if g.get("px")}
+    if got:
+        _book(st, T, meta, q, got, True)
+        return
+    seen, both = [g.get("seen") for g in q["legs"]], len(q["legs"]) == 2
+    what = "العقدين" if both else "العقد"
+    meta.update(do="missed", why="لم تُسجَّل صفقة النطاق: " + (f"طلب السوق {pair(seen)} {'للعقدين' if both else 'للعقد'} فوق الحدّ {pair(g['cap'] for g in q['legs'])}." if all(seen)
+                else f"لم تصل أسعار {what} من IBKR ({q['err']})." if q.get("err") else f"لم تصل أسعار {what} من IBKR في وقتها."))
+    T.log(st, "info", f"{NAME}: {meta['why']}")
+
+
 def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
     """ما نُفّذ مركزاً في الدفتر: النطاقُ بعقديه، وما زاد في أحدهما مركزٌ بعقده وحده. وعمولةٌ لم يصل خبرُها تُسجَّل كما قالتها IBKR للعقد."""
     leg = {g["right"]: g for g in q["legs"]}
@@ -341,14 +425,15 @@ def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
         p = T.buy(st, {"contract": f"{SYM} {q['exp']} " + " ".join(f"{s['k']:g}{s['right']}" for s in sides), "symbol": "S&P 500", "name": say(sides), "type": "range", "expiry": q["exp"], "ask": px, "bid": px,
                        "price": q["px"], "stop": 0.0},
                   n, [f"أُغلق S&P 500 عند {q['px']:,.2f}: أعلى إغلاق في {HIGH_N} جلسة وفوق متوسط 200 يوم.",
-                      f"يربح إن أُغلق {say(sides)} في جلسة {dm(q['exp'])}، ويُحسم وحده بإغلاقها الرسمي."],
+                      f"يربح إن أُغلق {say(sides)} في جلسة {dm(q['exp'])}، ويُحسم وحده بإغلاقها الرسمي.",
+                      *([f"محاكاة بسعر عرض IBKR: {pair(s['px'] for s in sides)}."] if q.get("sim") else [])],
                   src="rng", px=px, kind="option", fee=fee, at=T._iso())
         p.update(auto=True, managed=True, rng=True, sides=sides, close=q["end"], v1d=q["vol"], win=round(100 * n * len(sides) - p["cost"], 2), loss=round(100 * n * (len(sides) - 1) - p["cost"], 2),
-                 bk={"sleeve": "main", "state": "held", "fill_qty": n, "fill_px": px, "fee_in": fee})
+                 **({} if q.get("sim") else {"bk": {"sleeve": "main", "state": "held", "fill_qty": n, "fill_px": px, "fee_in": fee}}))
         out.append(p)
-        T.log(st, "buy", f"{NAME}: شراء {sized(n)} على S&P 500 {say(sides)} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$ — الربح {p['win']:+,.2f}$ أو الخسارة {p['loss']:+,.2f}$.")
+        T.log(st, "buy", f"{NAME}: شراء {sized(n, len(sides))} على S&P 500 {say(sides)} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$ — الربح {p['win']:+,.2f}$ أو الخسارة {p['loss']:+,.2f}$.")
     p = out[0]
-    meta.update(do="open", why=f"اشترى {sized(int(p['qty']))}: S&P 500 {p['name']} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$.")
+    meta.update(do="open", why=f"اشترى {sized(int(p['qty']), len(p['sides']))}: S&P 500 {p['name']} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$.")
     day = st.setdefault("day", {})
     day["new"] = int(day.get("new") or 0) + 1
 

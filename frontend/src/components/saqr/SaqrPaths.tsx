@@ -7,11 +7,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play, Pause, ChevronDown } from "lucide-react";
 import { marketApi } from "../../services/api";
 import Toggle from "../common/Toggle";
-import { money, type SaqrState } from "./saqr";
+import { money, useBook, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
-type P = { k: "dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string; limTxt?: string };
+type P = { k: "dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string; limTxt?: string; day?: { rule: string; proof: string } };
 /* ‏D1089 (المالك: «اعتمد 3 بالمئة»): الحدُّ 200$ أو ربعُ المحفظة الصغيرة، ومتى زاد 3٪ منها على 200$ فهو الحدّ — وللتدفّق لليوم كلِّه */
 const dayLimit = (s: SaqrState) => Math.round(Math.max(Math.min(200, (s.equity || 0) * 0.25), (s.equity || 0) * 0.03)) || null;
 const PATHS: P[] = [
@@ -22,11 +22,13 @@ const PATHS: P[] = [
   /* ‏D1105 (المالك 2026-12-22: «أريد نتائجَ يوميةً وأسبوعية»): القاعدةُ وقياسُها في ‏scripts/research/saqr_paths/range_daily.py */
   { k: "rng", name: "النطاق اليومي", rule: "يُغلق S&P 500 عند أعلى إغلاقٍ في 20 جلسة وفوق متوسط 200 يوم: يشتري بعد الإغلاق نطاقاً حول المؤشر للجلسة القادمة، بعقدين من XSP.",
     exit: "يُحسم وحده بإغلاق الجلسة القادمة: يربح إن أُغلق المؤشر داخل النطاق.",
-    proof: "1,601 يوماً منذ 1991 بأسعارٍ مقدَّرة على منحنى يومٍ حقيقيّ من IBKR: أُغلق المؤشر داخل النطاق في 65% منها، ومتوسط الصفقة +9% من كلفتها.", limit: () => null, limLab: "أكبر خسارة", limTxt: "10% من المحفظة للصفقة" },
+    proof: "1,601 يوماً منذ 1991 بأسعارٍ مقدَّرة على منحنى يومٍ حقيقيّ من IBKR: أُغلق المؤشر داخل النطاق في 65% منها، ومتوسط الصفقة +9% من كلفتها.", limit: () => null, limLab: "حجم الدخول", limTxt: "أكبر خسارةٍ 10% من المحفظة. ودون 400$ نطاقٌ واحد، أو عقدٌ واحد إن لم يكفِ النقد." },   /* ‏D1115 */
   /* المساراتُ الأربعةُ السابقة: أُعيد قياسُها على حركة الصندوق أو السهم نفسِه بلا تسعير عقود (‏scripts/research/saqr_paths/old_paths.py) فلم تثبت أفضليّتُها */
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، وعقدٌ لكل 2,000$ من المحفظة حتى ستة.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
-    proof: "أُعيد قياسه على حركة الصناديق نفسها منذ 2006: −0.06% في اليوم، فلا أفضلية مثبتة.", limit: dayLimit, limLab: "حدّ اليوم" },   /* ‏D1056 · ‏D1089 */
+    proof: "أُعيد قياسه على حركة الصناديق نفسها منذ 2006: −0.06% في اليوم، فلا أفضلية مثبتة.", limit: dayLimit, limLab: "حدّ اليوم",   /* ‏D1056 · ‏D1089 · ‏D1114: وفي محفظة التجارب باتّجاه اليوم نفسِه */
+    day: { rule: "أعلى تنبيهات الراصد قيمةً لأجل يومٍ أو أقل باتجاه اليوم نفسه: عقود بيعٍ متى نزل SPY وQQQ ‏0.3% عن إغلاق أمس، وعقود شراءٍ متى صعدا مثلها.",
+      proof: "5,134 تنبيهاً في سبعة أيام بأسعارها الحقيقية: عقود البيع خسرت في كل أيامها، والعقود الرخيصة خسرت 15 إلى 50%، فلا أفضلية مثبتة." } },
   /* ‏D1077 (المالك 2026-12-17: «الماضي هو دليلُ وإثباتُ المستقبل»): من صفقة المنافس الثاني، مقيسٌ بمعاييرنا */
   { k: "gap", name: "مسار الفجوة", rule: "يفتح SPY أو QQQ أو IWM هابطاً 1% أو أكثر: عقد شراءٍ لأجل اليوم فوق الافتتاح بـ1%، صفقةٌ واحدة في اليوم.",
     exit: "عند ×4، وإلا قبل إغلاق اليوم، بلا وقف.",
@@ -57,20 +59,21 @@ function capOf(s: SaqrState, k: string, usd: (v: number, d?: number) => string) 
     note: c.mode === "scale" ? "ودونه يعمل بحجمٍ مخفَّف" : "ولا يدخل دونه" };
 }
 
+/* ‏D1107: ومحفظةُ الحساب الأساسيّ لا يعمل فيها إلا مسارُ الارتداد (‏D1101) — فلا يُعرض فيها غيرُه */
 /* ‏D1104: ‏only في لوحة الأمريكيّ الجديدة — المسارُ العاملُ وحده (‏live) أو الموقوفةُ وحدها داخل «خيارات إضافية» (‏idle)، والحالُ مفتاحٌ لا وسمٌ وزرّ */
 export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrState; owner: boolean; market?: "us" | "sa"; only?: "live" | "idle" }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), book = useBook(market);
   const usd = money(s.ccy);
   const [open, setOpen] = useState<string | null>(null);   /* مطويّةٌ كلُّها افتراضاً، ويُفتح واحدٌ في كلّ مرّة */
-  const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
-  const all = market === "sa" ? PATHS_SA : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
+  const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, book), onSuccess: r => qc.setQueryData(["saqr", book], r.data.data) });
+  const all = market === "sa" ? PATHS_SA : s.acct === "live" || s.stopped ? PATHS.filter(p => p.k === "dip") : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
   const live = all.filter(p => p.k === "dip" || p.k === "rng" || p.k === "hi52" || isOn(p)), idle = all.filter(p => !live.includes(p));   // ‏D1098: العاملُ أوّلاً، والموقوفُ تحته بعنوانه
   return (
     <section className="sqx" data-role="sqx">
       {(only === "live" ? live : only === "idle" ? idle : [...live, null, ...idle]).map(p => {
         if (!p) return idle.length ? <h3 key="idle" className="sq-sec-h" data-role="sqx-idle">مسارات موقوفة</h3> : null;
         const on = isOn(p);
-        const lim = p.limit(s);
+        const lim = p.limit(s), tx = (s.settings?.day && p.day) || p;
         const cap = capOf(s, p.k, usd);
         const isOpen = open === p.k;
         const bid = `sqx-b-${market}-${p.k}`;
@@ -93,9 +96,9 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
             <div className="sqx-body" id={bid} data-role="sqx-body">
               <div>
                 <dl className="sqx-rows">
-                  <div><dt>القاعدة</dt><dd>{p.rule}</dd></div>
+                  <div><dt>القاعدة</dt><dd>{tx.rule}</dd></div>
                   <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
-                  <div><dt>القياس</dt><dd>{p.proof}</dd></div>
+                  <div><dt>القياس</dt><dd>{tx.proof}</dd></div>
                   <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{p.limTxt || (lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر")}</dd></div>
                   {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.at} /> {cap.note}</dd></div>}
                 </dl>

@@ -68,7 +68,7 @@ check(a["closed"] is None and held == 1.3 and b["closed"] is None and gone and c
 pf = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(encoding="utf-8")
 mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8")
 check(all(x in pf for x in ('data-role="sp-close-how"', '>أغلق الآن</button>', '>بسعرٍ محدَّد</button>', 'data-role="sp-close-px"', 'data-role="sp-close-lmt"',
-                            'data-role="sp-closelim"', 'data-role="sp-closelim-cancel"', "marketApi.saqrCloseLimit(p.id, v, market)", 'data-role="sp-close-ok"'))
+                            'data-role="sp-closelim"', 'data-role="sp-closelim-cancel"', "marketApi.saqrCloseLimit(p.id, v, book)", 'data-role="sp-close-ok"'))
       and '@router.post("/saqr/close-limit/{pid}", dependencies=[Depends(require_owner)])' in mk,
       "٣ لوحةُ الإغلاق: «أغلق الآن» (كما كان) و«بسعرٍ محدَّد» بسعره ونتيجته عنده، والأمرُ ظاهرٌ على المركز بزرّ إلغاء — بصلاحية المالك وحده")
 
