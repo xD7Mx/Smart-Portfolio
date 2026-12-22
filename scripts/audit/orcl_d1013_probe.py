@@ -46,7 +46,7 @@ async def main():
     print("  الإعدادات:", json.dumps(st.get("settings") or {}, ensure_ascii=False)[:900])
     print("  النقد:", st.get("cash"), "· مراكز:", len(st.get("positions") or []), "· مغلقة:", len(st.get("closed") or []))
     print("  البوّابات:", json.dumps(st.get("gates") or [], ensure_ascii=False)[:900])
-    for c in (st.get("closed") or [])[-8:]:
+    for c in (st.get("closed") or [])[:8]:
         print("  مغلق:", c.get("contract"), c.get("opened", "")[:10], "→", c.get("closed_at", c.get("closed", ""))[:10] if isinstance(c.get("closed_at", c.get("closed")), str) else "", c.get("pl_pct"), c.get("reason"))
     print("══ ما قيل عن ORCL في السجلّ والإشارات ══")
     for l in st.get("log") or []:

@@ -21,7 +21,7 @@ for p in st.get("positions") or []:
 for lbl, since in (("آخر يوم", d1), ("آخر أسبوع", d7)):
     cl = [c for c in st.get("closed") or [] if (c.get("closed") or "") >= since]
     print(f"المغلقة {lbl}: {len(cl)} · المحقَّق {round(sum(c.get('pl') or 0 for c in cl), 2)}")
-    for c in cl[-10:]:
+    for c in cl[:10]:                                          # الأحدثُ أوّلاً كذلك
         print("   ", c.get("contract"), c.get("pl"), c.get("pl_pct"), c.get("reason_ar"))
 sig = [s for s in st.get("signals") or [] if (s.get("at") or "") >= d1]
 print(f"الإشاراتُ آخر يوم: {len(sig)} ·", dict(Counter(s.get("verdict") for s in sig)))
@@ -29,7 +29,7 @@ why = Counter(str(s.get("why") or "")[:70] for s in sig if s.get("verdict") == "
 for w, n in why.most_common(8):
     print(f"   {n}× {w}")
 print("الصيد:", json.dumps(st.get("hunt_meta"), ensure_ascii=False)[:500])
-for g in (st.get("log") or [])[-8:]:
+for g in (st.get("log") or [])[:10]:                             # السجلُّ أحدثُه أوّلاً — وكان يُعرض أقدمُه (2026-12-22)
     print("  سجلّ:", str(g.get("at"))[:16], g.get("kind"), str(g.get("text"))[:150])
 try:
     from app.services import uoa

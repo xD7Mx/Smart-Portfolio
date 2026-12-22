@@ -18,7 +18,7 @@ print("── آخر الإشارات ──")
 for s in (st.get("signals") or [])[-12:]:
     print("  ", s.get("at", "")[:16], s.get("sym"), s.get("verdict"), str(s.get("why"))[:140])
 print("── آخر السجلّ ──")
-for g in (st.get("log") or [])[-8:]:
+for g in (st.get("log") or [])[:8]:
     print("  ", g.get("at", "")[:16], g.get("kind"), str(g.get("text"))[:160])
 print("══ الصفقات غير الاعتيادية ══")
 v = U.view(15)

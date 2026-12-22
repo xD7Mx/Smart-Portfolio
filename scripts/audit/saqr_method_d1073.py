@@ -8,10 +8,12 @@
   ٣ المعتمَدُ له قرارٌ في سجلّ الأعطال (‏registry.json) — ولا قرارَ مذكورٌ إلا وهو فيه
   ٤ كلُّ مسارٍ يعمل في صقر افتراضاً له فرضيّةٌ معتمدة — وما رُفضت فرضيّتُه لا يعمل إلا بأمر المالك (‏D1098)
   ٥ كلُّ حصّة مختبرٍ في الوسيط لها فرضيّةٌ في المختبر، ولا فرضيّةَ مختبرٍ بلا حصّة — والمرفوضُ لا يجري في المختبر
+  ٦ كاشفُ المراجعة اليوميّة يعرض أحدثَ ما في سجلّ صقر وصفقاته المغلقة لا أقدمَه (‏D1103)
 """
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -75,6 +77,19 @@ hl = {h.get("lab") for h in H if h.get("status") == "lab"}
 rej_labs = {h.get("lab") for h in H if h.get("status") == "rejected" and h.get("lab")}
 check(labs and labs == hl and not (labs & rej_labs), "٥ كلُّ حصّة مختبرٍ لها فرضيّةٌ في المختبر، ولا مرفوضَ يجري فيه",
       f"الحصص {sorted(labs)} · الفرضيّات {sorted(x for x in hl if x)}")
+
+# ‏D1103: السجلُّ والمغلقةُ يُكتب فيهما الأحدثُ أوّلاً — والكاشفُ كان يعرض آخرَ القائمة، فقرأ المشرفُ ليلةَ 2026-12-22 أسطرَ يوم 18 وحدها.
+# يُكتب الدفترُ بدالّة السجلّ نفسِها في مجلّدٍ مؤقّت ثمّ يُشغَّل الكاشفُ عليه كما هو
+st = T.fresh(1000, True, "us")
+for i in range(30):
+    T.log(st, "info", f"سطرٌ رقم {i:02d}")
+    st["closed"] = [{"contract": f"C{i:02d}", "pl": 1.0, "pl_pct": 1.0, "reason_ar": "حارس", "closed": T._iso()}] + st["closed"]
+T.save(st)
+out = subprocess.run([sys.executable, str(ROOT / "scripts/audit/saqr_review_probe.py")], capture_output=True, text=True, timeout=120,
+                     env={**os.environ, "PYTHONPATH": str(ROOT / "backend")}).stdout
+seen, cl = re.findall(r"سطرٌ رقم (\d\d)", out), re.findall(r"\bC(\d\d)\b", out)
+check(seen[:1] == ["29"] and "00" not in seen and cl[:1] == ["29"] and "00" not in cl, "٦ كاشفُ المراجعة اليوميّة يعرض أحدثَ سجلّ صقر ومغلقاته أوّلاً",
+      f"السجلّ {seen[:1]}…{seen[-1:]} · المغلقة {cl[:1]}…{cl[-1:]}")
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)
