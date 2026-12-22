@@ -450,8 +450,9 @@ jobs:
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
               # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
-              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc) F=ibkr_ibc_doc.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc"; exit 2 ;; esac
-              docker exec -i sp_ibgw python - < "scripts/ops/$F" ;;
+              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly"; exit 2 ;; esac
+              case "$P" in *-weekly) set -- weekly ;; *) set -- ;; esac
+              docker exec -i sp_ibgw python - "$@" < "scripts/ops/$F" ;;
             ibkr_bars)
               # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم والقياسُ عليه هناك (‏ibkr_measure)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }

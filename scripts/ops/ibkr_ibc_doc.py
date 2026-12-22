@@ -2,11 +2,13 @@
 
 يُسأل قبل ربط الحساب الأساسيّ، لأنّ كلَّ دخولٍ إليه طلبُ موافقةٍ على جوال المالك. قراءةٌ وحدها من نموذج الإعداد الموزَّع مع IBC
 (‏/opt/ibc) — لا من ملفّ الدخول (‏/root/ibc) الذي فيه بياناتُه.
-    docker exec -i sp_ibgw python - < scripts/ops/ibkr_ibc_doc.py
+    docker exec -i sp_ibgw python - < scripts/ops/ibkr_ibc_doc.py          مهلةُ الموافقة على الجوال
+    docker exec -i sp_ibgw python - weekly < scripts/ops/ibkr_ibc_doc.py   الإعادةُ اليوميّة والدخولُ الأسبوعيّ
 """
 import re
+import sys
 
-KEYS = re.compile(r"second.?factor|2fa|relogin", re.I)
+KEYS = re.compile(r"cold.?restart|auto.?restart|read.?only login|readonlylogin" if len(sys.argv) > 1 else r"second.?factor|2fa|relogin", re.I)
 for path in ("/opt/ibc/config.ini", "/opt/ibc/scripts/ibcstart.sh"):
     try:
         lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
