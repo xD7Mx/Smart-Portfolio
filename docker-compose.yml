@@ -113,7 +113,10 @@ services:
     restart: unless-stopped
     profiles: ["ibkr"]
     environment:
-      - IBKR_MODE=paper
+      # ‏D1101: التجريبيُّ ما لم تكتب مهمّةُ ‏ibkr_setup غيرَه في ‎.env‎ — والأساسيُّ قراءةٌ بلا أمرٍ حتى يُكتب الثلاثةُ معاً بقرار المالك
+      - IBKR_MODE=${IBKR_MODE:-paper}
+      - IBKR_LIVE_ORDERS=${IBKR_LIVE_ORDERS:-no}
+      - IBKR_ACCT=${IBKR_ACCT:-}
       # ‏D1070 (المالك 2026-12-16: «أضف حصصَ المختبر وابدأ البناء»): أوامرُ الحساب التجريبيّ وحده — وسقوفُها في الوسيط
       - IBKR_READONLY=no
       - IBKR_MAX_QTY=6

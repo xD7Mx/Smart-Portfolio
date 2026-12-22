@@ -3,11 +3,13 @@
 # بياناتُ الدخول من ملفٍّ مربوطٍ للقراءة (‎/run/ibkr/creds‎ ← ‎.ibkr/creds‎ على الخادم، 600) لا من متغيّرات البيئة:
 # فلا تظهر في ‎docker inspect‎ ولا يرثها الوسيط. وتُقرأ سطراً سطراً بلا ‎source‎ — قيمةٌ لا تُنفَّذ.
 set -u
+# ‏D1101: الوضعُ تجريبيٌّ أو أساسيٌّ بالحاوية نفسِها — والأساسيُّ قراءةٌ فقط ما لم يُكتب ‏IBKR_LIVE_ORDERS=yes وبصمةُ الحساب معاً (بقرار المالك)
 MODE="${IBKR_MODE:-paper}"
-if [ "$MODE" != paper ]; then
-  echo "✘ هذه الحاوية للحساب التجريبيّ وحده — IBKR_MODE=$MODE مرفوض"; exit 64
-fi
-RO="${IBKR_READONLY:-yes}"
+case "$MODE" in
+  paper) RO="${IBKR_READONLY:-yes}" ;;
+  live)  RO=yes; [ "${IBKR_LIVE_ORDERS:-no}" = yes ] && [ -n "${IBKR_ACCT:-}" ] && RO=no ;;
+  *) echo "✘ وضعٌ غيرُ معروف — IBKR_MODE=$MODE مرفوض"; exit 64 ;;
+esac
 case "$RO" in yes|no) ;; *) RO=yes ;; esac
 
 USER_ID=""; PASS=""
@@ -26,7 +28,7 @@ GW_DIR="/root/Jts/ibgateway/$GW_VER"
 XMX="${IBGW_XMX:-512m}"
 case "$XMX" in ""|*[!0-9mg]*) XMX=512m ;; esac
 sed -i "s/^-Xmx.*/-Xmx${XMX}/" "$GW_DIR/ibgateway.vmoptions"
-echo "• البوّابة ${GW_VER} · ذاكرةُ جافا ${XMX} · وضعُ API: $([ "$RO" = yes ] && echo 'قراءةٌ فقط' || echo 'قراءةٌ وأوامر')"
+echo "• البوّابة ${GW_VER} · الحساب $([ "$MODE" = live ] && echo 'الأساسيّ' || echo 'التجريبيّ') · ذاكرةُ جافا ${XMX} · وضعُ API: $([ "$RO" = yes ] && echo 'قراءةٌ فقط' || echo 'قراءةٌ وأوامر')"
 
 # ‏D1070: والأوامرُ مفعّلة (‏IBKR_READONLY=no) — لا اشتراكَ بيانات في الحساب التجريبيّ، فنافذةُ «تداولٌ بلا بيانات» وتحذيراتُ الاحتياط
 # تُقبل آلياً وإلا علِق الأمرُ عندها بلا أحدٍ يضغط؛ والسقوفُ في الوسيط (‏bridge.py) لا في هذه النوافذ
@@ -36,7 +38,7 @@ mkdir -p /root/ibc/logs
   cat > /root/ibc/config.ini <<INI
 IbLoginId=${USER_ID}
 IbPassword=${PASS}
-TradingMode=paper
+TradingMode=${MODE}
 FIX=no
 AcceptNonBrokerageAccountWarning=yes
 LoginDialogDisplayTimeout=60
@@ -65,6 +67,9 @@ export DISPLAY=:1
 
 ( while :; do python3 /opt/bridge/bridge.py; echo "• أُعيد تشغيلُ الوسيط"; sleep 5; done ) &
 
-exec /opt/ibc/scripts/ibcstart.sh "$GW_VER" --gateway --mode=paper \
+# ‏D1101: كلُّ دخولٍ إلى الأساسيّ طلبُ موافقةٍ على جوال المالك — فخروجٌ يتكرّر لا يكرّر الطلب ليلاً (‏bridge.login_gate)
+if [ "$MODE" = live ]; then python3 /opt/bridge/bridge.py login-gate; fi
+
+exec /opt/ibc/scripts/ibcstart.sh "$GW_VER" --gateway --mode="$MODE" \
   --tws-path=/root/Jts --tws-settings-path=/root/Jts \
   --ibc-path=/opt/ibc --ibc-ini=/root/ibc/config.ini

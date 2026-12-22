@@ -14,12 +14,15 @@
   ٩ ما باعه المالكُ في IBKR نفسِها يُسجَّل في صقر بسعره هناك — وقائمةُ مراكزَ لم تكتمل لا يُبنى عليها
   ١٠ محفظةٌ تبدأ من جديد ولها أسهمٌ في الحساب: تُباع، ونقدُ الجديدة لا يُمسّ
   ١١ حدودُ الوسيط: صندوقا المسار وحدهما، بأمرٍ محدَّدٍ لليوم، وبسقفي العدد والمبلغ، ولا بيعَ على المكشوف، والمرفوضُ مرفوض
+  ١٣ ‏D1101 الحسابُ الأساسيّ: قراءةٌ أوّلاً، ثمّ من النقد المسوّى وحده، والإيداعُ والسحبُ تمويلٌ، وخطأٌ واحدٌ يوقف الشراء
+  ١٤ ‏D1102 زرُّ الإيقاف يلغي المشتريات المعلّقة ولا يعيدها، والبيعُ باقٍ
   ١٢ ‏D1100 امتحانُ التنفيذ: سهمٌ واحدٌ بالطريق نفسِه حتى عشر صفقاتٍ متتالية، على التجريبيّ وحده، ويتنحّى للمسار ويقف بأمر المالك، والخطأُ يُعيد العدّ
 """
 import asyncio
 import datetime as dt
 import importlib.util
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -471,7 +474,173 @@ async def live_snap():
 BK.snapshot = live_snap
 real = drill(OPEN_DAYS[:1], A)
 check(not A.log and "مركزٌ أو أمرٌ" in aside[0][0]["why"] and not real[1], "١٢ج يتنحّى ومركزُ المسار قائمٌ أو له أمر، ويقف بإيقاف المالك، ولا يرسل أمراً إلى حسابٍ غير تجريبيّ")
+T.load, BK.snapshot = load0, snap0
+
+
+# ١٤ ‏D1102 زرُّ الإيقاف والأمرُ معلَّقٌ في المزاد
+def stop(st):
+    """«إيقاف» كما يضغطه المالك — على المحفظة نفسِها."""
+    T.load = lambda market="us": st
+    done = asyncio.run(T.settings({"broker": False}))
+    T.load = load0
+    return done
+
+
+def halted_day(refuse=False, retry=False, px=54.0):
+    A, st = acct(), state()
+    A.reject = retry
+    decide(st)
+    A.reject = False
+    if refuse:
+        A.cancel = BK.cancel = no_cancel
+    n = len(A.log)
+    done = stop(st)
+    for mm in (51, 52, 53):
+        decide(st, mm=mm)
+    left = [x["ref"] for x in A.orders]
+    A.close(px)
+    settle(st, mm=5, px=px)
+    return A, st, done, left, len(A.log) - n
+
+
+async def no_cancel(_prefix):
+    return {"cancelled": 0}, None
+
+
+if os.path.exists(BD._path()):
+    os.remove(BD._path())
+A, st, done, left, more = halted_day()
+A2, st2, _d, left2, _m = halted_day(refuse=True)
+A3, st3, _d, left3, more3 = halted_day(retry=True)
+err = lambda s: sum((s.get("bk_meta") or {}).get("errors", {}).values())            # noqa: E731
+check("إلغاءُ المشتريات المعلّقة" in " ".join(done) and A.cancelled == ["saqr:test", "saqr:main:dip-2026-12-22-TQQQ:in"] and not left and not more and not RB.pos_of(st) and not st.get("dip_q") and not err(st)
+      and "أُلغي بإيقاف" in st["dip_meta"]["why"] and T.cfg(st)["broker"] is False and left3 == [] and more3 == 0 and not err(st3),
+      "١٤ ‏D1102 «إيقاف» والأمرُ معلَّق: يُلغى الشراءُ عند IBKR ولا يُعاد في الدقائق التالية، وليس خطأَ تنفيذ", st["dip_meta"]["why"])
+check(left2 and RB.pos_of(st2) and RB.pos_of(st2)["qty"] == 9 and A2.own["TQQQ"] == 9 and not err(st2), "١٤ب وما لم تقبل البورصةُ إلغاءَه يُسجَّل بما نُفّذ — فلا سهمَ في الحساب لا يعرفه صقر")
+A, st, p = bought()
+decide(st, 23, 1.02)
+stop(st)
+kept = [x["side"] for x in A.orders]
+A.close(55.5)
+sold = settle(st, 23, px=55.5)
+A = acct()
+state0 = T.fresh(1000.0, True, "us")
+d, _w = drill(OPEN_DAYS[:2], A, before=lambda i, k: stop(state0) if (i, k) == (1, 6) else None, ledger=state0)
+check(kept == ["SELL"] and sold and not A.orders and d["clean"] == 0 and d["why"] is None and [x["state"] for x in d["rows"]] == ["done", "missed", "missed"] and list(d["hold"]) == ["TQQQ"],
+      "١٤ج والبيعُ المعلَّق يبقى فيُنفَّذ، وما أُلغي من أوامر الامتحان لا يُعدّ خطأً ولا صفقةً نظيفة", f"{[x['state'] for x in d['rows']]} · {d['why']}")
 T.load = load0
+
+
+# ١٣ ‏D1101 الحسابُ الأساسيّ
+class Main(Account):
+    """الحسابُ الأساسيّ: نقدٌ بالدولار، ومنه ما لم يُسوَّ بعد."""
+
+    def __init__(self, cash, settled=None, **own):
+        super().__init__(**own)
+        self.cash, self.settled, self.paper, self.fee = cash, settled, False, 0.35
+
+    async def snapshot(self):
+        s, e = await super().snapshot()
+        if s is None:
+            return s, e
+        s.update(paper=self.paper, account="U•••21", ccy="USD")
+        s["summary"].update(TotalCashValue=round(self.cash, 2), SettledCash=self.cash if self.settled is None else None if self.settled < 0 else self.settled)
+        return (s, None) if BK.ours(s) else (None, BK.NOT_OURS)
+
+
+def main_acct(*a, **own):
+    A = Main(*a, **own)
+    BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
+    return A
+
+
+settings.IBKR_MODE = os.environ["IBKR_MODE"] = "live"
+A, st = main_acct(512.0), state(200.0)
+decide(st)
+now = at(22, 11, 0)
+for k in (0, 5):
+    go(BM.funded(st, (now + dt.timedelta(minutes=k)).astimezone(UTC)), now + dt.timedelta(minutes=k))
+check(not A.log and not st.get("dip_q") and "مربوط للقراءة" in st["dip_meta"]["why"] and st["cash"] == st["capital"] == 200.0 and BM.summary(st)["on"] is False,
+      "١٣ ‏D1101 الحسابُ الأساسيُّ للقراءة: لا أمرَ يُرسَل ولا يُمسّ نقدُ صقر حتى يفتح المالكُ الأوامر", st["dip_meta"]["why"])
+settings.IBKR_LIVE_ORDERS = "yes"
+A, st = main_acct(200.0), state(200.0)
+decide(st)
+A.close(54.0)
+settle(st, px=54.0)
+p = RB.pos_of(st)
+check(A.log and A.log[0]["qty"] == 2 and p["qty"] == 2 and p["fee_in"] == 0.35 and abs(st["cash"] - A.cash) < 0.01 and A.own == {"TQQQ": 2},
+      "١٣أ وأوامرُه مفتوحة: 200$ تشتري بنصفها سهمين في مزاد الإغلاق، ونقدُ صقر هو نقدُ الحساب إلى السنت", f"{st['cash']} · {A.cash:.2f}")
+out = []
+for free in (60.0, 40.0, -1.0):
+    A, st = main_acct(200.0, free), state(200.0)
+    decide(st)
+    out.append((len(A.log), A.log[0]["qty"] if A.log else 0, st["dip_meta"].get("why"), bool(st["dip_meta"].get("done"))))
+check(out[0][:2] == (1, 1) and out[1][0] == 0 and "المسوّى لا يكفي" in out[1][2] and out[2][0] == 0 and out[2][2] == RB.NO_CASH and not out[2][3],
+      "١٣ب لا يُشترى بأكثر من النقد المسوّى كما تقوله IBKR — وما لم يصل يُنتظر إلى الدقيقة التالية", f"{out[1][2]} · {out[2][2]}")
+st, A = state(200.0), main_acct(300.0)
+t0 = at(22, 11, 0)
+steps = []
+for k, cash in ((0, 300.0), (3, 300.0), (5, 300.0), (10, 250.0), (15, 240.0), (20, 240.0), (25, 240.4)):
+    A.cash = cash
+    now = t0 + dt.timedelta(minutes=k)
+    go(BM.funded(st, now.astimezone(UTC)), now)
+    steps.append((st["cash"], st["capital"], len(st.get("fundings") or [])))
+A.cash, st["dip_q"] = 500.0, {"side": "BUY"}
+for k in (40, 50):
+    now = t0 + dt.timedelta(minutes=k)
+    go(BM.funded(st, now.astimezone(UTC)), now)
+check(steps == [(200.0, 200.0, 0), (200.0, 200.0, 0), (300.0, 300.0, 1), (300.0, 300.0, 1), (300.0, 300.0, 1), (240.0, 240.0, 2), (240.0, 240.0, 2)] and st["cash"] == 240.0
+      and T.equity(st) - st["capital"] == 0 and any("زاد نقدُ الحساب 100.00$" in x["text"] for x in st["log"]) and any("نقص نقدُ الحساب 60.00$" in x["text"] for x in st["log"]),
+      "١٣ج الإيداعُ والسحبُ في الحساب يُقرآن تمويلاً بعد نظرتين — لا ربحاً ولا خسارة، ولا يُقرآن وللمسار أمر", str(steps[2]))
+st, A = state(200.0, fwd=True, gap=True, auto=True), main_acct(200.0)
+c = T.cfg(st)
+no = []
+for f in (lambda: T.apply_settings(st, {"fwd": True}), lambda: T.apply_settings(st, {"equity_to": 900}), lambda: asyncio.run(T.manual_open("AAPL", 1, 200.0)), lambda: asyncio.run(T.place_order("SPY261222C00600000", 1))):
+    try:
+        f()
+        no.append("")
+    except ValueError as e:
+        no.append(str(e))
+BM.lab_rows(st, {"id": "z", "opened": at(22, 11, 0).isoformat(), "entry_px": 1.0, "qty": 1})
+n0 = len(A.log)
+dd, _w = drill(OPEN_DAYS[:1], A)
+check(c["dip"] and not any(c[k] for k in ("fwd", "gap", "vol", "trend", "auto")) and all(no) and "التطبيق" not in no[0] and not st.get("lab") and not BM.enabled(st) and len(A.log) == n0 and BD.view() is None,
+      "١٣د لا يعمل على الأساسيّ إلا مسارُ الارتداد: لا مساراتِ عقودٍ ولا مختبرَ ولا امتحانَ ولا شراءَ يدويّاً في الدفتر", no[2])
+T.load = load0
+from app.services import advisor_memory as AM           # noqa: E402
+told, up_, note0, health0 = [], {"v": False}, AM.notify, BK.health
+
+
+async def note(title, lines, raw=False):
+    told.append((title, lines))
+
+
+async def health():
+    return {"linked": True, "connected": up_["v"]}
+AM.notify, BK.health = note, health
+st = state(200.0)
+seen_ = []
+for d, h, m, on_ in ((22, 9, 0, False), (22, 9, 35, False), (22, 9, 37, False), (22, 9, 40, False), (22, 9, 45, False), (22, 15, 50, False), (23, 9, 35, False), (23, 9, 40, True), (23, 9, 45, False), (23, 16, 5, False)):
+    up_["v"], now = on_, at(d, h, m)
+    go(BM.waiting(st, now.astimezone(UTC)), now)
+    seen_.append(len(told))
+settings.IBKR_MODE = "paper"
+go(BM.waiting(state(200.0), at(24, 11, 0).astimezone(UTC)), at(24, 11, 0))
+settings.IBKR_MODE = "live"
+AM.notify, BK.health = note0, health0
+check(seen_ == [0, 0, 0, 1, 1, 1, 1, 1, 1, 1] and len(told) == 1 and "وافق على الدخول" in told[0][1][1] and not re.search(r"\d", "".join(told[0][1])),
+      "١٣و والبوّابةُ تنتظر موافقتَه والسوقُ مفتوح: إشعارٌ واحدٌ في اليوم بما يفعله — لا قبل الافتتاح ولا بعد الإغلاق ولا لانقطاعٍ عابر", str(seen_))
+st, A = state(200.0), main_acct(200.0)
+BM.fault(st, "TQQQ", "رُفض أمر", at(22, 16, 1).astimezone(UTC))
+one = BM.channel(st, "BUY"), BM.channel(st, "SELL", {"bk": True}), BM.meta(st)["why"]
+A.paper = True
+wrong = asyncio.run(BK.snapshot())
+settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = "paper", "no"
+os.environ["IBKR_MODE"] = "paper"
+A.paper = False
+wrong2 = asyncio.run(BK.snapshot())
+check(one[:2] == ("paused", "broker") and "خطأُ تنفيذٍ في الحساب الأساسيّ" in one[2] and wrong == (None, BK.NOT_OURS) and wrong2 == (None, BK.NOT_OURS),
+      "١٣ه خطأُ تنفيذٍ واحدٌ في الأساسيّ يوقف الشراءَ ولا يوقف البيع، ولا يُقبل حسابٌ مكانَ الآخر", one[2])
 
 # ١١ الوسيطُ نفسُه
 base = {"sec": "STK", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 3, "kind": "LOC", "lmt": 56.9}

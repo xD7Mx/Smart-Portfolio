@@ -237,7 +237,7 @@ async def step(st: dict, now: datetime, clock: tuple[datetime, datetime] | None,
         meta = {"date": today}
     st["dip_meta"] = meta
     if q:                                                         # أمرُه في المزاد — ولا قرارَ ثانٍ حتى يُسجَّل؛ وما لم يؤكَّد وصولُه يُعاد بعلامته نفسِها
-        if window and (q.get("bk") or {}).get("state") == "retry":
+        if window and (q.get("bk") or {}).get("state") == "retry" and not q.get("halted"):
             await _send(st, meta, q)
         return
     d, err = await read(now)
@@ -301,6 +301,14 @@ def _exit_fee(T, pos: dict, px: float) -> float:
     return max([T.fee_of("us", "stock", pos["qty"], px), *(g.get("fee") or 0.0 for g in pos["legs"])])
 
 
+NO_CASH = "لم يصل النقد المسوّى بالدولار من IBKR بعد."
+
+
+async def _free(st: dict) -> float | None:
+    from app.services import broker_mirror as BM
+    return await BM.spendable(st)
+
+
 async def _manage(st: dict, T, meta: dict, d: dict, pos: dict, on: bool, gates: list[str], base: dict) -> None:
     x = d[pos["idx"]]
     px, bid, ask = x["px"], x["bid"], x["ask"]
@@ -322,7 +330,11 @@ async def _manage(st: dict, T, meta: dict, d: dict, pos: dict, on: bool, gates: 
     if act == "hold" or gates or not on:
         meta.update(done=True, do=act, why=(gates[0] if gates else "المسار موقوف: لا دفعات جديدة.") if act == "add" else _waits(d, pos))
         return
-    n = leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], ask)
+    free = await _free(st)
+    if free is None:
+        meta["why"] = NO_CASH
+        return
+    n = min(leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], ask), shares(free, ask))
     if not n:                                                     # نصيبُها دون سهمٍ واحد — تُعدّ وتُضمّ إلى التالية
         pos["n"] += 1
         pos["last"] = px
@@ -350,7 +362,11 @@ async def _open(st: dict, T, meta: dict, d: dict, gates: list[str], base: dict, 
         if not x["ask"] or not x["bid"]:
             meta["why"] = f"هبوطٌ على {i} ولم يصل سعرُ {x['fund']} بعد."
             return
-        n = leg_qty(0, st["cash"], 0.0, st["cash"], x["ask"]) if md == "calm" else half_qty(st["cash"], x["ask"])
+        free = await _free(st)
+        if free is None:
+            meta["why"] = NO_CASH
+            return
+        n = min(leg_qty(0, st["cash"], 0.0, st["cash"], x["ask"]) if md == "calm" else half_qty(st["cash"], x["ask"]), shares(free, x["ask"]))
         if n:
             say = f"RSI(2) لـ{i} {v['rsi']:.0f}" + (f" وأمس {v['rsi_y']:.0f}" if md == "calm" else "")
             why = ([f"{MODES[md]}: {i} فوق متوسّط 200 يوم ({v['avg']:,.2f})، و{say} — دون {RSI_IN:.0f} يومين.",
@@ -360,7 +376,7 @@ async def _open(st: dict, T, meta: dict, d: dict, gates: list[str], base: dict, 
             await _queue(st, T, meta, {**base, "side": "BUY", "kind": "open", "pid": None, "idx": i, "fund": x["fund"], "mode": md, "qty": n, "lmt": round(x["ask"] * CAP, 2), "px": x["ask"],
                                        "sig": x["px"], "say": say, "why": why, "plan": round(st["cash"], 2), "had": 0}, None)
             return
-        small = f"هبوطٌ على {i} والنقدُ لا يكفي سهماً واحداً من {x['fund']} ({x['ask']:,.2f}$)."
+        small = f"هبوطٌ على {i} والنقدُ {'المسوّى ' if free < st['cash'] else ''}لا يكفي سهماً واحداً من {x['fund']} ({x['ask']:,.2f}$)."
     meta.update(done=True, do="small" if small else "none",
                 why=small or "لم تتحقق إشارة الشراء: " + " · ".join(f"RSI(2) لـ{i} {read_at(x['closes'], x['px'])['rsi']:.0f}" for i, x in seen.items()) + ".")
 
@@ -371,8 +387,9 @@ async def _queue(st: dict, T, meta: dict, q: dict, pos: dict | None) -> None:
     """أمرُ المزاد: يُحفظ في الدفتر أوّلاً ثمّ يُرسَل إلى IBKR — فلا أمرَ عندها لا يعرفه صقر. وبلا وسيطٍ يحكمه سعرُ الإغلاق الرسميّ وحده."""
     from app.services import broker_mirror as BM
     way = BM.channel(st, q["side"], pos)
-    if way in ("off", "paused"):
-        meta.update(done=True, do="blocked", why="أوامر صقر إلى IBKR موقوفة: لا يُباع المركز حتى تُفعَّل من الإعدادات." if way == "off" and q["side"] == "SELL"
+    if way in ("off", "paused", "readonly"):
+        meta.update(done=True, do="blocked", why="حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها." if way == "readonly"
+                    else "أوامر صقر إلى IBKR موقوفة: لا يُباع المركز حتى تُفعَّل من الإعدادات." if way == "off" and q["side"] == "SELL"
                     else "أوامر صقر إلى IBKR موقوفة: لا مشتريات حتى تُفعَّل من الإعدادات.")
         T.log(st, "alert", f"{NAME}: {meta['why']}", q["fund"])
         return
@@ -450,6 +467,9 @@ def _missed(st: dict, T, q: dict, px: float | None, inside: bool) -> None:
     head = f"لم يُنفَّذ أمرُ {'الشراء' if buy else 'البيع'} في المزاد: "
     if px is not None and not inside:
         why = head + f"أُغلق {q['fund']} عند {px:.2f}$ {'فوق' if buy else 'دون'} الحدّ {q['lmt']:.2f}$."
+        T.log(st, "info", f"{NAME}: {why}", q["fund"])
+    elif q.get("halted"):                                         # ‏D1102: أوقف المالكُ الأوامرَ وهو معلَّق — لا عطل
+        why = head + "أُلغي بإيقاف أوامر صقر إلى IBKR."
         T.log(st, "info", f"{NAME}: {why}", q["fund"])
     else:                                                         # الإغلاقُ ضمن الحدّ ولا تنفيذ: عطلٌ لا سعر
         why = head + (f"لم يصل إلى IBKR ({q['bk'].get('err')})." if q["bk"]["state"] == "retry" else "لم تنفّذه IBKR.")

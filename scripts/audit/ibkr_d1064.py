@@ -54,11 +54,12 @@ svc = m.group(1) if m else ""
 check(bool(svc) and re.search(r'profiles:\s*\["ibkr"\]', svc) is not None, "١ خدمةُ ibgw لا تقوم إلا بالربط (profile ibkr)",
       "موجودة" if svc else "غائبة")
 check("ports:" not in svc and "expose:" not in svc, "١ب لا منفذَ للبوّابة على المضيف — الوسيطُ على شبكة دوكر الداخليّة وحدها")
-# ‏D1070: الأوامرُ للتجريبيّ وحده (قرارُ المالك) — فـ‏IBKR_READONLY=no لا يُقبل إلا مع IBKR_MODE=paper، ومعه سقوفُ الوسيط كلُّها
-check(re.search(r"-\s*IBKR_MODE=paper\s*$", svc, re.M) is not None and re.search(r"-\s*IBKR_READONLY=(yes|no)\s*$", svc, re.M) is not None
+# ‏D1070: ‏IBKR_READONLY=no للتجريبيّ وحده ومعه سقوفُ الوسيط كلُّها — و‏D1101: الوضعُ تجريبيٌّ ما لم تكتب مهمّةُ الربط غيرَه، والأساسيُّ بلا أوامر (‏live_d1101)
+check(re.search(r"-\s*IBKR_MODE=\$\{IBKR_MODE:-paper\}\s*$", svc, re.M) is not None and re.search(r"-\s*IBKR_LIVE_ORDERS=\$\{IBKR_LIVE_ORDERS:-no\}\s*$", svc, re.M) is not None
+      and re.search(r"-\s*IBKR_READONLY=(yes|no)\s*$", svc, re.M) is not None
       and (re.search(r"-\s*IBKR_READONLY=yes\s*$", svc, re.M) is not None
            or all(re.search(rf"-\s*{k}=\d+\s*$", svc, re.M) for k in ("IBKR_MAX_QTY", "IBKR_MAX_NOTIONAL", "IBKR_MAX_ORDERS_DAY"))),
-      "١ج تجريبيّةٌ وحدها — والأوامرُ (‏IBKR_READONLY=no) لا تُفتح إلا بسقوف الوسيط الثلاثة (‏D1070)")
+      "١ج تجريبيّةٌ في الأصل — والأوامرُ (‏IBKR_READONLY=no) لا تُفتح إلا بسقوف الوسيط الثلاثة (‏D1070)")
 check("./.ibkr:/run/ibkr:ro" in svc and "env_file" not in svc and not re.search(r"IBKR_(PAPER_)?(USER|PASS)", svc),
       "١د بياناتُ الدخول ملفٌّ مربوطٌ للقراءة — لا متغيّراتُ بيئة ولا .env كاملاً")
 check(re.search(r"mem_limit:\s*\d+m", svc) is not None, "١ه للبوّابة سقفُ ذاكرة")
@@ -80,11 +81,11 @@ check(re.search(r"ARG IBC_VERSION=\d+\.\d+\.\d+", df) is not None and re.search(
 reqs = [ln.strip() for ln in rq.splitlines() if ln.strip() and not ln.strip().startswith("#")]
 check(bool(reqs) and all(re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*", r) for r in reqs) and any(r.startswith("ib_async==") for r in reqs),
       "٣ج مكتباتُ الوسيط بإصداراتٍ مثبّتة", " · ".join(reqs))
-check('[ "$MODE" != paper ]' in st and "exit 64" in st, "٣د التشغيلُ يرفض غيرَ الحساب التجريبيّ")
+check('MODE="${IBKR_MODE:-paper}"' in st and re.search(r"^\s*\*\) echo .*exit 64 ;;$", st, re.M) is not None, "٣د التشغيلُ تجريبيٌّ في الأصل ويرفض وضعاً مجهولاً (والأساسيُّ في ‏live_d1101)")
 check(re.search(r"^\s*(source|\.|eval)\s", st, re.M) is None and "done < /run/ibkr/creds" in st,
       "٣ه بياناتُ الدخول تُقرأ سطراً سطراً بلا تنفيذ")
 check("--pw" not in st and "--user" not in st and "unset USER_ID PASS" in st, "٣و لا تُمرَّر في سطر أمر، وتُمحى قبل الوسيط")
-check('RO="${IBKR_READONLY:-yes}"' in st and "ReadOnlyApi=${RO}" in st and "TradingMode=paper" in st
+check('RO="${IBKR_READONLY:-yes}"' in st and "ReadOnlyApi=${RO}" in st and "TradingMode=${MODE}" in st
       and "AcceptIncomingConnectionAction=reject" in st and "CommandServerPort=0" in st,
       "٣ز القراءةُ فقط هي الأصل، ولا اتّصالَ واردٌ إلا من داخل الحاوية، ولا خادمَ أوامر")
 
@@ -432,7 +433,7 @@ ops, setup = rd(".github/workflows/ops.yml"), rd("scripts/ops/ibkr_setup.sh")
 sec = re.findall(r"^\s*(IBKR_PAPER_\w+):\s*\$\{\{\s*(.+?)\s*\}\}\s*$", ops, re.M)
 check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && secrets.{k} || ''" == v for k, v in sec)
       and ops.count("secrets.IBKR_PAPER_") == 2, "٧ السرّان لا يصلان إلا مهمّةَ ibkr_setup", str([k for k, _ in sec]))
-check(not re.search(r"(echo|printf)[^\n]*\$\{?IBKR_PAPER_(USER|PASS)", setup.replace("printf 'IBKR_USER=%s\\nIBKR_PASS=%s\\n' \"$IBKR_PAPER_USER\" \"$IBKR_PAPER_PASS\" > .ibkr/creds", ""))
+check(not re.search(r"(echo|printf)[^\n]*\$\{?(IBKR_(PAPER|LIVE)_(USER|PASS)|OLD)", re.sub(r"""printf '(IBKR_USER=%s\\nIBKR_PASS=|)%s\\n' ("\$IBKR_(PAPER|LIVE)_USER" "\$IBKR_\3_PASS"|"\$OLD") > \.ibkr/creds""", "", setup))
       and "set -x" not in setup, "٧ب لا يُطبع السرّان (إلا إلى ملفّ الدخول)")
 check("NEED=700" in setup and "then NEED=350; fi" in setup and 'docker ps -q -f name=\'^sp_ibgw$\'' in setup
       and 'mem_gate.sh "$NEED" "بوّابة IBKR"' in setup and 'mem_gate.sh 700 "بوّابة IBKR"' not in setup,
@@ -440,7 +441,7 @@ check("NEED=700" in setup and "then NEED=350; fi" in setup and 'docker ps -q -f 
 check("umask 077" in setup and "chmod 600 .ibkr/creds" in setup and "chmod 700 .ibkr" in setup,
       "٧ج ملفُّ الدخول 600 ومجلّدُه 700")
 # ‏D1065: سجلُّ IBC يُسمّي نوافذَ البوّابة باسم الحساب — فكلُّ سطرٍ منه يمرّ بالمقنِّع، ويُجرَّب المقنِّعُ نفسُه على سجلٍّ مصطنع
-check(setup.count("docker logs ") == 2 and setup.count("2>&1 | ibc_log |") == 2, "٧د كلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع (‏ibc_log) في الفحصين")
+check(sum("docker logs " in x and "grep -qiE" not in x for x in setup.splitlines()) == 2 and setup.count("2>&1 | ibc_log |") == 2, "٧د كلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع (‏ibc_log) في الفحصين")
 fn = re.search(r"^ibc_log\(\) \{\n(.*?)^\}\n", setup, re.S | re.M)
 sample = "\n".join(["2026 IBC: detected dialog entitled: DUX999111 Trader Workstation Configuration (Simulated Trading); event=Opened",
                     "2026 IBC: Got config dialog from future", "2026 IBC: Login completed for dux999111", "2026 IBC: Login as abcuser9 ok",
@@ -453,9 +454,9 @@ check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper
 
 # ١١ ‏D1070: امتحانُ الأوامر مهمّةٌ مستقلّة بوضعَين لا غير، وأوامرُه بعلامة ‏saqr:test — وخطّةُ الحساب الأساسيّ مكتوبةٌ قبل البدء به
 tst, plan = rd("scripts/ops/ibkr_order_test.py"), (ROOT / "docs/IBKR_LIVE_PLAN.md")
-check('case "$P" in place|exits) ;;' in ops and "python /app/scripts/ops/ibkr_order_test.py" in ops
+check('case "$P" in place|stop|exits) ;;' in ops and "python /app/scripts/ops/ibkr_order_test.py" in ops
       and all(r.startswith("saqr:test:") for r in re.findall(r'f"(saqr:[^"{]*)', tst)) and 'base = f"saqr:test:' in tst,
-      "١١ امتحانُ الأوامر بوضعَين (‏place · exits) وبعلامة saqr:test وحدها")
+      "١١ امتحانُ الأوامر بأوضاعه (‏place · stop · exits) وبعلامة saqr:test وحدها")
 pl = plan.read_text(encoding="utf-8") if plan.exists() else ""
 check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخصّص", "IB Key", "الممارسة التلقائية", "PDT", "أقصى خسارةٍ يومية",
                             "بوّابةٌ واحدة في كلّ وقت", "حصص المختبر لا تعمل على الحساب الحقيقي أبداً")),

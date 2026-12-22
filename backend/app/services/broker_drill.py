@@ -41,7 +41,7 @@ def save(d: dict) -> None:
 
 def view() -> dict | None:
     """لبطاقة الوسيط: كم صفقةً متتاليةً نظيفة، وما يمنع التالية إن كان."""
-    if not BK.configured():
+    if not BK.configured() or BK.live():                          # ‏D1101: اكتمل قبل ربط الأساسيّ
         return None
     d = load()
     return {"clean": d["clean"], "need": NEED, "done": bool(d["done"]), "why": d["why"]}
@@ -49,6 +49,15 @@ def view() -> dict | None:
 
 def _open(d: dict) -> list[dict]:
     return [r for r in d["rows"] if r["state"] in ("retry", "sent")]
+
+
+def halted() -> None:
+    """‏D1102: أوقف المالكُ الأوامر — فما أُلغي من أوامر الامتحان ليس خطأَ تنفيذ."""
+    d = load()
+    if rows := _open(d):
+        for r in rows:
+            r["halted"] = True
+        save(d)
 
 
 def _fault(d: dict, text: str) -> None:
@@ -63,7 +72,7 @@ def _day(iso: str) -> str:
 async def tick(now: datetime | None = None) -> None:
     """دقيقةُ المزاد: تسجيلُ ما أُرسل بعد الإغلاق بدقيقة، ثمّ أمرُ اليوم في وقته."""
     from app.services import saqr_trader as T
-    if not BK.configured():
+    if not BK.configured() or BK.live():
         return
     now = now or T._now()
     d, clock = load(), T.us_clock(now)
@@ -89,7 +98,7 @@ async def _settle(d: dict, now: datetime) -> None:
             d["clean"] += 1
             if d["clean"] >= NEED:
                 d.update(done=now.isoformat(), why=None)
-        elif px is None or (px <= r["lmt"] if buy else px >= r["lmt"]):
+        elif not r.get("halted") and (px is None or (px <= r["lmt"] if buy else px >= r["lmt"])):
             _fault(d, f"أمر {'شراء' if buy else 'بيع'} {r['fund']} يوم {_day(r['date'])} " + ("لم تنفّذه IBKR" if sent else f"لم يصل إلى IBKR ({r.get('err')})"))
         save(d)
 

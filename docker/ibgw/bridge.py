@@ -12,6 +12,9 @@
   وبسقوفٍ هنا لا في التطبيق وحده (الكميّة · المبلغ · عددُ أوامر اليوم)، وكلُّ أمرٍ بعلامة صقر (‏saqr:<الحصّة>:<المركز>:<النوع>)،
   والعلامةُ نفسُها لا تُرسَل مرّتين، والبيعُ لا يتجاوز ما يملكه الحسابُ من العقد، والإلغاءُ لا يمسّ أمراً بغير علامة صقر.
 - ‏D1098: وأسهمُ صندوقَي مسار الارتداد وحدهما (‏IBKR_STK) — بأمرٍ محدَّدٍ لليوم، في التداول (‏LMT) أو في مزاد الإغلاق (‏LOC)، وبسقفَين للعدد والمبلغ.
+- ‏D1101 (المالك 2026-12-21: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): الحسابُ الأساسيُّ بالبوّابة نفسِها (‏IBKR_MODE=live) — حسابٌ واحدٌ يبدأ بـU
+  ببصمته المحفوظة (‏IBKR_ACCT)، يبدأ قراءةً بلا أمر، ولا تعمل أوامرُه إلا بقرارٍ مستقلّ (‏IBKR_LIVE_ORDERS=yes) والبصمةُ محفوظة: أسهمُ المسار وحدها،
+  بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ import math
 import os
 import re
 import signal
+import sys
 import time
 
 GW_HOST, GW_PORT = "127.0.0.1", 4002
@@ -67,9 +71,11 @@ MAX_DAY = int(os.environ.get("IBKR_MAX_ORDERS_DAY", "60"))
 STK = dict(x.split(":", 1) for x in os.environ.get("IBKR_STK", "TQQQ:NASDAQ,UPRO:ARCA").split(",") if ":" in x)
 MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
 MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
+# ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
+LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (75, 16 * 60 + 30)
 REF_RX = re.compile(r"^saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:(in|tp|tx|out|test)$")
 GAT_RX = re.compile(r"^\d{8} \d{2}:\d{2}:\d{2} US/Eastern$")
-WANT = ("NetLiquidation", "TotalCashValue", "BuyingPower", "AvailableFunds", "ExcessLiquidity",
+WANT = ("NetLiquidation", "TotalCashValue", "SettledCash", "BuyingPower", "AvailableFunds", "ExcessLiquidity",
         "GrossPositionValue", "UnrealizedPnL", "RealizedPnL")
 
 
@@ -85,8 +91,67 @@ def paper_ok(accts) -> bool:
     return bool(accts) and all(isinstance(a, str) and a.startswith("DU") for a in accts)
 
 
+def live() -> bool:
+    return os.environ.get("IBKR_MODE", "paper") == "live"
+
+
+def fp(acct: str) -> str:
+    """بصمةُ الحساب برمز الوسيط — تُحفظ مكانَ رقمه، ولا يُعرف منها."""
+    return hmac.new(token().encode(), acct.encode(), "sha256").hexdigest()[:32]
+
+
+def acct_ok(accts) -> bool:
+    """الحسابُ المقصودُ وحده: التجريبيُّ (‏DU) — أو في وضع الأساسيّ حسابٌ واحدٌ يبدأ بـU، وتطابق بصمتُه المحفوظةَ متى حُفظت."""
+    if not live():
+        return paper_ok(accts)
+    pin = os.environ.get("IBKR_ACCT", "")
+    return len(accts) == 1 and re.fullmatch(r"U\d{5,12}", str(accts[0])) is not None and (not pin or hmac.compare_digest(fp(accts[0]), pin))
+
+
 def orders_on() -> bool:
+    if live():
+        return os.environ.get("IBKR_LIVE_ORDERS", "no") == "yes" and bool(os.environ.get("IBKR_ACCT"))
     return os.environ.get("IBKR_READONLY", "yes") == "no"
+
+
+def awake(et: dt.datetime) -> bool:
+    """ساعاتُ يقظة المالك (9:15 صباحاً حتى منتصف الليل والنصف بالرياض) بتوقيت نيويورك."""
+    return LIVE_DAY[0] <= et.hour * 60 + et.minute < LIVE_DAY[1]
+
+
+def may_restart(et: dt.datetime, up: float) -> bool:
+    """هل تُعاد الحاويةُ الآن آلياً (‏D1083) — وفي الأساسيّ لا يُوقَظ المالكُ بطلب موافقةٍ ليلاً (‏D1101)."""
+    if quiet_window(et):
+        return False
+    return up >= LIVE_UP_S and awake(et) if live() else up >= MIN_UP_S
+
+
+# ‏D1101: كلُّ دخولٍ إلى الأساسيّ طلبُ موافقةٍ على جوال المالك. ‏ASKED يبقى ما بقي الطلبُ بلا جوابٍ (يُمحى متى تمّ الدخول)، و‏NOW يكتبه ضغطُه «تحديث»
+ASKED, NOW = os.environ.get("IBGW_ASKED", "/root/ibc/asked"), os.environ.get("IBGW_NOW", "/root/ibc/now")
+
+
+def _drop(path: str) -> bool:
+    try:
+        os.remove(path)
+        return True
+    except OSError:
+        return False
+
+
+def may_login(et: dt.datetime, now: float) -> bool:
+    """هل يُطلب الدخولُ الآن؟ في الحال أوّلَ مرّةٍ وبعد دخولٍ ناجحٍ ومتى ضغط المالكُ «تحديث» — وبعد طلبٍ لم يُجب عنه ينتظر ثلاثَ ساعاتٍ وساعةَ يقظة،
+    فخروجُ البوّابة وعودتُها ليلاً لا يكرّران الطلب."""
+    if _drop(NOW) or not os.path.exists(ASKED):
+        return True
+    return now - os.path.getmtime(ASKED) >= LIVE_UP_S and awake(et)
+
+
+def login_gate() -> None:
+    """يُنادى من ‏start.sh قبل البوّابة في وضع الأساسيّ — والوسيطُ يعمل أثناءه ويقول ما يُنتظر."""
+    while not may_login(et_now(), time.time()):
+        time.sleep(15)
+    with open(ASKED, "w") as f:
+        f.write(str(int(time.time())))
 
 
 def check_shares(o: dict) -> tuple[dict | None, str | None]:
@@ -111,6 +176,8 @@ def check_order(o) -> tuple[dict | None, str | None]:
     """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة، وأسهمُ صندوقَي الارتداد (‏D1098)."""
     if not isinstance(o, dict):
         return None, "طلبٌ غيرُ مفهوم"
+    if live() and (o.get("sec") != "STK" or not str(o.get("ref") or "").startswith("saqr:main:")):
+        return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد وحدها"
     if o.get("sec") == "STK":
         return check_shares(o)
     ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
@@ -163,7 +230,7 @@ def _contract(c) -> dict:
 
 
 class Link:
-    """اتّصالٌ دائمٌ بالبوّابة يُعاد كلّما انقطع — ويرفض أيَّ حسابٍ غيرِ تجريبيّ."""
+    """اتّصالٌ دائمٌ بالبوّابة يُعاد كلّما انقطع — ويرفض أيَّ حسابٍ غيرِ المقصود."""
 
     def __init__(self, ib=None):
         if ib is None:
@@ -180,21 +247,24 @@ class Link:
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
     def connected(self) -> bool:
-        return bool(self.ib.isConnected()) and paper_ok(self.accts)
+        return bool(self.ib.isConnected()) and acct_ok(self.accts)
 
     async def connect_once(self) -> None:
         try:
             await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
             self.since, self.err = None, f"تعذّر الاتّصالُ بالبوّابة ({type(e).__name__})"
+            if live():                                 # ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك (‏IB Key)
+                self.err = "تنتظر البوّابةُ موافقتك على الدخول في تطبيق IBKR على جوالك"
             return
         self.accts = list(self.ib.managedAccounts())
-        if not paper_ok(self.accts):
+        if not acct_ok(self.accts):
             self.refused, self.since = True, None
-            self.err = "الحسابُ ليس تجريبيّاً (لا يبدأ بـDU) — قُطع الاتّصال ولا يُعرض منه شيء"
+            self.err = ("الحسابُ ليس حسابَ المالك الأساسيَّ المحفوظ" if live() else "الحسابُ ليس تجريبيّاً (لا يبدأ بـDU)") + " — قُطع الاتّصال ولا يُعرض منه شيء"
             self.ib.disconnect()
             return
         self.refused, self.since, self.err = False, time.time(), ""
+        _drop(ASKED)                                    # ‏D1101: تمّ الدخول — فالإعادةُ بعده في الحال
         try:   # ‏D1067: ربحُ اليوم كما تحسبه IBKR — اشتراكٌ يتحدّث وحده ما دام الاتّصال
             self.pnl = self.ib.reqPnL(self.accts[0])
         except Exception:
@@ -231,7 +301,7 @@ class Link:
         else:
             self.bad_since = self.bad_since or now
             act = "wait"
-        if now - self.bad_since >= DEAD_S and not quiet_window(et) and up >= MIN_UP_S:
+        if now - self.bad_since >= DEAD_S and may_restart(et, up):
             print(f"• البوّابةُ لا تجيب منذ {int((now - self.bad_since) // 60)} دقيقة — تُعاد الحاويةُ لدخولٍ جديد", flush=True)
             self.kill()
             return "restart"
@@ -245,12 +315,19 @@ class Link:
             except Exception as e:                     # الحارسُ لا يسقط الوسيط
                 self.err = f"تعذّر فحصُ البوّابة ({type(e).__name__})"
 
+    async def settled(self) -> float | None:
+        """‏D1101: ما يُشترى به في الأساسيّ — النقدُ المسوّى بالدولار، وما لا تعطيه IBKR لا يُشترى به."""
+        summ = await asyncio.wait_for(self.ib.accountSummaryAsync(self.accts[0]), 15)
+        got = {v.tag: num(v.value) for v in summ if v.account == self.accts[0] and v.currency == "USD"}
+        return None if got.get("SettledCash") is None or got.get("TotalCashValue") is None else min(got["SettledCash"], got["TotalCashValue"])
+
     def health(self) -> dict:
-        return {"connected": self.connected(), "paper": paper_ok(self.accts),
+        ok = self.connected()
+        return {"connected": ok, "paper": paper_ok(self.accts), "live": live(), **({"fp": fp(self.accts[0])} if ok and live() and not os.environ.get("IBKR_ACCT") else {}),
                 "stale_since": dt.datetime.fromtimestamp(self.bad_since, dt.timezone.utc).isoformat() if self.bad_since else None,
                 "account": mask(self.accts[0]) if self.accts else None,
                 "since": dt.datetime.fromtimestamp(self.since, dt.timezone.utc).isoformat() if self.since else None,
-                "readonly": os.environ.get("IBKR_READONLY", "yes") != "no", "err": self.err or None}
+                "readonly": not orders_on(), "err": self.err or None}
 
     def _by_ref(self, ref: str):
         for t in list(self.ib.trades()):
@@ -259,7 +336,7 @@ class Link:
         return None
 
     async def place(self, o: dict) -> tuple[int, dict]:
-        """‏D1070: أمرٌ واحدٌ إلى الحساب التجريبيّ بعد حدوده — والعلامةُ المرسَلةُ من قبلُ تعيد أمرَها لا أمراً ثانياً."""
+        """‏D1070: أمرٌ واحدٌ إلى الحساب بعد حدوده — والعلامةُ المرسَلةُ من قبلُ تعيد أمرَها لا أمراً ثانياً."""
         if not orders_on():
             return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
         if not self.connected():
@@ -275,6 +352,8 @@ class Link:
         today = dt.date.today().isoformat()
         if self.day.get(today, 0) >= MAX_DAY:
             return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
+        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] > (await self.settled() or 0):
+            return 422, {"error": "مبلغُ الأمر فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"
         c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD")
@@ -392,7 +471,7 @@ class Link:
                          "filled": filled, "avg": round(avg, 4) if avg else None,
                          "ref": o.orderRef or None, "t": last.isoformat() if last else None})
         hist.sort(key=lambda h: h["t"] or "", reverse=True)
-        return {"account": mask(acct), "paper": True, "ccy": ccy, "at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        return {"account": mask(acct), "paper": not live(), "ccy": ccy, "at": dt.datetime.now(dt.timezone.utc).isoformat(),
                 "summary": summary, "pnl": pnl, "positions": positions, "orders": orders, "fills": fl, "history": hist[:20]}
 
 
@@ -414,6 +493,9 @@ async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b""
         # إعادةُ الحاوية كلِّها لدخولٍ جديد — ما أصلح العطلَ مرّتين — ولا تُعاد قبل دقيقتين من آخر إعادة؛ والأوامرُ المودَعة عند IBKR باقية
         if uptime_s() < 120:
             return 429, {"error": "أُعيدت البوّابةُ قبل قليل — تتّصل الآن"}
+        if live():                                      # ‏D1101: طلبُ موافقةٍ جديدٌ في الحال — المالكُ أمام جواله
+            with open(NOW, "w") as f:
+                f.write("1")
         asyncio.get_running_loop().call_later(1.0, link.kill)
         return 202, {"restarting": True}
     if method == "POST" and path in ("/order", "/cancel"):
@@ -480,4 +562,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    login_gate() if sys.argv[1:] == ["login-gate"] else asyncio.run(main())

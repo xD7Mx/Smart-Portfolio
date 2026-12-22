@@ -173,8 +173,24 @@ def cfg(st: dict) -> dict:
     if st.get("market") == "sa":
         # ‏D1063 (المالك 2026-12-16: «والمساراتُ أيضاً مفعّلةٌ تلقائياً لصقر السعوديّ مثل الأمريكيّ»): مسارُ القمّة السنوية مفعّلٌ ما لم يوقفه المالك
         return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
-    # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077)
-    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "gap": False, **(st.get("settings") or {})}
+    # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077) — وعلى الحساب الأساسيّ وحدَه (‏D1101)
+    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "gap": False, **(st.get("settings") or {}), **(DIP_ONLY if _live() else {})}
+
+
+DIP_ONLY = {"trend": False, "fwd": False, "vol": False, "gap": False, "auto": False}
+LIVE_ONLY_DIP = "حساب IBKR الأساسي مربوط: صقر يتداول فيه بمسار الارتداد وحده، والشراء اليدوي من تطبيق IBKR."
+
+
+def _live() -> bool:
+    """‏D1101: حسابُ المالك الأساسيُّ هو المربوط."""
+    from app.services.broker_ibkr import live
+    return live()
+
+
+def _paper_only(market: str = "us") -> None:
+    """ما لا يُنفَّذ في الحساب الأساسيّ لا يدخل دفترَه (‏D1101) — فنقدُ الدفتر هو نقدُ الحساب."""
+    if _mk(market) == "us" and _live():
+        raise ValueError(LIVE_ONLY_DIP)
 
 
 def win_floor() -> float:
@@ -240,6 +256,17 @@ def seats_budget(st: dict, eq: float, frac: float, seats: int) -> tuple[int, flo
     return seats, budget
 
 
+def fund(st: dict, delta: float) -> None:
+    """تمويلٌ يُضاف إلى النقد أو يُسحب منه: رأسُ المال يتبعه، فلا يتغيّر الربحُ المحسوب ولا السجلّ."""
+    eq0, nb = round(equity(st), 2), round(st["capital"] + delta, 2)   # ‏D1085: القيمةُ قبل التمويل — لعائد صقر بين التمويلات
+    st["cash"] = round(st["cash"] + delta, 2)
+    st["capital"] = nb
+    if nb > 0:
+        st["goal"] = round(nb * GOAL_X, 2)
+    st["day"]["start_eq"] = round((st["day"].get("start_eq") or 0) + delta, 2)
+    st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb, "eq": eq0})
+
+
 def apply_settings(st: dict, upd: dict) -> list[str]:
     """يطبّق أوامرَ المالك ويعيد ما تغيّر بالعربية — والقيمةُ خارج حدودها تُرفض بسببها. والميزانيةُ تُعدَّل بلا محوٍ للسجلّ: الفرقُ يُضاف
     إلى النقد أو يُسحب منه (فلا يتغيّر الربحُ المحسوب)، والسحبُ لا يتجاوز النقدَ الحرّ."""
@@ -258,17 +285,15 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if not upd.get("_from_equity") and not (10 <= nb <= 1_000_000):
             raise ValueError("الميزانيةُ بين 10 و1,000,000.")
         delta = round(nb - st["capital"], 2)
+        if delta and st.get("market", "us") == "us" and _live():   # ‏D1101: المالُ في الحساب نفسِه، وما يُودع أو يُسحب هناك يقرؤه صقر
+            raise ValueError("قيمة المحفظة من حساب IBKR الأساسي: أودع فيه أو اسحب منه، ويقرؤها صقر وحده.")
         if delta < 0 and -delta > st["cash"] + 1e-9:
             raise ValueError(f"لا يُسحب {-delta:,.2f} والنقدُ الحرّ {st['cash']:,.2f} — أغلق مراكزَ أوّلاً أو اختر ميزانيةً أعلى.")
         if delta:
-            eq0 = round(equity(st), 2)                            # ‏D1085: القيمةُ قبل التمويل — لعائد صقر بين التمويلات
-            st["cash"] = round(st["cash"] + delta, 2)
-            st["capital"] = nb
-            if nb > 0:
-                st["goal"] = round(nb * GOAL_X, 2)
-            st["day"]["start_eq"] = round((st["day"].get("start_eq") or 0) + delta, 2)
-            st.setdefault("fundings", []).append({"at": _iso(), "delta": delta, "budget": nb, "eq": eq0})
+            fund(st, delta)
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
+    if any(upd.get(k) for k in DIP_ONLY):                    # ‏D1101
+        _paper_only(st.get("market", "us"))
     if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
         c["trend"] = bool(upd["trend"])
         if c["trend"]:
@@ -301,7 +326,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         c["broker"] = bool(upd["broker"])
         if c["broker"]:
             st.setdefault("bk_meta", {}).update(paused=False, why=None)
-        done.append("أوامرُ صقر إلى IBKR: " + ("مفعّلة — صفقاتُ المسارات في الحساب التجريبيّ" if c["broker"] else "موقوفة — وأوامرُ الخروج المودَعةُ باقية"))
+        done.append("أوامرُ صقر إلى IBKR: " + (f"مفعّلة — صفقاتُ المسارات في الحساب {'الأساسيّ' if _live() else 'التجريبيّ'}" if c["broker"] else "موقوفة — وأوامرُ الخروج المودَعةُ باقية"))
     if "auto" in upd and upd["auto"] is not None:
         c["auto"] = bool(upd["auto"])
         done.append("التداولُ الآليّ: " + ("يعمل — من قائمة صقر وحدها" if c["auto"] else "موقوف — صقرٌ يُعدّ القائمةَ وينفّذ أوامرك"))
@@ -1817,6 +1842,7 @@ async def place_order(contract: str, qty, limit=None, tp_pct=None, sl_pct=None, 
     from app.services.saqr_list import for_session
     if _mk(market) != "us":
         raise ValueError("الأوامرُ لعقود السوق الأمريكيّ.")
+    _paper_only(market)
     sym = str(contract or "").strip().upper()
     q = await contract_quote(sym)
     if not q:
@@ -1938,6 +1964,16 @@ def _in_auction(st: dict, pid: str | None = None) -> bool:
 IN_AUCTION = "له أمرٌ في مزاد الإغلاق — يُعرف ما نُفّذ منه بعد الإغلاق بدقائق، ثمّ أعد المحاولة."
 
 
+async def _funded(st: dict, now: datetime) -> None:
+    """‏D1101: ما أودعه المالكُ في الحساب الأساسيّ أو سحبه، وإشعارُه متى انتظرت البوّابةُ موافقتَه — قبل القرار، ولا يكسر الدورة."""
+    from app.services import broker_mirror as BM
+    for step in (BM.funded, BM.waiting):
+        try:
+            await asyncio.wait_for(step(st, now), 35)
+        except Exception as e:                                    # noqa: BLE001
+            logger.warning("صقر/الحسابُ الأساسيّ ({}): {}", step.__name__, type(e).__name__)
+
+
 async def auction() -> dict | None:
     """‏D1098: دقائقُ مزاد الإغلاق (كلَّ دقيقةٍ حول الإغلاق): قرارُ مسار الارتداد في وقته — ويُعاد حتى يصل السعرُ ويُؤكَّد الأمر — ثمّ تسجيلُ ما نُفّذ بعد الإغلاق بدقيقة."""
     from app.services import saqr_rebound as RB
@@ -1951,6 +1987,7 @@ async def auction() -> dict | None:
             return None
         await RB.settle(st, now)
         if clock and now < clock[1]:
+            await _funded(st, now)
             await _dip_step(st, now, gates(st, now, clock, []))
         _point(st)
         save(st)
@@ -1990,6 +2027,7 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
+            await _funded(st, now)
             await _dip_step(st, now, g)
             # ‏D1077: مسارُ الفجوة في كلّ دورةٍ بين 9:35 و10:00 — والمقيسُ دخولٌ عند الافتتاح، فلا تنتظره بوّابةُ أوّل الجلسة وحدها
             g_gap = [x for x in g if not x.startswith("أوّلُ ")]
@@ -2048,6 +2086,7 @@ async def manual_open(contract: str, qty: float, price: float | None = None, mar
     o = parse_option(sym) if market == "us" else None
     if not sym or qty <= 0:
         raise ValueError("رمزٌ غيرُ صالح أو كمّيةٌ صفر.")
+    _paper_only(market)
     async with _LOCK:
         st = load(market)
         if o:
@@ -2218,13 +2257,17 @@ async def set_capital(amount: float, market: str = "us") -> dict:
         return st
 
 
-async def settings(upd: dict, market: str = "us") -> list[str]:
+async def settings(upd: dict, market: str = "us", by: str = "المالك عدّل الإعدادات") -> list[str]:
     """أوامرُ المالك (‏D767): الميزانيةُ وحدُّ الصفقة وأقصى المراكز والأداةُ والاتجاهُ والوقفان والجني — تُطبَّق على الصفقات الجديدة، والميزانيةُ فوراً."""
     async with _LOCK:
         st = load(market)
         done = apply_settings(st, upd or {})
+        if done and (upd or {}).get("broker") is False and _mk(market) == "us":   # ‏D1102: زرُّ الإيقاف يلغي المعلَّق أيضاً — والإيقافُ يُكتب أوّلاً
+            from app.services.broker_mirror import halt
+            save(st)
+            done += await halt(st)
         if done:
-            log(st, "manual", "المالك عدّل الإعدادات: " + " · ".join(done) + ".")
+            log(st, "manual", f"{by}: " + " · ".join(done) + ".")
             _point(st)
         save(st)
         return done

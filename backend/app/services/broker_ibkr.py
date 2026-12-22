@@ -6,6 +6,7 @@
 - لا رمزَ للوسيط ⇒ «غير مربوط»، ولا طلبَ يخرج.
 - خطٌّ ثانٍ بعد الوسيط: ما لا يقول عن نفسه إنه تجريبيٌّ (‏paper) ورقمُه المقنَّعُ يبدأ بـDU يُرفض ولا يُعرض.
 - لا رقمَ مقدَّراً: الغائبُ يبقى None، والانقطاعُ يُقال بوقته.
+- ‏D1101: ومتى رُبط الحسابُ الأساسيّ (‏IBKR_MODE=live تكتبه مهمّةُ الربط) لا يُقبل إلا هو (‏U)، كما لا يُقبل قبله إلا التجريبيّ.
 """
 from __future__ import annotations
 
@@ -18,8 +19,28 @@ def configured() -> bool:
     return bool(settings.IBKR_BRIDGE_TOKEN)
 
 
+NOT_OURS = "الحسابُ ليس الحسابَ المربوط — لا يُعرض منه شيء"
+
+
+def live() -> bool:
+    """‏D1101: البوّابةُ على حساب المالك الأساسيّ."""
+    return configured() and settings.IBKR_MODE == "live"
+
+
+def live_readonly() -> bool:
+    """‏D1101: الأساسيُّ مربوطٌ للقراءة، ولم يفتح المالكُ أوامرَه بعد."""
+    return live() and settings.IBKR_LIVE_ORDERS != "yes"
+
+
 def paper_view(d) -> bool:
     return isinstance(d, dict) and d.get("paper") is True and str(d.get("account") or "").startswith("DU")
+
+
+def ours(d) -> bool:
+    """الحسابُ المربوطُ نفسُه: التجريبيُّ — أو الأساسيُّ متى رُبط، ولا يُقبل أحدُهما مكانَ الآخر."""
+    if not live():
+        return paper_view(d)
+    return isinstance(d, dict) and d.get("paper") is False and str(d.get("account") or "").startswith("U")
 
 
 async def _get(path: str, timeout: float):
@@ -44,17 +65,17 @@ async def health() -> dict:
     d, err = await _get("/health", 6.0)
     if d is None:
         return {"linked": configured(), "connected": False, "err": err}
-    if d.get("connected") and not paper_view(d):
-        return {"linked": True, "connected": False, "err": "الحسابُ ليس تجريبيّاً — لا يُعرض منه شيء"}
-    return {"linked": True, **d}
+    if d.get("connected") and not ours(d):
+        return {"linked": True, "connected": False, "err": NOT_OURS}
+    return {"linked": True, **{k: v for k, v in d.items() if k != "fp"}}
 
 
 async def snapshot() -> tuple[dict | None, str | None]:
     d, err = await _get("/snapshot", 30.0)
     if d is None:
         return None, err
-    if not paper_view(d):
-        return None, "الحسابُ ليس تجريبيّاً — لا يُعرض منه شيء"
+    if not ours(d):
+        return None, NOT_OURS
     return d, None
 
 
@@ -78,7 +99,7 @@ async def _post(path: str, payload: dict, timeout: float = 30.0):
 
 
 async def place(order: dict) -> tuple[dict | None, str | None]:
-    """أمرٌ واحدٌ إلى الحساب التجريبيّ (‏ref بعلامة صقر) — يعيد رقمَه وحالَه أو سببَ رفضه."""
+    """أمرٌ واحدٌ إلى الحساب المربوط (‏ref بعلامة صقر) — يعيد رقمَه وحالَه أو سببَ رفضه."""
     return await _post("/order", order)
 
 

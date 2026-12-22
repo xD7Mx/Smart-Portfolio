@@ -60,7 +60,7 @@ export function SaqrBrokerSwitch() {
   const sl = useSaqr("us").data?.sleeves;
   const qc = useQueryClient();
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrSettings({ broker: on }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
-  if (!owner || !v?.linked || !sl) return null;
+  if (!owner || !v?.linked || !sl || (v.health?.live && v.health?.readonly !== false)) return null;   // ‏D1101: الأساسيُّ للقراءة — لا أوامرَ تُوقَف
   return (
     <section className="sqb-switch card" data-role="sqb-switch">
       <div className="sqb-sw">
@@ -97,7 +97,7 @@ export default function SaqrBroker() {
   return (
     <section className="sqb card card-rise" data-role="sqb" data-live={live ? "1" : "0"}>
       <header className="sqb-head">
-        <b className="sqb-name">حساب IBKR التجريبي</b>
+        <b className="sqb-name" data-role="sqb-name">حساب IBKR {v.health?.live ? "الأساسي" : "التجريبي"}</b>
         <span className={"sq-pill " + (live ? "s-open" : waking ? "s-pre" : "s-closed")} data-role="sqb-state">
           {live ? "متّصل" : waking ? "يعيد الاتصال…" : "غير متّصل"}
         </span>
@@ -108,6 +108,8 @@ export default function SaqrBroker() {
           <RefreshCw size={14} className={q.isFetching || waking ? "spin" : ""} aria-hidden /> تحديث
         </button>
       </header>
+      {/* ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك — وهي وحدَها ما يُطلب منه هنا */}
+      {!live && v.health?.live && <p className="sqb-err" data-role="sqb-approve">اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك.</p>}
       {sl && (
         <div className="sqb-sleeves" data-role="sqb-sleeves">
           <ul className="sqb-list">

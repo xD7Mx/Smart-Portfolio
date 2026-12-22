@@ -41,8 +41,9 @@ wf = (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8")
 code = lambda s: "\n".join(l for l in s.splitlines() if not l.lstrip().startswith("#"))   # noqa: E731
 # ‏D892: كلُّ سرٍّ في سير العمل مقيَّدٌ بمهمّته «${{ inputs.task == 'X' && secrets.Y || '' }}» — وهذه الأربعةُ وحدها
 SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD"),
-           ("ibkr_setup", "IBKR_PAPER_USER"), ("ibkr_setup", "IBKR_PAPER_PASS")}   # ‏D1064: سرّا حساب IBKR التجريبيّ لمهمّة ربطه وحدها
-_gated = lambda s: re.findall(r"\$\{\{ inputs\.task == '(\w+)' && secrets\.(\w+) \|\| '' \}\}", s)   # noqa: E731
+           ("ibkr_setup", "IBKR_PAPER_USER"), ("ibkr_setup", "IBKR_PAPER_PASS"),
+           ("ibkr_setup", "IBKR_LIVE_USER"), ("ibkr_setup", "IBKR_LIVE_PASS")}   # ‏D1064: سرّا حساب IBKR التجريبيّ لمهمّة ربطه وحدها
+_gated = lambda s: re.findall(r"\$\{\{ inputs\.task == '(\w+)' && (?:inputs\.probe_name == 'live' && )?secrets\.(\w+) \|\| '' \}\}", s)   # noqa: E731
 
 tarline = bk[bk.index('$SUDO tar -C "$ROOT" -czf -'):bk.index('"${PARTS[@]}" > "$WORK/files.tgz"')]
 # ‏D871: ملفّاتُ التطبيق المكتوبةُ باسم المدير تُقرأ بصلاحيته، والمخرَجُ بإعادة توجيه السكربت فيملكه مستخدمُه (لا ملفٌّ للمدير لا يقرؤه gpg)

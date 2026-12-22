@@ -118,7 +118,7 @@ export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_e
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null };   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
-  health: { readonly?: boolean; since?: string | null } };
+  health: { readonly?: boolean; since?: string | null; live?: boolean } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {
   return useQuery<BrokerView | null>({
     queryKey: ["saqr-broker"], enabled,

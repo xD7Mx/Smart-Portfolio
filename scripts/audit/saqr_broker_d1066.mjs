@@ -10,6 +10,7 @@
 //   ٦ ‏D1071 · ‏D1072: الحصصُ (حصّةُ صقر · المختبر) بنتائجها من IBKR، ومفتاحُ أوامر صقر، وعلامةُ صقر على أوامره
 //   ٧ ‏D1091 (المالك 2026-12-18): حالُ الاتّصال وزرُّ «تحديث» في صفّ العنوان بدل جملة الخطأ — متّصلٌ يقرأ الآن، ومنقطعٌ يعيد البوّابة —
 //     ومفتاحُ «أوامر صقر إلى IBKR» في «الإعدادات» لا في البطاقة
+//   ٨ ‏D1101: متى رُبط الأساسيُّ قيل «حساب IBKR الأساسي»، وانتظارُ الموافقة على الجوال يُقال، ولا مفتاحَ أوامرٍ وهو للقراءة
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -67,6 +68,9 @@ const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
   live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
   down: { linked: true, connected: false, snapshot: null, stale: SNAP, err: "تعذّر الاتّصالُ بالبوّابة (ConnectionRefusedError)", health: { readonly: true } },
+  /* ‏D1101: الحسابُ الأساسيّ — مربوطٌ للقراءة، ومنتظرٌ موافقةَ المالك على جواله */
+  main: { linked: true, connected: true, snapshot: { ...SNAP, account: "U1•••67", paper: false }, stale: null, err: null, health: { live: true, readonly: true } },
+  wait: { linked: true, connected: false, snapshot: null, stale: null, err: "تنتظر البوّابةُ موافقتك على الدخول في تطبيق IBKR على جوالك", health: { live: true, readonly: true, connected: false, account: null } },
   /* ‏D1069: وسيطٌ أقدمُ من ‏D1067 — لقطةٌ بلا سجلٍّ ولا ربحِ يوم */
   old: { linked: true, connected: true, snapshot: (({ pnl, history, ...rest }) => rest)(SNAP), stale: null, err: null, health: { readonly: true } },
 };
@@ -184,6 +188,21 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(sw.on === "مفعَّلة" && posts.some(b => b.broker === false && b.market === "us"),
     `${label}: ٦ب ‏D1091 مفتاحُ «أوامر صقر إلى IBKR» في «الإعدادات»، و«إيقاف» يوقفها`, `${sw.on} · ${JSON.stringify(posts.slice(-1))}`);
   SLEEVE_ON.v = true;
+
+  /* ‏D1101: الحسابُ الأساسيّ */
+  const nm = () => page.evaluate(() => ({ name: document.querySelector('[data-role="sqb-name"]')?.textContent?.trim() || "", ask: document.querySelector('[data-role="sqb-approve"]')?.textContent?.trim() || "",
+    ro: document.querySelector('[data-role="sqb-ro"]')?.textContent?.trim() || "", over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+  await open("live");                                               // عودةٌ من «الإعدادات» إلى تبويب الوسيط
+  const n0 = await nm();
+  await open("main");
+  const n1 = await nm();
+  await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click().catch(() => {}); await page.waitForTimeout(700);
+  const sw1 = await page.locator('[data-role="sqb-switch"]').count();
+  await open("wait");
+  const n2 = await nm();
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-wait-${theme}.png` }).catch(() => {});
+  say(n0.name === "حساب IBKR التجريبي" && !n0.ask && n1.name === "حساب IBKR الأساسي" && n1.ro === "قراءةٌ فقط" && !n1.ask && sw1 === 0 && n2.ask === "اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك." && n2.over <= 1,
+    `${label}: ٨ ‏D1101 «الأساسي» باسمه وقراءةً بلا مفتاح أوامر، وانتظارُ موافقة الجوال يُقال`, `${JSON.stringify([n0, n1, n2])} · مفتاح ${sw1}`);
 
   await open("down");
   const c = await read();

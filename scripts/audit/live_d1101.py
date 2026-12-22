@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""حارسُ D1101 — الحسابُ الأساسيّ بالبوّابة نفسِها (المالك 2026-12-21: «هيا أنجز العمل لننتقل للحساب الأساسيّ… والأهمّ أن تنجح برأس مالٍ
+ابتدائيٍّ 200 دولار»). الشيفرةُ نفسُها تُشغَّل ببدائلَ عن IBKR ودوكر، ولا يخرج أمرٌ ولا اتّصال:
+
+  ١ الوسيط: لا يُقبل إلا حسابٌ أساسيٌّ واحدٌ ببصمته، والأصلُ قراءةٌ بلا أمر حتى يجتمع قرارُ الأوامر والبصمة
+  ٢ أوامرُه أسهمُ المسار بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار، والبيعُ لما يملكه
+  ٣ لا يُوقَظ المالكُ بطلب موافقةٍ ليلاً، والانتظارُ يُقال، ولا رقمَ حسابٍ يخرج
+  ٤ ‏start.sh: كلُّ وضعٍ بما يُسمح له
+  ٥ مهمّةُ الربط كاملةً: بلا سرٍّ أو قبل امتحان التنفيذ لا يتغيّر شيء، وأوّلُ دخولٍ لم يكتمل يعيد التجريبيَّ كما كان، ثمّ القراءةُ فالأوامرُ فالعودة
+  ٦ سرّا الأساسيّ لا يصلان إلا خطوةَ ربطه، ولا يخرج من مهامّ الخادم مبلغٌ وهو مربوط
+  ٧ سؤالُ الصلاحية وخطّة العمولة بلا أمر
+  ٨ التطبيق: الأصلُ تجريبيّ، والبصمةُ لا تخرج إلى الشاشة
+"""
+import asyncio
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d1101_")
+os.environ["SP_STATE_DIR"] = _SB
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["IBGW_ASKED"], os.environ["IBGW_NOW"] = os.path.join(_SB, "asked"), os.path.join(_SB, "now")
+fail = 0
+
+
+def check(ok, label, detail=""):
+    global fail
+    if not ok:
+        fail = 1
+    print(f"{'PASS' if ok else 'FAIL'} {label}{' — ' + str(detail)[:300] if detail else ''}")
+
+
+def rd(p):
+    return (ROOT / p).read_text(encoding="utf-8")
+
+
+def mod(name, path):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class Order:
+    def __init__(self, action, totalQuantity, lmtPrice=None):
+        self.action, self.totalQuantity, self.lmtPrice, self.orderType = action, totalQuantity, lmtPrice, "LMT"
+        self.orderRef = self.tif = self.account = self.goodAfterTime = self.ocaGroup = ""
+        self.outsideRth, self.ocaType, self.orderId, self.permId = False, 0, 0, 0
+
+
+fake = types.ModuleType("ib_async")
+fake.Stock = lambda sym, exch, currency="", primaryExchange="": NS(symbol=sym, exchange=exch, currency=currency, primaryExchange=primaryExchange, conId=0)
+fake.Option = lambda *a, **k: NS(conId=0)
+fake.LimitOrder = Order
+fake.MarketOrder = lambda a, q: Order(a, q)
+sys.modules["ib_async"] = fake
+BR = mod("sp_bridge_live", "docker/ibgw/bridge.py")
+
+
+class IB:
+    """بوّابةُ IBKR كما يراها الوسيط: حساباتُها ونقدُها وأسهمُها."""
+
+    def __init__(self, accts, cash=200.0, settled=200.0, ccy="USD", own=0, up=True):
+        self.accts, self.cash, self.settled, self.ccy, self.own, self.up = accts, cash, settled, ccy, own, up
+        self.conn, self.kw, self.placed = False, {}, []
+
+    def isConnected(self):
+        return self.conn
+
+    async def connectAsync(self, *a, **k):
+        if not self.up:
+            raise ConnectionRefusedError
+        self.kw, self.conn = k, True
+
+    def disconnect(self):
+        self.conn = False
+
+    def managedAccounts(self):
+        return self.accts
+
+    async def accountSummaryAsync(self, acct=""):
+        return [NS(account=self.accts[0], tag=t, value=str(v), currency=self.ccy) for t, v in (("NetLiquidation", 512.4), ("TotalCashValue", self.cash), ("SettledCash", self.settled)) if v is not None]
+
+    async def qualifyContractsAsync(self, c):
+        c.conId = 9
+        return [c]
+
+    def positions(self, acct=""):
+        return [NS(contract=NS(conId=9), position=self.own)] if self.own else []
+
+    def portfolio(self, acct):
+        return []
+
+    def fills(self):
+        return []
+
+    def trades(self):
+        return self.placed
+
+    openTrades = trades
+
+    def placeOrder(self, c, o):
+        t = NS(contract=c, order=o, orderStatus=NS(status="PreSubmitted", filled=0.0, avgFillPrice=0.0), log=[])
+        self.placed.append(t)
+        return t
+
+    async def reqExecutionsAsync(self):
+        return []
+
+    async def reqCompletedOrdersAsync(self, apiOnly):
+        return []
+
+    def reqPnL(self, acct):
+        return None
+
+
+def env(**kw):
+    for k in ("IBKR_MODE", "IBKR_LIVE_ORDERS", "IBKR_ACCT", "IBKR_READONLY"):
+        os.environ.pop(k, None)
+    os.environ.update({"IBKR_READONLY": "no", **kw})
+
+
+BR.token = lambda: "t0k"
+nap = asyncio.sleep
+BR.asyncio = NS(**{k: getattr(asyncio, k) for k in ("wait_for", "TimeoutError", "get_running_loop", "Lock", "ensure_future") if hasattr(asyncio, k)}, sleep=lambda *_: nap(0))
+H = {"x-bridge-token": "t0k"}
+ME = "U1234567"
+FP = BR.fp(ME)
+BUY = {"sec": "STK", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 2, "kind": "LOC", "lmt": 56.9}
+
+
+async def link(ib):
+    ln = BR.Link(ib)
+    await ln.connect_once()
+    return ln
+
+
+async def send(ib, o):
+    return await BR.route(await link(ib), "POST", "/order", H, json.dumps(o).encode())
+
+
+def go(c):
+    return asyncio.run(c)
+
+
+# ١ الحسابُ المقصودُ وحده، والأصلُ قراءة
+def who(*accts):
+    ln = go(link(IB(list(accts))))
+    return ln.connected(), ln.refused, ln.ib.conn
+
+
+YES, NO = (True, False, True), (False, True, False)
+env(IBKR_MODE="live")
+ok = [who(ME) == YES, who("DU1234567") == NO, who(ME, "U7654321") == NO, who() == NO]
+env(IBKR_MODE="live", IBKR_ACCT=FP)
+ok += [who(ME) == YES, who("U7654321") == NO]
+env()
+ok += [who(ME) == NO, who("DU1234567") == YES]
+check(all(ok), "١ لا يُقبل في وضع الأساسيّ إلا حسابٌ واحدٌ يبدأ بـU، ومتى حُفظت بصمتُه فهو وحده — ولا يُقبل في وضع التجريبيّ", ok)
+got = []
+for kw in ({}, {"IBKR_LIVE_ORDERS": "yes"}, {"IBKR_ACCT": FP}, {"IBKR_LIVE_ORDERS": "yes", "IBKR_ACCT": FP}):
+    env(IBKR_MODE="live", **kw)
+    ib = IB([ME])
+    got.append((go(send(ib, BUY))[0], ib.kw.get("readonly"), len(ib.placed)))
+check(got == [(403, True, 0)] * 3 + [(200, False, 1)], "١ب لا يخرج أمرٌ إلا وقد اجتمع قرارُ الأوامر وبصمةُ الحساب — وIBKR_READONLY=no للتجريبيّ وحده لا يفتحه", got)
+
+# ٢ أوامرُه
+env(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes", IBKR_ACCT=FP)
+OPT = {"ref": "saqr:main:p1:in", "sym": "SPY", "expiry": "20261224", "strike": 600, "right": "C", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.5}
+bad = [go(send(IB([ME]), o))[0] for o in (OPT, {**BUY, "ref": "saqr:lab-trail:a:in"}, {**BUY, "ref": "saqr:test:drill-2026-12-22-TQQQ:in"}, {**BUY, "sym": "AAPL"}, {**BUY, "sec": "OPT"})]
+check(bad == [422] * 5, "٢ لا عقودَ ولا مختبرَ ولا امتحانَ ولا سهمَ من خارج المسار على الأساسيّ", bad)
+rows = {k: go(send(IB([ME], **kw), {**BUY, "qty": q})) for k, (kw, q) in {"يكفي": (dict(cash=200.0, settled=200.0), 3), "يفوق": (dict(cash=200.0, settled=200.0), 4), "غيرُ مسوّى": (dict(cash=200.0, settled=60.0), 2),
+        "سالب": (dict(cash=-5.0, settled=200.0), 1), "غائب": (dict(cash=200.0, settled=None), 1), "عملةٌ أخرى": (dict(cash=9999.0, settled=9999.0, ccy="SAR"), 1)}.items()}
+codes = {k: v[0] for k, v in rows.items()}
+check(codes == {"يكفي": 200, "يفوق": 422, "غيرُ مسوّى": 422, "سالب": 422, "غائب": 422, "عملةٌ أخرى": 422} and not re.search(r"\d", rows["يفوق"][1]["error"]),
+      "٢ب لا شراءَ فوق النقد المسوّى بالدولار ولو أرسله التطبيق — وما لا تعطيه IBKR لا يُشترى به", codes)
+SELL = {**BUY, "ref": "saqr:main:dip-2026-12-23-TQQQ:out", "side": "SELL", "lmt": 50.0}
+sold = go(send(IB([ME], cash=0.0, settled=0.0, own=2), SELL))[0], go(send(IB([ME], own=1), SELL))[0]
+check(sold == (200, 422), "٢ج والبيعُ لا ينتظر نقداً، ولا يتجاوز ما في الحساب", sold)
+
+# ٣ موافقةُ المالك
+et = lambda d, h, m=0: BR.dt.datetime(2026, 12, d, h, m)          # noqa: E731
+H3 = 3 * 3600
+day = [BR.may_restart(et(*a), up) for a, up in (((22, 10), H3), ((22, 10), H3 - 60), ((22, 17), 9e9), ((22, 1), 9e9), ((22, 2), 9e9), ((26, 12), 9e9), ((27, 19), 9e9))]
+env()
+pd = BR.may_restart(et(22, 17), 3601), BR.may_restart(et(22, 17), 3500)
+env(IBKR_MODE="live", IBKR_ACCT=FP)
+wait = go(link(IB([ME], up=False)))
+check(day == [True, False, False, False, True, False, False] and pd == (True, False),
+      "٣ البوّابةُ لا تطلب موافقةَ المالك آلياً إلا بين 9:15 صباحاً ومنتصف الليل والنصف بالرياض ومرّةً كلَّ ثلاث ساعات — والتجريبيُّ كما كان", f"{day} · {pd}")
+check("جوالك" in wait.health()["err"] and wait.health()["connected"] is False, "٣ب وانتظارُ الموافقة يُقال", wait.health()["err"])
+env(IBKR_MODE="live")
+first = go(link(IB([ME])))
+snap = go(first.snapshot())
+env(IBKR_MODE="live", IBKR_ACCT=FP)
+h1, h2 = first.health(), go(link(IB([ME]))).health()
+env(IBKR_MODE="live")
+h1 = first.health()
+check(h1.get("fp") == FP and "fp" not in h2 and h1["live"] and h1["paper"] is False and h1["readonly"] and snap["paper"] is False and ME not in json.dumps([h1, h2, snap]) and ME[1:] not in FP and len(FP) == 32,
+      "٣ج البصمةُ تُقال مرّةً قبل حفظها، ورقمُ الحساب مقنَّعٌ في الحال واللقطة", f"{h1['account']}")
+
+# بوّابةُ خرجت وعادت: لا يتكرّر الطلب — وأوّلُ مرّةٍ وبعد دخولٍ ناجحٍ ومتى ضغط المالكُ «تحديث» في الحال
+NIGHT, NOON, HR = et(22, 19), et(22, 12), 3600
+
+
+def gate(ago=None, press=False, when=NOON):
+    for f in (BR.ASKED, BR.NOW):
+        BR._drop(f)
+    t0 = 1_800_000_000
+    if ago is not None:
+        Path(BR.ASKED).write_text("1")
+        os.utime(BR.ASKED, (t0 - ago, t0 - ago))
+    if press:
+        Path(BR.NOW).write_text("1")
+    return BR.may_login(when, t0)
+
+
+g = [gate(), gate(when=NIGHT), gate(60), gate(4 * HR), gate(4 * HR, when=NIGHT), gate(60, press=True), gate(60, press=True, when=NIGHT)]
+env(IBKR_MODE="live", IBKR_ACCT=FP)
+Path(BR.ASKED).write_text("1")
+ln = go(link(IB([ME], up=False)))
+kept = os.path.exists(BR.ASKED)
+go(ln.connect_once())
+still = os.path.exists(BR.ASKED)
+ln.ib.up = True
+go(ln.connect_once())
+ln.kill, up0, BR.uptime_s = (lambda: None), BR.uptime_s, (lambda: 9e9)
+rc = go(BR.route(ln, "POST", "/reconnect", H))[0]
+BR.uptime_s = up0
+check(g == [True, True, False, True, False, True, True] and kept and still and not os.path.exists(BR.ASKED) and rc == 202 and BR._drop(BR.NOW),
+      "٣د طلبُ موافقةٍ لم يُجب عنه لا يتكرّر قبل ثلاث ساعاتٍ ولا ليلاً، و«تحديث» يطلبه في الحال، والدخولُ الناجحُ يمحو الانتظار", f"{g} · {rc}")
+
+# ٤ التشغيل
+st = rd("docker/ibgw/start.sh")
+blk = st[st.index('MODE="${IBKR_MODE:-paper}"'):st.index('USER_ID=""')]
+
+
+def start(**kw):
+    r = subprocess.run(["bash", "-c", blk + '\necho "$MODE $RO"'], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", **kw})
+    return r.stdout.strip().split("\n")[-1] if r.returncode == 0 else r.returncode
+
+
+runs = [start(), start(IBKR_READONLY="no"), start(IBKR_MODE="live", IBKR_READONLY="no"), start(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes"), start(IBKR_MODE="live", IBKR_ACCT=FP),
+        start(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes", IBKR_ACCT=FP), start(IBKR_MODE="both")]
+check(runs == ["paper yes", "paper no", "live yes", "live yes", "live yes", "live no", 64] and "TradingMode=${MODE}" in st and '--mode="$MODE"' in st and "ReadOnlyApi=${RO}" in st
+      and st.index("bridge.py; echo") < st.index('if [ "$MODE" = live ]; then python3 /opt/bridge/bridge.py login-gate; fi') < st.index("exec /opt/ibc/scripts/ibcstart.sh"),
+      "٤ البوّابةُ نفسُها تقوم للقراءة في الأساسيّ حتى يجتمع القرارُ والبصمة، ووضعٌ مجهولٌ لا يقوم", runs)
+
+# ٥ مهمّةُ الربط كاملةً — دوكر بديل
+SIM = Path(tempfile.mkdtemp(prefix="sp_d1101w_"))
+BIN = SIM / "bin"
+BIN.mkdir()
+(BIN / "docker").write_text(r'''#!/usr/bin/env python3
+import json, os, sys
+sim, a = os.environ["SIM"], sys.argv[1:]
+s = " ".join(a)
+open(sim + "/calls", "a").write(s[:160] + "\n")
+st = json.load(open(sim + "/state.json"))
+env = dict(l.split("=", 1) for l in open(".env").read().splitlines() if "=" in l)
+if a[0] == "logs":
+    print("2026 IBC: Login as " + st["user"] + " · Trader U1234567"); print(st.get("log", ""))
+elif a[:2] == ["ps", "-q"]:
+    print("abc")
+elif a[:2] == ["compose", "up"] and "ibgw" in a:
+    open(sim + "/ups", "a").write(env.get("IBKR_MODE", "-") + ":" + env.get("IBKR_LIVE_ORDERS", "-") + ":" + ("acct" if env.get("IBKR_ACCT") else "none") + ":" + open(".ibkr/creds").read().split("\n")[0] + "\n")
+elif a[0] == "exec":
+    live = env.get("IBKR_MODE") == "live"
+    if "ibkr_ready.py" in s:
+        print("ready?"); sys.exit(st["ready"])
+    if "/health" in s:
+        ok = st["up"] if live else True
+        d = {"connected": ok, "paper": ok and not live, "live": live, "account": ("U1•••67" if live else "DU•••67") if ok else None, "readonly": env.get("IBKR_LIVE_ORDERS") != "yes" if live else False, "err": None}
+        if ok and live and not env.get("IBKR_ACCT"):
+            d["fp"] = "f" * 32
+        print(json.dumps(d))
+    elif "/snapshot" in s:
+        print(json.dumps({"account": "DU•••67", "paper": True, "ccy": "USD", "summary": {"NetLiquidation": 512.4}}))
+    elif "python3 -" in s:
+        print("CHECK" if "ibkr" in sys.stdin.read() else "?"); sys.exit(st.get("check", 0))
+''')
+for n, body in {"free": "echo 'Mem: 2000'", "df": "echo '/dev 10G'", "sleep": ":"}.items():
+    (BIN / n).write_text(f"#!/bin/sh\n{body}\n")
+for f in BIN.iterdir():
+    f.chmod(0o755)
+W = SIM / "app"
+(W / "scripts/ops").mkdir(parents=True)
+for f in ("scripts/ops/ibkr_setup.sh", "scripts/ops/ibkr_live_check.py", "docker-compose.yml"):
+    shutil.copy(ROOT / f, W / f)
+(W / "scripts/ops/mem_gate.sh").write_text("exit 0\n")
+SEC = {"IBKR_PAPER_USER": "demoUser7", "IBKR_PAPER_PASS": "demoPass7!", "IBKR_LIVE_USER": "realUser9", "IBKR_LIVE_PASS": "realPass9!"}
+
+
+def reset(env_="X=1\nIBKR_BRIDGE_TOKEN=abc\nCOMPOSE_PROFILES=ibkr\n", creds="IBKR_USER=demoUser7\nIBKR_PASS=demoPass7!\n"):
+    shutil.rmtree(W / ".ibkr", ignore_errors=True)
+    (W / ".ibkr").mkdir()
+    (W / ".ibkr/creds").write_text(creds)
+    (W / ".env").write_text(env_)
+
+
+def state():
+    e = dict(x.split("=", 1) for x in (W / ".env").read_text().splitlines() if "=" in x)
+    return e.get("IBKR_MODE"), e.get("IBKR_LIVE_ORDERS"), bool(e.get("IBKR_ACCT")), (W / ".ibkr/creds").read_text().split("\n")[0][10:]
+
+
+def setup(mode, secrets=SEC, **kw):
+    (SIM / "state.json").write_text(json.dumps({"ready": 0, "up": True, "user": "REALUSER9", **kw}))
+    for n in ("calls", "ups"):
+        (SIM / n).write_text("")
+    r = subprocess.run(["bash", "scripts/ops/ibkr_setup.sh", mode], cwd=W, capture_output=True, text=True, timeout=120,
+                       env={"PATH": f"{BIN}:{os.environ['PATH']}", "SIM": str(SIM), "HOME": str(SIM), "IBGW_WAIT_S": "0", **secrets})
+    return r.returncode, r.stdout + r.stderr, (SIM / "ups").read_text().split()
+
+
+reset()
+before = (W / ".env").read_text(), (W / ".ibkr/creds").read_text()
+no1 = setup("live", {k: v for k, v in SEC.items() if "PAPER" in k})
+no2 = setup("live", ready=1)
+no3, no4 = setup("live-orders"), setup("live-readonly")
+same = ((W / ".env").read_text(), (W / ".ibkr/creds").read_text()) == before
+check([x[0] for x in (no1, no2, no3, no4)] == [1] * 4 and same and not any(x[2] for x in (no1, no2, no3, no4)) and "سرّا الحساب الأساسيّ" in no1[1] and "لا يُبدَّل الحسابُ" in no2[1],
+      "٥ بلا سرَّيه، أو قبل أن يجوز التبديل، أو بأوامرَ قبل الربط: لا يتغيّر شيءٌ ولا تُعاد البوّابة")
+late = setup("live", up=False)
+s1 = state()
+wrong = setup("live", up=False, log="Unrecognized Username or Password")
+hs = sum("/health" in x for x in (SIM / "calls").read_text().split("\n"))
+check(late[0] == wrong[0] == 1 and s1 == state() == (None, None, False, "demoUser7") and late[2] == ["live:no:none:IBKR_USER=realUser9", "-:-:none:IBKR_USER=demoUser7"] and hs == 1
+      and "realPass9!" not in (W / ".ibkr/creds").read_text() and "كما كانت" in late[1],
+      "٥ب أوّلُ دخولٍ لم يكتمل يعيد التجريبيَّ ببياناته كما كان — وكلمةٌ خاطئةٌ لا تُجرَّب إلا مرّة", f"{s1} · {hs}")
+a1 = setup("live")
+s2 = state()
+a2 = setup("live-orders")
+s3 = state()
+a3 = setup("live-readonly")
+s4 = state()
+a4 = setup("live-orders", up=False)
+a5 = setup("live-orders", check=1)
+a6 = setup("link", ready=1)
+s5 = state()
+a7 = setup("link")
+s6 = state()
+check((a1[0], s2) == (0, ("live", "no", True, "realUser9")) and "قراءةٌ فقط: نعم" in a1[1] and (a2[0], s3) == (0, ("live", "yes", True, "realUser9")) and "CHECK" in a2[1] and "قراءةٌ فقط: لا" in a2[1]
+      and (a3[0], s4) == (0, ("live", "no", True, "realUser9")) and "CHECK" not in a3[1],
+      "٥ج الدخولُ قراءةً وحفظُ البصمة، ثمّ الأوامرُ بقرارٍ مستقلٍّ ومعها سؤالُ الصلاحية، ثمّ القراءةُ متى أراد", f"{s2} · {s3} · {s4}")
+check(a4[0] == a5[0] == 1 and "جوال" in a4[1] and a6[0] == 1 and s5[0] == "live" and (a7[0], s6) == (0, ("paper", "no", True, "demoUser7")),
+      "٥د دخولٌ فات بعد الربط يُقال ما يُفعل، والعودةُ إلى التجريبيّ لا تكون ولصقر سهمٌ في الأساسيّ", f"{s6}")
+out = "\n".join(x[1] for x in (no1, no2, no3, no4, late, wrong, a1, a2, a3, a4, a5, a6, a7))
+left = [p.name for p in (W / ".ibkr").iterdir() if "realPass9!" in p.read_text()]
+leak = [w for w in ("realUser9", "realPass9!", "demoUser7", "demoPass7!", "U1234567", "f" * 32, "U1•••67") if w.lower() in out.lower()]
+check(not leak and not left and not re.search(r"\d[\d,]*\.\d", "\n".join(x[1] for x in (a1, a2, a3, a4, a5))), "٥ه لا اسمَ ولا كلمةَ ولا بصمةَ ولا مبلغَ من الأساسيّ في السجلّ، ولا نسخةَ من كلمته بعد العودة", leak or left)
+READY = mod("sp_ready", "scripts/ops/ibkr_ready.py")
+full = {"clean": 10, "done": True}
+held = {"positions": [{"bk": {"state": "held"}}]}
+why = [READY.reasons(*x) for x in (("live", {}, full), ("live", {}, {"clean": 9}), ("live", {}, {**full, "hold": {"sym": "TQQQ"}}), ("live", held, full), ("live", {"dip_q": {"side": "BUY"}}, full), ("paper", held, {}), ("paper", {}, {}),
+                                   ("live", {"closed": [{"bk": {"state": "closing"}}]}, full), ("live", {"closed": [{"bk": {"state": "closed"}}]}, full))]
+check([bool(x) for x in why] == [False, True, True, True, True, True, False, True, False] and "9 من 10" in why[1][0], "٥و لا يُربط الأساسيُّ قبل عشر صفقاتٍ بلا خطأ، ولا يُبدَّل حسابٌ وفيه لصقر سهمٌ أو أمر", why[1])
+
+# ٦ مهامُّ الخادم
+ops = rd(".github/workflows/ops.yml")
+sec = re.findall(r"^\s*(IBKR_LIVE_\w+):\s*\$\{\{\s*(.+?)\s*\}\}\s*$", ops, re.M)
+check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && inputs.probe_name == 'live' && secrets.{k} || ''" == v for k, v in sec) and ops.count("secrets.IBKR_LIVE_") == 2,
+      "٦ سرّا الأساسيّ لا يصلان إلا خطوةَ ربطه وحدها", [k for k, _ in sec])
+i = ops.index('          # ‏D1101: ومتى رُبط الحسابُ الأساسيّ لا يخرج')
+blk = re.sub(r"^ {10}", "", ops[i:ops.index("          set -u\n", i)], flags=re.M)
+(W / "job.sh").write_text(blk + "\necho 'النقد 867.42$ · مراكز 2 · +4.3% · 2026-12-22 16:01 · رأسُ المال 1000'\nexit 3\n")
+shutil.copy(ROOT / "scripts/ops/mask_money.py", W / "scripts/ops/mask_money.py")
+
+
+def job(task):
+    r = subprocess.run(["bash", "-e", str(W / "job.sh")], cwd=W, capture_output=True, text=True, env={"PATH": os.environ["PATH"], "T": task})
+    return r.returncode, r.stdout.strip()
+
+
+p0 = job("probe")
+(W / ".env").write_text("IBKR_MODE=live\n")
+p1, p2 = job("probe"), job("ibkr_measure")
+check(p0[0] == p1[0] == p2[0] == 3 and "867.42$" in p0[1] and "867.42$" in p2[1] and p1[1] == "النقد •••$ · مراكز 2 · +4.3% · 2026-12-22 16:01 · رأسُ المال •••",
+      "٦ب والأساسيُّ مربوطٌ يُحجب كلُّ مبلغٍ من سجلّ كلِّ مهمّة — وتبقى النِّسبُ والعدُّ والتاريخُ وحالُ الانتهاء", p1[1])
+MM = mod("sp_mask", "scripts/ops/mask_money.py")
+pairs = {'{"cash":867.42,"qty":2}': '{"cash":•••,"qty":2}', "شراء 2 أسهم بسعر 54.19": "شراء ••• أسهم بسعر •••", "على 50$ أو $50": "على •••$ أو $•••", "1,046 دولار": "••• دولار", "إيداع ae15bbe7 · D1098 · 91%": "إيداع ae15bbe7 · D1098 · 91%"}
+check(all(MM.mask(k) == v for k, v in pairs.items()), "٦ج الحجبُ يمسك المبلغَ بأيّ صيغة", [MM.mask(k) for k in pairs if MM.mask(k) != pairs[k]] or "")
+
+# ٧ سؤالٌ بلا أمر
+LC = mod("sp_livecheck", "scripts/ops/ibkr_live_check.py")
+src = rd("scripts/ops/ibkr_live_check.py")
+
+
+def ask(fee, reject=None, ccy="USD"):
+    class Ev(list):
+        def __iadd__(self, f):
+            self.append(f)
+            return self
+
+    class I:
+        def __init__(self):
+            self.errorEvent = Ev()
+
+        async def connectAsync(self, *a, **k): ...
+
+        async def accountSummaryAsync(self, acct=""):
+            return [NS(account=ME, tag="SettledCash", value="200.55", currency=ccy), NS(account=ME, tag="NetLiquidation", value="200.55", currency=ccy)]
+
+        async def reqContractDetailsAsync(self, c):
+            return [NS(contract=c)]
+
+        async def reqHistoricalDataAsync(self, c, *a):
+            return [NS(close=54.0 if c.symbol == "TQQQ" else 123.0)]
+
+        async def whatIfOrderAsync(self, c, o):
+            if reject == c.symbol:
+                for f in self.errorEvent:
+                    f(1, 201, "Order rejected - reason: No trading permission. Settled cash 200.55 USD")
+                return NS(status="", commission=None, minCommission=None)
+            px = o.lmtPrice / 1.05
+            return NS(status="PreSubmitted", commission=1.7976931348623157e308, minCommission=min(fee, 0.01 * px))
+
+        def disconnect(self): ...
+    fake.IB = I
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = asyncio.run(LC.main())
+    return rc, buf.getvalue()
+
+
+t, f_, n, sar = ask(0.35), ask(1.0), ask(0.35, "UPRO"), ask(0.35, ccy="SAR")
+check(t[0] == 0 and "المتدرّجة" in t[1] and "✘" not in t[1] and f_[0] == 1 and "الثابتة" in f_[1] and n[0] == 1 and "✘ UPRO" in n[1] and "permission" in n[1]
+      and sar[0] == 1 and "ليست الدولار" in sar[1] and not any("200" in x[1] for x in (t, f_, n, sar)) and "placeOrder" not in src,
+      "٧ قبل أوّل إشارة: هل العملةُ الدولار، وهل تكفي الصلاحيةُ لمزاد الصندوقين، وهل العمولةُ متدرّجة — بلا أمرٍ ولا رقمٍ من الحساب", n[1].replace("\n", " ⏎ "))
+
+# ٨ التطبيق
+from app.core.config import settings          # noqa: E402
+from app.services import broker_ibkr as BK    # noqa: E402
+
+defaults = type(settings).model_fields["IBKR_MODE"].default, type(settings).model_fields["IBKR_LIVE_ORDERS"].default
+settings.IBKR_BRIDGE_TOKEN = "t0k"
+
+
+def app(mode, body, orders="no"):
+    settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = mode, orders
+
+    async def get(path, timeout):
+        return dict(body), None
+    BK._get = get
+    return asyncio.run(BK.view())
+
+
+L = {"connected": True, "paper": False, "live": True, "account": "U1•••67", "fp": FP, "readonly": True, "summary": {}}
+D = {"connected": True, "paper": True, "live": False, "account": "DU•••67", "readonly": False, "summary": {}}
+v = [app("live", L), app("live", D), app("paper", L), app("paper", D)]
+dc = rd("docker-compose.yml")
+check(defaults == ("paper", "no") and [x["connected"] for x in v] == [True, False, False, True] and "fp" not in v[0]["health"] and v[1]["snapshot"] is None and v[2]["snapshot"] is None
+      and all(x in dc for x in ("IBKR_MODE=${IBKR_MODE:-paper}", "IBKR_LIVE_ORDERS=${IBKR_LIVE_ORDERS:-no}", "IBKR_ACCT=${IBKR_ACCT:-}")),
+      "٨ الأصلُ تجريبيٌّ وبلا أوامر، والتطبيقُ لا يقبل حساباً مكانَ الآخر، والبصمةُ لا تصل إلى الشاشة", [x["connected"] for x in v])
+print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
+sys.exit(fail)

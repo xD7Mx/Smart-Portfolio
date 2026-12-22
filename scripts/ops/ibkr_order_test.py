@@ -3,16 +3,18 @@
 
   place : أمرُ شراءٍ لا يُنفَّذ (عقدُ بيعٍ بعيدٌ عن السعر بسعر 0.01$)، ثمّ إعادتُه بالعلامة نفسها (لا أمرَ ثانٍ)، ثمّ إلغاؤه،
           ومعه أوامرُ يجب أن يرفضها الوسيط — يعمل والسوقُ مغلق.
+  stop  : ‏D1102 زرُّ الإيقاف — أمرُ شراءِ سهمٍ لا يُنفَّذ (بعشر السعر)، ثمّ «إيقاف» أوامر صقر كما يضغطه المالك: يُلغى الأمرُ عند IBKR ولا يُرسل
+          غيرُه، ثمّ تُعاد كما كانت — يعمل والسوقُ مغلق.
   exits : والسوقُ مفتوح — شراءُ عقدٍ رخيص (0.05–0.30$)، ثمّ أمرا الخروج المودَعان بإلغاءٍ متبادل (الهدفُ ×4، والبيعُ عند 15:45 بتوقيت
           نيويورك)، ثمّ يُلغيان ويُباع العقدُ بسعر الطلب — ليُعرف أنّ IBKR تقبلهما على عقود الخيارات قبل أن يعتمد عليهما صقر.
 
 للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
-    python /app/scripts/ops/ibkr_order_test.py place|exits
+    python /app/scripts/ops/ibkr_order_test.py place|stop|exits
 """
 import asyncio
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, "/app")
 from app.services import broker_ibkr as BK              # noqa: E402
@@ -100,6 +102,37 @@ async def place_test() -> None:
     say(not rest, "لا أمرَ امتحانٍ معلّقٌ بعده", str(len(rest)))
 
 
+async def stop_test() -> None:
+    from app.services import broker_mirror as BM
+    from app.services import saqr_trader as T
+    from app.services.live_quote import yahoo_quotes
+    v = await BK.view()
+    say(bool(v.get("connected")) and str((v.get("snapshot") or {}).get("account") or "").startswith("DU"), "متّصلٌ بالحساب التجريبيّ")
+    st, now = T.load("us"), datetime.now(timezone.utc)
+    c = T.us_clock(now)
+    shut = c is None or now < c[0] - timedelta(hours=1) or now > c[1] + timedelta(hours=1, minutes=10)      # لا تكتب دورةُ صقر الدفترَ في هذه الساعات
+    ready = shut and BM.channel(st, "BUY") == "broker" and not st.get("dip_q")
+    say(ready, "السوقُ مغلق، وأوامرُ صقر مفعّلةٌ ولا أمرَ للمسار في المزاد")
+    px = ((await yahoo_quotes(["TQQQ"])).get("TQQQ") or {}).get("regularMarketPrice")
+    if not v.get("connected") or not ready or not px:
+        say(bool(px), "سعرُ TQQQ")
+        return
+    ref, by = f"saqr:test:stop-{int(time.time())}:test", "امتحانُ زرّ الإيقاف"
+    r, e = await BK.place({"sec": "STK", "sym": "TQQQ", "ref": ref, "side": "BUY", "qty": 1, "kind": "LMT", "lmt": round(px * 0.1, 2)})
+    say(r is not None, "أمرُ شراءِ سهمٍ لا يُنفَّذ معلَّقٌ عند IBKR", f"{(r or {}).get('status')} · {e or ''}")
+    try:
+        done = await T.settings({"broker": False}, "us", by)
+        await asyncio.sleep(4)
+        st = T.load("us")
+        now = await status_of(ref)
+        rest = [x for x in (await snap()).get("orders") or [] if str(x.get("ref") or "").startswith("saqr:")]
+        say(now in ("Cancelled", "ApiCancelled", None) and not rest, "«إيقاف» ألغى الأمرَ عند IBKR ولا أمرَ لصقر بعده", f"{now} · {done[-1:]}")
+        say(BM.channel(st, "BUY") == "off", "ولا يُرسل صقر أمراً وهي موقوفة")
+    finally:
+        await T.settings({"broker": True}, "us", by)
+    say(BM.channel(T.load("us"), "BUY") == "broker", "وأُعيدت كما كانت")
+
+
 async def exits_test() -> None:
     from app.services.market_session import NY
     ny = datetime.now(NY)
@@ -153,9 +186,10 @@ async def exits_test() -> None:
 
 
 mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
-if mode not in ("place", "exits"):
-    print("✘ وضعٌ غيرُ مقبول — place أو exits")
+TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test}
+if mode not in TESTS:
+    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits")
     sys.exit(2)
-asyncio.run(place_test() if mode == "place" else exits_test())
+asyncio.run(TESTS[mode]())
 print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))
 sys.exit(fail)
