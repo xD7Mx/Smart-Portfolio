@@ -449,7 +449,8 @@ jobs:
               # ‏D1095 (المالك 2026-12-21: «ألا يوفّرها IBKR الموجودُ لدينا؟»): يُقرأ داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها — لا أوامر
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
-              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares"; exit 2 ;; esac
+              # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
+              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc) F=ibkr_ibc_doc.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc"; exit 2 ;; esac
               docker exec -i sp_ibgw python - < "scripts/ops/$F" ;;
             ibkr_bars)
               # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم والقياسُ عليه هناك (‏ibkr_measure)
