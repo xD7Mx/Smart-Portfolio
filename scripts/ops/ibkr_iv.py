@@ -37,7 +37,7 @@ def log(*a):
 async def main():
     ib = IB()
     ib.errorEvent += note
-    await ib.connectAsync("127.0.0.1", 4002, clientId=93, timeout=20, readonly=True)
+    await ib.connectAsync("127.0.0.1", 4002, clientId=97, timeout=20, readonly=True)
     out, empty, run = ["s,d,o,h,l,c"], [], 0
     for i, s in enumerate(SYMS):
         c, b = Stock(s, "SMART", "USD"), None
