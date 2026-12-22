@@ -468,7 +468,7 @@ jobs:
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
               # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
               # ‏H066: ‏spreads — معايرةُ فارق البيع على XSP بأسعار العقود القائمة (قراءةٌ وحدها، ويطبع الخلاصة)
-              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; spreads) F=ibkr_spread_calib.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly أو ibc-log أو spreads"; exit 2 ;; esac
+              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; spreads) F=ibkr_spread_calib.py ;; spread-check) F=ibkr_spread_check.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly أو ibc-log أو spreads أو spread-check"; exit 2 ;; esac
               case "$P" in *-weekly) set -- weekly ;; *) set -- ;; esac
               docker exec -i sp_ibgw python - "$@" < "scripts/ops/$F" ;;
             ibkr_bars)
