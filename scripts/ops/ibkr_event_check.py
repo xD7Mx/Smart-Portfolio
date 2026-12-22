@@ -1,10 +1,8 @@
-"""‏H068 (المالك 2026-12-22: «أهدافٌ يومية… وسّع مداركك لكامل عقود السوق الأمريكي») — هل تعرض IBKR لهذا الحساب عقوداً صغيرةَ الوحدة تنتهي كلَّ يوم؟ سؤالٌ بلا أمر.
+"""‏H068 · ‏H078 (المالك 2026-12-22: «أهدافٌ يومية… وسّع مداركك لكامل عقود السوق الأمريكي») — أيُّ عقود «نعم أو لا» اليوميّة تعرضها IBKR لهذا الحساب؟
 
-ثلاثُ عائلات، كلُّها تدفع مبلغاً ثابتاً أو لا شيء (الخسارةُ محدَّدةٌ بثمن العقد، بلا هامش):
-  ١ ‏Cboe الثنائيّ على XSP (‏XSPBW · ‏XSPBX): ‏100$
-  ٢ ‏CME اليوميّ على العقود المستقبليّة (‏ECES · ‏ECNQ …): ‏100$
-  ٣ ‏ForecastEx: دولارٌ واحد
-يطبع: أمعروفٌ العقدُ هنا؟ وآجالَه ودرجاتِه، والطلبَ والعرض، والعمولةَ والقبولَ أو سببَ الرفض («ماذا لو» لا يُرسَل). لا رقمَ حسابٍ ولا رصيد.
+كلُّها تدفع مبلغاً ثابتاً أو لا شيء (الخسارةُ محدَّدةٌ بثمن العقد، بلا هامش). ثبت منها ‏Cboe الثنائيّ على XSP (‏XSPBW). وكان فحصُ عقود CME
+بنوعٍ لا تُعرَف به (‏FOP)، وسجلُّ IBKR نفسُه يذكر لها نوعاً مستقلّاً: ‏EC — فيُعاد الفحصُ به على كلّ مؤشّرٍ وسلعة.
+يطبع: الآجالَ والدرجاتِ والمضاعف، والطلبَ والعرض، والعمولةَ والقبولَ أو سببَ الرفض («ماذا لو» لا يُرسَل). لا رقمَ حسابٍ ولا سرّ.
 """
 import asyncio
 import datetime as dt
@@ -17,11 +15,11 @@ errs: list = []
 
 
 def note(reqId, code, msg, contract=None):
-    if code not in (2104, 2106, 2107, 2108, 2158, 2119):
-        errs.append((code, str(msg)[:200]))
+    if code not in (2104, 2106, 2107, 2108, 2158, 2119, 10090, 10167):
+        errs.append((code, str(msg)[:160]))
 
 
-async def details(ib, sec=40, **kw):
+async def details(ib, sec=25, **kw):
     errs.clear()
     try:
         return await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(**kw)), sec) or []
@@ -30,88 +28,56 @@ async def details(ib, sec=40, **kw):
         return []
 
 
-async def quote(ib, c):
-    t = ib.reqMktData(c, "", False, False)
-    await asyncio.sleep(3.5)
-    ib.cancelMktData(c)
-    f = lambda x: None if x is None or x != x or x == -1 else x      # noqa: E731
-    return f"طلب {f(t.bid)} ×{f(t.bidSize)} · عرض {f(t.ask)} ×{f(t.askSize)} · آخر {f(t.last)} · إغلاق {f(t.close)}"
-
-
-async def whatif(ib, c, q, lmt):
-    errs.clear()
-    o = LimitOrder("BUY", q, lmt)
-    o.tif = "DAY"
-    try:
-        s = await asyncio.wait_for(ib.whatIfOrderAsync(c, o), 20)
-    except Exception as e:                                       # noqa: BLE001
-        return f"لا جواب ({type(e).__name__}) · {errs[:3]}"
-    return f"الحال {getattr(s, 'status', None)} · العمولة {[getattr(s, k, None) for k in ('commission', 'minCommission', 'maxCommission')]} · {str(getattr(s, 'warningText', '') or '')[:200]} · {errs[:3]}"
-
-
-async def show(ib, nm, ds, px, lim, step=1.0):
-    today = dt.datetime.now(NY).strftime("%Y%m%d")
-    cs = [d.contract for d in ds]
-    ex = sorted({c.lastTradeDateOrContractMonth for c in cs if c.lastTradeDateOrContractMonth >= today})
-    print(f"  {nm}: {len(cs)} عقداً · الآجال {ex[:10]} · الأصناف {sorted({c.tradingClass for c in cs})[:6]} · المضاعف {sorted({c.multiplier for c in cs})[:4]}")
-    if ds:
-        d = ds[0]
-        print("   ", d.longName, "·", d.validExchanges[:60], "· أقلُّ تغيّر", d.minTick, "· الساعات", (d.tradingHours or "")[:110], "·", (d.contract.localSymbol or "")[:40])
-    if not (ex and px):
-        return
-    for e in ex[:2]:
-        ks = sorted({c.strike for c in cs if c.lastTradeDateOrContractMonth == e})
-        near = sorted(sorted(ks, key=lambda k: abs(k / px - 0.99))[:3])
-        print(f"    {e}: درجات {len(ks)} من {ks[0]} إلى {ks[-1]} · قرب 1% دون السعر {near}")
-        for k in near[:2]:
-            for r in ("C", "P"):
-                c = next((c for c in cs if c.lastTradeDateOrContractMonth == e and c.strike == k and c.right == r), None)
-                if c:
-                    print(f"      {k:g}{r} · {await quote(ib, c)}")
-        c = next((c for c in cs if c.lastTradeDateOrContractMonth == e and c.strike == near[0] and c.right == "C"), None)
-        if c:
-            print("      ماذا لو:", await whatif(ib, c, 1, lim))
-
-
 async def main():
     ib = IB()
     ib.errorEvent += note
     await ib.connectAsync("127.0.0.1", 4002, clientId=94, timeout=20, readonly=True)
-    ib.reqMarketDataType(4)
-    print("══ البحثُ بالاسم")
-    for q in ("S&P 500", "SPX", "US 500", "Nasdaq 100", "FORECASTX", "XSPBW"):
+    ib.reqMarketDataType(3)
+    today = dt.datetime.now(NY).strftime("%Y%m%d")
+    names: dict = {}
+    print("══ ما يذكر له السجلُّ عقودَ «نعم أو لا» (EC)")
+    for q in ("ES", "NQ", "E-mini Russell 2000", "RTY", "YM", "GC", "CL", "BTC", "Kalshi", "Event Contract"):
+        try:
+            m = await asyncio.wait_for(ib.reqMatchingSymbolsAsync(q), 15) or []
+        except Exception as e:                                   # noqa: BLE001
+            print("  ", q, type(e).__name__)
+            m = []
+        for x in m:
+            if "EC" in (x.derivativeSecTypes or []) or x.contract.secType == "EC":
+                names[(x.contract.symbol, x.contract.primaryExchange)] = (x.contract.secType, (x.contract.description or "")[:50])
+        await asyncio.sleep(1.05)
+    for k, v in names.items():
+        print("  ", *k, v)
+    print("══ العقودُ نفسُها")
+    for (sym, exch), _ in list(names.items())[:12]:
+        ds = await details(ib, secType="EC", symbol=sym, exchange=exch, currency="USD")
+        print(f"  {sym}@{exch} EC ⇐ {len(ds)}", errs[:2])
+        if not ds:
+            continue
+        cs = [d.contract for d in ds]
+        ex = sorted({c.lastTradeDateOrContractMonth for c in cs if c.lastTradeDateOrContractMonth >= today})
+        d = ds[0]
+        print(f"     {d.longName} · الآجال {ex[:8]} · الأصناف {sorted({c.tradingClass for c in cs})[:5]} · المضاعف {sorted({c.multiplier for c in cs})[:4]} · أقلُّ تغيّر {d.minTick}"
+              f" · {(d.contract.localSymbol or '')[:40]} · الحقوق {sorted({c.right for c in cs})}")
+        near = [c for c in cs if c.lastTradeDateOrContractMonth == (ex[0] if ex else "")]
+        ks = sorted({c.strike for c in near})
+        if not ks:
+            continue
+        mid = ks[len(ks) // 2]
+        for c in [c for c in near if abs(ks.index(c.strike) - ks.index(mid)) <= 2][:8]:
+            t = ib.reqMktData(c, "", False, False)
+            await asyncio.sleep(2)
+            ib.cancelMktData(c)
+            f = lambda x: None if x is None or x != x or x == -1 else x      # noqa: E731
+            print(f"       {c.lastTradeDateOrContractMonth} {c.strike:g}{c.right} · طلب {f(t.bid)} ×{f(t.bidSize)} · عرض {f(t.ask)} ×{f(t.askSize)} · آخر {f(t.last)} · إغلاق {f(t.close)}")
+        o = LimitOrder("BUY", 1, 0.5)
+        o.tif = "DAY"
         errs.clear()
         try:
-            m = await asyncio.wait_for(ib.reqMatchingSymbolsAsync(q), 20) or []
+            s = await asyncio.wait_for(ib.whatIfOrderAsync(near[0], o), 12)
+            print("       ماذا لو:", getattr(s, "status", None), getattr(s, "commission", None), errs[:2])
         except Exception as e:                                   # noqa: BLE001
-            m = []
-            errs.append((0, type(e).__name__))
-        hit = [(x.contract.symbol, x.contract.secType, x.contract.primaryExchange, x.derivativeSecTypes, (x.contract.description or "")[:40]) for x in m]
-        print(f"  «{q}»:", [h for h in hit if "FORECAST" in (h[2] or "") or "EC" in (h[3] or []) or h[1] in ("IND", "EC")][:8] or hit[:4], errs[:1])
-        await asyncio.sleep(1.1)
-    print("══ ١ ‏Cboe الثنائيّ")
-    day = (dt.datetime.now(NY) + dt.timedelta(days=1)).strftime("%Y%m")
-    for kw in ({"symbol": "XSP", "tradingClass": "XSPBW"}, {"symbol": "XSP", "tradingClass": "XSPBX"}, {"symbol": "XSPBW"}, {"symbol": "XSPBX"}):
-        for ex in ("CBOE", "SMART"):
-            ds = await details(ib, secType="OPT", exchange=ex, currency="USD", lastTradeDateOrContractMonth=day, **kw)
-            print("  ", kw, ex, "⇐", len(ds), errs[:1])
-            if ds:
-                await show(ib, "الثنائيّ", ds, 734.9, 0.85)
-                break
-    print("══ ٢ ‏CME اليوميّ")
-    fut = await details(ib, secType="CONTFUT", symbol="ES", exchange="CME", currency="USD")
-    print("  العقدُ المستقبليّ:", [(d.contract.localSymbol, d.contract.multiplier) for d in fut][:2], errs[:1])
-    for sym, cl, px in (("ES", "ECES", 7400.0), ("NQ", "ECNQ", None)):
-        ds = await details(ib, 60, secType="FOP", symbol=sym, exchange="CME", currency="USD", tradingClass=cl)
-        print("  ", cl, "⇐", len(ds), errs[:2])
-        if ds:
-            await show(ib, cl, ds, px, 85.0)
-    print("══ ٣ ‏ForecastEx")
-    for sym in ("SPX", "SPXD", "ES", "US500", "SP500", "NDX", "FF"):
-        ds = await details(ib, 30, secType="OPT", symbol=sym, exchange="FORECASTX", currency="USD")
-        print("  ", sym, "⇐", len(ds), errs[:1])
-        if ds:
-            await show(ib, sym, ds, 7349.0 if sym != "FF" else None, 0.85)
+            print("       ماذا لو:", type(e).__name__, errs[:2])
     ib.disconnect()
 
 
