@@ -28,10 +28,11 @@ def even(sh, cost, mn=.35):
     return c
 
 
-def sim(b0, U, a, b, mn=.35, calm=True, panic=True):
+def sim(b0, U, a, b, mn=.35, calm=True, panic=True, dep=0.0):
     """كـ‏rebound_live.sim بأوامر المزاد. يعيد (القيمة، الصفقات، الأيّام)؛ والصفقةُ: (يومُ الشراء، يومُ البيع، المؤشّر، الحال، الربح، الكلفة، الجلسات، الدفعات)."""
     cash, pos, E, T, ds = float(b0), None, [], [], [x for x in U[0].d if a <= x < b]
-    for x in ds:
+    for y, x in zip(ds[:1] + ds, ds):
+        cash += dep if y[:7] != x[:7] else 0.0                        # إيداعٌ أوّلَ كلّ شهر
         if pos:
             K = U[pos["k"]]; i = K.ix.get(x)
             if i is None:
@@ -112,3 +113,6 @@ if __name__ == "__main__":
         for b0 in (200, 1000):
             L.say("QQQ وحده", b0, sim(b0, U[:1], a, b)); L.say("الصاعدُ وحده", b0, sim(b0, U, a, b, panic=False)); L.say("الهابطُ وحده", b0, sim(b0, U, a, b, calm=False))
             L.say("1$ أدنى للعمولة", b0, sim(b0, U, a, b, mn=1.0)); L.say("بلا مزاد (15:55)", b0, L.sim(b0, U, a, b))
+        for dep in (50, 100, 200, 500):                               # المالك 2026-12-21: «الهدفُ مالٌ لا محدود» — وما يصنعه إيداعٌ شهريٌّ مع القاعدة نفسِها
+            E, T, ds = sim(200, U, a, b, dep=dep); put = 200 + dep * (len({x[:7] for x in ds}) - 1)
+            print(f"      200$ ومعها {dep}$ كلَّ شهر: أُودع {put:,.0f}$ ⇐ {E[-1]:,.0f}$ (×{E[-1] / put:.1f})")
