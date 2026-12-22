@@ -466,10 +466,12 @@ jobs:
                 exit 0
               fi
               # ‏H075: ‏iv — التقلّبُ الضمنيُّ اليوميُّ لكبرى الشركات (قراءةٌ وحدها)، يُحفظ بجانب أرشيف العقود ويُجمع معه بـ‏ibkr_archive pack
-              if [ "$P" = iv ]; then
+              if [ "$P" = iv ] || [ "$P" = iv-b ]; then
                 mkdir -p "$HOME/ibkr_opt"
-                docker exec -i sp_ibgw python - < scripts/ops/ibkr_iv.py > "$HOME/ibkr_opt/iv30.tmp" || exit 1
-                if [ -s "$HOME/ibkr_opt/iv30.tmp" ]; then mv "$HOME/ibkr_opt/iv30.tmp" "$HOME/ibkr_opt/iv30.csv.gz"; ls -la "$HOME/ibkr_opt/iv30.csv.gz"; else rm -f "$HOME/ibkr_opt/iv30.tmp"; echo "لا بيانات"; exit 1; fi
+                # ‏H090: ‏iv-b — شركاتٌ لم تدخل أيّ قياسٍ سابق، في ملفٍّ مستقلّ
+                N=iv30; [ "$P" = iv-b ] && { N=iv30b; set -- B; } || set --
+                docker exec -i sp_ibgw python - "$@" < scripts/ops/ibkr_iv.py > "$HOME/ibkr_opt/$N.tmp" || exit 1
+                if [ -s "$HOME/ibkr_opt/$N.tmp" ]; then mv "$HOME/ibkr_opt/$N.tmp" "$HOME/ibkr_opt/$N.csv.gz"; ls -la "$HOME/ibkr_opt/$N.csv.gz"; else rm -f "$HOME/ibkr_opt/$N.tmp"; echo "لا بيانات"; exit 1; fi
                 exit 0
               fi
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
