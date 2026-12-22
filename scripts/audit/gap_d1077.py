@@ -7,7 +7,7 @@
   ٢ بين 9:35 و10:00 بتوقيت نيويورك: الأعمقُ فجوةً أوّلاً، أقربُ سعر تنفيذٍ فوق الافتتاح بـ1٪، أجلُ اليوم، ضمن ربع المحفظة — صفقةٌ واحدةٌ في اليوم
   ٣ لا دخولَ خارج النافذة، ولا دون فجوةٍ 1٪، ولا بفارقٍ واسعٍ، ولا فوق ربع المحفظة — ويُقال السبب
   ٤ الخروجُ بقاعدة التدفّق (×4 · 15:45)، وهدفُ اليوم لا يمسّه
-  ٥ مفعّلٌ ما لم يوقفه المالك، وبطاقتُه في «المسارات» وسطرُه في «المحفظة»، وفرضيّتُه معتمدةٌ بقرارها
+  ٥ موقوفٌ ما لم يفعّله المالك (‏D1098)، وبطاقتُه في «المسارات» وسطرُه في «المحفظة»، وفرضيّتُه مرفوضةٌ بقرارها
 """
 import asyncio
 import json
@@ -118,16 +118,18 @@ check(r and r[0] == "take" and rx and rx[0] == "expiry" and q["stop"] == 0.0 and
 
 # ٥
 st = state()
-on0 = T.cfg(st).get("gap")
+on0 = T.cfg(st).get("gap")                                        # ‏D1098: موقوفٌ افتراضاً — لم تثبت أفضليّتُه على حركة الصناديق نفسِها منذ 2006
+T.apply_settings(st, {"gap": True})
+on1 = T.cfg(st).get("gap")
 T.apply_settings(st, {"gap": False})
 off = T.cfg(st).get("gap")
 paths = (ROOT / "frontend/src/components/saqr/SaqrPaths.tsx").read_text(encoding="utf-8")
 perf = (ROOT / "frontend/src/components/saqr/SaqrPerf.tsx").read_text(encoding="utf-8")
 H = json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"]
 h24 = next((h for h in H if h["id"] == "H024"), {})
-check(on0 is True and off is False and '{ k: "gap", name: "مسار الفجوة"' in paths and '"fwd", "gap", "vol"' in perf and 'gap: "مسار الفجوة"' in perf
-      and h24.get("status") == "adopted" and h24.get("path") == "gap" and "D1077" in (h24.get("ref") or []) and h24.get("source") == "المنافس",
-      "٥ مفعّلٌ ما لم يوقفه المالك، وبطاقتُه وسطرُه في الواجهة، وفرضيّتُه (‏H024) معتمدةٌ بقرارها ومصدرُها المنافس")
+check(on0 is False and on1 is True and off is False and '{ k: "gap", name: "مسار الفجوة"' in paths and '"fwd", "gap", "vol"' in perf and 'gap: "مسار الفجوة"' in perf
+      and h24.get("status") == "rejected" and h24.get("path") == "gap" and {"D1077", "D1098"} <= set(h24.get("ref") or []) and h24.get("source") == "المنافس",
+      "٥ موقوفٌ ما لم يفعّله المالك (‏D1098)، وبطاقتُه وسطرُه في الواجهة، وفرضيّتُه (‏H024) مرفوضةٌ بقرارها ومصدرُها المنافس")
 
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

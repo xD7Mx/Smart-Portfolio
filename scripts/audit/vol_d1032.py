@@ -126,11 +126,12 @@ c4 = T.cfg(T.load("us"))
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 blk = src[src.index("cfg(st).get(\"vol\")):"):src.index("pos = await _hunt(st, now)")] if "cfg(st).get(\"vol\")):" in src else ""
 check(c4.get("trend") and c4.get("fwd") and c4.get("vol") and not c4.get("auto") and "pos = (await _vol_hunt(st, now)) or pos" in blk
-      and 'if p.get("vol"):' in src and "vol_exit(p, bid, now)" in src,
+      and 'if p.get("vol"):' in src and "path_rule(p, bid, now, vol_exit)" in src,   # ‏D1098: وأوامرُ المالك على المركز قبل قاعدته
       "٤ المساراتُ الثلاثةُ معاً والصيدُ المعتادُ موقوف، والدورةُ تصيد زخمَ الحجم في الكتلة نفسِها وتخرج بقاعدته", str({k: c4.get(k) for k in ("trend", "fwd", "vol", "auto")}))
 
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
-check('data-role="sj-vol"' in jr and "p.trend || p.fwd || p.vol" in jr and '"زخم الحجم"' in jr and "{ vol: v }" in jr,
+pf = (ROOT / "frontend/src/components/saqr/SaqrPerf.tsx").read_text(encoding="utf-8")
+check('k="vol" role="sj-vol"' in jr and "{PATH_NAMES[pathOf(p)]}" in jr and 'vol: "زخم الحجم"' in pf and 'p.vol ? "vol"' in pf and "marketApi.saqrSettings({ [k]: v }" in jr,
       "٥ «الصفقات»: سطرُ زخم الحجم وزرُّه، وبطاقاتُه باسمه")
 # ٦ ‏D1057: عقدُ الزخم لا يتجاوز ربعَ المحفظة — دون 1,000$ لا دخول
 _vsrc = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")

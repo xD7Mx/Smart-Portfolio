@@ -734,6 +734,8 @@ python3 scripts/audit/fwd_pivot_d1094.py || _note "$LINENO"   # ‏D1094: لا �
 python3 scripts/audit/measure_d1095.py || _note "$LINENO"   # ‏D1095: القياسُ العادل — كلفةٌ بالدولار وتقلّبٌ لكلّ أجلٍ وتفكيكُ الفضل (H048 · H049)
 python3 scripts/audit/skill_pair_d1096.py || _note "$LINENO"   # ‏D1096: مهارةُ الجهة من زوجٍ بخروجٍ واحد، وعلى الأصل وحده بدلالته (H052)
 python3 scripts/audit/ui_wait_d1097.py || _note "$LINENO"   # ‏D1097: فحوصُ الواجهة تنتظر عناصرَها لا مهلةً ثابتةً وحدها (كـD1081)
+python3 scripts/audit/rebound_d1098.py || _note "$LINENO"   # ‏D1098 · D1099: مسارُ الارتداد كالقاعدة المقيسة يوماً بيوم، وأوامرُ المالك على مراكز المسارات تُنفَّذ (H054 · H055)
+python3 scripts/audit/shares_d1098.py || _note "$LINENO"   # ‏D1098: أسهمُ المسار في حساب IBKR — المحفظةُ هي الحساب، وحدودُ الوسيط على الأسهم
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم
 python3 scripts/audit/state_files_d923.py || _note "$LINENO"   # ‏D923: ملفُّ حالةٍ لا يُقرأ يُنقل جانباً ولا يُكتب فوقه — دفاترُ صقر والخيارات وأوامرُ المستشار

@@ -11,6 +11,7 @@
 - ‏D1070 (المالك 2026-12-16: «أضف حصصَ المختبر وابدأ البناء»): أوامرُ الحساب التجريبيّ — لا تعمل إلا و‏IBKR_READONLY=no،
   وبسقوفٍ هنا لا في التطبيق وحده (الكميّة · المبلغ · عددُ أوامر اليوم)، وكلُّ أمرٍ بعلامة صقر (‏saqr:<الحصّة>:<المركز>:<النوع>)،
   والعلامةُ نفسُها لا تُرسَل مرّتين، والبيعُ لا يتجاوز ما يملكه الحسابُ من العقد، والإلغاءُ لا يمسّ أمراً بغير علامة صقر.
+- ‏D1098: وأسهمُ صندوقَي مسار الارتداد وحدهما (‏IBKR_STK) — بأمرٍ محدَّدٍ لليوم، في التداول (‏LMT) أو في مزاد الإغلاق (‏LOC)، وبسقفَين للعدد والمبلغ.
 """
 from __future__ import annotations
 
@@ -62,6 +63,10 @@ def et_now() -> dt.datetime:
 MAX_QTY = int(os.environ.get("IBKR_MAX_QTY", "6"))
 MAX_NOTIONAL = float(os.environ.get("IBKR_MAX_NOTIONAL", "1500"))
 MAX_DAY = int(os.environ.get("IBKR_MAX_ORDERS_DAY", "60"))
+# ‏D1098: صندوقا مسار الارتداد وبورصةُ إدراج كلٍّ منهما — وما سواهما من الأسهم مرفوض
+STK = dict(x.split(":", 1) for x in os.environ.get("IBKR_STK", "TQQQ:NASDAQ,UPRO:ARCA").split(",") if ":" in x)
+MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
+MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
 REF_RX = re.compile(r"^saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:(in|tp|tx|out|test)$")
 GAT_RX = re.compile(r"^\d{8} \d{2}:\d{2}:\d{2} US/Eastern$")
 WANT = ("NetLiquidation", "TotalCashValue", "BuyingPower", "AvailableFunds", "ExcessLiquidity",
@@ -84,10 +89,30 @@ def orders_on() -> bool:
     return os.environ.get("IBKR_READONLY", "yes") == "no"
 
 
+def check_shares(o: dict) -> tuple[dict | None, str | None]:
+    """‏D1098: أمرُ أسهمٍ صالحٌ بحدوده أو سببُ رفضه — صندوقا مسار الارتداد، شراءً وبيعاً بسعرٍ محدَّدٍ لليوم وحده، في التداول أو في مزاد الإغلاق."""
+    ref, sym, side, qty, lmt, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), o.get("side"), o.get("qty"), num(o.get("lmt")), o.get("kind", "LMT")
+    if not REF_RX.match(ref):
+        return None, "علامةُ الأمر ليست علامةَ صقر"
+    if sym not in STK:
+        return None, "السهمُ ليس من صندوقَي المسار"
+    if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_SHARES:
+        return None, f"عددُ الأسهم خارج حدّه (1–{MAX_SHARES})"
+    if side not in ("BUY", "SELL") or kind not in ("LMT", "LOC") or o.get("tif", "DAY") != "DAY" or o.get("gat") or o.get("oca"):
+        return None, "أمرُ الأسهم محدَّدُ السعر لليوم وحده"
+    if lmt is None or not 0 < lmt <= 2000:
+        return None, "السعرُ المحدَّد غيرُ مقبول"
+    if side == "BUY" and qty * lmt > MAX_SH_NOTIONAL:
+        return None, f"مبلغُ الأمر فوق حدّه ({MAX_SH_NOTIONAL:,.0f}$)"
+    return {"sec": "STK", "ref": ref, "sym": sym, "exch": STK[sym], "side": side, "qty": qty, "kind": kind, "lmt": round(lmt, 2), "gat": None, "oca": None, "tif": "DAY"}, None
+
+
 def check_order(o) -> tuple[dict | None, str | None]:
-    """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة وحدها."""
+    """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة، وأسهمُ صندوقَي الارتداد (‏D1098)."""
     if not isinstance(o, dict):
         return None, "طلبٌ غيرُ مفهوم"
+    if o.get("sec") == "STK":
+        return check_shares(o)
     ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
     if not REF_RX.match(ref):
         return None, "علامةُ الأمر ليست علامةَ صقر"
@@ -244,15 +269,18 @@ class Link:
             return 422, {"error": err}
         old = self._by_ref(q["ref"])
         if old is not None:
-            return 200, {"ref": q["ref"], "id": old.order.orderId, "perm": old.order.permId, "status": old.orderStatus.status, "again": True}
+            return self._said(old, q["ref"], True)
+        if any((getattr(f.execution, "orderRef", "") or "") == q["ref"] for f in list(self.ib.fills())):
+            return 200, {"ref": q["ref"], "id": None, "perm": None, "status": "Filled", "again": True}      # ‏D1098: نُفّذ قبل أن يُعاد الاتّصال فلا أمرَ له في الذاكرة
         today = dt.date.today().isoformat()
         if self.day.get(today, 0) >= MAX_DAY:
             return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
-        from ib_async import Option, LimitOrder, MarketOrder
-        c = Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD")
+        from ib_async import LimitOrder, MarketOrder, Option, Stock
+        stk = q.get("sec") == "STK"
+        c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD")
         got = await asyncio.wait_for(self.ib.qualifyContractsAsync(c), 15)
         if not got or not getattr(got[0], "conId", 0):
-            return 422, {"error": "العقدُ غيرُ موجودٍ عند IBKR"}
+            return 422, {"error": "السهمُ غيرُ موجودٍ عند IBKR" if stk else "العقدُ غيرُ موجودٍ عند IBKR"}
         c = got[0]
         acct = self.accts[0]
         if q["side"] == "SELL":
@@ -271,8 +299,10 @@ class Link:
                 else:
                     loose += rem
             if held < q["qty"] + loose + sum(groups.values()):
-                return 422, {"error": "البيعُ يتجاوز ما يملكه الحسابُ من العقد مع أوامر البيع المعلّقة — لا بيعَ على المكشوف"}
-        od = LimitOrder(q["side"], q["qty"], q["lmt"]) if q["kind"] == "LMT" else MarketOrder(q["side"], q["qty"])
+                return 422, {"error": f"البيعُ يتجاوز ما يملكه الحسابُ من {'السهم' if stk else 'العقد'} مع أوامر البيع المعلّقة — لا بيعَ على المكشوف"}
+        od = MarketOrder(q["side"], q["qty"]) if q["kind"] == "MKT" else LimitOrder(q["side"], q["qty"], q["lmt"])
+        if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
+            od.orderType = "LOC"
         od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], acct, False
         if q["gat"]:
             od.goodAfterTime = q["gat"]
@@ -281,7 +311,17 @@ class Link:
         t = self.ib.placeOrder(c, od)
         self.day[today] = self.day.get(today, 0) + 1
         await asyncio.sleep(1.5)
-        return 200, {"ref": q["ref"], "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": False}
+        return self._said(t, q["ref"], False)
+
+    def _said(self, t, ref: str, again: bool) -> tuple[int, dict]:
+        """حالُ الأمر عند IBKR — وما رفضته ولم يُنفَّذ منه شيءٌ رفضٌ برمزه لا «أُرسل» (‏D1098)؛ ونصُّ الرفض في سجلّ الحاوية."""
+        bad = next((e for e in reversed(getattr(t, "log", None) or []) if getattr(e, "errorCode", 0)), None)
+        if bad is not None and t.orderStatus.status in ("Cancelled", "ApiCancelled", "Inactive") and not num(getattr(t.orderStatus, "filled", 0)):
+            if not again:
+                print(f"• رفضت IBKR الأمرَ {ref}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
+            if bad.errorCode != 202:                    # ‏202 إلغاءٌ طلبناه
+                return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
+        return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again}
 
     async def cancel(self, prefix: str) -> tuple[int, dict]:
         """‏D1070: إلغاءُ أوامر صقر المفتوحة ببادئة علامتها — ولا يمسّ أمراً بغير علامة صقر."""

@@ -48,8 +48,11 @@ const FLOW = { ...OPEN, id: "f1", symbol: "AAPL", type: "put", strike: 327.5, ex
   bid: 1.10, value: 220, pl: 114.7, pl_pct: 109.0 };   // ‏D1030: مسارُ التدفّق
 const VOLP = { ...OPEN, id: "v1", symbol: "NVDA", strike: 194.62, expiry: day(now + 12 * 864e5), qty: 2, entry_px: 1.2, cost: 241.3, trend: false, vol: true,
   bid: 1.5, value: 300, pl: 58.7, pl_pct: 24.3 };   // ‏D1032: زخمُ الحجم
-const ST = (m, on, fl, vo = true) => ({ ...ST0(m), positions: m === "us" ? [OPEN, FLOW, VOLP, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" ? [SHUT] : [],
-  settings: { per_trade: 1500, auto: false, trend: on, fwd: fl, vol: vo, mode: "balanced" },
+const DIP = { ...OPEN, id: "d1", kind: "stock", contract: "TQQQ", symbol: "TQQQ", type: "stock", strike: null, expiry: null, qty: 3, entry_px: 54.2, cost: 163.6, trend: false, dip: true,
+  mode: "calm", idx: "QQQ", n: 2, bid: 55.5, value: 166.5, pl: 1.9, pl_pct: 1.2 };   // ‏D1098: مسارُ الارتداد
+const ST = (m, on, fl, vo = true, di = true, bare = false) => ({ ...ST0(m), positions: m === "us" && !bare ? [DIP, OPEN, FLOW, VOLP, { ...OPEN, id: "p2", symbol: "MSFT", trend: false }] : [], closed: m === "us" && !bare ? [SHUT] : [],
+  settings: { per_trade: 1500, auto: false, dip: di, trend: on, fwd: fl, vol: vo, mode: "balanced" },
+  dip: { date: day(now), at: iso(now - 600e3), next_at: "23:50", why: "المؤشران فوق سعر الشراء: QQQ عند 677.21 ويُشترى عند 614.62." },
   vol: { at: iso(now - 600e3), date: day(now), regime: "up", vix: 15.2, bought: 1, signals: [{ symbol: "NVDA", ratio: 3.0, chg: 2.0 }], skipped: {} }, fwd: { at: iso(now - 600e3), regime: "down", want: "put", open: 1, today: 1, bought: 1, skipped: {} },
   trend: { at: iso(now - 600e3), regime: "up", bought: 0, skipped: {}, per_trade: 1500,
     picks: [{ symbol: "SPY", strike: 680, expiry: day(now + 44 * 864e5), dte: 44, ask: 21.4, price: 680, qty: 0, cost: 2140, state: "over" }] } });
@@ -60,14 +63,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const errs = [], posts = [];
-  let on = true, fl = true, vo = true;
+  let on = true, fl = true, vo = true, di = true, bare = false;
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.removeItem("sp_saqr_tab"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
-    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; if (b.vol !== undefined) vo = !!b.vol; return r.fulfill(body(ST("us", on, fl, vo))); }
-    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl, vo)));
+    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.trend !== undefined) on = !!b.trend; if (b.fwd !== undefined) fl = !!b.fwd; if (b.vol !== undefined) vo = !!b.vol; if (b.dip !== undefined) di = !!b.dip; return r.fulfill(body(ST("us", on, fl, vo, di, bare))); }
+    if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : "us", on, fl, vo, di, bare)));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     return r.fulfill(body([]));
   });
@@ -80,10 +83,21 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const cards = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-trade"], [data-role="sj-pick"]')].map(c => ({
     role: c.getAttribute("data-role"), state: c.getAttribute("data-state"), sym: c.querySelector(".sj-sym")?.textContent || "", pl: c.querySelector('[data-role="sj-pl"]')?.textContent || "",
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
-  const o = cards.find(c => c.state === "open"), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
+  const o = cards.find(c => c.state === "open" && /XLF/.test(c.sym)), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
   const fc = cards.find(c => /AAPL 327\.5/.test(c.sym));
   say(fc && /مسار التدفّق/.test(fc.txt) && /عند 1\.56/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
     `${label}: ٨ ‏D1030 بطاقةُ مسار التدفّق (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند ثلاثة أضعاف (1.56 — ‏D1034) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
+  /* ‏D1098: مسارُ الارتداد أوّلاً — سطرُه بما ينتظره ووقتِ قراره وزرُّه، وبطاقتُه بمؤشّره وأسهمه ودفعته وخروجه بلا شريطِ أجل */
+  const dc = cards.find(c => /TQQQ/.test(c.sym));
+  const bars = () => page.locator('[data-role="sj"] .sj-bar').evaluateAll(bs => bs.map(b => b.getAttribute("data-role")));
+  const b0 = await bars();
+  const d1 = (await page.locator('[data-role="sj-dip-status"]').textContent().catch(() => "")) || "";
+  const hold = await page.locator('[data-role="sj-trade"]').filter({ hasText: "TQQQ" }).locator(".sj-hold").count();
+  await page.locator('[data-role="sj-dip-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
+  const d2 = (await page.locator('[data-role="sj-dip-state"]').textContent().catch(() => "")) || "";
+  say(b0[0] === "sj-dip" && dc && /مسار الارتداد/.test(dc.txt) && /هبوط QQQ/.test(dc.txt) && /3 أسهم بسعر 54\.20/.test(dc.txt) && /الدفعة 2 من 4/.test(dc.txt) && /عند الارتداد/.test(dc.txt) && !hold
+      && /614\.62/.test(d1) && /23:50/.test(d1) && posts.some(b => b.dip === false && b.market === "us") && /موقوف/.test(d2),
+    `${label}: ١١ ‏D1098 مسارُ الارتداد أوّلُ السطور بما ينتظره ووقتِ قراره، وزرُّه يرسل ‏{dip: false}، وبطاقتُه بأسهمها ودفعتها وخروجها`, JSON.stringify({ b0, dc: (dc || {}).txt, d1, d2, hold }).slice(0, 420));
   const f1 = (await page.locator('[data-role="sj-flow-status"]').textContent().catch(() => "")) || "";
   await page.locator('[data-role="sj-flow-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
   const f2 = (await page.locator('[data-role="sj-flow-state"]').textContent().catch(() => "")) || "";
@@ -95,16 +109,16 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const v2 = (await page.locator('[data-role="sj-vol-state"]').textContent().catch(() => "")) || "";
   say(vc && /زخم الحجم/.test(vc.txt) && /عند 1\.80/.test(vc.txt) && /وقف 0\.60/.test(vc.txt) && /إشاراتُ اليوم 1/.test(v1) && posts.some(b => b.vol === false && b.market === "us") && /موقوف/.test(v2),
     `${label}: ١٠ ‏D1032 بطاقةُ زخم الحجم (‏NVDA) باسمها وجنيِها (1.80) ووقفِها (0.60)، وسطرُه (إشاراتُ اليوم 1) وزرُّه يرسل ‏{vol: false}`, JSON.stringify({ vc: (vc || {}).txt, v1, v2 }).slice(0, 300));
-  say(cards.filter(c => c.role === "sj-trade").length === 4 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
+  say(cards.filter(c => c.role === "sj-trade").length === 5 && o && /XLF 50/.test(o.sym) && /\+26\.1%/.test(o.pl) && /\+\$118\.05/.test(o.pl)
       && o.steps.join() === "pick:done,entry:done,exit:now" && /3 بسعر 1\.50/.test(o.txt) && /بلا هدفٍ ولا وقف/.test(o.txt)
       && c && /XLE 90/.test(c.sym) && c.steps.join() === "pick:done,entry:done,exit:done" && /بيع بسعر 2\.40/.test(c.txt) && /\+58\.9%/.test(c.pl),
     `${label}: ٢ بطاقةٌ لكلّ صفقةٍ من القاعدة وحدها بمراحلها: ‏XLF مفتوحةٌ (دخولٌ 3 بسعر 1.50 · ربحٌ ‏+26.1٪) و‏XLE مغلقةٌ بخروجها (بيعٌ بسعر 2.40 · ‏+58.9٪)`,
     JSON.stringify(cards).slice(0, 500));
   say(k && /SPY 680/.test(k.sym) && /لم يُدخل/.test(k.txt) && /\$2,140/.test(k.txt) && /\$1,500/.test(k.txt) && k.steps.join() === "pick:done,entry:next,exit:next",
     `${label}: ٣ ترشيحٌ فوق حدّ الصفقة بطاقةٌ «لم يُدخل» بكلفته (2,140$) والحدّ (1,500$)`, JSON.stringify(k || {}).slice(0, 300));
-  const s1 = (await page.locator('[data-role="sj-status"]').textContent().catch(() => "")) || "";
-  await page.locator('[data-role="sj-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
-  const s2 = (await page.locator('[data-role="sj-state"]').textContent().catch(() => "")) || "";
+  const s1 = (await page.locator('[data-role="sj-trend-status"]').textContent().catch(() => "")) || "";
+  await page.locator('[data-role="sj-trend-toggle"]').click().catch(() => {}); await page.waitForTimeout(500);
+  const s2 = (await page.locator('[data-role="sj-trend-state"]').textContent().catch(() => "")) || "";
   say(/السوق صاعد/.test(s1) && posts.some(b => b.trend === false && b.market === "us") && /موقوف/.test(s2),
     `${label}: ٤ سطرُ الحال (السوق صاعد) وزرُّ الإيقاف يرسل ‏{trend: false}`, JSON.stringify({ s1, s2, posts }));
   if (SHOTS) await page.locator('[data-role="sj"]').screenshot({ path: `${SHOTS}/sj-${vp.width}-${theme}.png` });
@@ -117,6 +131,12 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return { minT: Math.round(minT), minF, over: Math.round(over), rtl: getComputedStyle(root).direction, docOver: document.documentElement.scrollWidth - W };
   });
   say(m.minT >= 32 && m.minF >= 9.5 && m.over <= 1 && m.docOver <= 1 && m.rtl === "rtl", `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 بلا فيضٍ واتّجاهٌ من اليمين`, JSON.stringify(m));
+  /* ‏D1098: مسارٌ موقوفٌ بلا مركزٍ لا سطرَ له — والارتدادُ وحده باقٍ */
+  on = fl = vo = false; di = true; bare = true;
+  await page.reload({ waitUntil: "load" }).catch(() => {}); await page.waitForSelector('[data-role="sj-dip"]', { timeout: 20000 }).catch(() => {}); await paint(); await page.waitForTimeout(400);
+  const b1 = await bars();
+  if (SHOTS) await page.locator('[data-role="sj"]').screenshot({ path: `${SHOTS}/sj-bare-${vp.width}-${theme}.png` }).catch(() => {});
+  say(b1.join() === "sj-dip", `${label}: ١٢ ‏D1098 المساراتُ الموقوفةُ بلا مراكز لا سطورَ لها — سطرُ الارتداد وحده`, b1.join());
   await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await page.waitForTimeout(700);
   const navSa = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
   const selSa = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");

@@ -542,7 +542,7 @@ export default function SaqrDesk() {
   );
   const unreal = s.positions.reduce((a, p) => a + p.pl, 0);
   /* ‏D1036: المساراتُ العاملة — والتداولُ الآليُّ المعتادُ زرُّه حين لا مسارَ يعمل وحده (لا يُخلط بها) */
-  const paths = sa ? 0 : (["trend", "fwd", "vol"] as const).filter(k => !!(s.settings as any)?.[k]).length;
+  const paths = sa ? 0 : (["dip", "trend", "fwd", "gap", "vol"] as const).filter(k => !!(s.settings as any)?.[k]).length;
   const busy = s.running?.on || run.isPending;
 
   return (
@@ -551,10 +551,10 @@ export default function SaqrDesk() {
       <header key={market} className="sq-head">
         <span className="sq-id"><SaqrEmblem size={30} live={s.on && sesOpen} /><b>صقر {sa ? "السعوديّ" : "الأمريكيّ"}</b>
           {sa ? <span className={"sq-pill " + (s.on ? (sesOpen ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{s.on ? (sesOpen ? "يعمل الآن" : "يعمل في الجلسة") : "موقوف"}</span>
-            : paths ? <span className={"sq-pill " + (sesOpen ? "s-open" : "s-pre")} data-role="sq-state">{`${paths} ${paths === 1 ? "مسارٌ يعمل" : "مسارات تعمل"}`}</span>
+            : paths ? <span className={"sq-pill " + (sesOpen ? "s-open" : "s-pre")} data-role="sq-state">{paths === 1 ? "مسارٌ واحد يعمل" : paths === 2 ? "مساران يعملان" : `${paths} مسارات تعمل`}</span>
             : <span className={"sq-pill " + (s.settings?.auto ? (sesOpen ? "s-open" : "s-pre") : "s-pre")} data-role="sq-state">{s.settings?.auto ? (sesOpen ? "يتداول آلياً" : "آليٌّ في الجلسة") : "ينفّذ أوامرك"}</span>}
         </span>
-        <span className="sq-sub">{sa ? "أسهمُ الشركات" : paths ? "مساراتٌ مقيسة" : "عقودُ الخيارات الطويلة"} · التنفيذُ بأسعار السوق الحقيقية</span>
+        <span className="sq-sub">{sa ? "أسهمُ الشركات" : paths === 1 ? "مسارٌ مقيس" : paths ? "مساراتٌ مقيسة" : "عقودُ الخيارات الطويلة"} · التنفيذُ بأسعار السوق الحقيقية</span>
         {owner && (
           <span className="sq-acts">
             <button type="button" className="btn-ghost sq-btn" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" title={s.running?.msg || "دورةٌ الآن"}>

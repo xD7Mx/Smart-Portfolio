@@ -425,7 +425,7 @@ async def _review(st: dict, now: datetime, snap: dict, reg: dict | None, g: dict
                 p.update(bid=bid, marked=SQ._iso())
             if last:
                 p["S"] = last
-            r = hi52_exit(p, last, now)
+            r = SQ.path_rule(p, bid, now) or (None if p.get("owner") else hi52_exit(p, last, now))   # ‏D1098: أوامرُ المالك على المركز تتقدّم
             if r and bid:
                 c = SQ.sell(st, p["id"], bid, r[0], r[1])
                 if c:

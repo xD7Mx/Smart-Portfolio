@@ -10,24 +10,29 @@ import { money, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
-type P = { k: "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string };
+type P = { k: "dip" | "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string; limTxt?: string };
 /* ‏D1089 (المالك: «اعتمد 3 بالمئة»): الحدُّ 200$ أو ربعُ المحفظة الصغيرة، ومتى زاد 3٪ منها على 200$ فهو الحدّ — وللتدفّق لليوم كلِّه */
 const dayLimit = (s: SaqrState) => Math.round(Math.max(Math.min(200, (s.equity || 0) * 0.25), (s.equity || 0) * 0.03)) || null;
 const PATHS: P[] = [
+  /* ‏D1098 (المالك 2026-12-21: «أريد أن أرى المحفظةَ خضراء… والأهمّ أن تنجح برأس مالٍ ابتدائيٍّ 200 دولار»): القاعدةُ وقياسُها في ‏scripts/research/saqr_paths/rebound_close.py */
+  { k: "dip", name: "مسار الارتداد", rule: "هبوطٌ حاد في QQQ أو SPY يُشترى بسعر الإغلاق بأسهم TQQQ أو UPRO: أربع دفعات في السوق الصاعد، ومرةٌ بنصف النقد في الهابط.",
+    exit: "عند الارتداد والمركز رابح. وبأيّ نتيجةٍ إذا نزل المؤشر دون متوسط 200 يوم، أو بعد 10 جلسات في السوق الهابط.",
+    proof: "20 سنة بأسعار QQQ وSPY من IBKR وعمولاتها المتدرّجة: 200$ صارت 2,032$ (+12% في السنة)، ونجح 91% من 266 صفقة، و17 سنةً رابحة من 21، وأعمق هبوطٍ −37%.", limit: () => null, limLab: "حجم الدخول", limTxt: "حتى كامل النقد" },
+  /* المساراتُ الأربعةُ السابقة: أُعيد قياسُها على حركة الصندوق أو السهم نفسِه بلا تسعير عقود (‏scripts/research/saqr_paths/old_paths.py) فلم تثبت أفضليّتُها */
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، وعقدٌ لكل 2,000$ من المحفظة حتى ستة.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
-    proof: "22 سنة: +25.5% للصفقة مقابل +0.6% للدخول العشوائي في النصفين، و+105% على أسعار الراصد (331 صفقة).", limit: dayLimit, limLab: "حدّ اليوم" },   /* ‏D1056 · ‏D1089 */
+    proof: "أُعيد قياسه على حركة الصناديق نفسها منذ 2006: −0.06% في اليوم، فلا أفضلية مثبتة.", limit: dayLimit, limLab: "حدّ اليوم" },   /* ‏D1056 · ‏D1089 */
   /* ‏D1077 (المالك 2026-12-17: «الماضي هو دليلُ وإثباتُ المستقبل»): من صفقة المنافس الثاني، مقيسٌ بمعاييرنا */
   { k: "gap", name: "مسار الفجوة", rule: "يفتح SPY أو QQQ أو IWM هابطاً 1% أو أكثر: عقد شراءٍ لأجل اليوم فوق الافتتاح بـ1%، صفقةٌ واحدة في اليوم.",
     exit: "عند ×4، وإلا قبل إغلاق اليوم، بلا وقف.",
-    proof: "22 سنة: +48.7% للصفقة في النصفين مقابل −18.5% لكل الأيام، وسنتان بالساعة +31.7% مقابل −34.8%.",
+    proof: "أُعيد قياسه على حركة الصناديق نفسها منذ 2006: +0.02% في اليوم مقابل +0.01% لكل الأيام، فلا أفضلية مثبتة.",
     limit: dayLimit },
   { k: "vol", name: "زخم الحجم", rule: "سهمٌ بحجمٍ فوق 150% من متوسطه في يومٍ صاعد، والسوق صاعدٌ أو الخوف منخفض.",
     exit: "عند +50% أو −50%، وإلا قبل الانتهاء بيومين.",
-    proof: "22 سنة: 61 مساراً يتفوّق على الدخول العشوائي في النصفين، ولا شيء عشوائياً.", limit: () => 250 },
+    proof: "أُعيد قياسه على السهم نفسه منذ 2006: −0.04% عن أيامه المعتادة، فلا أفضلية مثبتة.", limit: () => 250 },
   { k: "trend", name: "قاعدة الاتّجاه", rule: "شراءٌ عند السعر لصناديق المؤشرات والقطاعات والسوق صاعد، بأجلٍ أقربه إلى 45 يوماً.",
     exit: "قبل الانتهاء بيومين، بلا هدفٍ ولا وقف.",
-    proof: "22 سنة: الفوز 42% ومتوسط الصفقة نحو +11% للصناديق.", limit: s => (s.settings?.per_trade as number) || null },
+    proof: "أُعيد قياسه على الصناديق نفسها منذ 2006: +0.5% في الشهر والسوق صاعد مقابل +1.6% في غيره، فلا أفضلية مثبتة.", limit: s => (s.settings?.per_trade as number) || null },
 ];
 
 /* ‏D1060: مسارُ صقر السعوديّ — القمّةُ السنوية */
@@ -52,10 +57,13 @@ export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; o
   const usd = money(s.ccy);
   const [open, setOpen] = useState<string | null>(null);   /* مطويّةٌ كلُّها افتراضاً، ويُفتح واحدٌ في كلّ مرّة */
   const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
+  const all = market === "sa" ? PATHS_SA : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
+  const live = all.filter(p => p.k === "dip" || p.k === "hi52" || isOn(p)), idle = all.filter(p => !live.includes(p));   // ‏D1098: العاملُ أوّلاً، والموقوفُ تحته بعنوانه
   return (
     <section className="sqx" data-role="sqx">
-      {(market === "sa" ? PATHS_SA : PATHS).map(p => {
-        const on = !!(s.settings as any)?.[p.k];
+      {[...live, null, ...idle].map(p => {
+        if (!p) return idle.length ? <h3 key="idle" className="sq-sec-h" data-role="sqx-idle">مسارات موقوفة</h3> : null;
+        const on = isOn(p);
         const lim = p.limit(s);
         const cap = capOf(s, p.k, usd);
         const isOpen = open === p.k;
@@ -82,7 +90,7 @@ export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; o
                   <div><dt>القاعدة</dt><dd>{p.rule}</dd></div>
                   <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
                   <div><dt>القياس</dt><dd>{p.proof}</dd></div>
-                  <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر"}</dd></div>
+                  <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{p.limTxt || (lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر")}</dd></div>
                   {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.at} /> {cap.note}</dd></div>}
                 </dl>
               </div>

@@ -12,7 +12,11 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   value: number; pl: number; pl_pct: number | null; alert?: string; marked?: string; managed?: boolean;
   owner?: boolean; tp_pct?: number | null; sl_pct?: number | null; take_x?: number | null;
   tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean;
-  hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number; gap?: boolean; gap_pct?: number };   // ‏D1077: مسارُ الفجوة   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
+  hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number; gap?: boolean; gap_pct?: number;   // ‏D1077: مسارُ الفجوة   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
+  /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
+  dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number };
+/* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */
+export type DipMeta = { date?: string; at?: string; next_at?: string; err?: string | null; why?: string; done?: boolean };
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
@@ -43,7 +47,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
@@ -55,7 +59,7 @@ export type SaqrState = {
   market: Market; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
-  record?: Partial<Record<"trend" | "fwd" | "vol" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
+  record?: Partial<Record<"dip" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
   win_rate: number | null; realized: number; fees: number;
   today: { wins: number; losses: number; realized: number; new: number };
   exposure: { contracts: number; cost: number; value: number; ret: number | null };
@@ -75,6 +79,7 @@ export type SaqrState = {
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم
   /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
   budget_advice?: BudgetAdvice | null;
+  dip?: DipMeta | null;                                             // ‏D1098
   trend?: TrendMeta | null;
   hi52?: { at: string; date: string | null; why?: string; bought?: number; seats?: number; budget?: number; skipped?: Record<string, string>;
     signals?: { symbol: string; name?: string | null; price: number; hi: number; value: number; over: number }[] } | null;   // ‏D1060
@@ -110,7 +115,8 @@ export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: 
 /* ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في حساب IBKR التجريبيّ — نتائجُها من تنفيذات IBKR */
 export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed: number; wins: number; pl: number; open: number; slip: number[] };
 export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; main: SleeveAgg;
-  labs: Record<string, SleeveAgg & { label: string; capital: number }> };
+  labs: Record<string, SleeveAgg & { label: string; capital: number }>;
+  drill?: { clean: number; need: number; done: boolean; why: string | null } | null };   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null } };
 export function useBroker(enabled: boolean) {
@@ -159,4 +165,6 @@ export const held = (from?: string | null, to?: string | null) => {
   const v = Math.max(0, m), d = Math.floor(v / 1440), h = Math.floor((v % 1440) / 60), mm = v % 60;
   return d ? (h ? `${d} ي ${h} س` : `${d} ي`) : h ? (mm ? `${h} س ${mm} د` : `${h} س`) : `${mm} د`;
 };
+/* ‏D1098: عددُ الأسهم مع معدوده — «سهم واحد · سهمان · 3 أسهم · 16 سهماً» */
+export const sharesOf = (n: number): [string, string] => (n === 1 ? ["", "سهم واحد"] : n === 2 ? ["", "سهمان"] : [`${n}`, n % 100 >= 3 && n % 100 <= 10 ? "أسهم" : "سهماً"]);
 export const tone = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "pos" : "neg");

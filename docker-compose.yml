@@ -119,6 +119,10 @@ services:
       - IBKR_MAX_QTY=6
       - IBKR_MAX_NOTIONAL=1500
       - IBKR_MAX_ORDERS_DAY=60
+      # ‏D1098: أسهمُ صندوقَي مسار الارتداد وحدهما — بعددها ومبلغها
+      - IBKR_STK=TQQQ:NASDAQ,UPRO:ARCA
+      - IBKR_MAX_SHARES=300
+      - IBKR_MAX_SH_NOTIONAL=10000
       - IBKR_BRIDGE_TOKEN=${IBKR_BRIDGE_TOKEN:-}
       - IBGW_XMX=512m
     volumes:

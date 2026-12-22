@@ -28,6 +28,8 @@ const SIDE: Record<string, string> = { BOT: "شراء", BUY: "شراء", SLD: "�
 /* ‏D1067: حالُ الأمر في سجلّ IBKR بالعربية — وما لا يُعرف يُعرض كما جاء */
 const STATUS: Record<string, string> = { Filled: "منفَّذ", Cancelled: "ملغى", ApiCancelled: "ملغى", Inactive: "غير نشط", Submitted: "مُرسَل",
   PreSubmitted: "بانتظار التفعيل", PendingSubmit: "قيد الإرسال", PendingCancel: "قيد الإلغاء" };
+const OTYPE: Record<string, string> = { MKT: "بسعر السوق", MOC: "بسعر الإغلاق", STP: "وقف", TRAIL: "وقفٌ متحرّك" };
+const LIMIT: Record<string, string> = { LMT: "محدَّد عند", LOC: "بسعر الإغلاق في حدّ" };
 /* ‏IBKR تعطي متوسّطَ تكلفة العقد مضروباً في مضاعفه (100) وسعرَه السوقيَّ للسهم الواحد — فيُعرضان بوحدةٍ واحدة */
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
@@ -109,8 +111,18 @@ export default function SaqrBroker() {
       {sl && (
         <div className="sqb-sleeves" data-role="sqb-sleeves">
           <ul className="sqb-list">
-            <Sleeve name="حصّة صقر" a={sl.main} usd={usd} susd={susd} sub="مسار التدفّق" />
-            {Object.entries(sl.labs).map(([k, L]) => <Sleeve key={k} name="المختبر" a={L} usd={usd} susd={susd} sub={L.label} />)}
+            <Sleeve name="حصّة صقر" a={sl.main} usd={usd} susd={susd} sub="صفقات المسارات" />
+            {/* ‏D1098: حصّةُ المختبر تظهر متى كان لها أمرٌ واحدٌ على الأقلّ */}
+            {Object.entries(sl.labs).filter(([, L]) => L.sent > 0).map(([k, L]) => <Sleeve key={k} name="المختبر" a={L} usd={usd} susd={susd} sub={L.label} />)}
+            {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
+            {sl.drill && (
+              <li className="sqb-sleeve" data-role="sqb-drill">
+                <span className="t">امتحان التنفيذ</span>
+                <span className="v"><Num v={`${sl.drill.clean}`} /> من <Num v={`${sl.drill.need}`} /></span>
+                <span className="d">{sl.drill.done ? "اكتمل: نُفّذت الصفقات المتتالية بلا خطأ."
+                  : sl.drill.why || "سهمٌ واحد يُشترى عند الإغلاق ويُباع عند إغلاق اليوم التالي، تمهيداً للحساب الأساسي."}</span>
+              </li>
+            )}
           </ul>
         </div>
       )}
@@ -147,7 +159,7 @@ export default function SaqrBroker() {
                 <li key={`o-${i}`}>
                   <span className="t">{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</span>
                   <span className="v"><Num v={`${o.qty ?? "—"}`} /></span>
-                  <span className="d">{o.type === "LMT" && o.lmt != null ? <>محدَّد عند <Num v={usd(o.lmt)} /></> : o.type} · {o.status}</span>
+                  <span className="d">{LIMIT[o.type] && o.lmt != null ? <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type} · {STATUS[o.status] || o.status}</span>
                 </li>
               ))}
             </ul>

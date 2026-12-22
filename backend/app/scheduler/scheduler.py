@@ -493,6 +493,20 @@ async def job_saqr_cycle():
         logger.error(f"صقر: {e}")
 
 
+async def job_saqr_auction():
+    """صقر (‏D1098): دقائقُ مزاد الإغلاق لمسار الارتداد — القرارُ قبله بعشر دقائق وتسجيلُ ما نُفّذ بعده بدقيقة؛ وما سواها يعود فوراً."""
+    try:
+        from app.services import saqr_trader as SQ
+        await SQ.auction()
+    except Exception as e:
+        logger.error(f"صقر/مزادُ الإغلاق: {e}")
+    try:                                                          # ‏D1100: وامتحانُ التنفيذ بعده — سهمٌ واحدٌ على الحساب التجريبيّ حتى تكتمل عشرُ صفقاتٍ نظيفة
+        from app.services import broker_drill as BD
+        await BD.tick()
+    except Exception as e:
+        logger.error(f"امتحانُ التنفيذ: {e}")
+
+
 async def job_uoa():
     """‏D1014: الصفقاتُ غيرُ الاعتيادية في الخيارات الأمريكية — رصدٌ ومتابعةٌ كلَّ نصف ساعة (‏D1016: حصّةُ المصدر) والسوقُ في جلسته الرسمية وحدها."""
     try:
@@ -1097,6 +1111,8 @@ def start_scheduler():
     _scheduler.add_job(job_option_book, CronTrigger(day_of_week=US_TRADING_DAYS, hour=22, minute=20), id="option_book_daily", replace_existing=True)
     # ‏D763: صقر — وكيلُ التداول الآليّ: كلَّ خمس دقائق في نافذة الجلسة الأمريكية من الاثنين إلى الجمعة
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
+    # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
+    _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017
     _scheduler.add_job(job_presession, CronTrigger(day_of_week=US_TRADING_DAYS, hour="15,16", minute=45), id="presession", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1018

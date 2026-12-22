@@ -34,6 +34,7 @@ from app.services import option_picks as OP
 from app.services import chart_scan as CS                 # noqa: E402  ‏D1007: سطرُ الرسم الفنيّ للبطاقة
 
 START, GOAL = 100.0, 10_000.0
+PATHS = ("dip", "trend", "fwd", "gap", "vol", "hi52")          # ‏D1098: علاماتُ المسارات على المركز — كلٌّ يخرج بقاعدته وحدها
 FEE = 0.65                                    # عمولةُ الوسيط لكلّ عقدٍ في كلّ اتّجاه (‏IBKR)
 RULES = {"min_oi": 100, "max_spread": 0.08, "min_delta": 0.35, "max_delta": 0.80, "min_rr": 0.6, "min_pop": 0.25}
 MIN_DTE, MAX_DTE = 21, 200
@@ -67,7 +68,7 @@ STOCK_TIME_DAYS, STOCK_TIME_GAIN = 42, 1.03   # سهمٌ لم يتقدّم 3٪ �
 REASON_AR = {"lmt": "أمرُ الإغلاق بسعرٍ محدَّد", "tp": "بلغ أمرُ جني الربح", "sl": "بلغ أمرُ وقف الخسارة", "stop": "بلغ الوقف", "trail": "وقفٌ متحرّكٌ يحمي الربح", "take": "بلغ الهدف — جنيُ الربح", "target": "بلغ السهمُ الهدف",
              "time": "اقترب الأجل", "hold": "أتمّ مدّتَه المقيسة", "broken": "انكسرت الأطروحة", "manual": "إغلاقٌ يدويّ من المالك", "stale": "لم يتقدّم — يُحرَّر المال",
              "regime": "انقلب السوقُ العامّ", "geo": "خطرٌ جيوسياسيّ", "results": "نتائجُ ربعيةٌ مخيّبة",
-             "algo": "انقلبت الخوارزمية", "expiry": "يومُ الانتهاء"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
+             "algo": "انقلبت الخوارزمية", "expiry": "يومُ الانتهاء", "rebound": "اكتمل الارتداد"}   # ‏D908: مؤشّران من الثلاثة (دحم · ستوكاستيك RSI · RSI والتباعد) يعاكسان المركز
 # ‏D767 (المالك): «أضف خيارَ تحديد الميزانية… خلّ فيه مرونة، أقدر أغيّر الخيارات — هو العقلُ المدبّر وأنا أضع الأوامر»
 DEFAULTS = {"per_trade": None, "max_positions": None, "instruments": "both", "sides": "both",
             "opt_stop": round((1 - STOP) * 100), "stock_stop": round((1 - STOCK_STOP) * 100), "take_x": TAKE, "mode": "balanced", "day_target": None}
@@ -126,7 +127,7 @@ def fresh(capital: float | None = None, on: bool = True, market: str = "us") -> 
     return {"market": _mk(market), "ccy": m["ccy"], "capital": cap, "goal": round(cap * GOAL_X, 2), "cash": cap, "started": _iso(), "on": on,
             "positions": [], "closed": [], "equity": [[_iso(), cap]], "log": [], "signals": [],
             "day": {"date": None, "start_eq": cap, "new": 0}, "last_cycle": None, "last_scan": None, "cycles": 0,
-            "health": {}, "runs": [], "broker": {"linked": False, "name": m["broker"]}, "settings": {}, "_d845": 1}
+            "health": {}, "runs": [], "broker": {"linked": False, "name": m["broker"]}, "settings": {}, "_d845": 1, "_d1098": 1}
 
 
 def load(market: str = "us") -> dict:
@@ -144,6 +145,14 @@ def load(market: str = "us") -> dict:
         if not st.get("_d845"):                                   # ما في الملفّ نفسِه — لا ما أضافه القالبُ الجديد
             out["settings"] = {**(out.get("settings") or {}), "min_win": 0}
             out["_d845"] = 1
+        # ‏D1098 (المالك 2026-12-21: «بلا فلسفة… محفظةٌ خضراء»، وقاعدتُه «يُرفض ما لم ينجح ولو كان منّي شخصيّاً»): المساراتُ الأربعةُ القديمة قِيست على
+        # حركة الصندوق أو السهم نفسِه فلم تثبت لواحدٍ منها أفضليّة — فتتوقّف مرّةً واحدةً ويعمل مكانها مسارُ الارتداد (‏saqr_rebound)؛ ولا يُحذف منها شيء،
+        # وتفعيلُ أيٍّ منها بزرّه في يد المالك
+        if _mk(market) == "us" and not st.get("_d1098"):
+            out["settings"] = {**(out.get("settings") or {}), "trend": False, "fwd": False, "vol": False, "gap": False, "auto": False, "dip": True}
+            out["_d1098"] = 1
+            log(out, "info", "بدأ مسارُ الارتداد: يشتري الهبوطَ الحادّ في QQQ وSPY بأسهم TQQQ وUPRO ويبيع عند ارتداده. وتوقّفت مساراتُ التدفّق والفجوة وزخم الحجم والاتّجاه:"
+                             " لم تثبت أفضليّتُها على حركة السوق نفسِها، ومراكزُها القائمةُ تخرج بقواعدها.")
         return out
     except Exception as e:                                        # noqa: BLE001 — بياناتٌ لا تُفهم: تُحفظ جانباً لا تُمحى
         quarantine(path, e)
@@ -164,8 +173,8 @@ def cfg(st: dict) -> dict:
     if st.get("market") == "sa":
         # ‏D1063 (المالك 2026-12-16: «والمساراتُ أيضاً مفعّلةٌ تلقائياً لصقر السعوديّ مثل الأمريكيّ»): مسارُ القمّة السنوية مفعّلٌ ما لم يوقفه المالك
         return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
-    # ‏D1077 (المالك 2026-12-17: «الماضي هو دليلُ وإثباتُ المستقبل»): مسارُ الفجوة مفعّلٌ ما لم يوقفه المالك
-    return {**DEFAULTS, **US_DEFAULTS, "gap": True, **(st.get("settings") or {})}
+    # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077)
+    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "gap": False, **(st.get("settings") or {})}
 
 
 def win_floor() -> float:
@@ -201,7 +210,7 @@ def day_lock(st: dict) -> int:
     # ‏D1074 (قِيس 2026-12-16 · مراجعةُ الليل): مراكزُ المسارات (التدفّق · الاتّجاه · الزخم · القمّة السنويّة) تخرج بقاعدتها المقيسة وحدها،
     # فلا يُرفع وقفُها هنا — كان السجلُّ يقول «الرابحاتُ محميّةٌ عند سعر دخولها (1)» عن عقد تدفّقٍ لا يقرأ الوقفَ أصلاً، فهبط إلى −98٪
     # والسجلُّ يقول محميّ. والوقفُ عند الدخول بعد الربح فرضيّةٌ رُفضت بالقياس (‏H008)، وتأمينُ الربح في المختبر (‏H004 · H005)
-    paths = [p for p in st["positions"] if p.get("fwd") or p.get("trend") or p.get("vol") or p.get("hi52") or p.get("gap")]
+    paths = [p for p in st["positions"] if any(p.get(k) for k in PATHS)]
     for p in st["positions"]:
         if p in paths:
             continue
@@ -283,11 +292,16 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["gap"]:
             c["auto"] = False
         done.append("مسارُ الفجوة: " + ("يعمل — فجوةٌ هابطة 1٪ ⇐ عقدُ شراءٍ لأجل اليوم فوق الافتتاح بـ1٪، ×4 وإلا قبل الإغلاق" if c["gap"] else "موقوف"))
+    if "dip" in upd and upd["dip"] is not None:              # ‏D1098
+        c["dip"] = bool(upd["dip"])
+        if c["dip"]:
+            c["auto"] = False
+        done.append("مسارُ الارتداد: " + ("يعمل — يشتري الهبوطَ الحادّ في QQQ وSPY ويبيع عند ارتداده" if c["dip"] else "موقوف — والمركزُ القائمُ يُباع بقاعدته"))
     if "broker" in upd and upd["broker"] is not None:        # ‏D1071: إرسالُ أوامر صقر إلى حساب IBKR التجريبيّ — والإيقافُ يُعيد ما أوقفه الخطأُ آلياً
         c["broker"] = bool(upd["broker"])
         if c["broker"]:
             st.setdefault("bk_meta", {}).update(paused=False, why=None)
-        done.append("أوامرُ صقر إلى IBKR: " + ("مفعّلة — مسارُ التدفّق وحصصُ المختبر في الحساب التجريبيّ" if c["broker"] else "موقوفة — وأوامرُ الخروج المودَعةُ باقية"))
+        done.append("أوامرُ صقر إلى IBKR: " + ("مفعّلة — صفقاتُ المسارات في الحساب التجريبيّ" if c["broker"] else "موقوفة — وأوامرُ الخروج المودَعةُ باقية"))
     if "auto" in upd and upd["auto"] is not None:
         c["auto"] = bool(upd["auto"])
         done.append("التداولُ الآليّ: " + ("يعمل — من قائمة صقر وحدها" if c["auto"] else "موقوف — صقرٌ يُعدّ القائمةَ وينفّذ أوامرك"))
@@ -357,17 +371,17 @@ def _pid(contract: str) -> str:
     return hashlib.sha1(f"{contract}|{time.time()}".encode()).hexdigest()[:10]
 
 
-def buy(st: dict, k: dict, qty: float, why: list[str], src: str = "saqr", px: float | None = None, kind: str = "option") -> dict:
-    """شراءٌ بسعر العرض (أو سعرِ المالك اليدويّ) وعمولةِ السوق — يُخصم من النقد. والسهمُ بلا أجلٍ ولا تنفيذ."""
+def buy(st: dict, k: dict, qty: float, why: list[str], src: str = "saqr", px: float | None = None, kind: str = "option", fee: float | None = None, at: str | None = None) -> dict:
+    """شراءٌ بسعر العرض (أو سعرِ المالك اليدويّ) وعمولةِ السوق — يُخصم من النقد. والسهمُ بلا أجلٍ ولا تنفيذ. و‏fee وat ما نُفّذ فعلاً (‏D1098)."""
     px = float(px if px is not None else k["ask"])
     m = 100 if kind == "option" else 1
-    fee = fee_of(st.get("market", "us"), kind, qty, px)
+    fee = fee_of(st.get("market", "us"), kind, qty, px) if fee is None else round(fee, 2)
     cost = round(px * m * qty + fee, 2)
     st["cash"] = round(st["cash"] - cost, 2)
     stop = k["stop"] if k.get("stop") is not None else (px * (STOP if kind == "option" else STOCK_STOP))
     p = {"id": _pid(k["contract"]), "kind": kind, "contract": k["contract"], "symbol": k["symbol"], "name": k.get("name"),
          "type": k.get("type", "stock"), "strike": k.get("strike"), "expiry": k.get("expiry"), "t": k.get("t"),
-         "qty": int(qty) if kind == "option" else round(float(qty), 4), "entry_px": round(px, 4), "cost": cost, "fee_in": fee, "opened": _iso(),
+         "qty": int(qty) if kind == "option" else round(float(qty), 4), "entry_px": round(px, 4), "cost": cost, "fee_in": fee, "opened": at or _iso(),
          "stop": round(stop, 4), "stop0": round(stop, 4), "take_x": k.get("take_x"), "trail": k.get("trail"), "exit_dte": k.get("exit_dte"), "peak": float(k.get("bid") or px), "bid": k.get("bid"), "ask": k.get("ask"), "S": k.get("price"),
          "S0": k.get("price"), "target": k.get("target"), "target_label": k.get("target_label"), "delta": k.get("delta"),
          "iv": k.get("iv"), "dte0": k.get("dte"), "why": why, "src": src, "auto": src == "saqr", "marked": _iso(),
@@ -377,18 +391,19 @@ def buy(st: dict, k: dict, qty: float, why: list[str], src: str = "saqr", px: fl
     return p
 
 
-def sell(st: dict, pid: str, px: float, reason: str, note: str = "") -> dict | None:
-    """بيعٌ بسعر الطلب (أو سعرِ المالك اليدويّ) وعمولةٍ لكلّ عقد — يُضاف إلى النقد، ويُنقل المركزُ إلى المغلقة بربحه بعد العمولات."""
+def sell(st: dict, pid: str, px: float, reason: str, note: str = "", fee: float | None = None, at: str | None = None) -> dict | None:
+    """بيعٌ بسعر الطلب (أو سعرِ المالك اليدويّ) وعمولةٍ لكلّ عقد — يُضاف إلى النقد، ويُنقل المركزُ إلى المغلقة بربحه بعد العمولات.
+    و‏fee وat ما نُفّذ فعلاً (‏D1098)."""
     p = next((x for x in st["positions"] if x["id"] == pid), None)
     if not p:
         return None
-    fee = fee_of(st.get("market", "us"), kind_of(p), p["qty"], px)
+    fee = fee_of(st.get("market", "us"), kind_of(p), p["qty"], px) if fee is None else round(fee, 2)
     proceeds = round(px * mult(p) * p["qty"] - fee, 2)
     st["cash"] = round(st["cash"] + proceeds, 2)
     st["positions"] = [x for x in st["positions"] if x["id"] != pid]
     pl = round(proceeds - p["cost"], 2)
     c = {**p, "exit_px": round(px, 4), "proceeds": proceeds, "fee_out": fee, "pl": pl, "pl_pct": round(pl / p["cost"] * 100, 1) if p["cost"] else None,
-         "closed": _iso(), "reason": reason, "reason_ar": REASON_AR.get(reason, reason), "note": note}
+         "closed": at or _iso(), "reason": reason, "reason_ar": REASON_AR.get(reason, reason), "note": note}
     st["closed"] = ([c] + st["closed"])[:500]
     return c
 
@@ -412,22 +427,41 @@ def trail(p: dict, bid: float) -> None:
         p["stop"] = max(p["stop"], round(p["peak"] * keep, 4))
 
 
-def exit_rule(p: dict, bid: float | None, S: float | None, dte: int, tr: dict | None, news: dict | None) -> tuple[str, str] | None:
-    """(السبب، الشرح) إن وجب الخروج — وإلا None. الترتيب: أمرُ إغلاق المالك المحدَّد، ثمّ الأجلُ ثمّ الوقفُ ثمّ الجنيُ ثمّ الهدفُ ثمّ الأطروحة."""
+def owner_exit(p: dict, bid: float | None) -> tuple[str, str] | None:
+    """أوامرُ المالك على المركز كما كتبها: سعرُ إغلاقه (‏D780)، ثمّ وقفُه وجنيُه (‏D771: «أحدّد جميعَ الأوامر»)."""
     if bid and p.get("close_px") and bid >= p["close_px"]:     # ‏D780: «أغلق بسعرٍ محدَّد» — يُباع متى بلغ الطلبُ سعرَ المالك
         return "lmt", f"سعرُ الطلب {bid:.2f} بلغ سعرَ إغلاقك {p['close_px']:.2f}."
+    if p.get("owner") and bid is not None and bid > 0:
+        if p.get("stop") and bid <= p["stop"]:
+            if p.get("trail_pct"):
+                return "trail", f"سعرُ الطلب {bid:.2f} عند الوقف المطارِد {p['stop']:.2f} (−{p['trail_pct']:g}٪ من القمّة {p['peak']:.2f})."
+            return "sl", f"سعرُ الطلب {bid:.2f} عند أمر الوقف {p['stop']:.2f}" + (f" (−{p['sl_pct']:g}٪)." if p.get("sl_pct") else ".")
+        if p.get("take_x") and bid >= p["entry_px"] * p["take_x"]:
+            return "tp", f"سعرُ الطلب {bid:.2f} بلغ أمرَ جني الربح {p['entry_px'] * p['take_x']:.2f}" + (f" (+{p['tp_pct']:g}٪)." if p.get("tp_pct") else ".")
+    return None
+
+
+def path_rule(p: dict, bid: float | None, now: datetime, rule=None) -> tuple[str, str] | None:
+    """‏D1098: مركزُ المسار يخرج بقاعدته — وأوامرُ المالك عليه تتقدّم (كان يضبط جنيَه ووقفَه وسعرَ إغلاقه على مركزِ مسارٍ فتُسجَّل ولا يقرؤها أحد).
+    ومتى ضبطها فلا جنيَ ولا وقفَ للمسار، ويبقى خروجُ الأجل وحده."""
+    if p.get("owner") and bid:
+        trail(p, bid)
+    r = owner_exit(p, bid)
+    if r or not rule:
+        return r
+    r = rule(p, bid, now)
+    return None if r and p.get("owner") and r[0] not in ("time", "expiry") else r
+
+
+def exit_rule(p: dict, bid: float | None, S: float | None, dte: int, tr: dict | None, news: dict | None) -> tuple[str, str] | None:
+    """(السبب، الشرح) إن وجب الخروج — وإلا None. الترتيب: أمرُ إغلاق المالك المحدَّد، ثمّ الأجلُ ثمّ الوقفُ ثمّ الجنيُ ثمّ الهدفُ ثمّ الأطروحة."""
+    if bid and p.get("close_px") and bid >= p["close_px"]:
+        return owner_exit(p, bid)
     if p.get("owner"):
-        # ‏D771 (المالك): «إمّا يُقفل إلين يحقّق هدفه أو أنا أضغط إغلاق — وأحدّد جميعَ الأوامر»: جنيُ الربح ووقفُ الخسارة كما كتبهما، وخروجٌ قبل الانتهاء
+        # ‏D771 (المالك): «إمّا يُقفل إلين يحقّق هدفه أو أنا أضغط إغلاق»: جنيُ الربح ووقفُ الخسارة كما كتبهما، وخروجٌ قبل الانتهاء
         if kind_of(p) == "option" and dte <= (p.get("exit_dte") or EXIT_DTE):
             return "time", f"بقي {dte} يوماً على الانتهاء — يتسارع التآكل."
-        if bid is not None and bid > 0:
-            if p.get("stop") and bid <= p["stop"]:
-                if p.get("trail_pct"):
-                    return "trail", f"سعرُ الطلب {bid:.2f} عند الوقف المطارِد {p['stop']:.2f} (−{p['trail_pct']:g}٪ من القمّة {p['peak']:.2f})."
-                return "sl", f"سعرُ الطلب {bid:.2f} عند أمر الوقف {p['stop']:.2f}" + (f" (−{p['sl_pct']:g}٪)." if p.get("sl_pct") else ".")
-            if p.get("take_x") and bid >= p["entry_px"] * p["take_x"]:
-                return "tp", f"سعرُ الطلب {bid:.2f} بلغ أمرَ جني الربح {p['entry_px'] * p['take_x']:.2f}" + (f" (+{p['tp_pct']:g}٪)." if p.get("tp_pct") else ".")
-        return None
+        return owner_exit(p, bid)
     stock = kind_of(p) == "stock"
     call = stock or p["type"] == "call"
     base = STOCK_STOP if stock else STOP
@@ -636,6 +670,10 @@ async def quote_position(p: dict) -> tuple[float | None, float | None, float | N
     if kind_of(p) == "stock":
         from app.services.live_quote import yahoo_quotes
         row = (await yahoo_quotes([p["symbol"]])).get(p["symbol"]) or {}
+        if p.get("dip"):                                          # ‏D1098: طلبٌ وعرضٌ يبتعدان عن آخر سعرٍ لصندوقٍ فارقُه سنتٌ قراءةٌ فاسدة
+            from app.services.saqr_rebound import clean_quote
+            b, a, s_ = clean_quote(row)
+            return b, a, s_, 999
         last = row.get("regularMarketPrice")
         bid = row.get("bid") or None
         ask = row.get("ask") or None
@@ -1367,10 +1405,20 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     out = []
     for p in list(st["positions"]):
         bid, ask, S, dte = await quote_position(p)
+        if p.get("dip"):                                          # ‏D1098: الارتدادُ يُقرَّر آخرَ الجلسة (‏saqr_rebound.step) — وهنا أوامرُ المالك وحدها
+            if bid:
+                p.update(bid=bid, ask=ask, S=S, marked=_iso())
+            r = None if _in_auction(st, p["id"]) else path_rule(p, bid, now)
+            c = sell(st, p["id"], bid, r[0], r[1]) if r else None
+            if c:
+                out.append(c)
+                from app.services.saqr_rebound import count
+                log(st, "sell", f"مسارُ الارتداد: بيع {count(c['qty'])} من {c['symbol']} بسعر {bid:.2f} — {REASON_AR[r[0]]}: {r[1]} النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}٪).", c["symbol"])
+            continue
         if p.get("trend"):                                        # ‏D1025: قاعدةُ الاتّجاه وحدها (الأجل)
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = trend_exit(p, bid, now)
+            r = path_rule(p, bid, now, trend_exit)
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1381,7 +1429,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("vol"):                                          # ‏D1032: زخمُ الحجم بقاعدته وحدها
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = vol_exit(p, bid, now)
+            r = path_rule(p, bid, now, vol_exit)
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1392,7 +1440,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("fwd") or p.get("gap"):                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها · ‏D1077: ومسارُ الفجوة بقاعدته نفسِها
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = fwd_exit(p, bid, now)
+            r = path_rule(p, bid, now, fwd_exit)
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1871,6 +1919,44 @@ async def _fill_orders(st: dict) -> int:
     return n
 
 
+async def _dip_step(st: dict, now: datetime, g: list[str]) -> None:
+    """‏D1098: مسارُ الارتداد في كلّ دورة (يكتب ما ينتظره، ويقرّر مرّةً قبل الإغلاق) — وقاعدتُه المقيسةُ تشمل أيّامَ الأحداث وأيّامَ الخسارة وآخرَ الجلسة،
+    فلا يمنع شراءَه إلا إيقافُ المالك. ولا يكسر الدورةَ خطأٌ فيه."""
+    from app.services import saqr_rebound as RB
+    try:
+        await asyncio.wait_for(RB.step(st, now, us_clock(now), [x for x in g if x.startswith(RB.HARD_GATES)]), 90)
+    except Exception as e:                                        # noqa: BLE001
+        st.setdefault("dip_meta", {})["err"] = f"تعذّرت خطوةُ المسار ({type(e).__name__})"
+        logger.warning("صقر/الارتداد: {}", type(e).__name__)
+
+
+def _in_auction(st: dict, pid: str | None = None) -> bool:
+    from app.services.saqr_rebound import in_auction
+    return in_auction(st, _now(), pid)
+
+
+IN_AUCTION = "له أمرٌ في مزاد الإغلاق — يُعرف ما نُفّذ منه بعد الإغلاق بدقائق، ثمّ أعد المحاولة."
+
+
+async def auction() -> dict | None:
+    """‏D1098: دقائقُ مزاد الإغلاق (كلَّ دقيقةٍ حول الإغلاق): قرارُ مسار الارتداد في وقته — ويُعاد حتى يصل السعرُ ويُؤكَّد الأمر — ثمّ تسجيلُ ما نُفّذ بعد الإغلاق بدقيقة."""
+    from app.services import saqr_rebound as RB
+    now = _now()
+    if not RB.due(load(), now, us_clock(now)):
+        return None
+    async with _LOCK:
+        now, st = _now(), load()
+        clock = us_clock(now)
+        if not RB.due(st, now, clock):                            # سبقته الدورةُ وهي تحمل القفل
+            return None
+        await RB.settle(st, now)
+        if clock and now < clock[1]:
+            await _dip_step(st, now, gates(st, now, clock, []))
+        _point(st)
+        save(st)
+        return st.get("dip_meta")
+
+
 async def cycle(force: bool = False) -> dict:
     """دورةُ صقر: في الجلسة الرسمية وحدها — مراجعةُ المراكز كلَّ دورة، والبحثُ عن جديدٍ كلَّ عشرين دقيقة (أو بأمر المالك)."""
     from app.services.econ_calendar import raw_week, shape
@@ -1887,6 +1973,8 @@ async def cycle(force: bool = False) -> dict:
                 save(st)
                 return {"ran": False, "why": f"السوقُ الأمريكيّ {ses.get('label') or 'مغلق'} — صقرٌ يعمل في الجلسة الرسمية وحدها."}
             _roll_day(st, now)
+            from app.services import saqr_rebound as RB
+            await RB.settle(st, now)                              # ‏D1098: أمرُ مزاد أمس إن لم يُسجَّل بعد إغلاقه (انقطعت البوّابةُ أو أُعيد الخادم)
             _JOB["msg"] = "مراجعةُ المراكز"
             exits = await _review(st, now, None)
             day_lock(st)
@@ -1902,6 +1990,7 @@ async def cycle(force: bool = False) -> dict:
             st["gates"] = g
             pos = None
             due = force or not st.get("last_scan") or (now - datetime.fromisoformat(st["last_scan"])).total_seconds() >= profile(st)["scan"] - 30
+            await _dip_step(st, now, g)
             # ‏D1077: مسارُ الفجوة في كلّ دورةٍ بين 9:35 و10:00 — والمقيسُ دخولٌ عند الافتتاح، فلا تنتظره بوّابةُ أوّل الجلسة وحدها
             g_gap = [x for x in g if not x.startswith("أوّلُ ")]
             gpos = (await _gap_hunt(st, now)) if not g_gap and cfg(st).get("gap") else None
@@ -2010,6 +2099,8 @@ async def manual_close(pid: str, price: float | None = None, market: str = "us")
         p = next((x for x in st["positions"] if x["id"] == pid), None)
         if not p:
             raise ValueError("لا مركزَ بهذا المعرّف.")
+        if _in_auction(st, pid):
+            raise ValueError("المركزُ " + IN_AUCTION)
         px = price
         if px is None:
             if market == "sa":
@@ -2020,6 +2111,8 @@ async def manual_close(pid: str, price: float | None = None, market: str = "us")
         if not px:
             raise ValueError("لا سعرَ طلبٍ الآن — اكتب السعرَ الذي بعتَ به.")
         c = sell(st, pid, float(px), "manual", "أغلقه المالك.")
+        if price is not None:
+            c["typed"] = True                                     # ‏D1098: سعرٌ كتبه المالك — لا يصحّحه تنفيذُ IBKR
         log(st, "manual", f"المالك أغلق {_title(c)} بسعر {float(px):.2f} — النتيجة {c['pl']:+,.2f}.", c["symbol"])
         _point(st)
         save(st)
@@ -2039,6 +2132,8 @@ async def close_limit(pid: str, limit, market: str = "us") -> dict:
         p = next((x for x in st["positions"] if x["id"] == pid), None)
         if not p:
             raise ValueError("لا مركزَ بهذا المعرّف.")
+        if lim is not None and _in_auction(st, pid):
+            raise ValueError("المركزُ " + IN_AUCTION)
         if lim is None:
             p.pop("close_px", None)
             log(st, "manual", f"المالك ألغى أمرَ إغلاق {_title(p)} المحدَّد.", p["symbol"])
@@ -2077,7 +2172,7 @@ def _archive(market: str) -> str | None:
 
 def _rec_row(c: dict) -> dict:
     """صفقةٌ مغلقةٌ في سجلّ المسارات — نسبتُها وسببُها لا مالُها (المالُ للمحفظة، والنسبةُ للمحرّك)."""
-    return {"path": "vol" if c.get("vol") else "fwd" if c.get("fwd") else "trend" if c.get("trend") else "hi52" if c.get("hi52") else "other", "symbol": c.get("symbol"),
+    return {"path": next((k for k in PATHS if c.get(k)), "other"), "symbol": c.get("symbol"),
             "type": c.get("type"), "opened": c.get("opened"), "closed": c.get("closed"), "pl_pct": c.get("pl_pct"), "reason": c.get("reason")}
 
 
@@ -2086,7 +2181,7 @@ def path_record(st: dict) -> dict:
     بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): سجلُّ كلّ مسارٍ بنسبه منذ بدأ — عبر كلّ محفظةٍ جديدة."""
     rows = list(st.get("record") or []) + [_rec_row(c) for c in st.get("closed") or []]
     out = {}
-    for k in ("trend", "fwd", "vol", "other"):
+    for k in (*PATHS, "other"):
         xs = [r for r in rows if r.get("path") == k and isinstance(r.get("pl_pct"), (int, float))]
         if xs:
             out[k] = {"n": len(xs), "wins": sum(1 for r in xs if r["pl_pct"] > 0), "avg": round(sum(r["pl_pct"] for r in xs) / len(xs), 1),
@@ -2102,11 +2197,16 @@ async def set_capital(amount: float, market: str = "us") -> dict:
     market = _mk(market)
     async with _LOCK:
         old = load(market)
+        if _in_auction(old):                                      # ‏D1098: أمرٌ عند IBKR لا يعرفه الدفترُ الجديد
+            raise ValueError("المحفظةُ " + IN_AUCTION.replace("له", "لها", 1))
         arch = _archive(market)
         st = fresh(amount, old.get("on", True), market)
         st["settings"] = dict(old.get("settings") or {})
         st["record"] = (list(old.get("record") or []) + [_rec_row(c) for c in old.get("closed") or []])[-5000:]   # ‏D1055: سجلُّ المسارات يبقى
         st["_d845"] = 1
+        from app.services.broker_mirror import left_rows
+        if left := left_rows(old):                                # ‏D1098
+            st["bk_left"] = left
         if old.get("closed") or old.get("positions"):
             st["runs"] = ([{"started": old["started"], "ended": _iso(), "capital": old["capital"], "equity": equity(old),
                             "trades": len(old["closed"]), **({"archive": arch} if arch else {})}] + old.get("runs", []))[:20]
@@ -2166,6 +2266,7 @@ def _us_rules(st: dict) -> dict:
 # وحتى الوصول للسعر المناسب للمسار — فلا اختيارَ يلغي آخر»): رأسُ المال الذي يعمل عنده كلُّ مسارٍ بحدّه المقيس كاملاً (حدُّ صفقته ربعُ المحفظة).
 # ما يتدرّج (‏scale) يعمل دونه بحجمٍ مخفَّف بقاعدة الربع، وما لا يتدرّج (‏gate — عقدُه بكلفةٍ ثابتة) ينتظره
 SA_HI52_FULL = 10_000.0                                         # خمسةُ مراكزَ بألفَي ريال (‏tier)
+DIP_FULL = 200.0                                                # ‏D1098: مسارُ الارتداد يعمل بكامل قاعدته من 200$ — أسهمٌ صحيحة من TQQQ
 
 
 def twr(st: dict) -> float | None:
@@ -2201,7 +2302,8 @@ def net_curve(pts: list, fundings: list) -> list:
 def path_caps(st: dict) -> dict:
     if st.get("market", "us") == "sa":
         return {"hi52": {"full": SA_HI52_FULL, "mode": "scale"}}
-    return {"fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
+    return {"dip": {"full": DIP_FULL, "mode": "scale"},             # ‏D1098
+            "fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
             "vol": {"full": VOL_BUDGET * 4, "mode": "gate"}, "trend": {"full": float(cfg(st).get("per_trade") or 200) * 4, "mode": "gate"}}
 
 
@@ -2209,8 +2311,9 @@ def _sleeves(st: dict) -> dict | None:
     if st.get("market", "us") != "us":
         return None
     try:
+        from app.services import broker_drill as BD
         from app.services import broker_mirror as BM
-        return BM.summary(st)
+        return {**BM.summary(st), "drill": BD.view()}             # ‏D1100
     except Exception:                                             # noqa: BLE001
         return None
 
@@ -2233,6 +2336,9 @@ def view(market: str = "us") -> dict:
     else:
         frac, seats = tier(eq)
     seats, _b = seats_budget(st, eq, frac, seats)
+    c = cfg(st)
+    if market == "us" and c.get("dip") and not any(c.get(k) for k in ("trend", "fwd", "gap", "vol", "auto")):
+        seats = 1                                                  # ‏D1098: مسارُ الارتداد مركزٌ واحدٌ في كلّ وقت
     pts = net_curve(st.get("equity") or [], st.get("fundings") or [])
     return {
         "market": market, "ccy": st.get("ccy", "USD"), "on": st.get("on"), "capital": st["capital"], "goal": st.get("goal", GOAL), "cash": st["cash"], "equity": eq,
@@ -2256,7 +2362,7 @@ def view(market: str = "us") -> dict:
         "exposure": {"contracts": sum(p["qty"] for p in st["positions"]), "cost": round(cost_open, 2), "value": round(val_open, 2),
                      "ret": round((val_open / cost_open - 1) * 100, 1) if cost_open else None},
         "equity_curve": pts[-600:], "signals": st.get("signals") or [], "log": (st.get("log") or [])[:120], "gates": st.get("gates") or [],
-        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "gap": st.get("gap_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
+        "scan": st.get("scan_meta"), "hunt": st.get("hunt_meta"), "fwd": st.get("fwd_meta"), "trend": st.get("trend_meta"), "vol": st.get("vol_meta"), "hi52": st.get("hi52_meta"), "gap": st.get("gap_meta"), "dip": st.get("dip_meta"), "session": st.get("session"), "last_cycle": st.get("last_cycle"), "last_check": st.get("last_check"),
         "health": st.get("health") or {}, "settings": cfg(st), "pulse": st.get("pulse"), "day": day_status(st), "orders": st.get("orders") or [], "broker": st.get("broker") or {"linked": False, "name": "IBKR"},
         "runs": st.get("runs") or [], "running": dict(_JOB if market == "us" else _sa_job()),
         "regime": st.get("regime"), "geo": st.get("geo"),

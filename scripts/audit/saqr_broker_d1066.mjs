@@ -50,13 +50,15 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
   /* ‏D1071 · ‏D1072 */
   sleeves: m === "us" ? { on: SLEEVE_ON.v, paused: false, why: null, last_err: null,
     main: { sent: 2, filled: 1, unfilled: 1, closed: 1, wins: 1, pl: 166.7, open: 0, slip: [0.01] },
-    labs: { "lab-trail": { label: "وقفٌ متحرّك 65٪ من القمّة بعد ×1.5", capital: 250, sent: 1, filled: 1, unfilled: 0, closed: 1, wins: 1, pl: 2.7, open: 0, slip: [] } } } : null });
+    labs: { "lab-trail": { label: "وقفٌ متحرّك 65٪ من القمّة بعد ×1.5", capital: 250, sent: 1, filled: 1, unfilled: 0, closed: 1, wins: 1, pl: 2.7, open: 0, slip: [] } },
+    drill: { clean: 3, need: 10, done: false, why: null } } : null });
 const SLEEVE_ON = { v: true };
 const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
 const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 40e3),
   summary: { NetLiquidation: 1015725.38, TotalCashValue: 1014366.95, BuyingPower: null, AvailableFunds: null, ExcessLiquidity: null,
     GrossPositionValue: 120, UnrealizedPnL: 18, RealizedPnL: 0 },
-  positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }], orders: [],
+  positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }],
+  orders: [{ sym: "TQQQ", sec: "STK", ccy: "USD", side: "BUY", qty: 3, type: "LOC", lmt: 56.9, status: "PreSubmitted", ref: "saqr:main:dip-2026-12-22-TQQQ:in" }],   // ‏D1098: أمرُ مزاد الإغلاق
   fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:main:f1:in", exec: "e1", fee: 1.3 }],
   pnl: { daily: 12.5, unreal: null, real: 0 },   // ‏D1067
   history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:main:f1:in", t: iso(now - 3600e3) },
@@ -147,6 +149,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
   say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),
     `${label}: ٢ج المركزُ باسم عقده وربحه ومتوسّطه للسهم الواحد كسعره (لا مضروباً في 100)، والسعرُ الغائب «غير متوفّر»، وتنفيذُ اليوم بسعره`, `${b.pos.slice(0, 90)} ‖ ${b.fills.slice(0, 70)}`);
+  const od = await page.evaluate(() => document.querySelector('[data-role="sqb-orders"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
+  say(/شراء · TQQQ/.test(od) && /بسعر الإغلاق في حدّ \$56\.90/.test(od) && /بانتظار التفعيل/.test(od) && !/LOC|PreSubmitted/.test(od),
+    `${label}: ٢د ‏D1098 أمرُ مزاد الإغلاق معلَّقٌ بحدّه وحاله بالعربية`, od);
   say(b.pnl.length === 3 && /ربح اليوم\s*\+\$12\.50/.test(b.pnl[0]) && /\+\$18\.00/.test(b.pnl[1]) && /\$0\.00/.test(b.pnl[2]),
     `${label}: ٥ ‏D1067 ربحُ اليوم كما تحسبه IBKR، وغيرُ المحقّق من ملخّص الحساب حين يغيب، والمحقّق`, b.pnl.join(" | "));
   say(b.hist.length === 2 && /^Filled:.*منفَّذ.*الكمية 2 من 2.*بمتوسّط \$0\.51/.test(b.hist[0]) && /^Cancelled:.*ملغى.*الكمية 0 من 1/.test(b.hist[1]) && !/بمتوسّط/.test(b.hist[1]),
@@ -168,6 +173,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(sv.on === "" && sv.rows.length === 2 && /^حصّة صقر/.test(sv.rows[0]) && /166\.70/.test(sv.rows[0]) && /^المختبر/.test(sv.rows[1]) && /65٪/.test(sv.rows[1])
       && sv.tags.includes("صقر"),
     `${label}: ٦ ‏D1071 الحصصُ بنتائجها من IBKR (حصّةُ صقر · المختبر بقاعدته) وأوامرُ صقر موسومة`, `${sv.on} · ${sv.rows.map(x => x.slice(0, 40)).join(" ‖ ")} · ${sv.tags}`);
+  /* ‏D1100: امتحانُ التنفيذ — كم صفقةً نظيفةً من العشر اللازمة للحساب الأساسيّ */
+  const dr = await page.evaluate(() => document.querySelector('[data-role="sqb-drill"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
+  if (SHOTS) await page.locator('[data-role="sqb-sleeves"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
+  say(/^امتحان التنفيذ\s*3 من 10/.test(dr) && /للحساب الأساسي/.test(dr), `${label}: ٦ج ‏D1100 «امتحان التنفيذ» بعدد الصفقات النظيفة من العشر`, dr);
   /* ‏D1091: المفتاحُ في «الإعدادات» */
   await page.locator('[data-role="sq-nav-main"] [data-view="rules"]').click().catch(() => {}); await page.waitForTimeout(700);
   const sw = await page.evaluate(() => ({ on: document.querySelector('.sq-pane [data-role="sqb-switch"] [data-role="sqb-on"]')?.textContent?.trim() || "" }));

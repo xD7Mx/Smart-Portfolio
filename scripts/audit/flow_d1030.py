@@ -160,7 +160,10 @@ check(T.fwd_day_cap(200) == 1 and T.fwd_day_cap(1999) == 1 and T.fwd_day_cap(400
       "١٣ ‏D1053 صفقاتُ التدفّق في اليوم بقدر قيمة المحفظة: 200$ ⇐ 1 · 4,000$ ⇐ 2 · 6,200$ ⇐ 3 · 50,000$ ⇐ 6")
 
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8")
-check("p.trend || p.fwd" in jr and "c.trend || c.fwd" in jr and "مسار التدفّق" in jr and "قاعدة الاتّجاه" in jr,
+pf = (ROOT / "frontend/src/components/saqr/SaqrPerf.tsx").read_text(encoding="utf-8")
+# ‏D1098: البطاقةُ من مسار مركزها (‏pathOf) واسمُها من القائمة الواحدة — فلا يغيب مسارٌ عن «الصفقات» ولا يُسمّى باسم غيره
+check('s.positions.filter(p => pathOf(p) !== "other")' in jr and 's.closed.filter(c => pathOf(c) !== "other")' in jr and "{PATH_NAMES[pathOf(p)]}" in jr
+      and 'fwd: "مسار التدفّق"' in pf and 'trend: "قاعدة الاتّجاه"' in pf and 'p.fwd ? "fwd"' in pf and 'p.trend ? "trend"' in pf,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
 check("p.take_x || 2" in jr, "٥ب ‏D1034 بطاقةُ التدفّق تعرض الخروجَ بهدف المركز نفسِه")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))

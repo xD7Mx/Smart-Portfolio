@@ -4,9 +4,9 @@ import { money, smoney, spct, tone, type SaqrState, type SPos, type SClosed } fr
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
-type PathKey = "trend" | "fwd" | "gap" | "vol" | "hi52" | "other";
-export const PATH_NAMES: Record<PathKey, string> = { trend: "قاعدة الاتّجاه", fwd: "مسار التدفّق", gap: "مسار الفجوة", vol: "زخم الحجم", hi52: "مسار القمّة السنوية", other: "أوامر المالك وغيرها" };
-export const pathOf = (p: SPos | SClosed): PathKey => (p.vol ? "vol" : p.fwd ? "fwd" : p.gap ? "gap" : p.trend ? "trend" : p.hi52 ? "hi52" : "other");   // ‏D1077
+type PathKey = "dip" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other";
+export const PATH_NAMES: Record<PathKey, string> = { dip: "مسار الارتداد", trend: "قاعدة الاتّجاه", fwd: "مسار التدفّق", gap: "مسار الفجوة", vol: "زخم الحجم", hi52: "مسار القمّة السنوية", other: "أوامر المالك وغيرها" };
+export const pathOf = (p: SPos | SClosed): PathKey => (p.dip ? "dip" : p.vol ? "vol" : p.fwd ? "fwd" : p.gap ? "gap" : p.trend ? "trend" : p.hi52 ? "hi52" : "other");   // ‏D1077
 
 function Curve({ pts }: { pts: [string, number][] }) {
   if (pts.length < 2) return null;
@@ -26,7 +26,7 @@ export default function SaqrPerf({ s }: { s: SaqrState }) {
   const usd = money(s.ccy), susd = smoney(s.ccy);
   const net = s.equity - s.capital;
   const openVal = s.positions.reduce((a, p) => a + (p.value || 0), 0);
-  const keys: PathKey[] = s.market === "sa" ? ["hi52", "other"] : ["trend", "fwd", "gap", "vol", "other"];   // ‏D1077: مسارُ الفجوة   // ‏D1062: مساراتُ كلِّ سوق
+  const keys: PathKey[] = s.market === "sa" ? ["hi52", "other"] : ["dip", "fwd", "gap", "vol", "trend", "other"];   // ‏D1098 · ‏D1077   // ‏D1062: مساراتُ كلِّ سوق
   const rows = keys.map(k => {
     const op = s.positions.filter(p => pathOf(p) === k), cl = s.closed.filter(c => pathOf(c) === k);
     const wins = cl.filter(c => c.pl > 0).length;
@@ -35,7 +35,7 @@ export default function SaqrPerf({ s }: { s: SaqrState }) {
     return { k, on: k === "other" ? null : !!(s.settings as any)?.[k], open: op.length, closed: cl.length, wins,
       real: cl.reduce((a, c) => a + c.pl, 0), unreal: op.reduce((a, p) => a + p.pl, 0),
       avg: cl.length ? cl.reduce((a, c) => a + (c.pl_pct || 0), 0) / cl.length : null };
-  }).filter(r => r.k !== "other" || r.open || r.closed);
+  }).filter(r => r.k === "dip" || r.k === "hi52" || r.on || r.open || r.closed);   // ‏D1098: والموقوفُ بلا صفقاتٍ لا سطرَ له
   return (
     <section className="sqp" data-role="sqp">
       <div className="sqp-sum">

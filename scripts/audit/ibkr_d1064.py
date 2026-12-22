@@ -224,6 +224,9 @@ class OrdIB(FakeIB):
         self.placed, self.cancelled, self._trades = [], [], []
         self.pos = {}
 
+    def fills(self):                                              # ‏D1098: الوسيطُ يسأل التنفيذاتِ عن العلامة بعد إعادة الاتّصال
+        return []
+
     async def qualifyContractsAsync(self, c):
         c.conId = 99
         return [c]
@@ -263,6 +266,7 @@ class _Ord:
 _fake = _types.ModuleType("ib_async")
 _fake.Option = lambda sym, exp, strike, right, exch, multiplier="", currency="": NS(symbol=sym, lastTradeDateOrContractMonth=exp, strike=strike,
                                                                                   right=right, exchange=exch, multiplier=multiplier, currency=currency, conId=0)
+_fake.Stock = lambda sym, exch, currency="", primaryExchange="": NS(symbol=sym, exchange=exch, currency=currency, primaryExchange=primaryExchange, conId=0)   # ‏D1098
 _fake.LimitOrder = lambda a, q, p: _Ord(a, q, p, "LMT")
 _fake.MarketOrder = lambda a, q: _Ord(a, q, None, "MKT")
 sys.modules.setdefault("ib_async", _fake)

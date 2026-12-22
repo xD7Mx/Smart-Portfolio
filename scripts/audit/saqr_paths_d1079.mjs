@@ -34,7 +34,7 @@ const body = data => ({ status: 200, contentType: "application/json", body: JSON
 const SHOTS = process.env.SHOTS;
 const now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
 const SES = { us: { market: "us", state: "open", label: "مفتوح", detail: "", next: iso(now + 3 * 3600e3) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * 3600e3) } };
-const CAPS = { us: { fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "gate" }, trend: { full: 6000, mode: "gate" } },
+const CAPS = { us: { dip: { full: 200, mode: "scale" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "gate" }, trend: { full: 6000, mode: "gate" } },
   sa: { hi52: { full: 10000, mode: "scale" } } };
 const ST = (m, set) => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: m === "sa" ? 1000 : 900, goal: 10000, cash: m === "sa" ? 1000 : 900, equity: m === "sa" ? 1000 : 900,
   pl: 0, pl_pct: 0, progress: 9, started: iso(now - 9e8), positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: null, realized: 0, fees: 0,
@@ -49,7 +49,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const errs = [], posts = [];
-  let set = { trend: true, fwd: true, gap: true, vol: false };
+  let set = { dip: true, trend: true, fwd: true, gap: true, vol: false };
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "rules"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
@@ -70,8 +70,17 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       row: a.querySelector('[data-role="sqx-cap-row"]')?.textContent.replace(/\s+/g, " ").trim() || "" };
   }));
   const a = await rows();
-  say(a.length === 4 && a.every(x => x.open === "0" && x.exp === "false" && x.h <= 1 && x.vis === "hidden"),
-    `${label}: ١ المساراتُ الأربعةُ مطويّةٌ عند الفتح — تفاصيلُها مخفيّة`, JSON.stringify(a.map(x => [x.k, x.open, x.h, x.vis])));
+  say(a.length === 5 && a.every(x => x.open === "0" && x.exp === "false" && x.h <= 1 && x.vis === "hidden"),
+    `${label}: ١ المساراتُ الخمسةُ مطويّةٌ عند الفتح — تفاصيلُها مخفيّة`, JSON.stringify(a.map(x => [x.k, x.open, x.h, x.vis])));
+  /* ‏D1098: الارتدادُ أوّلاً ثمّ المفعَّل، والموقوفُ آخراً تحت عنوانه — وتفاصيلُ الارتداد كما قيست */
+  const order = () => page.evaluate(() => [...document.querySelectorAll('[data-role="sqx"] > *')].map(x => x.getAttribute("data-path") || x.getAttribute("data-role")).join());
+  const o1 = await order();
+  await page.locator('[data-role="sqx-path"][data-path="dip"] [data-role="sqx-open"]').click(); await page.waitForTimeout(600);
+  const dip = await page.evaluate(() => { const r = document.querySelector('[data-role="sqx-path"][data-path="dip"]'); return { h: Math.round(r.querySelector('[data-role="sqx-body"]').getBoundingClientRect().height), txt: r.textContent.replace(/\s+/g, " ") }; });
+  if (SHOTS) await page.locator('[data-role="sqx"]').screenshot({ path: `${SHOTS}/d1098-dip-${vp.width}-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sqx-path"][data-path="dip"] [data-role="sqx-open"]').click(); await page.waitForTimeout(600);
+  say(o1 === "dip,fwd,gap,trend,sqx-idle,vol" && dip.h > 60 && /سعر الإغلاق/.test(dip.txt) && /TQQQ/.test(dip.txt) && /200\$/.test(dip.txt) && /حتى كامل النقد/.test(dip.txt) && !/@@/.test(dip.txt),
+    `${label}: ٨ ‏D1098 مسارُ الارتداد أوّلاً بقاعدته وقياسه، ثمّ المفعَّل، والموقوفُ تحت «مسارات موقوفة»`, JSON.stringify({ o1, h: dip.h }));
   const cap = Object.fromEntries(a.map(x => [x.k, x.cap + "|" + x.full]));
   say(/بقوّته الكاملة\|1/.test(cap.fwd) && /بقوّته الكاملة\|1/.test(cap.gap) && /يبدأ عند \$?1,000\$?\|0/.test(cap.vol) && /يبدأ عند \$?6,000\$?\|0/.test(cap.trend),
     `${label}: ٢ رأسُ المال بمحفظة 900$: التدفّقُ والفجوةُ بقوّتهما، والزخمُ يبدأ عند 1,000$ والاتّجاهُ عند 6,000$`, JSON.stringify(cap));

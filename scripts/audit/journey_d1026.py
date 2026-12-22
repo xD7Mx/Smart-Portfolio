@@ -63,7 +63,7 @@ desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="
 jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding="utf-8") if (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").exists() else ""
 check('["trade", "الصفقات", Target]' in desk   # ‏D1038: بين «المحفظة» و«الإعدادات»
        and '|| "trade"; } catch { return "trade"; }' in desk and "<SaqrJourney s={s} owner={owner} />" in desk
-      and "p.trend" in jr and "c.trend" in jr and 'k.state === "over"' in jr and '"الترشيح"' in jr and '"الدخول"' in jr and '"الخروج"' in jr,
+      and 's.positions.filter(p => pathOf(p) !== "other")' in jr and 's.closed.filter(c => pathOf(c) !== "other")' in jr and 'k.state === "over"' in jr and '"الترشيح"' in jr and '"الدخول"' in jr and '"الخروج"' in jr,
       "٢ «الصفقات» أوّلُ التبويبات وافتراضُها، بمراحلها الثلاث من مراكز القاعدة وصفقاتها المغلقة وبطاقاتها")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

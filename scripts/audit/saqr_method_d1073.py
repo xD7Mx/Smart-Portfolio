@@ -6,12 +6,14 @@
   ٢ سجلُّ الفرضيّات صالح: لكلٍّ رقمٌ فريدٌ وفكرةٌ وحالٌ من أربع ودرجةٌ ودليلٌ وتاريخُ تسجيل
   ٢ب ومصدرُها (المالك · صقر · المنافس) — والمعاييرُ واحدة: فكرةُ المالك تُرفض إن لم تتفوّق (قرارُه)
   ٣ المعتمَدُ له قرارٌ في سجلّ الأعطال (‏registry.json) — ولا قرارَ مذكورٌ إلا وهو فيه
-  ٤ كلُّ مسارٍ يعمل في صقر (التدفّق · الاتّجاه · الزخم · القمّة السنويّة · الفجوة) له فرضيّةٌ معتمدة
+  ٤ كلُّ مسارٍ يعمل في صقر افتراضاً له فرضيّةٌ معتمدة — وما رُفضت فرضيّتُه لا يعمل إلا بأمر المالك (‏D1098)
   ٥ كلُّ حصّة مختبرٍ في الوسيط لها فرضيّةٌ في المختبر، ولا فرضيّةَ مختبرٍ بلا حصّة — والمرفوضُ لا يجري في المختبر
 """
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,10 +55,19 @@ refs_bad = [(h["id"], r) for h in H for r in h.get("ref") or [] if r not in reg]
 adopted_noref = [h["id"] for h in H if h.get("status") == "adopted" and not h.get("ref")]
 check(not refs_bad and not adopted_noref, "٣ المعتمَدُ له قرارٌ في سجلّ الأعطال، وكلُّ قرارٍ مذكورٍ موجود", str(refs_bad or adopted_noref))
 
-paths = {h.get("path") for h in H if h.get("status") == "adopted"}
-check({"fwd", "trend", "vol", "hi52", "gap"} <= paths, "٤ كلُّ مسارٍ يعمل في صقر له فرضيّةٌ معتمدة", str(sorted(p for p in paths if p)))
-
+# ‏D1098: فرضيّةُ المسار الأولى هي حكمُه — والمسارُ يعمل افتراضاً متى اعتُمدت وحده
+MAIN = {"dip": "H054", "fwd": "H001", "trend": "H014", "vol": "H015", "gap": "H024", "hi52": "H016"}
 sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d1073_")
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+os.environ["SP_STATE_DIR"] = _SB
+from app.services import saqr_trader as T  # noqa: E402
+byid = {h.get("id"): h for h in H}
+on = {k for m in ("us", "sa") for k in MAIN if T.cfg(T.fresh(1000, True, m)).get(k) and (k == "hi52") == (m == "sa")}
+judged = {k for k, i in MAIN.items() if byid.get(i, {}).get("status") == "adopted" and byid[i].get("path") == k}
+check(set(T.PATHS) == set(MAIN) and on == judged and "dip" in on, "٤ ما يعمل من المسارات افتراضاً هو ما اعتُمدت فرضيّتُه، وما رُفضت فرضيّتُه موقوف",
+      f"يعمل {sorted(on)} · معتمد {sorted(judged)}")
+
 src = (ROOT / "backend/app/services/broker_mirror.py").read_text(encoding="utf-8")
 m = re.search(r"LABS = \{(.*?)\n\}", src, re.S)
 labs = set(re.findall(r'"(lab-[a-z0-9-]+)"\s*:', m.group(1))) if m else set()
