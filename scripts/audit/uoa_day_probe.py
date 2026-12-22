@@ -99,12 +99,12 @@ async def main():
                 out.append(f"{en} {mean(x):+.0f}% (فوز {100 * sum(r > 0 for r in w) / max(1, len(w)):.0f}%)")
             print(f"  {n:10} {side:4} n={len(v):5} · " + " · ".join(out))
     print("\n══ ما يشتريه حسابٌ صغير: بعد 10:15 · كلفةٌ ≤ 200$ · الأعلى قيمةً — مجموعُ كلّ يومٍ بالدولار")
-    for n in ("مع اليوم", "معهما", "عكسُ اليوم"):
-        for k in (1, 3):
+    for n, cap, k in [(n, cap, k) for n in ("مع اليوم", "معهما", "عكسُ اليوم") for cap in (.5, 2.0) for k in (1, 3)]:
+        if True:
             for en, tp in (EXITS[0], EXITS[1], EXITS[2], EXITS[3]):
                 res = {}
                 for d in days:
-                    v = sorted((a for a in al if a["date"] == d and a["d"] <= 1 and DIR[n](a) and 615 <= a["ny"] <= 900 and .1 <= a["entry"] <= 2.0 and a["symbol"] != "^SPX"),
+                    v = sorted((a for a in al if a["date"] == d and a["d"] <= 1 and DIR[n](a) and 615 <= a["ny"] <= 900 and .1 <= a["entry"] <= cap and a["symbol"] != "^SPX"),
                                key=lambda a: -(a.get("prem") or 0))
                     pick, seen = [], set()
                     for a in v:
@@ -117,7 +117,7 @@ async def main():
                     if pick:
                         res[d] = sum(pick)
                 g = sum(x > 0 for x in res.values())
-                print(f"  {n:9} {k} في اليوم {en:4}: المجموع {sum(res.values()):+7.0f}$ · أيّامٌ خضراء {g}/{len(res)} · " + " ".join(f"{d[5:]}:{x:+.0f}" for d, x in res.items()))
+                print(f"  {n:9} ≤{cap * 100:.0f}$ {k} في اليوم {en:4}: المجموع {sum(res.values()):+7.0f}$ · أيّامٌ خضراء {g}/{len(res)} · " + " ".join(f"{d[5:]}:{x:+.0f}" for d, x in res.items()))
 
 
 asyncio.run(main())
