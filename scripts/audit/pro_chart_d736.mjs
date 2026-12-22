@@ -221,6 +221,7 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
     localStorage.setItem("sp-app-store", JSON.stringify({ ...s, state: { ...(s.state || {}), theme: th }, version: s.version ?? 0 }));
   } catch { } }, theme);
   await page.goto(`http://localhost:${PORT}/watchlist`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-role="troom-list"]', { timeout: 20000 }).catch(() => {});   /* ‏D1097: أوّلُ صفحةٍ تُنتظر بعنصرها */
   await page.waitForTimeout(3000);
   const st = () => page.evaluate(() => {
     const r = document.querySelector('[data-role="pro-chart"]'), q = (k) => document.querySelector(`[data-k="${k}"]`)?.textContent || "";
@@ -503,9 +504,10 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
 
   // ١٨ مختبرُ الأبحاث تبويبٌ هنا (‏D763: عقودُ الخيارات · المحفظة · صقر)، وروابطُه القديمة تصله — والتقريرُ اليوميّ انتقل إلى مفكرة السوق
   await page.locator('[data-role="room-tab"]', { hasText: "التداول الآلي" }).click();
-  await page.waitForTimeout(1200);
+  await page.waitForSelector('[data-role="su-pane"][data-tab="dash"] [data-role="su-heart"], [data-role="sq-nav"] [data-view]', { timeout: 20000 }).catch(() => {});   /* ‏D1104: صفحةُ صقر الأمريكيّ الجديدة */
+  await page.waitForTimeout(900);
   const labHere = await page.evaluate(() => ({ url: location.pathname + location.search, chart: !!document.querySelector('[data-role="pro-chart"]'), lab: !!document.querySelector('[data-role="research-lab"]'),
-    tabs: [...document.querySelectorAll('[data-role="sq-nav"] [role="tab"]')].map(b => b.textContent.trim()), views: document.querySelectorAll('[data-role="rl-views"]').length,
+    tabs: [...document.querySelectorAll('[data-role="sq-nav-main"] [role="tab"]')].map(b => b.textContent.trim()), views: document.querySelectorAll('[data-role="rl-views"]').length,
     doc: !!document.querySelector('[data-role="rl-doc"]') }));
   // ‏D746: التقريرُ ورقةٌ واحدة (التقرير اليومي · التوصيات)، وأيامٌ مؤرّخة، وملفّ PDF، ولا مكتبةَ ولا مصادر — في مفكرة السوق بجانب التوقعات (‏D763)
   await page.evaluate(() => { try { sessionStorage.setItem("sp:market:tab", "calendar"); } catch { /* */ } });
@@ -534,8 +536,8 @@ for (const [label, vp, theme] of [["الحاسوب", { width: 1366, height: 900 
     await page.waitForTimeout(1800);
     if ((await page.evaluate(() => location.pathname + location.search)) === "/watchlist?tab=lab") olds++;
   }
-  say(labHere.url === "/watchlist?tab=lab" && labHere.lab && !labHere.chart && !labHere.doc && labHere.views === 0 && labHere.tabs.includes("الصفقات") && !labHere.tabs.includes("عقود الخيارات") /* ‏D1042: لا تبويباتٍ قديمة في صقر الأمريكيّ */ && olds === 2,
-      `${label}: «مختبر الأبحاث» تبويبٌ في الغرفة (صقرٌ وحده بتبويباته الثلاثة — ‏D1042 — بلا التقرير)، ورابطاه القديمان يفتحانه`, `${labHere.url} · ${labHere.tabs.join("/")} · ${olds}/2`);
+  say(labHere.url === "/watchlist?tab=lab" && labHere.lab && !labHere.chart && !labHere.doc && labHere.views === 0 && JSON.stringify(labHere.tabs) === JSON.stringify(["المحفظة", "الصفقات", "الإعدادات"]) /* ‏D1104: ثلاثةُ تبويباتٍ لصقر الأمريكيّ (والوسيطُ متى رُبط) */ && olds === 2,
+      `${label}: «مختبر الأبحاث» تبويبٌ في الغرفة (صقرٌ وحده بتبويباته الثلاثة — ‏D1104 — بلا التقرير)، ورابطاه القديمان يفتحانه`, `${labHere.url} · ${labHere.tabs.join("/")} · ${olds}/2`);
   say(errs.length === 0, `${label}: لا خطأ`, errs[0] || "");
   await ctx.close();
 }

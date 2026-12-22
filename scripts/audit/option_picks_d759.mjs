@@ -72,6 +72,7 @@ for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-role="sq-nav"] [data-view]', { timeout: 20000 }).catch(() => {});   /* ‏D1097: أوّلُ صفحةٍ تُنتظر بعنصرها */
   await page.waitForTimeout(2500);
   const tabs = (await page.locator('[data-role="sq-nav"] [data-view]').allTextContents().catch(() => [])).map(t => t.trim());
   const sel = ((await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().textContent().catch(() => "")) || "").trim();

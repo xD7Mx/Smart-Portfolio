@@ -505,6 +505,16 @@ async def job_saqr_auction():
         await BD.tick()
     except Exception as e:
         logger.error(f"امتحانُ التنفيذ: {e}")
+    await job_saqr_levels()
+
+
+async def job_saqr_levels():
+    """‏D1104: مستوياتُ الجلسة القادمة بعد الإغلاق — للعرض وحده، في محاولةٍ مستقلّةٍ لا تمسّ القرارَ ولا التسجيلَ قبلها؛ ومرّةً بعد الإقلاع."""
+    try:
+        from app.services import saqr_trader as SQ
+        await SQ.after_close()
+    except Exception as e:
+        logger.error(f"صقر/مستوياتُ الجلسة القادمة: {e}")
 
 
 async def job_uoa():
@@ -1184,6 +1194,8 @@ def start_scheduler():
                        id="stock_warm_boot", replace_existing=True)
     _scheduler.add_job(job_saqr_sa_close, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=5), timezone=_RIYADH_TZ),
                        id="saqr_sa_close_boot", replace_existing=True, misfire_grace_time=900)
+    _scheduler.add_job(job_saqr_levels, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=6), timezone=_RIYADH_TZ),
+                       id="saqr_levels_boot", replace_existing=True, misfire_grace_time=1800)   # ‏D1104
     _scheduler.add_job(job_chart_scan_boot, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=9), timezone=_RIYADH_TZ),
                        id="chart_scan_boot", replace_existing=True, misfire_grace_time=1800)
     _scheduler.add_job(job_uoa_night, DateTrigger(run_date=_dt.now(_RIYADH_TZ) + timedelta(minutes=12), timezone=_RIYADH_TZ),

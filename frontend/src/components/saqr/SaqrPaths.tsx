@@ -6,11 +6,12 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play, Pause, ChevronDown } from "lucide-react";
 import { marketApi } from "../../services/api";
+import Toggle from "../common/Toggle";
 import { money, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
-type P = { k: "dip" | "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string; limTxt?: string };
+type P = { k: "dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52"; name: string; rule: string; exit: string; proof: string; limit: (s: SaqrState) => number | null; limLab?: string; limTxt?: string };
 /* ‏D1089 (المالك: «اعتمد 3 بالمئة»): الحدُّ 200$ أو ربعُ المحفظة الصغيرة، ومتى زاد 3٪ منها على 200$ فهو الحدّ — وللتدفّق لليوم كلِّه */
 const dayLimit = (s: SaqrState) => Math.round(Math.max(Math.min(200, (s.equity || 0) * 0.25), (s.equity || 0) * 0.03)) || null;
 const PATHS: P[] = [
@@ -18,6 +19,10 @@ const PATHS: P[] = [
   { k: "dip", name: "مسار الارتداد", rule: "هبوطٌ حاد في QQQ أو SPY يُشترى بسعر الإغلاق بأسهم TQQQ أو UPRO: أربع دفعات في السوق الصاعد، ومرةٌ بنصف النقد في الهابط.",
     exit: "عند الارتداد والمركز رابح. وبأيّ نتيجةٍ إذا نزل المؤشر دون متوسط 200 يوم، أو بعد 10 جلسات في السوق الهابط.",
     proof: "20 سنة بأسعار QQQ وSPY من IBKR وعمولاتها المتدرّجة: 200$ صارت 2,032$ (+12% في السنة)، ونجح 91% من 266 صفقة، و17 سنةً رابحة من 21، وأعمق هبوطٍ −37%.", limit: () => null, limLab: "حجم الدخول", limTxt: "حتى كامل النقد" },
+  /* ‏D1105 (المالك 2026-12-22: «أريد نتائجَ يوميةً وأسبوعية»): القاعدةُ وقياسُها في ‏scripts/research/saqr_paths/range_daily.py */
+  { k: "rng", name: "النطاق اليومي", rule: "يُغلق S&P 500 عند أعلى إغلاقٍ في 20 جلسة وفوق متوسط 200 يوم: يشتري بعد الإغلاق نطاقاً حول المؤشر للجلسة القادمة، بعقدين من XSP.",
+    exit: "يُحسم وحده بإغلاق الجلسة القادمة: يربح إن أُغلق المؤشر داخل النطاق.",
+    proof: "1,601 يوماً منذ 1991 بأسعارٍ مقدَّرة على منحنى يومٍ حقيقيّ من IBKR: أُغلق المؤشر داخل النطاق في 65% منها، ومتوسط الصفقة +9% من كلفتها.", limit: () => null, limLab: "أكبر خسارة", limTxt: "10% من المحفظة للصفقة" },
   /* المساراتُ الأربعةُ السابقة: أُعيد قياسُها على حركة الصندوق أو السهم نفسِه بلا تسعير عقود (‏scripts/research/saqr_paths/old_paths.py) فلم تثبت أفضليّتُها */
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، وعقدٌ لكل 2,000$ من المحفظة حتى ستة.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
@@ -52,16 +57,17 @@ function capOf(s: SaqrState, k: string, usd: (v: number, d?: number) => string) 
     note: c.mode === "scale" ? "ودونه يعمل بحجمٍ مخفَّف" : "ولا يدخل دونه" };
 }
 
-export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; owner: boolean; market?: "us" | "sa" }) {
+/* ‏D1104: ‏only في لوحة الأمريكيّ الجديدة — المسارُ العاملُ وحده (‏live) أو الموقوفةُ وحدها داخل «خيارات إضافية» (‏idle)، والحالُ مفتاحٌ لا وسمٌ وزرّ */
+export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrState; owner: boolean; market?: "us" | "sa"; only?: "live" | "idle" }) {
   const qc = useQueryClient();
   const usd = money(s.ccy);
   const [open, setOpen] = useState<string | null>(null);   /* مطويّةٌ كلُّها افتراضاً، ويُفتح واحدٌ في كلّ مرّة */
   const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, market), onSuccess: r => qc.setQueryData(["saqr", market], r.data.data) });
   const all = market === "sa" ? PATHS_SA : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
-  const live = all.filter(p => p.k === "dip" || p.k === "hi52" || isOn(p)), idle = all.filter(p => !live.includes(p));   // ‏D1098: العاملُ أوّلاً، والموقوفُ تحته بعنوانه
+  const live = all.filter(p => p.k === "dip" || p.k === "rng" || p.k === "hi52" || isOn(p)), idle = all.filter(p => !live.includes(p));   // ‏D1098: العاملُ أوّلاً، والموقوفُ تحته بعنوانه
   return (
     <section className="sqx" data-role="sqx">
-      {[...live, null, ...idle].map(p => {
+      {(only === "live" ? live : only === "idle" ? idle : [...live, null, ...idle]).map(p => {
         if (!p) return idle.length ? <h3 key="idle" className="sq-sec-h" data-role="sqx-idle">مسارات موقوفة</h3> : null;
         const on = isOn(p);
         const lim = p.limit(s);
@@ -74,10 +80,10 @@ export default function SaqrPaths({ s, owner, market = "us" }: { s: SaqrState; o
               <button type="button" className="sqx-sum" onClick={() => setOpen(isOpen ? null : p.k)} aria-expanded={isOpen} aria-controls={bid} data-role="sqx-open">
                 <ChevronDown size={16} className="sqx-ic" aria-hidden />
                 <b className="sqx-name">{p.name}</b>
-                <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>
-                {cap && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{!cap.full && <> <Num v={cap.at} /></>}</span>}
+                {!only && <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>}
+                {cap && !(only && cap.full) && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{!cap.full && <> <Num v={cap.at} /></>}</span>}
               </button>
-              {owner && (
+              {only ? <span data-role="sqx-toggle"><Toggle checked={on} onChange={v => set.mutate({ [p.k]: v })} disabled={!owner || set.isPending} label={<span className="sr-only">{p.name}</span>} /></span> : owner && (
                 <button type="button" className={(on ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => set.mutate({ [p.k]: !on })} disabled={set.isPending}
                   data-role="sqx-toggle" aria-pressed={on}>
                   {on ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تفعيل</>}

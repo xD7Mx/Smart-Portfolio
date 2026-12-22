@@ -138,7 +138,7 @@ check('profile(st)["scan"] - 30' in cyc and "day_lock(st)" in cyc and 'due and c
 
 # ٨ الواجهة: كلُّ مركزٍ بتاريخ فتحه ووقته ومدّته، والمغلقةُ بوقتَي الدخول والخروج، وهدفُ اليوم، والنمطُ في الأوامر
 pf_src = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(encoding="utf-8")
-desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8")
+desk = "\n".join((ROOT / f"frontend/src/components/saqr/{x}.tsx").read_text(encoding="utf-8") for x in ("SaqrDesk", "SaqrSettings"))   # ‏D1104: «الإعدادات» في ملفّها
 ts = (ROOT / "frontend/src/components/saqr/saqr.ts").read_text(encoding="utf-8")
 check('data-role="sp-opened"' in pf_src and "stamp(p.opened)" in pf_src and "held(p.opened)" in pf_src and 'data-role="sp-closed-time"' in pf_src
       and "stamp(c.opened)" in pf_src and "held(c.opened, c.closed)" in pf_src and "<Dur v={held(p.opened)} />" in pf_src and 'data-role="sp-day"' in pf_src

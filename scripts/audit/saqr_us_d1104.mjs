@@ -1,0 +1,246 @@
+// ─────────────────────────────────────────────────────────────────────────
+// D1104 · D1105 — لوحةُ صقر الأمريكيّ (المالك 2026-12-22: «أريد التبويباتِ بواجهةٍ بسيطةٍ جديدةٍ ونظيفةٍ وواضحة، وواجهةَ الصفقات لوحةً احترافيّة…
+// عناوينُ الفونيكس الدائريّة كثيرةٌ وعشوائية، أريده قلبَ صقر الحقيقيَّ النابض»؛ و«الأهداف… تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا»):
+//  ١ صفُّ تبويباتٍ واحد (المحفظة · الصفقات · الوسيط متى رُبط · الإعدادات)، يُفتح على «المحفظة»، وما حُفظ من تبويبٍ قديمٍ يُفتح على ما يحوي محتواه
+//  ٢ القلب: جناحان يمتلئ كلٌّ بقدر ما بقي حتى نقطة شرائه، بأرقام الخادم وحدها — لا كلماتِ ولا أيقوناتِ حوله
+//  ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من أوّل درجةٍ لم تُبلغ، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام
+//  ٤ «الصفقات»: ما يرصده ونقطةُ شرائه، والمركزُ، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويّ — ولا سطورَ للمسارات الموقوفة
+//  ٥ «الإعدادات»: العاملان بمفتاحيهما، والأربعةُ الموقوفةُ داخل «خيارات إضافية» المطويّة
+//  ٦ أحوالُ القلب: ينتظر · اقترب · أمرٌ قيد التنفيذ · يحتفظ (بربحه أو خسارته) · متوقف · تعذّرت القراءة — ونبضُه يسرع ويسكن معها
+//  ٧ مركزُ النطاق بربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه
+//  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
+//    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
+// ─────────────────────────────────────────────────────────────────────────
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FRONT = join(ROOT, "frontend");
+const PORT = 5404;
+const CHROME = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+const pw = [join(FRONT, "node_modules", "playwright", "index.js"), "/opt/node22/lib/node_modules/playwright/index.js",
+  "/usr/lib/node_modules/playwright/index.js", "/usr/local/lib/node_modules/playwright/index.js"].find(p => existsSync(p));
+if (!pw || !existsSync(CHROME)) { console.log("… تعذّر الفحص: المتصفّحُ أو playwright غيرُ متاح."); process.exit(0); }
+const _pw = await import(pathToFileURL(pw).href);
+const chromium = _pw.chromium || _pw.default?.chromium;
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
+process.on("exit", stop);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let up = false;
+for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { /* */ } }
+if (!up) { console.log("… تعذّر إقلاعُ خادم التطوير — لا حكم."); stop(); process.exit(0); }
+
+let fail = 0;
+const say = (ok, l, d = "") => { if (!ok) fail = 1; console.log(`${ok ? "PASS" : "FAIL"} ${l}${d ? " — " + d : ""}`); };
+const body = data => ({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
+const SHOTS = process.env.SHOTS;
+const H = 3600e3, D = 864e5, now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
+const nyDay = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const SES = o => ({ us: { market: "us", state: o ? "open" : "closed", label: o ? "مفتوح" : "مغلق", detail: "", next: iso(now + (o ? 2 : 9) * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
+const PUT = { id: "c1", kind: "option", contract: "SPY261218P00717000", symbol: "SPY", type: "put", strike: 717, expiry: "2026-12-18", qty: 1, entry_px: 1.33, cost: 133.65, opened: "2026-12-18T15:10:00+00:00", stop: 0, peak: 1.33,
+  bid: 0.01, S: 731, why: [], src: "saqr", auto: true, fwd: true, value: 0, pl: -133.30, pl_pct: -99.7, exit_px: 0.01, proceeds: 0.35, closed: "2026-12-18T20:45:00+00:00", reason: "expiry", reason_ar: "يومُ الانتهاء" };
+const DIP = { id: "d1", kind: "stock", contract: "TQQQ", symbol: "TQQQ", type: "stock", strike: null, expiry: null, qty: 8, entry_px: 49.42, cost: 395.71, opened: iso(now - 3 * D), stop: 0, peak: 52, bid: 51.88, ask: 51.9, S: 51.89,
+  why: [], src: "saqr", auto: true, dip: true, mode: "panic", idx: "QQQ", n: 1, managed: true, value: 415.04, pl: 18.98, pl_pct: 4.8 };
+const RNG = { id: "r1", kind: "option", name: "بين 7,370 و7,440", contract: "XSPBW 2026-12-23 737C 744P", symbol: "S&P 500", type: "range", strike: null, expiry: "2026-12-23", qty: 1, entry_px: 1.51, cost: 151.36, opened: iso(now - 0.7 * D),
+  stop: 0, peak: 1.6, bid: 1.62, S: 7412.3, why: [], src: "saqr", auto: true, managed: true, rng: true, sides: [{ right: "C", k: 737, px: 0.8 }, { right: "P", k: 744, px: 0.71 }], win: 48.64, loss: -51.36, close: iso(now + 5 * H),
+  value: 162, pl: 10.64, pl_pct: 7.0, bk: { state: "held", fill_px: 1.51 } };
+const IDX = (q = 677.21, y = 731.23) => ({ QQQ: { px: q, avg: 687.93, gap: -1.56, up: false, buy_at: 614.62, fund: "TQQQ" }, SPY: { px: y, avg: 736.47, gap: -0.71, up: false, buy_at: 665.58, fund: "UPRO" } });
+const dipM = m => { const b = { date: nyDay, at: iso(now - 3e5), next_at: "23:50", done: false, err: null, why: "", idx: IDX(), next: null, order: null };
+  return m === "order" ? { ...b, idx: IDX(611.4, 676.9), done: true, do: "open", order: { side: "BUY", qty: 8, fund: "TQQQ", lmt: 50.12 } } : m === "fault" ? { ...b, err: "لم تصل أسعار QQQ في وقتها." } : b; };
+const rngM = m => { const b = { date: nyDay, at: iso(now - 3e5), err: null, px: 7349.16, line: 7405.98, avg: 7385.1, top: 7405.98, next: null, last: null, order: null };
+  return m === "near" ? { ...b, px: 7391.4 } : m === "rngorder" ? { ...b, px: 7412.31, done: true, do: "order", order: { qty: 1, name: "بين 7,370 و7,440", exp: "2026-12-23", cost: 157 } } : b; };
+const goal = (pct, was, next, x = {}) => ({ pct, was, next, value: 1300, left: 433.3, ...x });
+const ST = (m, mode, set) => {
+  const rh = mode === "rnghold" || mode === "rngred", pos = rh ? [mode === "rngred" ? { ...RNG, bid: 1.3, value: 130, pl: -21.36, pl_pct: -14.1 } : RNG] : mode === "hold" ? [DIP] : [], many = mode === "many", cash = rh ? 715.34 : mode === "hold" ? 470.99 : many ? 1386 : 866.70, eq = +(cash + (pos[0]?.value || 0)).toFixed(2);
+  const base = { market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital: 1000, goal: 100000, cash, equity: eq, pl: +(eq - 1000).toFixed(2), pl_pct: +((eq / 1000 - 1) * 100).toFixed(1), progress: 1, started: "2026-12-17T18:59:17+00:00",
+    positions: pos, closed: [PUT], n_closed: 1, wins: 0, losses: 1, win_rate: 0, realized: -133.3, fees: 1.3, today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null },
+    equity_curve: [["2026-12-17T19:00", 1000], ["2026-12-18T17:00", 930], ["2026-12-18T20:45", 866.7], ["2026-12-21T20:00", many ? 1386 : 866.7]], signals: [], gates: [],
+    log: [{ at: "2026-12-18T20:45:00+00:00", kind: "sell", text: "بيع 1 × SPY Put 717 بسعر 0.01." }, { at: "2026-12-18T15:10:00+00:00", kind: "buy", text: "شراء 1 × SPY Put 717 بسعر 1.33." }],
+    settings: { per_trade: 1500, mode: "balanced", auto: false, dip: true, rng: true, gap: false, trend: false, fwd: false, vol: false, broker: true, ...set, ...(mode === "off" ? { dip: false, rng: false } : {}) },
+    orders: [], day: null, session: null, last_cycle: iso(now - 3e5), last_check: iso(now - 3e5), health: {}, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
+    rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], tiers: [[500, 0.5, 2]] }, path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "gate" }, trend: { full: 6000, mode: "gate" } } };
+  if (m === "sa") return { ...base, positions: [], closed: [], n_closed: 0, settings: { hi52: true }, path_caps: { hi52: { full: 10000, mode: "scale" } } };
+  return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null } },
+    weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: -13.33, pl: -133.3 }, { from: "2026-12-21", to: "2026-12-25", pct: many ? 59.9 : 0, pl: 0, now: true }],
+    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(59.9, 50, 100), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
+      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 30), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
+};
+const BK = { linked: true, connected: true, stale: null, err: null, health: { readonly: false, live: false }, snapshot: { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 4e4), summary: { NetLiquidation: 1015842.87, TotalCashValue: 1014179.79, BuyingPower: 4056719.15, UnrealizedPnL: 0, RealizedPnL: 0 },
+  pnl: { daily: 0, unreal: 0, real: 0 }, positions: [{ sym: "XSPBW", sec: "OPT", right: "C", strike: 737, expiry: "20261223", mult: 100, conId: 1, local: "x", ccy: "USD", qty: 1, avg: 80.18, px: 0.86, mv: 86, upnl: 5.82, rpnl: 0 }], orders: [], fills: [], history: [] } };
+
+const browser = await chromium.launch({ executablePath: CHROME });
+const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
+async function scene({ vp, theme, mode = "now", open = false, linked = true, tab = null, still = false }, fn) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
+  const page = await ctx.newPage(), errs = [], posts = [];
+  let set = {};
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
+  await page.addInitScript(([th, t]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); if (t) localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } }, [theme, tab]);
+  await page.route(u => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && u.protocol.startsWith("http"), r => r.abort());
+  await page.route("**/api/v1/**", async r => {
+    const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, ""), m = u.searchParams.get("market") === "sa" ? "sa" : "us";
+    if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); const { market, ...x } = b; set = { ...set, ...x }; return r.fulfill(body(ST("us", mode, set))); }
+    if (p === "/market/saqr/broker") return r.fulfill(body(linked ? BK : { linked: false, connected: false, snapshot: null, stale: null, err: null, health: {} }));
+    if (p === "/market/saqr") return r.fulfill(body(ST(m, mode, set)));
+    if (p === "/market/sessions") return r.fulfill(body(SES(open)));
+    if (p.startsWith("/market/history/")) return r.fulfill(body(Array.from({ length: 60 }, (_, i) => { const c = 48 + i * 0.06 + Math.sin(i / 3) * 0.5, t = new Date(now - (60 - i) * H).toISOString(); return { date: `${t.slice(0, 10)} ${t.slice(11, 16)}`, open: c, high: c * 1.01, low: c * 0.99, close: c, volume: 100 }; })));
+    if (p === "/auth/me") return r.fulfill(body({ id: 1, username: "owner", is_owner: true, role: "owner" }));
+    return r.fulfill(body([]));
+  });
+  await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 40000 }).catch(() => {});
+  await page.waitForSelector('[data-role="su-heart"]', { timeout: 30000, state: "attached" }).catch(() => {});
+  await page.evaluate(x => { const el = document.documentElement; el.classList.toggle("light", x === "light"); el.classList.toggle("dark", x === "dark"); }, theme);
+  await sleep(1500);                                                  // القوسان يرتفعان من القاعدة
+  const T = async s => ((await page.locator(s).first().textContent({ timeout: 1500 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+  const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(650); };
+  const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/us-${n}-${vp.width}-${theme}.png`, fullPage: false }).catch(() => {}); };
+  try { await fn({ page, T, go, shot, posts, errs }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).split("\n")[0].slice(0, 200)); }
+  await ctx.close();
+}
+const heart = page => page.evaluate(() => { const h = document.querySelector('[data-role="su-heart"]'), t = s => (h?.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim();
+  return h ? { mode: h.dataset.mode, tone: h.dataset.tone || "", beat: h.dataset.beat || "", title: t('[data-role="su-title"]'), sub: t('[data-role="su-sub"]'), when: t('[data-role="su-when"]'), base: t('[data-role="su-base"]'), pl: t('[data-role="su-pl"]'),
+    legs: [...h.querySelectorAll('[data-role="su-leg"]')].map(l => `${l.dataset.k}:${l.dataset.idx}:${l.querySelector("b").textContent.trim()}`), fill: [...h.querySelectorAll(".su-fill")].map(f => parseFloat(f.style.strokeDasharray)),
+    words: h.querySelectorAll(".sq-lbl, .sq-badge, .sq-ico").length, wing: getComputedStyle(h.querySelector(".sqe-wing") || h).animationName } : null; });
+/* الفونيكسُ داخل الدائرة (المالك 2026-12-22): أبعدُ بكسلٍ ظاهرٍ من صورته عن مركز القوسين بوحدة الرسم (نصفُ قطرهما 143) — والرفرفةُ تزيده ستّاً على الأكثر — وذيلُه فوق وقت القرار */
+const inside = page => page.evaluate(async () => {
+  const d = document.querySelector('[data-role="su-heart"] .su-dial'), r = d.getBoundingClientRect(), e = d.querySelector(".sqe").getBoundingClientRect(), src = d.querySelector("img.sqe-body");
+  const im = new Image(); im.src = src.currentSrc || src.src; await im.decode();
+  const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0);
+  const a = cx.getImageData(0, 0, cv.width, cv.height).data; let far = 0, low = 0;
+  for (let v = 0; v < cv.height; v += 2) for (let u = 0; u < cv.width; u += 2) if (a[(v * cv.width + u) * 4 + 3] > 60) {
+    const x = e.x + u / cv.width * e.width - r.x - r.width / 2, y = e.y + v / cv.height * e.height - r.y - r.height / 2; far = Math.max(far, Math.hypot(x, y)); low = Math.max(low, e.y + v / cv.height * e.height); }
+  return { far: +(far * 320 / r.width).toFixed(1), w: +(e.width / r.width).toFixed(3), clear: +(document.querySelector('[data-role="su-base"] .su-mid small').getBoundingClientRect().top - low).toFixed(1) };
+});
+/* المقاسُ والتباينُ في التبويب المفتوح — كلُّ نصٍّ ظاهرٍ على أقرب خلفيّةٍ مصمتةٍ له */
+const fit = page => page.evaluate(() => {
+  const root = document.querySelector('[data-role="sq"]'), W = document.documentElement.clientWidth, px = s => (s.match(/[\d.]+/g) || []).map(Number);
+  const lum = c => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const bgOf = e => { const st = []; let img = false; for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x), b = rgba(c.backgroundColor); if (c.backgroundImage !== "none" && x !== document.body && x !== document.documentElement) img = true; if (b[3] > 0) st.push(b); if (b[3] >= 0.99) break; } let r = [255, 255, 255, 1]; for (const b of st.reverse()) r = over(b, r); return [r, img]; };
+  const pr = document.createElement("i"); pr.style.color = "var(--pos-ink)"; root.appendChild(pr); const posInk = getComputedStyle(pr).color; pr.remove();
+  let minT = 99, minF = 99, ov = 0, low = [];
+  const seen = e => { for (let x = e; x && x !== root; x = x.parentElement) { const c = getComputedStyle(x); if (c.visibility === "hidden" || c.display === "none" || x.getAttribute("aria-hidden") === "true") return false; } const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  root.querySelectorAll("button, input, a[href], [role=switch]").forEach(b => { if (!seen(b)) return; const r = b.getBoundingClientRect(); minT = Math.min(minT, r.height, r.width); });
+  root.querySelectorAll("*").forEach(e => { if (e.closest("svg") || !seen(e)) return; const r = e.getBoundingClientRect(); ov = Math.max(ov, r.right - W, -r.left);
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return; const c = getComputedStyle(e); minF = Math.min(minF, parseFloat(c.fontSize));
+    if (e.closest("[disabled]") || e.closest(".sr-only")) return; const [bg, img] = bgOf(e); if (img) return; const fg = over(rgba(c.color), bg), a = lum(fg), b = lum(bg), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    /* أخضرُ الربح في الفاتح (‏--pos-ink) درجتُه 3.30 على الورق بقرار المالك (رفعُ التعتيم) — وعلى صبغةٍ من لونه تُستعمل الدرجةُ العميقة */
+    if (k < (c.color === posInk ? 3.2 : 4.5)) low.push(`${e.textContent.trim().slice(0, 18)}:${k.toFixed(1)}`); });
+  return { minT: Math.round(minT), minF, ov: Math.round(ov), doc: document.documentElement.scrollWidth - W, low: [...new Set(low)].slice(0, 6), dir: getComputedStyle(root).direction };
+});
+const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !m.low.length && m.dir === "rtl";
+
+async function main([label, vp, theme]) {
+  await scene({ vp, theme }, async ({ page, T, go, shot, posts, errs }) => {
+    const nav = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.dataset.view + (b.getAttribute("aria-selected") === "true" ? "*" : "")).join());
+    say(nav === "dash*,trade,broker,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')),
+      `${label}: ١ صفُّ تبويباتٍ واحد يُفتح على «المحفظة»، بلا صفٍّ ثانٍ ولا القرصِ القديم ولا سطورِ المسارات`, nav);
+    const h = await heart(page), f1 = (1 - (1 - 665.58 / 731.23) * 10) * 100, f2 = (1 - (7405.98 / 7349.16 - 1) * 10) * 100;
+    say(h && h.mode === "wait" && h.words === 0 && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:0.8%" && Math.abs(h.fill[0] - f1) < 0.1 && Math.abs(h.fill[1] - f2) < 0.1 && h.title === "ينتظر نقطة الشراء" && h.sub === "أقرب شراءٍ: إغلاق S&P 500 عند 7,405.98 فأعلى" && /23:50/.test(h.when) && h.wing !== "none",
+      `${label}: ٢ القلبُ بجناحين يمتلئان بقدر ما بقي: ‏SPY ‏9.0٪ و‏S&P 500 ‏0.8٪ — بلا كلماتٍ ولا أيقونات`, JSON.stringify(h));
+    const q = await inside(page);
+    say(q.far <= 126 && q.w >= 0.62 && q.clear >= 6, `${label}: ٢أ الفونيكسُ كلُّه داخل الدائرة بمسافةٍ تسع رفرفتَه، وذيلُه فوق وقت القرار`, JSON.stringify(q));
+    const home = await page.evaluate(() => ({ rungs: [...document.querySelectorAll('[data-role="su-rung"]')].map(r => r.textContent.trim() + (r.dataset.next ? "*" : "")).join(" "), left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(),
+      goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(g => g.dataset.k + ":" + g.textContent.replace(/\s+/g, " ").trim()), wk: [...document.querySelectorAll('[data-role="su-week"]')].map(w => w.dataset.tone).join(), wn: document.querySelector('[data-role="su-weeks-n"]')?.textContent.replace(/\s+/g, " ").trim(),
+      facts: document.querySelectorAll('[data-role="su-facts"] > div').length, eq: document.querySelector('[data-role="su-equity"]')?.textContent, net: document.querySelector('[data-role="su-net"] b')?.textContent.trim(), curve: document.querySelector('[data-role="su-curve"]')?.dataset.up }));
+    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "+30%* +50% +100% +200% +300% +500%" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\+30%0\.0% هذا الأسبوع/.test(home.goals[0]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[1]) && home.wk === "neg,flat"
+        && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0", `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من ‎+30٪، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
+    const fits = [await fit(page)];
+    await shot("dash");
+    await go("trade");
+    const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
+    const desk = vp.width > 900;
+    say(desk ? strip.clip > 300 : strip.c === "1" && strip.clip <= 1 && strip.strip > 40, `${label}: ٢ب في غير «المحفظة» ${desk ? "يبقى القلبُ كاملاً بجانب ما يُقرأ" : "شريطٌ نابضٌ بسطره ورقمه"}`, JSON.stringify(strip));
+    const tr = await page.evaluate(() => ({ watch: [...document.querySelectorAll('[data-role="su-watch-row"]')].map(r => r.dataset.idx + ":" + r.querySelectorAll('[role="cell"]')[2].textContent.trim()), empty: document.querySelector('[data-role="su-open-empty"]')?.textContent, rows: document.querySelectorAll('[data-role="su-closed-row"]').length,
+      det: Math.round(document.querySelector('[data-role="su-closed-det"]').getBoundingClientRect().height), log: document.querySelector('[data-role="su-log"]').dataset.open, old: document.querySelectorAll('[data-role^="sj-"]').length }));
+    await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(550);
+    const det = await page.evaluate(() => { const d = document.querySelector('[data-role="su-closed-det"]'); return { h: Math.round(d.getBoundingClientRect().height), t: d.textContent.replace(/\s+/g, " ") }; });
+    await page.locator('[data-role="su-log-open"]').click().catch(() => {}); await sleep(550);
+    const logs = await page.locator('[data-role="su-log"] [data-role="sq-log-row"]').count();
+    say(tr.watch.join() === "SPX:7,405.98,QQQ:614.62,SPY:665.58" && tr.empty === "لا توجد مراكز مفتوحة حالياً." && tr.rows === 1 && tr.det <= 1 && det.h > 60 && /مسار التدفّق/.test(det.t) && /محاكاة بأسعار السوق/.test(det.t) && tr.log === "0" && logs === 2 && tr.old === 0,
+      `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
+    fits.push(await fit(page));
+    await shot("trade");
+    await go("broker");
+    const bk = await T('[data-role="sqb-pos"]');
+    say(/S&P 500 عند 7,370 فأعلى/.test(bk) && /عقد نطاق/.test(bk) && !/XSPBW/.test(bk), `${label}: ٤ب ‏D1105 وعقدُ النطاق في «الوسيط» بمعناه لا برمزه`, bk);
+    fits.push(await fit(page));
+    await go("rules");
+    const st0 = await page.evaluate(() => ({ live: [...document.querySelectorAll('[data-role="su-pane"] .sqx')].map(b => (b.closest('[data-role="su-extra"]') ? "extra:" : "") + [...b.children].map(x => x.dataset.path).join()).join(" | "), extra: document.querySelector('[data-role="su-extra"]').dataset.open,
+      lean: document.querySelector('[data-role="sq-settings"]').dataset.lean, pre: [...document.querySelectorAll('[data-role="sq-budget-preset"]')].map(b => b.textContent.trim()).join() }));
+    fits.push(await fit(page));
+    await page.locator('[data-role="sqx-path"][data-path="rng"] [role="switch"]').click().catch(() => {}); await sleep(500);
+    const sw = await page.locator('[data-role="sqx-path"][data-path="rng"] [role="switch"]').getAttribute("aria-checked").catch(() => "");
+    await page.locator('[data-role="su-extra-open"]').click().catch(() => {}); await sleep(600);
+    fits.push(await fit(page));
+    say(st0.live === "dip,rng | extra:fwd,gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",
+      `${label}: ٥ «الإعدادات»: العاملان بمفتاحيهما (إيقافُ النطاق يرسل ‏{rng: false})، والأربعةُ داخل «خيارات إضافية» المطويّة`, JSON.stringify({ st0, posts, sw }));
+    await shot("rules");
+    say(fits.every(okFit), `${label}: ٨ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، في كلّ تبويب`, JSON.stringify(fits));
+    await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await sleep(900);
+    const sa = await page.evaluate(() => ({ hub: document.querySelectorAll('[data-role="sq-hub"]').length, us: document.querySelectorAll('[data-design="us"]').length }));
+    say(sa.hub === 1 && sa.us === 0 && !errs.length, `${label}: ٨ب والسعوديُّ على لوحته — ولا خطأ في الصفحة`, JSON.stringify({ sa, e: errs[0] }));
+  });
+}
+
+const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
+await main(["الحاسوب · فاتح", DESK, "light"]);                        // الأولى وحدَها: تُسخِّن خادمَ التطوير
+const MODES = [
+  ["near", { open: true }, h => h.mode === "near" && h.beat === "1.3" && h.title === "اقترب من نقطة الشراء" && /^يقرر بعد1:(49|50)$/.test(h.when), "اقترب ⇐ يسرع نبضُه، ووقتُ القرار عدٌّ تنازليّ"],
+  ["order", { open: true }, h => h.mode === "order" && h.beat === "1.3" && h.title === "أمر شراء في مزاد الإغلاق" && /8 أسهم من TQQQ بحدّ \$50\.12/.test(h.sub) && h.when === "الأمرقيد التنفيذ", "أمرُ مزاد الإغلاق بأسهمه وحدّه"],
+  ["rngorder", {}, h => h.mode === "order" && h.title === "أمر شراء نطاق الجلسة القادمة" && /S&P 500 بين 7,370 و7,440، بكلفةٍ لا تتجاوز \$157\.00/.test(h.sub), "أمرُ النطاق بنطاقه وأقصى كلفته"],
+  ["rnghold", { open: true, tab: "log" }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+7.0%" && /7,370/.test(h.base) && /7,440/.test(h.base) && h.fill.every(x => x === 100), "يحتفظ بنطاقٍ ⇐ ربحُه وحدّاه، والقوسان ممتلئان"],
+  ["rngred", { open: true, theme: "light" }, h => h.mode === "hold" && h.tone === "neg" && /خسارته الآن-14\.1%/.test(h.base.replace(/\s+/g, " ")), "وخاسرٌ الآن ⇐ يقول خسارتَه"],
+  ["hold", { open: true, tab: "portfolio" }, h => h.mode === "hold" && h.title === "يحتفظ بـ8 أسهم من TQQQ" && h.pl === "+4.8%", "يحتفظ بأسهم الارتداد بربحها"],
+  ["off", { linked: false, tab: "unusual" }, h => h.mode === "off" && !h.beat && h.title === "صقر متوقف", "متوقفٌ ⇐ يسكن نبضُه"],
+  ["fault", { open: true }, h => h.mode === "fault" && !h.beat && h.title === "تعذّرت قراءة السوق" && /لم تصل أسعار QQQ في وقتها، وتُعاد القراءة تلقائياً/.test(h.sub), "تعذّرت القراءة ⇐ تُقال بسببها"],
+];
+await pool(3, [
+  () => main(["الجوال · داكن", PHONE, "dark"]), () => main(["الجوال · فاتح", SMALL, "light"]),
+  ...MODES.map(([mode, o, ok, l]) => () => scene({ vp: PHONE, theme: "dark", mode, ...o }, async ({ page, T, go, shot, errs }) => {
+    const on = await page.locator('[data-role="sq-nav-main"] [aria-selected="true"]').getAttribute("data-view"), tabs = await page.locator('[data-role="sq-nav-main"] [data-view]').count();
+    if (o.tab === "log") { say(on === "trade", "١ب من حُفظ على «السجل» القديم يُفتح على «الصفقات»", on); await go("dash"); }
+    if (o.tab === "portfolio") say(on === "dash", "١ج ومن حُفظ على «محفظة صقر» القديمة يُفتح على «المحفظة»", on);
+    if (o.linked === false) say(tabs === 3 && on === "dash", "١د وبلا ربطٍ لا تبويبَ «الوسيط»، والتبويبُ القديمُ المحفوظُ «غير الاعتيادية» يُفتح على «المحفظة»", `${tabs} · ${on}`);
+    const h = await heart(page);
+    say(!!h && ok(h) && !errs.length, `٦ القلب «${mode}»: ${l}`, JSON.stringify(h).slice(0, 420) + (errs[0] || ""));
+    await shot(mode);
+    if (mode === "rnghold" || mode === "hold") {
+      await go("trade");
+      const p = await page.evaluate(() => { const a = document.querySelector('[data-role="su-pos"]'); return { path: a?.dataset.path, first: document.querySelector('[data-role="su-trades"] > *')?.dataset.role, rng: (a?.querySelector('[data-role="su-pos-rng"]')?.textContent || "").replace(/\s+/g, " "), exit: a?.querySelector('[data-role="su-exit"]')?.textContent, man: a?.querySelectorAll('[data-role="su-manage"]').length, pl: a?.querySelector('[data-role="su-pos-pl"]')?.textContent.trim() }; });
+      if (mode === "rnghold") say(p.path === "rng" && p.first === "su-open" && /الربح داخل النطاق\+\$48\.64/.test(p.rng) && /الخسارة خارجه-\$51\.36/.test(p.rng) && /يُحسم/.test(p.rng) && p.man === 0 && /بإغلاق المؤشر/.test(p.exit), "٧ مركزُ النطاق أوّلاً بربحه وخسارته ووقت حسمه، بلا «إدارة المركز»", JSON.stringify(p));
+      else {
+        await page.locator('[data-role="su-manage-open"]').click().catch(() => {}); await sleep(1600);
+        const m = await page.evaluate(() => { const b = document.querySelector('[data-role="su-manage"]'), c = [...(b?.querySelectorAll("canvas") || [])]; return { open: b?.dataset.open, pos: b?.querySelectorAll('[data-role="sp-pos"]').length, canv: c.length, h: Math.round(b?.querySelector(".su-fold-b").getBoundingClientRect().height || 0) }; });
+        const ft = await fit(page);
+        await go("rules");
+        say(await page.locator('[data-role="sq-newrun"]').isDisabled().catch(() => false), "٥ب ‏D1055 «محفظةٌ جديدة» موقوفةٌ ومركزٌ قائم");
+        say(p.path === "dip" && p.man === 1 && /أول يومٍ يُغلق فيه المركز رابحاً/.test(p.exit) && m.open === "1" && m.pos === 1 && m.canv > 0 && m.h > 100 && ft.ov <= 1 && ft.doc <= 1, "٧ب ومركزُ الارتداد بخروجه، و«إدارة المركز» تُفتح على رسمه وأوامره", JSON.stringify({ p, m, ov: ft.ov }));
+      }
+    }
+  })),
+  () => scene({ vp: PHONE, theme: "light", mode: "many" }, async ({ page, T, shot }) => {
+    const g = await page.evaluate(() => ({ left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(), next: document.querySelector('[data-role="su-rung"][data-next]')?.textContent.trim(), w: +document.querySelector('[data-role="su-rung"][data-next] i i').style.width.replace("%", ""),
+      goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(x => x.dataset.was).join() }));
+    await shot("many");
+    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "50,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
+  }),
+  () => scene({ vp: PHONE, theme: "dark", still: true }, async ({ page, go }) => {
+    const mo = () => page.evaluate(() => { const c = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null; }; const z = x => !x || /^0s(, 0s)*$/.test(x);
+      return { pane: c('[data-role="su-pane"]')?.animationName, fill: z(c(".su-fill")?.transitionDuration), fold: z(c(".su-fold-b")?.transitionDuration), wing: c(".sqe-wing")?.animationName, ink: z(c(".su-ink")?.transitionDuration) }; });
+    await go("trade");
+    const still = await mo();
+    await page.emulateMedia({ reducedMotion: "no-preference" }); await go("rules");
+    const mv = await mo();
+    say(still.pane === "none" && still.fill && still.fold && still.ink && mv.pane !== "none" && !mv.fill && !mv.fold && !mv.ink, "٨ج التبويبُ والقوسان والطيُّ بانسياب — وتسكن كلُّها مع تقليل الحركة", JSON.stringify({ still, mv }));
+  }),
+]);
+await browser.close(); stop();
+console.log("\nالنتيجة:", fail ? "عطب ✖" : "نظيف ✔");
+process.exit(fail);

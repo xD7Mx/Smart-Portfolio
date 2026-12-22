@@ -61,7 +61,7 @@ for (const [label, vp, theme, reduce] of [["الحاسوب · فاتح", { width
   const page = await ctx.newPage();
   const errs = [], asked = [];
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_tab", "portfolio"); } catch { /* */ } });
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1104: البطاقةُ في لوحة الفحص، وفي لوحة الأمريكيّ داخل «إدارة المركز» (‏saqr_us_d1104.mjs) */ localStorage.setItem("sp_saqr_tab", "portfolio"); } catch { /* */ } });
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
     if (p.startsWith("/market/history/")) { const s = decodeURIComponent(p.split("/").pop()); asked.push(`${s}@${u.searchParams.get("tf")}`);
@@ -78,6 +78,7 @@ for (const [label, vp, theme, reduce] of [["الحاسوب · فاتح", { width
   await page.locator('[data-role="sq-nav"] [data-view="dash"]').click().catch(() => {});   // ‏D980: المحفظةُ في «المحفظة والمتابعة»
   await sleep(2200);
   const card = page.locator('[data-role="sp-pos"]').first();
+  await card.waitFor({ timeout: 20000 }).catch(() => {});   // ‏D1097
   const m1 = await card.evaluate(c => {
     const box = c.querySelector('[data-role="sp-chartbox"]'), mt = c.querySelector(".sp-pos-m"), cv = box ? [...box.querySelectorAll("canvas")] : [];
     const ink = cv.some(k => { try { const g = k.getContext("2d"); const d = g.getImageData(0, 0, k.width, k.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true; } catch { /* */ } return false; });

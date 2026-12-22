@@ -2,7 +2,7 @@
    «أضف تبويباً اسمه المحفظة… أحطّ فيها ميزانية… يبدأ من 100 دولار ويحاول أن يوصلها إلى 10,000». فالمحفظةُ رأسُ مالٍ ونقدٌ ومراكزُ وصفقاتٌ
    مغلقة — بأسعار السوق الحقيقية (الشراءُ بالعرض والبيعُ بالطلب وعمولةُ كلّ عقد) — ولا تمسّ محفظةَ المالك السعودية. والمالكُ يُدخل مركزاً نفّذه
    بنفسه أو يُغلق مركزاً بسعره (تعديلاتُه تتقدّم)، ويبدأ تجربةً جديدةً برأس مالٍ يحدّده. */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LineChart, Plus, X, RotateCcw, Clock, MousePointerClick, ChevronDown } from "lucide-react";
@@ -10,7 +10,7 @@ import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import CompanyLogo from "../common/CompanyLogo";
 import { optionTitle, parseOption, dayMonth, daysTo } from "../../lib/options";
-import { useSaqr, useSaqrMarket, money, smoney, spct, px, dday, hhmm, stamp, held, tone, type SPos, type SOrder, type Market } from "./saqr";
+import { useSaqr, useSaqrMarket, money, smoney, spct, px, dday, hhmm, stamp, held, tone, type SPos, type SOrder, type Market, type SaqrState } from "./saqr";
 import MarketSwitch from "./MarketSwitch";
 import ContractPicker from "./ContractPicker";
 import { ExitFields, exitInit, exitPayload, type Exit, type Att } from "./OrderForm";
@@ -36,7 +36,8 @@ function ordDesc(o: SOrder) {
   return <>{body} · {tif}</>;
 }
 
-function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boolean; onChart: (c: string) => void; i: number; market: Market; ccy: string }) {
+/* ‏D1104: ‏bare للوحة الأمريكيّ الجديدة — رأسُ المركز وأرقامُه في اللوحة، وهنا رسمُه وأوامرُه وإغلاقُه وحدها */
+export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos; owner: boolean; onChart: (c: string) => void; i: number; market: Market; ccy: string; bare?: boolean }) {
   const qc = useQueryClient();
   const [closing, setClosing] = useState(false);
   /* ‏D780 (المالك): «عند الضغط على إغلاق المركز: أغلق الآن كما هو، وخيارُ أغلق بسعرٍ محدَّد» */
@@ -72,25 +73,25 @@ function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boole
   /* ‏D839: أسبابُ الاختيار خلف سهمٍ ينسدل — فالبطاقةُ لا تكبر بالرسم */
   const [whyOpen, setWhyOpen] = useState(false);
   return (
-    <article className="sp-pos card-rise" style={{ animationDelay: `${i * 40}ms` }} data-role="sp-pos" data-src={p.src}>
-      <header className="sp-pos-h">
+    <article className={"sp-pos card-rise" + (bare ? " bare" : "")} style={{ animationDelay: `${i * 40}ms` }} data-role="sp-pos" data-src={p.src}>
+      {!bare && <header className="sp-pos-h">
         <CompanyLogo symbol={market === "sa" ? `${p.symbol}.SR` : p.symbol} size={26} />
         {stock
           ? <span className="sp-pos-t"><b><Num v={p.symbol} />{p.name ? ` · ${p.name}` : ""}</b><small>سهمٌ بلا أجل</small></span>
           : <span className="sp-pos-t"><b>{title(p.contract)}</b><small>ينتهي {dayMonth(p.expiry || "")} · <Num v={`${dte}`} /> يوماً</small></span>}
         <span className={"sp-chip " + (p.src === "manual" ? "man" : "auto")} data-role="sp-src">{p.src === "manual" ? (p.managed ? "اختيارُك · يديره صقر" : "يدويّ") : "صقر"}</span>
         <span className="sp-side" data-side={stock ? "stock" : p.type}>{stock ? "سهم" : call ? "Call" : "Put"}</span>
-      </header>
+      </header>}
       {/* ‏D1007: سطرُ الرسم الفنيّ يومَ الدخول — مختصرٌ مُحكم، والتبريرُ كلُّه خلف «لماذا» */}
       {p.tech && <TechLine text={p.tech} cls="sp-tech" role="sp-tech" />}
-      <p className="sp-when" data-role="sp-opened"><Clock size={12} aria-hidden /> فُتحت <Num v={stamp(p.opened)} /> <span className="sp-sub">· منذ <Dur v={held(p.opened)} /></span></p>
-      <p className="sp-ord" data-role="sp-ord">{p.owner
+      {!bare && <p className="sp-when" data-role="sp-opened"><Clock size={12} aria-hidden /> فُتحت <Num v={stamp(p.opened)} /> <span className="sp-sub">· منذ <Dur v={held(p.opened)} /></span></p>}
+      {!(bare && p.dip && !p.owner) && <p className="sp-ord" data-role="sp-ord">{p.owner
         ? <>أوامرُك: {p.take_x ? <>بيعٌ محدَّدٌ عند <b className="pos"><Num v={px(p.tp_px ?? p.entry_px * p.take_x)} /></b>{p.tp_pct ? <> (<Num v={`+${p.tp_pct}%`} />)</> : null}</> : "بلا جني"}
           {" · "}{p.trail_pct ? <>وقفٌ مطارِد <Num v={`−${p.trail_pct}%`} /> من القمّة (الآن <b className="neg"><Num v={px(p.stop)} /></b>)</>
             : p.stop ? <>وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{p.sl_pct ? <> (<Num v={`−${p.sl_pct}%`} />)</> : null}</> : "بلا وقف"}</>
         : p.dip ? <>صقر: يبيع عند الارتداد والمركز رابح</>            /* ‏D1098: لا وقفَ ولا جنيَ ثابتاً لمسار الارتداد */
-        : <>صقر: وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{!stock && <> · جنيٌ عند <Num v={`×${p.take_x ?? 2}`} /></>}</>}</p>
-      <div className="sp-pos-m">
+        : <>صقر: وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{!stock && <> · جنيٌ عند <Num v={`×${p.take_x ?? 2}`} /></>}</>}</p>}
+      {!bare && <div className="sp-pos-m">
         <span><small>{stock ? "الأسهم" : "العقود"}</small><b><Num v={`${p.qty}`} /></b></span>
         <span><small>سعرُ الشراء</small><b><Num v={px(p.entry_px)} /></b></span>
         <span><small>الطلبُ الآن</small><b><Num v={px(p.bid)} /></b></span>
@@ -98,7 +99,7 @@ function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boole
         <span><small>الربح/الخسارة</small><b className={tone(p.pl)}><Num v={susd(p.pl)} /> <Num v={spct(p.pl_pct)} className="sp-sub" /></b></span>
         {p.dip && !p.owner ? <span><small>الدفعات</small><b>{p.mode === "calm" ? <><Num v={`${p.n ?? 1}`} /> من <Num v="4" /></> : "واحدة"}</b></span>
           : <span><small>الوقف</small><b className="neg"><Num v={px(p.stop)} /></b></span>}
-      </div>
+      </div>}
       {/* ‏D839 (المالك): «بياناتُ المركز فوق، وفي الأسفل الرسمُ البيانيّ للعقد نفسِه أو للسهم — حتى أراقبه» — ومسارُ السهم إلى هدفه خطٌّ فيه */}
       <PosChart p={p} market={market} />
       {p.close_px ? (
@@ -170,6 +171,78 @@ function Position({ p, owner, onChart, i, market, ccy }: { p: SPos; owner: boole
   );
 }
 
+/** ما ينفّذه المالكُ بنفسه: اختيارُ عقدٍ يشتريه صقر الآن، وتسجيلُ مركزٍ نفّذه (‏D763 · ‏D777) — وفي ‏D1104 تقرؤه «الإعدادات» أيضاً */
+export function ManualTools({ s, owner, market, title }: { s: SaqrState; owner: boolean; market: Market; title: ReactNode }) {
+  const qc = useQueryClient();
+  const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ contract: "", qty: "1", price: "" });
+  const open = useMutation({
+    mutationFn: () => marketApi.saqrOpen(f.contract.trim().toUpperCase(), Number(f.qty) || 1, f.price ? Number(f.price) : null, market),
+    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setAdding(false); setF({ contract: "", qty: "1", price: "" }); },
+  });
+  return (
+    <>
+      <header className="sp-sec-h">
+        {title}
+        {owner && (
+          <span className="sp-acts">
+            {market === "us" && (
+              <button type="button" className={"btn-primary sp-btn" + (picking ? " on" : "")} onClick={() => { setPicking(v => !v); setAdding(false); }} aria-expanded={picking}
+                data-role="sp-pick"><MousePointerClick size={14} /> اختر عقداً بنفسك</button>
+            )}
+            <button type="button" className={"btn-ghost sp-btn" + (adding ? " on" : "")} onClick={() => { setAdding(a => !a); setPicking(false); }} aria-expanded={adding} data-role="sp-add">
+              <Plus size={14} /> مركزٌ نفّذتُه
+            </button>
+          </span>
+        )}
+      </header>
+      {market === "us" && (
+        <div className={"sp-addf-wrap" + (picking ? " open" : "")} aria-hidden={!picking}>
+          <div>{picking && <ContractPicker budget={s.settings?.per_trade} onDone={() => setPicking(false)} />}</div>
+        </div>
+      )}
+      <div className={"sp-addf-wrap" + (adding ? " open" : "")} aria-hidden={!adding}>
+        <form className="sp-addf" onSubmit={e => { e.preventDefault(); open.mutate(); }} data-role="sp-addf">
+          <label><small>{market === "sa" ? "رمزُ الشركة" : "رمزُ العقد أو السهم"}</small><input className="sp-in wide" dir="ltr"
+            placeholder={market === "sa" ? "2222" : "F270115C00012000 · AAPL"} value={f.contract}
+            onChange={e => setF({ ...f, contract: e.target.value })} required tabIndex={adding ? 0 : -1} /></label>
+          <label><small>الكمّية</small><input className="sp-in" type="number" min={1} step={1} dir="ltr" value={f.qty} onChange={e => setF({ ...f, qty: e.target.value })} tabIndex={adding ? 0 : -1} /></label>
+          <label><small>سعرُ التنفيذ</small><input className="sp-in" type="number" min={0} step="0.01" dir="ltr" placeholder="العرضُ الحيّ" value={f.price}
+            onChange={e => setF({ ...f, price: e.target.value })} tabIndex={adding ? 0 : -1} /></label>
+          <button type="submit" className="btn-primary sp-btn" disabled={open.isPending || !f.contract} tabIndex={adding ? 0 : -1}>أضِف</button>
+          {open.isError && <span className="sp-err">{err(open.error)}</span>}
+        </form>
+      </div>
+    </>
+  );
+}
+
+/** أوامرُ الشراء المعلّقة — تظهر متى وُجدت (‏D777)؛ وفي ‏D1104 تقرؤها لوحةُ «الصفقات» أيضاً */
+export function PendingOrders({ s, owner }: { s: SaqrState; owner: boolean }) {
+  const qc = useQueryClient();
+  const cancel = useMutation({
+    mutationFn: (id: string) => marketApi.saqrOrderCancel(id),
+    onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
+  });
+  const rows = s.orders || [];
+  if (!rows.length) return null;
+  return (
+    <div className="sp-pend" data-role="sp-orders">
+      <h4>أوامرُ شراءٍ معلّقة <Num v={`${rows.length}`} className="sp-count" /></h4>
+      {rows.map(o => (
+        <div key={o.id} className="sp-pend-r" data-role="sp-order">
+          <span><b>{title(o.contract)}</b> × <Num v={`${o.qty}`} /> · {ordDesc(o)}
+            {o.tp_px ? <> · جني <Num v={px(o.tp_px)} /></> : o.tp_pct ? <> · جني <Num v={`+${o.tp_pct}%`} /></> : null}
+            {o.trail_pct ? <> · وقفٌ مطارِد <Num v={`−${o.trail_pct}%`} /></> : o.sl_px ? <> · وقف <Num v={px(o.sl_px)} /></> : o.sl_pct ? <> · وقف <Num v={`−${o.sl_pct}%`} /></> : null}
+            {o.note ? <small className="sq-muted"> — {o.note}</small> : null}</span>
+          {owner && <button type="button" className="btn-ghost sp-btn" onClick={() => cancel.mutate(o.id)} disabled={cancel.isPending} data-role="sp-order-cancel"><X size={14} /> إلغاء</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SaqrPortfolio({ market: fixed, lean }: { market?: Market; lean?: boolean } = {}) {
   /* ‏D1043 (المالك 2026-12-15: «في تبويب المحفظة مخلّفاتٌ للماضي… ولوحةُ المحفظة وعرضُها مكرّرٌ مرّتين»): ‏lean للمسارات —
      الخلاصةُ في ‏SaqrPerf وحدها، فلا لوحةَ أرقامٍ ثانيةً ولا «تجربةٌ جديدة»؛ والميزانيةُ تُعدَّل من «الإعدادات» */
@@ -179,12 +252,9 @@ export default function SaqrPortfolio({ market: fixed, lean }: { market?: Market
   const qc = useQueryClient();
   const [own, setMarket] = useSaqrMarket();
   const market = fixed ?? own;
-  const [picking, setPicking] = useState(false);
   const q = useSaqr(market);
   const s = q.data;
   const usd = money(s?.ccy), susd = smoney(s?.ccy);
-  const [adding, setAdding] = useState(false);
-  const [f, setF] = useState({ contract: "", qty: "1", price: "" });
   const [reset, setReset] = useState<string | null>(null);
   /* ‏D767 (المالك): «أضف خيارَ تحديد الميزانية — 150 أو 100» — و‏D769: «المحفظةُ الآن — إذا صارت مثلاً 100 أرجعُ أعدّلها من جديد»: يكتب قيمتَها
      الآن، والفرقُ تمويلٌ يُضاف إلى النقد أو يُسحب منه — بلا محوٍ للسجلّ ولا تغييرٍ للربح المحسوب */
@@ -193,20 +263,12 @@ export default function SaqrPortfolio({ market: fixed, lean }: { market?: Market
     mutationFn: (b: number) => marketApi.saqrSettings({ equity_to: b }, market),
     onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setBud(null); },
   });
-  const open = useMutation({
-    mutationFn: () => marketApi.saqrOpen(f.contract.trim().toUpperCase(), Number(f.qty) || 1, f.price ? Number(f.price) : null, market),
-    onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setAdding(false); setF({ contract: "", qty: "1", price: "" }); },
-  });
-  const cancel = useMutation({
-    mutationFn: (id: string) => marketApi.saqrOrderCancel(id),
-    onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
-  });
   const cap = useMutation({
     mutationFn: (a: number) => marketApi.saqrCapital(a, market),
     onSuccess: r => { qc.setQueryData(["saqr", market], r.data.data); setReset(null); },
   });
   const onChart = (c: string) => { lsSet("sp_room_symbol", market === "sa" ? `${c}.SR` : c); nav("/watchlist"); };
-  const head = fixed ? null : <MarketSwitch value={market} onChange={m => { setMarket(m); setAdding(false); setReset(null); }} />;
+  const head = fixed ? null : <MarketSwitch value={market} onChange={m => { setMarket(m); setReset(null); }} />;
 
   if (!s) return <div className="sp" data-role="sp">{head}<div className="h-40 skeleton rounded-xl" /></div>;
   const mult = s.capital ? s.equity / s.capital : 1;
@@ -246,51 +308,8 @@ export default function SaqrPortfolio({ market: fixed, lean }: { market?: Market
       </section>}
 
       <section className="sp-sec" data-role="sp-open">
-        <header className="sp-sec-h">
-          <h3>المراكزُ المفتوحة <Num v={`${s.positions.length}`} className="sp-count" /></h3>
-          {owner && (
-            <span className="sp-acts">
-              {market === "us" && (
-                <button type="button" className={"btn-primary sp-btn" + (picking ? " on" : "")} onClick={() => { setPicking(v => !v); setAdding(false); }} aria-expanded={picking}
-                  data-role="sp-pick"><MousePointerClick size={14} /> اختر عقداً بنفسك</button>
-              )}
-              <button type="button" className={"btn-ghost sp-btn" + (adding ? " on" : "")} onClick={() => { setAdding(a => !a); setPicking(false); }} aria-expanded={adding} data-role="sp-add">
-                <Plus size={14} /> مركزٌ نفّذتُه
-              </button>
-            </span>
-          )}
-        </header>
-        {market === "us" && (
-          <div className={"sp-addf-wrap" + (picking ? " open" : "")} aria-hidden={!picking}>
-            <div>{picking && <ContractPicker budget={s.settings?.per_trade} onDone={() => setPicking(false)} />}</div>
-          </div>
-        )}
-        <div className={"sp-addf-wrap" + (adding ? " open" : "")} aria-hidden={!adding}>
-          <form className="sp-addf" onSubmit={e => { e.preventDefault(); open.mutate(); }} data-role="sp-addf">
-            <label><small>{market === "sa" ? "رمزُ الشركة" : "رمزُ العقد أو السهم"}</small><input className="sp-in wide" dir="ltr"
-              placeholder={market === "sa" ? "2222" : "F270115C00012000 · AAPL"} value={f.contract}
-              onChange={e => setF({ ...f, contract: e.target.value })} required tabIndex={adding ? 0 : -1} /></label>
-            <label><small>الكمّية</small><input className="sp-in" type="number" min={1} step={1} dir="ltr" value={f.qty} onChange={e => setF({ ...f, qty: e.target.value })} tabIndex={adding ? 0 : -1} /></label>
-            <label><small>سعرُ التنفيذ</small><input className="sp-in" type="number" min={0} step="0.01" dir="ltr" placeholder="العرضُ الحيّ" value={f.price}
-              onChange={e => setF({ ...f, price: e.target.value })} tabIndex={adding ? 0 : -1} /></label>
-            <button type="submit" className="btn-primary sp-btn" disabled={open.isPending || !f.contract} tabIndex={adding ? 0 : -1}>أضِف</button>
-            {open.isError && <span className="sp-err">{err(open.error)}</span>}
-          </form>
-        </div>
-        {(s.orders || []).length > 0 && (
-          <div className="sp-pend" data-role="sp-orders">
-            <h4>أوامرُ شراءٍ معلّقة <Num v={`${(s.orders || []).length}`} className="sp-count" /></h4>
-            {(s.orders || []).map(o => (
-              <div key={o.id} className="sp-pend-r" data-role="sp-order">
-                <span><b>{title(o.contract)}</b> × <Num v={`${o.qty}`} /> · {ordDesc(o)}
-                  {o.tp_px ? <> · جني <Num v={px(o.tp_px)} /></> : o.tp_pct ? <> · جني <Num v={`+${o.tp_pct}%`} /></> : null}
-                  {o.trail_pct ? <> · وقفٌ مطارِد <Num v={`−${o.trail_pct}%`} /></> : o.sl_px ? <> · وقف <Num v={px(o.sl_px)} /></> : o.sl_pct ? <> · وقف <Num v={`−${o.sl_pct}%`} /></> : null}
-                  {o.note ? <small className="sq-muted"> — {o.note}</small> : null}</span>
-                {owner && <button type="button" className="btn-ghost sp-btn" onClick={() => cancel.mutate(o.id)} disabled={cancel.isPending} data-role="sp-order-cancel"><X size={14} /> إلغاء</button>}
-              </div>
-            ))}
-          </div>
-        )}
+        <ManualTools key={market} s={s} owner={owner} market={market} title={<h3>المراكزُ المفتوحة <Num v={`${s.positions.length}`} className="sp-count" /></h3>} />
+        <PendingOrders s={s} owner={owner} />
         {s.positions.length === 0
           ? <p className="sp-empty" data-role="sp-none">لا مراكزَ مفتوحة — {s.session?.state === "open" ? "صقرٌ يبحث في السوق." : `السوقُ الأمريكيّ ${s.session?.label || "مغلق"}${s.session?.detail ? ` (${s.session.detail})` : ""}.`}</p>
           : <div className="sp-grid">{s.positions.map((p, i) => <Position key={p.id} p={p} owner={owner} onChart={onChart} i={i} market={market} ccy={s.ccy} />)}</div>}

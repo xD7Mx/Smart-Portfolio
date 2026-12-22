@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 PAIRS = (("QQQ", "TQQQ"), ("SPY", "UPRO"))      # المؤشّرُ وصندوقُه الثلاثيّ — بترتيب التفضيل
 CUM = (0.10, 0.30, 0.60, 1.00)                  # السوقُ الصاعد: ما يبلغه المركزُ من الخطّة بعد كلّ دفعة
@@ -28,6 +28,7 @@ DIP_FROM, DIP_TO = 10, 5                        # القرارُ بين عشر �
 CAP, FLOOR = 1.05, 0.95                         # حدُّ أمر المزاد من سعر القرار: سقفُ الشراء، وأرضيّةُ البيع بأيّ نتيجة
 SLACK = 1.002                                   # هامشُ السعر عند حساب عدد الأسهم
 AFTER_S = 45                                    # ثواني ما بعد الإغلاق قبل تسجيل المزاد
+LEVELS_S = 180                                  # ‏D1104: وقبل حساب مستويات الجلسة القادمة — ليستقرّ سعرُ الإغلاق الرسميّ
 NAME = "مسارُ الارتداد"
 MODES = {"calm": "سوقٌ صاعد", "panic": "سوقٌ هابط"}
 HARD_GATES = ("صقرٌ موقوف", "خارج الجلسة")      # ما يمنع الشراءَ هنا — وأيّامُ الأحداث وآخرُ الجلسة وأيّامُ الخسارة داخلةٌ في القاعدة المقيسة
@@ -181,7 +182,7 @@ def due(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> boo
 async def read(now: datetime) -> tuple[dict | None, str]:
     """لكلّ مؤشّرٍ إغلاقاتُه المكتملة وسعرُه الآن وسعرُ صندوقه — أو سببُ التعذّر. ولا قرارَ على تاريخٍ ينقصه يومٌ من آخر خمس جلسات، أو يخالف فيه
     إغلاقُ أمس ما يقوله السعرُ الحيُّ عنه بأكثرَ من 1٪."""
-    from app.services.live_quote import yahoo_quotes
+    from app.services.live_quote import must_quotes as yahoo_quotes
     from app.services.market_data import market_service as M
     from app.services.market_session import NY, _us_day
     today = now.astimezone(NY).date()
@@ -278,6 +279,72 @@ def _show(x: dict) -> dict:
     v = read_at(x["closes"], px)
     return {"px": round(px, 2), "avg": round(v["avg"], 2), "gap": round((px / v["avg"] - 1) * 100, 1), "up": v["up"], "rsi": round(v["rsi"], 1), "rsi_y": round(v["rsi_y"], 1),
             "prev": round(x["closes"][-1], 2), "buy_at": round(buy_line(x["closes"]), 2), "fund": x["fund"], "fund_px": x["last"]}
+
+
+# ══ ‏D1104: مستوياتُ الجلسة القادمة — للعرض وحده (المالك 2026-12-22: «أريد الفونيكسَ أن يكون قلبَ صقر الأمريكيّ الحقيقيَّ النابض») ══
+# كانت لوحةُ صقر بين الإغلاق والافتتاح تعرض نقطةَ شراء الجلسة التي انتهت. والقرارُ لا يقرأ من هنا شيئاً: يُقرأ السوقُ من جديدٍ في وقته
+
+def _next_day(d: date, by: int) -> date:
+    from app.services.market_session import _us_day
+    d += timedelta(days=by)
+    while not _us_day(d):
+        d += timedelta(days=by)
+    return d
+
+
+def around(now: datetime) -> tuple[date, datetime, date, datetime] | None:
+    """(آخرُ جلسةٍ اكتملت، إغلاقُها، الجلسةُ القادمة، إغلاقُها) — أو ‏None من الافتتاح حتى يستقرّ سعرُ الإغلاق: فالقراءةُ الحيّةُ أصدق."""
+    from app.services.market_session import NY, _us_day
+    d = now.astimezone(NY).date()
+    at = lambda x, k: datetime.combine(x, _us_day(x)[k], NY)      # noqa: E731
+    if _us_day(d) and at(d, 2) <= now < at(d, 3) + timedelta(seconds=LEVELS_S):
+        return None
+    last = d if _us_day(d) and now >= at(d, 3) else _next_day(d, -1)
+    nxt = _next_day(last, 1)
+    return last, at(last, 3), nxt, at(nxt, 3)
+
+
+def levels_due(st: dict, now: datetime) -> bool:
+    """هل تنقص مستوياتُ الجلسة القادمة: مرّةً بعد كلّ إغلاق — والمسارُ مفعَّلٌ أو له مركز."""
+    from app.services.saqr_trader import cfg
+    if not (cfg(st).get("dip") or pos_of(st)):
+        return False
+    a = around(now)
+    return bool(a) and ((st.get("dip_meta") or {}).get("next") or {}).get("from") != a[0].isoformat()
+
+
+async def levels(now: datetime) -> dict | None:
+    """نقطةُ شراء كلّ مؤشّرٍ في الجلسة القادمة من إغلاقاته كلِّها حتى آخر جلسة — ولا شيءَ على تاريخٍ ينقصه يومٌ من آخر خمس، أو إغلاقٍ لم يصل بعد."""
+    from app.services.live_quote import must_quotes as yahoo_quotes
+    from app.services.market_data import market_service as M
+    from app.services.market_session import NY, RY
+    if not (a := around(now)):
+        return None
+    last, end, nxt, nxt_end = a
+    try:
+        *daily, q = await asyncio.gather(*(asyncio.wait_for(M.get_bars(i, "1d"), 40) for i, _ in PAIRS),
+                                         asyncio.wait_for(yahoo_quotes([x for p in PAIRS for x in p]), 15))
+    except Exception:                                             # noqa: BLE001 — تُعاد في الدقيقة التالية
+        return None
+    need = [last]
+    while len(need) < 5:
+        need.append(_next_day(need[-1], -1))
+    out = {}
+    for (idx, fund), bars in zip(PAIRS, daily):
+        hist = {str(b["date"])[:10]: float(b["close"]) for b in bars or [] if str(b.get("date"))[:10] <= last.isoformat() and isinstance(b.get("close"), (int, float))}
+        row, frow = (q or {}).get(idx) or {}, (q or {}).get(fund) or {}
+        px, t = row.get("regularMarketPrice"), row.get("regularMarketTime")
+        if isinstance(px, (int, float)) and isinstance(t, (int, float)) and t >= end.timestamp() - 1 and datetime.fromtimestamp(t, NY).date() == last:
+            hist[last.isoformat()] = float(px)                    # إغلاقُ الجلسة من السعر الحيّ — أدقُّ من شمعة يومٍ قد تكون كُتبت قبل أن يكتمل
+        elif now.astimezone(NY).date() == last:
+            hist.pop(last.isoformat(), None)                      # شمعةُ اليوم وحدَها لا يُعرف أاكتملت
+        dates = sorted(hist)
+        if len(dates) < SMA_N + 50 or any(x.isoformat() not in hist for x in need):
+            return None
+        closes, f = [hist[x] for x in dates], frow.get("regularMarketPrice")
+        out[idx] = {**_show({"closes": closes[:-1], "px": closes[-1], "seen": None, "fund": fund, "last": f if isinstance(f, (int, float)) else None}),
+                    "buy_at": round(buy_line(closes), 2)}
+    return {"from": last.isoformat(), "date": nxt.isoformat(), "at": (nxt_end - timedelta(minutes=DIP_FROM)).astimezone(RY).strftime("%H:%M"), "idx": out}
 
 
 def _waits(d: dict, pos: dict | None) -> str:
@@ -423,7 +490,7 @@ def _tell(st: dict, T, meta: dict, q: dict) -> None:
 
 async def close_px(q: dict, now: datetime) -> float | None:
     """سعرُ إغلاق الصندوق يومَ الأمر: من السعر الحيّ بعد الإغلاق، ومن التاريخ اليوميّ في يومٍ لاحق."""
-    from app.services.live_quote import yahoo_quotes
+    from app.services.live_quote import must_quotes as yahoo_quotes
     from app.services.market_data import market_service as M
     from app.services.market_session import NY
     end = datetime.fromisoformat(q["close"])

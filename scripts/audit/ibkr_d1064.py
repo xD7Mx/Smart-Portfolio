@@ -445,7 +445,7 @@ check(sum("docker logs " in x and "grep -qiE" not in x for x in setup.splitlines
 fn = re.search(r"^ibc_log\(\) \{\n(.*?)^\}\n", setup, re.S | re.M)
 sample = "\n".join(["2026 IBC: detected dialog entitled: DUX999111 Trader Workstation Configuration (Simulated Trading); event=Opened",
                     "2026 IBC: Got config dialog from future", "2026 IBC: Login completed for dux999111", "2026 IBC: Login as abcuser9 ok",
-                    "IBC Settings: IbLoginId=abcuser9", "• البوّابة 1050 · ذاكرةُ جافا 512m", "2026 IBC: Auto restart time set to 11:45 PM"]) + "\n"
+                    "IBC Settings: IbLoginId=abcuser9", "• البوّابة 1050 · ذاكرةُ جافا 512m", "2026 IBC: Auto restart time set to 09:30 PM"]) + "\n"
 out = subprocess.run(["bash", "-c", "ibc_log() {\n" + fn.group(1) + "}\nibc_log"], input=sample, capture_output=True, text=True,
                      env={"PATH": "/usr/bin:/bin:/usr/local/bin", "IBKR_PAPER_USER": "ABCUSER9"}).stdout if fn else ""
 check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper() and "dialog" not in out
@@ -533,6 +533,15 @@ check(W["first"] == "reconnect" and W["disc"] == 1 and W["since"] and W["stale"]
 check(W["night"] != "restart" and W["sat"] != "restart" and W["young"] != "restart" and W["kills0"] == 0 and W["dead"] == "restart" and W["kills"] == 1
       and W["heal"] == ("ok", None) and W["ref"] == "refused",
       "١٢ب ربعُ ساعةٍ بلا ردٍّ ⇐ تُعاد الحاويةُ لدخولٍ جديد — لا في نافذة إعادة IBKR الليليّة ولا صيانة نهاية الأسبوع ولا قبل ساعةٍ من آخر إعادة؛ والردُّ يمحو العطل، والحسابُ غيرُ التجريبيّ لا يُعاد له")
+# ‏D1108 (سجلُّ البوّابة 2026-12-22: إعادتُها 11:45 م وقعت في إعادة خوادم IBKR نفسِها، فلم تُجب حتى أعادها الحارسُ 1:16 ص بدخولٍ جديد): ساعتُها تُقرأ من ملفّها
+import datetime as _dt
+_at = re.search(r"^AutoRestartTime=(.+)$", rd("docker/ibgw/start.sh"), re.M)
+_t = _dt.datetime.strptime(_at.group(1).strip(), "%I:%M %p") if _at else None
+_days = [_dt.datetime(2026, 12, d, _t.hour, _t.minute) for d in range(21, 26)] if _t else []              # الاثنينُ حتى الجمعة
+_reset = [_dt.datetime(2026, 12, 22, h, m) for h, m in ((23, 45), (0, 15), (0, 45), (1, 16), (1, 45))]   # ساعتا إعادة خوادم IBKR كما تقولهما صفحتاها
+check(bool(_days) and not any(BR.quiet_window(x + _dt.timedelta(minutes=k)) for x in _days for k in (0, 60)) and all(x.hour >= 17 for x in _days)
+      and all(BR.quiet_window(x) for x in _reset) and not BR.quiet_window(_dt.datetime(2026, 12, 22, 2, 0)),
+      "١٢و ‏D1108 إعادةُ البوّابة الليليّة خارج إعادة خوادم IBKR وبعد الإغلاق، والحارسُ لا يعيدها قسراً في أيٍّ من ساعتَيها", str((_at and _at.group(1), [BR.quiet_window(x) for x in _reset])))
 br = rd("docker/ibgw/bridge.py")
 check("asyncio.ensure_future(link.watch())" in br and "os.kill(1, signal.SIGTERM)" in br and "restart: unless-stopped" in rd("docker-compose.yml"),
       "١٢ج الحارسُ يعمل مع الوسيط، والإعادةُ بإنهاء العمليّة الأولى فيعيد دوكر الحاويةَ (unless-stopped) ببيانات الدخول المربوطة")

@@ -58,7 +58,7 @@ adopted_noref = [h["id"] for h in H if h.get("status") == "adopted" and not h.ge
 check(not refs_bad and not adopted_noref, "٣ المعتمَدُ له قرارٌ في سجلّ الأعطال، وكلُّ قرارٍ مذكورٍ موجود", str(refs_bad or adopted_noref))
 
 # ‏D1098: فرضيّةُ المسار الأولى هي حكمُه — والمسارُ يعمل افتراضاً متى اعتُمدت وحده
-MAIN = {"dip": "H054", "fwd": "H001", "trend": "H014", "vol": "H015", "gap": "H024", "hi52": "H016"}
+MAIN = {"dip": "H054", "rng": "H071", "fwd": "H001", "trend": "H014", "vol": "H015", "gap": "H024", "hi52": "H016"}
 sys.path.insert(0, str(ROOT / "backend"))
 _SB = tempfile.mkdtemp(prefix="sp_d1073_")
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")

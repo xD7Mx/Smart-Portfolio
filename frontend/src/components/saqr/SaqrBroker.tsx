@@ -2,26 +2,32 @@
    المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
    ما يُعرض هو ما أكّدته IBKR لا ما نواه صقر: بلا ربطٍ لا تظهر البطاقة، والانقطاعُ يُقال بسببه، وآخرُ قراءةٍ تُعرض بوقتها موسومةً بها،
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
 import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BkContract, type SleeveAgg } from "./saqr";
+import Fold from "./SaqrFold";
+import Toggle from "../common/Toggle";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
 
 const isoDay = (e: string | null) => (e && /^\d{8}$/.test(e) ? `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}` : null);
-const title = (c: BkContract) => {
+/* ‏D1105: عقدُ النطاق (‏XSPBW) بما يعنيه لا برمزه: ‏C يدفع عند درجته فأعلى و‏P دونها — ودرجتُه عُشرُ نقاط المؤشّر */
+const isBin = (c: BkContract) => c.sym === "XSPBW" && c.strike != null && !!c.right;
+const title = (c: BkContract): ReactNode => {
   const d = isoDay(c.expiry);
+  if (isBin(c)) { const k = <Num v={(c.strike! * 10).toLocaleString("en-US")} />; return <><Num v="S&P 500" /> {c.right === "C" ? <>عند {k} فأعلى</> : <>دون {k}</>}</>; }
   return c.sec === "OPT" && c.strike != null && c.right && d
     ? optionTitle({ root: c.sym, strike: c.strike, type: c.right === "C" ? "call" : "put", expiry: d })
     : c.sym;
 };
 const sub = (c: BkContract) => {
   const d = isoDay(c.expiry);
+  if (isBin(c)) return d ? `عقد نطاق · ${dayMonth(d)}` : "عقد نطاق";
   return c.sec === "OPT" ? (d ? `عقد خيار · ${dayMonth(d)}` : "عقد خيار") : c.sec === "STK" ? "سهم" : c.sec;
 };
 const SIDE: Record<string, string> = { BOT: "شراء", BUY: "شراء", SLD: "بيع", SELL: "بيع" };
@@ -42,12 +48,11 @@ const tag = (ref: string | null) => {
 };
 
 /* ‏D1071 · ‏D1072: الحصص — نتائجُها من تنفيذات IBKR (حصّةُ صقر بجانب محفظته المقيسة، وحصصُ المختبر بقاعدتها) */
-function Sleeve({ name, a, usd, susd, sub }: { name: string; a: SleeveAgg; usd: (v: number, d?: number) => string; susd: (v: number) => string; sub?: string }) {
+function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: number) => string }) {
   return (
-    <li className="sqb-sleeve" data-role="sqb-sleeve">
-      <span className="t">{name}</span>
-      <span className={"v " + tone(a.pl)}><Num v={susd(a.pl)} /></span>
-      <span className="d">{sub ? <>{sub} · </> : null}أُرسل <Num v={`${a.sent}`} /> · نُفّذ <Num v={`${a.filled}`} /> · لم يُنفَّذ <Num v={`${a.unfilled}`} /> · مغلقة <Num v={`${a.closed}`} /> (رابحة <Num v={`${a.wins}`} />) · مفتوحة <Num v={`${a.open}`} /></span>
+    <li className="su-line" data-role="sqb-sleeve">
+      <span><b>{name}</b><small>نُفّذ <Num v={`${a.filled}`} /> من <Num v={`${a.sent}`} /> · مغلقة <Num v={`${a.closed}`} />{a.closed > 0 && <>، رابحة <Num v={`${a.wins}`} /></>}{a.open > 0 && <> · مفتوحة <Num v={`${a.open}`} /></>}</small></span>
+      <b className={tone(a.pl)}><Num v={susd(a.pl)} /></b>
     </li>
   );
 }
@@ -63,12 +68,9 @@ export function SaqrBrokerSwitch() {
   if (!owner || !v?.linked || !sl || (v.health?.live && v.health?.readonly !== false)) return null;   // ‏D1101: الأساسيُّ للقراءة — لا أوامرَ تُوقَف
   return (
     <section className="sqb-switch card" data-role="sqb-switch">
-      <div className="sqb-sw">
-        <span className="sqb-sw-l">أوامر صقر إلى IBKR</span>
-        <span className={"sq-pill " + (sl.on ? "s-open" : "s-closed")} data-role="sqb-on">{sl.on ? "مفعَّلة" : "موقوفة"}</span>
-        <button type="button" className="sq-btn" data-role="sqb-toggle" disabled={toggle.isPending} onClick={() => toggle.mutate(!sl.on)}>
-          {sl.on ? "إيقاف" : "تفعيل"}
-        </button>
+      <div className="sqb-sw" data-role="sqb-on" data-on={sl.on ? "1" : "0"}>
+        <span className="sqb-sw-l">أوامر صقر إلى IBKR<small>{sl.on ? "تُرسل أوامر الشراء والبيع إلى الحساب" : "لا تُرسل أوامر إلى الحساب"}</small></span>
+        <span data-role="sqb-toggle"><Toggle checked={sl.on} onChange={v2 => toggle.mutate(v2)} disabled={toggle.isPending} label={<span className="sr-only">أوامر صقر إلى IBKR</span>} /></span>
       </div>
       {sl.paused && sl.why && <p className="sqb-err" data-role="sqb-paused">{sl.why}</p>}
     </section>
@@ -94,15 +96,17 @@ export default function SaqrBroker() {
   const sm = snap?.summary;
   const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, 0)} />);
   const pl = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={susd(x)} className={tone(x)} />);
+  const flow = !!sq?.settings?.fwd, labs = Object.entries(sl?.labs || {}).filter(([, L]) => L.sent > 0 && (flow || L.open > 0));   // ‏D1104: حصّةُ مختبرٍ توقّف مسارُه لا تزاحم
+  const busy = !!snap && (snap.positions.length + snap.orders.length + snap.fills.length) > 0;
   return (
-    <section className="sqb card card-rise" data-role="sqb" data-live={live ? "1" : "0"}>
-      <header className="sqb-head">
-        <b className="sqb-name" data-role="sqb-name">حساب IBKR {v.health?.live ? "الأساسي" : "التجريبي"}</b>
+    <div className="su-bk" data-role="sqb" data-live={live ? "1" : "0"}>
+      <header className="su-bk-h">
+        <span className="su-bk-n"><b data-role="sqb-name">حساب IBKR {v.health?.live ? "الأساسي" : "التجريبي"}</b>
+          {snap && <small data-role="sqb-at">{live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /> · <Num v={snap.account} /></small>}</span>
+        {v.health?.readonly !== false && <span className="sq-pill s-closed" data-role="sqb-ro">قراءةٌ فقط</span>}
         <span className={"sq-pill " + (live ? "s-open" : waking ? "s-pre" : "s-closed")} data-role="sqb-state">
           {live ? "متّصل" : waking ? "يعيد الاتصال…" : "غير متّصل"}
         </span>
-        {v.health?.readonly !== false && <span className="sq-pill s-closed" data-role="sqb-ro">قراءةٌ فقط</span>}
-        {snap && <span className="sqb-at" data-role="sqb-at">{live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /> · <Num v={snap.account} /></span>}
         <button type="button" className="sq-btn sqb-refresh" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || q.isFetching || waking}
           aria-label={live ? "تحديث" : "إعادة الاتصال"} title={live ? "تحديث" : "إعادة الاتصال"}>
           <RefreshCw size={14} className={q.isFetching || waking ? "spin" : ""} aria-hidden /> تحديث
@@ -110,90 +114,89 @@ export default function SaqrBroker() {
       </header>
       {/* ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك — وهي وحدَها ما يُطلب منه هنا */}
       {!live && v.health?.live && <p className="sqb-err" data-role="sqb-approve">اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك.</p>}
-      {sl && (
-        <div className="sqb-sleeves" data-role="sqb-sleeves">
-          <ul className="sqb-list">
-            <Sleeve name="حصّة صقر" a={sl.main} usd={usd} susd={susd} sub="صفقات المسارات" />
-            {/* ‏D1098: حصّةُ المختبر تظهر متى كان لها أمرٌ واحدٌ على الأقلّ */}
-            {Object.entries(sl.labs).filter(([, L]) => L.sent > 0).map(([k, L]) => <Sleeve key={k} name="المختبر" a={L} usd={usd} susd={susd} sub={L.label} />)}
-            {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
-            {sl.drill && (
-              <li className="sqb-sleeve" data-role="sqb-drill">
-                <span className="t">امتحان التنفيذ</span>
-                <span className="v"><Num v={`${sl.drill.clean}`} /> من <Num v={`${sl.drill.need}`} /></span>
-                <span className="d">{sl.drill.done ? "اكتمل: نُفّذت الصفقات المتتالية بلا خطأ."
-                  : sl.drill.why || "سهمٌ واحد يُشترى عند الإغلاق ويُباع عند إغلاق اليوم التالي، تمهيداً للحساب الأساسي."}</span>
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
       {snap ? (
-        <>
-          <div className="sqb-figs" data-role="sqb-figs">
-            <div><span className="sqp-lab">صافي السيولة</span><b>{fig(sm?.NetLiquidation)}</b></div>
-            <div><span className="sqp-lab">النقد</span><b>{fig(sm?.TotalCashValue)}</b></div>
-            <div><span className="sqp-lab">القوّة الشرائية</span><b>{fig(sm?.BuyingPower)}</b></div>
-          </div>
-          {/* ‏D1067 (المالك 2026-12-16: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق اراها حتى لا احتاج للدخول»): ربحُ اليوم كما تحسبه IBKR */}
-          <div className="sqb-figs" data-role="sqb-pnl">
-            <div><span className="sqp-lab">ربح اليوم</span><b>{pl(snap.pnl?.daily)}</b></div>
-            <div><span className="sqp-lab">غير المحقّق</span><b>{pl(snap.pnl?.unreal ?? sm?.UnrealizedPnL)}</b></div>
-            <div><span className="sqp-lab">المحقّق</span><b>{pl(snap.pnl?.real ?? sm?.RealizedPnL)}</b></div>
-          </div>
-          <h4 className="sqb-h">المراكز المفتوحة</h4>
-          {snap.positions.length ? (
-            <ul className="sqb-list" data-role="sqb-pos">
+        /* ‏D1067 (المالك 2026-12-16: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق اراها حتى لا احتاج للدخول»): ربحُ اليوم كما تحسبه IBKR */
+        <dl className="su-facts" data-role="sqb-figs">
+          <div><dt>صافي السيولة</dt><dd>{fig(sm?.NetLiquidation)}</dd></div>
+          <div><dt>النقد</dt><dd>{fig(sm?.TotalCashValue)}</dd></div>
+          <div><dt>القوّة الشرائية</dt><dd>{fig(sm?.BuyingPower)}</dd></div>
+          <div><dt>ربح اليوم</dt><dd data-role="sqb-pnl">{pl(snap.pnl?.daily)}</dd></div>
+          <div><dt>غير المحقّق</dt><dd>{pl(snap.pnl?.unreal ?? sm?.UnrealizedPnL)}</dd></div>
+          <div><dt>المحقّق</dt><dd>{pl(snap.pnl?.real ?? sm?.RealizedPnL)}</dd></div>
+        </dl>
+      ) : <p className="su-empty" data-role="sqb-none">لا توجد قراءةٌ من الحساب حالياً.</p>}
+
+      {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
+      {sl?.drill && (
+        <section className="su-sec" data-role="sqb-drill">
+          <header className="su-h"><h3>امتحان التنفيذ</h3><span className="su-note"><Num v={`${sl.drill.clean}`} /> من <Num v={`${sl.drill.need}`} /></span></header>
+          <ol className="su-steps" aria-hidden>{Array.from({ length: sl.drill.need }, (_, i) => <li key={i} className={i < sl.drill!.clean ? "on" : ""} />)}</ol>
+          <p className="su-exit">{sl.drill.done ? "اكتمل: نُفّذت الصفقات المتتالية بلا خطأ."
+            : sl.drill.why || "سهمٌ واحد يُشترى عند الإغلاق ويُباع عند إغلاق اليوم التالي، تمهيداً للحساب الأساسي."}</p>
+        </section>
+      )}
+      {sl && <ul className="su-lines" data-role="sqb-sleeves">
+        <Sleeve name="صفقات صقر" a={sl.main} susd={susd} />
+        {labs.map(([k, L]) => <Sleeve key={k} name={`المختبر: ${L.label}`} a={L} susd={susd} />)}
+      </ul>}
+
+      {snap && (
+        <section className="su-sec" data-role="sqb-now">
+          <header className="su-h"><h3>في الحساب الآن</h3></header>
+          {!busy && <p className="su-empty" data-role="sqb-empty">لا توجد مراكز ولا أوامر ولا تنفيذات اليوم.</p>}
+          {snap.positions.length > 0 && <>
+            <h4 className="su-h4">المراكز المفتوحة</h4>
+            <ul className="su-lines" data-role="sqb-pos">
               {snap.positions.map((p, i) => (
-                <li key={`${p.sym}-${p.local || i}`}>
-                  <span className="t">{title(p)}</span>
-                  <span className={"v " + tone(p.upnl ?? 0)}>{p.upnl == null ? <NA /> : <Num v={susd(p.upnl)} />}</span>
-                  <span className="d">{sub(p)} · الكمية <Num v={`${p.qty ?? "—"}`} /> · المتوسّط {perUnit(p) == null ? <NA /> : <Num v={usd(perUnit(p))} />}</span>
-                  <span className="d v">{p.px == null ? <NA /> : <Num v={usd(p.px)} />}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="sqb-empty" data-role="sqb-pos-empty">لا توجد مراكز مفتوحة حالياً.</p>}
-          {snap.orders.length > 0 && <>
-            <h4 className="sqb-h">الأوامر المعلّقة</h4>
-            <ul className="sqb-list" data-role="sqb-orders">
-              {snap.orders.map((o, i) => (
-                <li key={`o-${i}`}>
-                  <span className="t">{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</span>
-                  <span className="v"><Num v={`${o.qty ?? "—"}`} /></span>
-                  <span className="d">{LIMIT[o.type] && o.lmt != null ? <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type} · {STATUS[o.status] || o.status}</span>
+                <li key={`${p.sym}-${p.local || i}`} className="su-line">
+                  <span><b>{title(p)}</b><small>{sub(p)} · الكمية <Num v={`${p.qty ?? "—"}`} /> · المتوسّط {perUnit(p) == null ? <NA /> : <Num v={usd(perUnit(p))} />}</small></span>
+                  <span className="e"><b className={tone(p.upnl ?? 0)}>{p.upnl == null ? <NA /> : <Num v={susd(p.upnl)} />}</b><small>{p.px == null ? <NA /> : <Num v={usd(p.px)} />}</small></span>
                 </li>
               ))}
             </ul>
           </>}
-          <h4 className="sqb-h">تنفيذات اليوم</h4>
-          {snap.fills.length ? (
-            <ul className="sqb-list" data-role="sqb-fills">
+          {snap.orders.length > 0 && <>
+            <h4 className="su-h4">الأوامر المعلّقة</h4>
+            <ul className="su-lines" data-role="sqb-orders">
+              {snap.orders.map((o, i) => (
+                <li key={`o-${i}`} className="su-line">
+                  <span><b>{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</b>
+                    <small>{LIMIT[o.type] && o.lmt != null ? <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type} · {STATUS[o.status] || o.status}</small></span>
+                  <b><Num v={`${o.qty ?? "—"}`} /></b>
+                </li>
+              ))}
+            </ul>
+          </>}
+          {snap.fills.length > 0 && <>
+            <h4 className="su-h4">تنفيذات اليوم</h4>
+            <ul className="su-lines" data-role="sqb-fills">
               {snap.fills.slice(-8).reverse().map((f, i) => (
-                <li key={`f-${i}`}>
-                  <span className="t">{SIDE[f.side] || f.side} · {title(f)} {tag(f.ref)}</span>
-                  <span className="v"><Num v={f.px == null ? "—" : usd(f.px)} /></span>
-                  <span className="d">الكمية <Num v={`${f.qty ?? "—"}`} /> · <Num v={hhmm(f.t)} />{f.fee != null && <> · عمولة <Num v={usd(f.fee)} /></>}</span>
+                <li key={`f-${i}`} className="su-line">
+                  <span><b>{SIDE[f.side] || f.side} · {title(f)} {tag(f.ref)}</b>
+                    <small>الكمية <Num v={`${f.qty ?? "—"}`} /> · <Num v={hhmm(f.t)} />{f.fee != null && <> · عمولة <Num v={usd(f.fee)} /></>}</small></span>
+                  <b><Num v={f.px == null ? "—" : usd(f.px)} /></b>
                 </li>
               ))}
             </ul>
-          ) : <p className="sqb-empty" data-role="sqb-fills-empty">لا توجد تنفيذات اليوم حالياً.</p>}
-          {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR */}
-          <h4 className="sqb-h">سجلّ الأوامر</h4>
-          {/* ‏D1069: وسيطٌ لا يحمل السجلَّ (أقدمُ من ‏D1067) ⇒ «غير متوفّر» — لا «لا توجد أوامر» كأنّ الحسابَ بلا أوامر */}
-          {snap.history === undefined ? <p className="sqb-empty" data-role="sqb-history-na">سجلّ الأوامر غير متوفّر.</p> : snap.history.length ? (
-            <ul className="sqb-list" data-role="sqb-history">
+          </>}
+        </section>
+      )}
+      {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR. ‏D1069: وسيطٌ لا يحمله (أقدمُ من ‏D1067) ⇒ «غير متوفّر» */}
+      {snap && (
+        <Fold title="سجلّ الأوامر" note={snap.history === undefined ? "غير متوفّر" : <Num v={`${snap.history.length}`} />} role="sqb-log">
+          {snap.history === undefined ? <p className="su-empty" data-role="sqb-history-na">سجلّ الأوامر غير متوفّر.</p> : snap.history.length ? (
+            <ul className="su-lines" data-role="sqb-history">
               {snap.history.slice(0, 10).map((h, i) => (
-                <li key={`h-${i}`} data-status={h.status}>
-                  <span className="t">{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</span>
+                <li key={`h-${i}`} className="su-line" data-status={h.status}>
+                  <span><b>{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</b>
+                    <small>الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && <> · بمتوسّط <Num v={usd(h.avg)} /></>}{h.t && <> · <Num v={stamp(h.t)} /></>}</small></span>
                   <span className={"sq-pill " + (h.status === "Filled" ? "s-open" : "s-closed")}>{STATUS[h.status] || h.status}</span>
-                  <span className="d">الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && <> · بمتوسّط <Num v={usd(h.avg)} /></>}{h.t && <> · <Num v={stamp(h.t)} /></>}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="sqb-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>}
-        </>
-      ) : <p className="sqb-empty" data-role="sqb-none">لا توجد قراءةٌ من الحساب حالياً.</p>}
-    </section>
+          ) : <p className="su-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>}
+        </Fold>
+      )}
+    </div>
   );
 }

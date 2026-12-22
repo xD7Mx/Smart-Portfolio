@@ -137,7 +137,7 @@ def sim(b0, U, a, b, size=.5, mn=.35, cum=CUM, lo=10, mx=10):
                 out = net > pos["cost"] or pos["age"] >= mx
             if out:
                 cash += net
-                T.append((x, pos["md"], net / pos["cost"] - 1))
+                T.append((x, pos["md"], net / pos["cost"] - 1, pos["in"]))
                 pos, done = None, True
             elif pos["md"] == "calm" and pos["n"] < len(cum) and c < pos["last"]:
                 q = max(0, min(int((cum[pos["n"]] * pos["plan"] - pos["spent"]) / (pr * 1.002)), int((cash - .5) / (pr * 1.002))))
@@ -167,7 +167,7 @@ def sim(b0, U, a, b, size=.5, mn=.35, cum=CUM, lo=10, mx=10):
                     continue
                 v = q * pr
                 f = fee(q, v, mn)
-                pos = dict(k=k, md=md, v=v * (1 - 2e-4), cost=v + f, n=1, plan=cash, spent=v, last=c, broke=False, age=0)
+                pos = dict(k=k, md=md, v=v * (1 - 2e-4), cost=v + f, n=1, plan=cash, spent=v, last=c, broke=False, age=0, **{"in": x})
                 cash -= v + f
                 break
     return np.array(E), T, ds

@@ -97,7 +97,7 @@ check('managed=bool(p.get("managed"))' in mk and "{ contract, qty, price: price 
 
 # ٥ الواجهة: المحفظةُ تبويبٌ في صقر، والإغلاقُ بسعر السوق بعد رؤية النتيجة، وقيمةُ المحفظة الآن، واختر عقداً بنفسك بتحليله
 lab = (ROOT / "frontend/src/pages/ResearchLab.tsx").read_text(encoding="utf-8")
-desk = (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8")
+desk = "\n".join((ROOT / f"frontend/src/components/saqr/{x}.tsx").read_text(encoding="utf-8") for x in ("SaqrDesk", "SaqrSettings"))   # ‏D1104: «الإعدادات» في ملفّها
 pf_src = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(encoding="utf-8")
 pk = (ROOT / "frontend/src/components/saqr/ContractPicker.tsx").read_text(encoding="utf-8")
 check('["dash", "المحفظة", Wallet]' in desk   # ‏D1038: «المحفظة» تبويبٌ من الثلاثة

@@ -308,7 +308,7 @@ async def funded(st: dict, now: datetime) -> None:
     if not BK.live() or BK.live_readonly() or st.get("market", "us") != "us":
         return
     m = meta(st)
-    busy = st.get("dip_q") or any(c.get("bk") and c["bk"].get("state") not in TERMINAL for c in (st.get("closed") or [])[:60] + (st.get("bk_left") or []))
+    busy = st.get("dip_q") or st.get("rng_q") or any(c.get("bk") and c["bk"].get("state") not in TERMINAL for c in (st.get("closed") or [])[:60] + (st.get("bk_left") or []))
     snap = None if busy else (await BK.snapshot())[0]
     cash = ((snap or {}).get("summary") or {}).get("TotalCashValue")
     if cash is None or snap.get("ccy") != "USD" or snap.get("orders"):
@@ -375,10 +375,13 @@ async def halt(st: dict) -> list[str]:
     if not BK.configured():
         return []
     from app.services import broker_drill as BD
-    q = st.get("dip_q") or {}
+    q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
     refs = ["saqr:test"] + ([q["ref"]] if q.get("ref") and q["side"] == "BUY" else [])
     if len(refs) > 1:
         q["halted"] = True
+    if g:                                                         # ‏D1105: وعقدا النطاق ببادئتهما الواحدة
+        g["halted"] = True
+        refs.append(g["legs"][0]["ref"].rsplit("-", 1)[0])
     BD.halted()
     said = [await BK.cancel(r) for r in refs]
     if any(err for _, err in said):
@@ -527,7 +530,10 @@ async def sync(st: dict, now: datetime) -> None:
             return
         F, again = _fills(snap), False
         for row, lab in rows:
-            if row.get("legs"):
+            if row.get("rng"):                                    # ‏D1105: لا أمرَ خروجٍ لها — تُقرأ قيمتُها وحدها، ويحسمها الإغلاق
+                from app.services.saqr_range import mark
+                mark(row, snap, now.isoformat())
+            elif row.get("legs"):
                 if row["bk"].get("state") in TERMINAL:
                     continue
                 try:

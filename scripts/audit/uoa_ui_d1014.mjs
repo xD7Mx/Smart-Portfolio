@@ -78,6 +78,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-role="sq-nav"] [data-view]', { timeout: 20000 }).catch(() => {});   /* ‏D1097: أوّلُ صفحةٍ تُنتظر بعنصرها */
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(300);
   const nav = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
   const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");

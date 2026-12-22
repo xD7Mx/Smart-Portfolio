@@ -1,0 +1,81 @@
+/* ══ ‏D1104 لوحةُ صقر الأمريكيّ ══ (المالك 2026-12-22: «هل المساراتُ الأخرى أصبحت بلا جدوى، فقط جعلت الواجهةَ للمحفظة أو الوسيط مزدحمة؟ ضع حلاً،
+   فأنا أريد التبويباتِ بواجهةٍ بسيطةٍ جديدةٍ ونظيفةٍ وواضحة»)
+   المساراتُ الأربعةُ الموقوفةُ لم تثبت أفضليّتُها منذ 2006، فخرجت من الشاشات كلِّها إلى سطرٍ واحدٍ مطويٍّ في «الإعدادات» — لا يُحذف شيء.
+   والباقي: شريطٌ واحد (السوقُ والحال)، وصفُّ تبويباتٍ واحدٌ ثابتُ الموضع بلا صفٍّ ثانٍ، وقلبُ صقر النابض: كاملٌ في «المحفظة»، وشريطٌ في غيرها على الجوّال.
+   وعلى الشاشة العريضة يبقى القلبُ كاملاً بجانب ما يُقرأ.
+   والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك). */
+import { useState, type ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { marketApi } from "../../services/api";
+import { useSessions } from "../chart/LiveQuote";
+import { useBroker, useSaqr, type Market, type SaqrState } from "./saqr";
+import MarketSwitch from "./MarketSwitch";
+import SaqrHeart from "./SaqrHeart";
+import SaqrHome from "./SaqrHome";
+import SaqrTrades from "./SaqrTrades";
+import Fold from "./SaqrFold";
+import SaqrBroker, { SaqrBrokerSwitch } from "./SaqrBroker";
+import SaqrPaths from "./SaqrPaths";
+import Settings from "./SaqrSettings";
+import { ManualTools } from "./SaqrPortfolio";
+
+export type UsTab = "dash" | "trade" | "broker" | "rules";
+const NAMES: Record<UsTab, string> = { dash: "المحفظة", trade: "الصفقات", broker: "الوسيط", rules: "الإعدادات" };
+/* ما حُفظ من تبويباتٍ سابقةٍ يُفتح على ما يحوي محتواه الآن */
+const OLD: Record<string, UsTab> = { portfolio: "dash", perf: "dash", log: "trade", paths: "rules" };
+const readTab = (): UsTab => { try { const v = localStorage.getItem("sp_saqr_tab") || ""; return v in NAMES ? (v as UsTab) : OLD[v] || "dash"; } catch { return "dash"; } };
+
+function More({ s, owner }: { s: SaqrState; owner: boolean }) {
+  return (
+    <Fold title="خيارات إضافية" note="مسارات موقوفة وتنفيذ يدوي" role="su-extra">
+      <div className="su-extra-in">
+        <h4 className="su-h4">مسارات موقوفة</h4>
+        <SaqrPaths s={s} owner={owner} only="idle" />
+        {owner && <div className="sp su-manual"><ManualTools s={s} owner={owner} market="us" title={<h4 className="su-h4">تنفيذ يدوي</h4>} /></div>}
+      </div>
+    </Fold>
+  );
+}
+
+export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
+  const q = useSaqr("us"), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
+  const linked = !!useBroker(!!owner).data?.linked;
+  const [tab0, setTab] = useState<UsTab>(readTab);
+  const tabs = (["dash", "trade", "broker", "rules"] as UsTab[]).filter(t => t !== "broker" || linked);
+  const tab = tabs.includes(tab0) ? tab0 : "dash";
+  const pick = (t: UsTab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
+  const run = useMutation({ mutationFn: () => marketApi.saqrRun("us"), onSuccess: () => setTimeout(() => q.refetch(), 700) });
+  const ready = !!s && Array.isArray(s.positions);
+  const busy = !!s?.running?.on || run.isPending;
+  const works = ready && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
+  const pane: Record<UsTab, () => ReactNode> = {
+    dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
+    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
+    broker: () => <SaqrBroker />,
+    rules: () => <div className="su-set"><SaqrPaths s={s!} owner={owner} only="live" /><SaqrBrokerSwitch /><Settings s={s!} market="us" owner={owner} lean /><More s={s!} owner={owner} /></div>,
+  };
+  const at = tabs.indexOf(tab);
+  return (
+    <div className="sq su" data-role="sq" data-market="us" data-design="us">
+      <div className="su-top" data-role="su-top">
+        <MarketSwitch value="us" onChange={setMarket} />
+        {ready && <span className="su-top-e">
+          <span className={"sq-pill " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
+          {owner && <button type="button" className="su-ib" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
+            <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
+        </span>}
+      </div>
+      <div className="su-body">
+        <nav className="su-nav" role="tablist" aria-label="صقر الأمريكي" data-role="sq-nav-main" style={{ "--n": tabs.length, "--i": at } as any}>
+          {tabs.map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : ""} onClick={() => pick(t)} data-view={t}>{NAMES[t]}</button>)}
+          <i className="su-ink" aria-hidden />
+        </nav>
+        {ready ? <SaqrHeart s={s} ses={ses} compact={tab !== "dash"} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
+        <div key={tab} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
+          {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
+        </div>
+      </div>
+    </div>
+  );
+}

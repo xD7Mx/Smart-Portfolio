@@ -170,6 +170,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   // ١ التقريرُ اليوميّ في مفكرة السوق بجانب «التوقعات»
   await page.addInitScript(() => { try { sessionStorage.setItem("sp:market:tab", "calendar"); } catch { /* */ } });
   await page.goto(`http://localhost:${PORT}/market`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-role="ev-report"]', { timeout: 20000 }).catch(() => {});   /* ‏D1097: أوّلُ صفحةٍ تُنتظر بعنصرها */
   await page.waitForTimeout(1800); await paint();
   const sw = await page.locator('[role="tablist"][aria-label="المفكرة والإفصاحات وتوصيات المحللين"] [role="tab"]').allTextContents().catch(() => []);
   await page.locator('[data-role="ev-report"]').click().catch(() => {});

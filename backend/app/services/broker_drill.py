@@ -105,7 +105,7 @@ async def _settle(d: dict, now: datetime) -> None:
 
 async def _decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
     from app.services import saqr_trader as T
-    from app.services.live_quote import yahoo_quotes
+    from app.services.live_quote import must_quotes as yahoo_quotes
     m, close_m, today = RB._minutes(now, clock)
     if not close_m - FROM <= m < close_m - TO:
         return

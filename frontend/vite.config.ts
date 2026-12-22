@@ -29,5 +29,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // خادمُ التطوير وحده: تُهيَّأ الصفحاتُ عند تشغيله لا عند أوّل فتح — ولا أثرَ له في البناء المنشور
+    warmup: { clientFiles: ["./src/main.tsx", "./src/pages/*.tsx"] },
   },
 });

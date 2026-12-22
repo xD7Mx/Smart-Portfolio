@@ -507,4 +507,64 @@ T._now = _now0
 still = bool(lk["positions"])
 free = not RB.in_auction(lk, at(dt.date(2026, 12, 24), 16, 1), pid) and RB.in_auction(lk, at(D23, 15, 55), pid) and not RB.in_auction(lk, at(D23, 15, 55), "x")
 check(all(x and "مزاد الإغلاق" in x for x in said) and still and free, "١١ مركزٌ له أمرٌ في المزاد لا يُغلق ولا تُعاد محفظتُه حتى يُعرف ما نُفّذ — ولا يُحبس أكثرَ من يوم", str(said[0]))
+
+# ١٢ ‏D1104: مستوياتُ الجلسة القادمة للعرض وحده — من إغلاقاتٍ كاملة، وهي نقطةُ الشراء التي يقرّر بها غداً
+from app.services import live_quote as LQ_                       # noqa: E402
+from app.services import market_data as MD_                      # noqa: E402
+days_, d_ = [], dt.date(2026, 12, 22)
+while len(days_) < 330:
+    if RB.around(dt.datetime.combine(d_, dt.time(20), NY))[0] == d_:
+        days_.append(d_.isoformat())
+    d_ -= dt.timedelta(days=1)
+rnd_, CL_ = random.Random(3), {}
+for sym_, x0 in (("QQQ", 600.0), ("SPY", 700.0)):
+    v_ = [x0]
+    while len(v_) < 330:
+        v_.append(round(v_[-1] * (1 + rnd_.gauss(0.0006, 0.009)), 2))
+    CL_[sym_] = v_
+SKIP_, LAST_ = set(), {}
+
+
+async def bars_(sym_, tf="1d", *a, **k):
+    return [{"date": x, "close": c} for x, c in zip(days_[::-1], CL_[sym_]) if x not in SKIP_]
+
+
+async def quotes_(syms, *a, **k):
+    return LAST_
+MD_.market_service.get_bars, LQ_.yahoo_quotes = bars_, quotes_
+END_ = at("2026-12-22", 16, 0)
+
+
+def last_(t):
+    LAST_.clear()
+    LAST_.update({"QQQ": {"regularMarketPrice": CL_["QQQ"][-1], "regularMarketTime": t.timestamp()}, "SPY": {"regularMarketPrice": CL_["SPY"][-1], "regularMarketTime": t.timestamp()},
+                  "TQQQ": {"regularMarketPrice": 5.1}, "UPRO": {"regularMarketPrice": 11.4}})
+
+
+def lev(when):
+    return run(RB.levels(when.astimezone(UTC)), when.astimezone(UTC))
+
+
+ar = [RB.around(at(*x)) for x in (("2026-12-22", 9, 30), ("2026-12-22", 16, 2), ("2026-12-22", 16, 3), ("2026-12-23", 9, 0), ("2026-12-24", 13, 4), ("2026-12-26", 12, 0))]
+check(ar[0] is None and ar[1] is None and [(x[0].isoformat(), x[2].isoformat(), x[3].hour) for x in ar[2:]] == [("2026-12-22", "2026-12-23", 16), ("2026-12-22", "2026-12-23", 16), ("2026-12-24", "2026-12-28", 16), ("2026-12-24", "2026-12-28", 16)],
+      "١٢ بين الإغلاق والافتتاح وحدَه، ويومُ 24 القصيرُ جلستُه القادمة 28 بعد العطلة", str([x and x[2].isoformat() for x in ar]))
+last_(END_)
+L1 = lev(at("2026-12-22", 16, 5))
+want = {i: round(RB.buy_line(CL_[i]), 2) for i in ("QQQ", "SPY")}
+last_(at("2026-12-22", 15, 59, 30))
+early_ = lev(at("2026-12-22", 16, 5))
+last_(END_)
+SKIP_.add("2026-12-18")
+gap_ = lev(at("2026-12-22", 16, 5))
+SKIP_.clear()
+SKIP_.add("2026-12-22")
+live_ = lev(at("2026-12-22", 16, 5))
+SKIP_.clear()
+check(L1 and L1["from"] == "2026-12-22" and L1["date"] == "2026-12-23" and L1["at"] == "23:50" and {i: x["buy_at"] for i, x in L1["idx"].items()} == want and early_ is None and gap_ is None and live_ and {i: x["buy_at"] for i, x in live_["idx"].items()} == want,
+      "١٢ب وهي حدُّ الغد بعينه من الإغلاقات كلِّها؛ وبلا إغلاقٍ مكتملٍ أو بيومٍ ناقصٍ لا مستوى", str(want))
+due_ = {"market": "us", "settings": {"dip": True}, "positions": [], "dip_meta": {"date": "2026-12-22"}}
+n1 = RB.levels_due(due_, at("2026-12-22", 16, 5))
+due_["dip_meta"]["next"] = L1
+check(n1 and not RB.levels_due(due_, at("2026-12-22", 18, 0)) and not RB.levels_due(due_, at("2026-12-23", 11, 0)) and RB.levels_due(due_, at("2026-12-23", 16, 5)) and not RB.levels_due({**due_, "settings": {"dip": False}, "dip_meta": {}}, at("2026-12-22", 16, 5)),
+      "١٢ج تُحسب مرّةً بعد كلّ إغلاق، ولا تُحسب والمسارُ موقوفٌ بلا مركز")
 sys.exit(fail)

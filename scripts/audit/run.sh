@@ -712,6 +712,7 @@ _node scripts/audit/journey_ui_d1026.mjs || _note "$LINENO"   # ‏D1026: بطا
 _node scripts/audit/saqr_tabs_d1036.mjs || _note "$LINENO"   # ‏D1036 · ‏D1038: ثلاثةُ تبويبات (المحفظة · الصفقات · الإعدادات) والفينيكسُ فوقها
 _node scripts/audit/saqr_broker_d1066.mjs || _note "$LINENO"   # ‏D1066: حسابُ IBKR التجريبيّ أوّلَ «المحفظة» — مرآةٌ للقراءة، ولا بطاقةَ بلا ربط
 _node scripts/audit/saqr_paths_d1079.mjs || _note "$LINENO"   # ‏D1079: المساراتُ قائمةٌ مطويّةٌ افتراضاً بحال رأس مال كلٍّ منها
+_node scripts/audit/saqr_us_d1104.mjs || _note "$LINENO"   # ‏D1104: صقرُ الأمريكيّ — تبويباتٌ ثلاثة، والفونيكسُ قلبٌ نابضٌ داخل دائرته، والصفقاتُ لوحةٌ واضحة، والأهدافُ من 30٪ بلا سقف
 _node scripts/audit/last_seen_ui_d1003.mjs || _note "$LINENO"   # ‏D1003: «متّصلٌ الآن» و«آخرُ ظهورٍ قبل …» في لوحة الحسابات
 _node scripts/audit/troom_company_d1004.mjs || _note "$LINENO"   # ‏D1004: الشركةُ تفتح نافذتها، والبحثُ بعد السعر بلا إضافةٍ للقائمة
 _node scripts/audit/error_boundary_d910.mjs || _note "$LINENO"   # ‏D910: لا شاشةَ بيضاء — حاجزُ أخطاءٍ للصفحة والتطبيق، وتعافٍ من ملفٍّ غاب بعد نشرٍ جديد، وعاملُ خدمةٍ لا يخزّن صفحةَ خطأ
@@ -736,6 +737,8 @@ python3 scripts/audit/skill_pair_d1096.py || _note "$LINENO"   # ‏D1096: مه�
 python3 scripts/audit/ui_wait_d1097.py || _note "$LINENO"   # ‏D1097: فحوصُ الواجهة تنتظر عناصرَها لا مهلةً ثابتةً وحدها (كـD1081)
 python3 scripts/audit/rebound_d1098.py || _note "$LINENO"   # ‏D1098 · D1099: مسارُ الارتداد كالقاعدة المقيسة يوماً بيوم، وأوامرُ المالك على مراكز المسارات تُنفَّذ (H054 · H055)
 python3 scripts/audit/shares_d1098.py || _note "$LINENO"   # ‏D1098 · D1100 · D1102: أسهمُ المسار في حساب IBKR — المحفظةُ هي الحساب، وحدودُ الوسيط على الأسهم، وامتحانُ التنفيذ، وزرُّ الإيقاف
+python3 scripts/audit/range_d1105.py || _note "$LINENO"   # ‏D1105: النطاقُ اليوميّ — قرارُه وأوامرُه وتسجيلُه وحسمُه وحدودُ خسارته، ولا يعمل على الحساب الأساسيّ (H070 · H071)
+python3 scripts/audit/live_quota_d1110.py || _note "$LINENO"   # ‏D1110: شاشةُ صقر المفتوحة لا تستنفد حصّةَ السعر قبل قرار 23:50، والوسيطُ لا يُعدّ متّصلاً قبل تحميل أوامره
 python3 scripts/audit/live_d1101.py || _note "$LINENO"   # ‏D1101: الحسابُ الأساسيّ بالبوّابة نفسِها — قراءةٌ أوّلاً، وأسهمُ المسار من النقد المسوّى وحدها، ولا مبلغَ في سجلّ مهمّة
 python3 scripts/audit/nginx_unbuffered_d921.py || _note "$LINENO"   # ‏D921: nginx لا يخزّن جسمَ الرفع قبل بوّابة الهويّة — المجهولُ 401 في الحال
 python3 scripts/audit/backup_stream_d922.py || _note "$LINENO"   # ‏D922: تنزيلُ النسخة يتدفّق بالصيغة نفسِها — لا يُبنى كلُّه في الذاكرة ولا يُوقف الخادم

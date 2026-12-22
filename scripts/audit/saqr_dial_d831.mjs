@@ -10,7 +10,8 @@
 //    متقطّعٌ (يتحفّظ) · منقّطٌ (ساكن) — والمفتاحُ تحت القرص بعيّناتها.
 //  ٥ ‏D837 (المالك 2026-11-25: «الفونيكس أكبر… صغّر الدائرةَ والمؤشّرات… الإضاءةُ الصفراءُ تتوهّج… الأجنحةُ من الأسفل إلى الأعلى… تفاعليّة»):
 //    الشعارُ ≥ 60٪ من القرص وقلبُه في مركزه، يرتفع جناحاه ويتوهّج قلبُه، ولا يغطّي اسماً ولا أيقونة (بألفا صورته)، ولمسُه يرفرفه.
-//  ٤ في السوقين، والمظهرين، والحاسوب والجوال — بلا خطأ؛ وتقليلُ الحركة يُسكن ظهورَ الأسماء.
+//  ‏D1104: القرصُ لصقر السعوديّ وحده — وللأمريكيّ قلبُه النابض (‏saqr_us_d1104.mjs)
+//  ٤ في المظهرين، والحاسوب والجوال — بلا خطأ؛ وتقليلُ الحركة يُسكن ظهورَ الأسماء.
 //    node scripts/audit/saqr_dial_d831.mjs
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -59,7 +60,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   const errs = [];
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(th => { try {
-    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_theme", th);
+    localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "sa"); localStorage.setItem("sp_theme", th);
   } catch { /* */ } }, theme);
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
@@ -75,8 +76,7 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
   await page.locator('[data-role="sq-nav"] [data-view="dash"]').click().catch(() => {});
   await sleep(1600);
 
-  for (const mk of ["us", "sa"]) {
-    if (mk === "sa") { await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await sleep(1500); }
+  for (const mk of ["sa"]) {
     const g = await page.evaluate(() => {
       const hub = document.querySelector('[data-role="sq-hub"]'), svg = hub?.querySelector("svg");
       if (!hub || !svg) return null;
@@ -191,12 +191,17 @@ for (const [label, vp, theme] of [["الحاسوب · فاتح", { width: 1366, 
       let hit = 0;
       for (const l of labels) for (const [x, y] of l.pts) if (A(x, y) > 60) hit++;
       for (const n of nodes) for (let k = 0; k < 16; k++) { const t = k / 16 * 2 * Math.PI; if (A(n.x + Math.cos(t) * n.rad, n.y + Math.sin(t) * n.rad) > 60) hit++; }
-      return hit; }, { e, labels: g.labels, nodes: g.nodes });
-    say(!!e && e.w >= 0.6 && Math.abs(e.hx - 0.5) <= 0.02 && Math.abs(e.hy - 0.5) <= 0.03 && e.loaded && e.first === "صقر" && overlap === 0
+      /* ‏D1104: أبعدُ بكسلٍ ظاهرٍ من الصورة عن مركز القرص — يبقى داخل دائرته */
+      let far = 0;
+      for (let v = 0; v < cv.height; v += 2) for (let u = 0; u < cv.width; u += 2) if (d[(v * cv.width + u) * 4 + 3] > 60) far = Math.max(far, Math.hypot(x0 + u / cv.width * (x1 - x0) - 150, y0 + v / cv.height * (y1 - y0) - 150));
+      e.far = far;
+      return [hit, far]; }, { e, labels: g.labels, nodes: g.nodes });
+    const far = Array.isArray(overlap) ? overlap[1] : 999; if (Array.isArray(overlap)) overlap = overlap[0];
+    say(!!e && e.w >= 0.54 && far <= g.RI - 4 && Math.abs(e.hx - 0.5) <= 0.02 && Math.abs(e.hy - 0.5) <= 0.03 && e.loaded && e.first === "صقر" && overlap === 0
         && /sqeRise|sqeBeat/.test(e.wing) && (g.live !== "1" || /sqeHeart/.test(e.heart)) && e.role === "button" && e.tab === 0,
-      `${label} · ${mk === "us" ? "الأمريكيّ" : "السعوديّ"}: ٥ الفونيكسُ أكبرُ من دائرته (≥ 60٪ من القرص) وقلبُه في المركز، يتوهّج قلبُه وترتفع أجنحتُه، `
+      `${label} · ${mk === "us" ? "الأمريكيّ" : "السعوديّ"}: ٥ الفونيكسُ كبيرٌ وداخلَ دائرته كلُّه (‏D1104) وقلبُه في المركز، يتوهّج قلبُه وترتفع أجنحتُه، `
       + "وهو تفاعليّ — ولا يغطّي اسماً ولا أيقونة",
-      JSON.stringify(e && { w: +e.w.toFixed(3), hx: +e.hx.toFixed(3), hy: +e.hy.toFixed(3), loaded: e.loaded, overlap, wing: e.wing, heart: e.heart }));
+      JSON.stringify(e && { w: +e.w.toFixed(3), far: +far.toFixed(1), RI: g.RI, hx: +e.hx.toFixed(3), hy: +e.hy.toFixed(3), loaded: e.loaded, overlap, wing: e.wing, heart: e.heart }));
   }
   await page.emulateMedia({ reducedMotion: "reduce" }); await sleep(200);
   const rm = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-label"]')].every(t => getComputedStyle(t).animationName === "none")

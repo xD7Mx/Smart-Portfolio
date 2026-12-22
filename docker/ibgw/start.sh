@@ -33,6 +33,8 @@ echo "• البوّابة ${GW_VER} · الحساب $([ "$MODE" = live ] && ech
 # ‏D1070: والأوامرُ مفعّلة (‏IBKR_READONLY=no) — لا اشتراكَ بيانات في الحساب التجريبيّ، فنافذةُ «تداولٌ بلا بيانات» وتحذيراتُ الاحتياط
 # تُقبل آلياً وإلا علِق الأمرُ عندها بلا أحدٍ يضغط؛ والسقوفُ في الوسيط (‏bridge.py) لا في هذه النوافذ
 BLIND=$([ "$RO" = no ] && echo yes || echo no)
+# ‏D1108: والإعادةُ الليليّة 9:30 م بتوقيت نيويورك — بعد الإغلاق بساعاتٍ وقبل إعادة خوادم IBKR (23:45–01:45): كانت 11:45 م فتعود
+# البوّابةُ إلى خادمٍ يُعاد هو نفسُه، فلا تجيب حتى يعيدها الحارسُ بدخولٍ جديد — وهو في الأساسيّ طلبُ موافقةٍ على جوال المالك
 mkdir -p /root/ibc/logs
 ( umask 077
   cat > /root/ibc/config.ini <<INI
@@ -49,7 +51,7 @@ OverrideTwsApiPort=4002
 AcceptIncomingConnectionAction=reject
 AllowBlindTrading=${BLIND}
 BypassOrderPrecautions=${BLIND}
-AutoRestartTime=11:45 PM
+AutoRestartTime=09:30 PM
 ColdRestartTime=07:05
 CommandServerPort=0
 StoreSettingsOnServer=no

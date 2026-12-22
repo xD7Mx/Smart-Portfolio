@@ -14,9 +14,27 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean;
   hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number; gap?: boolean; gap_pct?: number;   // ‏D1077: مسارُ الفجوة   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
-  dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number };
+  dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
+  /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
+  rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number }[]; win?: number; loss?: number; close?: string };
 /* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */
-export type DipMeta = { date?: string; at?: string; next_at?: string; err?: string | null; why?: string; done?: boolean };
+/* ‏D1104: وقراءةُ كلّ مؤشّرٍ بنقطة شرائه، وما فعله قرارُ اليوم، وأمرُه في المزاد، ومستوياتُ الجلسة القادمة متى أُغلق السوق */
+export type DipIdx = { px: number | null; avg?: number; gap?: number; up?: boolean; rsi?: number; rsi_y?: number; prev?: number; buy_at?: number; fund?: string; fund_px?: number | null };
+export type DipMeta = { date?: string; at?: string; next_at?: string; err?: string | null; why?: string; done?: boolean;
+  do?: "open" | "add" | "sell" | "gain" | "hold" | "none" | "small" | "blocked" | "owner" | "missed";
+  idx?: Record<string, DipIdx>; next?: { from: string; date: string; at: string; idx: Record<string, DipIdx> } | null;
+  order?: { side: "BUY" | "SELL"; qty: number; fund: string; lmt: number } | null };
+/* ‏D1105: ما ينتظره النطاقُ اليوميّ — إغلاقُ S&P 500 ومستوى شرائه، وما فعله قرارُ الليلة، وأمرُه، ومستوى الجلسة القادمة */
+export type RngMeta = { date?: string; at?: string; err?: string | null; why?: string; done?: boolean;
+  do?: "none" | "busy" | "small" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
+  next?: { from: string; date: string; at: string; px: number; line: number; avg: number; top: number } | null;
+  last?: { date: string; px: number; in: boolean; pl: number; name: string } | null;
+  order?: { qty: number; name: string; exp: string; cost: number } | null };
+/* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
+export type SGoal = { pct: number | null; was: number; next: number; value?: number | null; left?: number | null; steps?: number[]; n?: number; open?: boolean };
+export type SGoals = { total: SGoal; week: SGoal; day: SGoal };
+/* ‏D1104: عائدُ كلّ أسبوعٍ من عمر المحفظة كما يحسبه الخادم (بلا أثر الإيداع والسحب) */
+export type SWeek = { from: string; to: string; pct: number | null; pl: number; now?: boolean };
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */
 export type TrendPick = { symbol: string; strike: number; expiry: string; dte: number | null; ask: number; price: number; qty: number; cost: number;
   state: "bought" | "over"; id?: string };
@@ -39,7 +57,10 @@ export type STrack = { open: number; closed: number; wins: number; rate: number 
 export type SList = { at: string; for: string; label: string; budget: number; items: SListItem[]; scanned: number; universe: number;
   excluded: Record<string, number>; cheapest: number | null; snap: boolean; calls_only: boolean; more?: boolean; levels?: Record<string, number>;
   min_win?: number; wins?: Record<string, number>; stop?: number; tp?: number; track?: STrack };
-export type SClosed = SPos & { exit_px: number; proceeds: number; closed: string; reason: string; reason_ar: string; note?: string };
+export type SClosed = SPos & { exit_px: number; proceeds: number; closed: string; reason: string; reason_ar: string; note?: string;
+  fee_in?: number | null; fee_out?: number | null; bk?: { state?: string; fill_px?: number | null } | null };
+/* ‏D1104: الصفقةُ التي نفّذها حسابُ IBKR نفسُه (مسارُ الارتداد: عددُها وسعرُها وعمولتُها من تنفيذه) — وما سواها محسوبٌ بأسعار السوق */
+export const byBroker = (c: SPos | SClosed) => (!!c.dip || !!c.rng) && (c as SClosed).bk?.fill_px != null;
 export type SSignal = { at: string; sym: string; name?: string | null; side?: "call" | "put"; verdict: "chosen" | "accepted" | "refused"; why: string; contract?: string; score?: number };
 export type SLog = { at: string; kind: "buy" | "sell" | "alert" | "manual" | "info" | "error"; text: string; sym?: string | null };
 export type Regime = { verdict: string; state: string; close: number; sma50: number; sma200: number; ret3m: number; chg: number | null };
@@ -47,7 +68,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;
@@ -59,7 +80,7 @@ export type SaqrState = {
   market: Market; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
-  record?: Partial<Record<"dip" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
+  record?: Partial<Record<"dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
   win_rate: number | null; realized: number; fees: number;
   today: { wins: number; losses: number; realized: number; new: number };
   exposure: { contracts: number; cost: number; value: number; ret: number | null };
@@ -80,6 +101,9 @@ export type SaqrState = {
   /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
   budget_advice?: BudgetAdvice | null;
   dip?: DipMeta | null;                                             // ‏D1098
+  rng?: RngMeta | null;                                             // ‏D1105
+  goals?: SGoals | null;
+  weeks?: SWeek[];                                                  // ‏D1104
   trend?: TrendMeta | null;
   hi52?: { at: string; date: string | null; why?: string; bought?: number; seats?: number; budget?: number; skipped?: Record<string, string>;
     signals?: { symbol: string; name?: string | null; price: number; hi: number; value: number; over: number }[] } | null;   // ‏D1060
@@ -167,4 +191,20 @@ export const held = (from?: string | null, to?: string | null) => {
 };
 /* ‏D1098: عددُ الأسهم مع معدوده — «سهم واحد · سهمان · 3 أسهم · 16 سهماً» */
 export const sharesOf = (n: number): [string, string] => (n === 1 ? ["", "سهم واحد"] : n === 2 ? ["", "سهمان"] : [`${n}`, n % 100 >= 3 && n % 100 <= 10 ? "أسهم" : "سهماً"]);
+/* ‏D1104: مستوياتُ الشراء التي تُعرض الآن — مستوياتُ الجلسة القادمة متى حُسبت بعد الإغلاق، وإلا فقراءةُ اليوم */
+/* والمسارُ الموقوفُ بلا مركزٍ لا يقرأ السوق — فلا تُعرض له قراءةٌ قديمة */
+export const dipRuns = (s: SaqrState) => (!!s.on && !!s.settings?.dip) || s.positions.some(p => p.dip);
+export function dipLevels(dm?: DipMeta | null): { idx: Record<string, DipIdx>; at?: string; day?: string; next: boolean } | null {
+  const n = dm?.next;
+  if (n?.idx && (!dm?.date || n.date > dm.date)) return { idx: n.idx, at: n.at, day: n.date, next: true };
+  return dm?.idx ? { idx: dm.idx, at: dm.next_at, day: dm.date, next: false } : null;
+}
+/* ‏D1105: مستوى شراء النطاق — للجلسة القادمة متى حُسب بعد الإغلاق، وإلا فقراءةُ اليوم */
+export const rngRuns = (s: SaqrState) => (!!s.on && !!s.settings?.rng) || s.positions.some(p => p.rng);
+export function rngLevels(m?: RngMeta | null): { px: number | null; line: number; avg?: number; at?: string; day?: string; next: boolean } | null {
+  const n = m?.next;
+  if (n?.line && (!m?.date || n.date > m.date)) return { px: n.px, line: n.line, avg: n.avg, at: n.at, day: n.date, next: true };
+  return m?.line ? { px: m.px ?? null, line: m.line, avg: m.avg, day: m.date, next: false } : null;
+}
+export const SPX = "S&P 500";
 export const tone = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "pos" : "neg");

@@ -65,7 +65,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const errs = [], posts = [];
   let on = true, fl = true, vo = true, di = true, bare = false;
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.removeItem("sp_saqr_tab"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
+  await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tools", "1"); /* ‏D1104: بطاقاتُ الرحلة في لوحة الفحص — ولوحةُ الأمريكيّ يحرسها ‏saqr_us_d1104.mjs */ localStorage.removeItem("sp_saqr_tab"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
@@ -75,11 +75,12 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-role="sq-nav"] [data-view]', { timeout: 20000 }).catch(() => {});   /* ‏D1097 */
   await page.waitForTimeout(2200); await paint(); await page.waitForTimeout(400);
   const nav = await page.locator('[data-role="sq-nav"] [data-view]').evaluateAll(bs => bs.map(b => b.getAttribute("data-view")));
   const sel = await page.locator('[data-role="sq-nav"] [aria-selected="true"]').last().getAttribute("data-view").catch(() => "");
   const hub = await page.locator(".sq-top").count();
-  say(nav.slice(0, 3).join() === "dash,trade,rules" && sel === "trade" /* ‏D1042: بلا صفٍّ صغير */ && hub === 1, `${label}: ١ ‏D1038 «الصفقات» بين «المحفظة» و«الإعدادات» وافتراضُها على الترشيحات، والفينيكسُ فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
+  say(nav.slice(0, 3).join() === "dash,trade,rules" && sel === "cards" /* ‏D1104: في لوحة الفحص صفٌّ ثانٍ أوّلُه البطاقات */ && hub === 1, `${label}: ١ ‏D1038 «الصفقات» بين «المحفظة» و«الإعدادات» وافتراضُها على الترشيحات، والفينيكسُ فوقها`, JSON.stringify({ nav, sel, hub, e: errs[0] }));
   const cards = await page.evaluate(() => [...document.querySelectorAll('[data-role="sj-trade"], [data-role="sj-pick"]')].map(c => ({
     role: c.getAttribute("data-role"), state: c.getAttribute("data-state"), sym: c.querySelector(".sj-sym")?.textContent || "", pl: c.querySelector('[data-role="sj-pl"]')?.textContent || "",
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));

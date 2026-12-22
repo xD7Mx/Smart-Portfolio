@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from loguru import logger
@@ -37,12 +38,39 @@ def _num(v):
     return float(v) if isinstance(v, (int, float)) else None
 
 
+# ‏D1110: قلبُ صقر يقرأ ثلاثةَ رموزٍ كلَّ ثانيتين — وقيس بالشيفرة نفسِها: شاشةٌ واحدةٌ من الافتتاح تستنفد حصّةَ اليوم (15,000) عند 21:50،
+# فلا يصل سعرٌ إلى قرار 23:50. فنداءٌ واحدٌ يخدم الثلاثة، ولا يمنع عدّادُ الشاشات قرارَ صقر ولا تسجيلَه (عشراتُ النداءات في اليوم)
+HEART, _HEART_LOCK = ("QQQ", "SPY", "^GSPC"), asyncio.Lock()
+_MUST: ContextVar[bool] = ContextVar("sp_live_must", default=False)
+
+
+async def must_quotes(symbols: list[str]) -> dict:
+    """أسعارُ قرارٍ أو تسجيلٍ في محفظة صقر — تُقرأ ولو استنفدت الشاشاتُ حصّةَ اليوم."""
+    tok = _MUST.set(True)
+    try:
+        return await yahoo_quotes(symbols)
+    finally:
+        _MUST.reset(tok)
+
+
+async def _row(sym: str) -> dict | None:
+    """صفُّ ياهو لرمزٍ أمريكيّ — ورموزُ قلب صقر الثلاثةُ من نداءٍ واحدٍ لمن سأل عنها معاً."""
+    from app.services import cache
+    if sym not in HEART:
+        return (await yahoo_quotes([sym])).get(sym)
+    async with _HEART_LOCK:
+        rows = cache.get("live:heart")
+        if rows is None and (rows := await yahoo_quotes(list(HEART))):
+            cache.set("live:heart", rows, 1)
+    return rows.get(sym)
+
+
 async def yahoo_quotes(symbols: list[str]) -> dict:
     """{رمز: صفُّ ياهو} من ‏`/v7/finance/quote` — بعدّاد ‏`yahoo_live` المستقلّ؛ و{} عند التعذّر أو نفاد الحصّة."""
     import httpx
     from app.services.market_data import market_service as M
     from app.services.usage_tracker import can_call, record
-    if not symbols or not can_call("yahoo_live"):
+    if not symbols or not (_MUST.get() or can_call("yahoo_live")):
         return {}
     record("yahoo_live")
     try:
@@ -154,7 +182,7 @@ async def live(symbol: str) -> dict | None:
             out.update(price=q["price"], change=q.get("change"), change_pct=q.get("change_pct"), prev_close=q.get("prev_close"),
                        source="تداول", time=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     else:
-        q = (await yahoo_quotes([sym])).get(sym)
+        q = await _row(sym)
         data = from_yahoo(q) if q and _num(q.get("regularMarketPrice")) else None
         if data is None and not sym.startswith("^") and not any(ch.isdigit() for ch in sym):
             rows = await tv_scan("america", [f"{x}:{sym.replace('-', '.')}" for x in TV_EXCH])

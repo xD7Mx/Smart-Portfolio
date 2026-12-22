@@ -191,13 +191,13 @@ check(sold == (200, 422), "٢ج والبيعُ لا ينتظر نقداً، ول
 # ٣ موافقةُ المالك
 et = lambda d, h, m=0: BR.dt.datetime(2026, 12, d, h, m)          # noqa: E731
 H3 = 3 * 3600
-day = [BR.may_restart(et(*a), up) for a, up in (((22, 10), H3), ((22, 10), H3 - 60), ((22, 17), 9e9), ((22, 1), 9e9), ((22, 2), 9e9), ((26, 12), 9e9), ((27, 19), 9e9))]
+day = [BR.may_restart(et(*a), up) for a, up in (((22, 10), H3), ((22, 10), H3 - 60), ((22, 17), 9e9), ((22, 1, 59), 9e9), ((22, 2), 9e9), ((26, 12), 9e9), ((27, 19), 9e9))]
 env()
 pd = BR.may_restart(et(22, 17), 3601), BR.may_restart(et(22, 17), 3500)
 env(IBKR_MODE="live", IBKR_ACCT=FP)
 wait = go(link(IB([ME], up=False)))
 check(day == [True, False, False, False, True, False, False] and pd == (True, False),
-      "٣ البوّابةُ لا تطلب موافقةَ المالك آلياً إلا بين 9:15 صباحاً ومنتصف الليل والنصف بالرياض ومرّةً كلَّ ثلاث ساعات — والتجريبيُّ كما كان", f"{day} · {pd}")
+      "٣ البوّابةُ لا تطلب موافقةَ المالك آلياً إلا بين 10:00 صباحاً ومنتصف الليل والنصف بالرياض ومرّةً كلَّ ثلاث ساعات — والتجريبيُّ كما كان", f"{day} · {pd}")
 check("جوالك" in wait.health()["err"] and wait.health()["connected"] is False, "٣ب وانتظارُ الموافقة يُقال", wait.health()["err"])
 env(IBKR_MODE="live")
 first = go(link(IB([ME])))

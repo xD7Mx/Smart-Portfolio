@@ -15,6 +15,7 @@
 - ‏D1101 (المالك 2026-12-21: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): الحسابُ الأساسيُّ بالبوّابة نفسِها (‏IBKR_MODE=live) — حسابٌ واحدٌ يبدأ بـU
   ببصمته المحفوظة (‏IBKR_ACCT)، يبدأ قراءةً بلا أمر، ولا تعمل أوامرُه إلا بقرارٍ مستقلّ (‏IBKR_LIVE_ORDERS=yes) والبصمةُ محفوظة: أسهمُ المسار وحدها،
   بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
+- ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) على التجريبيّ وحده — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع.
 """
 from __future__ import annotations
 
@@ -41,9 +42,10 @@ WATCH_S, PROBE_T, DEAD_S, MIN_UP_S = 120, 15, 15 * 60, 60 * 60
 
 
 def quiet_window(et: dt.datetime) -> bool:
-    """إعادةُ IBKR الليليّة (23:30–01:15 بتوقيت نيويورك) وصيانةُ نهاية الأسبوع (الجمعة 23:00 حتى الأحد 18:00) — لا إعادةَ قسريّةً فيهما."""
+    """إعادةُ خوادم IBKR الليليّة (23:30–02:00 بتوقيت نيويورك — ‏D1108: صفحتاها تقولان 23:45–00:45 و00:15–01:45 فتشملهما النافذة)
+    وصيانةُ نهاية الأسبوع (الجمعة 23:00 حتى الأحد 18:00) — لا إعادةَ قسريّةً فيهما."""
     wd, m = et.weekday(), et.hour * 60 + et.minute
-    if m >= 23 * 60 + 30 or m < 75:
+    if m >= 23 * 60 + 30 or m < 120:
         return True
     return wd == 5 or (wd == 4 and m >= 23 * 60) or (wd == 6 and m < 18 * 60)
 
@@ -71,8 +73,10 @@ MAX_DAY = int(os.environ.get("IBKR_MAX_ORDERS_DAY", "60"))
 STK = dict(x.split(":", 1) for x in os.environ.get("IBKR_STK", "TQQQ:NASDAQ,UPRO:ARCA").split(",") if ":" in x)
 MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
 MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
+# ‏D1105: عقدُ النطاق اليوميّ الثنائيّ على XSP — شراءً وحده، ويُحسم عند انتهائه
+BIN = os.environ.get("IBKR_BIN", "XSPBW")
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
-LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (75, 16 * 60 + 30)
+LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
 REF_RX = re.compile(r"^saqr:[a-z0-9-]{1,16}:[A-Za-z0-9_-]{1,40}:(in|tp|tx|out|test)$")
 GAT_RX = re.compile(r"^\d{8} \d{2}:\d{2}:\d{2} US/Eastern$")
 WANT = ("NetLiquidation", "TotalCashValue", "SettledCash", "BuyingPower", "AvailableFunds", "ExcessLiquidity",
@@ -115,7 +119,7 @@ def orders_on() -> bool:
 
 
 def awake(et: dt.datetime) -> bool:
-    """ساعاتُ يقظة المالك (9:15 صباحاً حتى منتصف الليل والنصف بالرياض) بتوقيت نيويورك."""
+    """ساعاتُ يقظة المالك (10:00 صباحاً حتى منتصف الليل والنصف بالرياض) بتوقيت نيويورك."""
     return LIVE_DAY[0] <= et.hour * 60 + et.minute < LIVE_DAY[1]
 
 
@@ -172,6 +176,24 @@ def check_shares(o: dict) -> tuple[dict | None, str | None]:
     return {"sec": "STK", "ref": ref, "sym": sym, "exch": STK[sym], "side": side, "qty": qty, "kind": kind, "lmt": round(lmt, 2), "gat": None, "oca": None, "tif": "DAY"}, None
 
 
+def check_binary(o: dict) -> tuple[dict | None, str | None]:
+    """‏D1105: عقدٌ ثنائيٌّ على XSP — شراءٌ بسعرٍ محدَّدٍ لليوم وحده، بدرجةٍ على نصف نقطة، وثمنُه دون الدولار الذي يدفعه."""
+    ref, exp, strike, qty, lmt = str(o.get("ref") or ""), str(o.get("expiry") or ""), num(o.get("strike")), o.get("qty"), num(o.get("lmt"))
+    if not REF_RX.match(ref):
+        return None, "علامةُ الأمر ليست علامةَ صقر"
+    if o.get("sym") != BIN or not re.fullmatch(r"\d{8}", exp) or o.get("right") not in ("P", "C") or strike is None or strike <= 0 or strike * 2 != int(strike * 2):
+        return None, "العقدُ غيرُ مفهوم"
+    if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_QTY:
+        return None, f"الكميّةُ خارج حدّها (1–{MAX_QTY})"
+    if o.get("side") != "BUY" or o.get("kind", "LMT") != "LMT" or o.get("tif", "DAY") != "DAY" or o.get("gat") or o.get("oca"):
+        return None, "أمرُ العقد الثنائيّ شراءٌ محدَّدُ السعر لليوم وحده"
+    if lmt is None or not 0.01 <= lmt <= 0.97:
+        return None, "السعرُ المحدَّد غيرُ مقبول"
+    if qty * lmt * 100 > MAX_NOTIONAL:
+        return None, f"مبلغُ الأمر فوق حدّه ({MAX_NOTIONAL:,.0f}$)"
+    return {"sec": "BIN", "ref": ref, "sym": BIN, "expiry": exp, "strike": strike, "right": o["right"], "side": "BUY", "qty": qty, "kind": "LMT", "lmt": round(lmt, 2), "gat": None, "oca": None, "tif": "DAY"}, None
+
+
 def check_order(o) -> tuple[dict | None, str | None]:
     """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة، وأسهمُ صندوقَي الارتداد (‏D1098)."""
     if not isinstance(o, dict):
@@ -180,6 +202,8 @@ def check_order(o) -> tuple[dict | None, str | None]:
         return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد وحدها"
     if o.get("sec") == "STK":
         return check_shares(o)
+    if o.get("sec") == "BIN":
+        return check_binary(o)
     ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
     if not REF_RX.match(ref):
         return None, "علامةُ الأمر ليست علامةَ صقر"
@@ -241,15 +265,18 @@ class Link:
         self.since: float | None = None
         self.err = ""
         self.refused = False
+        self.loading = False                           # ‏D1110: الاتّصالُ يُحمِّل الأوامرَ والمراكز ولم يكتمل
         self.pnl = None
         self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
     def connected(self) -> bool:
-        return bool(self.ib.isConnected()) and acct_ok(self.accts)
+        # ‏D1110: أثناء إعادة الاتّصال يكون المقبسُ موصولاً قبل أن تُحمَّل الأوامرُ والمراكز — فأمرٌ يُعاد إرسالُه حينها قد يخرج مرّتين
+        return bool(self.ib.isConnected()) and not self.loading and acct_ok(self.accts)
 
     async def connect_once(self) -> None:
+        self.loading = True
         try:
             await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
@@ -257,6 +284,8 @@ class Link:
             if live():                                 # ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك (‏IB Key)
                 self.err = "تنتظر البوّابةُ موافقتك على الدخول في تطبيق IBKR على جوالك"
             return
+        finally:
+            self.loading = False
         self.accts = list(self.ib.managedAccounts())
         if not acct_ok(self.accts):
             self.refused, self.since = True, None
@@ -356,7 +385,8 @@ class Link:
             return 422, {"error": "مبلغُ الأمر فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"
-        c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD")
+        c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD",
+                                                                                                          **({"tradingClass": q["sym"]} if q.get("sec") == "BIN" else {}))
         got = await asyncio.wait_for(self.ib.qualifyContractsAsync(c), 15)
         if not got or not getattr(got[0], "conId", 0):
             return 422, {"error": "السهمُ غيرُ موجودٍ عند IBKR" if stk else "العقدُ غيرُ موجودٍ عند IBKR"}

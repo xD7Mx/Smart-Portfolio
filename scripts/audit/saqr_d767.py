@@ -131,7 +131,7 @@ check(ok_read and (after.get("pulse") or {}).get("adv") == 2 and after["pulse"][
       "خارجَ الجلسة (بمهلة تأخّرٍ ربعَ ساعة: الافتراضيةُ ثانيةٌ فتُفوَّت بعد الإقلاع) — من لقطة آخر جلسةٍ المحفوظةِ بزمنها (لا الحيّةِ الفارغةِ بعد الإغلاق) — قراءةٌ وحدها لا صيدَ فيها ولا مراجعة، والمراكزُ والنقدُ كما هما")
 
 # ٦ الواجهة: لا IBKR فوق علامة صقر، ولا «الأحداث الجيوسياسية» في السعوديّ، وأوامرُ المالك في تبويبها وفي المحفظة
-desk = re.sub(r"/\*.*?\*/", "", (ROOT / "frontend/src/components/saqr/SaqrDesk.tsx").read_text(encoding="utf-8"), flags=re.S)   # الشيفرةُ لا التعليق
+desk = re.sub(r"/\*.*?\*/", "", "\n".join((ROOT / f"frontend/src/components/saqr/{x}.tsx").read_text(encoding="utf-8") for x in ("SaqrDesk", "SaqrSettings")), flags=re.S)   # الشيفرةُ لا التعليق
 pf = (ROOT / "frontend/src/components/saqr/SaqrPortfolio.tsx").read_text(encoding="utf-8")
 nodes = desk[desk.index("function nodes("):desk.index("function Hub(")]
 check('k: "broker"' not in nodes and "IBKR" not in desk and "Unlink" not in desk and 'k: "fund"' in nodes and 'k: "breadth"' in nodes
