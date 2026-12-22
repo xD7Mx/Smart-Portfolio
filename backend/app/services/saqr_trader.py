@@ -2107,7 +2107,7 @@ async def auction(market: str = "us") -> dict | None:
             if clock and now < clock[1]:
                 await _funded(st, now)
                 await _dip_step(st, now, gates(st, now, clock, []))
-        if rng:                                                   # ‏D1105: وبعد الإغلاق نطاقُ الغد — بعد أن يُسجَّل المزاد
+        if rng:                                                   # ‏D1105 · ‏D1117: ونطاقُ الغد في آخر دقائق الجلسة — بعد قرار المزاد
             await _rng(RG.step, st, now, clock)
         _point(st)
         save(st)

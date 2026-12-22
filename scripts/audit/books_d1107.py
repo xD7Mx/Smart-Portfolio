@@ -512,12 +512,13 @@ check([r for r in refuse if r[0] == "us"] == [("us", False)] * 3 and [r for r in
       "٥ج وما يُرفض على الأساسيّ (مسارٌ آخر · قيمةٌ تُكتب · مركزٌ يدويّ) يُقبل في محفظة التجارب وحدها — ولا وسيطَ يُفعَّل لها", [refuse, sim_])
 
 # ٦ النطاقُ اليوميّ بعرض IBKR
+CALLS, RG.CALLS = RG.CALLS, 0.0                    # ‏D1116: حتى ٦و النطاقُ وحده، ثمّ القاعدةُ كاملة
 base_lab = T.fresh(1000.0, True, "lab")
 base_lab["settings"] = {"dip": True, "rng": True}
 
 
-def night(asks=None, sizes=None, typ=3, err=None, mode="live", cash=1000.0, mins=range(0, 32), change=None):
-    """ليلةُ نطاقٍ في محفظة التجارب وحدها: القرارُ 16:02 والعرضُ من 16:17."""
+def night(asks=None, sizes=None, typ=3, err=None, mode="live", cash=1000.0, mins=range(-10, 32), change=None):
+    """يومُ نطاقٍ في محفظة التجارب وحدها (‏D1117): القرارُ 15:55 وعرضُه المتأخّرُ يُقرأ من 16:10. والدقائقُ من الإغلاق."""
     s = copy.deepcopy(base_lab)
     s.update(cash=cash, capital=cash)
     put(s, "ledger_lab.json")
@@ -527,14 +528,14 @@ def night(asks=None, sizes=None, typ=3, err=None, mode="live", cash=1000.0, mins
     for mm in mins:
         if change and mm in change:
             g.asks.update(change[mm])
-        minute(22, 16, mm, "lab")
+        minute(22, 16 if mm >= 0 else 15, mm % 60, "lab")
     s = T.load("lab")
     return s, g, [x_ for x_ in s["positions"] if x_.get("rng")]
 
 
-s, g, ps = night(mins=range(0, 17))
+s, g, ps = night(mins=range(-10, 10))
 wait = s["rng_q"], len(g.calls), s["rng_meta"]["why"]
-check(wait[0]["sim"] and not wait[0].get("bk") and wait[1] == 0 and "محاكاة" in wait[2] and all("ref" not in x_ for x_ in wait[0]["legs"]), "٦ القرارُ 16:02 بلا أمر، ولا يُسأل عن العرض قبل 16:17: بيانُه متأخّرٌ ربعَ ساعة فيقول ما كان وقتَ الشراء", wait[2])
+check(wait[0]["sim"] and not wait[0].get("bk") and wait[1] == 0 and "محاكاة" in wait[2] and all("ref" not in x_ for x_ in wait[0]["legs"]), "٦ القرارُ 15:55 بلا أمر، ولا يُسأل عن العرض قبل 16:10: بيانُه متأخّرٌ ربعَ ساعة فيقول ما كان وقتَ الشراء", wait[2])
 s, g, ps = night()
 q_ = [c for c in g.calls]
 c0 = round(80 + 70 + 2 * RG.FEE, 2)
@@ -548,29 +549,32 @@ s2 = T.load("lab")
 check(not early and s2["closed"] and s2["closed"][0]["pl"] == ps[0]["win"] and s2["cash"] == round(1000 - c0 + 200, 2) and G[0].calls == [("lab", "/quotes")], "٦ج ويُحسم بإغلاق المؤشّر الرسميّ في الجلسة القادمة كما أُعلن — بلا نداء", s2["closed"][0]["pl"] if s2["closed"] else "")
 hi, g1, p1 = night(asks={"C": .92, "P": .81})
 half, g2, p2 = night(asks={"P": .81})
-later, g3, p3 = night(asks={"C": .92, "P": .81}, change={24: {"C": .84, "P": .74}})
-check(not p1 and hi["cash"] == 1000.0 and "0.92$ و0.81$ للعقدين فوق الحدّ 0.85$ و0.75$" in hi["rng_meta"]["why"] and len(g1.calls) == 12 and len(p2) == 1 and [x_["right"] for x_ in p2[0]["sides"]] == ["C"] and p2[0]["cost"] == round(80 + RG.FEE, 2)
+later, g3, p3 = night(asks={"C": .92, "P": .81}, change={13: {"C": .84, "P": .74}})
+check(not p1 and hi["cash"] == 1000.0 and "0.92$ و0.81$ للعقدين فوق الحدّ 0.85$ و0.75$" in hi["rng_meta"]["why"] and len(g1.calls) == 5 and len(p2) == 1 and [x_["right"] for x_ in p2[0]["sides"]] == ["C"] and p2[0]["cost"] == round(80 + RG.FEE, 2)
       and p3 and p3[0]["cost"] == round(84 + 74 + 2 * RG.FEE, 2),
       "٦د وما طلب السوقُ فيه فوق الحدّ لا يُسجَّل ويُقال كم طلب، وما بلغه أحدُ العقدين يُسجَّل وحده كما يحدث في الحساب، وما نزل في وقته يُسجَّل بأوّل عرضٍ عند الحدّ", hi["rng_meta"]["why"])
 rows = {k: night(**kw) for k, kw in {"حيّ": dict(typ=1), "مجمَّد": dict(typ=2), "بلا نوع": dict(typ=None), "لا عرض": dict(asks={"C": None, "P": None}), "صفر": dict(asks={"C": 0.0, "P": 0.0}), "فوق الدولار": dict(asks={"C": 1.2, "P": 1.3}), "لا عدد": dict(sizes={"C": 0, "P": 0}),
-                                     "مستحيل": dict(asks={"C": .40, "P": .45}), "بوّابةٌ لا تجيب": dict(err="لم تردّ البوّابةُ في وقتها"), "فات وقتُه": dict(mins=[2, 3, 30, 31]), "غيرُ مربوط": None}.items() if kw}
+                                     "مستحيل": dict(asks={"C": .40, "P": .45}), "بوّابةٌ لا تجيب": dict(err="لم تردّ البوّابةُ في وقتها"), "فات وقتُه": dict(mins=[-5, -4, 30, 31]), "غيرُ مربوط": None}.items() if kw}
 lies = [k for k, (s_, _g, p_) in rows.items() if p_ or s_["cash"] != 1000.0 or s_.get("rng_q") or not s_["rng_meta"]["why"].startswith("لم تُسجَّل صفقة النطاق")]
 check(not lies and "لم تردّ" in rows["بوّابةٌ لا تجيب"][0]["rng_meta"]["why"] and "غير متسقة" in rows["مستحيل"][0]["rng_meta"]["why"], "٦هـ ولا سعرَ مخترعاً: بيانٌ حيٌّ في غير وقته، أو بلا عرضٍ أو عدد، أو مستحيل، أو بوّابةٌ لا تجيب، أو فات وقتُه ⇐ لا صفقةَ والسببُ مكتوب",
       {k: s_["rng_meta"]["why"] for k, (s_, _g, _p) in rows.items() if k in ("لا عرض", "بوّابةٌ لا تجيب", "مستحيل", *lies)})
 few, _g, pf = night(cash=2500.0, sizes={"C": 2, "P": 9})
 check([(len(x_["sides"]), x_["qty"]) for x_ in pf] == [(2, 2), (1, 2)] and few["cash"] == round(2500 - 2 * 80 - 4 * 70 - 6 * RG.FEE, 2), "٦و ولا يُشترى أكثرُ مما عُرض: عقدان من أربعةٍ نطاقان، وما زاد في الآخر مركزٌ بعقده وحده", [(len(x_["sides"]), x_["qty"]) for x_ in pf])
+RG.CALLS = CALLS
 solo, g4, p4 = night(cash=140.0, asks={"C": .86})
 odd4, _g, p5 = night(cash=140.0, asks={"C": .50})
 above, _g, p6 = night(cash=140.0, asks={"C": .95})
 start_, _g, p7 = night(cash=200.0)
+full, g8, p8 = night()
 check(len(p4) == 1 and [(x_["right"], x_["k"]) for x_ in p4[0]["sides"]] == [("C", 726)] and p4[0]["cost"] == round(86 + RG.FEE, 2) and p4[0]["loss"] == -p4[0]["cost"] and solo["cash"] == round(140 - p4[0]["cost"], 2) and "عقد واحد" in solo["rng_meta"]["why"]
-      and not p5 and "غير متسقة" in odd4["rng_meta"]["why"] and not p6 and "0.95$ للعقد فوق الحدّ 0.89$" in above["rng_meta"]["why"] and len(p7) == 1 and len(p7[0]["sides"]) == 2 and set(g4.calls) == {("lab", "/quotes")},
-      "٦ح ‏(‏D1115) ومن 200$ نطاقٌ واحد، ومن 140$ عقدٌ واحدٌ بعرضه الحقيقيّ — وعرضٌ دون ما يكون سوقاً أو فوق الحدّ لا يُسجَّل", [solo["rng_meta"]["why"], above["rng_meta"]["why"]])
+      and not p5 and "غير متسقة" in odd4["rng_meta"]["why"] and not p6 and "0.95$ للعقد فوق الحدّ 0.89$" in above["rng_meta"]["why"] and [(len(x_["sides"]), x_["cost"]) for x_ in p7] == [(1, round(80 + RG.FEE, 2))] and set(g4.calls) == {("lab", "/quotes")}
+      and [(x_["name"], x_["cost"]) for x_ in p8] == [("بين 7,270 و7,340", c0), ("عند 7,260 فأعلى", round(80 + RG.FEE, 2))] and full["cash"] == round(1000 - c0 - 80 - RG.FEE, 2) and g8.calls == [("lab", "/quotes")],
+      "٦ح ‏(‏D1116) ومن 140$ و200$ عقدٌ واحدٌ بعرضه الحقيقيّ، ومن 1,000$ نطاقٌ وعقدٌ معه بنداءٍ واحد — وعرضٌ دون ما يكون سوقاً أو فوق الحدّ لا يُسجَّل", [solo["rng_meta"]["why"], above["rng_meta"]["why"]])
 settings.IBKR_BRIDGE_TOKEN = None
 s = copy.deepcopy(base_lab)
 put(s, "ledger_lab.json")
 link("paper", token=None)
-minute(22, 16, 2, "lab")
+minute(22, 15, 55, "lab")
 s = T.load("lab")
 check(not s.get("rng_q") and not s["positions"] and "غير مربوط" in s["rng_meta"]["why"], "٦ز وبلا بوّابةٍ أصلاً لا نطاقَ ولا انتظار", s["rng_meta"]["why"])
 

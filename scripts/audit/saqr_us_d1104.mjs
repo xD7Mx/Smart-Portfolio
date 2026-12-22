@@ -143,7 +143,7 @@ async function main([label, vp, theme]) {
     say(nav === "dash*,trade,broker,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')),
       `${label}: ١ صفُّ تبويباتٍ واحد يُفتح على «المحفظة»، بلا صفٍّ ثانٍ ولا القرصِ القديم ولا سطورِ المسارات`, nav);
     const h = await heart(page), f1 = (1 - (1 - 665.58 / 731.23) * 10) * 100, f2 = (1 - (7405.98 / 7349.16 - 1) * 10) * 100;
-    say(h && h.mode === "wait" && h.words === 0 && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:0.8%" && Math.abs(h.fill[0] - f1) < 0.1 && Math.abs(h.fill[1] - f2) < 0.1 && h.title === "ينتظر نقطة الشراء" && h.sub === "أقرب شراءٍ: إغلاق S&P 500 عند 7,405.98 فأعلى" && /23:50/.test(h.when) && h.wing !== "none",
+    say(h && h.mode === "wait" && h.words === 0 && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:0.8%" && Math.abs(h.fill[0] - f1) < 0.1 && Math.abs(h.fill[1] - f2) < 0.1 && h.title === "ينتظر سعر الشراء" && h.sub === "يشتري إن أُغلق S&P 500 عند 7,405.98 فأعلى" && /23:50/.test(h.when) && h.wing !== "none",
       `${label}: ٢ القلبُ بجناحين يمتلئان بقدر ما بقي: ‏SPY ‏9.0٪ و‏S&P 500 ‏0.8٪ — بلا كلماتٍ ولا أيقونات`, JSON.stringify(h));
     const q = await inside(page);
     say(q.far <= 126 && q.w >= 0.62 && q.clear >= 6, `${label}: ٢أ الفونيكسُ كلُّه داخل الدائرة بمسافةٍ تسع رفرفتَه، وذيلُه فوق وقت القرار`, JSON.stringify(q));
@@ -193,9 +193,9 @@ async function main([label, vp, theme]) {
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
 await main(["الحاسوب · فاتح", DESK, "light"]);                        // الأولى وحدَها: تُسخِّن خادمَ التطوير
 const MODES = [
-  ["near", { open: true }, h => h.mode === "near" && h.beat === "1.3" && h.title === "اقترب من نقطة الشراء" && /^يقرر بعد1:(49|50)$/.test(h.when), "اقترب ⇐ يسرع نبضُه، ووقتُ القرار عدٌّ تنازليّ"],
+  ["near", { open: true }, h => h.mode === "near" && h.beat === "1.3" && h.title === "اقترب من سعر الشراء" && /^يقرر بعد1:(49|50)$/.test(h.when), "اقترب ⇐ يسرع نبضُه، ووقتُ القرار عدٌّ تنازليّ"],
   ["order", { open: true }, h => h.mode === "order" && h.beat === "1.3" && h.title === "أمر شراء في مزاد الإغلاق" && /8 أسهم من TQQQ بحدّ \$50\.12/.test(h.sub) && h.when === "الأمرقيد التنفيذ", "أمرُ مزاد الإغلاق بأسهمه وحدّه"],
-  ["rngorder", {}, h => h.mode === "order" && h.title === "أمر شراء نطاق الجلسة القادمة" && /S&P 500 بين 7,370 و7,440، بكلفةٍ لا تتجاوز \$157\.00/.test(h.sub), "أمرُ النطاق بنطاقه وأقصى كلفته"],
+  ["rngorder", {}, h => h.mode === "order" && h.title === "أمر شراء للجلسة القادمة" && /S&P 500 بين 7,370 و7,440، بكلفةٍ لا تتجاوز \$157\.00/.test(h.sub), "أمرُ النطاق بنطاقه وأقصى كلفته"],
   ["rnghold", { open: true, tab: "log" }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+7.0%" && /7,370/.test(h.base) && /7,440/.test(h.base) && h.fill.every(x => x === 100), "يحتفظ بنطاقٍ ⇐ ربحُه وحدّاه، والقوسان ممتلئان"],
   ["rngred", { open: true, theme: "light" }, h => h.mode === "hold" && h.tone === "neg" && /خسارته الآن-14\.1%/.test(h.base.replace(/\s+/g, " ")), "وخاسرٌ الآن ⇐ يقول خسارتَه"],
   ["rngone", { open: true }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+4.4%" && h.title === "يحتفظ بعقدٍ على S&P 500" && h.sub === "يربح إن أُغلق المؤشر عند 7,260 فأعلى" && /الحد الأدنى7,260/.test(h.base) && /المؤشر الآن[\d,]+$/.test(h.base) && !/—/.test(h.base), "‏D1115 وعقدٌ واحدٌ في الانطلاق ⇐ يُقال عقداً بحدّه"],

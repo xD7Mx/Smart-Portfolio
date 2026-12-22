@@ -3,8 +3,10 @@
   fetch   يجلب ما ينقص من الإغلاقات اليوميّة (ياهو) إلى ‏data/daily/ — خارج المستودع
   rule    القاعدةُ كما في التطبيق (تُقرأ منه دالّتا ‏plan و‏sets): الكلفةُ والربحُ والخسارةُ ونسبةُ الفوز في كلّ عهد، وبسعرٍ أغلى، وبخطأٍ في VIX1D
   search  كلُّ حالٍ وكلُّ زوج: الفرزُ على 1990–2012 ثمّ الامتحانُ على 2013–2026 وبالسعر الأغلى، ومعه ثلاثُ خلطاتٍ للأيّام
-  port    محفظةٌ مع مسار الارتداد: سنةٌ تبدأ من كلّ شهر، بالحجم الذي يحسبه التطبيق
-  launch  ‏D1115 (‏H079): الانطلاقُ من 200$ بدالّة التطبيق ‏choose — ومعه الوقوفُ حين لا يكفي النقد، والأسبوعُ الأوّلُ الذي يبدأ بيوم قوّة
+  port    محفظةٌ مع مسار الارتداد: سنةٌ تبدأ من كلّ شهر، بالحجم الذي يحسبه التطبيق — والنطاقُ وحده، وحجمٌ أكبر
+  launch  ‏D1116 (‏H087): الانطلاقُ من 200$ بدالّة التطبيق ‏choose مقابلَ النطاق من البداية (‏H079) — والأسبوعُ الأوّلُ الذي يبدأ بيوم قوّة
+
+ومالُ العقد يعود في اليوم التالي: يُحسم 16:20 بعد قرار اليوم (15:55)، وهو كذلك في الحساب النقديّ — فلا يُشترى به في يومه.
 
 السعرُ تقديرٌ لا سجلّ: من منحنى تقلّبٍ عويِر على سلّم أسعار IBKR الحقيقيّ عند إغلاق 2026-12-21 (خطؤه 0.8 سنت)، ومعه نصفُ الفارق والعمولة.
 و‏VIX1D حقيقيٌّ منذ 2022، وما قبله من علاقته بـVIX9D، وما قبل 2011 من علاقة VIX9D بـVIX.
@@ -123,6 +125,15 @@ def sets(D, days, curve, vol_err=0.0):
     return out
 
 
+def alone(D, i, curve, vol_err=0.0):
+    """عقدُ الحدّ الأدنى وحده (‏AR.one): (اليوم، الكلفة، المدفوع) — أو None متى زاد سعرُه على حدّه."""
+    o = AR.one(LEVEL, D.v1[i] * (1 + vol_err))
+    if o is None or np.isnan(D.x1[i]):
+        return None
+    a = ask(LEVEL / 10, o["k"], curve[0] * D.v1[i] / 100 / math.sqrt(252), curve[1], "C")
+    return (i, a, float(LEVEL / 10 * math.exp(D.x1[i]) >= o["k"])) if a - AR.FEE / 100 <= o["cap"] else None
+
+
 def show_rule():
     D = Days()
     days = np.where(D.sig)[0]
@@ -135,6 +146,12 @@ def show_rule():
         for era, m in D.eras.items():
             z = pl[m[i]]
             print(f"   {era:16} {len(z):4d} صفقة · فاز {np.mean(z > 0) * 100:.0f}% · {z.mean():+.1f}$ للصفقة (t {RD.t(z):+.1f}) · الرابحةُ {z[z > 0].mean():+.0f}$ والخاسرةُ {z[z < 0].mean():+.0f}$")
+        L = [x for x in (alone(D, i, curve, err) for i in days) if x]
+        i, cost, pay = (np.array([x[k] for x in L], float) for k in range(3))
+        z = (pay - cost) * 100
+        print(f"   عقدُ الحدّ الأدنى وحده (−{AR.ONE_DOWN}): كلفتُه {cost.mean() * 100:.0f}$ · " + " · ".join(
+            f"{era} {len(y)} فاز {np.mean(y > 0) * 100:.0f}% {y.mean():+.1f}$ (t {RD.t(y):+.1f})" for era, y in [(e, z[m[i.astype(int)]]) for e, m in D.eras.items()]))
+        i = np.array([x[0] for x in sets(D, days, curve, err)], int)
         if nm == "كما عويِر":
             by = {y: pl[D.yr[i] == y].sum() for y in sorted(set(D.yr[i]))}
             print("   سنواتٌ خاسرة:", {y: round(v) for y, v in by.items() if v < 0} or "لا شيء", "· بلا إشارة:", [y for y in range(1991, 2027) if y not in by])
@@ -256,79 +273,119 @@ def with_rebound():
     return D, reb, busy
 
 
+def before(eq, cash, k, px, vol):
+    """ما كان قبل ‏D1116: النطاقُ وحده بحجمه، ودون 400$ نطاقٌ واحدٌ ما كفى النقد وإلا فعقدٌ واحد (‏D1115 · ‏H079)."""
+    two = lambda n: [{"right": "C", "k": k["lo"], "cap": k["cl"], "qty": n}, {"right": "P", "k": k["hi"], "cap": k["ch"], "qty": n}]   # noqa: E731
+    n = AR.sets(eq, cash, k["cl"], k["ch"])
+    if n or eq >= 400:
+        return two(n) if n else []
+    if 100 * (k["cl"] + k["ch"]) <= AR.SPEND * cash:
+        return two(1)
+    o = AR.one(px, vol)
+    return [{"right": "C", "k": o["k"], "cap": o["cap"], "qty": 1}] if o and 100 * o["cap"] <= AR.SPEND * cash else []
+
+
+class Book:
+    """محفظةٌ تمشي يوماً بيوم: مالُ عقد أمس في اليد، ثمّ عائدُ الارتداد، ثمّ قرارُ الليلة بنقدها — ومالُ عقد الليلة غداً."""
+
+    def __init__(q, D, reb, days, curve, rule):
+        q.D, q.reb, q.sig, q.curve, q.rule, q.memo = D, reb, set(days), curve, rule, {}
+
+    def _leg(q, i, right, K):
+        if (i, right, K) not in q.memo:
+            F = LEVEL / 10
+            end = F * math.exp(q.D.x1[i])
+            q.memo[i, right, K] = ask(F, K, q.curve[0] * q.D.v1[i] / 100 / math.sqrt(252), q.curve[1], right), float(end >= K if right == "C" else end < K)
+        return q.memo[i, right, K]
+
+    def buy(q, i, eq, cash):
+        k = AR.plan(LEVEL, q.D.v1[i])
+        cost = pay = 0.0
+        for g in q.rule(eq, cash, k, LEVEL, q.D.v1[i]) if k else []:
+            a, w = q._leg(i, g["right"], g["k"])
+            if a - AR.FEE / 100 <= g["cap"]:
+                cost, pay = cost + 100 * g["qty"] * a, pay + 100 * g["qty"] * w
+        return cost, pay
+
+    def walk(q, a, m, eq, rebound=True):
+        cash, due, had, path, won = eq, 0.0, None, [], []
+        for i in range(a, a + m):
+            cash, due = cash + due, 0.0
+            if had:
+                due, had = had[1], won.append(had[1] > had[0])
+            cash *= 1 + (q.reb[i] if rebound else 0)
+            path.append(cash + due)
+            if i in q.sig:
+                cost, pay = q.buy(i, cash + due, cash)
+                if cost:
+                    cash, had = cash - cost, (cost, pay)
+        return np.array(path), won
+
+
+ERAS = ("2000–2012", "2000-01-10", "2013-01-01"), ("2013–2021", "2013-01-01", "2022-01-01"), ("2022–2026", "2022-01-01", "2027")
+
+
+def _eras(D, m):
+    for era, a, b in ERAS:
+        yield era, int(np.searchsorted(D.d, a)), min(int(np.searchsorted(D.d, b)), D.n - m)
+
+
+def _with(rule=None, **k):
+    """دالّةُ التطبيق بثوابتَ أخرى — للمقارنة وحدها."""
+    def f(*a):
+        old = {x: getattr(AR, x) for x in k}
+        for x, v in k.items():
+            setattr(AR, x, v)
+        try:
+            return (rule or AR.choose)(*a)
+        finally:
+            for x, v in old.items():
+                setattr(AR, x, v)
+    return f
+
+
 def show_port():
     D, reb, busy = with_rebound()
-    s0, cut = (int(np.searchsorted(D.d, x)) for x in ("2000-01-10", "2013-01-01"))
+    days = [i for i in np.where(D.sig & ~busy)[0] if not np.isnan(D.x1[i])]
     for nm, curve in CURVE.items():
-        L = {x[0]: x for x in sets(D, np.where(D.sig & ~busy)[0], curve)}
         print("──", nm)
-        for cap in (200, 500, 867):
-            res = {0: [], 1: []}
-            for a in range(s0, D.n - 252, 21):
-                eq, top, dd, won, k, x = float(cap), float(cap), 0.0, [], 0, None
-                for i in range(a, a + 252):
-                    if k:
-                        won.append(k * 100 * (x[2] - x[1]))
-                        eq, k = eq + won[-1], 0
-                    eq *= 1 + reb[i]
-                    top = max(top, eq)
-                    dd = min(dd, eq / top - 1)
-                    x = L.get(i)
-                    k = AR.sets(eq, eq, x[3], x[4]) if x else 0
-                res[int(a >= cut)].append((eq / cap - 1, dd, len(won), sum(w > 0 for w in won)))
+        for lab, rule in (("النطاقُ وحده", _with(CALLS=0.0)), ("القاعدة", AR.choose), ("وخسارةُ الليلة 15%", _with(RISK=.15)), ("العقدُ وحده بربع المحفظة", None)):
+            bk = Book(D, reb, days, curve, rule or (lambda eq, cash, k, px, vol: [{"right": "C", "k": o["k"], "cap": o["cap"], "qty": min(int(.25 * eq / (100 * o["cap"])), int(AR.SPEND * cash / (100 * o["cap"])))}] if (o := AR.one(px, vol)) else []))
             say = []
-            for era, z in (("2000–2012", res[0]), ("2013–2026", res[1])):
-                y = np.array(z)
-                say.append(f"{era}: وسيطُ السنة {np.median(y[:, 0]) * 100:+.0f}% · العُشرُ الأسوأ {np.percentile(y[:, 0], 10) * 100:+.0f}% · رابحة {np.mean(y[:, 0] > 0) * 100:.0f}% · هبوطٌ {np.median(y[:, 1]) * 100:.0f}/{y[:, 1].min() * 100:.0f}% · "
-                           f"{y[:, 2].mean():.0f} نطاقاً فاز {y[:, 3].sum() / max(1, y[:, 2].sum()) * 100:.0f}%")
-            print(f"  {cap}$ | " + " | ".join(say))
+            for era, a, b in _eras(D, 252):
+                y, dd, w, n = [], [], 0, 0
+                for s in range(a, b, 21):
+                    p, won = bk.walk(s, 252, 1000.0)
+                    y.append(p[-1])
+                    dd.append((p / np.maximum.accumulate(p) - 1).min())
+                    w, n = w + sum(won), n + len(won)
+                wk = np.array([bk.walk(s, 6, 1000.0, False)[0][-1] / 1000 - 1 for s in days if a <= s < b])
+                y = np.array(y)
+                say.append(f"{era}: السنة {np.median(y):.0f}$ وأدنى عُشرٍ {np.quantile(y, .1):.0f}$ · رابحة {np.mean(y > 1000) * 100:.0f}% · هبوطٌ {np.median(dd) * 100:.0f}% · ليالٍ رابحة {w / max(n, 1) * 100:.0f}% · أسبوعُ القوّة {wk.mean() * 100:+.1f}% رابحٌ {np.mean(wk > 0) * 100:.0f}%")
+            print(f"  1,000$ {lab:24} | " + " | ".join(say))
 
 
 def show_launch(cap=200.0, goal=400.0):
     D, reb, busy = with_rebound()
-    s0, cut = (int(np.searchsorted(D.d, x)) for x in ("2000-01-10", "2013-01-01"))
     days = [i for i in np.where(D.sig & ~busy)[0] if not np.isnan(D.x1[i])]
-
-    def buy(i, eq, curve, back):
-        """ما يشتريه التطبيقُ بهذا المبلغ في هذا اليوم: (الكلفةُ، والمدفوعُ غداً) — و‏back=False يقف حين لا يكفي النقدُ لنطاق."""
-        k = AR.plan(LEVEL, D.v1[i])
-        n, legs = AR.choose(eq, eq, k, LEVEL, D.v1[i]) if k else (0, [])
-        if not n or not back and len(legs) < 2:
-            return 0.0, 0.0
-        F, s, end = LEVEL / 10, curve[0] * D.v1[i] / 100 / math.sqrt(252), LEVEL / 10 * math.exp(D.x1[i])
-        got = [(a, right, K) for right, K, lim in legs if (a := ask(F, K, s, curve[1], right)) - AR.FEE / 100 <= lim]
-        return n * 100 * sum(a for a, _, _ in got), n * 100.0 * sum(end >= K if r == "C" else end < K for _, r, K in got)
-
-    def walk(a, m, eq, curve, back, rebound):
-        path, pend, won = [], (0.0, 0.0), []
-        for i in range(a, a + m):
-            if pend[0]:
-                eq += pend[1] - pend[0]
-                won.append(pend[1] > pend[0])
-            eq *= 1 + (reb[i] if rebound else 0)
-            path.append(eq)
-            pend = buy(i, eq, curve, back) if i in sig else (0.0, 0.0)
-        return path, won
-    sig = set(days)
-    for nm in ("كما عويِر", "أغلى 5٪"):
+    for nm, curve in CURVE.items():
         print("──", nm)
-        for lab, back in (("يقف حين لا يكفي النقد", False), ("وعقدٌ واحدٌ حين لا يكفي", True)):
-            res = {0: [], 1: []}
-            for a in range(s0, D.n - 252, 21):
-                path, won = walk(a, 252, cap, CURVE[nm], back, True)
-                hit = next((j for j, e in enumerate(path) if e >= goal), 9999)
-                res[int(a >= cut)].append((hit, path[-1], len(won), sum(won)))
-            print(f"  {lab:24}", " | ".join(
-                f"{era}: بلغ {goal:.0f}$ في 6 أشهر {np.mean(y[:, 0] < 126) * 100:.0f}% وفي سنة {np.mean(y[:, 0] < 252) * 100:.0f}% · وسيطُ السنة {np.median(y[:, 1]):.0f}$ · العُشرُ الأسوأ {np.percentile(y[:, 1], 10):.0f}$ · "
-                f"رابحة {np.mean(y[:, 1] > cap) * 100:.0f}% · {y[:, 2].mean():.0f} صفقةً فاز {y[:, 3].sum() / y[:, 2].sum() * 100:.0f}%" for era, y in (("2000–2012", np.array(res[0])), ("2013–2026", np.array(res[1])))))
-        w = {0: [], 1: []}
-        for a in days:
-            if a + 6 < D.n:
-                path, _ = walk(a, 6, cap, CURVE[nm], True, False)
-                w[int(a >= cut)].append((path[-1] / cap - 1, max(path) / cap - 1))
-        print("  الأسبوعُ الذي يبدأ بيوم قوّة:", " | ".join(
-            f"{era}: {len(y)} · رابح {np.mean(y[:, 0] > 0) * 100:.0f}% · وسيطُه {np.median(y[:, 0]) * 100:+.0f}% ومتوسّطُه {y[:, 0].mean() * 100:+.0f}% · أُغلق عند ‏+30٪ فأكثر {np.mean(y[:, 0] >= .3) * 100:.0f}% (وبلغها في أثنائه {np.mean(y[:, 1] >= .3) * 100:.0f}%) · "
-            f"العُشرُ الأسوأ {np.percentile(y[:, 0], 10) * 100:+.0f}% والأفضل {np.percentile(y[:, 0], 90) * 100:+.0f}%" for era, y in (("حتى 2012", np.array(w[0])), ("منذ 2013", np.array(w[1])))))
+        for lab, rule in (("القاعدة: عقدٌ إلى 400$ ثمّ النطاق", AR.choose), ("النطاقُ من البداية (‏H079)", before)):
+            bk, say = Book(D, reb, days, curve, rule), []
+            for era, a, b in _eras(D, 252):
+                y = []
+                for s in range(a, b, 21):
+                    p, won = bk.walk(s, 252, cap)
+                    y.append((next((j for j, e in enumerate(p) if e >= goal), 9999), p[-1], len(won), sum(won)))
+                y, w, f3 = np.array(y), [], []
+                for s in [x for x in days if a <= x < b and x + 23 < D.n]:
+                    p, won = bk.walk(s, 22, cap, False)
+                    w.append((p[5] / cap - 1, p[:6].max() / cap - 1))
+                    f3 += [all(won[:3])] if len(won) >= 3 else []
+                w = np.array(w)
+                say.append(f"{era}: ليالٍ رابحة {y[:, 3].sum() / y[:, 2].sum() * 100:.0f}% · {goal:.0f}$ في 6 أشهر {np.mean(y[:, 0] < 126) * 100:.0f}% وسنة {np.mean(y[:, 0] < 252) * 100:.0f}% · السنة {np.median(y[:, 1]):.0f}$ وأدنى عُشرٍ {np.quantile(y[:, 1], .1):.0f}$ · "
+                           f"رابحة {np.mean(y[:, 1] > cap) * 100:.0f}% · الأسبوعُ الأوّل رابحٌ {np.mean(w[:, 0] > 0) * 100:.0f}% ووسيطُه {np.median(w[:, 0]) * 100:+.0f}% وبلغ ‏+30٪ {np.mean(w[:, 1] >= .3) * 100:.0f}% · أوّلُ ثلاثٍ خضراء {np.mean(f3) * 100:.0f}%")
+            print(f"  {lab:32}\n     " + "\n     ".join(say))
     weeks = [D.sig[a:a + 5].any() for a in range(0, D.n - 5, 5) if D.base[a]]
     print(f"أسابيعُ فيها يومُ قوّة: {np.mean(weeks) * 100:.0f}% من كلّ الأسابيع")
 

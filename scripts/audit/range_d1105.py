@@ -14,6 +14,7 @@
   ٩ القراءةُ: سعرُ ما قبل الإغلاق أو مصدران مختلفان أو تاريخٌ ناقص ⇐ لا قرار؛ ومستوى الجلسة القادمة للعرض وحده
   ١٠ حدودُ الوسيط: شراءٌ محدَّدٌ لليوم من هذا العقد وحده بسقفي العدد والمبلغ
   ١١ سلّمُ الأهداف: من ‎+30٪ بلا سقف، يتكيّف مع الإيداع والسحب، ولا يُكبِّر صفقة
+  ١٢ المرحلتان (‏D1116): دون نحو 400$ عقدُ الحدّ الأدنى وحده، ثمّ النطاقُ ومعه عقودُه — ومالُ عقد الليلة لا يُشترى به في ليلته
 
     python3 scripts/audit/range_d1105.py
 """
@@ -49,6 +50,7 @@ spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
 READ, CLOSE_OF = RG.read, RG.close_of
+CALLS, RG.CALLS = RG.CALLS, 0.0                                   # ‏D1116: من ١ إلى ١١ النطاقُ وحده — وعقودُه معه في ١٢
 fail = 0
 
 
@@ -68,6 +70,7 @@ class Account:
         self.down = self.fee_late = False
         self.lose = 0                                             # كم ردّاً يضيع بعد وصول أمره
         self.refuse = None                                        # عقدٌ ترفضه IBKR
+        self.dear = {}                                            # ‏D1116: سعرُ درجةٍ بعينها غيرُ سعر جهتها
 
     async def place(self, o):
         self.log.append(o)
@@ -78,7 +81,7 @@ class Account:
             return None, "البوّابةُ غيرُ متّصلة"
         if any(x["ref"] == o["ref"] for x in self.orders + self.fills):
             return {"ref": o["ref"], "status": "Submitted", "again": True}, None
-        if self.refuse == o["right"]:
+        if self.refuse in (o["right"], o["strike"]):
             return None, "رفضته IBKR (الرمز 201)"
         self.orders.append({**q, "left": q["qty"]})
         self.trade()
@@ -90,7 +93,7 @@ class Account:
     def trade(self, **ask):
         self.ask.update(ask)
         for o in list(self.orders):
-            r, px = o["right"], self.ask[o["right"]]
+            r, px = o["right"], self.dear.get(o["strike"], self.ask[o["right"]])
             n = min(o["left"], self.depth[r])
             if px is None or px > o["lmt"] or n < 1:
                 continue
@@ -159,8 +162,8 @@ def state(cash=1000.0, **kw):
     return st
 
 
-def tick(st, day=22, hh=16, mm=2, ss=0, px=7310.0, vol=12.0, month=12):
-    """دقيقةٌ من دقائق ما بعد الإغلاق: تُسأل أهي وقتُ عملٍ ثمّ تُعمل خطوتُها — كما تفعل ‏auction."""
+def tick(st, day=22, hh=15, mm=55, ss=0, px=7310.0, vol=12.0, month=12):
+    """دقيقةٌ حول الإغلاق: تُسأل أهي وقتُ عملٍ ثمّ تُعمل خطوتُها — كما تفعل ‏auction."""
     now = at(day, hh, mm, ss, month)
     BOX["d"] = {"closes": list(CL), "px": px, "seen": px or 7300.0, "vol": vol}
     clock = T.us_clock(now)
@@ -193,19 +196,19 @@ check(RG.paid([{"right": "C", "k": 727}, {"right": "P", "k": 734}], 7270.0) == 2
 
 # ٢ القرارُ والأمر
 A, st = acct(), state()
-early = [tick(st, mm=0), tick(st, mm=1), tick(st, hh=15, mm=59)]
+early = [tick(st, mm=50), tick(st, mm=54), tick(st, hh=16, mm=2)]
 SAVED.clear()
 did = tick(st)
 refs = ["saqr:main:rg-2026-12-22-C:in", "saqr:main:rg-2026-12-22-P:in"]
 check(early == [False] * 3 and did and [o["ref"] for o in A.log] == refs and SAVED and SAVED[0] == refs and all(o["sec"] == "BIN" and o["sym"] == "XSPBW" and o["expiry"] == "20261223" and o["side"] == "BUY" and o["kind"] == "LMT" and o["qty"] == 1 for o in A.log)
       and [(o["right"], o["strike"], o["lmt"]) for o in A.log] == [("C", 727.0, .85), ("P", 734.0, .75)] and BOX["end"] == at(22, 16, 0),
-      "٢ القرارُ من 16:02 بإغلاق المؤشّر: عقدان بحدّيهما يقبلهما الوسيط، محفوظان في الدفتر قبل إرسالهما", A.log)
+      "٢ القرارُ من 15:55 بسعر المؤشّر (‏D1117): عقدان بحدّيهما يقبلهما الوسيط، محفوظان في الدفتر قبل إرسالهما", A.log)
 check(st["rng_meta"]["do"] == "open" or st.get("rng_q"), "٢ب والحالُ أمرٌ أو مركز", st["rng_meta"].get("why"))
-tick(st, mm=3)
+tick(st, mm=56)
 n = len(A.log)
-check(not tick(st, mm=4) and not tick(st, mm=9) and len(A.log) == n == 2, "٢ج ولا يُرسَل ثانيةً في الدقائق التالية", n)
+check(not tick(st, mm=57) and not tick(st, mm=58) and len(A.log) == n == 2, "٢ج ولا يُرسَل ثانيةً في الدقائق التالية", n)
 late = state()
-check(not tick(late, mm=13) and not tick(late, mm=30) and not late.get("rng_meta"), "٢د وبعد 16:13 لا قرار: العقدُ يُغلق 16:15")
+check(not tick(late, mm=59) and not tick(late, hh=16, mm=2) and not tick(late, hh=16, mm=12) and not late.get("rng_meta"), "٢د ومن 15:59 لا قرار، ولا بعد الإغلاق: لا عرضَ لعقد الغد حينها")
 
 # ٣ المركز
 p = st["positions"][0]
@@ -216,9 +219,9 @@ check(len(st["positions"]) == 1 and p["rng"] and p["kind"] == "option" and p["ty
       "٣ المركزُ بما نفّذته IBKR (80¢ و70¢) وعمولتها، ونقدُ صقر نقدُ الحساب — وربحُه وخسارتُه معلنان يومَ شرائه", f"{p['name']} · الكلفة {p['cost']} · {p['win']:+} أو {p['loss']:+}")
 A2, st2 = acct(), state()
 A2.fee_late = True
-tick(st2), tick(st2, mm=3)
+tick(st2), tick(st2, mm=56)
 wait = not st2["positions"]
-tick(st2, mm=14, ss=40)
+tick(st2, hh=16, mm=0)
 check(wait and st2["positions"] and st2["positions"][0]["fee_in"] == 0.36, "٣ب والعمولةُ تُنتظر حتى تصل، وما تأخّر خبرُها حتى الإغلاق يُسجَّل بعمولة العقد المعلومة", st2["positions"][0]["fee_in"] if st2["positions"] else "")
 RG.mark(p, asyncio.run(A.snapshot())[0], "x")
 same = p["bid"]
@@ -238,7 +241,7 @@ sent = len(A.log)
 def close_at(px, mm=20, day=23, st0=None):
     s = T.json.loads(T.json.dumps(st0 or st))
     BOX["px"] = px
-    tick(s, day=day, mm=mm, px=None)
+    tick(s, day=day, hh=16, mm=mm, px=None)
     return s
 
 
@@ -255,20 +258,20 @@ check(later["closed"] and later["closed"][0]["closed"] == at(23, 16, 0).isoforma
 
 # ٥ ما لم يُنفَّذ
 A, st = acct(C=0.86, P=0.76), state()
-tick(st), tick(st, mm=8)
+tick(st), tick(st, mm=58)
 hold = bool(st.get("rng_q")) and not st["positions"] and RG.view(st)["order"] == {"qty": 1, "name": "بين 7,270 و7,340", "exp": "2026-12-23", "cost": 160.0}
-tick(st, mm=14, ss=40), tick(st, mm=15, ss=10)
+tick(st, hh=16, mm=0), tick(st, hh=16, mm=1)
 check(hold and not st["positions"] and st["cash"] == 1000.0 and not st.get("rng_q") and A.cancelled == ["saqr:main:rg-2026-12-22"] and not A.orders and st["rng_meta"]["do"] == "missed" and "فوق الحدّ" in st["rng_meta"]["why"] and not BM.meta(st)["errors"],
-      "٥ ما طلب السوقُ فيه أكثرَ من الحدّ لا يُشترى: يُلغى قبل إغلاق العقد ولا يُسجَّل — وليس عطلاً", st["rng_meta"]["why"])
+      "٥ ما طلب السوقُ فيه أكثرَ من الحدّ لا يُشترى: يُلغى عند الإغلاق ولا يُسجَّل — وليس عطلاً", st["rng_meta"]["why"])
 A, st = acct(P=0.80), state(2500.0)
 A.depth["C"] = 4
-tick(st), tick(st, mm=14, ss=40), tick(st, mm=15, ss=10)
+tick(st), tick(st, hh=16, mm=0), tick(st, hh=16, mm=1)
 p = st["positions"][0] if st["positions"] else {}
 check(len(st["positions"]) == 1 and p["qty"] == 4 and p["name"] == "عند 7,270 فأعلى" and len(p["sides"]) == 1 and p["win"] == round(400 - p["cost"], 2) and p["loss"] == -p["cost"] and p["win"] + -p["loss"] == 400,
       "٥ب ونُفّذ أحدُ العقدين وحده ⇐ مركزٌ به وحده: ربحُه وخسارتُه بحسابه", f"{p.get('name')} · {p.get('win')} أو {p.get('loss')}")
 A, st = acct(), state(2500.0)
 A.depth["P"] = 3
-tick(st), tick(st, mm=14, ss=40), tick(st, mm=15, ss=10)
+tick(st), tick(st, hh=16, mm=0), tick(st, hh=16, mm=1)
 check(sorted((x["qty"], len(x["sides"])) for x in st["positions"]) == [(1, 1), (3, 2)] and abs(2500 + A.cash - st["cash"]) < 0.02, "٥ج وزاد أحدُهما ⇐ ثلاثةُ نطاقاتٍ وعقدٌ وحده، والنقدُ نقدُ الحساب", [(x["qty"], x["name"]) for x in st["positions"]])
 
 # ٦ العثرات
@@ -276,22 +279,22 @@ A, st = acct(), state()
 A.lose = 1
 tick(st)
 again = st["rng_q"]["bk"]["state"] == "retry" if st.get("rng_q") else None
-tick(st, mm=3), tick(st, mm=4)
+tick(st, mm=56), tick(st, mm=57)
 check(again and len(st["positions"]) == 1 and st["positions"][0]["qty"] == 1 and sum(f["qty"] for f in A.fills) == 2 and len({o["ref"] for o in A.log}) == 2, "٦ ردٌّ ضاع ⇐ يُعاد بالعلامة نفسِها ولا يُشترى مرّتين", len(A.log))
 A, st = acct(), state()
 A.refuse = "P"
-for m_, s_ in ((2, 0), (5, 0), (12, 0), (14, 40), (15, 10)):
-    tick(st, mm=m_, ss=s_)
+for h_, m_ in ((15, 55), (15, 57), (15, 58), (16, 0), (16, 1)):
+    tick(st, hh=h_, mm=m_)
 check(len(st["positions"]) == 1 and len(st["positions"][0]["sides"]) == 1 and any("لم يصل أحد العقدين" in x["text"] for x in st["log"]) and len(BM.meta(st)["errors"].get("2026-12-22", [])) >= 1 if isinstance(BM.meta(st)["errors"].get("2026-12-22", []), list) else True,
       "٦ب وعقدٌ رفضته IBKR ⇐ يُقال بسببه ويبقى الآخرُ وحده", BM.meta(st)["errors"])
 A, st = acct(), state()
-tick(st, mm=2)
+tick(st)
 A2 = acct()
 st = state()
 A2.fee_late = True
 tick(st)
 A2.down = True
-tick(st, mm=14, ss=40)
+tick(st, hh=16, mm=0)
 pend = bool(st.get("rng_q"))
 A2.down, A2.fee_late = False, False
 A2.night()
@@ -302,7 +305,7 @@ A, st = acct(), state()
 A.fee_late = True
 tick(st)
 A.down = True
-tick(st, mm=15), tick(st, day=23, hh=16, mm=3)
+tick(st, hh=16, mm=1), tick(st, day=23, hh=16, mm=3)
 check(not st["positions"] and not st.get("rng_q") and st["rng_meta"]["do"] in ("missed", "order", "none", "open") and any("انقطعت البوابة" in x["text"] for x in st["log"]) and BM.meta(st)["errors"], "٦د وبقيت منقطعةً حتى انتهى العقد ⇐ يُقال إنّ ما نُفّذ لا يُعرف، ولا يُخترع مركز", st["log"][0]["text"] if st["log"] else "")
 
 # ٧ متى لا يدخل
@@ -318,39 +321,22 @@ for nm, edit, want, word in (
     m = st.get("rng_meta") or {}
     cases.append((nm, m.get("do") == want and m.get("done") and word in m.get("why", "") and not st.get("rng_q")))
 check(all(x[1] for x in cases) and not A.log, "٧ لا نطاقَ في سبع حالات، وسببُ كلٍّ مقول، ولا أمرَ يخرج", [x[0] for x in cases if not x[1]])
-# ‏D1115 (المالك 2026-12-22: «من 200 دولار… أوّل أسبوع»): دون 400$ نطاقٌ واحدٌ ما كفى النقد، وإلا فعقدٌ واحد — وما فوقها كما كان
-pick = {c: RG.choose(c, c, RG.plan(7310.0, 12.0), 7310.0, 12.0) for c in (85.0, 95.0, 140.0, 200.0, 399.0, 400.0, 1300.0)}
-check(RG.one(7310.0, 12.0) == {"k": 726, "cap": .89} and [(n_, len(x) if n_ else 0) for n_, x in pick.values()] == [(0, 0), (1, 1), (1, 1), (1, 2), (1, 2), (1, 2), (2, 2)]
-      and pick[140.0][1] == [("C", 726, .89)] and RG.choose(500.0, 85.0, RG.plan(7310.0, 12.0), 7310.0, 12.0)[0] == 0 and RG.one(7310.0, 3.0) is None and RG.START * RG.SPEND >= 93,
-      "٧د الانطلاق: 200$ نطاقٌ واحد، و140$ عقدٌ واحدٌ عند −1 فأعلى، ودون ثمنه لا شيء — ومحفظةٌ فوق 400$ بلا نقدٍ لا تنزل إليه", {k_: (n_, len(x)) for k_, (n_, x) in pick.items()})
-A, st = acct(), state(200.0)
-tick(st), tick(st, mm=3)
-A1, s1 = acct(C=.86), state(140.0)
-tick(s1), tick(s1, mm=3)
-p1 = s1["positions"][0] if s1["positions"] else {}
-BOX["px"] = 7262.0
-tick(s1, day=23, mm=20, px=None)
-c1 = s1["closed"][0] if s1["closed"] else {}
-check(len(st["positions"]) == 1 and len(st["positions"][0]["sides"]) == 2 and st["cash"] == round(200 - 150.36, 2) and [(o["right"], o["strike"], o["lmt"], o["qty"]) for o in A1.log] == [("C", 726.0, .89, 1)]
-      and p1.get("name") == "عند 7,260 فأعلى" and p1.get("cost") == 86.18 and p1.get("win") == 13.82 and p1.get("loss") == -86.18 and "عقد واحد" in "".join(x["text"] for x in s1["log"]) and c1.get("pl") == 13.82 and s1["cash"] == 153.82,
-      "٧هـ والأمرُ إلى IBKR كذلك: 200$ بعقدين، و140$ بعقدٍ واحدٍ يُحسم وحده — ثمّ يعود النطاقُ متى كفى النقد", [p1.get("name"), c1.get("pl")])
 st, A = state(), acct()
-st["dip_q"] = {"ref": "r", "side": "BUY"}
+st["dip_q"] = {"ref": "r", "side": "SELL"}
 tick(st)
-w1 = st["rng_meta"]["why"]
+w1 = st["rng_meta"]
 st.pop("dip_q")
-tick(st, mm=4)
-check("مزاد" in w1 and len(A.log) == 2 and st["positions"] or st.get("rng_q"), "٧ب ومزادُ الإغلاق لم يُسجَّل بعد ⇐ ينتظره ثمّ يقرّر في الدقيقة التالية", w1)
+check(w1["do"] == "busy" and w1["done"] and "الارتداد" in w1["why"] and not tick(st, mm=56) and not A.log, "٧ب وأمرُ الارتداد في مزاد الإغلاق ⇐ لا نطاق: ثمنُ ما يُباع فيه لا يُسوَّى قبل الغد", w1["why"])
 A, st = acct(C=0.95, P=0.95), state()
 tick(st)
-said = go(BM.halt(st), at(22, 16, 5))
+said = go(BM.halt(st), at(22, 15, 56))
 A.trade(C=0.50, P=0.50)
-tick(st, mm=6), tick(st, mm=7)
+tick(st, mm=57), tick(st, mm=58)
 check(st["rng_meta"]["do"] == "missed" and "أُوقفت" in st["rng_meta"]["why"] and not A.fills and not st["positions"] and "saqr:main:rg-2026-12-22" in A.cancelled and len(A.log) == 2 and said, "٧ج وزرُّ الإيقاف يلغي المعلَّق ولا يعيده", st["rng_meta"]["why"])
 
 # ٨ لا يُباع قبل حسمه
 A, st = acct(), state()
-tick(st), tick(st, mm=3)
+tick(st), tick(st, mm=56)
 pid = st["positions"][0]["id"]
 T.load = lambda *a, **k: st
 
@@ -402,29 +388,29 @@ MD.market_service.get_bars, LQ.yahoo_quotes = bars_, quotes_
 END = at(22, 16, 0)
 
 
-def q_(px=7310.0, prev=7295.0, t=END, v=12.4, vt=at(22, 15, 45)):
+def q_(px=7310.0, prev=7295.0, t=at(22, 15, 54, 50), v=12.4, vt=at(22, 15, 39)):
     Q.clear()
     Q.update({"^GSPC": {"regularMarketPrice": px, "regularMarketPreviousClose": prev, "regularMarketTime": t.timestamp()}, "^VIX1D": {"regularMarketPrice": v, "regularMarketTime": vt.timestamp()}})
 
 
-def got(mm=2, **k):
+def got(mm=55, **k):
     q_(**k)
-    now = at(22, 16, mm)
+    now = at(22, 15, mm)
     return go(RG.read(now.astimezone(UTC), END), now)
 
 
-ok, old, differ, stale_v = got(), got(t=at(22, 15, 59, 30)), got(prev=7250.0), got(vt=at(22, 15, 10))
-late5 = got(mm=6, t=at(22, 15, 59, 30))
+ok, old, differ, stale_v = got(), got(t=at(22, 15, 51, 30)), got(prev=7250.0), got(vt=at(22, 15, 10))
+late5 = got(mm=57, t=at(22, 15, 54, 30))
 check(ok[0]["px"] == 7310.0 and ok[0]["vol"] == 12.4 and ok[0]["closes"] == CL and old[0]["px"] is None and differ[0] is None and "يختلف" in differ[1] and stale_v[0]["vol"] is None and late5[0]["px"] == 7310.0,
-      "٩ سعرٌ قبل جرس الإغلاق ليس إغلاقاً، ومصدران مختلفان أو قراءةُ خوفٍ قديمةٌ ⇐ لا قرار")
+      "٩ سعرٌ أقدمُ من ثلاث دقائق لا يُقرَّر عليه، ومصدران مختلفان أو قراءةُ خوفٍ قديمةٌ ⇐ لا قرار")
 gap, BARS = BARS, [b for b in BARS if b["date"] != "2026-12-18"]
 short = got()
 BARS = gap
 check(short[0] is None and "ناقص" in short[1], "٩ب وتاريخٌ ينقصه يومٌ قريبٌ لا يُقرَّر عليه", short[1])
-q_()
+q_(t=END)
 lv = go(RG.levels(at(22, 16, 25).astimezone(UTC)), at(22, 16, 25))
 lv2 = go(RG.levels(at(23, 16, 25).astimezone(UTC)), at(23, 16, 25))
-check(lv and lv["from"] == "2026-12-22" and lv["date"] == "2026-12-23" and lv["px"] == 7310.0 and lv["line"] == 7310.0 and lv["at"] == "00:02" and lv2 is None, "٩ج ومستوى الجلسة القادمة من إغلاقاتٍ كاملةٍ وحدها", lv)
+check(lv and lv["from"] == "2026-12-22" and lv["date"] == "2026-12-23" and lv["px"] == 7310.0 and lv["line"] == 7310.0 and lv["at"] == "23:55" and lv2 is None, "٩ج ومستوى الجلسة القادمة من إغلاقاتٍ كاملةٍ وحدها", lv)
 st = state()
 st["rng_meta"] = {"date": "2026-12-22", "do": "none", "done": True}
 T.load, before = (lambda *a, **k: T.json.loads(T.json.dumps(st))), T.json.dumps({k_: st[k_] for k_ in ("cash", "positions", "orders", "closed") if k_ in st}, sort_keys=True)
@@ -435,13 +421,13 @@ res = go(T.after_close(), at(22, 16, 25))
 after = T.json.dumps({k_: KEEP[0][k_] for k_ in ("cash", "positions", "orders", "closed") if k_ in KEEP[0]}, sort_keys=True) if KEEP else ""
 check(res and res["rng_meta"]["line"] == 7310.0 and KEEP and KEEP[0]["rng_meta"]["next"]["date"] == "2026-12-23" and KEEP[0]["rng_meta"]["do"] == "none" and after == before, "٩د ويُحفظ للعرض وحده: لا نقدَ ولا مركزَ ولا أمرَ يتغيّر")
 
-# يومٌ قصيرٌ قبل عطلة: القرارُ 13:02، والحسمُ في الجلسة التالية بعد العطلة
+# يومٌ قصيرٌ قبل عطلة: القرارُ 12:55، والحسمُ في الجلسة التالية بعد العطلة
 RG.read, RG.close_of = rd, official
 T.save = lambda s: None
 A, st = acct(), state()
-half = [tick(st, day=24, hh=13, mm=1), tick(st, day=24, hh=13, mm=2)]
+half = [tick(st, day=24, hh=12, mm=54), tick(st, day=24, hh=12, mm=55)]
 q = st.get("rng_q") or {}
-check(half == [False, True] and A.log[0]["expiry"] == "20261228" and (q.get("end") or (st["positions"] or [{}])[0].get("close")) == at(28, 16, 0).isoformat(), "٩هـ ويومُ 24 القصيرُ قرارُه 13:02، ونطاقُه لجلسة 28 بعد العطلة", A.log[0]["expiry"])
+check(half == [False, True] and A.log[0]["expiry"] == "20261228" and (q.get("end") or (st["positions"] or [{}])[0].get("close")) == at(28, 16, 0).isoformat(), "٩هـ ويومُ 24 القصيرُ قرارُه 12:55، ونطاقُه لجلسة 28 بعد العطلة", A.log[0]["expiry"])
 
 # ١٠ حدودُ الوسيط
 good = {"sec": "BIN", "sym": "XSPBW", "expiry": "20261223", "strike": 727.0, "right": "C", "ref": refs[0], "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.85}
@@ -486,6 +472,119 @@ c2 = T.goals(st, now.astimezone(UTC))["day"]
 check(o["open"] and abs(o["pct"] - 13.33) < 0.01 and c2 == {"pct": 45.0, "was": 30, "next": 50, "n": 1, "open": False}, "١١د وهدفُ اليوم على صفقات اليوم المغلقة، وإلا فالمركزِ المفتوح", [o, c2])
 used = {f.name: n_ for f in (ROOT / "backend/app/services").glob("*.py") if f.name.startswith(("saqr", "broker")) and (n_ := sum(f.read_text(encoding="utf-8").count(x) for x in ("goals(", "rung(")))}
 check(used == {"saqr_trader.py": 5}, "١١هـ وهو مقياسٌ يُعرض: لا يقرؤه قرارُ شراءٍ ولا حجم", used)
+
+# ١٢ المرحلتان (‏D1116 · المالك 2026-12-22: «صقر من مرحلتين: الوصولُ بالمبلغ الابتدائيّ إلى المبلغ المناسب ثمّ النموّ التراكميّ») — بالقاعدة كاملةً
+RG.CALLS = CALLS
+RG.read, RG.close_of = rd, official
+K0 = RG.plan(7310.0, 12.0)
+pick = {c: [(g_["id"], g_["k"], g_["cap"], g_["qty"]) for g_ in RG.choose(c, c, K0, 7310.0, 12.0)] for c in (85.0, 95.0, 200.0, 399.0, 400.0, 1000.0, 2500.0, 90000.0)}
+one_, box = ("C", 726, .89, 1), lambda n_, m_=0: [("C", 727, .85, n_), ("P", 734, .75, n_)] + ([("X", 726, .89, m_)] if m_ else [])
+check(pick == {85.0: [], 95.0: [one_], 200.0: [one_], 399.0: [one_], 400.0: box(1), 1000.0: box(1, 1), 2500.0: box(4, 2), 90000.0: box(6, 6)} and RG.ONE_DOWN == .9 and RG.one(7310.0, 3.0) is None and RG.START * RG.SPEND >= 90,
+      "١٢ ما لم يتّسع حدُّ الخسارة لنطاقٍ (دون 400$) فعقدٌ واحدٌ عند −0.9 فأعلى، ثمّ النطاقُ ومعه عقودُه بعُشر المحفظة", pick)
+tight = [(g_["id"], g_["qty"]) for g_ in RG.choose(1000.0, 200.0, K0, 7310.0, 12.0)], [(g_["id"], g_["qty"]) for g_ in RG.choose(1000.0, 100.0, K0, 7310.0, 12.0)], RG.choose(1000.0, 80.0, K0, 7310.0, 12.0)
+low = [(v, k_["lo"], o_["k"]) for v in range(5, 60) for L in (5200.0, 7349.16, 7999.9) if (k_ := RG.plan(L, float(v))) and (o_ := RG.one(L, float(v), k_["lo"])) and not (o_["k"] < k_["lo"] and .55 <= o_["cap"] <= .94)]
+check(tight == ([("C", 1), ("P", 1)], [("X", 1)], []) and not low, "١٢ب والنقدُ للنطاق أوّلاً ثمّ لعقوده بما بقي، ودرجتُها دون درجته دائماً فلا يختلط عقدٌ بعقد", [tight, low[:3]])
+A, st = acct(C=.86), state(200.0)
+tick(st), tick(st, mm=56)
+p = st["positions"][0] if st["positions"] else {}
+sent1 = [(o["right"], o["strike"], o["lmt"], o["qty"], o["ref"]) for o in A.log]
+BOX["px"] = 7300.0
+tick(st, day=23), tick(st, day=23, mm=56)                    # يومُ قوّةٍ آخرُ وعقدُ أمس لم يُحسم بعد: يُشترى بما بقي من النقد وحده
+second = [(x["name"], x["expiry"]) for x in st["positions"]], round(st["cash"], 2)
+tick(st, day=23, hh=16, mm=20, px=None)
+c1 = st["closed"][0] if st["closed"] else {}
+check(sent1 == [("C", 726.0, .89, 1, "saqr:main:rg-2026-12-22-C:in")] and p.get("name") == "عند 7,260 فأعلى" and p.get("cost") == 86.18 and p.get("win") == 13.82 and p.get("loss") == -86.18
+      and second[0] == [("عند 7,260 فأعلى", "2026-12-23"), ("عند 7,260 فأعلى", "2026-12-24")] and second[1] == round(200 - 2 * 86.18, 2) and c1.get("pl") == 13.82 and st["cash"] == round(200 - 2 * 86.18 + 100, 2) and len(st["positions"]) == 1,
+      "١٢ج من 200$: عقدٌ بـ86.18$ يربح 13.82$، وفي يومِ قوّةٍ يليه عقدٌ ثانٍ بما بقي من النقد", [second, c1.get("pl")])
+A, st = acct(C=.86), state(120.0)
+tick(st), tick(st, mm=56)
+tick(st, day=23)
+m1 = dict(st["rng_meta"])
+tick(st, day=23, hh=16, mm=20, px=None)
+back = round(st["cash"], 2)
+tick(st, day=24, hh=12, mm=55)
+check(m1["do"] == "small" and "33.82$" in m1["why"] and "عقداً واحداً" in m1["why"] and back == 133.82 and len(A.log) == 2 and A.log[1]["expiry"] == "20261228",
+      "١٢د ومالُ عقد اليوم لا يُشترى به في يومه كالحساب النقديّ: 120$ تنتظر جلسةً ثمّ تعود", [m1["why"], back])
+A, st = acct(), state(200.0)
+tick(st, px=7304.0, vol=4.1)                                      # درجةُ العقد أبعدُ ممّا قيس: السببُ الخوفُ لا النقد
+check(RG.plan(7304.0, 4.1) and RG.one(7304.0, 4.1) is None and not A.log and st["rng_meta"]["do"] == "none" and "VIX1D (4.10)" in st["rng_meta"]["why"], "١٢د٢ وخوفٌ أدنى ممّا قيس ⇐ لا صفقة، والسببُ مقولٌ بحقيقته", st["rng_meta"]["why"])
+A, st = acct(), state(1000.0)
+A.dear = {726.0: .84}
+tick(st)
+mid = RG.view(st).get("order") or {}
+tick(st, mm=56)
+P3 = st["positions"]
+pay = round(1000 - (80 + 70 + .36) - (84 + .18), 2)
+check([(o["right"], o["strike"], o["qty"], o["ref"][-4:]) for o in A.log] == [("C", 727.0, 1, "C:in"), ("P", 734.0, 1, "P:in"), ("C", 726.0, 1, "X:in")] and [(x["name"], len(x["sides"]), x["cost"]) for x in P3] == [("بين 7,270 و7,340", 2, 150.36), ("عند 7,260 فأعلى", 1, 84.18)]
+      and round(st["cash"], 2) == pay and abs(1000 + A.cash - st["cash"]) < .01 and "نطاق واحد بين 7,270 و7,340 وعقد واحد عند 7,260 فأعلى" in st["rng_meta"]["why"] and "234.54$" in st["rng_meta"]["why"] and len({x["id"] for x in P3}) == 2,
+      "١٢هـ ومن 1,000$ نطاقٌ وعقدٌ معه: ثلاثةُ أوامر وصفقتان، ونقدُ صقر نقدُ الحساب", st["rng_meta"]["why"])
+snap3 = asyncio.run(A.snapshot())[0]
+snap3["positions"][2]["px"] = .97
+for x in P3:
+    RG.mark(x, snap3, "x")
+A3 = acct(C=.99, P=.99)
+wait3 = state(1000.0)
+tick(wait3)
+name3 = RG.view(wait3)["order"]
+check([x["bid"] for x in P3] == [1.5, .97] and name3 == {"qty": 1, "name": "بين 7,270 و7,340، وعند 7,260 فأعلى", "exp": "2026-12-23", "cost": 249.0}, "١٢و وقيمةُ كلٍّ من عقوده هو، والأمرُ المعلَّق يُعرض كلُّه بكلفته", [[x["bid"] for x in P3], name3])
+said = go(BM.halt(wait3), at(22, 15, 56))
+tick(wait3, mm=57), tick(wait3, mm=58)
+check(not A3.orders and "saqr:main:rg-2026-12-22" in A3.cancelled and not wait3["positions"] and wait3["cash"] == 1000.0, "١٢ز وزرُّ الإيقاف يلغي الثلاثةَ ببادئتها الواحدة", A3.cancelled)
+res = {}
+for nm, px_ in (("داخله", 7300.0), ("فوقه", 7400.0), ("بين الحدّين", 7265.0), ("دونهما", 7200.0)):
+    s_ = close_at(px_, st0=st)
+    res[nm] = [x["pl"] for x in sorted(s_["closed"], key=lambda x: -len(x["sides"]))]
+    ok_ = not s_["positions"] and abs(s_["cash"] - (pay + sum(100 * x["exit_px"] * x["qty"] for x in s_["closed"]))) < .01
+    res[nm] += [ok_]
+check(res == {"داخله": [49.64, 15.82, True], "فوقه": [-50.36, 15.82, True], "بين الحدّين": [-50.36, 15.82, True], "دونهما": [-50.36, -84.18, True]}, "١٢ح والحسمُ لكلٍّ بحسابه عند أربعة إغلاقات", res)
+A, st = acct(), state(1000.0)
+A.refuse = 726.0
+for h_, m_ in ((15, 55), (15, 57), (16, 0), (16, 1)):
+    tick(st, hh=h_, mm=m_)
+B, s2 = acct(), state(1000.0)
+B.dear = {726.0: .93}
+for h_, m_ in ((15, 55), (15, 57), (16, 0), (16, 1)):
+    tick(s2, hh=h_, mm=m_)
+check([len(x["sides"]) for x in st["positions"]] == [2] and any("لم يصل أحد العقود إلى IBKR" in x["text"] for x in st["log"]) and [len(x["sides"]) for x in s2["positions"]] == [2] and not B.orders and not BM.meta(s2)["errors"] and not s2.get("rng_q"),
+      "١٢ط ورُفض عقدُه أو طلب السوقُ فيه فوق حدّه ⇐ يبقى النطاقُ وحده، والرفضُ يُقال والغلاءُ ليس عطلاً")
+old = {"date": "2026-12-22", "close": at(22, 16, 0).isoformat(), "exp": "2026-12-23", "end": at(23, 16, 0).isoformat(), "px": 7310.0, "vol": 12.0, "line": 7295.0, "qty": 1, "acct": "paper", "bk": {"state": "sent"},
+       "legs": [{"right": "C", "k": 727, "cap": .85, "ref": refs[0], "sent": "x"}, {"right": "P", "k": 734, "cap": .75, "ref": refs[1], "sent": "x"}]}
+A, st = acct(), state(1000.0)
+for g_ in old["legs"]:
+    go(A.place({"sec": "BIN", "sym": "XSPBW", "expiry": "20261223", "strike": float(g_["k"]), "right": g_["right"], "ref": g_["ref"], "side": "BUY", "qty": 1, "kind": "LMT", "lmt": g_["cap"]}), at(22, 15, 55))
+st["rng_q"] = T.json.loads(T.json.dumps(old))
+seen = RG.view({**st, "rng_q": T.json.loads(T.json.dumps(old))})["order"]["cost"]
+tick(st, mm=56)
+check(len(st["positions"]) == 1 and st["positions"][0]["cost"] == 150.36 and seen == 160.0, "١٢ي وأمرٌ كُتب قبل هذه القاعدة يُقرأ تنفيذُه كما كان", seen)
+
+
+def sim(asks, cash=1000.0, sizes=None):
+    """ليلةُ محاكاةٍ بعرض IBKR لكلّ عقد — والعرضُ مرتّبٌ كعقود الأمر."""
+    s_, ask_n = state(cash), []
+    s_["acct"] = "sim"
+
+    async def quotes3(legs):
+        ask_n.append([(x["right"], x["strike"]) for x in legs])
+        return [{"ask": a_, "ask_size": n_, "type": 3} for a_, n_ in zip(asks, sizes or [9] * 9)][:len(legs)], None
+    keep_ = BK.quotes, BM.channel, BM.acct_of
+    BK.quotes, BM.channel, BM.acct_of = quotes3, (lambda *a_, **k_: "ledger"), (lambda s: "sim")
+    try:
+        for h_, m_ in [(15, x) for x in range(55, 60)] + [(16, x) for x in range(31)]:
+            tick(s_, hh=h_, mm=m_)
+    finally:
+        BK.quotes, BM.channel, BM.acct_of = keep_
+    return s_, ask_n
+
+
+a1, n1 = sim([.80, .70, .84])
+a2, _ = sim([.80, .70, .93])
+a3, _ = sim([.80, .70, .40])
+a4, _ = sim([.86], 200.0)
+a5, _ = sim([.93], 200.0)
+view_ = [[(len(x["sides"]), x["cost"]) for x in s_["positions"]] for s_ in (a1, a2, a3, a4, a5)]
+check(view_ == [[(2, 150.36), (1, 84.18)], [(2, 150.36)], [], [(1, 86.18)], []] and n1[0] == [("C", 727.0), ("P", 734.0), ("C", 726.0)] and "غير متسقة" in a3["rng_meta"]["why"] and "0.93$ للعقد فوق الحدّ 0.89$" in a5["rng_meta"]["why"]
+      and "محاكاة على S&P 500 لجلسة 23/12: نطاق واحد بين 7,270 و7,340 وعقد واحد عند 7,260 فأعلى" in "".join(x["text"] for x in a1["log"]),
+      "١٢ك ومحفظةُ التجارب كذلك بعرض IBKR لكلّ عقد: ما زاد على حدّه وحده لا يُسجَّل، وعرضٌ ليس سوقاً لا يُؤخذ", view_)
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)
