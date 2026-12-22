@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""كاشفٌ للقراءة وحدها (المالك 2026-12-22: «اليوم كان فيه هبوطٌ قويّ وتوقّعت مسارَ التدفّق يعمل»): كلُّ تنبيهٍ حيٍّ رصده الراصد، بعيّناته
-السعريّة كلَّ ربع ساعة، يُعاد بقاعدةٍ تقرأ اتّجاهَ اليوم نفسِه لا متوسّطات الأسابيع:
-  الاتّجاه: ‏SPY وQQQ عند لحظة التنبيه مقابل إغلاق أمس (±0.3٪) · أو حركةُ السهم نفسِه · أو كلاهما — ومعها العكسُ للمقارنة
-  الأجل: يومٌ فأقلّ · الكلفة: ≤ 200$ · الترتيب: أعلى قيمة · الخروج: ×1.5 و×2 و×3 و×4 أو آخرُ عيّنةٍ قبل 15:45 من يوم الانتهاء
-والكلفةُ 3٪ لكلّ جهة. ويُطبع كلُّ يومٍ وحدَه. لا يكتب شيئاً."""
+"""كاشفٌ للقراءة وحدها (المالك 2026-12-22: «اليوم كان فيه هبوطٌ قويّ وتوقّعت مسارَ التدفّق يعمل» ثمّ «لماذا أنت دائماً تذكر الصناديق، وبقيّة
+عقود الشركات!»): كلُّ تنبيهٍ حيٍّ رصده الراصدُ بعيّناته السعريّة كلَّ ربع ساعة، يُعاد بقاعدةٍ تقرأ اتّجاهَ اليوم نفسِه لا متوسّطات الأسابيع —
+وعقودُ الشركات وحدها، ثمّ الصناديقُ للمقارنة:
+  الاتّجاه: ‏SPY وQQQ عند لحظة التنبيه مقابل إغلاق أمس (±0.3٪) · أو حركةُ السهم نفسِه (±0.5٪) · أو كلاهما — ومعها العكسُ والكلُّ للمقارنة
+  الخروج: ×1.5 و×2 و×3 و×4 أو آخرُ عيّنةٍ قبل 15:45 من يوم الانتهاء (أو آخرُ ما رُصد إن لم ينتهِ) · الكلفةُ 3٪ لكلّ جهة
+ويُطبع كلُّ يومٍ وحدَه. لا يكتب شيئاً."""
 import asyncio
 import sys
 from collections import defaultdict
@@ -27,14 +28,18 @@ def when(a):
 def play(a, tp):
     """عائدُ الصفقة بعيّناتها بعد التنبيه: بلوغُ الهدف، وإلا آخرُ عيّنةٍ قبل 15:45 يومَ الانتهاء (أو آخرُ ما رُصد إن لم ينتهِ)."""
     buy, last = a["entry"] * (1 + COST), None
-    end = a["expiry"] + "T20:45"
+    t0, end = when(a).strftime("%Y-%m-%dT%H:%M"), a["expiry"] + "T20:45"
     for t, px in a.get("ticks") or []:
-        if t <= when(a).strftime("%Y-%m-%dT%H:%M") or t > end:
+        if t <= t0 or t > end:
             continue
         if px >= a["entry"] * tp:
             return (a["entry"] * tp * (1 - COST) / buy - 1) * 100
         last = px
     return None if last is None else (last * (1 - COST) / buy - 1) * 100
+
+
+def mean(v):
+    return sum(v) / len(v) if v else 0.0
 
 
 async def main():
@@ -75,49 +80,55 @@ async def main():
         a["ny"] = (t.hour - NYH) * 60 + t.minute
         a["sg"] = 1 if a["type"] == "call" else -1
         a["d"] = a.get("dte") if a.get("dte") is not None else 9
+        a["co"] = a["symbol"] not in U.ETFS and not a["symbol"].startswith("^")
+        a["r"] = {en: play(a, tp) for en, tp in EXITS}
+    co = [a for a in al if a["co"]]
+    print("منها للشركات", len(co), "على", len({a["symbol"] for a in co}), "شركة")
     for d in days:
-        v = [a for a in al if a["date"] == d]
-        ms = [a["m"] for a in v if a["m"] is not None]
-        print(f"  {d}: {len(v)} · بيعٌ {sum(a['sg'] < 0 for a in v)} · متوسّطُ حركة المؤشّرين عند التنبيه {sum(ms) / len(ms) if ms else 0:+.2f}%")
-    DIR = {"مع اليوم": lambda a: a["m"] is not None and a["m"] * a["sg"] >= .3, "عكسُ اليوم": lambda a: a["m"] is not None and a["m"] * a["sg"] <= -.3,
+        v = [a for a in co if a["date"] == d]
+        ms = [a["m"] for a in al if a["date"] == d and a["m"] is not None]
+        top = sorted(v, key=lambda a: -(a.get("peak_pct") or 0))[:4]
+        print(f"  {d}: شركات {len(v)} (بيعٌ {sum(a['sg'] < 0 for a in v)}) · السوقُ عند التنبيه {mean(ms):+.2f}% · بلغ الضعفَ {sum((a.get('peak_pct') or 0) >= 100 for a in v)}"
+              " · الأعلى: " + "، ".join(f"{a['symbol']} {a['type'][0].upper()}{a['strike']:g} {a.get('peak_pct') or 0:+.0f}% (خرج بـ×2 {a['r']['×2'] if a['r']['×2'] is None else round(a['r']['×2'])})" for a in top))
+    DIR = {"الكلّ": lambda a: True, "مع اليوم": lambda a: a["m"] is not None and a["m"] * a["sg"] >= .3, "عكسُ اليوم": lambda a: a["m"] is not None and a["m"] * a["sg"] <= -.3,
            "مع السهم": lambda a: a["own"] is not None and a["own"] * a["sg"] >= .5, "عكسُ السهم": lambda a: a["own"] is not None and a["own"] * a["sg"] <= -.5,
            "معهما": lambda a: a["m"] is not None and a["own"] is not None and a["m"] * a["sg"] >= .3 and a["own"] * a["sg"] >= .5}
-    mean = lambda v: sum(v) / len(v) if v else 0.0                  # noqa: E731
-    print("\n══ كلُّ التنبيهات (الأجلُ ≤ يوم) — متوسّطُ العائد بالأيّام")
-    for n, f in DIR.items():
-        for side, sg in (("بيع", -1), ("شراء", 1)):
-            v = [a for a in al if a["d"] <= 1 and a["sg"] == sg and f(a)]
-            out = []
-            for en, tp in EXITS:
-                by = defaultdict(list)
+    for who, pool in (("الشركات", co), ("الصناديق والمؤشّرات", [a for a in al if not a["co"]])):
+        for lab, dt in (("أجلٌ ≤ يوم", lambda a: a["d"] <= 1), ("أجلٌ 2–14 يوماً", lambda a: 2 <= a["d"] <= 14)):
+            print(f"\n══ {who} · {lab} — متوسّطُ أيّام التنبيه (كلُّ يومٍ بوزنٍ واحد) وعددُ الأيّام الخضراء")
+            for n, f in DIR.items():
+                for side, sg in (("بيع", -1), ("شراء", 1)):
+                    v = [a for a in pool if dt(a) and a["sg"] == sg and f(a)]
+                    if len(v) < 10:
+                        continue
+                    out = []
+                    for en, _ in EXITS:
+                        by = defaultdict(list)
+                        for a in v:
+                            if a["r"][en] is not None:
+                                by[a["date"]].append(a["r"][en])
+                        x = [mean(q) for q in by.values()]
+                        w = [r for q in by.values() for r in q]
+                        out.append(f"{en} {mean(x):+.0f}% (فوز {100 * sum(r > 0 for r in w) / max(1, len(w)):.0f}% · أخضر {sum(q > 0 for q in x)}/{len(x)})")
+                    print(f"  {n:10} {side:4} n={len(v):5} · " + " · ".join(out))
+    print("\n══ ما يشتريه حسابٌ صغيرٌ من عقود الشركات: بعد 10:15 · الأعلى قيمةً · شركةٌ واحدةٌ مرّةً في اليوم — بالدولار لكلّ يوم")
+    for n, cap, k in [(n, cap, k) for n in ("مع اليوم", "معهما", "مع السهم", "عكسُ اليوم") for cap in (.5, 2.0) for k in (1, 3)]:
+        for en in ("×1.5", "×2", "×4"):
+            res = {}
+            for d in days:
+                v = sorted((a for a in co if a["date"] == d and a["d"] <= 7 and DIR[n](a) and 615 <= a["ny"] <= 900 and .1 <= a["entry"] <= cap), key=lambda a: -(a.get("prem") or 0))
+                pick, seen = [], set()
                 for a in v:
-                    r = play(a, tp)
-                    if r is not None:
-                        by[a["date"]].append(r)
-                x = [mean(q) for q in by.values()]
-                w = [r for q in by.values() for r in q]
-                out.append(f"{en} {mean(x):+.0f}% (فوز {100 * sum(r > 0 for r in w) / max(1, len(w)):.0f}%)")
-            print(f"  {n:10} {side:4} n={len(v):5} · " + " · ".join(out))
-    print("\n══ ما يشتريه حسابٌ صغير: بعد 10:15 · كلفةٌ ≤ 200$ · الأعلى قيمةً — مجموعُ كلّ يومٍ بالدولار")
-    for n, cap, k in [(n, cap, k) for n in ("مع اليوم", "معهما", "عكسُ اليوم") for cap in (.5, 2.0) for k in (1, 3)]:
-        if True:
-            for en, tp in (EXITS[0], EXITS[1], EXITS[2], EXITS[3]):
-                res = {}
-                for d in days:
-                    v = sorted((a for a in al if a["date"] == d and a["d"] <= 1 and DIR[n](a) and 615 <= a["ny"] <= 900 and .1 <= a["entry"] <= cap and a["symbol"] != "^SPX"),
-                               key=lambda a: -(a.get("prem") or 0))
-                    pick, seen = [], set()
-                    for a in v:
-                        if a["symbol"] in seen or (r := play(a, tp)) is None:
-                            continue
-                        seen.add(a["symbol"])
-                        pick.append(r * a["entry"])                 # ‏% × السعر = دولاراتٌ للعقد الواحد
-                        if len(pick) >= k:
-                            break
-                    if pick:
-                        res[d] = sum(pick)
-                g = sum(x > 0 for x in res.values())
-                print(f"  {n:9} ≤{cap * 100:.0f}$ {k} في اليوم {en:4}: المجموع {sum(res.values()):+7.0f}$ · أيّامٌ خضراء {g}/{len(res)} · " + " ".join(f"{d[5:]}:{x:+.0f}" for d, x in res.items()))
+                    if a["symbol"] in seen or a["r"][en] is None:
+                        continue
+                    seen.add(a["symbol"])
+                    pick.append(a["r"][en] * a["entry"])               # ‏% × السعر = دولاراتٌ للعقد الواحد
+                    if len(pick) >= k:
+                        break
+                if pick:
+                    res[d] = sum(pick)
+            g = sum(x > 0 for x in res.values())
+            print(f"  {n:9} ≤{cap * 100:.0f}$ {k} في اليوم {en:4}: المجموع {sum(res.values()):+7.0f}$ · أيّامٌ خضراء {g}/{len(res)} · " + " ".join(f"{d[5:]}:{x:+.0f}" for d, x in res.items()))
 
 
 asyncio.run(main())
