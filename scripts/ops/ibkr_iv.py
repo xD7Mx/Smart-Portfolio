@@ -17,10 +17,12 @@ STOCKS = ("AAPL ABBV ABT ACN ADBE ADP AIG AMAT AMD AMGN AMZN ARM AVGO AXP BA BAB
           "GD GE GILD GM GOOGL GS HD HON HOOD IBM INTC INTU ISRG JNJ JPM KLAC KO LIN LLY LMT LOW LRCX LULU MA MCD MDLZ MDT MET META MMM MO MRK MS MSFT MSTR MU NEE NFLX NIO NKE NOW NVDA ORCL "
           "PANW PEP PFE PG PLTR PM PYPL QCOM RIVN RTX SBUX SCHW SHOP SMCI SNOW SO SOFI SPG T TGT TMO TSLA TSM TXN UBER UNH UNP UPS USB V VZ WFC WMT XOM SPY QQQ IWM").split()
 # ‏H090: شركاتٌ لم تدخل أيّ قياسٍ سابق — امتحانُ القاعدة المجمَّدة على أسماءٍ جديدة
-SET_B = ("AEP EXC PPL FE CNP NI D XEL WEC ES EIX PEG CMS PCG AES EVRG LNT OGE ETR ED DTE AEE SRE KHC GIS CPB CAG HRL KDP KVUE MNST KR SYY ADM "
+SET_B = ("AES BAX BCE BEN BP BSX CAG CNP CPB CTVA DOC DOW EPD ET EXC FE FITB GIS HBAN HPQ HRL HST INVH IP IVZ KDP KEY KHC KIM KMI LUV LYB MNST NI NNN NVO PCG PPL RF TAP TFC UDR VICI WY "   # الرخيصةُ أوّلاً: عقودُها وحدها في متناول 200$
+         "AEP D XEL WEC ES EIX PEG CMS PCG AES EVRG LNT OGE ETR ED DTE AEE SRE KHC GIS CPB CAG HRL KDP KVUE MNST KR SYY ADM "
          "TSN TAP CHD KMB CLX O HST KIM VICI WPC WY INVH UDR VTR DOC NNN EQR KMI WMB OKE EPD ET MPLX ENB TRP HBAN KEY RF CFG TFC FITB PRU AFL TRV "
          "ALL L WRB HIG PFG BEN IVZ BAX BSX CAH CSX NSC WM RSG CARR OTIS MAS FAST JCI PCAR CTVA DOW LYB IP HPQ HPE GLW CTSH PAYX NVO GSK SNY UL BUD "
          "BP SHEL NGG BCE EBAY FOXA LUV DAL MARA RIOT IBIT ").split()
+SET_B = list(dict.fromkeys(SET_B))
 SYMS = {"stocks": STOCKS, "B": SET_B}.get((sys.argv[1:] or [""])[0]) or sys.argv[1:] or FUNDS
 errs: list = []
 
@@ -45,18 +47,18 @@ async def main():
         for yrs in ("20 Y", "10 Y", "5 Y"):                       # سهمٌ حديثٌ يرفض المدّةَ الأطول
             errs.clear()
             try:
-                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", yrs, "1 day", "OPTION_IMPLIED_VOLATILITY", True, 1), 60)
+                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", yrs, "1 day", "OPTION_IMPLIED_VOLATILITY", True, 1), 40)
             except Exception as e:                               # noqa: BLE001
                 errs.append(("timeout", type(e).__name__))
             await asyncio.sleep(2.5)
-            if b:
+            if b or any(k == "timeout" for k, _ in errs):       # مهلةٌ ليست رفضاً للمدّة: لا تُعاد بمدّةٍ أقصر
                 break
         if not b:
             empty.append(s)
             run += 1
             log("  بلا بيانات:", s, errs[:2])
-            if run >= 4 and len(out) == 1:
-                log("✘ أوّلُ أربعة رموزٍ بلا بيانات — لا يُكمَل")
+            if run >= 5:                                         # توقّف المصدر: يُسلَّم ما جُمع ولا يضيع
+                log("✘ خمسةُ رموزٍ متتاليةٍ بلا بيانات — يُسلَّم ما جُمع")
                 break
             continue
         run = 0
