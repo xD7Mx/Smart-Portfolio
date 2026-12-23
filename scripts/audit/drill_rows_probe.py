@@ -28,7 +28,7 @@ async def main():
     d = BX.load()                                                 # ‏D1130 · ‏D1137: أوامرُ ليلة القوّة، كلٌّ بعقديه
     print(f"امتحانُ العقد اليوميّ: {d['clean']} من {BX.NEED}" + (" · اكتمل" if d["done"] else ""), "· " + d["why"] if d["why"] else "")
     for x in d["rows"][-10:]:
-        print(f"  {x['date']} · عند {x['k'] * 10:,.0f} فأعلى لجلسة {x['exp']} بحدّ {x['cap']} (حدُّ المسار {x.get('rule')}): {NIGHT.get(x['state'], x['state'])}" + (f" · الثمن {x['px']} · العمولة {x.get('fee')}$" if x.get("px") else "") + (f" · عرضُ السوق {x['bid']}–{x['ask']}" if x.get("ask") is not None else "") + f" · S&P {x.get('spx')} · VIX1D {x.get('vol')}"
+        print(f"  {x['date']} · عند {x['k'] * 10:,.0f} فأعلى لجلسة {x['exp']} بحدّ {x['cap']} (حدُّ المسار {x.get('rule')}): {NIGHT.get(x['state'], x['state'])}" + (f" · الثمن {x['px']} · العمولة {x.get('fee')}$" if x.get("px") else "") + f" · S&P {x.get('spx')} · VIX1D {x.get('vol')}"
               + (f" · العرضُ وقتَها {x.get('ask')} والطلبُ {x.get('bid')}" if x.get("ask") else "") + (f" · الإغلاقُ الرسميّ {x['official']} · دفع {x['paid']}$ · الربح {x['pl']}$" if x["state"] == "done" else "") + (f" ({x['err']})" if x.get("err") else ""))
     w = HU.view() or {}                                            # ‏D1131: صيدُ العقود الرخيصة
     print(f"صيدُ العقود الرخيصة: رابحة {w.get('wins')} من {w.get('n')} · {w.get('pl')}$")
