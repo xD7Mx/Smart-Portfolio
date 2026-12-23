@@ -168,7 +168,7 @@ async function main([label, vp, theme]) {
       `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
     fits.push(await fit(page));
     await shot("trade");
-    await page.locator('[data-role="su-books"] [data-book="broker"]').click().catch(() => {}); await sleep(650);
+    await page.locator('[data-role="su-books"] [data-book="broker"]').click().catch(() => {}); await sleep(650); await go("dash");   // ‏D1127: مراكزُه في «المحفظة»
     const bk = await T('[data-role="sqb-pos"]');
     say(/S&P 500 عند 7,370 فأعلى/.test(bk) && /عقد نطاق/.test(bk) && !/XSPBW/.test(bk), `${label}: ٤ب ‏D1105 وعقدُ النطاق في «حساب الوسيط» بمعناه لا برمزه`, bk);
     fits.push(await fit(page));

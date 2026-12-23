@@ -67,6 +67,13 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
     },
   };
   const at = tabs.indexOf(tab);
+  /* ‏D1127 (المالك 2026-12-23: «رتّبها كالبقية بثلاث تبويبات: المحفظة والصفقات والإعدادات»): الصفُّ نفسُه لكلّ محفظةٍ ولحساب الوسيط */
+  const nav = (
+    <nav className="su-nav" role="tablist" aria-label={atBroker ? "حساب الوسيط" : "صقر الأمريكي"} data-role="sq-nav-main" style={{ "--n": tabs.length, "--i": at } as any}>
+      {tabs.map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : ""} onClick={() => pick(t)} data-view={t}>{NAMES[t]}</button>)}
+      <i className="su-ink" aria-hidden />
+    </nav>
+  );
   return (
     <BookCtx.Provider value={book}>
     <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={view}>
@@ -79,16 +86,13 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
         </span>}
       </div>
       {views.length > 1 && acc.data && <BookSwitch value={view} views={views} acct={acc.data.acct} onChange={setBook} />}
-      {atBroker ? <div className="su-pane" role="tabpanel" aria-label="حساب الوسيط" data-role="su-broker" key="broker"><SaqrBroker /></div> : <>
+      {atBroker ? <div className="bk-in" data-role="su-broker" key="broker"><SaqrBroker tab={tab} nav={nav} /></div> : <>
       {ready && s.stopped && <div className="su-stop" role="alert" data-role="su-stop" key={book}>
         <p>{s.stopped}</p>
         {owner && s.acct === "paper" && tab !== "rules" && <button type="button" className="btn-primary sq-btn" onClick={() => pick("rules")} data-role="su-stop-go">بدء محفظة الحساب الأساسي</button>}
       </div>}
       <div className="su-body">
-        <nav className="su-nav" role="tablist" aria-label="صقر الأمريكي" data-role="sq-nav-main" style={{ "--n": tabs.length, "--i": at } as any}>
-          {tabs.map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : ""} onClick={() => pick(t)} data-view={t}>{NAMES[t]}</button>)}
-          <i className="su-ink" aria-hidden />
-        </nav>
+        {nav}
         {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
         <div key={`${book}-${tab}`} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}

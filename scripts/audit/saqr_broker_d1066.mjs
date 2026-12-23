@@ -11,6 +11,8 @@
 //   ٧ ‏D1091 (المالك 2026-12-18): حالُ الاتّصال وزرُّ «تحديث» في صفّ العنوان بدل جملة الخطأ — متّصلٌ يقرأ الآن، ومنقطعٌ يعيد البوّابة —
 //     ومفتاحُ «أوامر صقر إلى IBKR» في «الإعدادات» لا في البطاقة
 //   ٨ ‏D1101: متى رُبط الأساسيُّ قيل «حساب IBKR الأساسي»، وانتظارُ الموافقة على الجوال يُقال، ولا مفتاحَ أوامرٍ وهو للقراءة
+//   ١٠ ‏D1127 (المالك 2026-12-23: «شاشة الوسيط غير جميلة، أعد تصميمها بشكل احترافي وجميل»): بطاقةُ الحساب ورصيدُها أكبرُ ما في الشاشة، والربطُ مرسومٌ
+//     ينبض وهو قائمٌ وينقطع وهو مفصول، وقسمةُ النقد والمراكز متى كان للمراكز نصيب، وتبويباتُه الثلاثةُ كسائر المحافظ
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -72,6 +74,8 @@ const VIEWS = {
   /* ‏D1101: الحسابُ الأساسيّ — مربوطٌ للقراءة، ومنتظرٌ موافقةَ المالك على جواله */
   main: { linked: true, connected: true, snapshot: { ...SNAP, account: "U1•••67", paper: false }, stale: null, err: null, health: { live: true, readonly: true } },
   wait: { linked: true, connected: false, snapshot: null, stale: null, err: "تنتظر البوّابةُ موافقتك على الدخول في تطبيق IBKR على جوالك", health: { live: true, readonly: true, connected: false, account: null } },
+  /* ‏D1127: حسابٌ صغيرٌ ثلثُه في مركز */
+  small: { linked: true, connected: true, snapshot: { ...SNAP, summary: { ...SNAP.summary, NetLiquidation: 240, TotalCashValue: 160 } }, stale: null, err: null, health: { readonly: false } },
   /* ‏D1069: وسيطٌ أقدمُ من ‏D1067 — لقطةٌ بلا سجلٍّ ولا ربحِ يوم */
   old: { linked: true, connected: true, snapshot: (({ pnl, history, ...rest }) => rest)(SNAP), stale: null, err: null, health: { readonly: true } },
 };
@@ -112,14 +116,17 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     await page.waitForTimeout(800);
   };
   let subs = [], books = "", inDash = false;
-  const read = () => page.evaluate(() => {
+  const to = async t => { await page.locator(`[data-role="su-broker"] [data-view="${t}"]`).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(650); };   // ‏D1127: تبويباتُ حساب الوسيط
+  const read = async () => { const a = await see(); if (!a.has) return a; await to("trade"); const b = await see(); await to("rules"); const c = await see(); await to("dash");
+    return { ...a, fills: b.fills, hist: b.hist, align: [a, b, c].every(x => x.align === "right") ? "right" : "مختلف", over: Math.max(a.over, b.over, c.over), page: Math.max(a.page, b.page, c.page), minFont: Math.min(a.minFont, b.minFont, c.minFont) }; };
+  const see = () => page.evaluate(() => {
     const c = document.querySelector('[data-role="sqb"]');
     const q = s => c?.querySelector(s)?.textContent?.trim() || "";
     const all = c ? [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim()) : [];
     const sqp = document.querySelector('[data-role="su-home"], [data-role="sqp"]');
     return {
       has: !!c, live: c?.getAttribute("data-live"), state: q('[data-role="sqb-state"]'), ro: q('[data-role="sqb-ro"]'), at: q('[data-role="sqb-at"]'),
-      err: q('[data-role="sqb-err"]'), figs: [...(c?.querySelectorAll('[data-role="sqb-figs"] > div') || [])].map(d => d.textContent.replace(/\s+/g, " ").trim()),
+      err: q('[data-role="sqb-err"]'), figs: Object.fromEntries([...(c?.querySelectorAll('[data-role="sqb-fig"]') || [])].map(d => [d.dataset.k, d.textContent.replace(/\s+/g, " ").trim()])),
       pos: q('[data-role="sqb-pos"]'), fills: q('[data-role="sqb-fills"]'),
       daily: q('[data-role="sqb-pnl"]'), steps: c?.querySelectorAll('[data-role="sqb-drill"] .su-steps li').length, clean: c?.querySelectorAll('[data-role="sqb-drill"] .su-steps li.on').length,
       hist: [...(c?.querySelectorAll('[data-role="sqb-history"] li') || [])].map(li => li.getAttribute("data-status") + ":" + li.textContent.replace(/\s+/g, " ").trim()),
@@ -148,34 +155,35 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     `${label}: ٢أ متّصل، وقراءةٌ فقط، وآخرُ تحديثٍ ورقمُ الحساب مقنَّعاً`, `${b.state} · ${b.ro} · ${b.at}`);
   /* ‏D1091: «تحديث» في صفّ العنوان — متّصلٌ ⇒ يُقرأ الحسابُ الآن، ولا مفتاحَ أوامرٍ في البطاقة */
   const g0 = gets.n;
-  const rf = await page.evaluate(() => { const h = document.querySelector('[data-role="sqb"] .su-bk-h'); const btn = h?.querySelector('[data-role="sqb-refresh"]');
+  const rf = await page.evaluate(() => { const h = document.querySelector('[data-role="sqb"] [data-role="sqb-head"]'); const btn = h?.querySelector('[data-role="sqb-refresh"]');
     const r = btn?.getBoundingClientRect(); return { inHead: !!btn, txt: btn?.textContent?.trim() || "", h: r ? Math.round(r.height) : 0,
       noSwitch: !h?.querySelector('[data-role="sqb-toggle"], [data-role="sqb-on"], [role="switch"], input') }; });
   await page.locator('[data-role="sqb-refresh"]').click().catch(() => {}); await page.waitForTimeout(800);
   say(rf.inHead && rf.txt === "تحديث" && rf.h >= 32 && rf.noSwitch && gets.n > g0 && !posts.some(x => x.reconnect),
     `${label}: ٧ ‏D1091 «تحديث» في صفّ العنوان (≥32px) — متّصلٌ فيقرأ الحسابَ الآن ولا يعيد البوّابة، ولا مفتاحَ أوامرٍ في رأس البطاقة (‏D1122: مكانُه «الأمان» أسفلها)`, `${JSON.stringify(rf)} · قراءات ${g0}⇐${gets.n}`);
-  say(b.figs.length === 6 && b.figs[0].includes("1,015,725") && b.figs[1].includes("1,014,367") && b.figs[2].includes("غير متوفّر"),
-    `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
+  say(Object.keys(b.figs).join() === "net,day,cash,power,unreal,real" && b.figs.net.includes("1,015,725") && b.figs.cash.includes("1,014,367") && b.figs.power.includes("غير متوفّر"),
+    `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, JSON.stringify(b.figs));
   say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),
     `${label}: ٢ج المركزُ باسم عقده وربحه ومتوسّطه للسهم الواحد كسعره (لا مضروباً في 100)، والسعرُ الغائب «غير متوفّر»، وتنفيذُ اليوم بسعره`, `${b.pos.slice(0, 90)} ‖ ${b.fills.slice(0, 70)}`);
+  await to("trade");
   const od = await page.evaluate(() => document.querySelector('[data-role="sqb-orders"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
   say(/شراء · TQQQ/.test(od) && /بسعر الإغلاق في حدّ \$56\.90/.test(od) && /بانتظار التفعيل/.test(od) && !/LOC|PreSubmitted/.test(od),
     `${label}: ٢د ‏D1098 أمرُ مزاد الإغلاق معلَّقٌ بحدّه وحاله بالعربية`, od);
-  say(b.daily === "+$12.50" && /^ربح اليوم/.test(b.figs[3]) && /^غير المحقّق\s*\+\$18\.00/.test(b.figs[4]) && /^المحقّق\s*\$0\.00/.test(b.figs[5]),
-    `${label}: ٥ ‏D1067 ربحُ اليوم كما تحسبه IBKR، وغيرُ المحقّق من ملخّص الحساب حين يغيب، والمحقّق`, b.figs.slice(3).join(" | "));
+  say(b.daily === "+$12.50" && /^ربح اليوم/.test(b.figs.day) && /^غير المحقّق\s*\+\$18\.00/.test(b.figs.unreal) && /^المحقّق\s*\$0\.00/.test(b.figs.real),
+    `${label}: ٥ ‏D1067 ربحُ اليوم كما تحسبه IBKR، وغيرُ المحقّق من ملخّص الحساب حين يغيب، والمحقّق`, JSON.stringify(b.figs));
   say(b.hist.length === 2 && /^Filled:.*الكمية 2 من 2.*بمتوسّط \$0\.51.*منفَّذ/.test(b.hist[0]) && /^Cancelled:.*الكمية 0 من 1.*ملغى/.test(b.hist[1]) && !/بمتوسّط/.test(b.hist[1]),
     `${label}: ٥ب سجلُّ الأوامر: المنفّذُ بكميّته ومتوسّطه، والملغى بلا سعرٍ مقدَّر`, b.hist.map(h => h.slice(0, 60)).join(" ‖ "));
   say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
     `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
 
-  await open("old");
+  await open("old"); await to("trade");
   const o = await page.evaluate(() => ({ na: document.querySelector('[data-role="sqb-history-na"]')?.textContent?.trim() || "",
     empty: !!document.querySelector('[data-role="sqb-history-empty"]'), daily: document.querySelector('[data-role="sqb-pnl"]')?.textContent?.trim() || "" }));
   say(o.na === "سجلّ الأوامر غير متوفّر." && !o.empty && o.daily === "غير متوفّر",
     `${label}: ٥ج ‏D1069 وسيطٌ بلا سجلٍّ ⇒ «غير متوفّر» لا «لا توجد أوامر سابقة»، وربحُ اليوم الغائبُ «غير متوفّر»`, `${o.na} · ${o.daily}`);
 
   /* ‏D1071 · ‏D1072: الحصصُ ومفتاحُ الأوامر وعلامةُ صقر */
-  await open("live");
+  await open("live"); await to("trade");
   const sv = await page.evaluate(() => ({ on: document.querySelector('[data-role="sqb-on"]')?.textContent?.trim() || "",
     rows: [...document.querySelectorAll('[data-role="sqb-sleeve"]')].map(x => x.textContent.replace(/\s+/g, " ").trim()),
     tags: [...document.querySelectorAll('[data-role="sqb-fills"] [data-role="sqb-tag"]')].map(x => x.textContent.trim()) }));
@@ -183,17 +191,19 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       && sv.tags.includes("صقر"),
     `${label}: ٦ ‏D1071 الحصصُ بنتائجها من IBKR (صفقاتُ صقر · المختبر بقاعدته) وأوامرُ صقر موسومة`, `${sv.on} · ${sv.rows.map(x => x.slice(0, 40)).join(" ‖ ")} · ${sv.tags}`);
   /* ‏D1100: امتحانُ التنفيذ — كم صفقةً نظيفةً من العشر اللازمة للحساب الأساسيّ */
+  await to("dash");
   const dr = await page.evaluate(() => document.querySelector('[data-role="sqb-drill"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
-  if (SHOTS) await page.locator('[data-role="sqb-sleeves"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
+  if (SHOTS) await page.locator('[data-role="sqb-drill"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
   say(/^امتحان التنفيذ\s*3 من 10/.test(dr) && /للحساب الأساسي/.test(dr) && b.steps === 10 && b.clean === 3, `${label}: ٦ج ‏D1100 «امتحان التنفيذ» بعدد الصفقات النظيفة من العشر`, dr);
   /* ‏D1122: مفتاحا الأمان في شاشة الحساب نفسِه — الربطُ والأوامرُ الآليّة */
+  await to("rules");
   const sw = await page.evaluate(() => ({ link: document.querySelector('[data-role="sqb-link-toggle"] [role="switch"]')?.getAttribute("aria-checked") || "", on: document.querySelector('[data-role="su-broker"] [data-role="sqb-switch"] [data-role="sqb-on"]')?.getAttribute("data-on") || "",
     aria: document.querySelector('[data-role="sqb-toggle"] [role="switch"]')?.getAttribute("aria-checked") || "" }));
   await page.locator('[data-role="sqb-switch"] [data-role="sqb-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(700);
   say(sw.on === "1" && sw.aria === "true" && sw.link === "true" && posts.some(b => b.broker === false && b.market === "us"),
     `${label}: ٦ب ‏D1091 ‏D1122 مفتاحُ «أوامر صقر الآلية» في شاشة الحساب، و«إيقاف» يوقفها`, `${sw.on} · ${JSON.stringify(posts.slice(-1))}`);
   SLEEVE_ON.v = true;
-  await open("live"); await page.locator('[data-role="sqb-link-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(800);
+  await open("live"); await to("rules"); await page.locator('[data-role="sqb-link-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(800);
   const hd = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { state: t('[data-role="sqb-state"]'), row: t('[data-role="sqb-link"]'), on: t('[data-role="sqb-on"]'), re: document.querySelector('[data-role="sqb-refresh"]')?.disabled, off: document.querySelector('[data-role="sqb-toggle"] [role="switch"]')?.disabled, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
   if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-held-${theme}.png` }).catch(() => {});
   say(posts.some(x => x.link === false) && hd.state === "مفصول بطلبك" && /مفصول منذ \d\d:\d\d\. ادخل حسابك بنفسك، ثم أعد الربط/.test(hd.row) && /متوقفة حتى يعود الربط/.test(hd.on) && hd.re === true && hd.off === true && hd.over <= 1, `${label}: ٩ ‏D1122 فكُّ الربط: يُقال «مفصول بطلبك» ووقتُه، والأوامرُ متوقّفةٌ معه`, JSON.stringify(hd));
@@ -201,13 +211,42 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const rl = await page.evaluate(() => ({ state: document.querySelector('[data-role="sqb-state"]')?.textContent?.trim(), link: document.querySelector('[data-role="sqb-link-toggle"] [role="switch"]')?.getAttribute("aria-checked") }));
   say(posts.some(x => x.link === true) && rl.link === "true" && rl.state !== "مفصول بطلبك", `${label}: ٩ب وإعادتُه بالمفتاح نفسِه`, JSON.stringify(rl));
 
+  /* ‏D1127: التصميمُ بتبويباته الثلاثة */
+  const look = () => page.evaluate(() => {
+    const c = document.querySelector('[data-role="sqb"]'), g = s => c.querySelector(s), cs = (s, p) => getComputedStyle(g(s), p), box = s => g(s)?.getBoundingClientRect();
+    const sizes = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize));
+    const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), px = s => { cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = v => { const f = v.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+    const on = lum(px(cs('[data-role="sqb-card"]').color)), root = getComputedStyle(document.documentElement), ends = ["--brand-a", "--brand-b"].map(t => (on + .05) / (lum(px(root.getPropertyValue(t).trim())) + .05));
+    const card = box('[data-role="sqb-card"]'), nav = box('[data-role="sq-nav-main"]'), pane = box('[data-role="sqb-pane"]');
+    return { state: c.dataset.state, tab: c.dataset.tab, tabs: [...c.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.textContent.trim()).join(), has: ["figs", "now", "drill", "pending", "today", "sleeves", "log", "switch", "facts"].filter(k => g(`[data-role="sqb-${k}"]`)).join(),
+      pulse: cs('[data-role="sqb-wire"] i', "::after").animationName, cut: cs('[data-role="sqb-wire"] i').transform, sleep: cs('[data-role="sqb-card"]', "::before").filter, wire: Math.round(box(".bk-fold").height),
+      big: parseFloat(cs('[data-role="sqb-fig"][data-k="net"] b').fontSize), max: Math.max(...sizes), ends: Math.min(...ends), bird: !!g('[data-role="sqb-wire"] [data-role="sq-emblem"]'), split: g('[data-role="sqb-split"]')?.textContent.replace(/\s+/g, " ").trim() || "", bar: g('[data-role="sqb-split"] i')?.style.width || "",
+      side: card.left >= nav.right && card.left >= pane.right, stack: nav.bottom <= card.top && card.bottom <= pane.top + 1, facts: g('[data-role="sqb-facts"]')?.textContent.replace(/\s+/g, " ").trim() || "" };
+  });
+  await open("live"); await page.waitForTimeout(700); const v1 = await look();
+  await to("trade"); const vt = await look(); await to("rules"); const vr = await look();
+  await page.locator('[data-role="sqb-link-toggle"] [role="switch"]').click().catch(() => {}); await to("dash"); await page.waitForTimeout(700); const v2 = await look();
+  await to("rules"); await page.locator('[data-role="sqb-link-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(500);
+  await open("small"); const v3 = await look();
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-small-${theme}.png` }).catch(() => {});
+  await page.emulateMedia({ reducedMotion: "reduce" }); const v4 = await look(); await page.emulateMedia({ reducedMotion: "no-preference" });
+  say(v1.state === "live" && v1.pulse === "bkPulse" && v1.cut === "none" && v1.bird && v2.state === "held" && v2.pulse === "none" && /matrix\(0\.45/.test(v2.cut) && /saturate/.test(v2.sleep) && v4.pulse === "none",
+    `${label}: ١٠ ‏D1127 الربطُ مرسومٌ بين صقر والوسيط: ينبض وهو قائم، وينقطع وتخفت البطاقةُ وهو مفصول، ويسكن مع تفضيل تقليل الحركة`, JSON.stringify([v1.pulse, v1.cut, v2.state, v2.cut, v2.sleep, v4.pulse]));
+  say(v1.big === v1.max && v1.big >= 34 && v1.ends >= 4.5 && !v1.split && /نقد 66\.7%\s*مراكز 33\.3%/.test(v3.split) && /^66\.6/.test(v3.bar),
+    `${label}: ١٠ب والرصيدُ أكبرُ ما في الشاشة وتباينُه ≥ 4.5 على طرفَي التدرّج، وقسمةُ النقد والمراكز متى كان لها نصيب`, JSON.stringify([v1.big, v1.max, +v1.ends.toFixed(1), v3.split, v3.bar]));
+  const wide = vp.width > 1000;
+  say(v1.tabs === "المحفظة,الصفقات,الإعدادات" && v1.has === "figs,now,drill" && vt.has === "pending,today,sleeves,log" && vr.has === "switch,facts" && /نوع الحساب\s*تجريبي.*الصلاحية\s*قراءة فقط/.test(vr.facts)
+      && v1.wire > 40 && (wide ? v1.side && vt.wire === v1.wire : v1.stack && vt.wire < 12 && vt.big < v1.big),
+    `${label}: ١٠ج (المالك: «رتّبها كالبقية بثلاث تبويبات») لكلّ تبويبٍ ما يخصّه، ${wide ? "والبطاقةُ كاملةٌ بجانبها" : "والبطاقةُ مختصرةٌ في غير «المحفظة»"}`, JSON.stringify([v1.tabs, v1.has, vt.has, vr.has, vr.facts, v1.wire, vt.wire, v1.big, vt.big, v1.side, v1.stack]));
+
   /* ‏D1101: الحسابُ الأساسيّ */
   const nm = () => page.evaluate(() => ({ name: document.querySelector('[data-role="sqb-name"]')?.textContent?.trim() || "", ask: document.querySelector('[data-role="sqb-approve"]')?.textContent?.trim() || "",
     ro: document.querySelector('[data-role="sqb-ro"]')?.textContent?.trim() || "", over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
   await open("live");                                               // عودةٌ من «الإعدادات» إلى تبويب الوسيط
   const n0 = await nm();
   await open("main");
-  const n1 = await nm();
+  const n1 = await nm(); await to("rules");
   const sw1 = await page.locator('[data-role="sqb-on"]').count(), lk1 = await page.locator('[data-role="sqb-link-toggle"]').count();
   await open("wait");
   const n2 = await nm();
@@ -219,7 +258,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const c = await read();
   if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-down-${theme}.png` }).catch(() => {});
   say(books === "us,broker", `${label}: ٣أ المنقطعُ مربوطٌ — فشاشتُه باقيةٌ وتقول حالَه`, books);
-  say(c.has && c.live === "0" && c.state === "غير متّصل" && c.err === "" && /آخر قراءة/.test(c.at) && c.figs[0]?.includes("1,015,725"),
+  say(c.has && c.live === "0" && c.state === "غير متّصل" && c.err === "" && /آخر قراءة/.test(c.at) && c.figs.net?.includes("1,015,725"),
     `${label}: ٣ ‏D1091 منقطع: «غير متّصل» في صفّ العنوان بلا جملة خطأ، وآخرُ قراءةٍ موسومةٌ بوقتها`, `${c.state} · ${c.err.slice(0, 40)} · ${c.at}`);
   await page.locator('[data-role="sqb-refresh"]').click().catch(() => {}); await page.waitForTimeout(800);
   const w = await page.evaluate(() => document.querySelector('[data-role="sqb-state"]')?.textContent?.trim() || "");
