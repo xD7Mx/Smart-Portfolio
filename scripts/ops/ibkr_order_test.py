@@ -10,8 +10,12 @@
   idx   : ‏D1130 العقدُ اليوميّ — أمرُ شراءِ عقد الجلسة القادمة على ‏XSPBW بطريق صقر نفسِه (‏saqr_range.order) بسنتٍ لا يُنفَّذ، ثمّ إعادتُه بعلامته،
           ثمّ إلغاؤه: أتقبله IBKR على هذا الحساب؟ — يعمل قبل الجلسة، فيُعرف الجوابُ قبل دقائق الشراء.
 
+  next  : ‏H121 هل لعقد الغد بائعٌ في جلسة اليوم؟ — ثلاثةُ أوامر شراءٍ حقيقيّة بعقدٍ واحد وحدٍّ 0.97$: عقدُ اليوم (مقارنةٌ: عرضُه ظاهر)
+          وعقدان لأجل الغد. ما نُفّذ يُطبع سعرُه ووقتُه، وما لم يُنفَّذ يبقى إلى الإغلاق — فوقتُ تنفيذه هو وقتُ ظهور السوق. وإعادتُه
+          تقرأ ما جرى ولا تُرسل أمراً ثانياً.
+
 للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
-    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx
+    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx|next
 """
 import asyncio
 import sys
@@ -165,6 +169,47 @@ async def idx_test() -> None:
     say(c is not None and (c.get("cancelled") or 0) >= 1 and st in ("Cancelled", "ApiCancelled", None), "وأُلغي", f"{st} · {ce or ''}")
 
 
+async def next_test() -> None:
+    from app.services import saqr_range as RG
+    from app.services import saqr_trader as T
+    from app.services.live_quote import yahoo_quotes
+    from app.services.market_session import NY
+    from app.services.saqr_rebound import _next_day
+    v = await BK.view()
+    s = v.get("snapshot") or {}
+    say(bool(v.get("connected")) and str(s.get("account") or "").startswith("DU"), "متّصلٌ بالحساب التجريبيّ")
+    if not v.get("connected") or not str(s.get("account") or "").startswith("DU"):
+        return
+    ny = T._now().astimezone(NY)
+    day, nxt = ny.date().isoformat(), _next_day(ny.date(), 1).isoformat()
+    tag = f"saqr:test:next-{ny:%Y%m%d}"
+    old = [x for x in (s.get("orders") or []) + (s.get("history") or []) if str(x.get("ref") or "").startswith(tag)]
+    if not old:
+        px = ((await yahoo_quotes(["^GSPC"])).get("^GSPC") or {}).get("regularMarketPrice")
+        if not px or not 9 * 60 + 35 <= ny.hour * 60 + ny.minute <= 15 * 60 + 50:
+            say(False, "سعرُ S&P 500 في الجلسة", f"{px} · {ny:%H:%M}")
+            return
+        k = int(px / 10)
+        print(f"  S&P 500 عند {px:,.2f} · {ny:%H:%M} بتوقيت نيويورك")
+        for name, exp, kk in (("today", day, k - 2), ("near", nxt, k + 2), ("far", nxt, k - 7)):
+            r, e = await BK.place(RG.order({"exp": exp}, {"k": kk, "right": "C", "qty": 1, "cap": 0.97, "ref": f"{tag}-{name}:in"}))
+            say(r is not None, f"أمرُ {kk}C لأجل {exp} بحدّ 0.97$ وصل", f"{(r or {}).get('status')} · {e or ''}")
+    for i in range(1 if old else 9):                              # دقيقةٌ ونصفٌ لما له بائع
+        await asyncio.sleep(2 if old else 10)
+        s = await snap()
+        got = [f for f in s.get("fills") or [] if str(f.get("ref") or "").startswith(tag)]
+        if len(got) >= 3:
+            break
+    for f in got:
+        print(f"  نُفّذ {f.get('strike'):g}{f.get('right')} لأجل {f.get('expiry')} بسعر {f.get('px')} · {f.get('t')} · العمولة {f.get('fee')}")
+    done = {f.get("ref") for f in got}
+    for o in (s.get("orders") or []) + (s.get("history") or []):
+        if str(o.get("ref") or "").startswith(tag) and o.get("ref") not in done:
+            print(f"  بلا تنفيذ: {o.get('ref')} · {o.get('status')} · {str(o.get('err') or o.get('msg') or '')[:120]}")
+    say(any("-today:" in str(r) for r in done), "عقدُ اليوم نُفّذ (المقارنة)")
+    say(any("-near:" in str(r) or "-far:" in str(r) for r in done), "ولعقد الغد بائعٌ في جلسة اليوم")
+
+
 async def exits_test() -> None:
     from app.services.market_session import NY
     ny = datetime.now(NY)
@@ -218,9 +263,9 @@ async def exits_test() -> None:
 
 
 mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
-TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test}
+TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test, "next": next_test}
 if mode not in TESTS:
-    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx")
+    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx أو next")
     sys.exit(2)
 asyncio.run(TESTS[mode]())
 print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))
