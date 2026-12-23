@@ -510,9 +510,10 @@ jobs:
                 us:fwd|us:fwd-off) ;;   # ‏D1024: الاختبارُ الأماميّ لصقر الأمريكيّ
                 us:trend|us:trend-off) ;;   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
                 us:vol|us:vol-off) ;;   # ‏D1032: زخمُ الحجم
+                us:gap|us:gap-off) ;;   # ‏D1131: مسارُ الفجوة
                 lab:on|lab:off|lab:fwd|lab:fwd-off|lab:trend|lab:trend-off|lab:vol|lab:vol-off) ;;   # ‏D1107: محفظةُ التجارب
                 us:trend=[0-9]*) case "${P#*=}" in *[!0-9]*) echo "حدٌّ غيرُ مقبول: [$P]"; exit 2 ;; esac ;;   # ‏D1025: مع حدّ الصفقة
-                *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off"; exit 2 ;;
+                *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off · us:gap · us:gap-off"; exit 2 ;;
               esac
               docker exec "$C" python /app/scripts/ops/saqr_auto.py "$P" ;;
             saqr_restart)

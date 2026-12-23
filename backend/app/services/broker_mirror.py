@@ -502,9 +502,11 @@ async def halt(st: dict) -> list[str]:
         return []
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
+    from app.services import broker_hunt as HU
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test"] + ([q["ref"]] if q.get("ref") and q["side"] == "BUY" else [])
-    if len(refs) > 1:
+    refs = ["saqr:test", *HU.halted()]                            # ‏D1131: وشراءُ الصيد المعلَّق — والبيعُ لما اشتُري باقٍ
+    if q.get("ref") and q["side"] == "BUY":
+        refs.append(q["ref"])
         q["halted"] = True
     if g:                                                         # ‏D1105: وعقدا النطاق ببادئتهما الواحدة
         g["halted"] = True

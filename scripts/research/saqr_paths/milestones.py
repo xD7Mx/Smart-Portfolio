@@ -3,6 +3,7 @@
 البدايةُ كلَّ خمس جلسات، ومدّةُ المشي ثلاثُ سنواتٍ ونصف، والمالُ يعود في اليوم التالي، وعمولةُ كلّ أمر محسوبة. ومعه السعرُ الأغلى 5 و10٪، والبدايةُ والمؤشّرُ دون متوسّط 200 يوم.
 المؤشّرُ والأسهمُ أسعارُها حقيقيّة، وسعرُ العقد محسوبٌ من منحنى ‏range_daily.   python milestones.py
   order   بعمولة الحساب الأساسيّ (‎2.29$ لكلّ أمر شراءٍ أو بيع، قولُ المالك 2026-12-23): ومن أيّ مبلغٍ تستحقّ أسهمُ الارتداد عمولتَها
+  back [من] [إلى]   متى تعود محفظةٌ خاسرةٌ إلى بدايتها والمؤشّرُ تحت متوسّط 200 يومٍ بأقلّ من 3٪ (المالك 2026-12-23: «محفظة صقر… تحويلها للربحية هو أقوى برهان»)
 """
 import os
 import sys
@@ -63,8 +64,40 @@ def table(name, W, sig, curve, rule, a, b, only=None, eq=200.0, days=882, book=R
     print(f"{name} ({len(X)} بداية): " + " · ".join(say) + f" · نجاحُ الليالي {sum(x[2] for x in X) / sum(x[1] for x in X):.0%}")
 
 
+def back(W, eq=866.70, goal=1000.0):
+    """من كلّ يومٍ كيومنا: كم بدايةً عادت في شهرٍ وشهرين وستّةٍ وسنة، وكم هبطت قبلها دون 80٪ من بدايتها — بأحجامٍ مختلفة."""
+    D, reb, busy = W
+    sig, A, keep = D.sig & ~np.isnan(D.x1), R.AR, (R.AR.RISK, R.AR.RISK_ONE, R.AR.CALLS, R.AR.HOT_SHARE, R.AR.SOLO_SHARE)
+    near, one = (D.c < D.ma) & (D.c / D.ma > .97), (lambda *a: A.choose(*a, alone=True))
+    at = lambda x: int(np.searchsorted(D.d, x))                      # noqa: E731
+    for nm, v, rule in (("القاعدة كما تعمل", keep, A.choose), ("نطاقٌ وكولٌ بضعف الحجم", (.20, .20, .20, .50, .20), A.choose), ("الكولُ وحده بثلث المحفظة", (*keep[:3], .45, .30), one), ("الكولُ وحده بنصفها", (*keep[:3], .60, .50), one)):
+        A.RISK, A.RISK_ONE, A.CALLS, A.HOT_SHARE, A.SOLO_SHARE = v
+        for era, a, b in (("2013–2026", "2013-01-01", None), ("2000–2012", "2000-02-01", "2013-01-01")):
+            book, T, low = R.Book(D, reb, [], R.CURVE["كما عويِر"], rule), [], []
+            for s in (i for i in range(at(a), at(b) if b else D.n - 252) if near[i]):
+                cash, due, had, lo, t = eq, 0.0, None, eq, 1e9
+                for i in range(s, min(s + 253, D.n)):
+                    cash, due = cash + due, 0.0
+                    due, had = (had, None) if had is not None else (due, None)
+                    if reb[i]:
+                        cash = cash * (1 + reb[i]) - (.70 if not reb[i - 1] else 0) - (.35 if i + 1 < D.n and not reb[i + 1] else 0)
+                    lo = min(lo, cash + due)
+                    if cash + due >= goal:
+                        t = i - s
+                        break
+                    if sig[i] and not busy[i]:
+                        cost, pay = book.buy(i, cash + due, cash)
+                        cash, had = cash - cost, pay if cost else None
+                T, low = T + [t], low + [lo < .8 * eq]
+            q = lambda m: f"{np.mean(np.array(T) <= m * MONTH):.0%}"     # noqa: E731
+            print(f"{nm} · {era} ({len(T)} بداية): شهر {q(1)} · شهرين {q(2)} · ستّة {q(6)} · سنة {q(12)} · الوسيط {np.median(T) / MONTH:.1f} شهر · هبطت دون {.8 * eq:.0f}$ {np.mean(low):.0%}")
+    A.RISK, A.RISK_ONE, A.CALLS, A.HOT_SHARE, A.SOLO_SHARE = keep
+
+
 def main():
     W = R.with_rebound()
+    if sys.argv[1:2] == ["back"]:
+        return back(W, *map(float, sys.argv[2:4]))
     D, _, busy = W
     sig = D.sig & ~busy & ~np.isnan(D.x1)
     new, old, one = ("2013-01-01", "2023-06-01"), ("2000-02-01", "2009-06-01"), (lambda *a: R.AR.choose(*a, alone=True))

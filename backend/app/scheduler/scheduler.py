@@ -494,7 +494,17 @@ async def job_saqr_cycle():
         await asyncio.wait_for(SQ.cycle(), 240 if live() else 1500)
     except Exception as e:
         logger.error(f"صقر: {type(e).__name__} {e}")
+    await _hunt("tick")
     await _saqr_lab("cycle")
+
+
+async def _hunt(step: str):
+    """‏D1131: صيدُ العقود الرخيصة على الحساب التجريبيّ — ‏seek بعد كلّ مسحٍ للرادار و‏tick بعد كلّ دورةٍ لصقر، في محاولةٍ مستقلّة."""
+    try:
+        from app.services import broker_hunt as HU
+        await getattr(HU, step)()
+    except Exception as e:
+        logger.error(f"صيدُ العقود ({step}): {type(e).__name__} {e}")
 
 
 async def _saqr_lab(step: str):
@@ -547,6 +557,7 @@ async def job_uoa():
         await uoa.run()
     except Exception as e:
         logger.error(f"الصفقاتُ غيرُ الاعتيادية: {e}")
+    await _hunt("seek")
 
 
 async def job_uoa_wide():
@@ -559,6 +570,7 @@ async def job_uoa_wide():
         await uoa.run(wide=True)
     except Exception as e:
         logger.error(f"الصفقاتُ غيرُ الاعتيادية (المسحُ الواسع): {e}")
+    await _hunt("seek")
 
 
 async def job_presession():

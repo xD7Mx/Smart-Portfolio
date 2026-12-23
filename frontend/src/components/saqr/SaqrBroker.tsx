@@ -10,7 +10,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type SleeveAgg } from "./saqr";
+import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type HuntView, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 
@@ -43,12 +43,12 @@ const LIMIT: Record<string, string> = { LMT: "محدَّد عند", LOC: "بسع
 /* ‏IBKR تعطي متوسّطَ تكلفة العقد مضروباً في مضاعفه (100) وسعرَه السوقيَّ للسهم الواحد — فيُعرضان بوحدةٍ واحدة */
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
-/* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان — وما بلا علامةٍ أمرٌ للمالك نفسه */
+/* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان · صيد — وما بلا علامةٍ أمرٌ للمالك نفسه */
 const tag = (ref: string | null) => {
   const r = String(ref || "");
   if (!r.startsWith("saqr:")) return null;
   const k = r.split(":")[1] || "";
-  return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{k === "main" ? "صقر" : k === "test" ? "امتحان" : "المختبر"}</span>;
+  return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{k === "main" ? "صقر" : k === "test" ? "امتحان" : k === "hunt" ? "صيد" : "المختبر"}</span>;
 };
 
 /* ‏D1071 · ‏D1072: الحصص — نتائجُها من تنفيذات IBKR (حصّةُ صقر بجانب محفظته المقيسة، وحصصُ المختبر بقاعدتها) */
@@ -80,6 +80,29 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
         </ul>
       )}
       <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "عقدان على S&P 500 يُشتريان قبيل الإغلاق، ويُحسمان بإغلاق الجلسة التالية."}</p>
+    </section>
+  );
+}
+
+/* ‏D1131 (المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… يقتنص عقوداً وتنجح بكلّ ثقة»): صيدُ رادارنا على الحساب التجريبيّ — عقدٌ كلَّ يومٍ على شركة، بثمنه وما بِيع به */
+const HUNT: Record<string, string> = { new: "قيد الإرسال", sent: "قيد الشراء", open: "مفتوح", exits: "مفتوح", "open-noexit": "مفتوح", closing: "قيد البيع", unfilled: "لم يُشترَ", skipped: "فات وقته", error: "لم يكتمل" };
+function Hunt({ d, usd, susd }: { d: HuntView; usd: (v: number) => string; susd: (v: number) => string }) {
+  return (
+    <section className="bk-panel" data-role="sqb-hunt">
+      <header className="su-h"><h3>صيد العقود الرخيصة</h3>
+        {d.n > 0 && <span className="bk-of"><b className={tone(d.pl)}><Num v={susd(d.pl)} /></b> · رابحة <Num v={`${d.wins}`} /> من <Num v={`${d.n}`} /></span>}</header>
+      {d.rows.length > 0 && (
+        <ul className="bk-rows" data-role="sqb-hunts">
+          {d.rows.map(r => (
+            <li key={r.date} className="bk-row flat" data-state={r.state}>
+              <span><b>{optionTitle({ root: r.sym, strike: r.strike, type: r.type === "put" ? "put" : "call", expiry: r.expiry })}</b>
+                <small>{dayMonth(r.date)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
+              <span className="e">{r.pl != null && r.out != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>بِيع بـ<Num v={usd(r.out * 100)} /></small></> : <small>{HUNT[r.state]}</small>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="su-exit">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</p>
     </section>
   );
 }
@@ -216,6 +239,7 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
+      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} />}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (
