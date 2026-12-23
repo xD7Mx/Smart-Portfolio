@@ -1,0 +1,92 @@
+"""‏H121 — هل لعقد الغد (‏XSPBW لأجل الجلسة القادمة) سوقٌ في جلسة اليوم؟ صقر يشتريه قبيل الإغلاق، وقراءتا 2026-12-23 صباحاً وجدتا
+عقدَ اليوم مسعَّراً بفارق سنتٍ إلى ثلاثة، وعقدَ الغد بلا طلبٍ ولا عرض. قراءةٌ وحدها بعميلٍ مستقلّ، بلا أمر:
+  ١ ساعاتُ تداول كلّ أجلٍ كما تقولها IBKR
+  ٢ طلبُ عقد الغد وعرضُه بكلّ نوعٍ من الأسعار (حيّ · مجمَّد · متأخّر · متأخّرٌ مجمَّد)
+  ٣ وبديلُه من عقود XSP العاديّة للأجل نفسِه: ثمنُ «المؤشّر عند K فأعلى» من عقدَين بينهما نقطة
+"""
+import asyncio
+import datetime as dt
+import math
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+from ib_async import IB, Contract, Index, Option
+
+NY = ZoneInfo("America/New_York")
+errs: dict = defaultdict(int)
+
+
+def note(reqId, code, msg, contract=None):
+    if code not in (2104, 2106, 2107, 2108, 2158, 2119, 10167):
+        errs[(code, str(msg)[:60])] += 1
+
+
+def ok(x):
+    return isinstance(x, (int, float)) and math.isfinite(x) and x > 0
+
+
+def s2(x):
+    return f"{x:.2f}" if ok(x) else "—"
+
+
+async def read(ib, cs, kind, wait=9):
+    ib.reqMarketDataType(kind)
+    tk = {k: ib.reqMktData(c, "", False, False) for k, c in cs.items()}
+    await asyncio.sleep(wait)
+    out = {k: (t.bid, t.ask, t.bidSize, t.askSize, t.last, t.close, t.marketDataType) for k, t in tk.items()}
+    for c in cs.values():
+        ib.cancelMktData(c)
+    await asyncio.sleep(.4)
+    return out
+
+
+async def main():
+    ib = IB()
+    ib.errorEvent += note
+    await ib.connectAsync("127.0.0.1", 4002, clientId=95, timeout=20, readonly=True)
+    now = dt.datetime.now(NY)
+    today = now.strftime("%Y%m%d")
+    x = Index("XSP", "CBOE", "USD")
+    await ib.qualifyContractsAsync(x)
+    b = await asyncio.wait_for(ib.reqHistoricalDataAsync(x, "", "1 D", "5 mins", "TRADES", True, 2), 40)
+    spot = b[-1].close
+    print("══ المؤشّر", spot, b[-1].date.astimezone(NY).strftime("%m-%d %H:%M"), "· الآن", now.strftime("%m-%d %H:%M"))
+    ds = []
+    for m in sorted({now.strftime("%Y%m"), (now + dt.timedelta(days=6)).strftime("%Y%m")}):
+        try:
+            ds += await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSPBW", exchange="CBOE", currency="USD", lastTradeDateOrContractMonth=m)), 60)
+        except Exception as e:                                   # noqa: BLE001
+            errs[(0, type(e).__name__)] += 1
+    by = defaultdict(dict)
+    for d in ds:
+        by[d.contract.lastTradeDateOrContractMonth][(d.contract.strike, d.contract.right)] = d
+    exps = [e for e in sorted(by) if e >= today]
+    for e in exps:
+        d = by[e][min(by[e], key=lambda k: (abs(k[0] - spot), k[1]))]
+        print(f"── أجل {e} · عقود {len(by[e])} · المنصّات {d.validExchanges} · أصغرُ حركة {d.minTick} · آخرُ تداول {d.lastTradeTime}")
+        print("   الساعات:", " ; ".join(str(d.tradingHours).split(";")[:4]))
+        print("   السائلة:", " ; ".join(str(d.liquidHours).split(";")[:4]))
+    for e in [e for e in exps if e > today][:2]:
+        ks = [float(round(spot * (1 + m))) for m in (-.012, -.008, -.006, -.004, -.002, 0, .003)]
+        cs = {(k, "C"): by[e][(k, "C")].contract for k in ks if (k, "C") in by[e]}
+        for kind, name in ((1, "حيّ"), (2, "مجمَّد"), (3, "متأخّر"), (4, "متأخّرٌ مجمَّد")):
+            q = await read(ib, cs, kind)
+            print(f"   {e} · {name}: " + " · ".join(f"{k:g}C {s2(v[0])}/{s2(v[1])} حجم {v[2] if ok(v[2]) else '—'}/{v[3] if ok(v[3]) else '—'} آخر {s2(v[4])} إغلاق {s2(v[5])} [{v[6]}]" for (k, _), v in q.items()))
+        opt = {}
+        for k in sorted({y for k in ks for y in (k, k - 1)}):
+            opt[k] = Option("XSP", e, k, "C", "CBOE", "100", "USD", tradingClass="XSP")
+        await ib.qualifyContractsAsync(*opt.values())
+        opt = {k: c for k, c in opt.items() if c.conId}
+        q = await read(ib, opt, 3)
+        print(f"   {e} · عقودُ XSP العاديّة (متأخّرة): " + " · ".join(f"{k:g}C {s2(v[0])}/{s2(v[1])}" for k, v in q.items()))
+        line = []
+        for k in ks:
+            if k in q and k - 1 in q and ok(q[k][0]) and ok(q[k - 1][1]) and ok(q[k][1]) and ok(q[k - 1][0]):
+                lo, hi = q[k - 1], q[k]
+                line.append(f"{k:g}: وسط {(lo[0] + lo[1] - hi[0] - hi[1]) / 2:.2f} شراءٌ بالعرض {lo[1] - hi[0]:.2f}")
+        print("   وثمنُ «عند K فأعلى» منها:", " · ".join(line) or "—")
+    print("أخطاء:", dict(list(errs.items())[:8]))
+    ib.disconnect()
+
+
+asyncio.run(main())
