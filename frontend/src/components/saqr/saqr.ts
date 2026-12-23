@@ -21,6 +21,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null; close_px?: number | null; trend?: boolean; fwd?: boolean; vol?: boolean;
   hi52?: boolean; hi52_pk?: number; hi52_hi?: number; held_n?: number; gap?: boolean; gap_pct?: number;   // ‏D1077: مسارُ الفجوة   // ‏D1060: مسارُ القمّة السنوية (السعوديّ)
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
+  replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number }[]; win?: number; loss?: number; close?: string };
@@ -109,6 +110,7 @@ export type SaqrState = {
   opps?: { at: string; universe: number; screened: number; read: number; found: number } | null;   // ‏D784: خلاصةُ آخر مسحٍ للرسم
   /* ‏D979: الميزانيةُ المناسبة — مقاسةٌ من كلفة دخول فرص اليوم القويّة، والعائدُ من سجلّ صقر وحدَه بعد ثلاثين صفقةً مغلقة */
   budget_advice?: BudgetAdvice | null;
+  replay?: { from: string; to: string; n: number } | null;          // ‏D1120: محفظةُ التجارب على تاريخ السوق
   dip?: DipMeta | null;                                             // ‏D1098
   rng?: RngMeta | null;                                             // ‏D1105
   goals?: SGoals | null;

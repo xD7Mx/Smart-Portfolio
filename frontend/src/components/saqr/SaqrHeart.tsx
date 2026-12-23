@@ -121,7 +121,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
       <div className="su-hw-f"><div>
         <figure className="su-heart" data-role="su-heart" {...mark}>
           <div className="su-dial">
-            {s.acct === "sim" && <span className="su-stamp" data-role="su-stamp">محاكاة</span>}
+            {s.acct === "sim" && <span className="su-stamp" data-role="su-stamp">{s.replay ? "على تاريخ السوق" : "محاكاة"}</span>}
             <svg viewBox="0 0 320 320" role="img" data-role="su-arcs"
               aria-label={legs.map(l => (l.away == null ? `${l.idx}: غير متوفّر` : `يشتري إن ${l.k === "rng" ? "صعد" : "نزل"} ${l.idx} ‏${l.away.toFixed(1)}%`)).join(" · ")}>
               <defs><linearGradient id="su-heat" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="20"><stop offset="0" className="su-heat-a" /><stop offset="1" className="su-heat-b" /></linearGradient></defs>

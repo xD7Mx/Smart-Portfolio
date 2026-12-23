@@ -2435,7 +2435,7 @@ def _to_lab(old: dict, arch: str) -> None:
     save(lab)
 
 
-async def set_capital(amount: float, market: str = "us") -> dict:
+async def set_capital(amount: float, market: str = "us", replay: str | None = None) -> dict:
     """بدءُ تجربةٍ جديدة برأس مالٍ يحدّده المالك (والهدفُ مئةُ ضعفه) — والتجربةُ السابقة تُحفظ ملخّصةً في «التجارب».
     ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): كانت التجربةُ الجديدة تمحو أوامرَ المالك أيضاً
     (‏fresh() بلا إعدادات ⇐ التداولُ الآليُّ يُطفأ وحدُّ الصفقة والنمطُ يعودان افتراضيّين) والدفترُ القديمُ لا يبقى منه إلا سطرُ ملخّص.
@@ -2444,6 +2444,12 @@ async def set_capital(amount: float, market: str = "us") -> dict:
     بختم الأساسيّ وسجلٍّ من صفر. ولا ينتقل بين حسابين سهمٌ ينتظر البيع: أسهمُ حسابٍ لا تُباع من حساب."""
     from app.services.broker_mirror import acct_of, left_rows
     market = _mk(market)
+    past = None
+    if replay:                                                    # ‏D1120: على تاريخ السوق منذ يومٍ سمّاه المالك — لمحفظة التجارب وحدها، والتاريخُ يُقرأ قبل القفل
+        from app.services import saqr_replay as RP
+        if market != "lab":
+            raise ValueError("تاريخ السوق لمحفظة التجارب وحدها.")
+        past = await RP.load(replay, _now())
     async with _LOCK:
         first_lab = market == "lab" and not has_lab()             # ‏D1114: محفظةُ التجارب تبدأ بأمر المالك قبل ربط الأساسيّ أيضاً
         old = load(market)
@@ -2464,6 +2470,11 @@ async def set_capital(amount: float, market: str = "us") -> dict:
             _to_lab(old, arch)
         else:
             st["runs"] = _past_runs(old, st, arch)
+        if past:
+            for k in ("dip_meta", "rng_meta"):                    # مستوياتُ الجلسة القادمة سعرُ السوق لا سعرُ المحفظة: تبقى حتى تُحسب من جديد
+                if (old.get(k) or {}).get("next"):
+                    st[k] = {"date": None, "next": old[k]["next"]}
+            RP.walk(st, past, replay)
         log(st, "info", f"بدأت تجربةٌ جديدة برأس مال {amount:,.2f} {st['ccy']} — والهدف {st['goal']:,.0f}. أوامرُ المالك كما هي"
                         + (f"، والمحفظةُ السابقةُ كاملةً بسجلّها في محفظة التجارب، ونسخةٌ منها في الأرشيف ({arch})." if moved else f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
         save(st)
@@ -2694,7 +2705,7 @@ def view(market: str = "us") -> dict:
         "pl": round(eq - st["capital"], 2), "pl_pct": twr(st),     # ‏D1085: عائدُ صقر على رأس المال الموجود (مركَّبٌ بين التمويلات)
         "progress": round(min(1.0, max(0.0, math.log(max(eq, 1) / st["capital"]) / math.log(st.get("goal", GOAL) / st["capital"]))) * 100, 1)
         if st["capital"] > 0 and st.get("goal", GOAL) > st["capital"] else None,
-        "started": st["started"], "tier": {"frac": frac, "seats": seats},
+        "started": st["started"], "replay": st.get("replay"), "tier": {"frac": frac, "seats": seats},
         "positions": [{**p, "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو

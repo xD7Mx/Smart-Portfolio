@@ -1,0 +1,150 @@
+"""‏D1120 (المالك 2026-12-23: «اجعل محفظة التجارب تبدأ الصفقات من الآن خارج وقت السوق اعتماداً على تاريخ الماضي بدلاً من الانتظار») — محفظةُ التجارب على تاريخ السوق.
+
+تمشي المحفظةُ من يوم بدايتها جلسةً جلسةً حتى آخر إغلاق، بقواعد صقر المثبَّتة نفسِها (دوالُّ ‏saqr_range وsaqr_rebound) لا بنسخةٍ منها: كلُّ قرارٍ لا يرى إلا ما كان معروفاً
+في يومه، ومالُ عقدٍ حُسم لا يُشترى به إلا في الجلسة التالية، والعمولةُ على كلّ أمر. ثمّ تُكمل مباشرةً من الجلسة القادمة كعادتها.
+
+والأسعار: S&P 500 وQQQ وSPY وTQQQ وUPRO ومؤشّرا الخوف بإغلاقاتها الرسميّة. وثمنُ العقد وحده محسوبٌ — لا تاريخَ أسعارٍ له — من VIX1D في يومه بالمنحنى الذي عويِر على عروض IBKR
+(تسعةُ أعشار VIX1D وميلٌ ‎−0.10)، وفوقه نصفُ الفارق، ويُقرَّب إلى السنت الأعلى. فكلُّ صفقةٍ منها موسومةٌ ‏(replay) وتقول ذلك في الواجهة، ولا تُنسب إلى IBKR.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+from datetime import date, datetime, time, timedelta
+
+from app.services import saqr_range as RG
+from app.services import saqr_rebound as RB
+
+IDX, FUNDS = RG.IDX, [x for p in RB.PAIRS for x in p]
+SYMS = [IDX, RG.VOL, RG.FEAR, *FUNDS]
+CURVE, SLOPE, HALF = 0.90, -0.10, 0.01              # نسبةُ التقلّب إلى VIX1D وميلُه، ونصفُ الفارق لكلّ دولار
+BACK_D = 800                                        # أبعدُ بدايةٍ تُقبل، بالأيّام
+
+
+def ask(px: float, k: float, vol: float, right: str) -> float:
+    """ثمنُ شراء عقدٍ يدفع دولاراً غداً: من ميل سعر الخيار حول درجته، بالسنت الأعلى."""
+    n = lambda x: .5 * (1 + math.erf(x / math.sqrt(2)))           # noqa: E731
+    s0, call = CURVE * vol / 100 / math.sqrt(252), right == "P"
+
+    def opt(z: float) -> float:
+        s = s0 * max(1 + SLOPE * max(-2.5, min(2.5, math.log(z / px) / s0)), .3)
+        d = math.log(px / z) / s + s / 2
+        return px * n(d) - z * n(d - s) if call else z * n(s - d) - px * n(-d)
+    v = (opt(k + .05) - opt(k - .05)) / .1
+    return min(.99, math.ceil(((1 + v if right == "P" else 1 - v) + HALF) * 100 - 1e-6) / 100)
+
+
+async def load(start: str, now: datetime) -> dict:
+    """إغلاقاتُ كلّ رمزٍ حتى آخر جلسةٍ أُغلقت — أو خطأٌ يقول ما نقص، فلا تُبدأ محفظةٌ على تاريخٍ ناقص."""
+    from app.services.market_data import market_service as M
+    a = RB.around(now)
+    if not a:
+        raise ValueError("لم تُعرف آخر جلسة: أعد المحاولة بعد قليل.")
+    last = a[0].isoformat()
+    try:
+        date.fromisoformat(start)
+    except ValueError:
+        raise ValueError("تاريخ البداية غير صالح.") from None
+    if not (a[0] - timedelta(days=BACK_D)).isoformat() <= start <= last:
+        raise ValueError(f"تاريخ البداية خارج المدى: من {(a[0] - timedelta(days=BACK_D)).isoformat()} إلى {last}.")
+    got = await asyncio.gather(*(asyncio.wait_for(M.get_bars(s, "1d"), 60) for s in SYMS), return_exceptions=True)
+    data = {s: {} if isinstance(b, BaseException) else {str(x["date"])[:10]: float(x["close"]) for x in b or [] if isinstance(x.get("close"), (int, float)) and str(x["date"])[:10] <= last}
+            for s, b in zip(SYMS, got)}
+    days = sorted(data[IDX])
+    if last not in data[IDX] or sum(1 for d in days if d < start) < RG.SMA_N + 50:
+        raise ValueError("تاريخ S&P 500 ناقص: لم تبدأ المحفظة.")
+    for s in SYMS:
+        miss = [d for d in days if d >= start and d not in data[s]]
+        if len(miss) > (3 if s == RG.VOL else 0) or s in ("QQQ", "SPY") and sum(1 for d in data[s] if d < start) < RB.SMA_N + 50:
+            raise ValueError(f"تاريخ {s.lstrip('^')} ناقص: لم تبدأ المحفظة.")
+    return data
+
+
+def _clock(d: date) -> datetime:
+    from app.services import saqr_trader as T
+    from app.services.market_session import NY
+    noon = datetime.combine(d, time(12), NY)
+    c = T.us_clock(noon)
+    return c[1] if c else noon.replace(hour=16)
+
+
+def _dip(st: dict, T, data: dict, day: str, end: datetime) -> bool:
+    """مسارُ الارتداد في مزاد إغلاق اليوم — ويقول أفي مالِ المحفظة مركزٌ له بعد القرار أو بيعٌ لم يُسوَّ."""
+    pos, hist = RB.pos_of(st), {i: [data[i][x] for x in sorted(data[i]) if x < day] for i, _ in RB.PAIRS}
+    base = {"date": day, "close": end.isoformat()}
+    if pos:
+        px, fund = data[pos["idx"]][day], data[pos["symbol"]][day]
+        v, age = RB.read_at(hist[pos["idx"]], px), sum(1 for x in data[IDX] if pos["opened"][:10] < x <= day)
+        act = RB.manage(pos, v, px, age)
+        pos["broke"] = bool(pos.get("broke")) or not v["up"]
+        pos.update(bid=fund, ask=fund, S=fund, marked=end.isoformat())
+        q = {**base, "pid": pos["id"], "idx": pos["idx"], "fund": pos["symbol"], "mode": pos["mode"], "sig": round(px, 4), "say": f"RSI(2) لـ{pos['idx']} {v['rsi']:.0f}"}
+        if act == "sell" or act == "gain" and fund >= RB.even(pos["qty"], pos["cost"], lambda c: RB._exit_fee(T, pos, c)):
+            RB._book(st, T, {**q, "side": "SELL", "kind": act}, int(pos["qty"]), fund, None)
+        elif act == "add":
+            n = RB.leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], fund)
+            if n:
+                RB._book(st, T, {**q, "side": "BUY", "kind": "add"}, n, fund, None)
+            else:
+                pos.update(n=pos["n"] + 1, last=px)
+        return True
+    for i, f in RB.PAIRS:
+        v = RB.read_at(hist[i], data[i][day])
+        md, fund = RB.open_mode(v), data[f][day]
+        n = 0 if not md else RB.leg_qty(0, st["cash"], 0.0, st["cash"], fund) if md == "calm" else RB.half_qty(st["cash"], fund)
+        if n:
+            say = f"RSI(2) لـ{i} {v['rsi']:.0f}"
+            RB._book(st, T, {**base, "side": "BUY", "kind": "open", "pid": None, "idx": i, "fund": f, "mode": md, "sig": data[i][day], "say": say, "plan": round(st["cash"], 2),
+                             "why": [f"{RB.MODES[md]}: {say}، والمؤشر {'فوق' if v['up'] else 'دون'} متوسط 200 يوم.", "على تاريخ السوق: سعر الصندوق إغلاقه الرسمي في يومه."]}, n, fund, None)
+            return True
+    return False
+
+
+def _calls(st: dict, T, data: dict, day: str, nxt: str, end: datetime) -> None:
+    """قرارُ عقد الغد قبل إغلاق اليوم — بسعر المؤشّر عند إغلاقه وخوفِ يومه."""
+    closes, px, vol = [data[IDX][x] for x in sorted(data[IDX]) if x < day], data[IDX][day], data[RG.VOL].get(day)
+    if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)):
+        return
+    was = [x for x in sorted(data[RG.FEAR]) if x < day][-1]
+    legs = [{**g, "ask": ask(px / 10, g["k"], vol, g["right"])} for g in RG.choose(T.equity(st), st["cash"], k, px, vol, RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1), RG.solo(st))]
+    got = {g["id"]: (g["qty"], g["ask"], RG.FEE * g["qty"]) for g in legs if g["ask"] <= g["cap"]}
+    if got:
+        w = RG.watch(closes)
+        RG._book(st, T, RG._meta(st, end), {"date": day, "exp": nxt, "end": _clock(date.fromisoformat(nxt)).isoformat(), "px": round(px, 2), "vol": round(vol, 2), "line": round(w["line"], 2),
+                                            "legs": legs, "sim": True, "replay": True, "at": end.isoformat()}, got, True)
+
+
+def _settle(st: dict, T, data: dict, day: str, end: datetime) -> None:
+    for p in [x for x in RG.mine(st) if x["expiry"] == day]:
+        px, n = data[IDX][day], RG.paid(p["sides"], data[IDX][day])
+        c = T.sell(st, p["id"], float(n), "settled", f"أُغلق S&P 500 عند {px:,.2f}.", fee=0.0, at=p["close"])
+        c.update(S=round(px, 2))
+        T.log(st, "sell", f"{RG.NAME}: أُغلق S&P 500 عند {px:,.2f} ({p['name']}) — النتيجة {c['pl']:+,.2f}$ ({c['pl_pct']:+.1f}٪).")
+
+
+def walk(st: dict, data: dict, start: str) -> dict:
+    """المحفظةُ من يوم ‏start حتى آخر جلسة: قراراتُ كلّ يومٍ بترتيبها الحيّ — الارتدادُ ثمّ العقدُ ثمّ حسمُ عقد أمس — وقيمتُها عند كلّ إغلاق."""
+    from app.services import saqr_trader as T
+    days = sorted(data[IDX])
+    run = [d for d in days if d >= start]
+    st.update(started=_clock(date.fromisoformat(run[0])).replace(hour=9, minute=30).isoformat(), equity=[], log=[])
+    st["equity"].append([st["started"], st["cash"]])
+    for i, day in enumerate(run):
+        end, had = _clock(date.fromisoformat(day)), {id(x) for x in st["log"]}
+        nxt = run[i + 1] if i + 1 < len(run) else RB._next_day(date.fromisoformat(day), 1).isoformat()
+        for p in RG.mine(st):                                     # عقدُ أمس يُحسم الليلة: قيمتُه في اليد وثمنُه لا يُشترى به اليوم
+            p["bid"] = float(RG.paid(p["sides"], data[IDX][day]))
+        if not _dip(st, T, data, day, end):
+            _calls(st, T, data, day, nxt, end)
+        _settle(st, T, data, day, end)
+        for p in st["positions"]:
+            p.setdefault("replay", True)
+        for x in st["log"]:
+            if id(x) not in had:
+                x["at"] = end.isoformat()
+        st["equity"].append([end.isoformat(), T.equity(st)])
+    for p in st["closed"]:
+        p["replay"] = True
+    st["replay"] = {"from": run[0], "to": run[-1], "n": len(st["closed"]) + len(st["positions"])}
+    st["day"] = {"date": run[-1], "start_eq": st["equity"][-2][1], "new": 0}
+    return st

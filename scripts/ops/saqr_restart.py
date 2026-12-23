@@ -42,7 +42,7 @@ async def account_cash(client, headers: dict) -> float:
     return round(float(cash), 2)
 
 
-async def restart(client, market: str, amount: float | str | None = None) -> dict:
+async def restart(client, market: str, amount: float | str | None = None, replay: str | None = None) -> dict:
     """يقرأ الحالَ ثمّ يبدأ تجربةً جديدة برأس مال التجربة الحاليّة — أو بميزانيةٍ سمّاها المالك (‏D1020: ‎10…5000$‎) — ويعيد (قبل، بعد).
     ‏client: ‏httpx.AsyncClient إلى واجهة التطبيق."""
     cap = OWNER_MAX.get(market, 5000.0)
@@ -67,7 +67,7 @@ async def restart(client, market: str, amount: float | str | None = None) -> dic
         amount = float(amount if amount is not None else (before.get("capital") or 0))
         if not (10 <= amount <= 1_000_000):
             raise SystemExit(f"✘ رأسُ مال التجربة الحاليّة غيرُ صالح ({amount}) — لم يتغيّر شيء")
-        r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market, "force": True}, headers=H)   # ‏D1055: بأمر المالك ولو كانت مراكزُ قائمة — تُحفظ في الأرشيف
+        r1 = await client.post("/api/v1/market/saqr/capital", json={"amount": amount, "confirm": True, "market": market, "force": True, **({"replay": replay} if replay else {})}, headers=H)   # ‏D1055: بأمر المالك ولو كانت مراكزُ قائمة — تُحفظ في الأرشيف
         if r1.status_code != 200:
             raise SystemExit(f"✘ رُفض الطلب ({r1.status_code}): {(r1.json() or {}).get('detail')} — لم يتغيّر شيء")
         after = r1.json()["data"]
@@ -79,10 +79,10 @@ async def restart(client, market: str, amount: float | str | None = None) -> dic
             pass
 
 
-async def main(market: str, amount: float | str | None = None) -> int:
+async def main(market: str, amount: float | str | None = None, replay: str | None = None) -> int:
     import httpx
     async with httpx.AsyncClient(base_url=API, timeout=60) as c:
-        res = await restart(c, market, amount)
+        res = await restart(c, market, amount, replay)
     b, a = res["before"], res["after"]
     print(f"قبل: {_brief(b) if b else 'لا محفظةَ تجارب'}")
     print(f"بعد: {_brief(a)}")
@@ -91,7 +91,9 @@ async def main(market: str, amount: float | str | None = None) -> int:
         print(f"التجربةُ السابقة محفوظة: {runs[0]}")
     if market == "us" and a.get("has_lab") and not b.get("has_lab"):
         print("ومحفظةُ الحساب التجريبيّ كاملةً بسجلّها صارت محفظةَ التجارب")
-    ok = (float(a.get("capital") or 0) == res["amount"] and not (a.get("positions") or [])
+    if a.get("replay"):
+        print(f"على تاريخ السوق من {a['replay']['from']} إلى {a['replay']['to']}: صفقات {a.get('n_closed')} · نسبة الفوز {a.get('win_rate')}% · القيمة {a.get('equity')}")
+    ok = (float(a.get("capital") or 0) == res["amount"] and (not (a.get("positions") or []) or bool(replay)) and bool(a.get("replay")) == bool(replay)
           and (not b or (a.get("settings") or {}) == (b.get("settings") or {})))
     print(("✔ بدأت محفظةُ الحساب الأساسيّ بمبلغها" if live else f"✔ بدأت تجربةٌ جديدة بميزانية {'النقد الموجود في الحساب' if amount == 'cash' else format(res['amount'], '.0f')}" if amount is not None else "✔ بدأت تجربةٌ جديدة بالميزانية نفسِها")
           + "، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
@@ -100,8 +102,9 @@ async def main(market: str, amount: float | str | None = None) -> int:
 
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
+    arg, _, past = arg.rpartition(":") if arg.startswith("lab:") and arg.count(":") == 2 else (arg, "", "")   # ‏D1120: ‏lab:200:2026-01-02 على تاريخ السوق منذ هذا اليوم
     m, _, amt = arg.partition(":")                 # ‏D1020: «us» بالميزانية نفسِها، أو «us:1000» بميزانيةٍ جديدة · ‏D1113: ‏us:cash بنقد الحساب الأساسيّ · ‏D1107: وlab محفظةُ التجارب
     if m not in ("us", "sa", "lab") or (amt and not amt.isdigit() and arg != "us:cash"):
         print("السوق: us أو sa أو lab — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000 أو lab:200 أو us:cash")
         sys.exit(2)
-    sys.exit(asyncio.run(main(m, "cash" if amt == "cash" else float(amt) if amt else None)))
+    sys.exit(asyncio.run(main(m, "cash" if amt == "cash" else float(amt) if amt else None, past or None)))

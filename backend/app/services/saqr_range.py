@@ -42,6 +42,7 @@ QUOTE_M = 10, 15                                # ‏D1107: دقائقُ قرا�
 ONE_DOWN, CALLS = 0.8, 0.10                     # ‏D1116 · ‏D1118: العقدُ من حدٍّ واحد — بُعدُه من الحركة المتوقَّعة، وحصّتُه من المحفظة إلى جانب النطاق
 # ‏D1118 · ‏H096: يومُ القوّة الذي يهبط فيه VIX خمسةً بالمئة فأكثر — نجح غدُه 91–95٪ في أربعة عهودٍ منذ 1990 والعقدُ أرخصُ من حقيقته بـ10–15 نقطة، فيُشترى أقربَ وبحصّةٍ أكبر
 FEAR, FALL, HOT_DOWN, HOT_SHARE = "^VIX", -0.05, 0.7, 0.30
+SOLO_SHARE = 0.20                               # ‏D1120 · ‏H097: ومحفظةُ التجارب عقدُ الصعود وحده في كلّ مراحلها — نجح 92٪ من صفقاته منذ 2013
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
 NAME = "النطاق اليومي"
@@ -99,6 +100,11 @@ def hot(fear: float | None) -> bool:
     return fear is not None and fear <= FALL
 
 
+def solo(st: dict) -> bool:
+    """‏D1120: محفظةُ التجارب تشتري عقدَ الصعود وحده في كلّ مراحلها — بلا نطاق."""
+    return st.get("market") == "lab"
+
+
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
     """‏D1115 · ‏D1116: عقدُ الحدّ الأدنى وحده — أبعدَ من حدّ النطاق (‏under) بدرجةٍ على الأقلّ حين يرافقه، وبحدّ سعرٍ من الجدول نفسِه."""
     if not 4 < vol < 100 or px <= 0:
@@ -110,11 +116,11 @@ def one(px: float, vol: float, under: float | None = None, down: float | None = 
     return None if c is None else {"k": lo, "cap": c}
 
 
-def choose(eq: float, cash: float, k: dict, px: float, vol: float, best: bool = False) -> list[dict]:
+def choose(eq: float, cash: float, k: dict, px: float, vol: float, best: bool = False, alone: bool = False) -> list[dict]:
     """ما يُشترى للغد: لكلّ عقدٍ علامتُه وجهتُه ودرجتُه وأعلى سعره وعددُه. ما لم يتّسع حدُّ الخسارة لنطاقٍ فعقدُ الحدّ الأدنى وحده؛ وإلا فالنطاقُ ثمّ عقودُه بما بقي من النقد."""
     leg = lambda i, r, s, c, n: {"id": i, "right": r, "k": s, "cap": c, "qty": n}   # noqa: E731
-    if best and (o := one(px, vol, down=HOT_DOWN)):               # ‏D1118: أقوى الأيّام للصعود وحده — وعقدٌ واحدٌ على الأقلّ ما كفى النقد
-        n = min(max(1, int(HOT_SHARE * eq / (100 * o["cap"]))), int(SPEND * cash / (100 * o["cap"])), MAX_SETS)
+    if (best or alone) and (o := one(px, vol, down=HOT_DOWN if best else None)):   # ‏D1118: أقوى الأيّام للصعود وحده — وعقدٌ واحدٌ على الأقلّ ما كفى النقد
+        n = min(max(1, int((HOT_SHARE if best else SOLO_SHARE) * eq / (100 * o["cap"]))), int(SPEND * cash / (100 * o["cap"])), MAX_SETS)
         return [leg("C", "C", o["k"], o["cap"], n)] if n > 0 else []
     if not fits(eq, k["cl"], k["ch"]):
         o = one(px, vol)
@@ -319,9 +325,9 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
-    pick = choose(T.equity(st), st["cash"], k, px, d["vol"], hot(d.get("fear")))
+    pick = choose(T.equity(st), st["cash"], k, px, d["vol"], hot(d.get("fear")), solo(st))
     if not pick:
-        box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear"))
+        box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear")) and not solo(st)
         if not box and one(px, d["vol"]) is None:
             meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا صفقة للغد.")
             return
@@ -489,8 +495,8 @@ def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
                        "price": q["px"], "stop": 0.0},
                   n, [f"S&P 500 قبل الإغلاق عند {q['px']:,.2f}: فوق أعلى إغلاق في {HIGH_N} جلسة ومتوسط 200 يوم.",
                       f"يربح إن أُغلق {say(sides)} في جلسة {dm(q['exp'])}، ويُحسم وحده بإغلاقها الرسمي.",
-                      *([f"محاكاة بسعر عرض IBKR: {pair(s['px'] for s in sides)}."] if q.get("sim") else [])],
-                  src="rng", px=px, kind="option", fee=fee, at=T._iso())
+                      *(["على تاريخ السوق: المؤشر بإغلاقه الرسمي، وسعر العقد محسوب من VIX1D."] if q.get("replay") else [f"محاكاة بسعر عرض IBKR: {pair(s['px'] for s in sides)}."] if q.get("sim") else [])],
+                  src="rng", px=px, kind="option", fee=fee, at=q.get("at") or T._iso())
         p.update(auto=True, managed=True, rng=True, sides=sides, close=q["end"], v1d=q["vol"], win=round(100 * n * len(sides) - p["cost"], 2), loss=round(100 * n * (len(sides) - 1) - p["cost"], 2),
                  **({} if q.get("sim") else {"bk": {"sleeve": "main", "state": "held", "fill_qty": n, "fill_px": px, "fee_in": fee}}))
         out.append(p)

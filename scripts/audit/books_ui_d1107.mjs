@@ -2,6 +2,7 @@
 // D1107 · D1114 — محفظتا صقر الأمريكيّ (المالك 2026-12-22: «حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ التجارب على محفظة صقر العادية»)
 //  ١ بلا محفظة تجاربَ لا مبدّل · ٢ ومتى وُجدت: مبدّلٌ باسمَي المحفظتين، و«محاكاة» على اسم التجارب وقلبها، ولا «وسيط» فيها
 //  ٧ ‏D1114 «تنبيهات الراصد» في «الصفقات»: مطويّةٌ بعددها، وتُفتح على جهتيها بأسعارها الآن وأعلى ما بلغته، وسطرُ اتّجاه اليوم في التجارب وحدها
+//  ٨ ‏D1120 ومتى بدأت على تاريخ السوق: ختمُ القلب يقوله، وعنوانُ صفقاتها يذكر يومَ بدايتها، وكلُّ صفقةِ عقدٍ تقول إنّ سعره محسوب
 //  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده، ومسارُ الراصد بين العاملة في التجارب · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
 //    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد · ٥ محفظةُ الأساسيّ: مسارُ الارتداد وحده، وقيمتُها تُعرض ولا تُكتب · ٦ اللمسُ والخطُّ والتباينُ والحركة
 //    node scripts/audit/books_ui_d1107.mjs        (‏SHOTS=مجلّد لحفظ الصور)
@@ -66,8 +67,11 @@ const ST = (m, mode, set) => {
     health: {}, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], tiers: [[500, 0.5, 2]] },
     path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "scale" }, trend: { full: 1000, mode: "scale" } },
     weeks: [{ from: "2026-12-21", to: "2026-12-25", pct: 0, pl: 0, now: true }], goals: { total: { ...goal, steps: [30, 50, 100] }, week: goal, day: { pct: null, was: 0, next: 30, n: 0, open: false } }, dip: null, rng: null, sleeves: null,
+    ...(lab && mode === "past" ? { replay: { from: "2026-01-02", to: "2026-12-22", n: 2 }, started: "2026-01-02T09:30:00-05:00", closed: [PAST(19.82, 6), PAST(-80.18, 4)], n_closed: 2, wins: 1, losses: 1, win_rate: 50, realized: -60.36 } : null),
     fwd: lab ? { at: iso(now - 3e5), regime: null, want: "put", open: 0, today: 0, bought: 0, skipped: {}, move: -0.95 } : null };
 };
+const PAST = (pl, i) => ({ id: `p${i}`, kind: "option", contract: `XSPBW 2026-12-1${i} 727C`, symbol: "S&P 500", name: "عند 7,270 فأعلى", type: "range", expiry: `2026-12-1${i}`, qty: 1, entry_px: .8, cost: 80.18, fee_in: .18, fee_out: 0, opened: `2026-12-1${i}T16:00:00-05:00`, closed: `2026-12-1${i + 1}T16:00:00-05:00`,
+  exit_px: pl > 0 ? 1 : 0, proceeds: 80.18 + pl, pl, pl_pct: +(pl / .8018).toFixed(1), reason: "settled", reason_ar: "حُسمت بإغلاق المؤشر", why: [], src: "rng", rng: true, replay: true, sides: [{ right: "C", k: 727, px: .8 }], close: `2026-12-1${i + 1}T16:00:00-05:00` });
 const BK = mode => ({ linked: true, connected: true, stale: null, err: null, health: { readonly: mode === "stop", live: mode !== "none" && mode !== "both" }, snapshot: { account: "U•••88", paper: mode === "none" || mode === "both", ccy: "USD", at: iso(now - 4e4),
   summary: { NetLiquidation: 213.479, TotalCashValue: 213.479, SettledCash: 213.479 }, pnl: { daily: 0, unreal: 0, real: 0 }, positions: [], orders: [], fills: [] } });
 const row = (sym, t, k, prem, entry, cur, peak) => ({ contract: `${sym}261222${t === "put" ? "P" : "C"}${String(k * 1000).padStart(8, "0")}`, symbol: sym, type: t, strike: k, expiry: "2026-12-22", prem, entry, cur, peak_pct: peak, now_pct: +((cur / entry - 1) * 100).toFixed(1), at: iso(now - 6e6) });
@@ -133,8 +137,14 @@ const board = (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page
   say(!a.day && /^تنبيهات الراصدعقود بيع باتجاه اليوم-0\.95%±0\.30%0\.00%$/.test(d.day.replace(/ (?=[-±0])/g, "")) && /لا تنبيه يوافق حد اليوم/.test(d.why) && okFit(f2), `${l}: ٧ب واتّجاهُ اليوم وسببُ الامتناع في محفظة التجارب وحدها`, JSON.stringify([a.day, d.day, d.why, f2]));
 });
 await board(PHONE, "dark", "الجوال · داكن");
+const past = (vp, theme, l) => scene({ mode: "past", vp, theme }, async ({ page, go, book, see, shot, errs }) => {
+  await book("lab"); const a = await see(), f1 = await fit(page); await shot("past"); await go("trade"); await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(500);
+  const b = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { head: t('[data-role="su-replay"]'), det: t('[data-role="su-closed-det"][data-open="1"] .su-exit') }; }), f2 = await fit(page); await shot("past-trade");
+  say(a.stamp === "على تاريخ السوق" && b.head === "على تاريخ السوق منذ 02/01/2026" && /على تاريخ السوق، وسعر العقد محسوب$/.test(b.det) && !/IBKR/.test(b.det) && okFit(f1) && okFit(f2) && !errs.length, `${l}: ٨ محفظةُ التجارب على تاريخ السوق: الختمُ ويومُ البداية وسعرُ العقد المحسوب ظاهرة`, JSON.stringify([a.stamp, b, f1, f2]));
+});
+await past(PHONE, "light", "الجوال · فاتح");
 await Promise.all([
-  both(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
+  both(DESK, "dark", "الحاسوب · داكن"), past(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
   scene({ mode: "stop", theme: "dark" }, async ({ page, see, shot, posts, errs }) => {
     const a = await see(); await shot("stop"); await page.locator('[data-role="su-stop-go"]').click().catch(() => {}); await sleep(700);
     const cash = await page.locator('[data-role="sq-start-cash"]').textContent().catch(() => ""), f = await fit(page), n0 = posts.length;

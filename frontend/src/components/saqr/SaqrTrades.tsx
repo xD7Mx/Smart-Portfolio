@@ -127,7 +127,7 @@ function ClosedRow({ c, s }: { c: SClosed; s: SaqrState }) {
           <div><dt>الحصيلة</dt><dd><Num v={usd(c.proceeds)} /></dd></div>
           <div><dt>العمولات</dt><dd>{c.fee_in == null && c.fee_out == null ? <span className="su-na">غير متوفّر</span> : <Num v={usd(fees)} />}</dd></div>
         </dl>
-        <p className="su-exit">{PATH_NAMES[pathOf(c)]} · {c.reason_ar} · {byBroker(c) ? <>نُفّذت في <Num v="IBKR" /></> : "محاكاة بأسعار السوق"}</p>
+        <p className="su-exit">{PATH_NAMES[pathOf(c)]} · {c.reason_ar} · {byBroker(c) ? <>نُفّذت في <Num v="IBKR" /></> : c.replay ? `على تاريخ السوق${c.rng ? "، وسعر العقد محسوب" : ""}` : "محاكاة بأسعار السوق"}</p>
       </div></div>
     </Fragment>
   );
@@ -155,7 +155,7 @@ export default function SaqrTrades({ s, owner, ses, statement }: { s: SaqrState;
       <PendingOrders s={s} owner={owner} />
       {!held1 && open}
       <section className="su-sec" data-role="su-closed">
-        <header className="su-h"><h3>الصفقات المغلقة</h3></header>
+        <header className="su-h"><h3>الصفقات المغلقة</h3>{s.replay && <span className="su-note" data-role="su-replay">على تاريخ السوق منذ <Num v={s.replay.from.split("-").reverse().join("/")} /></span>}</header>
         {s.n_closed > 0 && <dl className="su-facts four" data-role="su-closed-sum">
           <div><dt>عددها</dt><dd><Num v={`${s.n_closed}`} /></dd></div>
           <div><dt>نسبة الفوز</dt><dd><Num v={s.win_rate == null ? "—" : `${s.win_rate.toFixed(0)}%`} /></dd></div>

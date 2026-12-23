@@ -512,6 +512,7 @@ check([r for r in refuse if r[0] == "us"] == [("us", False)] * 3 and [r for r in
       "٥ج وما يُرفض على الأساسيّ (مسارٌ آخر · قيمةٌ تُكتب · مركزٌ يدويّ) يُقبل في محفظة التجارب وحدها — ولا وسيطَ يُفعَّل لها", [refuse, sim_])
 
 # ٦ النطاقُ اليوميّ بعرض IBKR
+SOLO, RG.solo = RG.solo, lambda _s: False          # ‏D1120: ومن ٦ إلى ٦ح تسجيلُ النطاق نفسُه — وقاعدةُ محفظة التجارب في ٦ط
 CALLS, RG.CALLS = RG.CALLS, 0.0                    # ‏D1116: حتى ٦و النطاقُ وحده، ثمّ القاعدةُ كاملة
 base_lab = T.fresh(1000.0, True, "lab")
 base_lab["settings"] = {"dip": True, "rng": True}
@@ -570,6 +571,10 @@ check(len(p4) == 1 and [(x_["right"], x_["k"]) for x_ in p4[0]["sides"]] == [("C
       and not p5 and "غير متسقة" in odd4["rng_meta"]["why"] and not p6 and "0.95$ للعقد فوق الحدّ 0.85$" in above["rng_meta"]["why"] and [(len(x_["sides"]), x_["cost"]) for x_ in p7] == [(1, round(80 + RG.FEE, 2))] and set(g4.calls) == {("lab", "/quotes")}
       and [(x_["name"], x_["cost"]) for x_ in p8] == [("بين 7,270 و7,340", c0), ("عند 7,260 فأعلى", round(80 + RG.FEE, 2))] and full["cash"] == round(1000 - c0 - 80 - RG.FEE, 2) and g8.calls == [("lab", "/quotes")],
       "٦ح ‏(‏D1116) ومن 140$ و200$ عقدٌ واحدٌ بعرضه الحقيقيّ، ومن 1,000$ نطاقٌ وعقدٌ معه بنداءٍ واحد — وعرضٌ دون ما يكون سوقاً أو فوق الحدّ لا يُسجَّل", [solo["rng_meta"]["why"], above["rng_meta"]["why"]])
+RG.solo = SOLO
+big, _g, p9 = night(cash=1300.0)
+check(RG.solo({"market": "lab"}) and not RG.solo({"market": "us"}) and [[(x_["right"], x_["k"]) for x_ in p_["sides"]] for p_ in p9] == [[("C", 727)]] and p9[0]["qty"] == 3 and big["cash"] == round(1300 - 3 * 80 - 3 * RG.FEE, 2),
+      "٦ط ‏(‏D1120) ومحفظةُ التجارب عقدُ الصعود وحده بخُمس المحفظة، بلا نطاق — والحسابُ المربوط بقاعدته", [(x_["name"], x_["qty"]) for x_ in p9])
 settings.IBKR_BRIDGE_TOKEN = None
 s = copy.deepcopy(base_lab)
 put(s, "ledger_lab.json")

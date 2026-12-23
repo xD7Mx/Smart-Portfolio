@@ -2803,7 +2803,7 @@ async def saqr_capital(payload: dict):
     if old.get("positions") and not (payload or {}).get("force") and not SQ.unclosable(old):   # ‏D1055: المحفظةُ الجديدة لا تترك مركزاً قائماً بلا متابعة — إلا بمهمّة المالك (‏D920)، أو والمربوطُ الآن غيرُ حسابه (‏D1107)
         raise HTTPException(status_code=409, detail="أغلقِ المراكزَ المفتوحة أوّلاً — لا تبدأ محفظةٌ جديدة ومراكزُها قائمة.")
     try:
-        await SQ.set_capital(amount, m)
+        await SQ.set_capital(amount, m, str((payload or {}).get("replay") or "") or None)   # ‏D1120
     except ValueError as e:                                       # ‏D1098: أمرٌ في مزاد الإغلاق لم يُعرف ما نُفّذ منه بعد
         raise HTTPException(status_code=409, detail=str(e))
     return success_response(SQ.view(m))
