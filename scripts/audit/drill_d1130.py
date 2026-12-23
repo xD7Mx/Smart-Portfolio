@@ -3,12 +3,12 @@
 
 حسابٌ وهميٌّ كحساب IBKR أمامه حدودُ الوسيط الحقيقيّة وشيفرةُ صقر نفسُها، ويُدار دقيقةً دقيقةً على أيّام التداول الآتية — وبينها جلسةٌ مختصرةٌ وعطلتان:
 
-  ١ أربعةُ عقودٍ في الليلة (‏D1136) بدرجاتٍ مختلفة، بأوامرَ يقبلها الوسيط، حتى عشر عملياتٍ نظيفة ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وما دُفع
-  ٢ الأمرُ والدرجةُ وحدُّ السعر هي ما يرسله مسارُ صقر — لا طريقَ ثانياً
+  ١ خمسةُ أوامرَ في الليلة (‏D1136 · ‏D1137) بحدودٍ متجاورة، في كلٍّ عقدان يقبلهما الوسيط، حتى عشر عملياتٍ نظيفة ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وبالإغلاق الرسميّ
+  ٢ القراءةُ والدرجةُ والأمرُ والحسمُ من ‏saqr_range و‏saqr_spread — لا طريقَ ثانياً، وحدُّ المسار محفوظٌ مع كلّ أمر
   ٣ ما طلب السوقُ فيه أكثرَ من الحدّ لا يُعدّ خطأً ولا عملية، ويُلغى أمرُه بعد الإغلاق
   ٤ أمرٌ لم يصل، وعقدٌ نُفّذ وليس في الحساب، وعقدٌ بقي بعد انتهائه: يبدأ العدُّ من جديدٍ بسببه
-  ٥ ردٌّ ضاع أو بوّابةٌ انقطعت ⇐ لا أمرَ ثانياً، ويُعرف التنفيذُ في اليوم التالي
-  ٦ ينتظر قرارَ صقر ولا يشتري درجتَه، ولا يمسّ محفظتَه
+  ٥ ردٌّ ضاع أو بوّابةٌ انقطعت ⇐ لا أمرَ ثانياً، ويُعرف التنفيذُ في اليوم التالي — وسعرُه غيرُ متوفّر فلا ربحَ يُقال
+  ٦ ينتظر قرارَ صقر ولا يمسّ محفظتَه
   ٧ إيقافُ المالك الأوامرَ أو فكُّه الربطَ يوقفه ويلغي المعلَّق بلا خطأ، ولا يعمل على الأساسيّ ولا على حسابٍ غير تجريبيّ
   ٨ في عمل الدقيقة نفسِه بعد صقر، في محاولةٍ مستقلّة — وتقرؤه شاشةُ الوسيط
 
@@ -34,6 +34,7 @@ from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import broker_mirror as BM        # noqa: E402
 from app.services import saqr_range as RG           # noqa: E402
+from app.services import saqr_spread as SS          # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
@@ -52,7 +53,7 @@ def check(ok, label, detail=""):
 
 
 class Account:
-    """العقدُ يُنفَّذ بسعر السوق متى كان دون حدّ الأمر، ويخرج من الحساب ليلةَ انتهائه — وكلُّ أمرٍ وكلُّ قراءةِ عرضٍ تمرّ بحدود الوسيط."""
+    """العقدان يُنفَّذان معاً متى كانت كلفتُهما دون حدّ الأمر، ويتقاصّ ما بيع في أمرٍ وما اشتُري في جاره، ويخرج ما بقي ليلةَ انتهائه — وكلُّ أمرٍ وكلُّ قراءةِ عرضٍ تمرّ بحدود الوسيط."""
 
     def __init__(self, ask=0.78):
         self.ask, self.own, self.orders, self.fills, self.log, self.cancelled = ask, {}, [], [], [], []
@@ -79,10 +80,17 @@ class Account:
 
     def trade(self):
         for o in list(self.orders):
-            if self.ask is not None and self.ask <= o["lmt"]:
-                self.orders.remove(o)
-                self.own[(o["expiry"], o["right"], o["strike"])] = self.ask * 100 + 0.178
-                self.fills.append({"sec": "OPT", "sym": "XSPBW", "ref": o["ref"], "side": "BOT", "qty": 1.0, "px": self.ask, "fee": None if self.fee_late else 0.178})
+            ask = self.ask(o["strike"]) if callable(self.ask) else self.ask
+            if ask is None or ask > o["lmt"]:
+                continue
+            self.orders.remove(o)
+            row = {"sym": "XSP", "expiry": o["expiry"], "ref": o["ref"], "qty": 1.0}
+            self.fills.append({**row, "sec": "BAG", "right": None, "strike": None, "side": "BOT", "px": round(ask - 1, 2), "fee": None})
+            for k, side, n, px in ((o["low"], "BOT", 1, 0.2), (o["strike"], "SLD", -1, round(1.2 - ask, 2))):
+                key = o["expiry"], k
+                self.own[key] = self.own.get(key, 0) + n
+                self.fills.append({**row, "sec": "OPT", "right": "P", "strike": k, "side": side, "px": px, "fee": None if self.fee_late else 1.1})
+            self.own = {k: v for k, v in self.own.items() if v}
 
     async def cancel(self, prefix):
         self.cancelled.append(prefix)
@@ -92,12 +100,12 @@ class Account:
 
     async def quotes(self, legs):
         g, err = BR.check_quotes({"legs": legs})
-        return (None, err) if err else ([{**x, "ask": 0.81, "bid": 0.78, "ask_size": 9, "type": 3} for x in g], None)
+        return (None, err) if err else ([{**x, "bid": round((x["strike"] - 700) / 5 + 0.05, 2), "ask": round((x["strike"] - 700) / 5 + 0.06, 2), "ask_size": 9, "type": 3} for x in g], None)
 
     async def snapshot(self, wait=30.0):
         if self.down:
             return None, "البوّابةُ غيرُ متّصلة"
-        pos = [{"sec": "OPT", "sym": "XSPBW", "expiry": e, "right": r, "strike": k, "qty": 1.0, "avg": v, "px": 0.8} for (e, r, k), v in self.own.items()]
+        pos = [{"sec": "OPT", "sym": "XSP", "expiry": e, "right": "P", "strike": k, "qty": float(n), "avg": 30.0, "px": 0.3} for (e, k), n in self.own.items()]
         return {"paper": self.paper, "account": self.name, "positions": pos, "orders": [dict(o) for o in self.orders], "fills": [dict(f) for f in self.fills], "history": [], "summary": {}}, None
 
     def night(self, day):
@@ -150,65 +158,66 @@ def run(days, A, st=None, before=None, saqr=True, fresh=True):
 
 
 # ١ عشرُ عمليات
-BOX["close"] = {"2026-12-29": 7100.0}                            # ليلةٌ خاسرة: أُغلق المؤشّرُ دون الدرجات
+BOX["close"] = {"2026-12-28": 7265.0}                            # ليلةٌ بين الحدود: ما فوقه يُخسر، وعقدا 7,270 يدفعان نصفَهما، وما دونه يربح
 A, st = Account(), ledger()
 d = run(DAYS[:9], A, st)
 rows = d["rows"]
-by = {r["exp"]: [y["pl"] for y in rows if y["exp"] == r["exp"]] for r in rows}
+by = {r["exp"]: {y["k"]: y["pl"] for y in rows if y["exp"] == r["exp"]} for r in rows}
 v = BX.view()
-check(d["clean"] == 10 and d["done"] and len(rows) == 10 and all(r["state"] == "done" for r in rows) and [r["date"] for r in rows] == [x.isoformat() for x, n in zip(DAYS, (4, 4, 2)) for _ in range(n)] and rows[0]["exp"] == "2026-12-24"
-      and rows[4]["date"] == "2026-12-24" and rows[4]["exp"] == "2026-12-28" and by["2026-12-24"] == [21.82] * 4 and by["2026-12-29"] == [-78.18] * 2 and [r["id"] for r in rows[-2:]] == ["b", "a"] and not A.own and not A.orders,
-      "١ أربعةُ عقودٍ كلَّ ليلةٍ حتى عشر عملياتٍ نظيفةٍ في ثلاث ليالٍ ثمّ ينتهي وحده، وما يُتمّ العشرَ على بُعدَي المسار نفسِه — والربحُ والخسارةُ بما نُفّذ وما دُفع، والخاسرُ عمليةٌ نظيفة", f"{DAYS[0]} إلى {rows[-1]['exp']} · {by}")
-check(all(len({y["k"] for y in rows if y["date"] == r["date"]}) == sum(y["date"] == r["date"] for y in rows) for r in rows) and [r["k"] for r in rows[:4]] == [727, 726, 728, 725] and all(r["ask"] == 0.81 and r["bid"] == 0.78 and r["fee"] == 0.18 for r in rows) and v["clean"] == 10 and v["done"] and len(v["rows"]) == 4
-      and v["rows"][0]["exp"] == rows[-1]["exp"] and v["rows"][0]["k"] == rows[-1]["k"] * 10, "١ب وأربعُ درجاتٍ مختلفة، وعرضُ السوق وطلبُه وقتَ الشراء محفوظان، والأحدثُ أوّلاً في الشاشة", v["rows"][0])
+check(d["clean"] == 10 and d["done"] and len(rows) == 10 and all(r["state"] == "done" for r in rows) and [r["date"] for r in rows] == [x.isoformat() for x in DAYS[:2] for _ in range(5)] and rows[0]["exp"] == "2026-12-24"
+      and rows[5]["date"] == "2026-12-24" and rows[5]["exp"] == "2026-12-28" and by["2026-12-24"] == {k: 19.8 for k in (727, 726, 728, 725, 729)} and by["2026-12-28"] == {727: -30.2, 726: 19.8, 728: -80.2, 725: 19.8, 729: -80.2}
+      and not A.own and not A.orders and all("out" in r and r["out"] for r in rows[:5]),
+      "١ خمسةُ أوامرَ كلَّ ليلةٍ حتى عشر عملياتٍ نظيفةٍ في ليلتين ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وعمولتِه وبالإغلاق الرسميّ، وما بين الحدّين بقدره", [d["clean"], by])
+check([r["k"] for r in rows[:5]] == [727, 726, 728, 725, 729] and all(r["ask"] == 0.81 and r["bid"] == 0.79 and r["fee"] == 2.2 and r["px"] == 0.78 for r in rows) and v["clean"] == 10 and v["done"] and len(v["rows"]) == 5
+      and v["rows"][0]["exp"] == rows[-1]["exp"] and v["rows"][0]["k"] == rows[-1]["k"] * 10, "١ب وخمسةُ حدودٍ متجاورة، وكلفةُ السوق وقتَ الشراء محفوظة، والأحدثُ أوّلاً في الشاشة", [(r["k"], r.get("ask"), r.get("bid"), r["fee"]) for r in rows[:5]])
 
 # ٢ الطريقُ نفسُه
 o, r = A.log[0], rows[0]
 want = RG.one(7310.0, 12.0, down=RG.HOT_DOWN)
-q = {"exp": "2026-12-24", "acct": "paper", "legs": []}
-leg = {"id": "C", "right": "C", "k": r["k"], "cap": r["cap"], "qty": 1, "ref": o["ref"]}
-src = (ROOT / "backend/app/services/saqr_range.py").read_text(encoding="utf-8")
+src = (ROOT / "backend/app/services/saqr_spread.py").read_text(encoding="utf-8")
 mine = (ROOT / "backend/app/services/broker_drill_idx.py").read_text(encoding="utf-8")
-check(o == RG.order(q, leg) and (r["k"], r["cap"]) == (want["k"], want["cap"]) and o["ref"] == "saqr:test:idx-2026-12-23-b:in" and o["qty"] == 1 and o["lmt"] == want["cap"] and "BK.place(order(q, g))" in src and mine.count("BK.place(") == 1
-      and "BK.place(RG.order(" in mine and all(f"RG.{f}(" in mine for f in ("read", "one", "filled", "close_of", "paid")) and '"XSPBW"' not in mine,
-      "٢ الأمرُ والدرجةُ وحدُّ السعر والقراءةُ والحسمُ من مسار صقر نفسِه", o)
+check(o == SS.order(r, r) and r["k"] == want["k"] and o["ref"] == "saqr:test:idx-2026-12-23-a:in" and o["qty"] == 1 and o["lmt"] == BX.LIMIT == 0.95 and r["rule"] == SS.one(7310.0, 12.0, down=RG.HOT_DOWN)["cap"] < BX.LIMIT
+      and rows[4]["rule"] is None and mine.count("BK.place(") == 1 and "BK.place(SS.order(" in mine and all(f"RG.{f}(" in mine for f in ("read", "one", "close_of")) and all(f"SS.{f}(" in mine for f in ("filled", "inside", "held", "paid", "limit"))
+      and '"XSP' not in mine and "RG.one(" in src, "٢ القراءةُ والدرجةُ والإغلاقُ من مسار صقر، والأمرُ والتنفيذُ والحسمُ من عقديه — وحدُّ المسار محفوظٌ مع الأمر", [o, r["rule"]])
 
 # ٣ السوقُ أغلى من الحدّ
 BOX["close"] = {}
 A = Account(ask=0.97)
 d = run(DAYS[:1], A)
-check(d["clean"] == 0 and [r["state"] for r in d["rows"]] == ["missed"] * 4 and "طلب السوق فوق حدّ السعر" in d["why"] and "من جديد" not in d["why"] and A.cancelled == ["saqr:test:idx-2026-12-23"] and not A.orders and len({o["ref"] for o in A.log}) == 4,
+check(d["clean"] == 0 and [r["state"] for r in d["rows"]] == ["missed"] * 5 and "طلب السوق فوق حدّ السعر" in d["why"] and "من جديد" not in d["why"] and A.cancelled == ["saqr:test:idx-2026-12-23"] and not A.orders and len({o["ref"] for o in A.log}) == 5,
       "٣ ما طلب السوقُ فيه أكثرَ من الحدّ يُلغى بعد الإغلاق، ولا يُعدّ خطأً ولا عملية", d["why"])
 A.ask = 0.78
 d = run(DAYS[1:3], A, fresh=False)
-check(d["clean"] == 4 and d["why"] is None, "٣ب والليلةُ التالية تُعاد المحاولة", d["clean"])
-caps_ = {r["id"]: r["cap"] for r in d["rows"][-4:]}
-A = Account(ask=round((caps_["b"] + caps_["a"]) / 2, 2))
+check(d["clean"] == 5 and d["why"] is None, "٣ب والليلةُ التالية تُعاد المحاولة", d["clean"])
+A = Account(ask=lambda k: 0.97 if k in (725, 727) else 0.9)      # الأبعدُ والأوسطُ فوق الحدّ
 d = run(DAYS[:2], A)
-check(caps_["c"] < caps_["b"] < A.ask <= caps_["a"] <= caps_["d"] and [r["state"] for r in d["rows"]] == ["missed", "done", "missed", "done", "missed", "held", "missed", "held"] and d["clean"] == 2 and "7,280" in d["why"], "٣ج وما بلغ حدَّه من العقود سُجّل وحده وعُدّ وحده", [caps_, A.ask, d["why"]])
+check([(r["k"], r["state"]) for r in d["rows"][:5]] == [(727, "missed"), (726, "done"), (728, "done"), (725, "missed"), (729, "done")] and [r["state"] for r in d["rows"][5:]] == ["missed", "held", "held", "missed", "held"]
+      and d["clean"] == 3 and "7,250" in d["why"] and A.own == {("20261228", 729.0): -1, ("20261228", 727.0): 1, ("20261228", 726.0): -1, ("20261228", 725.0): 1},
+      "٣ج وما بلغ حدَّه يُشترى وحده، وما تقاصّ من عقود الأوامر المتجاورة في الحساب لا يُظنّ غائباً", [[(r["k"], r["state"]) for r in d["rows"]], d["clean"], A.own])
 
 
 # ٤ الأخطاء
 def broken(**kw):
     A = Account()
-    run(DAYS[:2], A)                                             # أربعُ عملياتٍ نظيفة وعقودُ الليلة الثانية قائمة
+    run(DAYS[:2], A)                                             # خمسُ عملياتٍ نظيفة وعقودُ الليلة الثانية قائمة
     return A
 
 
 A = broken()
 c0 = BX.load()["clean"]
+A = Account()
 A.refuse = True
-d = run(DAYS[2:3], A, fresh=False)
-a4 = d["clean"], d["why"], [r["state"] for r in d["rows"][-2:]]
+d = run(DAYS[:1], A)
+a4 = d["clean"], d["why"], [r["state"] for r in d["rows"][-5:]]
 A = broken()
-A.own = {}
+A.own = {("20261228", 729.0): -1, ("20261228", 728.0): 1, ("20261228", 727.0): -1, ("20261228", 724.0): 1}   # غاب عقدا 7,280 وحدهما
 d = run(DAYS[2:3], A, fresh=False)
-b4 = d["why"], [r["state"] for r in d["rows"]]
+b4 = d["why"], [(r["k"], r["state"]) for r in d["rows"][5:10]]
 A = Account()
 A.keep = True
 d = run(DAYS[:3], A)
 c4 = d["why"]
-check(c0 == 4 and a4[2] == ["missed"] * 2 and "لم يصل أمره إلى الوسيط (رفضته IBKR (الرمز 201))، فبدأ العدّ من جديد." in a4[1] and "نُفّذ وليس في الحساب، فبدأ العدّ من جديد." in b4[0] and b4[1][4:8] == ["lost"] * 4 and "باقٍ في الحساب بعد انتهائه، فبدأ العدّ من جديد." in c4,
+check(c0 == 5 and a4[0] == 0 and a4[2] == ["missed"] * 5 and "لم يصل أمره إلى الوسيط (رفضته IBKR (الرمز 201))، فبدأ العدّ من جديد." in a4[1] and "نُفّذ وليس في الحساب، فبدأ العدّ من جديد." in b4[0] and "7,280" in b4[0] and dict(b4[1])[728] == "lost" and [s for k, s in b4[1] if k != 728] == ["done"] * 4 and "باقٍ في الحساب بعد انتهائه، فبدأ العدّ من جديد." in c4,
       "٤ أمرٌ رُفض، وعقدٌ نُفّذ وليس في الحساب، وعقدٌ بقي بعد انتهائه: يبدأ العدُّ من جديدٍ ويُقال السبب", [a4, b4[0], c4])
 
 # ٥ الانقطاع
@@ -230,11 +239,11 @@ def back(i, m):
     A.down = i == 0 and m > -5
 A.fee_late = False
 d = run(DAYS[:2], A, before=back)
-g5 = d["clean"], [(r["state"], r["px"], r["fee"]) for r in d["rows"][:4]]
+g5 = d["clean"], [(r["state"], r["px"], r["fee"], r["pl"]) for r in d["rows"][:5]]
 A = Account()
 A.down = True
 d = run(DAYS[:1], A)
-check(e5 == (4, 4, ["held"] * 4, [RG.FEE] * 4) and f5[0][:4] == ["missed"] * 4 and "ولا يُعرف ما نُفّذ منه، فبدأ العدّ من جديد" in f5[1] and g5 == (4, [("done", 0.7818, 0.0)] * 4) and not d["rows"] and "ينتظر الاتصال بالوسيط" in d["why"] and d["day"] is None,
+check(e5 == (5, 2, ["held"] * 5, [SS.FEE] * 5) and f5[0][:5] == ["missed"] * 5 and "ولا يُعرف ما نُفّذ منه، فبدأ العدّ من جديد" in f5[1] and g5 == (5, [("done", None, None, None)] * 5) and not d["rows"] and "ينتظر الاتصال بالوسيط" in d["why"] and d["day"] is None,
       "٥ ردٌّ ضاع لا يُنشئ أمراً ثانياً، والتنفيذُ يُعرف في اليوم التالي بعد الانقطاع، وما لا يُعرف يُقال، وبلا اتّصالٍ يُنتظر", [e5, f5, g5, d["why"]])
 
 # ٦ صقرُ أوّلاً
@@ -247,8 +256,8 @@ was = {k: str(x) for k, x in st.items() if k != "rng_meta"}
 A = Account()
 d = run(DAYS[:1], A, st)
 ks = [r["k"] for r in d["rows"]]
-check(not none["rows"] and none["day"] is None and want["k"] not in ks and ks == [want["k"] - 1, want["k"] - 2, want["k"] + 1] and RG.one(7310.0, 12.0, want["k"] - 2) is None and {k: str(x) for k, x in st.items() if k != "rng_meta"} == was,
-      "٦ ينتظر قرارَ صقر، ولا يشتري درجةً اشتراها ولا درجةً خارج المدى المقيس، ولا يمسّ محفظتَه", ks)
+check(not none["rows"] and none["day"] is None and ks == [727, 726, 728, 725, 729] and {k: str(x) for k, x in st.items() if k != "rng_meta"} == was,
+      "٦ ينتظر قرارَ صقر، ولا يمسّ محفظتَه", ks)
 
 # ٧ الإيقاف
 A = Account(ask=0.97)
@@ -271,7 +280,7 @@ no3 = run(DAYS[:1], A)["rows"], len(A.log)
 live0, BK.live = BK.live, lambda: True
 no4 = run(DAYS[:1], Account())["rows"], BX.view()
 BK.live = live0
-check(h7 == (["missed"] * 4, None, 0, True, 4) and no == no2 == no3 == ([], 0) and no4 == ([], None), "٧ إيقافُ الأوامر أو فكُّ الربط يوقفه ويلغي المعلَّق بلا خطأ، ولا أمرَ إلى الأساسيّ ولا إلى حسابٍ غير تجريبيّ", [h7, no, no2, no3, no4])
+check(h7 == (["missed"] * 5, None, 0, True, 5) and no == no2 == no3 == ([], 0) and no4 == ([], None), "٧ إيقافُ الأوامر أو فكُّ الربط يوقفه ويلغي المعلَّق بلا خطأ، ولا أمرَ إلى الأساسيّ ولا إلى حسابٍ غير تجريبيّ", [h7, no, no2, no3, no4])
 
 # ٨ في العمل نفسِه
 from app.scheduler import scheduler as SC           # noqa: E402

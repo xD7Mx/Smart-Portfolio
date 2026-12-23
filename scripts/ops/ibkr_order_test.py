@@ -14,8 +14,11 @@
           وعقدان لأجل الغد. ما نُفّذ يُطبع سعرُه ووقتُه، وما لم يُنفَّذ يبقى إلى الإغلاق — فوقتُ تنفيذه هو وقتُ ظهور السوق. وإعادتُه
           تقرأ ما جرى ولا تُرسل أمراً ثانياً.
 
+  spread: ‏D1137 عقدا XSP في أمرٍ واحد — أمرٌ حقيقيٌّ واحدٌ لأجل اليوم بطريق صقر (‏saqr_spread.order): أيُنفَّذ، وبكم، وكم عمولتُه، وكيف تقول IBKR تنفيذَه ومركزَه.
+          ولأجل اليوم وحده فيُحسم بعد ساعات ولا يلتقي بأوامر الامتحان الليليّ. وتشغيلُه ثانيةً في اليوم نفسِه يقرأ ما جرى ولا يُرسل أمراً ثانياً.
+
 للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
-    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx|next
+    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx|next|spread
 """
 import asyncio
 import sys
@@ -210,6 +213,48 @@ async def next_test() -> None:
     say(any("-near:" in str(r) or "-far:" in str(r) for r in done), "ولعقد الغد بائعٌ في جلسة اليوم")
 
 
+async def spread_test() -> None:
+    from app.services import saqr_spread as SS
+    from app.services import saqr_trader as T
+    from app.services.live_quote import yahoo_quotes
+    from app.services.market_session import NY
+    s = await snap()
+    say(str(s.get("account") or "").startswith("DU"), "متّصلٌ بالحساب التجريبيّ")
+    if not str(s.get("account") or "").startswith("DU"):
+        return
+    ny = T._now().astimezone(NY)
+    day, ref = ny.date().isoformat(), f"saqr:test:spr-{ny:%Y%m%d}:in"
+    sent = [x for k in ("orders", "history", "fills") for x in s.get(k) or [] if x.get("ref") == ref]
+    if not sent:
+        px = ((await yahoo_quotes(["^GSPC"])).get("^GSPC") or {}).get("regularMarketPrice")
+        if not px or not 9 * 60 + 35 <= ny.hour * 60 + ny.minute <= 15 * 60 + 50:
+            say(False, "سعرُ S&P 500 في الجلسة", f"{px} · {ny:%H:%M}")
+            return
+        k = int(px / 10) - 1
+        print(f"  S&P 500 عند {px:,.2f} · {ny:%H:%M} بتوقيت نيويورك")
+        r, e = await BK.place(SS.order({"exp": day}, {"k": k, "qty": 1, "cap": 0.97, "ref": ref}))
+        say(r is not None, f"أمرُ العقدين {k}/{k - SS.WIDE} لأجل {day} بكلفةٍ لا تجاوز 97$ وصل", f"{(r or {}).get('status')} · {e or ''}")
+        if r is None:
+            return
+    got = []
+    for _ in range(1 if sent else 6):
+        await asyncio.sleep(2 if sent else 8)
+        s = await snap()
+        got = [f for f in s.get("fills") or [] if f.get("ref") == ref]
+        if len(got) >= 3 and any(f.get("fee") for f in got):
+            break
+    for f in got:
+        print(f"  نُفّذ {f.get('sec')} {f.get('side')} {f.get('strike') or ''}{f.get('right') or ''} لأجل {f.get('expiry')} · {f.get('qty')} بسعر {f.get('px')} · {f.get('t')} · العمولة {f.get('fee')}")
+    for o in (s.get("orders") or []) + (s.get("history") or []):
+        if o.get("ref") == ref:
+            print(f"  الأمر: {o.get('sec')} · {o.get('status')} · حدُّه {o.get('lmt')} · نُفّذ {o.get('filled')} بمتوسّط {o.get('avg')}")
+    ks = [f["strike"] for f in got if f.get("side") == "SLD" and f.get("strike")] or [f["strike"] for f in got if f.get("strike")]
+    x = SS.filled(s, ref, max(ks)) if ks else None
+    say(x is not None, "قُرئ تنفيذُ العقدين كما يقرؤه صقر", f"العدد {x[0]} · الكلفة {x[1] * 100:.2f}$ · العمولة {x[2]}$" if x else "لم يُنفَّذ بعد")
+    if x:
+        say(max(ks) in SS.inside(s, day, [max(ks)]), "والعقدان في الحساب", str(SS.held(s, day)))
+
+
 async def exits_test() -> None:
     from app.services.market_session import NY
     ny = datetime.now(NY)
@@ -263,9 +308,9 @@ async def exits_test() -> None:
 
 
 mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
-TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test, "next": next_test}
+TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test, "next": next_test, "spread": spread_test}
 if mode not in TESTS:
-    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx أو next")
+    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx أو next أو spread")
     sys.exit(2)
 asyncio.run(TESTS[mode]())
 print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))

@@ -16,6 +16,7 @@
   ببصمته المحفوظة (‏IBKR_ACCT)، يبدأ قراءةً بلا أمر، ولا تعمل أوامرُه إلا بقرارٍ مستقلّ (‏IBKR_LIVE_ORDERS=yes) والبصمةُ محفوظة: أسهمُ المسار والعقدُ اليوميّ (‏D1133) وحدهما،
   بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
 - ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع. ‏D1133: وعلى الأساسيّ عقدُ صعودٍ واحدٌ وحده.
+- ‏D1137: وعقدا XSP العاديّان معاً في أمرٍ واحد (‏SPR) للتجريبيّ وحده — يُباع بوتُ الحدّ ويُشترى الذي تحته: ربحُه ربحُ العقد اليوميّ نفسُه، وله بائعٌ لجلسة الغد.
 """
 from __future__ import annotations
 
@@ -75,6 +76,9 @@ MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
 MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
 # ‏D1105: عقدُ النطاق اليوميّ الثنائيّ على XSP — شراءً وحده، ويُحسم عند انتهائه
 BIN = os.environ.get("IBKR_BIN", "XSPBW")
+# ‏D1137: والرهانُ نفسُه بعقدَي XSP العاديّين في أمرٍ واحد (يُباع بوتُ الحدّ ويُشترى الذي تحته) — أوروبيّان يُحسمان نقداً، ولهما بائعٌ لأجل الغد طوال الجلسة
+SPR = os.environ.get("IBKR_SPR", "XSP")
+SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "2"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
 LIVE_BIN = int(os.environ.get("IBKR_LIVE_BIN", "1"))      # ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى منه في أمرٍ على الأساسيّ
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
@@ -215,9 +219,17 @@ def is_binary(o: dict) -> bool:
     return o.get("sym") == BIN and re.fullmatch(r"\d{8}", str(o.get("expiry") or "")) is not None and o.get("right") in ("P", "C") and strike is not None and strike > 0 and strike * 2 == int(strike * 2)
 
 
+def is_plain(o: dict) -> bool:
+    """‏D1137: بوتُ XSP العاديّ بدرجةٍ صحيحة."""
+    strike = num(o.get("strike"))
+    return o.get("sym") == SPR and re.fullmatch(r"\d{8}", str(o.get("expiry") or "")) is not None and o.get("right") == "P" and strike is not None and strike > 0 and strike == int(strike)
+
+
 def check_quotes(o) -> tuple[list[dict] | None, str | None]:
-    """‏D1107: عقودٌ تُقرأ أسعارُها بلا أمر — العقدُ الثنائيُّ وحده، وأربعةٌ على الأكثر في الطلب."""
+    """‏D1107: عقودٌ تُقرأ أسعارُها بلا أمر — العقدُ الثنائيُّ وحده، وأربعةٌ على الأكثر في الطلب. ‏D1137: أو بوتُ XSP العاديّ، وستّةٌ على الأكثر."""
     legs = o.get("legs") if isinstance(o, dict) else None
+    if isinstance(legs, list) and 1 <= len(legs) <= 6 and all(isinstance(g, dict) and is_plain(g) for g in legs):
+        return [{"sym": SPR, "expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": "P"} for g in legs], None
     if not isinstance(legs, list) or not 1 <= len(legs) <= 4 or not all(isinstance(g, dict) and is_binary(g) for g in legs):
         return None, "العقدُ غيرُ مفهوم"
     return [{"expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": g["right"]} for g in legs], None
@@ -241,6 +253,26 @@ def check_binary(o: dict) -> tuple[dict | None, str | None]:
     return {"sec": "BIN", "ref": ref, "sym": BIN, "expiry": exp, "strike": strike, "right": o["right"], "side": "BUY", "qty": qty, "kind": "LMT", "lmt": round(lmt, 2), "gat": None, "oca": None, "tif": "DAY"}, None
 
 
+def check_spread(o: dict) -> tuple[dict | None, str | None]:
+    """‏D1137: عقدا XSP في أمرٍ واحد: يُباع بوتُ ‏strike ويُشترى بوتُ ‏low الذي تحته. و‏lmt أكثرُ ما يخسره الواحدُ من مئة (ما بين الدرجتين ناقص ما يُحصَّل) —
+    فهو ثمنُه كثمن العقد الثنائيّ، وسقوفُ الشراء عليه هي نفسُها."""
+    ref, hi, lo, qty, lmt = str(o.get("ref") or ""), num(o.get("strike")), num(o.get("low")), o.get("qty"), num(o.get("lmt"))
+    if not REF_RX.match(ref):
+        return None, "علامةُ الأمر ليست علامةَ صقر"
+    if not is_plain(o) or lo is None or lo != int(lo) or not 1 <= hi - lo <= SPR_WIDE:
+        return None, "العقدان غيرُ مفهومين"
+    if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_QTY:
+        return None, f"الكميّةُ خارج حدّها (1–{MAX_QTY})"
+    if o.get("side") != "BUY" or o.get("kind", "LMT") != "LMT" or o.get("tif", "DAY") != "DAY" or o.get("gat") or o.get("oca"):
+        return None, "أمرُ العقدين محدَّدُ السعر لليوم وحده"
+    if lmt is None or not 0.01 <= lmt <= hi - lo - 0.01 + 1e-9:
+        return None, "السعرُ المحدَّد غيرُ مقبول"
+    if qty * lmt * 100 > MAX_NOTIONAL:
+        return None, f"مبلغُ الأمر فوق حدّه ({MAX_NOTIONAL:,.0f}$)"
+    return {"sec": "SPR", "ref": ref, "sym": SPR, "expiry": str(o["expiry"]), "strike": hi, "low": lo, "right": "P", "side": "BUY", "qty": qty, "kind": "LMT", "lmt": round(lmt, 2),
+            "gat": None, "oca": None, "tif": "DAY"}, None
+
+
 def check_order(o) -> tuple[dict | None, str | None]:
     """‏D1070: أمرٌ صالحٌ بحدوده أو سببُ رفضه — دالّةٌ صافية يختبرها الحارس. عقودُ خيارات الأسهم الأمريكيّة، وأسهمُ صندوقَي الارتداد (‏D1098)."""
     if not isinstance(o, dict):
@@ -255,6 +287,8 @@ def check_order(o) -> tuple[dict | None, str | None]:
         return check_shares(o)
     if o.get("sec") == "BIN":
         return check_binary(o)
+    if o.get("sec") == "SPR":                                # في الأساسيّ رُدّ من قبل
+        return check_spread(o)
     ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
     if not REF_RX.match(ref):
         return None, "علامةُ الأمر ليست علامةَ صقر"
@@ -459,6 +493,15 @@ class Link:
             return 422, {"error": "مبلغُ الأمر مع المشتريات المعلّقة فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"
+        if q.get("sec") == "SPR":                        # ‏D1137: يُشترى الأدنى ويُباع الأعلى معاً — وسعرُ الأمر عند IBKR ما يُحصَّل بالسالب
+            from ib_async import ComboLeg, Contract
+            two = [Option(SPR, q["expiry"], k, "P", "SMART", multiplier="100", currency="USD", tradingClass=SPR) for k in (q["low"], q["strike"])]
+            await asyncio.wait_for(self.ib.qualifyContractsAsync(*two), 15)
+            if not all(getattr(x, "conId", 0) for x in two):
+                return 422, {"error": "أحدُ العقدين غيرُ موجودٍ عند IBKR"}
+            c = Contract(symbol=SPR, secType="BAG", exchange="SMART", currency="USD")
+            c.comboLegs = [ComboLeg(conId=x.conId, ratio=1, action=a, exchange="SMART") for x, a in zip(two, ("BUY", "SELL"))]
+            return await self._go(c, LimitOrder("BUY", q["qty"], round(q["lmt"] - (q["strike"] - q["low"]), 2)), q, today)
         c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD",
                                                                                                           **({"tradingClass": q["sym"]} if q.get("sec") == "BIN" else {}))
         got = await asyncio.wait_for(self.ib.qualifyContractsAsync(c), 15)
@@ -486,7 +529,11 @@ class Link:
         od = MarketOrder(q["side"], q["qty"]) if q["kind"] == "MKT" else LimitOrder(q["side"], q["qty"], q["lmt"])
         if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
             od.orderType = "LOC"
-        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], acct, False
+        return await self._go(c, od, q, today)
+
+    async def _go(self, c, od, q: dict, today: str) -> tuple[int, dict]:
+        """البابُ الواحدُ إلى IBKR — بعلامة الأمر ومدّته وحسابه."""
+        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], self.accts[0], False
         if q["gat"]:
             od.goodAfterTime = q["gat"]
         if q["oca"]:
@@ -514,7 +561,7 @@ class Link:
         if not self.connected():
             return 503, {"error": "البوّابةُ غيرُ متّصلة"}
         from ib_async import Option
-        cs = [Option(BIN, g["expiry"], g["strike"], g["right"], "CBOE", multiplier="100", currency="USD", tradingClass=BIN) for g in legs]
+        cs = [Option(g.get("sym") or BIN, g["expiry"], g["strike"], g["right"], "CBOE", multiplier="100", currency="USD", tradingClass=g.get("sym") or BIN) for g in legs]
         await asyncio.wait_for(self.ib.qualifyContractsAsync(*cs), 12)
         if not all(getattr(c, "conId", 0) for c in cs):
             return 422, {"error": "العقدُ غيرُ موجودٍ عند IBKR"}
@@ -596,8 +643,11 @@ class Link:
         # ‏D1087 (فحصُ منتصف الجلسة 2026-12-17: «Filled 0.0 / 0.0 · بلا سعرٍ ولا وقت»): الأوامرُ المكتملةُ من IBKR بلا حال تنفيذٍ ولا سجلّ —
         # الكميّةُ المنفّذة في ‏order.filledQuantity، والمتوسّطُ والوقتُ من تنفيذات اليوم بالمعرّف الدائم (‏permId)، وما لا مصدرَ له غيرُ متوفّر
         ex: dict = {}
+        bag = {f.execution.permId for f in fills if getattr(f.contract, "secType", "") == "BAG"}
         for f in fills:
             e = f.execution
+            if e.permId in bag and f.contract.secType != "BAG":      # ‏D1137: تنفيذا العقدين بمعرّف أمرهما — والسجلُّ بالأمر وحده
+                continue
             q, v, tm = ex.get(e.permId, (0.0, 0.0, None))
             ex[e.permId] = (q + (num(e.shares) or 0), v + (num(e.shares) or 0) * (num(e.price) or 0), max(x for x in (tm, e.time) if x) if (tm or e.time) else None)
         hist = []

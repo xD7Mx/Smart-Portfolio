@@ -69,11 +69,13 @@ const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 
   summary: { NetLiquidation: 1015725.38, TotalCashValue: 1014366.95, BuyingPower: null, AvailableFunds: null, ExcessLiquidity: null,
     GrossPositionValue: 120, UnrealizedPnL: 18, RealizedPnL: 0 },
   positions: [{ ...OPT, qty: 2, avg: 51.3, px: null, mv: 120, upnl: 17.4, rpnl: 0 }],
-  orders: [{ sym: "TQQQ", sec: "STK", ccy: "USD", side: "BUY", qty: 3, type: "LOC", lmt: 56.9, status: "PreSubmitted", ref: "saqr:main:dip-2026-12-22-TQQQ:in" }],   // ‏D1098: أمرُ مزاد الإغلاق
+  orders: [{ sym: "TQQQ", sec: "STK", ccy: "USD", side: "BUY", qty: 3, type: "LOC", lmt: 56.9, status: "PreSubmitted", ref: "saqr:main:dip-2026-12-22-TQQQ:in" },   // ‏D1098: أمرُ مزاد الإغلاق
+    { sym: "XSP", sec: "BAG", ccy: "USD", side: "BUY", qty: 1, type: "LMT", lmt: -0.05, status: "Submitted", ref: "saqr:test:idx-2026-12-23-a:in" }],   // ‏D1137: عقدان في أمر
   fills: [{ ...OPT, t: iso(now - 3600e3), side: "BOT", qty: 2, px: 0.51, ref: "saqr:main:f1:in", exec: "e1", fee: 1.3 }],
   pnl: { daily: 12.5, unreal: null, real: 0 },   // ‏D1067
   history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:main:f1:in", t: iso(now - 3600e3) },
-    { ...OPT, side: "BUY", qty: 1, type: "LMT", lmt: 0.4, status: "Cancelled", filled: 0, avg: null, ref: "saqr:f0", t: iso(now - 7200e3) }] };
+    { ...OPT, side: "BUY", qty: 1, type: "LMT", lmt: 0.4, status: "Cancelled", filled: 0, avg: null, ref: "saqr:f0", t: iso(now - 7200e3) },
+    { sym: "XSP", sec: "BAG", ccy: "USD", side: "BUY", qty: 1, type: "LMT", lmt: -0.05, status: "Filled", filled: 1, avg: -0.12, ref: "saqr:test:idx-2026-12-22-a:in", t: iso(now - 86400e3) }] };
 const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
   live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
@@ -174,11 +176,11 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     `${label}: ٢ج المركزُ باسم عقده وربحه ومتوسّطه للسهم الواحد كسعره (لا مضروباً في 100)، والسعرُ الغائب «غير متوفّر»، وتنفيذُ اليوم بسعره`, `${b.pos.slice(0, 90)} ‖ ${b.fills.slice(0, 70)}`);
   await to("trade");
   const od = await page.evaluate(() => document.querySelector('[data-role="sqb-orders"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
-  say(/شراء · TQQQ/.test(od) && /بسعر الإغلاق في حدّ \$56\.90/.test(od) && /بانتظار التفعيل/.test(od) && !/LOC|PreSubmitted/.test(od),
+  say(/شراء · TQQQ/.test(od) && /بسعر الإغلاق في حدّ \$56\.90/.test(od) && /بانتظار التفعيل/.test(od) && /شراء · عقدان معاً على S&P 500 امتحان\s*بتحصيل \$0\.05 فأكثر/.test(od) && !/LOC|PreSubmitted|BAG/.test(od),
     `${label}: ٢د ‏D1098 أمرُ مزاد الإغلاق معلَّقٌ بحدّه وحاله بالعربية`, od);
   say(b.daily === "+$12.50" && /^ربح اليوم/.test(b.figs.day) && /^غير المحقّق\s*\+\$18\.00/.test(b.figs.unreal) && /^المحقّق\s*\$0\.00/.test(b.figs.real),
     `${label}: ٥ ‏D1067 ربحُ اليوم كما تحسبه IBKR، وغيرُ المحقّق من ملخّص الحساب حين يغيب، والمحقّق`, JSON.stringify(b.figs));
-  say(b.hist.length === 2 && /^Filled:.*الكمية 2 من 2.*بمتوسّط \$0\.51.*منفَّذ/.test(b.hist[0]) && /^Cancelled:.*الكمية 0 من 1.*ملغى/.test(b.hist[1]) && !/بمتوسّط/.test(b.hist[1]),
+  say(b.hist.length === 3 && /^Filled:شراء · عقدان معاً على S&P 500 امتحان.*الكمية 1 من 1 · حُصِّل \$0\.12.*منفَّذ/.test(b.hist[2]) && /^Filled:.*الكمية 2 من 2.*بمتوسّط \$0\.51.*منفَّذ/.test(b.hist[0]) && /^Cancelled:.*الكمية 0 من 1.*ملغى/.test(b.hist[1]) && !/بمتوسّط/.test(b.hist[1]),
     `${label}: ٥ب سجلُّ الأوامر: المنفّذُ بكميّته ومتوسّطه، والملغى بلا سعرٍ مقدَّر`, b.hist.map(h => h.slice(0, 60)).join(" ‖ "));
   say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
     `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
@@ -202,14 +204,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const dr = await page.evaluate(() => document.querySelector('[data-role="sqb-drill"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
   if (SHOTS) await page.locator('[data-role="sqb-drill"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
   say(/^امتحان التنفيذ\s*3 من 10/.test(dr) && /للحساب الأساسي/.test(dr) && b.steps === 10 && b.clean === 3, `${label}: ٦ج ‏D1100 «امتحان التنفيذ» بعدد الصفقات النظيفة من العشر`, dr);
-  /* ‏D1130 · D1136: امتحانُ العقد اليوميّ (أربعةُ عقودٍ في الليلة) — عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع، ولونُ ربحه وخسارته من الرموز */
+  /* ‏D1130 · D1136: امتحانُ العقد اليوميّ (خمسةُ أوامرَ في الليلة، في كلٍّ عقدان — ‏D1137) — عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع، ولونُ ربحه وخسارته من الرموز */
   const nx = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-drill-idx"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-nights"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
     return { head: t(c.querySelector("header")), on: c.querySelectorAll(".su-steps li.on").length, rows: li.map(t), last: t(c.querySelector(".su-exit")), two: pl.length === 2 && getComputedStyle(pl[0]).color !== getComputedStyle(pl[1]).color,
       over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-idx-${theme}.png` }).catch(() => {});
-  say(nx && /^امتحان العقد اليومي\s*2 من 10/.test(nx.head) && nx.on === 2 && nx.rows.length === 4 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الثمن \$80\.00\s*بانتظار الحسم$/.test(nx.rows[1])
-      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /^أربعة عقود على S&P 500 .*تُحسم بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
+  say(nx && /^امتحان العقد اليومي\s*2 من 10/.test(nx.head) && nx.on === 2 && nx.rows.length === 4 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الكلفة \$80\.00\s*بانتظار الحسم$/.test(nx.rows[1])
+      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /^خمسة أوامر على S&P 500 .*تُحسم بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
     `${label}: ٦د ‏D1130 «امتحان العقد اليومي»: عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع أو حاله`, JSON.stringify(nx));
   /* ‏D1131: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله */
   const hu = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-hunt"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;

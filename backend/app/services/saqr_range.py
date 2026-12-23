@@ -67,14 +67,20 @@ def strong(closes: list[float], px: float) -> bool:
     return px > w["avg"] and px >= w["top"]
 
 
-def cap(table: tuple, x: float) -> float | None:
-    """أعلى سعرٍ يُدفع لعقدٍ بُعدُه ‏x من الحركة المتوقَّعة — وNone خارج ما قيس."""
+def odds(table: tuple, x: float) -> float | None:
+    """نسبةُ التحقّق المقيسة لعقدٍ بُعدُه ‏x من الحركة المتوقَّعة — وNone خارج ما قيس."""
     x0, p = table
     i = (x - x0) / 0.05
     if not 0 <= i <= len(p) - 1:
         return None
     a = min(int(i), len(p) - 2)
-    return math.floor((p[a] + (p[a + 1] - p[a]) * (i - a) - EDGE) * 100 + 1e-9) / 100
+    return p[a] + (p[a + 1] - p[a]) * (i - a)
+
+
+def cap(table: tuple, x: float) -> float | None:
+    """أعلى سعرٍ يُدفع لهذا العقد — وNone خارج ما قيس."""
+    p = odds(table, x)
+    return None if p is None else math.floor((p - EDGE) * 100 + 1e-9) / 100
 
 
 def plan(px: float, vol: float) -> dict | None:

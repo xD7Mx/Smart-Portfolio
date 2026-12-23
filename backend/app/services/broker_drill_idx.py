@@ -1,17 +1,17 @@
-"""‏D1130 — امتحانُ العقد اليوميّ على الحساب التجريبيّ: كلَّ يوم تداولٍ أربعةُ عقودٍ من ‏XSPBW بأوامرَ حقيقيّة، تُشترى قبيل الإغلاق وتُحسم بإغلاق الجلسة التالية.
+"""‏D1130 — امتحانُ ليلة القوّة على الحساب التجريبيّ: كلَّ يوم تداولٍ أوامرُ حقيقيّة على S&P 500 لجلسة الغد، تُرسل قبيل الإغلاق وتُحسم بإغلاق الجلسة التالية.
 
 المالك 2026-12-23: «نعم أقبل، لأنّ الوسيط حتى الآن بمالٍ تجريبيّ، لا تتردّد الآن» — على أن يبدأ الأساسيُّ بعقدٍ واحدٍ بعد عشر عملياتٍ نظيفة.
 
-أقوى مسارات صقر (‏D1105 · ‏D1116 · ‏D1118) يشتري هذا العقدَ في أيّام القوّة وحدها، نحو 44 يوماً في السنة — فلم يخرج به إلى الوسيط أمرٌ واحدٌ بعد، ولا يُعرف قبل ليلته الأولى
-أيُقبل أمرُه ويُنفَّذ بسعره ويُحسم بما حُسب له. فهذا يشتريه كلَّ يومٍ بالطريق نفسِه من ‏saqr_range: قراءتُه (‏read) ودرجتُه وحدُّ سعره (‏one) وأمرُه (‏order) وما نُفّذ منه (‏filled)
-وإغلاقُه الرسميّ (‏close_of) وحسمُه (‏paid) — لا طريقَ ثانياً، وإلا امتُحن غيرُ ما سيعمل.
+أقوى مسارات صقر (‏D1105 · ‏D1116 · ‏D1118) يشتري في أيّام القوّة وحدها، نحو 44 يوماً في السنة — فلم يخرج به إلى الوسيط أمرٌ واحدٌ بعد، ولا يُعرف قبل المال الحقيقيّ:
+أيُقبل أمرُه ويُنفَّذ بسعره ويُحسم بما حُسب له. فهذا يرسله كلَّ يومٍ بقراءة المسار ودرجته وإغلاقه الرسميّ (‏saqr_range) وبأمره وحسمه (‏saqr_spread) — لا طريقَ ثانياً.
 
-- أربعةُ عقودٍ في الليلة، واحدٌ من كلّ درجة: بُعدُ أقوى الليالي (‏−0.7) وليلة القوّة العادية (‏−0.8) ثمّ أقربُ منهما وأبعد (‏−0.6 · ‏−0.9) — بعلامة ‏saqr:test، ولا تدخل محفظةَ
-  صقر ولا نتائجَه. ‏D1136 (المالك: «فأنا متأخّرٌ يومين عملٍ عن الدخول بمالٍ حقيقيّ»): كانا عقدين فيكتمل الامتحانُ في خمس ليالٍ، وبالأربعة في ثلاث — وفيها جلسةٌ مختصرةٌ
-  وعطلةٌ طويلة — ويُعرف سعرُ السوق الحقيقيُّ عند أربعة أبعادٍ كلَّ ليلة.
-- العمليةُ النظيفة: أمرٌ وصل، ونُفّذ بحدّه فأدنى، ووُجد عقدُه في الحساب في يوم حسمه، وحُسم بإغلاق المؤشّر الرسميّ — ربح أم خسر.
+- ‏D1137 (2026-12-23): الأمرُ عقدان عاديّان على XSP معاً (‏saqr_spread) لا العقدُ الثنائيّ — فليس للثنائيّ بائعٌ لجلسة الغد في مساء اليوم، وامتحانُه لا يُنفَّذ منه شيء.
+- خمسةُ أوامرَ في الليلة، كلٌّ منها عقدان: عند حدّ أقوى الليالي وحوله درجةً ودرجتين — بعلامة الامتحان فلا تمسّ محفظةَ صقر ولا نتائجَه. ‏D1136 (المالك: «فأنا متأخّرٌ يومين عملٍ عن
+  الدخول بمالٍ حقيقيّ»): كانت اثنين ثمّ أربعة، وبالخمسة يكتمل الامتحانُ في ليلتين.
+- وحدُّ سعر الامتحان (‏LIMIT) أوسعُ من حدّ المسار ليُنفَّذ كلَّ ليلة: الامتحانُ للتنفيذ والحسم لا للربح. وحدُّ المسار نفسُه محفوظٌ مع كلّ أمر (‏rule)، فيُعرف أكان المسارُ يشتري بذاك السعر.
+- العمليةُ النظيفة: أمرٌ وصل، ونُفّذ بحدّه فأدنى، ووُجد عقداه في الحساب في يوم حسمه، وحُسم بإغلاق المؤشّر الرسميّ — ربح أم خسر.
 - وأمرٌ لم يصل، أو عقدٌ نُفّذ وليس في الحساب، أو بقي فيه بعد انتهائه، خطأٌ يُعيد العدَّ من الصفر. وما طلب السوقُ فيه أكثرَ من الحدّ ليس خطأً ولا عملية.
-- ينتظر قرارَ صقر أوّلاً ولا يشتري درجةً اشتراها، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط، وينتهي وحده عند العاشرة.
+- ينتظر قرارَ صقر أوّلاً، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط، وينتهي وحده عند العاشرة.
 """
 from __future__ import annotations
 
@@ -21,9 +21,11 @@ from datetime import datetime, timedelta
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
 from app.services import saqr_range as RG
+from app.services import saqr_spread as SS
 
 NEED = 10                                       # عملياتٌ متتاليةٌ بلا خطأ تنفيذ
-WAYS = (("b", RG.HOT_DOWN), ("a", RG.ONE_DOWN), ("c", RG.BACK_DOWN), ("d", 0.9))   # درجاتُ الليلة: كأقوى الليالي، ثمّ كليلة القوّة العادية، ثمّ أقربُ وأبعد (‏D1136)
+WAYS = (("a", 0), ("b", -1), ("c", 1), ("d", -2), ("e", 2))   # أوامرُ الليلة: حدُّ أقوى الليالي ثمّ ما حوله بدرجات XSP
+LIMIT = 0.95                                    # أعلى كلفةٍ يقبلها أمرُ الامتحان من الدولار الذي يدفعه
 FEE_S = 180                                     # أقصى انتظارٍ لخبر العمولة بعد الإغلاق
 
 
@@ -50,7 +52,7 @@ def view() -> dict | None:
         return None
     d = load()
     return {"clean": d["clean"], "need": NEED, "done": bool(d["done"]), "why": d["why"],
-            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"][-4:])]}
+            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"][-len(WAYS):])]}
 
 
 def _open(d: dict) -> list[dict]:
@@ -71,11 +73,11 @@ def _fault(d: dict, text: str) -> None:
 
 
 def _name(r: dict) -> str:
-    return f"العقد عند {r['k'] * 10:,.0f} لجلسة {RG.dm(r['exp'])}"
+    return f"أمر {r['k'] * 10:,.0f} لجلسة {RG.dm(r['exp'])}"
 
 
 async def tick(now: datetime | None = None) -> None:
-    """دقيقةٌ حول الإغلاق: يُتابَع أمرا الليلة، ثمّ يُحسم ما انتهت جلستُه، ثمّ يُشترى للجلسة القادمة في دقائق شراء صقر نفسِها."""
+    """دقيقةٌ حول الإغلاق: تُتابَع أوامرُ الليلة، ثمّ يُحسم ما انتهت جلستُه، ثمّ يُشترى للجلسة القادمة في دقائق شراء صقر نفسِها."""
     from app.services import saqr_trader as T
     if not BK.configured() or BK.live():                          # للتجريبيّ وحده
         return
@@ -90,7 +92,7 @@ async def tick(now: datetime | None = None) -> None:
 
 
 async def _send(d: dict, r: dict) -> None:
-    res, err = await BK.place(RG.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
+    res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
     save(d)
 
@@ -107,10 +109,16 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
     snap, _ = await BK.snapshot()
     if snap is None and not over:
         return
-    got = {} if snap is None else RG.filled(snap, {"exp": q["exp"], "legs": rows}, today)
+    if snap is None:
+        got = {}
+    elif today:
+        got = {r["id"]: x for r in rows if (x := SS.filled(snap, r["ref"], r["k"]))}
+    else:                                                         # انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — والعقودُ في الحساب، ولا يُعرف سعرُها
+        there = SS.inside(snap, q["exp"], [r["k"] for r in rows])
+        got = {r["id"]: (1, None, None) for r in rows if r["k"] in there}
     for r in rows:
         if (x := got.get(r["id"])) and (x[2] or not today or late >= FEE_S):
-            r.update(state="held", px=x[1], fee=x[2] or (RG.FEE if today else 0.0))
+            r.update(state="held", px=x[1], fee=x[2] or (SS.FEE if today else None))
     left = [r for r in rows if r["id"] not in got]
     if left and late >= RG.CUT_S:
         if today and not q.get("cut"):
@@ -134,7 +142,7 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
 
 
 async def _settle(d: dict, now: datetime) -> None:
-    """يُحسم العقدُ بإغلاق جلسته الرسميّ كما يُحسم في محفظة صقر — وقربَ الحدّ يُنتظر الرقمُ النهائيّ."""
+    """يُحسم الأمرُ بعقديه بإغلاق جلسته الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ."""
     px: dict = {}
     for r in [x for x in d["rows"] if x["state"] == "held"]:
         end = datetime.fromisoformat(r["end"])
@@ -143,10 +151,10 @@ async def _settle(d: dict, now: datetime) -> None:
         if r["exp"] not in px:
             px[r["exp"]] = await RG.close_of(r["exp"], end, now)
         x = px[r["exp"]]
-        if x is None or (RG._today(now) == r["exp"] and now < end + timedelta(minutes=RG.NEAR_M) and abs(x - r["k"] * 10) < 1):
+        if x is None or (RG._today(now) == r["exp"] and now < end + timedelta(minutes=RG.NEAR_M) and (r["k"] - SS.WIDE) * 10 - 1 < x < r["k"] * 10 + 1):
             continue
-        paid = 100 * RG.paid([r], x)
-        r.update(state="done", official=round(x, 2), paid=paid, pl=round(paid - 100 * r["px"] - r["fee"], 2))
+        paid = round(100 * SS.paid(r["k"], x), 2)
+        r.update(state="done", official=round(x, 2), paid=paid, pl=None if r["px"] is None else round(paid - 100 * r["px"] - r["fee"], 2))
         d["clean"] = min(NEED, d["clean"] + 1)
         if d["clean"] >= NEED and not d["done"]:
             d.update(done=now.isoformat(), why=None)
@@ -154,14 +162,16 @@ async def _settle(d: dict, now: datetime) -> None:
 
 
 async def _quotes(d: dict, now: datetime) -> None:
-    """عرضُ العقود وطلبُها كما كانت في دقائق الشراء (يصلان متأخّرين ربعَ ساعة): بهما يُعرف كم يوفّر أمرٌ أصبر. وتعذّرُهما لا يغيّر شيئاً."""
+    """كلفةُ العقدين فوراً وبالانتظار (‏ask · bid) كما كانت في دقائق الشراء (تصل متأخّرةً ربعَ ساعة): بها يُعرف كم يوفّر أمرٌ أصبر. وتعذّرُها لا يغيّر شيئاً."""
     rows = [r for r in d["rows"] if r["date"] == RG._today(now) and r["state"] in ("held", "missed") and "ask" not in r]
     if not rows or not RG.QUOTE_M[0] <= (now - datetime.fromisoformat(rows[0]["close"])).total_seconds() / 60 < RG.QUOTE_M[1]:
         return
-    got, _ = await BK.quotes([{"sym": RG.SYM, "expiry": r["exp"].replace("-", ""), "strike": float(r["k"]), "right": r["right"]} for r in rows])
-    for r, x in zip(rows, got or []):
-        if a := RG.ask_of(x):
-            r.update(ask=a, bid=x.get("bid"))
+    ks = sorted({float(k) for r in rows for k in (r["k"], r["k"] - SS.WIDE)})[:6]
+    got, _ = await BK.quotes([{"sym": SS.SYM, "expiry": rows[0]["exp"].replace("-", ""), "strike": k, "right": "P"} for k in ks])
+    q = {k: x for k, x in zip(ks, got or []) if x.get("type") in (3, 4) and x.get("bid") and x.get("ask")}
+    for r in rows:
+        if (hi := q.get(float(r["k"]))) and (lo := q.get(float(r["k"] - SS.WIDE))):
+            r.update(ask=round(SS.WIDE - hi["bid"] + lo["ask"], 2), bid=round(SS.WIDE - hi["ask"] + lo["bid"], 2))
     if got:
         save(d)
 
@@ -184,7 +194,11 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         return wait(f"ينتظر الاتصال بالوسيط ({err}).")
     if snap.get("paper") is not True or not str(snap.get("account") or "").startswith("DU"):
         return
-    gone = [r for r in d["rows"] if r["state"] == "held" and r["exp"] >= today and not RG._have(snap, r["exp"], r)]
+    due: dict = {}
+    for r in d["rows"]:
+        if r["state"] == "held" and r["exp"] >= today:
+            due.setdefault(r["exp"], []).append(r)
+    gone = [r for exp, rs in due.items() for there in [SS.inside(snap, exp, [r["k"] for r in rs])] for r in rs if r["k"] not in there]
     if gone and now < clock[1] + timedelta(minutes=RG.TO_M - 1):  # قد لا تكون المراكزُ حُمّلت بعد إعادة الاتّصال — نظرةٌ أخرى
         return
     x, err = await RG.read(now, clock[1])
@@ -195,22 +209,17 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         r["state"] = "lost"
         _fault(d, f"{_name(r)} نُفّذ وليس في الحساب")
     for r in [y for y in d["rows"] if y["state"] == "done" and y["exp"] < today and "out" not in y]:
-        r["out"] = not RG._have(snap, r["exp"], r)
+        r["out"] = not SS.held(snap, r["exp"])
         if not r["out"]:
             _fault(d, f"{_name(r)} باقٍ في الحساب بعد انتهائه")
     nxt = _next_day(datetime.fromisoformat(today).date(), 1)
     base = {"date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(),
-            "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "right": "C", "qty": 1, "state": "retry"}
-    taken = {g["k"] for g in (st.get("rng_q") or {}).get("legs") or [] if g["right"] == "C"} | {s["k"] for p in RG.mine(st) if p["expiry"] == base["exp"] for s in p["sides"] if s["right"] == "C"}
-    new = []
-    for i, down in WAYS[:max(0, NEED - d["clean"] - sum(1 for r in d["rows"] if r["state"] == "held"))]:   # وما يُتمّ العشرَ لا يُشترى بعده
-        o = RG.one(x["px"], x["vol"], down=down)
-        while o and o["k"] in taken:
-            o = RG.one(x["px"], x["vol"], o["k"], down)
-        if o:
-            taken.add(o["k"])
-            new.append({**base, "id": i, "k": o["k"], "cap": o["cap"], "ref": BM.ref("test", f"idx-{today}-{i}", "in")})
-    if not new and RG.one(x["px"], x["vol"]) is None:
+            "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "right": "P", "qty": 1, "state": "retry"}
+    o, new = RG.one(x["px"], x["vol"], down=RG.HOT_DOWN), []
+    for i, far in WAYS[:max(0, NEED - d["clean"] - sum(1 for r in d["rows"] if r["state"] == "held"))] if o else ():   # وما يُتمّ العشرَ لا يُشترى بعده
+        k = o["k"] + far
+        new.append({**base, "id": i, "k": k, "cap": LIMIT, "rule": SS.limit(x["px"], x["vol"], k), "ref": BM.ref("test", f"idx-{today}-{i}", "in")})
+    if o is None:
         d["why"] = f"قراءة VIX1D ({x['vol']:.2f}) خارج المدى المقيس: لا عقد للجلسة القادمة."
     d["rows"] += new
     d["day"] = today

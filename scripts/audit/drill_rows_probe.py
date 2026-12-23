@@ -25,10 +25,10 @@ async def main():
     for x in BD.load()["rows"][-4:]:
         print(f"  {x['date']} · {'شراء' if x['side'] == 'BUY' else 'بيع'} {x['qty']} {x['fund']} بحدّ {x['lmt']}: {STATE.get(x['state'], x['state'])}"
               + (f" بسعر {x['px']} · الإغلاقُ الرسميّ {x.get('official')} · العمولة {x.get('fee')}$" if x["state"] == "done" else "") + (f" ({x['err']})" if x.get("err") else ""))
-    d = BX.load()                                                 # ‏D1130: العقدُ اليوميّ
+    d = BX.load()                                                 # ‏D1130 · ‏D1137: أوامرُ ليلة القوّة، كلٌّ بعقديه
     print(f"امتحانُ العقد اليوميّ: {d['clean']} من {BX.NEED}" + (" · اكتمل" if d["done"] else ""), "· " + d["why"] if d["why"] else "")
-    for x in d["rows"][-6:]:
-        print(f"  {x['date']} · كول {x['k'] * 10:,.0f} لجلسة {x['exp']} بحدّ {x['cap']}: {NIGHT.get(x['state'], x['state'])}" + (f" · الثمن {x['px']} · العمولة {x.get('fee')}$" if x.get("px") else "")
+    for x in d["rows"][-10:]:
+        print(f"  {x['date']} · عند {x['k'] * 10:,.0f} فأعلى لجلسة {x['exp']} بحدّ {x['cap']} (حدُّ المسار {x.get('rule')}): {NIGHT.get(x['state'], x['state'])}" + (f" · الثمن {x['px']} · العمولة {x.get('fee')}$" if x.get("px") else "")
               + (f" · العرضُ وقتَها {x.get('ask')} والطلبُ {x.get('bid')}" if x.get("ask") else "") + (f" · الإغلاقُ الرسميّ {x['official']} · دفع {x['paid']}$ · الربح {x['pl']}$" if x["state"] == "done" else "") + (f" ({x['err']})" if x.get("err") else ""))
     w = HU.view() or {}                                            # ‏D1131: صيدُ العقود الرخيصة
     print(f"صيدُ العقود الرخيصة: رابحة {w.get('wins')} من {w.get('n')} · {w.get('pl')}$")

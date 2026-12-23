@@ -489,7 +489,7 @@ check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper
 
 # ١١ ‏D1070: امتحانُ الأوامر مهمّةٌ مستقلّة بوضعَين لا غير، وأوامرُه بعلامة ‏saqr:test — وخطّةُ الحساب الأساسيّ مكتوبةٌ قبل البدء به
 tst, plan = rd("scripts/ops/ibkr_order_test.py"), (ROOT / "docs/IBKR_LIVE_PLAN.md")
-check('case "$P" in place|stop|exits|idx|next) ;;' in ops and "RG.order({" in tst and "python /app/scripts/ops/ibkr_order_test.py" in ops
+check('case "$P" in place|stop|exits|idx|next|spread) ;;' in ops and "RG.order({" in tst and "python /app/scripts/ops/ibkr_order_test.py" in ops
       and all(r.startswith("saqr:test:") for r in re.findall(r'f"(saqr:[^"{]*)', tst)) and 'base = f"saqr:test:' in tst,
       "١١ امتحانُ الأوامر بأوضاعه (‏place · stop · exits · idx · next) وبعلامة saqr:test وحدها")
 pl = plan.read_text(encoding="utf-8") if plan.exists() else ""

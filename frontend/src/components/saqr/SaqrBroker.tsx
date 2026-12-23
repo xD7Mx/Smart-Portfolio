@@ -27,6 +27,7 @@ const isoDay = (e: string | null) => (e && /^\d{8}$/.test(e) ? `${e.slice(0, 4)}
 const isBin = (c: BkContract) => c.sym === "XSPBW" && c.strike != null && !!c.right;
 const title = (c: BkContract): ReactNode => {
   const d = isoDay(c.expiry);
+  if (c.sec === "BAG") return <>عقدان معاً على <Num v="S&P 500" /></>;
   if (isBin(c)) { const k = <Num v={(c.strike! * 10).toLocaleString("en-US")} />; return <><Num v="S&P 500" /> {c.right === "C" ? <>عند {k} فأعلى</> : <>دون {k}</>}</>; }
   return c.sec === "OPT" && c.strike != null && c.right && d
     ? optionTitle({ root: c.sym, strike: c.strike, type: c.right === "C" ? "call" : "put", expiry: d })
@@ -35,6 +36,7 @@ const title = (c: BkContract): ReactNode => {
 const sub = (c: BkContract) => {
   const d = isoDay(c.expiry);
   if (isBin(c)) return d ? `عقد نطاق · ${dayMonth(d)}` : "عقد نطاق";
+  if (c.sec === "BAG") return "عقدان معاً";
   return c.sec === "OPT" ? (d ? `عقد خيار · ${dayMonth(d)}` : "عقد خيار") : c.sec === "STK" ? "سهم" : c.sec;
 };
 /* ‏D1127: السهمُ إلى الداخل شراءٌ وإلى الخارج بيع — والمركزُ بشعار أصله */
@@ -45,6 +47,8 @@ const STATUS: Record<string, string> = { Filled: "منفَّذ", Cancelled: "م�
   PreSubmitted: "بانتظار التفعيل", PendingSubmit: "قيد الإرسال", PendingCancel: "قيد الإلغاء" };
 const OTYPE: Record<string, string> = { MKT: "بسعر السوق", MOC: "بسعر الإغلاق", STP: "وقف", TRAIL: "وقفٌ متحرّك" };
 const LIMIT: Record<string, string> = { LMT: "محدَّد عند", LOC: "بسعر الإغلاق في حدّ" };
+/* ‏D1137: العقدان معاً يُحصَّل فرقُهما، وسعرُ أمرهما عند IBKR بالسالب — فيُقال ما حُصِّل */
+const got = (c: { sec: string }, v: number) => c.sec === "BAG" && v < 0;
 /* ‏IBKR تعطي متوسّطَ تكلفة العقد مضروباً في مضاعفه (100) وسعرَه السوقيَّ للسهم الواحد — فيُعرضان بوحدةٍ واحدة */
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
@@ -67,7 +71,7 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
 }
 
 /* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من العشر، وآخرُ العقود بثمنها وما دفعت */
-const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", lost: "ليس في الحساب" };
+const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", lost: "ليس في الحساب", done: "حُسم" };
 function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <section className="bk-panel" data-role="sqb-drill-idx">
@@ -78,13 +82,13 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
           {d.rows.map(r => (
             <li key={`${r.exp}-${r.k}`} className="bk-row flat" data-state={r.state}>
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
+                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100)} /></>}</small></span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "أربعة عقود على S&P 500 تُشترى كل ليلة قبيل الإغلاق، وتُحسم بإغلاق الجلسة التالية."}</p>
+      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
     </section>
   );
 }
@@ -272,7 +276,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
                 <li key={`o-${i}`} className="bk-row">
                   <Side s={o.side} />
                   <span><b>{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</b>
-                    <small>{LIMIT[o.type] && o.lmt != null ? <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type}</small></span>
+                    <small>{LIMIT[o.type] && o.lmt != null ? got(o, o.lmt) ? <>بتحصيل <Num v={usd(-o.lmt)} /> فأكثر</> : <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type}</small></span>
                   <span className="e"><b>الكمية <Num v={`${o.qty ?? "—"}`} /></b><small>{STATUS[o.status] || o.status}</small></span>
                 </li>
               ))}
@@ -288,7 +292,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
                   <Side s={f.side} />
                   <span><b>{SIDE[f.side] || f.side} · {title(f)} {tag(f.ref)}</b>
                     <small>الكمية <Num v={`${f.qty ?? "—"}`} />{f.fee != null && <> · عمولة <Num v={usd(f.fee)} /></>}</small></span>
-                  <span className="e"><b><Num v={f.px == null ? "—" : usd(f.px)} /></b><small><Num v={hhmm(f.t)} /></small></span>
+                  <span className="e"><b>{f.px != null && got(f, f.px) ? <>حُصِّل <Num v={usd(-f.px)} /></> : <Num v={f.px == null ? "—" : usd(f.px)} />}</b><small><Num v={hhmm(f.t)} /></small></span>
                 </li>
               ))}
             </ul>
@@ -309,7 +313,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
                   <li key={`h-${i}`} className="bk-row" data-status={h.status}>
                     <Side s={h.side} />
                     <span><b>{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</b>
-                      <small>الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && <> · بمتوسّط <Num v={usd(h.avg)} /></>}</small></span>
+                      <small>الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && (got(h, h.avg) ? <> · حُصِّل <Num v={usd(-h.avg)} /></> : <> · بمتوسّط <Num v={usd(h.avg)} /></>)}</small></span>
                     <span className="e"><b className={"bk-st" + (h.status === "Filled" ? " pos" : "")}>{STATUS[h.status] || h.status}</b>{h.t && <small><Num v={stamp(h.t)} /></small>}</span>
                   </li>
                 ))}
