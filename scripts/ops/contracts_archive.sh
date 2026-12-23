@@ -10,7 +10,8 @@ REPO="${SP_REPO:-$HOME/Smart-Portfolio}"; DIR="$HOME/ibkr_opt/contracts"; TAG="#
 mkdir -p "$DIR"
 case "$MODE" in
   now)
-    nohup bash "$REPO/scripts/ops/contracts_archive.sh" run > /dev/null 2>&1 < /dev/null &
+    # ‏D1134: مُشغِّلُ GitHub يقتل عند انتهاء المهمّة كلَّ عمليّةٍ تحمل علامتَه — فبدونها تبقى (قُتلت الجولةُ الأولى 2026-12-23 قبل أن تكتب سطراً)
+    RUNNER_TRACKING_ID= nohup bash "$REPO/scripts/ops/contracts_archive.sh" run > /dev/null 2>&1 < /dev/null &
     echo "• بدأ في الخلفية (نحو نصف ساعةٍ لليوم) — والحالُ بـlist" ;;
   run)
     exec 9> "$DIR/.lock"; flock -n 9 || { echo "تعمل الآن"; exit 0; }

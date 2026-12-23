@@ -14,10 +14,12 @@ import csv
 import gzip
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -166,6 +168,20 @@ check(ok and len(line) == 1 and "1 2 * * * other" in two and none.strip() == "1 
       and all(x in sh for x in ("flock -n", "timeout", "nice -n")) and re.search(r"contracts-setup\|contracts-remove\|contracts-now\|contracts-list\)", yml)
       and "scripts/ops/contracts_archive.sh" in yml and not re.search(r"(?i)token|secret|passw|api_?key", sh),
       "٦ سكربتُ الخادم: سطرٌ واحدٌ في الجدول خارجَ أوقات العمل، يُزال وحدَه، والمهمّةُ تقبله", f"الساعة {hh} UTC")
+
+# ٦ب ‏D1134: التحديثُ الفوريُّ يعيش بعد المهمّة التي بدأته — مُشغِّلُ GitHub يقتل كلَّ عمليّةٍ تحمل علامتَه
+with tempfile.TemporaryDirectory() as tmp:
+    fake = Path(tmp) / "repo/scripts/ops/contracts_archive.sh"
+    fake.parent.mkdir(parents=True)
+    fake.write_text('echo "$1 [${RUNNER_TRACKING_ID:-}]" > "$HOME/ran.tmp" && mv "$HOME/ran.tmp" "$HOME/ran"\n', encoding="utf-8")
+    subprocess.run(["bash", str(ROOT / "scripts/ops/contracts_archive.sh"), "now"], capture_output=True, timeout=30,
+                   env={**os.environ, "HOME": tmp, "SP_REPO": str(Path(tmp) / "repo"), "RUNNER_TRACKING_ID": "github_x"})
+    for _ in range(100):
+        if (Path(tmp) / "ran").exists():
+            break
+        time.sleep(.05)
+    ran = (Path(tmp) / "ran").read_text().strip() if (Path(tmp) / "ran").exists() else "لم يعمل"
+check(ran == "run []", "٦ب والتحديثُ الفوريُّ لا يحمل علامةَ المهمّة التي بدأته، فلا يُقتل معها", ran)
 
 doc = (ROOT / "docs/SAQR_ARCHIVE.md").read_text(encoding="utf-8")
 note = BASE / "contracts/README.md"
