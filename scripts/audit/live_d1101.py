@@ -99,6 +99,9 @@ class IB:
     def positions(self, acct=""):
         return [NS(contract=NS(conId=9), position=self.own)] if self.own else []
 
+    async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
+        return self.positions()
+
     def portfolio(self, acct):
         return []
 

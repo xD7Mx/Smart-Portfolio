@@ -139,6 +139,9 @@ class IBKR:
     def positions(self, acct=""):
         return [NS(contract=NS(conId=IDS[s], symbol=s), position=q) for s, q in self.own.items() if q]
 
+    async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
+        return self.positions()
+
     def portfolio(self, acct):
         return [NS(contract=fake.Stock(s, "SMART", "USD"), position=q, averageCost=50.0, marketPrice=50.0, marketValue=q * 50.0, unrealizedPNL=0.0, realizedPNL=0.0) for s, q in self.own.items() if q]
 

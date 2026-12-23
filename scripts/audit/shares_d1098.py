@@ -684,6 +684,9 @@ class IB:
     def positions(self, a):
         return [NS(contract=NS(conId=7), position=float(self.own))]
 
+    async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
+        return self.positions("")
+
     async def qualifyContractsAsync(self, c):
         c.conId = 7
         return [c]

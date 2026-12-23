@@ -511,7 +511,7 @@ class Link:
         acct = self.accts[0]
         if q["side"] == "SELL":
             # لا بيعَ على المكشوف: الكميّةُ مع أوامر البيع المعلّقة لا تتجاوز ما يملكه الحساب — ومجموعةُ الإلغاء المتبادل تُعدّ مرّةً واحدة
-            held = sum(float(p.position) for p in self.ib.positions(acct) if p.contract.conId == c.conId)
+            held = await self._held(acct, c.conId)
             groups, loose = {}, 0.0
             for t in list(self.ib.openTrades()):
                 if getattr(t.contract, "conId", None) != c.conId or getattr(t.order, "action", "") != "SELL":
@@ -524,12 +524,23 @@ class Link:
                     groups[g] = max(groups.get(g, 0.0), rem)
                 else:
                     loose += rem
-            if held < q["qty"] + loose + sum(groups.values()):
-                return 422, {"error": f"البيعُ يتجاوز ما يملكه الحسابُ من {'السهم' if stk else 'العقد'} مع أوامر البيع المعلّقة — لا بيعَ على المكشوف"}
+            busy = loose + sum(groups.values())
+            if held < q["qty"] + busy:
+                return 422, {"error": f"البيعُ يتجاوز ما يملكه الحسابُ من {'السهم' if stk else 'العقد'} مع أوامر البيع المعلّقة — لا بيعَ على المكشوف (يملك {held:g} ويُباع {busy:g})"}
         od = MarketOrder(q["side"], q["qty"]) if q["kind"] == "MKT" else LimitOrder(q["side"], q["qty"], q["lmt"])
         if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
             od.orderType = "LOC"
         return await self._go(c, od, q, today)
+
+    async def _held(self, acct: str, con: int) -> float:
+        """‏D1138: ما يملكه الحسابُ من العقد كما تقوله IBKR لحظةَ البيع — لا من القائمة المحفوظة: طلبُها عند الاتّصال إن لم يُجَب بقيت فارغةً بلا خبر، فيُرفض كلُّ بيعٍ (قِيس 2026-12-23: خمسٌ وعشرون
+        محاولةً لبيع عقدٍ في الحساب). وما لم تُجب فمن مراكز الملخّص، وهي اشتراكٌ آخر."""
+        try:
+            rows = await asyncio.wait_for(self.ib.reqPositionsAsync(), 8)
+            rows = [p for p in rows or [] if getattr(p, "account", acct) == acct]
+        except asyncio.TimeoutError:
+            rows = self.ib.portfolio(acct)
+        return sum(float(p.position) for p in rows if p.contract.conId == con)
 
     async def _go(self, c, od, q: dict, today: str) -> tuple[int, dict]:
         """البابُ الواحدُ إلى IBKR — بعلامة الأمر ومدّته وحسابه."""

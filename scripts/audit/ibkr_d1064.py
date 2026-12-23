@@ -239,6 +239,9 @@ class OrdIB(FakeIB):
     def positions(self, acct=""):
         return [NS(contract=NS(conId=k), position=v) for k, v in self.pos.items()]
 
+    async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
+        return self.positions()
+
     def trades(self):
         return self._trades
 
@@ -319,6 +322,30 @@ async def order_scenario():
     BR.MAX_DAY, ln.day = 2, {BR.dt.date.today().isoformat(): 2}
     out["day"] = (await BR.route(ln, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p9:in"}).encode()))[0]
     BR.MAX_DAY = 60
+
+    # ‏D1138: القائمةُ المحفوظةُ لم تصل عند الاتّصال فبقيت فارغة — والعقدُ في الحساب
+    class Lost(OrdIB):
+        def __init__(self, said, book, mute=False):
+            super().__init__(["DU1234567"])
+            self.said, self.book, self.mute = said, book, mute
+
+        def positions(self, acct=""):
+            return []
+
+        async def reqPositionsAsync(self):
+            if self.mute:
+                raise BR.asyncio.TimeoutError
+            return [NS(account=a, contract=NS(conId=99), position=q) for a, q in self.said]
+
+        def portfolio(self, acct=""):
+            return [NS(contract=NS(conId=c), position=q) for c, q in self.book]
+
+    async def sale(ib):
+        lk = BR.Link(ib); await lk.connect_once()
+        r = await BR.route(lk, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p3:out", "side": "SELL", "lmt": 0.3}).encode())
+        return r[0], r[1].get("error") or "", len(ib.placed)
+    out["held"] = {"قالتها": await sale(Lost([("DU1234567", 1.0)], [])), "لحسابٍ آخر": await sale(Lost([("DU7654321", 1.0)], [])), "سكتت": await sale(Lost([], [(99, 1.0), (5, 3.0)], True)),
+                   "سكتت ولا شيء": await sale(Lost([], [(5, 3.0)], True)), "بِيع": await sale(Lost([], [(99, 1.0)]))}
     _os.environ.pop("IBKR_READONLY", None)
     BR.asyncio.sleep = sleep0
     return out
@@ -342,6 +369,8 @@ check(Q["cancel_bad"] == 422 and Q["cancel"][0] == 200 and "manual-owner" not in
       and set(Q["cancelled"]) == {"saqr:main:p1:in", "saqr:main:p1:tx", "saqr:main:p1:tp"},
       "١٠و الإلغاءُ لأوامر صقر ببادئتها وحدها — وأمرُ المالك لا يُمسّ", str(Q["cancelled"]))
 check(Q["day"] == 429, "١٠ز سقفُ أوامر اليوم", str(Q["day"]))
+check([Q["held"][k][::2] for k in ("قالتها", "سكتت")] == [(200, 1)] * 2 and all(Q["held"][k][0] == 422 and Q["held"][k][2] == 0 and "(يملك 0 ويُباع 0)" in Q["held"][k][1] for k in ("لحسابٍ آخر", "سكتت ولا شيء", "بِيع"))
+      and "ib.positions(" not in src, "١٠ح ‏D1138 ما يملكه الحسابُ يُسأل عنه لحظةَ البيع — فقائمةٌ لم تصل عند الاتّصال لا تمنع بيعَ ما فيه، وما بِيع أو كان لحسابٍ آخر لا يُباع", str(Q["held"]))
 
 # ٥ عميلُ خادم التطبيق
 from app.core.config import settings     # noqa: E402

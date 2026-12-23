@@ -85,6 +85,9 @@ class IB:
     def positions(self, _a=""):
         return []
 
+    async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
+        return self.positions()
+
     def portfolio(self, _a):
         return []
 
