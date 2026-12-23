@@ -205,6 +205,20 @@ def _ttm_from(quarters: list[dict], annual: list[dict]) -> dict | None:
 # كان دالّةً محلّيةً في `get_financials` وحدَها، ويُناديها
 # `_quarterly_from_summary` كذلك — فيرفع `NameError` كلّما وصلها التنفيذ،
 # ويسقط الربعيُّ من ملخّص الاقتباس بلا خبر. فصار تعريفاً واحداً للمسارَين.
+def _last_close(meta: dict, ts: list, closes: list, highs: list, lows: list) -> list:
+    """‏D1126: ياهو يُفرغ إغلاقَ آخر جلسةٍ من شمعتها اليوميّة في ساعات الليل (قِيس 2026-12-23 على QQQ وSPY وTQQQ وUPRO: أعلاها وأدناها وحجمُها حاضرةٌ وإغلاقُها فارغ)،
+    والإغلاقُ الرسميُّ في الردّ نفسِه (‏regularMarketPrice بوقته). فيُؤخذ منه متى كان ليومها وبين أدناها وأعلاها — وما سوى آخر شمعةٍ لا يُملأ."""
+    from datetime import datetime, timezone
+    px, at = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if not closes or len(closes) != len(ts) or closes[-1] is not None or not isinstance(px, (int, float)) or not isinstance(at, (int, float)) or px <= 0:
+        return closes
+    day = lambda t: datetime.fromtimestamp(t, tz=timezone.utc).date()      # noqa: E731
+    hi, lo = (x[-1] if len(x) == len(ts) else None for x in (highs, lows))
+    if day(at) != day(ts[-1]) or hi is None or lo is None or not lo - .02 <= px <= hi + .02:
+        return closes
+    return [*closes[:-1], px]
+
+
 def _raw(d, *path):
     cur = d
     for p in path:
@@ -549,6 +563,8 @@ class YahooFinanceAdapter:
             v = arr[i] if i < len(arr) else None
             return round(float(v), 3) if v is not None else None
         by_date: dict = {}
+        if ts and interval == "1d" and not symbol.upper().endswith(".SR"):   # ‏D1126
+            closes = _last_close(res.get("meta") or {}, ts, closes, highs, lows)
         for i, t in enumerate(ts):
             c = g(closes, i)
             if c is None:
