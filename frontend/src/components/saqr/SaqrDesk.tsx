@@ -21,7 +21,7 @@ import SaqrUnusual from "./SaqrUnusual";
 import SaqrJourney from "./SaqrJourney";
 import SaqrPeak from "./SaqrPeak";
 import SaqrPerf from "./SaqrPerf";
-import SaqrBroker, { SaqrBrokerSwitch } from "./SaqrBroker";
+import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
 import Settings from "./SaqrSettings";
 import SaqrLog from "./SaqrLog";
@@ -625,7 +625,6 @@ function Classic({ market, setMarket }: { market: Market; setMarket: (m: Market)
 
         {tab === "rules" && <SaqrPaths s={s} owner={owner} market={sa ? "sa" : "us"} />}
         {tab === "rules" && <Settings key={market} s={s} market={market} owner={owner} lean={!tools} />}
-        {tab === "rules" && !sa && <SaqrBrokerSwitch />}
 
         {tab === "rules" && sa && tools && (
           <div className="sq-grid">

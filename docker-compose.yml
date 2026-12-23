@@ -130,7 +130,10 @@ services:
       - IBGW_XMX=512m
     volumes:
       - ./.ibkr:/run/ibkr:ro
+      # ‏D1122: فكُّ الربط بأمر المالك يبقى بعد إعادة الحاوية وبنائها
+      - ibgw_state:/var/lib/ibgw
     mem_limit: 900m
 
 volumes:
+  ibgw_state:
   postgres_data:

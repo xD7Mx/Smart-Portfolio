@@ -2603,6 +2603,20 @@ async def saqr_broker_reconnect():
     return success_response({"restarting": True})
 
 
+@router.post("/saqr/broker/link", dependencies=[Depends(require_owner)])
+async def saqr_broker_link(payload: dict):
+    """‏D1122 (المالك 2026-12-23): «سويتش لفكّ الربط عندما أدخل بنفسي» — تخرج جلسةُ صقر من IBKR ولا تعود إلا بأمر المالك."""
+    from app.services import broker_mirror as BM, saqr_trader as SQ
+    on = (payload or {}).get("on")
+    if not isinstance(on, bool):
+        raise HTTPException(422, "طلبٌ غيرُ مفهوم.")
+    try:
+        await BM.link(on)
+    except ValueError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return success_response(SQ.view("us"))
+
+
 @router.post("/saqr/run", dependencies=[Depends(require_owner)])
 async def saqr_run(payload: dict | None = None):
     """دورةٌ الآن بأمر المالك (صيدٌ وإن لم تحن العشرون دقيقة) — في الخلفية، واللوحةُ تتابع."""

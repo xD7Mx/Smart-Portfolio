@@ -350,6 +350,7 @@ export const marketApi = {
   saqrToggle: (on: boolean, market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/toggle", { on, market }),
   saqrCapital: (amount: number, market: SaqrBook = "us") => api.post<APIResponse>("/market/saqr/capital", { amount, confirm: true, market }),
   saqrBrokerReconnect: () => api.post<APIResponse>("/market/saqr/broker/reconnect", {}),   // ‏D1091: إعادةُ البوّابة بطلب المالك
+  saqrBrokerLink: (on: boolean) => api.post<APIResponse>("/market/saqr/broker/link", { on }),   // ‏D1122: فكُّ الربط وإعادتُه بأمر المالك
   saqrBroker: () => api.get<APIResponse>("/market/saqr/broker"),   // ‏D1066: حسابُ المالك التجريبيّ في IBKR — قراءةٌ فقط
   saqrOpen: (contract: string, qty: number, price?: number | null, market: SaqrBook = "us", managed = false) =>
     api.post<APIResponse>("/market/saqr/open", { contract, qty, price: price ?? null, market, managed }, { timeout: 60000 }),

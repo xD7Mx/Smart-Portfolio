@@ -143,6 +143,37 @@ def _drop(path: str) -> bool:
         return False
 
 
+# ‏D1122 (المالك 2026-12-23: «ضع خيارَ أمانٍ سويتش لفكّ الربط عندما أدخل بنفسي»): ما دام هذا الملفُّ فالبوّابةُ لا تدخل الحسابَ أصلاً، فيدخله المالكُ من تطبيق IBKR بلا جلسةٍ
+# تزاحمه. وهو في مجلّدٍ يبقى بعد إعادة الحاوية وبنائها والخادم — فلا يعود الربطُ إلا بأمره
+HOLD = os.environ.get("IBGW_HOLD", "/var/lib/ibgw/hold")
+
+
+def freed_at() -> str | None:
+    """وقتُ فكّ الربط بأمر المالك، أو None والربطُ قائم."""
+    try:
+        with open(HOLD, encoding="utf-8") as f:
+            return f.read().strip() or "?"
+    except OSError:
+        return None
+
+
+def hold(on: bool) -> str | None:
+    if on and not freed_at():
+        os.makedirs(os.path.dirname(HOLD) or ".", exist_ok=True)
+        with open(HOLD + ".new", "w", encoding="utf-8") as f:
+            f.write(dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+        os.replace(HOLD + ".new", HOLD)
+    if not on:
+        _drop(HOLD)
+    return freed_at()
+
+
+def hold_gate() -> None:
+    """يُنادى من ‏start.sh قبل البوّابة في الوضعين: ينتظر حتى يعيد المالكُ الربط — والوسيطُ يعمل أثناءه ويقول حالَه."""
+    while freed_at():
+        time.sleep(2)
+
+
 def may_login(et: dt.datetime, now: float) -> bool:
     """هل يُطلب الدخولُ الآن؟ في الحال أوّلَ مرّةٍ وبعد دخولٍ ناجحٍ ومتى ضغط المالكُ «تحديث» — وبعد طلبٍ لم يُجب عنه ينتظر ثلاثَ ساعاتٍ وساعةَ يقظة،
     فخروجُ البوّابة وعودتُها ليلاً لا يكرّران الطلب."""
@@ -291,7 +322,7 @@ class Link:
 
     def connected(self) -> bool:
         # ‏D1110: أثناء إعادة الاتّصال يكون المقبسُ موصولاً قبل أن تُحمَّل الأوامرُ والمراكز — فأمرٌ يُعاد إرسالُه حينها قد يخرج مرّتين
-        return bool(self.ib.isConnected()) and not self.loading and acct_ok(self.accts)
+        return bool(self.ib.isConnected()) and not self.loading and acct_ok(self.accts) and not freed_at()
 
     async def connect_once(self) -> None:
         self.loading = True
@@ -319,6 +350,10 @@ class Link:
 
     async def keep(self) -> None:
         while True:
+            if freed_at():                                 # ‏D1122
+                self.since, self.err = None, ""
+                await asyncio.sleep(2)
+                continue
             if not self.ib.isConnected():
                 self.since = None
                 await self.connect_once()
@@ -334,7 +369,10 @@ class Link:
             return False
 
     async def watch_step(self, now: float, et: dt.datetime, up: float) -> str:
-        """خطوةُ الحارس (‏D1083): ok · reconnect · wait · restart · refused."""
+        """خطوةُ الحارس (‏D1083): ok · reconnect · wait · restart · refused · held (‏D1122: فكّه المالك فلا يُعاد شيء)."""
+        if freed_at():
+            self.bad_since = None
+            return "held"
         if self.refused:
             return "refused"
         if self.connected():
@@ -370,7 +408,7 @@ class Link:
 
     def health(self) -> dict:
         ok = self.connected()
-        return {"connected": ok, "paper": paper_ok(self.accts), "live": live(), **({"fp": fp(self.accts[0])} if ok and live() and not os.environ.get("IBKR_ACCT") else {}),
+        return {"connected": ok, "held": freed_at(), "paper": paper_ok(self.accts), "live": live(), **({"fp": fp(self.accts[0])} if ok and live() and not os.environ.get("IBKR_ACCT") else {}),
                 "stale_since": dt.datetime.fromtimestamp(self.bad_since, dt.timezone.utc).isoformat() if self.bad_since else None,
                 "account": mask(self.accts[0]) if self.accts else None,
                 "since": dt.datetime.fromtimestamp(self.since, dt.timezone.utc).isoformat() if self.since else None,
@@ -396,6 +434,8 @@ class Link:
         """‏D1070: أمرٌ واحدٌ إلى الحساب بعد حدوده — والعلامةُ المرسَلةُ من قبلُ تعيد أمرَها لا أمراً ثانياً."""
         if not orders_on():
             return 403, {"error": "الأوامرُ موقوفة — الوسيطُ للقراءة فقط"}
+        if freed_at():
+            return 409, {"error": FREED}
         if not self.connected():
             return 503, {"error": "البوّابةُ غيرُ متّصلة"}
         q, err = check_order(o)
@@ -573,6 +613,9 @@ class Link:
                 "summary": summary, "pnl": pnl, "positions": positions, "orders": orders, "fills": fl, "history": hist[:20]}
 
 
+FREED = "الحسابُ مفصولٌ بطلبك — أعِد الربطَ أوّلاً"
+
+
 def _reply(code: int, body: dict) -> bytes:
     data = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
     head = (f"HTTP/1.1 {code} {'OK' if code == 200 else 'ERR'}\r\nContent-Type: application/json; charset=utf-8\r\n"
@@ -586,7 +629,25 @@ async def route(link: Link, method: str, path: str, hdr: dict, body: bytes = b""
     tok = token()
     if not tok or not hmac.compare_digest(hdr.get("x-bridge-token", ""), tok):
         return 401, {"error": "رمزُ الوسيط مفقودٌ أو غيرُ مطابق"}
+    if method == "POST" and path == "/hold":
+        # ‏D1122: الفكُّ يُكتب أوّلاً ثمّ تُعاد الحاويةُ فتخرج الجلسةُ من IBKR، والإعادةُ يكفيها رفعُ الملفّ — فالبوّابةُ تنتظره
+        try:
+            on = json.loads(body.decode("utf-8") or "{}").get("on")
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            on = None
+        if not isinstance(on, bool):
+            return 400, {"error": "طلبٌ غيرُ مفهوم"}
+        was = freed_at()
+        if not on and was and live():                   # المالكُ أمام جواله — فيُطلب الدخولُ في الحال
+            with open(NOW, "w") as f:
+                f.write("1")
+        at = hold(on)
+        if on and not was:
+            asyncio.get_running_loop().call_later(1.0, link.kill)
+        return 200, {"held": at}
     if method == "POST" and path == "/reconnect":
+        if freed_at():
+            return 409, {"error": FREED}
         # ‏D1091 (المالك 2026-12-18: «ضع حالةَ الاتّصال بالوسيط وبنفس الصفّ زرَّ تحديثٍ يدويّ… لمثل هذه الظروف أعمل له تحديثاً بنفسي»):
         # إعادةُ الحاوية كلِّها لدخولٍ جديد — ما أصلح العطلَ مرّتين — ولا تُعاد قبل دقيقتين من آخر إعادة؛ والأوامرُ المودَعة عند IBKR باقية
         if uptime_s() < 120:
@@ -668,4 +729,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    login_gate() if sys.argv[1:] == ["login-gate"] else asyncio.run(main())
+    {"login-gate": login_gate, "hold-gate": hold_gate}.get("".join(sys.argv[1:]), lambda: asyncio.run(main()))()

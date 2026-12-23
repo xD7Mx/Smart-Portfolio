@@ -4,27 +4,27 @@
    والباقي: شريطٌ واحد (السوقُ والحال)، وصفُّ تبويباتٍ واحدٌ ثابتُ الموضع بلا صفٍّ ثانٍ، وقلبُ صقر النابض: كاملٌ في «المحفظة»، وشريطٌ في غيرها على الجوّال.
    وعلى الشاشة العريضة يبقى القلبُ كاملاً بجانب ما يُقرأ.
    والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك).
-   ‏D1107: ومتى وُجدت محفظةُ التجارب فاللوحةُ لمحفظتين بالتبويبات نفسِها: الحسابُ الأساسيُّ ومعه «الوسيط»، والتجاربُ محاكاةٌ مختومةٌ بلا وسيط.
-   وما يأمر به المالكُ في إحداهما يذهب إلى دفترها وحده (‏BookCtx). */
+   ‏D1107: ومتى وُجدت محفظةُ التجارب فاللوحةُ لمحفظتين بالتبويبات نفسِها، وما يأمر به المالكُ في إحداهما يذهب إلى دفترها وحده (‏BookCtx).
+   ‏D1121 (المالك 2026-12-23: «محفظةُ صقر مختلفةٌ عن حساب الوسيط، لا تدمجها»): وحسابُ الوسيط ثالثُها بشاشته وحده — لا تبويبَ له داخل محفظة صقر. */
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { useSessions } from "../chart/LiveQuote";
-import { BookCtx, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState } from "./saqr";
+import { BookCtx, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState, type SaqrView } from "./saqr";
 import BookSwitch from "./BookSwitch";
 import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
 import SaqrHome from "./SaqrHome";
 import SaqrTrades from "./SaqrTrades";
 import Fold from "./SaqrFold";
-import SaqrBroker, { SaqrBrokerSwitch } from "./SaqrBroker";
+import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
 import Settings from "./SaqrSettings";
 import { ManualTools } from "./SaqrPortfolio";
 
-export type UsTab = "dash" | "trade" | "broker" | "rules";
-const NAMES: Record<UsTab, string> = { dash: "المحفظة", trade: "الصفقات", broker: "الوسيط", rules: "الإعدادات" };
+export type UsTab = "dash" | "trade" | "rules";
+const NAMES: Record<UsTab, string> = { dash: "المحفظة", trade: "الصفقات", rules: "الإعدادات" };
 /* ما حُفظ من تبويباتٍ سابقةٍ يُفتح على ما يحوي محتواه الآن */
 const OLD: Record<string, UsTab> = { portfolio: "dash", perf: "dash", log: "trade", paths: "rules" };
 const readTab = (): UsTab => { try { const v = localStorage.getItem("sp_saqr_tab") || ""; return v in NAMES ? (v as UsTab) : OLD[v] || "dash"; } catch { return "dash"; } };
@@ -43,11 +43,13 @@ function More({ s, owner }: { s: SaqrState; owner: boolean }) {
 
 export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
   const [want, setBook] = useSaqrBook(), acc = useSaqr("us"), hasLab = !!acc.data?.has_lab;
-  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : "us";   /* وما لا محفظةَ تجارب له يُفتح على حسابه */
+  const bq = useBroker(!!owner), linked = !!bq.data?.linked;
+  const views = (["lab", "us", "broker"] as SaqrView[]).filter(b => b === "us" || (b === "lab" ? hasLab : linked));
+  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : "us";   /* وما لا محفظةَ تجارب له يُفتح على محفظة صقر */
+  const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : book;
   const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
-  const linked = !!useBroker(!!owner).data?.linked;
   const [tab0, setTab] = useState<UsTab>(readTab);
-  const tabs = (["dash", "trade", "broker", "rules"] as UsTab[]).filter(t => t !== "broker" || (linked && book === "us"));
+  const tabs = ["dash", "trade", "rules"] as UsTab[];
   const tab = tabs.includes(tab0) ? tab0 : "dash";
   const pick = (t: UsTab) => { setTab(t); try { localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } };
   const run = useMutation({ mutationFn: () => marketApi.saqrRun(book), onSuccess: () => setTimeout(() => q.refetch(), 700) });
@@ -57,27 +59,27 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
     trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
-    broker: () => <SaqrBroker />,
     /* والأساسيُّ لا يعمل فيه إلا مسارُ الارتداد (‏D1101)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {
       const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean />;
       return <div className="su-set">{s!.stopped ? [value, paths]
-        : [paths, book === "us" ? <SaqrBrokerSwitch key="switch" /> : null, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+        : [paths, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
   const at = tabs.indexOf(tab);
   return (
     <BookCtx.Provider value={book}>
-    <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={book}>
+    <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={view}>
       <div className="su-top" data-role="su-top">
         <MarketSwitch value="us" onChange={setMarket} />
-        {ready && <span className="su-top-e">
+        {ready && !atBroker && <span className="su-top-e">
           <span className={"sq-pill " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
           {owner && <button type="button" className="su-ib" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
             <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
         </span>}
       </div>
-      {hasLab && <BookSwitch value={book} acct={acc.data!.acct} onChange={setBook} />}
+      {views.length > 1 && acc.data && <BookSwitch value={view} views={views} acct={acc.data.acct} onChange={setBook} />}
+      {atBroker ? <div className="su-pane" role="tabpanel" aria-label="حساب الوسيط" data-role="su-broker" key="broker"><SaqrBroker /></div> : <>
       {ready && s.stopped && <div className="su-stop" role="alert" data-role="su-stop" key={book}>
         <p>{s.stopped}</p>
         {owner && s.acct === "paper" && tab !== "rules" && <button type="button" className="btn-primary sq-btn" onClick={() => pick("rules")} data-role="su-stop-go">بدء محفظة الحساب الأساسي</button>}
@@ -92,6 +94,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
         </div>
       </div>
+      </>}
     </div>
     </BookCtx.Provider>
   );

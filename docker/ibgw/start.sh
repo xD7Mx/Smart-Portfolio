@@ -78,6 +78,8 @@ export DISPLAY=:1
 
 ( while :; do python3 /opt/bridge/bridge.py; echo "• أُعيد تشغيلُ الوسيط"; sleep 5; done ) &
 
+# ‏D1122: وما دام المالكُ فكّ الربطَ ليدخل حسابَه بنفسه فلا دخولَ من هنا، في الوضعين
+python3 /opt/bridge/bridge.py hold-gate
 # ‏D1101: كلُّ دخولٍ إلى الأساسيّ طلبُ موافقةٍ على جوال المالك — فخروجٌ يتكرّر لا يكرّر الطلب ليلاً (‏bridge.login_gate)
 if [ "$MODE" = live ]; then python3 /opt/bridge/bridge.py login-gate; fi
 

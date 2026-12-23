@@ -24,7 +24,7 @@ function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone:
     <section className="sq-card card card-rise wide sq-set" data-role="sq-start" data-ok={ok ? "1" : "0"}>
       <h4>بدء محفظة الحساب الأساسي</h4>
       <p className="su-livev"><small>نقد الحساب الأساسي الآن</small><b data-role="sq-start-cash">{amt == null ? "غير متوفّر" : <Num v={usd(amt)} />}</b></p>
-      <small className="sq-muted">{amt == null ? "يُقرأ متى اتصل الحساب من تبويب «الوسيط»." : ok ? "تبدأ المحفظة بهذا المبلغ، ويتبعه ما يُودع في الحساب أو يُسحب منه."
+      <small className="sq-muted">{amt == null ? "يُقرأ متى اتصل الحساب من «حساب الوسيط»." : ok ? "تبدأ المحفظة بهذا المبلغ، ويتبعه ما يُودع في الحساب أو يُسحب منه."
         : <>أقل مبلغٍ للبدء <Num v={usd(10, 0)} />، ويُقرأ الإيداع فور وصوله إلى الحساب.</>}</small>
       {owner && <div className="sq-set-act">
         {!sure && <button type="button" className="btn-primary sq-btn" onClick={() => { setSure(true); setBad(null); }} disabled={!ok} data-role="sq-start-go"><Check size={14} /> بدء المحفظة</button>}

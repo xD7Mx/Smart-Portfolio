@@ -110,7 +110,7 @@ def mismatch(st: dict) -> str | None:
 def enabled(st: dict) -> bool:
     """هل تُرسَل صفقاتُ العقود وحصصُ المختبر — وفي الحساب الأساسيّ لا يُرسَل إلا مسارُ الارتداد (‏D1101)."""
     from app.services.saqr_trader import cfg
-    return acct_of(st) == "paper" and BK.configured() and not BK.live() and cfg(st).get("broker", True) is not False and not meta(st).get("paused")
+    return acct_of(st) == "paper" and BK.configured() and not BK.live() and cfg(st).get("broker", True) is not False and not meta(st).get("paused") and not held(st)
 
 
 def _err(st: dict, row: dict, text: str, now: datetime) -> None:
@@ -126,7 +126,7 @@ def _shout(text: str) -> None:
     from app.services.advisor_memory import notify
     said = re.sub(r"[\u064B-\u0652\u0640]", "", text).rstrip(". ")
     with suppress(RuntimeError):                                  # لا حلقةَ تعمل
-        t = get_running_loop().create_task(notify("حساب IBKR الأساسي", [f"{said}.", "أوقف صقر الشراء حتى تراجعه، والبيع باقٍ. التفاصيل في تبويب «الوسيط»."]))
+        t = get_running_loop().create_task(notify("حساب IBKR الأساسي", [f"{said}.", "أوقف صقر الشراء حتى تراجعه، والبيع باقٍ. التفاصيل في «حساب الوسيط»."]))
         _SAY.add(t)
         t.add_done_callback(_SAY.discard)
 
@@ -304,6 +304,11 @@ def _sl(s: str) -> str:
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══
 
+def held(st: dict) -> bool:
+    """‏D1122: فكّ المالكُ ربطَ الحساب ليدخله بنفسه."""
+    return bool(meta(st).get("held"))
+
+
 def channel(st: dict, side: str, pos: dict | None = None) -> str:
     """أين يُنفَّذ أمرُ المزاد: ‏broker حسابُ IBKR · ledger محفظةُ صقر وحدها (لا وسيطَ مربوطاً، أو مركزٌ اشتُري بلا وسيط) · off أوقفه المالك · paused أوقفه خطآن (والبيعُ لا يوقفه خطأ)
     · readonly الحسابُ الأساسيُّ مربوطٌ للقراءة (‏D1101) · other المربوطُ ليس حسابَ هذا الدفتر، فلا شراءَ ولا بيع (‏D1107). ومحفظةُ التجارب ledger دائماً."""
@@ -314,6 +319,8 @@ def channel(st: dict, side: str, pos: dict | None = None) -> str:
         return "other"
     if (not BK.configured()) if pos is None else (not pos.get("bk")):
         return "ledger"
+    if held(st):
+        return "held"
     if BK.live_readonly():
         return "readonly"
     if cfg(st).get("broker", True) is False:
@@ -403,13 +410,15 @@ async def strangers(st: dict, snap: dict, now: datetime) -> None:
     await notify("حساب IBKR الأساسي", [f"في الحساب {text} ليست في محفظة صقر، فلا يبيعها ولا يحسبها.", "إن لم تشترها بنفسك فبعها من تطبيق IBKR."])
 
 
-WAITS = ["البوابة غير متصلة بالحساب، ولا يشتري صقر ولا يبيع حتى تتصل.", "افتح تبويب «الوسيط» في صقر الأمريكي واضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك."]
+WAITS = ["البوابة غير متصلة بالحساب، ولا يشتري صقر ولا يبيع حتى تتصل.", "افتح «حساب الوسيط» في صقر الأمريكي واضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك."]
 
 
 async def waiting(st: dict, now: datetime) -> None:
     """‏D1101: السوقُ مفتوحٌ والأساسيُّ غيرُ متّصلٍ في نظرتين بينهما أربعُ دقائق — إشعارٌ واحدٌ في اليوم بما يفعله المالك، قبل دقائق المزاد بساعات."""
     from app.services import saqr_trader as T
     clock = T.us_clock(now)
+    if acct_of(st) != "sim" and held(st):
+        return await _still_held(st, now, clock)
     if not BK.live() or st.get("market", "us") != "us" or not clock or not clock[0] <= now < clock[1]:
         return
     m, today = meta(st), clock[0].date().isoformat()
@@ -427,6 +436,50 @@ async def waiting(st: dict, now: datetime) -> None:
     m["told"] = today
     from app.services.advisor_memory import notify
     await notify("حساب IBKR الأساسي", WAITS)
+
+
+FREED = "الحساب مفصول بطلبك: لا أوامر حتى تعيد الربط من «حساب الوسيط»."
+
+
+async def _still_held(st: dict, now: datetime, clock) -> None:
+    """‏D1122: ما دام الربطُ مفصولاً بأمر المالك — تُعاد كتابتُه في البوّابة إن فقدته، ويُذكَّر المالكُ مرّةً في كلّ جلسة كي لا يُنسى."""
+    h = await BK.health()
+    if "held" in h and not h["held"]:
+        await BK.hold(True)
+    m = meta(st)
+    if clock and clock[0] <= now < clock[1] and m.get("held_told") != (today := clock[0].date().isoformat()):
+        m["held_told"] = today
+        from app.services.advisor_memory import notify
+        await notify("حساب الوسيط", ["ربط الحساب مفصول بطلبك، ولا يرسل صقر إليه أي أمر.", "لإعادته افتح «حساب الوسيط» وفعّل «الربط بالحساب»."])
+
+
+async def link(on: bool) -> list[str]:
+    """‏D1122 (المالك 2026-12-23: «سويتش لفكّ الربط عندما أدخل بنفسي»). الفكُّ: تُلغى المشترياتُ المعلّقة، وتخرج جلسةُ صقر من IBKR، ولا يُرسَل شيءٌ حتى يعيده المالك.
+    ولا يُكتب إلا ما أكّدته البوّابة — فلا يُقال «مفصول» والجلسةُ قائمة."""
+    from app.services import saqr_trader as T
+    if not BK.configured():
+        raise ValueError("لا حساب مربوط.")
+    async with T._LOCK:
+        st = T.load("us")
+        if held(st) == (not on):
+            return []
+        said = [] if on else await halt(st)
+        if not on:
+            meta(st)["held"] = T._iso()                     # قبل الطلب: لا أمرَ يخرج بين الفكّ وجوابه
+            T.save(st)
+        res, err = await BK.hold(not on)
+        if res is None or bool(res.get("held")) != (not on):
+            if not on:
+                meta(st).pop("held", None)
+                T.save(st)
+            raise ValueError(f"لم {'يُعَد' if on else 'يُفصل'} الربط: {err or 'لم تؤكّده البوّابة'}.")
+        if on:
+            meta(st).pop("held", None)
+            meta(st).pop("held_told", None)
+        done = ["أعاد المالك ربط الحساب" if on else "فصل المالك ربط الحساب ليدخله بنفسه"] + said
+        T.log(st, "manual", " · ".join(done) + ".")
+        T.save(st)
+        return done
 
 
 async def auction(q: dict) -> str | None:
@@ -646,7 +699,7 @@ def left_rows(old: dict) -> list[dict]:
 
 
 def summary(st: dict) -> dict:
-    """لتبويب «الوسيط»: الحصصُ بنتائجها من تنفيذات IBKR — حصّةُ صقر بجانب محفظته، وحصصُ المختبر بقاعدتها."""
+    """لشاشة «حساب الوسيط»: الحصصُ بنتائجها من تنفيذات IBKR — حصّةُ صقر بجانب محفظته، وحصصُ المختبر بقاعدتها."""
     def agg(items: list[dict]) -> dict:
         done = [r for r in items if r["bk"].get("state") == "closed"]
         return {"sent": sum(1 for r in items if r["bk"].get("state") not in ("new", "skipped")), "filled": sum(1 for r in items if r["bk"].get("fill_px")),
@@ -657,5 +710,5 @@ def summary(st: dict) -> dict:
     main = [p for p in (st.get("positions") or []) + (st.get("closed") or []) if (p.get("bk") or {}).get("sleeve") == "main"]
     labs = {k: {"label": LABS[k][0], "capital": L.get("capital"), **agg(L.get("rows") or [])} for k, L in (st.get("lab") or {}).items() if k in LABS}
     m = meta(st)
-    return {"on": acct_of(st) != "sim" and channel(st, "BUY") == "broker", "paused": bool(m.get("paused")), "why": mismatch(st) or m.get("why"), "last_err": m.get("last_err"),
+    return {"on": acct_of(st) != "sim" and channel(st, "BUY") == "broker", "paused": bool(m.get("paused")), "held": m.get("held"), "why": mismatch(st) or m.get("why"), "last_err": m.get("last_err"),
             "main": agg(main), "labs": labs}

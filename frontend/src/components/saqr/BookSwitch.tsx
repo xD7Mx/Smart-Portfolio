@@ -1,17 +1,18 @@
-/* ══ ‏D1107 مبدّلُ محفظتَي صقر الأمريكيّ ══ (المالك 2026-12-22: «سندخل بالحساب الأساسيّ… حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ
-   التجارب على محفظة صقر العادية») — يظهر متى وُجدت محفظةُ التجارب وحدها؛ ومؤشّرُه ينزلق بين الاسمين، و«محاكاة» ختمٌ لا يفارق اسمَها. */
-import type { SaqrState } from "./saqr";
+/* ══ ‏D1107 · ‏D1121 مبدّلُ محافظ صقر الأمريكيّ ══ (المالك 2026-12-23: «محفظةُ صقر مختلفةٌ عن حساب الوسيط، لا تدمجها») — ثلاثٌ منفصلةٌ بترتيب
+   طبقاتها: التجاربُ (محاكاة) ثمّ محفظةُ صقر برأس مالها ثمّ حسابُ الوسيط برصيده. يظهر منها الموجودُ وحده، ومؤشّرُه ينزلق بين الأسماء. */
+import type { SaqrState, SaqrView } from "./saqr";
 
-/** اسمُ المحفظة المربوطة من ختم دفترها — لا من البوّابة، فلا تُسمّى محفظةُ التجريبيّ أساسيّةً قبل أن تبدأ */
-export const accountName = (acct: SaqrState["acct"]) => (acct === "live" ? "الحساب الأساسي" : "الحساب التجريبي");
+/** اسمُ الدفتر من ختمه — لا من البوّابة، فلا تُسمّى محفظةُ صقر أساسيّةً قبل أن تبدأ محفظةُ الأساسيّ */
+export const accountName = (acct: SaqrState["acct"]) => (acct === "live" ? "الحساب الأساسي" : "محفظة صقر");
 
-export default function BookSwitch({ value, acct, onChange }: { value: "us" | "lab"; acct: SaqrState["acct"]; onChange: (b: "us" | "lab") => void }) {
+export default function BookSwitch({ value, views, acct, onChange }: { value: SaqrView; views: SaqrView[]; acct: SaqrState["acct"]; onChange: (b: SaqrView) => void }) {
+  const name: Record<SaqrView, string> = { lab: "محفظة التجارب", us: accountName(acct), broker: "حساب الوسيط" };
   return (
-    <div className="su-books" role="tablist" aria-label="محفظة صقر الأمريكي" data-role="su-books" data-value={value}>
+    <div className="su-books" role="tablist" aria-label="محافظ صقر الأمريكي" data-role="su-books" data-value={value} style={{ "--n": views.length, "--i": views.indexOf(value) } as any}>
       <i className="su-books-i" aria-hidden />
-      {(["us", "lab"] as const).map(b => (
+      {views.map(b => (
         <button key={b} type="button" role="tab" aria-selected={value === b} className={value === b ? "on" : ""} onClick={() => onChange(b)} data-book={b}>
-          <span>{b === "us" ? accountName(acct) : "محفظة التجارب"}</span>{b === "lab" && <small className="su-sim" data-role="su-sim">محاكاة</small>}
+          <span>{name[b]}</span>{b === "lab" && <small className="su-sim" data-role="su-sim">محاكاة</small>}
         </button>
       ))}
     </div>

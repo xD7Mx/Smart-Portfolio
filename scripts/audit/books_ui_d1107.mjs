@@ -3,6 +3,7 @@
 //  ١ بلا محفظة تجاربَ لا مبدّل · ٢ ومتى وُجدت: مبدّلٌ باسمَي المحفظتين، و«محاكاة» على اسم التجارب وقلبها، ولا «وسيط» فيها
 //  ٧ ‏D1114 «تنبيهات الراصد» في «الصفقات»: مطويّةٌ بعددها، وتُفتح على جهتيها بأسعارها الآن وأعلى ما بلغته، وسطرُ اتّجاه اليوم في التجارب وحدها
 //  ٨ ‏D1120 ومتى بدأت على تاريخ السوق: ختمُ القلب يقوله، وعنوانُ صفقاتها يذكر يومَ بدايتها، وكلُّ صفقةِ عقدٍ تقول إنّ سعره محسوب
+//  ٩ ‏D1121 «محفظة صقر مختلفة عن حساب الوسيط، لا تدمجها»: ثلاثةُ أسماءٍ في المبدّل، وشاشةُ الوسيط برصيده وحده بلا قلب صقر ولا تبويباته
 //  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده، ومسارُ الراصد بين العاملة في التجارب · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
 //    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد · ٥ محفظةُ الأساسيّ: مسارُ الارتداد وحده، وقيمتُها تُعرض ولا تُكتب · ٦ اللمسُ والخطُّ والتباينُ والحركة
 //    node scripts/audit/books_ui_d1107.mjs        (‏SHOTS=مجلّد لحفظ الصور)
@@ -113,13 +114,16 @@ async function scene({ vp = PHONE, theme = "light", mode, still = false }, fn) {
 }
 const flip = async (page, k) => { await page.locator(`[data-role="sqx-path"][data-path="${k}"] [role="switch"]`).click().catch(() => {}); await sleep(450); };
 
-await scene({ mode: "none" }, async ({ see, errs }) => { const a = await see(); say(a.book === "us" && !a.sw && !a.stamp && a.tabs === "dash,trade,broker,rules" && !errs.length, "١ بلا محفظة تجاربَ: لوحةٌ واحدةٌ بلا مبدّل", JSON.stringify(a)); });
+await scene({ mode: "none" }, async ({ see, errs }) => { const a = await see(); say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !a.stamp && a.tabs === "dash,trade,rules" && !errs.length, "١ بلا محفظة تجاربَ: محفظةُ صقر وحسابُ الوسيط، بلا خانة تجارب", JSON.stringify(a)); });
 const both = async (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page, go, book, see, shot, posts, errs }) => {
   const a = await see(); await book("lab"); const b = await see(); await shot("lab");
-  say(a.book === "us" && a.sw === "الحساب التجريبيمحفظة التجاربمحاكاة" && !a.stamp && a.eq === "$866.70" && a.ink <= 4 && b.book === "lab" && b.stamp === "محاكاة" && b.tabs === "dash,trade,rules" && b.eq === "$212.40" && b.ink <= 4, `${l}: ٢ المبدّلُ باسمَي المحفظتين، والتجاربُ مختومةٌ «محاكاة» بقيمتها وبلا «وسيط»`, JSON.stringify([a, b]));
+  say(a.book === "us" && a.sw === "محفظة التجاربمحاكاةمحفظة صقرحساب الوسيط" && !a.stamp && a.eq === "$866.70" && a.ink <= 4 && b.book === "lab" && b.stamp === "محاكاة" && b.tabs === "dash,trade,rules" && b.eq === "$212.40" && b.ink <= 4, `${l}: ٢ المبدّلُ باسمَي المحفظتين، والتجاربُ مختومةٌ «محاكاة» بقيمتها وبلا «وسيط»`, JSON.stringify([a, b]));
   const fits = [await fit(page)];
   await go("rules"); const c = await see(); fits.push(await fit(page)); await shot("lab-rules"); await flip(page, "fwd"); await book("us"); await go("rules"); const d = await see(); await flip(page, "rng"); fits.push(await fit(page));
   say(c.paths === "dip,rng,fwd" && d.paths === "dip,rng" && posts.length === 2 && posts[0].market === "lab" && posts[0].fwd === false && posts[1].market === "us" && posts[1].rng === false, `${l}: ٣ مسارُ الراصد بين العاملة في التجارب، وأمرُ كلّ محفظةٍ إلى دفترها وحده`, JSON.stringify([c.paths, d.paths, posts]));
+  await book("broker"); const k = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { card: !!document.querySelector('[data-role="su-broker"] [data-role="sqb"]'), name: t('[data-role="sqb-name"]'), figs: t('[data-role="sqb-figs"]'), heart: !!document.querySelector('[data-role="su-heart"]'), nav: !!document.querySelector('[data-role="sq-nav-main"]') }; }), ks = await see(); fits.push(await fit(page)); await shot("broker");
+  say(k.card && /^حساب IBKR/.test(k.name) && /213\.48/.test(k.figs) && !/866/.test(k.figs) && !k.heart && !k.nav && ks.book === "broker" && ks.ink <= 4, `${l}: ٩ حسابُ الوسيط بشاشته ورصيده وحده — لا قيمةَ محفظة صقر ولا قلبَها فيها`, JSON.stringify([k, ks.ink]));
+  await book("us"); await go("dash"); const u = await see(), inside = await page.locator('[data-role="sqb"]').count(); say(u.eq === "$866.70" && !inside && u.tabs === "dash,trade,rules", `${l}: ٩ب ومحفظةُ صقر بقيمتها ونتائجها، ولا بطاقةَ وسيطٍ داخلها`, JSON.stringify([u.eq, inside, u.tabs]));
   await book("lab"); await page.reload({ waitUntil: "load" }).catch(() => {}); await page.waitForSelector('[data-role="su-books"]').catch(() => {}); await sleep(900);
   say((await see()).book === "lab" && !errs.length, `${l}: ٣ب وتُفتح على ما عُرض آخرَ مرّة`, errs[0] || "");
   say(fits.every(okFit), `${l}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض`, JSON.stringify(fits));

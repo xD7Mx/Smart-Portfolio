@@ -149,11 +149,11 @@ export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: 
   positions: BkPos[]; orders: BkOrder[]; fills: BkFill[]; history?: BkDone[] };
 /* ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في حساب IBKR التجريبيّ — نتائجُها من تنفيذات IBKR */
 export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed: number; wins: number; pl: number; open: number; slip: number[] };
-export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; main: SleeveAgg;
+export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; held?: string | null; main: SleeveAgg;
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null };   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
-  health: { readonly?: boolean; since?: string | null; live?: boolean } };   // ‏D1101: ‏live حسابُه الأساسيّ
+  health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {
   return useQuery<BrokerView | null>({
     queryKey: ["saqr-broker"], enabled,
@@ -168,11 +168,13 @@ export function useSaqrMarket(): [Market, (m: Market) => void] {
   const [m, setM] = useState<Market>(readMarket);
   return [m, (v: Market) => { setM(v); try { localStorage.setItem("sp_saqr_market", v); } catch { /* */ } }];
 }
-/* ‏D1107: وأيُّ محفظتَي الأمريكيّ عُرضت آخرَ مرّة — تفضيلٌ للحساب (‏ACCOUNT_PREF_KEYS) */
+/** ‏D1121: ما يعرضه المبدّل — الدفتران، وحسابُ الوسيط بشاشته المستقلّة (ليس دفتراً) */
+export type SaqrView = "us" | "lab" | "broker";
+/* ‏D1107: وأيُّ محافظ الأمريكيّ عُرضت آخرَ مرّة — تفضيلٌ للحساب (‏ACCOUNT_PREF_KEYS) */
 export const BOOK_KEY = "sp_saqr_book";
-const readBook = (): "us" | "lab" => { try { return localStorage.getItem(BOOK_KEY) === "lab" ? "lab" : "us"; } catch { return "us"; } };
-export function useSaqrBook(): ["us" | "lab", (b: "us" | "lab") => void] {
-  const [b, setB] = useState<"us" | "lab">(readBook);
+const readBook = (): SaqrView => { try { const v = localStorage.getItem(BOOK_KEY); return v === "lab" || v === "broker" ? v : "us"; } catch { return "us"; } };
+export function useSaqrBook(): [SaqrView, (b: SaqrView) => void] {
+  const [b, setB] = useState<SaqrView>(readBook);
   return [b, v => { setB(v); try { localStorage.setItem(BOOK_KEY, v); } catch { /* */ } }];
 }
 

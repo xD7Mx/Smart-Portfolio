@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 // D1104 · D1105 — لوحةُ صقر الأمريكيّ (المالك 2026-12-22: «أريد التبويباتِ بواجهةٍ بسيطةٍ جديدةٍ ونظيفةٍ وواضحة، وواجهةَ الصفقات لوحةً احترافيّة…
 // عناوينُ الفونيكس الدائريّة كثيرةٌ وعشوائية، أريده قلبَ صقر الحقيقيَّ النابض»؛ و«الأهداف… تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا»):
-//  ١ صفُّ تبويباتٍ واحد (المحفظة · الصفقات · الوسيط متى رُبط · الإعدادات)، يُفتح على «المحفظة»، وما حُفظ من تبويبٍ قديمٍ يُفتح على ما يحوي محتواه
+//  ١ صفُّ تبويباتٍ واحد (المحفظة · الصفقات · الإعدادات — و‏D1121 «حساب الوسيط» في المبدّل لا فيه)، يُفتح على «المحفظة»، وما حُفظ من تبويبٍ قديمٍ يُفتح على ما يحوي محتواه
 //  ٢ القلب: جناحان يمتلئ كلٌّ بقدر ما بقي حتى نقطة شرائه، بأرقام الخادم وحدها — لا كلماتِ ولا أيقوناتِ حوله
 //  ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من أوّل درجةٍ لم تُبلغ، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام
 //  ٤ «الصفقات»: ما يرصده ونقطةُ شرائه، والمركزُ، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويّ — ولا سطورَ للمسارات الموقوفة
@@ -168,10 +168,11 @@ async function main([label, vp, theme]) {
       `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
     fits.push(await fit(page));
     await shot("trade");
-    await go("broker");
+    await page.locator('[data-role="su-books"] [data-book="broker"]').click().catch(() => {}); await sleep(650);
     const bk = await T('[data-role="sqb-pos"]');
-    say(/S&P 500 عند 7,370 فأعلى/.test(bk) && /عقد نطاق/.test(bk) && !/XSPBW/.test(bk), `${label}: ٤ب ‏D1105 وعقدُ النطاق في «الوسيط» بمعناه لا برمزه`, bk);
+    say(/S&P 500 عند 7,370 فأعلى/.test(bk) && /عقد نطاق/.test(bk) && !/XSPBW/.test(bk), `${label}: ٤ب ‏D1105 وعقدُ النطاق في «حساب الوسيط» بمعناه لا برمزه`, bk);
     fits.push(await fit(page));
+    await page.locator('[data-role="su-books"] [data-book="us"]').click().catch(() => {}); await sleep(650);
     await go("rules");
     const st0 = await page.evaluate(() => ({ live: [...document.querySelectorAll('[data-role="su-pane"] .sqx')].map(b => (b.closest('[data-role="su-extra"]') ? "extra:" : "") + [...b.children].map(x => x.dataset.path).join()).join(" | "), extra: document.querySelector('[data-role="su-extra"]').dataset.open,
       lean: document.querySelector('[data-role="sq-settings"]').dataset.lean, pre: [...document.querySelectorAll('[data-role="sq-budget-preset"]')].map(b => b.textContent.trim()).join() }));

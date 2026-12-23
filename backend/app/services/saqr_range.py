@@ -335,7 +335,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
         return
     way, sim = BM.channel(st, "BUY"), BM.acct_of(st) == "sim" and BK.configured()
     if way != "broker" and not sim:
-        meta.update(done=True, do="blocked", why=BM.mismatch(st) or {"ledger": "أسعار النطاق من IBKR وحده، والحساب غير مربوط.", "readonly": "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها."}
+        meta.update(done=True, do="blocked", why=BM.mismatch(st) or {"held": BM.FREED, "ledger": "أسعار النطاق من IBKR وحده، والحساب غير مربوط.", "readonly": "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها."}
                     .get(way, "أوامر صقر إلى IBKR موقوفة: لا مشتريات حتى تُفعَّل من الإعدادات."))
         T.log(st, "alert", f"{NAME}: {meta['why']}")
         return

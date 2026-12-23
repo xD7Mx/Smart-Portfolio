@@ -57,21 +57,33 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
   );
 }
 
-/* ‏D1091 (المالك 2026-12-18: «صفُّ أوامر صقر مفعّلة مكانُه في الإعدادات لا في الواجهة — الواجهةُ بسيطةٌ واحترافية»): مفتاحُ إرسال أوامر صقر
-   إلى IBKR وسببُ إيقافه الآليّ في «الإعدادات» */
-export function SaqrBrokerSwitch() {
+/* ‏D1122 (المالك 2026-12-23: «ضع خيارَ أمانٍ سويتش لفكّ الربط عندما أدخل بنفسي أو سويتش لوقف الأوامر ذاتية القيادة للحساب»): مفتاحا الأمان في شاشة
+   الحساب نفسِه — الربطُ (جلسةُ صقر في IBKR)، والأوامرُ الآليّة وسببُ إيقافها. (وكان مفتاحُ الأوامر في «الإعدادات» منذ ‏D1091 والحسابُ تبويباً في صقر) */
+function Safety({ held, onLink }: { held: string | null; onLink: () => void }) {
   const owner = useAuthStore((st: any) => st.isOwner);
   const v = useBroker(!!owner).data;
   const sl = useSaqr("us").data?.sleeves;
   const qc = useQueryClient();
   const toggle = useMutation({ mutationFn: (on: boolean) => marketApi.saqrSettings({ broker: on }, "us"), onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data) });
-  if (!owner || !v?.linked || !sl || (v.health?.live && v.health?.readonly !== false)) return null;   // ‏D1101: الأساسيُّ للقراءة — لا أوامرَ تُوقَف
+  const [err, setErr] = useState("");
+  const link = useMutation({ mutationFn: (on: boolean) => marketApi.saqrBrokerLink(on), onMutate: () => setErr(""),
+    onSuccess: (r, on) => { const st = r.data.data; qc.setQueryData(["saqr", "us"], st); qc.setQueryData(["saqr-broker"], (o: any) => (o ? { ...o, health: { ...o.health, held: st?.sleeves?.held ?? null } } : o)); if (on) onLink(); setTimeout(() => qc.invalidateQueries({ queryKey: ["saqr-broker"] }), on ? 15e3 : 2500); },
+    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر تغيير الربط، والحال كما كانت.") });
+  if (!owner || !v?.linked || !sl) return null;
+  const orders = !(v.health?.live && v.health?.readonly !== false), stay = (sl.main?.open || 0) > 0 && (!!held || (orders && !sl.on));   // ‏D1101: الأساسيُّ للقراءة — لا أوامرَ تُوقَف
   return (
-    <section className="sqb-switch card" data-role="sqb-switch">
-      <div className="sqb-sw" data-role="sqb-on" data-on={sl.on ? "1" : "0"}>
-        <span className="sqb-sw-l">أوامر صقر إلى IBKR<small>{sl.on ? "تُرسل أوامر الشراء والبيع إلى الحساب" : "لا تُرسل أوامر إلى الحساب"}</small></span>
-        <span data-role="sqb-toggle"><Toggle checked={sl.on} onChange={v2 => toggle.mutate(v2)} disabled={toggle.isPending} label={<span className="sr-only">أوامر صقر إلى IBKR</span>} /></span>
+    <section className="su-sec sqb-switch" data-role="sqb-switch">
+      <header className="su-h"><h3>الأمان</h3></header>
+      <div className="sqb-sw" data-role="sqb-link" data-on={held ? "0" : "1"}>
+        <span className="sqb-sw-l">الربط بالحساب<small>{link.isPending ? "ينفَّذ الآن…" : held ? <>مفصول منذ <Num v={hhmm(held)} />. ادخل حسابك بنفسك، ثم أعد الربط</> : "افصله قبل أن تدخل حسابك بنفسك"}</small></span>
+        <span data-role="sqb-link-toggle"><Toggle checked={!held} onChange={x => link.mutate(x)} disabled={link.isPending} label={<span className="sr-only">الربط بالحساب</span>} /></span>
       </div>
+      {orders && <div className="sqb-sw" data-role="sqb-on" data-on={sl.on ? "1" : "0"}>
+        <span className="sqb-sw-l">أوامر صقر الآلية<small>{held ? "متوقفة حتى يعود الربط" : sl.on ? "يشتري صقر ويبيع في الحساب وحده" : "لا يرسل صقر أي أمر إلى الحساب"}</small></span>
+        <span data-role="sqb-toggle"><Toggle checked={sl.on} onChange={v2 => toggle.mutate(v2)} disabled={toggle.isPending || !!held} label={<span className="sr-only">أوامر صقر الآلية</span>} /></span>
+      </div>}
+      {err && <p className="sqb-err" role="alert" data-role="sqb-link-err">{err}</p>}
+      {stay && <p className="sqb-err" data-role="sqb-stay">في الحساب مركز اشتراه صقر، ولن يبيعه حتى {held ? "تعيد الربط" : "تفعّل الأوامر"}.</p>}
       {sl.paused && sl.why && <p className="sqb-err" data-role="sqb-paused">{sl.why}</p>}
     </section>
   );
@@ -89,8 +101,9 @@ export default function SaqrBroker() {
   if (!owner || !v || !v.linked) return null;
   const sl = sq?.sleeves;
   const snap = v.snapshot ?? v.stale;
-  const live = v.connected && !!v.snapshot;
-  const waking = !live && (re.isPending || Date.now() < retry);
+  const held = (v.health?.held || sl?.held) ?? null;                 // ‏D1122: فصله المالك
+  const live = v.connected && !!v.snapshot && !held;
+  const waking = !live && !held && (re.isPending || Date.now() < retry);
   const refresh = () => (live ? q.refetch() : re.mutate());
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
   const sm = snap?.summary;
@@ -105,15 +118,15 @@ export default function SaqrBroker() {
           {snap && <small data-role="sqb-at">{live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /> · <Num v={snap.account} /></small>}</span>
         {v.health?.readonly !== false && <span className="sq-pill s-closed" data-role="sqb-ro">قراءةٌ فقط</span>}
         <span className={"sq-pill " + (live ? "s-open" : waking ? "s-pre" : "s-closed")} data-role="sqb-state">
-          {live ? "متّصل" : waking ? "يعيد الاتصال…" : "غير متّصل"}
+          {live ? "متّصل" : held ? "مفصول بطلبك" : waking ? "يعيد الاتصال…" : "غير متّصل"}
         </span>
-        <button type="button" className="sq-btn sqb-refresh" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || q.isFetching || waking}
+        <button type="button" className="sq-btn sqb-refresh" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || q.isFetching || waking || !!held}
           aria-label={live ? "تحديث" : "إعادة الاتصال"} title={live ? "تحديث" : "إعادة الاتصال"}>
           <RefreshCw size={14} className={q.isFetching || waking ? "spin" : ""} aria-hidden /> تحديث
         </button>
       </header>
       {/* ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك — وهي وحدَها ما يُطلب منه هنا */}
-      {!live && v.health?.live && <p className="sqb-err" data-role="sqb-approve">اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك.</p>}
+      {!live && !held && v.health?.live && <p className="sqb-err" data-role="sqb-approve">اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك.</p>}
       {snap ? (
         /* ‏D1067 (المالك 2026-12-16: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق اراها حتى لا احتاج للدخول»): ربحُ اليوم كما تحسبه IBKR */
         <dl className="su-facts" data-role="sqb-figs">
@@ -125,6 +138,8 @@ export default function SaqrBroker() {
           <div><dt>المحقّق</dt><dd>{pl(snap.pnl?.real ?? sm?.RealizedPnL)}</dd></div>
         </dl>
       ) : <p className="su-empty" data-role="sqb-none">لا توجد قراءةٌ من الحساب حالياً.</p>}
+
+      <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
 
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (

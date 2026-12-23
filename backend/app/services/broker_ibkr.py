@@ -133,6 +133,11 @@ async def reconnect() -> tuple[dict | None, str | None]:
     return await _post("/reconnect", {}, timeout=10.0)
 
 
+async def hold(on: bool) -> tuple[dict | None, str | None]:
+    """‏D1122: فكُّ الربط بأمر المالك أو إعادتُه — والردُّ حالُ البوّابة بعده (‏held وقتُ الفكّ أو None)."""
+    return await _post("/hold", {"on": on}, timeout=10.0)
+
+
 # ‏D1066: آخرُ لقطةٍ صحيحةٍ في ذاكرة الخادم — فإن انقطعت البوّابةُ عُرضت بوقتها موسومةً «آخرُ قراءة»، لا أرقاماً حيّةً ولا مقدَّرة
 _LAST: dict = {}
 

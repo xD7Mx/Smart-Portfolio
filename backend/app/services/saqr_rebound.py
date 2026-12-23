@@ -459,8 +459,8 @@ async def _queue(st: dict, T, meta: dict, q: dict, pos: dict | None) -> None:
     """أمرُ المزاد: يُحفظ في الدفتر أوّلاً ثمّ يُرسَل إلى IBKR — فلا أمرَ عندها لا يعرفه صقر. وبلا وسيطٍ يحكمه سعرُ الإغلاق الرسميّ وحده."""
     from app.services import broker_mirror as BM
     way = BM.channel(st, q["side"], pos)
-    if way in ("off", "paused", "readonly", "other"):
-        meta.update(done=True, do="blocked", why=BM.mismatch(st) if way == "other" else "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها." if way == "readonly"
+    if way in ("off", "paused", "readonly", "other", "held"):
+        meta.update(done=True, do="blocked", why=BM.mismatch(st) if way == "other" else BM.FREED if way == "held" else "حساب IBKR الأساسي مربوط للقراءة: لا أوامر حتى تفتحها." if way == "readonly"
                     else "أوامر صقر إلى IBKR موقوفة: لا يُباع المركز حتى تُفعَّل من الإعدادات." if way == "off" and q["side"] == "SELL"
                     else "أوامر صقر إلى IBKR موقوفة: لا مشتريات حتى تُفعَّل من الإعدادات.")
         T.log(st, "alert", f"{NAME}: {meta['why']}", q["fund"])
