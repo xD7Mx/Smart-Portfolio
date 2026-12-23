@@ -5992,7 +5992,7 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su-val-m b { font-size: 40px; font-weight: 900; color: var(--ink); line-height: 1.12; } .su-val-n b { font-size: 19px; font-weight: 800; color: var(--ink); }
 /* سلّمُ الأهداف: الدرجةُ التالية تمتلئ وما بعدها ينتظر، وآخرُه يذوب لأنّه لا ينتهي */
 /* ‏D1106: كشفُ الحساب — الفترةُ بضغطة، وما صدر منه صفوفٌ تُفتح */
-.su-st { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 18px; } .su-st-p { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.su-st { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 18px; } .su-st-p { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 2px; }
 .su-st-p button { min-height: 40px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 11px; background: none; font-size: 13.5px; font-weight: 700; color: var(--ink-muted); cursor: pointer; transition: border-color .24s ease, color .24s ease, background-color .24s ease; }
 .su-st-p button.on { color: var(--ink); font-weight: 900; border-color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 9%, transparent); }
 .su-st-p button:focus-visible, .su-st-r:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }

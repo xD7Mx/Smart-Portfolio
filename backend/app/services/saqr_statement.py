@@ -231,8 +231,8 @@ def _curve(c: list) -> str:
         step.append(f"{X(t):.1f},{Y(k):.1f}")
         last = k
     marks = "".join(f'<text x="5" y="{Y(v) - 4:.1f}" class="ax">{v:,.0f}</text><line x1="0" x2="{w}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="gr"/>' for v in (lo + (hi - lo) * .1, (lo + hi) / 2, hi - (hi - lo) * .1))
-    return (f'<section><h2>مسار المحفظة</h2><svg viewBox="0 0 {w} {h}" class="cv" direction="ltr">{marks}'
-            f'<polygon points="{X(c[0][0]):.1f},{h} {line} {X(c[-1][0]):.1f},{h}" class="ar"/><polyline points="{line}" class="ln"/><polyline points="{" ".join(step)}" class="dp"/></svg>'
+    return (f'<section><h2>مسار المحفظة</h2><svg viewBox="0 0 {w} {h}" class="cv" direction="ltr">'
+            f'<polygon points="{X(c[0][0]):.1f},{h} {line} {X(c[-1][0]):.1f},{h}" class="ar"/><polyline points="{line}" class="ln"/><polyline points="{" ".join(step)}" class="dp"/>{marks}</svg>'
             f'<div class="lg"><span><i class="a"></i>قيمة المحفظة</span><span><i class="b"></i>صافي ما أُودع</span><span class="mu">من {_dt(c[0][0])} إلى {_dt(c[-1][0])}</span></div></section>')
 
 
