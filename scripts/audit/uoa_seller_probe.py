@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """كاشفٌ للقراءة وحدها (المالك 2026-12-23: «عندما كنّا نخسر كيف الطرف الآخر للعقد ربح»): هل يربح من يبيع ما يشتريه أصحابُ التنبيهات؟
   لكلّ تنبيهِ شراءٍ لأسبوعين فأقلّ: يُباع عقدُه نفسُه ويُشترى ما بعده في اتّجاهه (خسارةٌ محدودة)، ويُحسم بإغلاق السهم يومَ الانتهاء.
-  ثمنُ الأوّل من التنبيه، وثمنُ الثاني محسوبٌ بتقلّب الأوّل نفسِه، ودون كلٍّ منهما فارقُ تنفيذ، وعمولةُ 2.29$ للأمر وأخرى لإغلاقه إن دخل السعر.
+  عرضُ العقد عند المزوّد متأخّرٌ ربعَ ساعةٍ وسعرُ السهم حيّ (‏H130)، فثمنُ لحظة التنبيه هو عيّنةُ ما بعدها بربع ساعة (‏10 إلى 24 دقيقة)؛ وما لا عيّنةَ له يُستبعد.
+  وثمنُ الثاني محسوبٌ بتقلّب الأوّل نفسِه، ودون كلٍّ منهما فارقُ تنفيذ، وعمولةُ 2.29$ للأمر وأخرى لإغلاقه إن دخل السعر.
 لا يكتب شيئاً."""
 import asyncio
 import math
@@ -56,8 +57,20 @@ async def main():
             except Exception:                                       # noqa: BLE001
                 px[s] = {}
     await asyncio.gather(*(daily(s) for s in sorted({a["symbol"] for a in al})))
-    rows, why = [], defaultdict(int)
+    rows, why, late = [], defaultdict(int), []
+
+    def fresh(a):
+        t0 = datetime.fromisoformat(str(a["at"]).replace("Z", "+00:00")).replace(tzinfo=None)
+        for t, p in a.get("ticks") or []:
+            if 10 <= (datetime.fromisoformat(t) - t0).total_seconds() / 60 <= 24:
+                return float(p)
+        return None
     for a in al:
+        stale, a["entry"] = float(a["entry"]), fresh(a)
+        if not a["entry"]:
+            why["بلا عيّنةٍ في وقتها"] += 1
+            continue
+        late.append((a["entry"] / stale - 1, a["type"]))
         s, k, call, day = float(a["S"]), float(a["strike"]), a["type"] == "call", a["date"]
         end = px.get(a["symbol"], {}).get(a["expiry"])
         dte = (datetime.fromisoformat(a["expiry"]) - datetime.fromisoformat(day)).days
@@ -78,10 +91,19 @@ async def main():
             if not .08 * w <= cr <= .7 * w:
                 continue
             loss = min(max((end - k) if call else (k - end), 0), w)
-            rows.append({"day": day, "sym": a["symbol"], "etf": a["symbol"] in U.ETFS, "call": call, "dte": dte, "prem": a.get("prem") or 0, "live": a.get("src", "live") == "live",
+            pay, pd = max((end - k) if call else (k - end), 0), cr + .02 + 2 * SLIP * (a["entry"] + p2)     # دَينُ المشتري للعقدين نفسِهما بفارقه هو
+            rows.append({"buy": 100 * (min(pay, w) - pd) - FEE - (FEE if pay else 0), "brisk": 100 * pd + FEE, "naked": 100 * (pay / (a["entry"] * (1 + SLIP)) - 1), "day": day, "sym": a["symbol"], "etf": a["symbol"] in U.ETFS, "call": call, "dte": dte, "prem": a.get("prem") or 0, "live": a.get("src", "live") == "live",
                          "own": a.get("own"), "otm": (k / s - 1) * (1 if call else -1), "pl": 100 * (cr - loss) - FEE - (FEE if loss else 0), "risk": 100 * (w - cr) + FEE, "w": w, "key": (day, a["symbol"], a["type"], k, a["expiry"])})
             break
     print("تنبيهاتٌ", len(al), "· أوامرُ البائع", len(rows), "· أيّام", len({r["day"] for r in rows}), "· ما استُبعد", dict(why))
+
+    for ty in ("call", "put"):
+        v = sorted(x for x, y in late if y == ty)
+        if v:
+            print(f"  تأخّرُ العرض · {ty}: الثمنُ وقتَ التنبيه أعلى ممّا سُجّل بوسيط {100 * v[len(v) // 2]:+.0f}% ومتوسّط {100 * sum(v) / len(v):+.0f}% ({len(v)})")
+    for day in sorted({r["day"] for r in rows}):
+        q = [r for r in rows if r["day"] == day and not r["etf"]]
+        print("  ", day, "· شركات", len(q), "· كول", sum(r["call"] for r in q), "· المشتري بعقدين", f"كول {sum(100 * r['buy'] / r['brisk'] for r in q if r['call']) / max(1, sum(r['call'] for r in q)):+.0f}% بوت {sum(100 * r['buy'] / r['brisk'] for r in q if not r['call']) / max(1, sum(not r['call'] for r in q)):+.0f}%")
 
     def rep(nm, v):
         seen, u = set(), []
@@ -96,7 +118,12 @@ async def main():
         for r in u:
             by[r["day"]].append(100 * r["pl"] / r["risk"])
         d = [sum(x) / len(x) for x in by.values()]
-        print(f"  {nm}: {len(u)} في {len(d)} يوماً · نجح البائع {100 * sum(r['pl'] > 0 for r in u) / len(u):.0f}% · {sum(r['pl'] for r in u) / len(u):+.1f}$ من {sum(r['risk'] for r in u) / len(u):.0f}$ · متوسّطُ الأيّام {sum(d) / len(d):+.1f}% (t {tst(d):.1f}، أخضر {sum(x > 0 for x in d)}/{len(d)})")
+        dn, bb = defaultdict(list), defaultdict(list)
+        for r in u:
+            dn[r["day"]].append(r["naked"])
+            bb[r["day"]].append(100 * r["buy"] / r["brisk"])
+        z, y = [sum(x) / len(x) for x in dn.values()], [sum(x) / len(x) for x in bb.values()]
+        print(f"  {nm}: {len(u)} في {len(d)} يوماً · البائع نجح {100 * sum(r['pl'] > 0 for r in u) / len(u):.0f}% وأيّامُه {sum(d) / len(d):+.0f}% (t {tst(d):.1f}، أخضر {sum(x > 0 for x in d)}) · المشتري بعقدين نجح {100 * sum(r['buy'] > 0 for r in u) / len(u):.0f}% وأيّامُه {sum(y) / len(y):+.0f}% (t {tst(y):.1f}، أخضر {sum(x > 0 for x in y)}) · وبعقدٍ وحده {100 * sum(r['naked'] > 0 for r in u) / len(u):.0f}% {sum(z) / len(z):+.0f}% (t {tst(z):.1f}، أخضر {sum(x > 0 for x in z)})")
     for lab, f in (("الشركات", lambda r: not r["etf"]), ("الصناديق", lambda r: r["etf"])):
         for nm, g in (("كلُّها", lambda r: True), ("كولٌ اشتروه", lambda r: r["call"]), ("بوتٌ اشتروه", lambda r: not r["call"]), ("بمليونٍ فأكثر", lambda r: r["prem"] >= 1e6), ("لثلاثة أيّامٍ فأقلّ", lambda r: r["dte"] <= 3),
                       ("خارج السعر 1٪ فأكثر", lambda r: r["otm"] >= .01), ("عند السعر أو داخله", lambda r: r["otm"] < .01), ("الحيّةُ وحدها", lambda r: r["live"]), ("الماضيةُ وحدها", lambda r: not r["live"])):
