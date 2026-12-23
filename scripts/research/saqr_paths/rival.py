@@ -1,0 +1,67 @@
+"""سجلُّ عقود المنافس من ساعة نشرها (المالك 2026-12-23: «هذه العقود قولي اختارها عشان نحاكي طريقته»).
+
+يُكتب العقدُ هنا حين يصل، بسعر شرائه كما في صورته — قبل أن تُعرف نتيجتُه — ثمّ يُحكم عليه بأسعاره المتداولة:
+أعلى ما بلغ، وأدناه، وآخرُه، وما كان يفعله هدفُ ‎+30٪ ووقفُ ‎−38٪ (وقفُه في COIN). ويُحكم على طريقته متى بلغت عشرين (‏H136).
+
+    python rival.py            أسعارُ خمس الدقائق لآخر خمسة أيّام، ثمّ اليوميّةُ لما سبقها
+"""
+import datetime as dt
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+from zoneinfo import ZoneInfo
+
+NY = ZoneInfo("America/New_York")
+TP, SL, NEED = .30, .38, 20
+# الرمز · وقتُ الشراء بنيويورك (‏None: وقتُه في صورته غيرُ ظاهر، فمن إغلاق يومه) · السعر · اليوم
+BOOK = [
+    ("MSTR270122C00080000", None, 1.00, "2026-12-22"),
+    ("QCOM261231C00170000", None, 1.40, "2026-12-22"),
+    ("COIN261231C00100000", "15:40", 2.10, "2026-12-22"),
+    ("MU270115C00900000", "09:44", 8.20, "2026-12-23"),
+]
+
+
+def bars(sym, interval, span):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval={interval}&range={span}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15) as r:
+        x = json.load(r)["chart"]["result"][0]
+    q = x["indicators"]["quote"][0]
+    return [(dt.datetime.fromtimestamp(t, NY), h, lo, c) for t, h, lo, c in zip(x.get("timestamp") or [], q.get("high", []), q.get("low", []), q.get("close", [])) if None not in (h, lo, c)]
+
+
+def judge(path, px):
+    """(النتيجة بالهدف والوقف، وأعلى، وأدنى، وآخر). ودقيقةٌ بلغت الاثنين تُعدّ وقفاً."""
+    end = next(((-SL if lo <= px * (1 - SL) else TP) for _, h, lo, _ in path if lo <= px * (1 - SL) or h >= px * (1 + TP)), None)
+    return end, max(h for _, h, _, _ in path) / px - 1, min(lo for _, _, lo, _ in path) / px - 1, path[-1][3] / px - 1
+
+
+def main():
+    done, last = [], []
+    for sym, at, px, day in BOOK:
+        try:
+            m = bars(sym, "5m", "5d")
+            t0 = dt.datetime.fromisoformat(f"{day}T{at or '16:00'}").replace(tzinfo=NY)
+            path = [b for b in m if b[0] >= t0]
+            if not path or m[0][0].date() > t0.date():                # خرج يومُه من الأيّام الخمسة
+                time.sleep(1.2)
+                path = [b for b in bars(sym, "1d", "6mo") if b[0].date() > t0.date()]
+        except (urllib.error.URLError, KeyError, TypeError, IndexError) as e:
+            print(f"{sym}: لا سعر ({e})")
+            continue
+        time.sleep(1.2)
+        if not path:
+            print(f"{sym}: لا تداول بعد شرائه")
+            continue
+        end, hi, lo, now = judge(path, px)
+        done += [end] if end is not None else []
+        last.append(now)
+        print(f"{day} {sym} بـ{px:.2f}: أعلى {hi:+.0%} · أدنى {lo:+.0%} · آخر {now:+.0%} · بالهدف والوقف: {'قائم' if end is None else f'{end:+.0%}'} · حتى {path[-1][0]:%m-%d %H:%M}")
+    if last:
+        print(f"العقود {len(last)} · رابحةٌ الآن {sum(x > 0 for x in last)} · محسومةٌ {len(done)} ربح منها {sum(x > 0 for x in done)} · " + ("يُحكم عليها" if len(done) >= NEED else f"يلزم للحكم {NEED - len(done)} أخرى"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
