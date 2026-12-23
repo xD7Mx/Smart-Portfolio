@@ -2,6 +2,7 @@
 
     python put_spread.py          # كلُّ الليالي بأنواعها، عرضُ نقطةٍ ونقطتين وخمس
     python put_spread.py fit      # ليالي القوّة وحدها: أيُّ بُعدٍ وعرضٍ أفضل، بعمولتَي 2.2$ و4.58$
+    python put_spread.py condor   # ‏H132: ومعه عقدا كولٍ فوق السعر على الضمان نفسِه — بميلَين لتقلّب الكول، لأنّ ثمنَه لم يُقس بعد
     python put_spread.py rule     # ‏D1139: قاعدةُ صقر نفسُها (−0.8، و−0.7 ليلةَ ينزل VIX ‏5٪) بعرض نقطةٍ واثنتين وثلاث
 
 السعرُ محسوبٌ من VIX1D بانحرافٍ قيس على أسعار الوسيط (2026-12-21 إلى 2026-12-23)، وفوقه 1.2 سنت: ما بين العرض المقروء والوسط."""
@@ -66,7 +67,27 @@ def rule():
                 print(f"عمولة {com}$ عرض {w} {nm}: {len(x)} ليلة، نجح {100 * np.mean(x > 0):.1f}%، الكلفة {cost[g].mean():.0f}$، الربح {x.mean():+.2f}$ ({100 * x.sum() / cost[g].sum():+.1f}%، ‏t {x.mean() / x.std(ddof=1) * len(x) ** .5:.1f}) · الرابحة {x[x > 0].mean():+.1f}$ والخاسرة {x[x <= 0].mean():+.1f}$")
 
 
-if sys.argv[1:] == ["fit"]:
+def condor(w=3, com=2.4, half=1.2):
+    hot = np.r_[np.nan, D.vix[1:] / D.vix[:-1] - 1] <= -.05
+    X = np.arange(690, 790).astype(float); q = np.clip(np.log(X[None, :] / F) / s0[:, None], -2.5, 2.5)
+    for nm, day, zd in (("القوّة", N["القوّة"], np.where(hot, -.7, -.8)), ("سائرُ الليالي", ok & ~N["القوّة"], np.full(n, -.8))):
+        for up_slope in (-.10, -.25):
+            v = s0[:, None] * np.maximum(1 + np.where(q < 0, slope, up_slope) * q, .3); e = np.log(F / X[None, :]) / v + v / 2
+            put = X[None, :] * cdf(v - e) - F * cdf(-e); call = put + F - X[None, :]
+            a, o = np.floor(F * np.exp(zd * u) + 1e-9), []
+            for zu in (None, .8, 1.0, 1.2, 1.5, 1.8):
+                b = np.ceil(F * np.exp((zu or 1) * u) - 1e-9); i = np.where(day & (a >= 691 + w) & (a <= 770) & (b <= 788 - w))[0]; ka, kb = a[i].astype(int) - 690, b[i].astype(int) - 690
+                cr = 100 * (put[i, ka] - put[i, ka - w]) - half - com; loss = 100 * np.clip(a[i] - E[i], 0, w)
+                if zu:
+                    cr = cr + 100 * (call[i, kb] - call[i, kb + w]) - half - com; loss = loss + 100 * np.clip(E[i] - b[i], 0, w)
+                pl, g = cr - loss, D.yr[i] >= 2013
+                o.append(f"{'بوتٌ وحده' if zu is None else zu}: {100 * np.mean(pl[g] > 0):.0f}% {pl[~g].mean():+.1f}|{pl[g].mean():+.1f}$ (لكلّ مئةٍ {100 * pl[g].sum() / (100 * w - cr[g]).sum():+.1f}$)")
+            print(f"{nm} · ميلُ الكول {up_slope}: " + " · ".join(o))
+
+
+if sys.argv[1:] == ["condor"]:
+    condor()
+elif sys.argv[1:] == ["fit"]:
     fit()
 elif sys.argv[1:] == ["rule"]:
     rule()
