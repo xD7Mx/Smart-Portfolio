@@ -12,6 +12,8 @@ const widgetUpdate = {
 };
 
 export default defineConfig({
+  // ‏D1109: خادما معاينةٍ معاً في لجنة الفحص لكلٍّ كاشُ اعتماديّاته — ولا أثرَ له في البناء المنشور
+  cacheDir: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SP_VITE_CACHE || "node_modules/.vite",
   plugins: [react(), widgetUpdate],
   build: {
     outDir: "build",

@@ -16,6 +16,7 @@
 
 ```bash
 bash scripts/audit/run.sh                        # الطبقة الساكنة
+SP_LANES=2 bash scripts/audit/run.sh             # الفحوصُ نفسُها في حاراتٍ فتنتهي في أقلَّ من نصف الوقت (‏D1109)
 SP_TOKEN=<رمز الجلسة> bash scripts/audit/run.sh --live   # مع الطبقة الحيّة
 ```
 

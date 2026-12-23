@@ -166,6 +166,8 @@ _build_front() {
 # يعمل لا يُكتشف إلا بعدّ ما نُفِّذ فعلاً ومقارنته بالمُسجَّل.
 _AUDIT_LOG="$(mktemp -t sp-audit-XXXXXX.log)"
 exec > >(tee "$_AUDIT_LOG") 2>&1
+# ‏D1109: ومع ‏SP_LANES=2 تجري الفحوصُ في حاراتٍ ويُطبع كلٌّ في موضعه أدناه — الفحوصُ نفسُها، وكلٌّ مرّةً واحدة (‏lanes.sh). وبلاها بالتسلسل كما كانت
+if [ "${SP_LANES:-0}" -ge 2 ] 2>/dev/null && command -v node >/dev/null 2>&1; then . scripts/audit/lanes.sh; fi
 
 python3 scripts/audit/static.py || _note "$LINENO"
 
@@ -662,6 +664,7 @@ python3 scripts/audit/safe_fixes_d894.py || _note "$LINENO"   # ‏D894: الا�
 python3 scripts/audit/email_auth_d892.py || _note "$LINENO"   # ‏D892 · D899: التسجيلُ بالبريد وتأكيدُه والاستعادةُ برابطٍ إليه تحت سقوفٍ لا تُتجاوز — والخطأُ في كلمة المرور الحاليّة 400 لا 401
 _node scripts/audit/email_ui_d892.mjs || _note "$LINENO"   # ‏D892: «نسيت كلمة المرور؟» والتسجيلُ بالبريد وصفحةُ الرابط — في المتصفّح
 python3 scripts/audit/committee_preflight_d898.py || _note "$LINENO"   # ‏D898: لا تبدأ اللجنةُ وقاعدةُ الاختبار لا تردّ — تُقال في الثانية الأولى لا بعد أربعين دقيقة
+python3 scripts/audit/lanes_d1109.py || _note "$LINENO"   # ‏D1109: الحاراتُ لا تُسقط فحصاً ولا تُخفي سقوطاً ولا تخلط مخرَجاً
 python3 scripts/audit/deps_d896.py || _note "$LINENO"   # ‏D896: مكتباتُ الخادم فوق حدّ الإصلاح والمثبَّتُ هو المشحون، ورفعُ الكتاب لا يحجز اتّصالةَ القاعدة، وطريقُ الترقية بحفظٍ وفحصٍ ورجوع
 python3 scripts/audit/deps_d966.py || _note "$LINENO"   # ‏D966: ‏curl_cffi و‏cryptography و‏protobuf فوق حدّ الإصلاح، و‏PyJWT بدلَ ‏jose (ولا ‏ecdsa)، والجلبُ بانتحال البصمة باقٍ
 python3 scripts/audit/deps_image_d973.py || _note "$LINENO"   # ‏D973: ترقيةُ التبعيّات تسِم صورةَ الخادم باسمها، ولا اسمَ يشير إلى غير صورة حاويته
@@ -1164,6 +1167,7 @@ if [ "${1:-}" = "--live" ]; then
 fi
 
 # ‏D889: لا خادمَ معاينةٍ من خارج الجولة يعمل أثناءها — يشاركها كاشَ الاعتماديّات فيُسقط فحوصَها بلا عطبٍ في الشفرة
+if [ -n "${_LD:-}" ]; then _lanes_end || _note "$LINENO"; fi   # ‏D1109
 if [ -n "$_FOREIGN" ]; then
   echo "FAIL ‏D889 خادمُ معاينةٍ من خارج اللجنة عمل أثناءها (${_FOREIGN}) — يشاركها كاشَ الاعتماديّات؛ تُعاد الجولةُ بلا خادمٍ موازٍ"
   _note "$LINENO"
