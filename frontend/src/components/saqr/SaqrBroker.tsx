@@ -107,7 +107,7 @@ export default function SaqrBroker() {
   const refresh = () => (live ? q.refetch() : re.mutate());
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
   const sm = snap?.summary;
-  const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, 0)} />);
+  const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, Math.abs(x) < 10_000 ? 2 : 0)} />);   // ‏D1121: حسابٌ بمئتين يُقرأ بسنتاته
   const pl = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={susd(x)} className={tone(x)} />);
   const flow = !!sq?.settings?.fwd, labs = Object.entries(sl?.labs || {}).filter(([, L]) => L.sent > 0 && (flow || L.open > 0));   // ‏D1104: حصّةُ مختبرٍ توقّف مسارُه لا تزاحم
   const busy = !!snap && (snap.positions.length + snap.orders.length + snap.fills.length) > 0;

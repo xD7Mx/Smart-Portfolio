@@ -72,7 +72,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
     <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={view}>
       <div className="su-top" data-role="su-top">
         <MarketSwitch value="us" onChange={setMarket} />
-        {ready && !atBroker && <span className="su-top-e">
+        {ready && !atBroker && !s.replay && <span className="su-top-e">
           <span className={"sq-pill " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
           {owner && <button type="button" className="su-ib" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
             <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}

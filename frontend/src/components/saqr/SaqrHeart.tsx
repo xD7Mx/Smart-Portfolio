@@ -9,7 +9,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import SaqrEmblem from "./SaqrEmblem";
 import { useLive, type Session } from "../chart/LiveQuote";
-import { dipLevels, dipRuns, rngLevels, rngRuns, sharesOf, spct, tone, SPX, type SaqrState } from "./saqr";
+import { dipLevels, dipRuns, rngLevels, rngRuns, sharesOf, spct, tone, usd, SPX, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -105,7 +105,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
   const mins = left == null ? null : dipNext || !s.settings?.rng ? (done ? null : left - DIP_BEFORE) : rngDone ? null : left - RNG_BEFORE;
   const p = pulseOf(s, open, legs, mins);
   const pos = p.mode === "hold" ? s.positions.find(x => x.rng) || s.positions.find(x => x.dip) : null;
-  const alive = p.beat > 0;
+  const alive = p.beat > 0, past = !!s.replay && !pos;   // ‏D1125: على الماضي وحده — نموُّها مكانَ سعر الشراء ووقتِ القرار
   const [ready, setReady] = useState(false);            // القوسان يرتفعان من القاعدة عند الظهور
   useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
   const at = lv?.at || (dipOn ? s.dip?.next_at : null) || rl?.at;
@@ -127,10 +127,10 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
               aria-label={legs.map(l => (l.away == null ? `${l.idx}: غير متوفّر` : `يشتري إن ${l.k === "rng" ? "صعد" : "نزل"} ${l.idx} ‏${l.away.toFixed(1)}%`)).join(" · ")}>
               <defs><linearGradient id="su-heat" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="20"><stop offset="0" className="su-heat-a" /><stop offset="1" className="su-heat-b" /></linearGradient></defs>
               <g className="su-waves" aria-hidden><circle cx={C} cy={C + 20} r={R - 34} /><circle cx={C} cy={C + 20} r={R - 34} /></g>
-              <Side fill={ready ? (pos ? 1 : legs[0].fill) : 0} />
-              <Side fill={ready ? (pos ? 1 : legs[1].fill) : 0} left />
+              <Side fill={ready ? (pos || past ? 1 : legs[0].fill) : 0} />
+              <Side fill={ready ? (pos || past ? 1 : legs[1].fill) : 0} left />
               <path d={`M${C},${C - R - 7} L${C + 6.5},${C - R} L${C},${C - R + 7} L${C - 6.5},${C - R} Z`} className="su-gem" data-role="su-gem" />
-              {!pos && p.mode !== "order" && <text x={C} y={C - R + 24} textAnchor="middle" className="su-gem-t">سعر الشراء</text>}
+              {!pos && !past && p.mode !== "order" && <text x={C} y={C - R + 24} textAnchor="middle" className="su-gem-t">سعر الشراء</text>}
             </svg>
             <div className="su-core"><SaqrEmblem size={220} live={alive} rich /></div>
           </div>
@@ -139,6 +139,10 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
               {pos.rng ? bound("C", "الحد الأدنى") : side("متوسّط الشراء", pos.entry_px.toFixed(2))}
               <span className="su-mid"><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small><b className={tone(pos.pl)} data-role="su-pl"><Num v={spct(pos.pl_pct)} /></b></span>
               {pos.rng ? bound("P", "الحد الأعلى") : side("السعر الآن", pos.bid == null ? "—" : pos.bid.toFixed(2))}
+            </> : past ? <>
+              {side("رأس المال", usd(s.capital))}
+              <span className="su-mid" data-role="su-past"><small>النمو</small><b className={tone(s.pl)}><Num v={spct(s.pl_pct)} /></b></span>
+              {side("القيمة الآن", usd(s.equity))}
             </> : <>
               {leg(legs[0])}
               <span className="su-mid" data-role="su-when">{p.mode === "order" ? <><small>الأمر</small><b>قيد التنفيذ</b></> : deciding ? <><small>القرار</small><b>الآن</b></>
@@ -154,6 +158,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
           <span className="su-mini"><SaqrEmblem size={58} live={alive} /><i aria-hidden /></span>
           <span className="su-strip-t" key={p.mode}>{say}</span>
           {pos ? <span className="su-strip-n"><b className={tone(pos.pl)}><Num v={spct(pos.pl_pct)} /></b><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small></span>
+            : past ? <span className="su-strip-n"><b className={tone(s.pl)}><Num v={spct(s.pl_pct)} /></b><small>النمو</small></span>
             : best && <span className="su-strip-n"><b><Num v={`${best.away!.toFixed(1)}%`} /></b><small>حتى الشراء</small></span>}
         </div>
       </div></div>

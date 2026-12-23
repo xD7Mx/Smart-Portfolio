@@ -150,10 +150,10 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const g0 = gets.n;
   const rf = await page.evaluate(() => { const h = document.querySelector('[data-role="sqb"] .su-bk-h'); const btn = h?.querySelector('[data-role="sqb-refresh"]');
     const r = btn?.getBoundingClientRect(); return { inHead: !!btn, txt: btn?.textContent?.trim() || "", h: r ? Math.round(r.height) : 0,
-      noSwitch: !document.querySelector('[data-role="sqb"] [data-role="sqb-toggle"]') && !document.querySelector('[data-role="sqb"] [data-role="sqb-on"]') }; });
+      noSwitch: !h?.querySelector('[data-role="sqb-toggle"], [data-role="sqb-on"], [role="switch"], input') }; });
   await page.locator('[data-role="sqb-refresh"]').click().catch(() => {}); await page.waitForTimeout(800);
   say(rf.inHead && rf.txt === "تحديث" && rf.h >= 32 && rf.noSwitch && gets.n > g0 && !posts.some(x => x.reconnect),
-    `${label}: ٧ ‏D1091 «تحديث» في صفّ العنوان (≥32px) — متّصلٌ فيقرأ الحسابَ الآن ولا يعيد البوّابة، ولا مفتاحَ أوامرٍ في البطاقة`, `${JSON.stringify(rf)} · قراءات ${g0}⇐${gets.n}`);
+    `${label}: ٧ ‏D1091 «تحديث» في صفّ العنوان (≥32px) — متّصلٌ فيقرأ الحسابَ الآن ولا يعيد البوّابة، ولا مفتاحَ أوامرٍ في رأس البطاقة (‏D1122: مكانُه «الأمان» أسفلها)`, `${JSON.stringify(rf)} · قراءات ${g0}⇐${gets.n}`);
   say(b.figs.length === 6 && b.figs[0].includes("1,015,725") && b.figs[1].includes("1,014,367") && b.figs[2].includes("غير متوفّر"),
     `${label}: ٢ب صافي السيولة والنقد كما أكّدتها IBKR، والغائبُ «غير متوفّر»`, b.figs.join(" | "));
   say(/SPY 676 بيع/.test(b.pos) && /17\.40/.test(b.pos) && /المتوسّط \$0\.51/.test(b.pos) && !/51\.30/.test(b.pos) && /غير متوفّر/.test(b.pos) && /شراء · SPY/.test(b.fills) && /0\.51/.test(b.fills),

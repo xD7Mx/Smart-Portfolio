@@ -140,7 +140,7 @@ const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !
 async function main([label, vp, theme]) {
   await scene({ vp, theme }, async ({ page, T, go, shot, posts, errs }) => {
     const nav = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.dataset.view + (b.getAttribute("aria-selected") === "true" ? "*" : "")).join());
-    say(nav === "dash*,trade,broker,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')),
+    say(nav === "dash*,trade,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')),
       `${label}: ١ صفُّ تبويباتٍ واحد يُفتح على «المحفظة»، بلا صفٍّ ثانٍ ولا القرصِ القديم ولا سطورِ المسارات`, nav);
     const h = await heart(page), f1 = (1 - (1 - 665.58 / 731.23) * 10) * 100, f2 = (1 - (7405.98 / 7349.16 - 1) * 10) * 100;
     say(h && h.mode === "wait" && h.words === 0 && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:0.8%" && Math.abs(h.fill[0] - f1) < 0.1 && Math.abs(h.fill[1] - f2) < 0.1 && h.title === "ينتظر سعر الشراء" && h.sub === "يشتري إن أُغلق S&P 500 عند 7,405.98 فأعلى" && /23:50/.test(h.when) && h.wing !== "none",
