@@ -135,6 +135,9 @@ class FakeIB:
     async def reqExecutionsAsync(self):
         return []
 
+    def fills(self):                                              # ‏D1140: المحفوظُ عند المكتبة
+        return []
+
     def reqPnL(self, acct):   # ‏D1067
         return NS(dailyPnL=12.5, unrealizedPnL=float("nan"), realizedPnL=0.0)
 

@@ -152,7 +152,7 @@ class IBKR:
         self.cash -= s * n * px + fee
         self.settled -= n * px + fee if s > 0 else fee
         self.done.append(NS(contract=t.contract, execution=NS(time=dt.datetime.now(UTC), side="BOT" if s > 0 else "SLD", shares=float(n), price=px, orderRef=o.orderRef, execId=f"e{len(self.done)}", permId=o.permId),
-                            commissionReport=NS(commission=fee)))
+                            commissionReport=NS(execId="x", commission=fee)))
         t.orderStatus.filled += n
         t.orderStatus.remaining -= n
         if last:
@@ -420,7 +420,7 @@ async def sold_at(p):
     return 51.0, 51.02, 51.0, 999
 T.quote_position = sold_at
 ib.own["TQQQ"], ib.cash, ib.settled = 0, ib.cash + n * 51 - .35, ib.cash
-ib.done = [NS(contract=fake.Stock("TQQQ", "SMART", "USD"), execution=NS(time=dt.datetime.now(UTC), side="SLD", shares=float(n), price=51.0, orderRef="", execId="m1", permId=77), commissionReport=NS(commission=.35))]
+ib.done = [NS(contract=fake.Stock("TQQQ", "SMART", "USD"), execution=NS(time=dt.datetime.now(UTC), side="SLD", shares=float(n), price=51.0, orderRef="", execId="m1", permId=77), commissionReport=NS(execId="x", commission=.35))]
 for mm in range(0, 40, 5):
     for f in (BM.funded, BM.sync):
         go(f(st, at(23, 11, mm).astimezone(UTC)), at(23, 11, mm))

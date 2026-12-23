@@ -649,12 +649,15 @@ class Link:
                    "type": t.order.orderType, "lmt": num(t.order.lmtPrice), "status": t.orderStatus.status,
                    "filled": num(t.orderStatus.filled)} for t in ib.openTrades()]
         fills = await asyncio.wait_for(ib.reqExecutionsAsync(), 15)
+        # ‏D1140: ما يعود به الطلبُ نسخٌ جديدةٌ بعمولةٍ فارغة (صفرٌ بلا معرّف)، والعمولةُ حين تصل تُكتب في التنفيذ المحفوظ وحده — فتُقرأ منه، والفارغةُ لم تصل بعد لا صفر
+        seen = {f.execution.execId: f.commissionReport for f in list(ib.fills())}
         fl = []
         for f in fills:
-            e, cr = f.execution, f.commissionReport
+            e = f.execution
+            cr = seen.get(e.execId) or f.commissionReport
             fl.append({**_contract(f.contract), "t": e.time.isoformat() if e.time else None, "side": e.side,
                        "qty": num(e.shares), "px": num(e.price), "ref": e.orderRef or None, "exec": e.execId,
-                       "fee": num(cr.commission) if cr else None})
+                       "fee": num(cr.commission) if cr and cr.execId else None})
         pn = self.pnl
         pnl = {"daily": num(getattr(pn, "dailyPnL", None)), "unreal": num(getattr(pn, "unrealizedPnL", None)),
                "real": num(getattr(pn, "realizedPnL", None))}

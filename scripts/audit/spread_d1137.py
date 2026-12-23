@@ -79,8 +79,10 @@ class IB:
         return self._t
     openTrades = trades
 
-    def fills(self):
-        return []
+    kept: list = []
+
+    def fills(self):                                               # ‏D1140: المحفوظُ عند المكتبة — وفيه وحدَه تُكتب العمولةُ حين تصل
+        return self.kept
 
     def positions(self, _a=""):
         return []
@@ -156,7 +158,7 @@ def ct(sec, k=None):
 
 
 def ex(c, side, px, perm, ref, fee):
-    return NS(contract=c, execution=NS(time=None, side=side, shares=1.0, price=px, orderRef=ref, execId=f"{perm}{side}{px}", permId=perm), commissionReport=NS(commission=fee) if fee is not None else None)
+    return NS(contract=c, execution=NS(time=None, side=side, shares=1.0, price=px, orderRef=ref, execId=f"{perm}{side}{px}", permId=perm), commissionReport=NS(commission=fee, execId=f"{perm}{side}{px}") if fee is not None else None)
 
 
 def fin(c, perm, ref):
@@ -168,6 +170,16 @@ A.done = [fin(ct("BAG"), 7, O["ref"]), fin(ct("OPT", 700.0), 8, "saqr:test:x:in"
 S = json.loads(json.dumps(asyncio.run(link(A).snapshot())))
 H = {h["ref"]: (h["sec"], h["filled"], h["avg"]) for h in S["history"]}
 check(H == {O["ref"]: ("BAG", 1.0, -0.12), "saqr:test:x:in": ("OPT", 1.0, 0.4)} and len(S["fills"]) == 4, "٣ سجلُّ الأوامر يقول ما حُصِّل من الأمر بعقديه، وتنفيذُ العقد الواحد كما كان", H)
+full, bare = A.execs, []
+for f in full:                                                     # ‏D1140: كما تعود من المكتبة في كلّ طلبٍ بعد الأوّل: عمولةٌ فارغةٌ بصفرٍ وبلا معرّف
+    bare.append(NS(contract=f.contract, execution=f.execution, commissionReport=NS(commission=0.0, execId="")))
+A.execs, A.kept = bare, [full[1], NS(contract=full[2].contract, execution=full[2].execution, commissionReport=NS(commission=0.0, execId="")), full[3]]
+part = [f["fee"] for f in asyncio.run(link(A).snapshot())["fills"]]
+A.kept = full[1:]
+whole = asyncio.run(link(A).snapshot())["fills"]
+A.kept = []
+check(part == [None, 1.1, None, 1.0] and [f["fee"] for f in whole] == [None, 1.1, 1.12, 1.0] and SS.filled({"fills": whole}, O["ref"], 728.0)[2] == 2.22,
+      "٣ب ‏D1140 العمولةُ من التنفيذ المحفوظ لا من نسخة الطلب، وما لم تصل عمولتُه يقول «لم تصل» لا صفراً", [part, [f["fee"] for f in whole]])
 
 # ٤ الأسعار
 P = [{"sym": "XSP", "expiry": "20261224", "strike": 725.0 + i, "right": "P"} for i in range(7)]
