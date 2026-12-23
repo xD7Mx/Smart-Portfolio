@@ -47,7 +47,7 @@ const DIP = { id: "d1", kind: "stock", contract: "TQQQ", symbol: "TQQQ", type: "
 const RNG = { id: "r1", kind: "option", name: "بين 7,370 و7,440", contract: "XSPBW 2026-12-23 737C 744P", symbol: "S&P 500", type: "range", strike: null, expiry: "2026-12-23", qty: 1, entry_px: 1.51, cost: 151.36, opened: iso(now - 0.7 * D),
   stop: 0, peak: 1.6, bid: 1.62, S: 7412.3, why: [], src: "saqr", auto: true, managed: true, rng: true, sides: [{ right: "C", k: 737, px: 0.8 }, { right: "P", k: 744, px: 0.71 }], win: 48.64, loss: -51.36, close: iso(now + 5 * H),
   value: 162, pl: 10.64, pl_pct: 7.0, bk: { state: "held", fill_px: 1.51 } };
-const ONE = { ...RNG, id: "r2", name: "عند 7,260 فأعلى", contract: "XSPBW 2026-12-23 726C", entry_px: 0.86, cost: 86.18, bid: 0.9, sides: [{ right: "C", k: 726, px: 0.86 }], win: 13.82, loss: -86.18, value: 90, pl: 3.82, pl_pct: 4.4, bk: { state: "held", fill_px: 0.86 } };   // ‏D1115
+const ONE = { ...RNG, id: "r2", name: "عند 7,260 فأعلى", contract: "XSP 2026-12-23 726/725P", entry_px: 0.86, cost: 86.18, bid: 0.9, sides: [{ right: "C", k: 726, px: 0.86, w: 1 }], win: 13.82, loss: -86.18, value: 90, pl: 3.82, pl_pct: 4.4, bk: { state: "held", fill_px: 0.86 } };   // ‏D1115 · ‏D1139
 const IDX = (q = 677.21, y = 731.23) => ({ QQQ: { px: q, avg: 687.93, gap: -1.56, up: false, buy_at: 614.62, fund: "TQQQ" }, SPY: { px: y, avg: 736.47, gap: -0.71, up: false, buy_at: 665.58, fund: "UPRO" } });
 const dipM = m => { const b = { date: nyDay, at: iso(now - 3e5), next_at: "23:50", done: false, err: null, why: "", idx: IDX(), next: null, order: null };
   return m === "order" ? { ...b, idx: IDX(611.4, 676.9), done: true, do: "open", order: { side: "BUY", qty: 8, fund: "TQQQ", lmt: 50.12 } } : m === "fault" ? { ...b, err: "لم تصل أسعار QQQ في وقتها." } : b; };
@@ -199,7 +199,7 @@ const MODES = [
   ["rngorder", {}, h => h.mode === "order" && h.title === "أمر شراء للجلسة القادمة" && /S&P 500 بين 7,370 و7,440، بكلفةٍ لا تتجاوز \$157\.00/.test(h.sub), "أمرُ النطاق بنطاقه وأقصى كلفته"],
   ["rnghold", { open: true, tab: "log" }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+7.0%" && /7,370/.test(h.base) && /7,440/.test(h.base) && h.fill.every(x => x === 100), "يحتفظ بنطاقٍ ⇐ ربحُه وحدّاه، والقوسان ممتلئان"],
   ["rngred", { open: true, theme: "light" }, h => h.mode === "hold" && h.tone === "neg" && /خسارته الآن-14\.1%/.test(h.base.replace(/\s+/g, " ")), "وخاسرٌ الآن ⇐ يقول خسارتَه"],
-  ["rngone", { open: true }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+4.4%" && h.title === "يحتفظ بعقدٍ على S&P 500" && h.sub === "يربح إن أُغلق المؤشر عند 7,260 فأعلى" && /الحد الأدنى7,260/.test(h.base) && /المؤشر الآن[\d,]+$/.test(h.base) && !/—/.test(h.base), "‏D1115 وعقدٌ واحدٌ في الانطلاق ⇐ يُقال عقداً بحدّه"],
+  ["rngone", { open: true }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+4.4%" && h.title === "يحتفظ بعقدين على S&P 500" && h.sub === "يربح إن أُغلق المؤشر عند 7,260 فأعلى" && /الحد الأدنى7,260/.test(h.base) && /المؤشر الآن[\d,]+$/.test(h.base) && !/—/.test(h.base), "‏D1115 · ‏D1139 والعقدان معاً ⇐ يُقالان بحدّهما"],
   ["hold", { open: true, tab: "portfolio" }, h => h.mode === "hold" && h.title === "يحتفظ بـ8 أسهم من TQQQ" && h.pl === "+4.8%", "يحتفظ بأسهم الارتداد بربحها"],
   ["off", { linked: false, tab: "unusual" }, h => h.mode === "off" && !h.beat && h.title === "صقر متوقف", "متوقفٌ ⇐ يسكن نبضُه"],
   ["fault", { open: true }, h => h.mode === "fault" && !h.beat && h.title === "تعذّرت قراءة السوق" && /لم تصل أسعار QQQ في وقتها، وتُعاد القراءة تلقائياً/.test(h.sub), "تعذّرت القراءة ⇐ تُقال بسببها"],
@@ -217,7 +217,7 @@ await pool(3, [
     if (mode === "rnghold" || mode === "rngone" || mode === "hold") {
       await go("trade");
       const p = await page.evaluate(() => { const a = document.querySelector('[data-role="su-pos"]'); return { path: a?.dataset.path, first: document.querySelector('[data-role="su-trades"] > *')?.dataset.role, rng: (a?.querySelector('[data-role="su-pos-rng"]')?.textContent || "").replace(/\s+/g, " "), exit: a?.querySelector('[data-role="su-exit"]')?.textContent, man: a?.querySelectorAll('[data-role="su-manage"]').length, pl: a?.querySelector('[data-role="su-pos-pl"]')?.textContent.trim(), sub: (a?.querySelector(".su-pos-t small")?.textContent || "").replace(/\s+/g, " ").trim() }; });
-      if (mode === "rngone") say(p.path === "rng" && /الربح إن تحقّق\+\$13\.82/.test(p.rng) && /الخسارة إن لم يتحقّق-\$86\.18/.test(p.rng) && !/نطاق/.test(p.rng) && p.man === 0 && p.sub.startsWith("عقد واحد"), "٧ج ومركزُ العقد الواحد بربحه وخسارته، ولا يُسمّى نطاقاً", JSON.stringify(p));
+      if (mode === "rngone") say(p.path === "rng" && /الربح إن تحقّق\+\$13\.82/.test(p.rng) && /أكبر خسارة-\$86\.18/.test(p.rng) && !/نطاق/.test(p.rng) && p.man === 0 && p.sub.startsWith("عقدان معاً"), "٧ج ومركزُ العقدين معاً بربحه وأكبر خسارته، ولا يُسمّى نطاقاً", JSON.stringify(p));
       else if (mode === "rnghold") say(p.path === "rng" && p.first === "su-open" && /الربح داخل النطاق\+\$48\.64/.test(p.rng) && /الخسارة خارجه-\$51\.36/.test(p.rng) && /يُحسم/.test(p.rng) && p.man === 0 && /بإغلاق المؤشر/.test(p.exit), "٧ مركزُ النطاق أوّلاً بربحه وخسارته ووقت حسمه، بلا «إدارة المركز»", JSON.stringify(p));
       else {
         await page.locator('[data-role="su-manage-open"]').click().catch(() => {}); await sleep(1600);
