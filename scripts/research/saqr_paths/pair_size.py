@@ -2,9 +2,10 @@
 
     python pair_size.py 200
     python pair_size.py 866.7
+    python pair_size.py 866.7 down         # ‏D1143 · ‏H133: الحصصُ نفسُها وحدٌّ أقربُ إلى السعر — ومعه رقمٌ آخرُ لعلاوةٍ أقلَّ من المحسوب (‏0.92)
 
 أسعارُ العقود محسوبةٌ من VIX1D، فالمقارنةُ بين الحجوم لا نتيجةٌ موعودة. نتيجةُ 2026-12-23: ‏20٪ من المحفظة و30٪ ليلةَ أقوى الأيّام وحتى ثلاث نقاط — 200$ صارت 4.3 أمثالَها في الوسط
-و866$ ثلاثةَ أمثالها (أدناها 1.7)، و‏30٪ و45٪ أنفدت 200$ في بدايةٍ منها، فرُدّت."""
+و866$ ثلاثةَ أمثالها (أدناها 1.7)، و‏30٪ و45٪ أنفدت 200$ في بدايةٍ منها، فرُدّت (وكان الحدُّ يومئذٍ ‎−0.8/−0.7)."""
 import copy
 import datetime as dt
 import json
@@ -28,8 +29,8 @@ def closes(s: str) -> dict:
     return {dt.datetime.fromtimestamp(t, dt.timezone(dt.timedelta(hours=-5))).date().isoformat(): round(float(c), 4) for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c}
 
 
-def go(data: dict, cap: float, start: str, size: tuple) -> tuple:
-    RG.PAIR, SS.WIDTHS = size[0], size[2]
+def go(data: dict, cap: float, start: str, size: tuple, near: tuple = (.5, .4)) -> tuple:
+    RG.PAIR, SS.WIDTHS, (SS.DOWN, SS.HOT_DOWN) = size[0], size[2], near
     SS.SHARE, SS.HOT_SHARE = size[1] or (.2, .3)
     st = T.fresh(cap, True, "lab")
     st["settings"] = dict(T.LAB_START)
@@ -49,8 +50,11 @@ def main() -> None:
     data = {s: {d: v for d, v in x.items() if "2023-06-01" <= d <= end} for s, x in data.items()}
     starts = [d for d in sorted(data["^GSPC"]) if d in data["^VIX1D"] and d >= "2024-08-01"][::21][:18]
     print(f"{cap:g}$ حتى {end} من {len(starts)} بداية")
-    for nm, size in SIZES.items():
-        o = [go(data, cap, s, size) for s in starts]
+    if "down" in sys.argv:
+        real, thin = RP.ask, float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+        RP.ask = lambda px, k, vol, right, w=0: round(w - (w - real(px, k, vol, right, w)) * thin, 2) if w else real(px, k, vol, right)
+    for nm, size in ({f"−{a}/−{b}": (True, (.2, .3), (3, 2, 1), (a, b)) for a, b in ((.8, .7), (.5, .4), (.4, .3))} if "down" in sys.argv else SIZES).items():
+        o = [go(data, cap, s, size[:3], *size[3:]) for s in starts]
         g = [x[0] for x in o]
         print(f"{nm}: صارت ×{S.median(g):.2f} في الوسط (أدناها {min(g):.2f} وأعلاها {max(g):.2f}) · نجح {100 * sum(x[1] for x in o) / sum(x[2] for x in o):.0f}% · أعمقُ نزولٍ {100 * S.median(x[3] for x in o):.0f}% وأسوؤه {100 * min(x[3] for x in o):.0f}% · نفدت {sum(x[4] < 100 for x in o)}", flush=True)
 

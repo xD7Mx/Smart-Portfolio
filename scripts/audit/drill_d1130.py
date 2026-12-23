@@ -177,7 +177,7 @@ want = RG.one(7310.0, 12.0, down=RG.HOT_DOWN)
 src = (ROOT / "backend/app/services/saqr_spread.py").read_text(encoding="utf-8")
 mine = (ROOT / "backend/app/services/broker_drill_idx.py").read_text(encoding="utf-8")
 check(o == SS.order(r, r) and r["k"] == want["k"] and o["ref"] == "saqr:test:idx-2026-12-23-a:in" and o["qty"] == 1 and o["lmt"] == BX.LIMIT == 0.95 and r["rule"] == SS.one(7310.0, 12.0, down=RG.HOT_DOWN)["cap"] < BX.LIMIT
-      and rows[4]["rule"] is None and mine.count("BK.place(") == 1 and "BK.place(SS.order(" in mine and all(f"RG.{f}(" in mine for f in ("read", "one", "close_of")) and all(f"SS.{f}(" in mine for f in ("filled", "inside", "held", "paid", "limit"))
+      and rows[4]["rule"] == SS.limit(7310.0, 12.0, 729) < r["rule"] and mine.count("BK.place(") == 1 and "BK.place(SS.order(" in mine and all(f"RG.{f}(" in mine for f in ("read", "one", "close_of")) and all(f"SS.{f}(" in mine for f in ("filled", "inside", "held", "paid", "limit"))
       and '"XSP' not in mine and "RG.one(" in src, "٢ القراءةُ والدرجةُ والإغلاقُ من مسار صقر، والأمرُ والتنفيذُ والحسمُ من عقديه — وحدُّ المسار محفوظٌ مع الأمر", [o, r["rule"]])
 
 # ٣ السوقُ أغلى من الحدّ

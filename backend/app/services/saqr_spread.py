@@ -9,6 +9,7 @@
   أعلى سعر: متوسّطُ نسبة التحقّق المقيسة بين الحدّين ناقص عمولة الأمر وسنتٍ لكلّ نقطة.
 
 ‏D1139: ومسارُ صقر نفسُه يشتري بهما (‏saqr_range.PAIR). والعرضُ من نقطةٍ إلى ثلاث بحجم المحفظة: العمولةُ وكلفةُ العرض للأمر لا للنقطة، فالأعرضُ يربح من كلّ دولارٍ أكثر — ومن 200$ نقطةٌ واحدة.
+‏D1143: وحدُّهما أقربُ إلى السعر من حدّ العقد اليوميّ بعد أن قبل المالكُ نجاحَ 80٪ فأكثر — والحسابُ الأساسيّ على حدّه (‏careful).
 
 القياسُ في ‏scripts/research/saqr_paths/put_spread.py (‏H124)، والحارسان ‏scripts/audit/spread_d1137.py و‏pair_d1139.py.
 """
@@ -19,8 +20,11 @@ import math
 from app.services import saqr_range as RG
 
 SYM, WIDE = "XSP", 1
+# ‏D1143 (المالك 2026-12-23: «لنتنازل قليلا ونقول ان النجاح يكون 80% واكثر» — ‏H133): حدُّ العقدين أقربُ إلى السعر من حدّ العقد اليوميّ — نجح 84٪ من 1,601 ليلة
+# (‏82.9 قبل 2013 و85.6 بعدها) بدل 91٪، وربحُ الأمر 17.5$ بدل 14.4$ من مالٍ أقلّ. والحسابُ الأساسيّ على حدّه الأبعد (‏careful): بعمولته لا يزيده القربُ ربحاً
+DOWN, HOT_DOWN = 0.5, 0.4
 WIDTHS = 3, 2, 1                                # ‏D1139: الأعرضُ أوّلاً ما اتّسعت له الحصّة
-SHARE, HOT_SHARE = RG.SOLO_SHARE, RG.HOT_SHARE   # حصّةُ الليلة من المحفظة وليلةُ أقوى الأيّام: على 18 بدايةً منذ آب 2024 بدوالّ الخادم صارت 866$ ضِعفَها 2.97 في الوسط و1.71 في الأدنى، و‏.30/.45 أنفدت 200$ في إحداها
+SHARE, HOT_SHARE = RG.SOLO_SHARE, RG.HOT_SHARE   # حصّةُ الليلة من المحفظة وليلةُ أقوى الأيّام: على 18 بدايةً منذ آب 2024 بدوالّ الخادم صارت 866$ عند ‎−0.5 ‏4.8 أمثالها في الوسط و2.0 في الأدنى (وكانت عند ‎−0.8 ‏3.0 و1.7)، و‏.30/.45 أنفدت 200$ في إحداها
 MAX_COST = 1500.0                               # حدُّ الوسيط للأمر الواحد
 MAIN_FEE = 4.58                                 # الحسابُ الأساسيّ: 2.29$ لكلّ أمر — ولم يُعرف بعدُ أهي للأمر بعقديه أم لكلّ عقد، فيُحسب الأكثر
 FEE = 2.4                                       # عمولةُ الأمر بعقديه: قالت IBKR بين 2.00 و2.39$ — لِما تأخّر خبرُ عمولته
@@ -35,15 +39,15 @@ def limit(px: float, vol: float, k: float, w: int = WIDE) -> float | None:
 
 
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
-    """حدُّ العقد اليوميّ نفسُه (‏saqr_range.one)، وأعلى ما يُدفع للعقدين عنده."""
-    o = RG.one(px, vol, under, down)
+    """حدُّ العقدين بدرجات XSP (‏saqr_range.one)، وأعلى ما يُدفع لهما عنده."""
+    o = RG.one(px, vol, under, down or DOWN)
     c = None if o is None else limit(px, vol, o["k"])
     return None if c is None else {"k": o["k"], "cap": c}
 
 
 def choose(eq: float, cash: float, px: float, vol: float, best: bool = False) -> list[dict]:
     """‏D1139: ما يُشترى للغد — أعرضُ أمرٍ تتّسع له حصّةُ الليلة (إلى أقرب عدد)، وأصغرُه نقطةٌ واحدةٌ ما كفى النقد."""
-    if (o := RG.one(px, vol, down=RG.HOT_DOWN if best else None)) is None:
+    if (o := RG.one(px, vol, down=HOT_DOWN if best else DOWN)) is None:
         return []
     budget, room = (HOT_SHARE if best else SHARE) * eq, RG.SPEND * cash
     for w in WIDTHS:
@@ -56,12 +60,13 @@ def choose(eq: float, cash: float, px: float, vol: float, best: bool = False) ->
     return []
 
 
-def careful(legs: list[dict], px: float, vol: float, cash: float) -> list[dict]:
-    """‏D1133 · ‏D1139: وفي الحساب الأساسيّ أمرٌ واحدٌ بعرض نقطة، بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة، وبما يكفيه النقدُ وعمولتُه."""
-    if not legs or (c := limit(px, vol, legs[0]["k"], 1)) is None:
+def careful(legs: list[dict], px: float, vol: float, cash: float, best: bool = False) -> list[dict]:
+    """‏D1133 · ‏D1139 · ‏D1143: وفي الحساب الأساسيّ أمرٌ واحدٌ بعرض نقطة عند حدّه الأبعد، بحدِّ سعرٍ أدنى من حدّ التجريبيّ بفرق العمولة، وبما يكفيه النقدُ وعمولتُه."""
+    o = RG.one(px, vol, down=RG.HOT_DOWN if best else None) if legs else None
+    if o is None or (c := limit(px, vol, o["k"], 1)) is None:
         return []
     c = round(c - (MAIN_FEE - FEE) / 100, 2)
-    return [{**legs[0], "w": 1, "cap": c, "qty": 1}] if c >= RG.ONE_MIN and 100 * c + MAIN_FEE <= cash else []
+    return [{**legs[0], "k": o["k"], "w": 1, "cap": c, "qty": 1}] if c >= RG.ONE_MIN and 100 * c + MAIN_FEE <= cash else []
 
 
 def order(q: dict, g: dict) -> dict:
