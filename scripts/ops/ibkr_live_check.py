@@ -10,7 +10,7 @@ import datetime as dt
 import re
 
 SKIP = (2104, 2106, 2107, 2108, 2158, 399, 10349)              # أخبارُ الاتّصال وتنبيهاتُ التوقيت — ليست رفضاً
-FEE, PAIR_FEE = 2.29, 4.58                                     # ما حُسبت به صفقاتُ الأساسيّ (قولُ المالك 2026-12-23) — كما في ‏saqr_range.MAIN_FEE و‏saqr_spread.MAIN_FEE
+FEE, PAIR_FEE = 2.29, 2.29                                     # ما حُسبت به صفقاتُ الأساسيّ (قولُ المالك 2026-12-23: 2.29$ للأمر الواحد، والعقدان أمرٌ واحد) — كما في ‏saqr_range.MAIN_FEE و‏saqr_spread.MAIN_FEE
 
 
 def clean(msg: str) -> str:

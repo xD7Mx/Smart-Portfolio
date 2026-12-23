@@ -3,7 +3,7 @@
     python put_spread.py          # كلُّ الليالي بأنواعها، عرضُ نقطةٍ ونقطتين وخمس
     python put_spread.py fit      # ليالي القوّة وحدها: أيُّ بُعدٍ وعرضٍ أفضل، بعمولتَي 2.2$ و4.58$
     python put_spread.py condor   # ‏H132: ومعه عقدا كولٍ فوق السعر على الضمان نفسِه — بميلَين لتقلّب الكول، لأنّ ثمنَه لم يُقس بعد
-    python put_spread.py rule     # ‏D1139: قاعدةُ صقر نفسُها (−0.8، و−0.7 ليلةَ ينزل VIX ‏5٪) بعرض نقطةٍ واثنتين وثلاث
+    python put_spread.py rule     # ‏D1139 · ‏D1143 · ‏H133: ليلةُ القوّة بحدودٍ من −0.8 إلى −0.3 بوحدة الخادم، والثاني ليلةَ ينزل VIX ‏5٪
 
 السعرُ محسوبٌ من VIX1D بانحرافٍ قيس على أسعار الوسيط (2026-12-21 إلى 2026-12-23)، وفوقه 1.2 سنت: ما بين العرض المقروء والوسط."""
 import math
@@ -56,15 +56,16 @@ def fit():
 
 
 def rule():
+    """بوحدة الخادم: ‏0.9×VIX1D (‏saqr_range.VOL_K) — وكان القياسُ قبل ‏D1143 بـVIX1D كاملاً، فكُتب في الشاشة نجاحُ حدٍّ أبعدَ ممّا يشتريه صقر (92٪ بدل 91٪)."""
     sig, hot = N["القوّة"], np.r_[np.nan, D.vix[1:] / D.vix[:-1] - 1] <= -.05
-    for com in (2.4, 4.58):
-        for w in (1, 2, 3):
-            k = np.floor(F * np.exp(np.where(hot, -.7, -.8) * u) + 1e-9); i = np.where(sig & (k >= 701 + w) & (k <= 740))[0]; kk = k[i].astype(int)
+    for a, b in ((.8, .7), (.6, .5), (.5, .4), (.4, .3), (.3, .2)):
+        for com, w in ((2.4, 1), (2.4, 3), (2.29, 1)):
+            k = np.floor(F * np.exp(np.where(hot, -b, -a) * s0) + 1e-9); i = np.where(sig & (k >= 701 + w) & (k <= 740))[0]; kk = k[i].astype(int)
             cost = 100 * w - 100 * (P[i, kk - 700] - P[i, kk - 700 - w]) + (1.2 if w > 1 else .8) + com
             pl = 100 * w - cost - 100 * np.clip(kk - E[i], 0, w)
-            for nm, g in (("منذ 1991", D.yr[i] > 0), ("منذ 2013", D.yr[i] >= 2013)):
+            for nm, g in (("منذ 1991", D.yr[i] > 0), ("قبل 2013", D.yr[i] < 2013), ("منذ 2013", D.yr[i] >= 2013), ("منذ 2023", D.yr[i] >= 2023)):
                 x = pl[g]
-                print(f"عمولة {com}$ عرض {w} {nm}: {len(x)} ليلة، نجح {100 * np.mean(x > 0):.1f}%، الكلفة {cost[g].mean():.0f}$، الربح {x.mean():+.2f}$ ({100 * x.sum() / cost[g].sum():+.1f}%، ‏t {x.mean() / x.std(ddof=1) * len(x) ** .5:.1f}) · الرابحة {x[x > 0].mean():+.1f}$ والخاسرة {x[x <= 0].mean():+.1f}$")
+                print(f"−{a}/−{b} عمولة {com}$ عرض {w} {nm}: {len(x)} ليلة، نجح {100 * np.mean(x > 0):.1f}%، الكلفة {cost[g].mean():.0f}$، الربح {x.mean():+.2f}$ ({100 * x.sum() / cost[g].sum():+.1f}%، ‏t {x.mean() / x.std(ddof=1) * len(x) ** .5:.1f}) · الرابحة {x[x > 0].mean():+.1f}$ والخاسرة {x[x <= 0].mean():+.1f}$")
 
 
 def condor(w=3, com=2.4, half=1.2):

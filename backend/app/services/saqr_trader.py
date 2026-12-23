@@ -2648,7 +2648,7 @@ def net_curve(pts: list, fundings: list) -> list:
     return [[t, round(v + sum(d for a, d in fund if a > t), 2)] for t, v in pts]
 
 
-def weeks(st: dict, now: datetime | None = None, keep: int = 26) -> list[dict]:
+def weeks(st: dict, now: datetime | None = None, keep: int = 26, monthly: bool = False) -> list[dict]:
     """‏D1104 (المالك 2026-12-22: «ولا يكاد يمرّ يومٌ أو نهايةُ أسبوعٍ إلا وبنسبةٍ خضراء وأرباحٍ حقيقية»): عائدُ كلّ أسبوعٍ من عمر المحفظة، بتوقيت نيويورك،
     مركَّباً بين التمويلات كـ‏twr — فلا يُحسب الإيداعُ ربحاً ولا السحبُ خسارة. وأسبوعٌ بلا نقطةٍ فيه لا يُخترع له رقم."""
     from app.services.market_session import NY
@@ -2663,8 +2663,13 @@ def weeks(st: dict, now: datetime | None = None, keep: int = 26) -> list[dict]:
             base, flow, i = eb + float(fl[i]["delta"]), flow + float(fl[i]["delta"]), i + 1
         last = float(v)
         d = datetime.fromisoformat(t).astimezone(NY).date()
-        rows[d - timedelta(days=d.weekday())] = (g * last / base if base > 0 else g, last - flow)   # آخرُ قيمةٍ في أسبوعها، ومنها ما أُودع كلُّه
+        rows[d if monthly else d - timedelta(days=d.weekday())] = (g * last / base if base > 0 else g, last - flow)   # آخرُ قيمةٍ في أسبوعها، ومنها ما أُودع كلُّه
     today, out, was = now.astimezone(NY).date(), [], (1.0, float(st["capital"]) - sum(float(f["delta"]) for f in fl))
+    if monthly:                                                   # ‏D1144: عائدُ شهرها الجاري وحده، من آخر قيمةٍ قبله
+        first = today.replace(day=1)
+        old = [x for d, (x, _) in sorted(rows.items()) if d < first]
+        x1, x0 = rows[max(rows)][0], old[-1] if old else 1.0
+        return [{"from": first.isoformat(), "pct": round((x1 / x0 - 1) * 100, 2) if x0 > 0 else None}]
     for mon, (x, net) in sorted(rows.items()):
         fri = mon + timedelta(days=4)
         out.append({"from": mon.isoformat(), "to": fri.isoformat(), "pct": round((x / was[0] - 1) * 100, 2) if was[0] > 0 else None, "pl": round(net - was[1], 2),
@@ -2673,19 +2678,24 @@ def weeks(st: dict, now: datetime | None = None, keep: int = 26) -> list[dict]:
     return out[-keep:]
 
 
-def rungs():
-    """سلّمُ الأهداف: يبدأ من ‎+30٪ ولا نهايةَ له — ‎30 · 50 · 100 · 200 · 300 · 500 · 1000 · 2000 …"""
-    yield from (30, 50)
+# ‏D1144 (المالك 2026-12-23: «دعنا نضع هدف اسبوعي وهدف شهري قابل للتحقيق من 200 دولار» ثمّ «اجعلها 250 دولار»): أوّلُ درجتَي الأسبوع والشهر ممّا بُلغ في الماضي،
+# والدرجاتُ بعدهما كما هي. من 250$ (كلُّ بدايةٍ منذ 2013): ‎+6٪ (15$) في 83٪ من الأسابيع ذات الصفقة، و‎+8٪ (20$) في 82٪ من الأشهر، و‎+30٪ في 45٪ منها. وثانيةُ الأسبوع معيارُه: «لنجعل المعيار 20% اسبوعي من راس مال المحفظة المتحرك» (‏week_goal.py)
+WEEK_FIRST, MONTH_FIRST = (6, 20), (8, 15)
+
+
+def rungs(first: tuple = ()):
+    """سلّمُ الأهداف: يبدأ من ‎+30٪ ولا نهايةَ له — ‎30 · 50 · 100 · 200 · 300 · 500 · 1000 · 2000 … وما قبلها درجاتٌ أولى لفترتها."""
+    yield from (*first, 30, 50)
     b = 100
     while True:
         yield from (b * k for k in (1, 2, 3, 5))
         b *= 10
 
 
-def rung(pct: float | None, n: int = 1) -> tuple[int, list[int]]:
+def rung(pct: float | None, n: int = 1, first: tuple = ()) -> tuple[int, list[int]]:
     """آخرُ درجةٍ بلغها العائد (0 قبل الأولى)، وما يليها من درجات."""
     was, up = 0, []
-    for x in rungs():
+    for x in rungs(first):
         if x <= (pct or 0) + 1e-9:
             was = x
         else:
@@ -2696,21 +2706,22 @@ def rung(pct: float | None, n: int = 1) -> tuple[int, list[int]]:
 
 def goals(st: dict, now: datetime | None = None) -> dict:
     """‏D1104 (المالك 2026-12-22: «أريد نسباً قويّةً تبدأ من ‎+30٪… وسقفُ النسبة يبدأ بـ30 ولا ينتهي بـ1000 بل يبقى بلا حدود»): سلّمٌ واحدٌ لنموّ المحفظة
-    منذ بدايتها ولأسبوعها ولصفقة يومها — ما بُلغ من درجاته وما يليه، ومتى تحقّق هدفٌ ظهر الذي بعده وحده.
+    منذ بدايتها ولأسبوعها ولشهرها ولصفقة يومها — ما بُلغ من درجاته وما يليه، ومتى تحقّق هدفٌ ظهر الذي بعده وحده.
     والنموُّ مركَّبٌ بين التمويلات، فيتكيّف مع الإيداع والسحب وحده. وهو مقياسٌ يُعرض: لا يُكبِّر صفقةً ولا يفتحها."""
     from app.services.market_session import NY
     now = now or _now()
     eq, today, wk = equity(st), now.astimezone(NY).date(), weeks(st, now)
 
-    def line(pct: float | None, n: int = 1) -> dict:
-        was, up = rung(pct, n)
+    def line(pct: float | None, n: int = 1, first: tuple = ()) -> dict:
+        was, up = rung(pct, n, first)
         k = 1 + (pct or 0) / 100
         value = round(eq * (1 + up[0] / 100) / k, 2) if k > 0 else None
         return {"pct": pct, "was": was, "next": up[0], "value": value, "left": round(value - eq, 2) if value is not None else None, **({"steps": up} if n > 1 else {})}
     done = [c for c in st.get("closed") or [] if c.get("cost") and datetime.fromisoformat(c["closed"]).astimezone(NY).date() == today]
     rows = done or [{"pl": mark_of(p) - p["cost"], "cost": p["cost"]} for p in st["positions"] if p.get("cost")]
     was, up = rung(d := round(sum(x["pl"] for x in rows) / sum(x["cost"] for x in rows) * 100, 2) if rows else None)
-    return {"total": line(twr(st) or 0.0, 6), "week": line(wk[-1]["pct"] if wk else 0.0), "day": {"pct": d, "was": was, "next": up[0], "n": len(rows), "open": bool(rows) and not done}}
+    return {"total": line(twr(st) or 0.0, 6), "week": line(wk[-1]["pct"] if wk else 0.0, 1, WEEK_FIRST), "month": line(weeks(st, now, monthly=True)[0]["pct"], 1, MONTH_FIRST),
+            "day": {"pct": d, "was": was, "next": up[0], "n": len(rows), "open": bool(rows) and not done}}
 
 
 def _curve(st: dict) -> list:

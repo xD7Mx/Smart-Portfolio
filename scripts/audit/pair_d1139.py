@@ -15,6 +15,7 @@ import asyncio
 import copy
 import datetime as dt
 import importlib.util
+import math
 import os
 import random
 import sys
@@ -148,14 +149,31 @@ def night(cash=866.0, mins=((15, 55), (15, 56), (16, 0), (16, 1)), fear=None, **
 A, st = night()
 p = st["positions"][0] if st["positions"] else {}
 o = A.log[0] if A.log else {}
-check(len(A.log) == 1 and (o["sec"], o["sym"], o["strike"], o["low"], o["qty"], o["ref"]) == ("SPR", "XSP", 727.0, 724.0, 1, REF) and len(st["positions"]) == 1 and p["contract"] == "XSP 2026-12-23 727/724P" and p["name"] == "عند 7,270 فأعلى"
+check(len(A.log) == 1 and (o["sec"], o["sym"], o["strike"], o["low"], o["qty"], o["ref"]) == ("SPR", "XSP", 728.0, 725.0, 1, REF) and len(st["positions"]) == 1 and p["contract"] == "XSP 2026-12-23 728/725P" and p["name"] == "عند 7,280 فأعلى"
       and p["cost"] == round(252 + 2.3, 2) and p["fee_in"] == 2.3 and p["win"] == round(300 - p["cost"], 2) and p["loss"] == -p["cost"] and st["cash"] == round(866 - p["cost"], 2) and p["sides"][0]["w"] == 3 and "عقدين معاً" in st["rng_meta"]["why"]
-      and any("بيع 727 وشراء 724" in x for x in p["why"]) and not st.get("rng_q"), "٢ أمرٌ واحدٌ بعقديه، ومركزٌ بكلفته وعمولته كما قالتهما IBKR، وربحُه وخسارتُه معلنان", [p.get("contract"), p.get("cost"), p.get("win"), st["rng_meta"]["why"]])
+      and any("بيع 728 وشراء 725" in x for x in p["why"]) and not st.get("rng_q"), "٢ أمرٌ واحدٌ بعقديه، ومركزٌ بكلفته وعمولته كما قالتهما IBKR، وربحُه وخسارتُه معلنان", [p.get("contract"), p.get("cost"), p.get("win"), st["rng_meta"]["why"]])
 A2, dear = night(ask=0.97)
 check(not dear["positions"] and dear["cash"] == 866.0 and dear["rng_meta"]["do"] == "missed" and A2.cut == ["saqr:main:rg-2026-12-22"] and len(A2.log) == 1, "٢ب وما طلب السوقُ فيه فوق الحدّ يُلغى عند الإغلاق ولا يُسجَّل", dear["rng_meta"]["why"])
-one, big = night(200.0)[1], night(5000.0, fear=-.06)[1]
-check([(x["sides"][0]["w"], x["qty"]) for x in one["positions"]] == [(1, 1)] and [(x["sides"][0]["w"], x["qty"]) for x in big["positions"]] == [(3, 5)] and "10 عقود" in big["rng_meta"]["why"] and big["cash"] == round(5000 - big["positions"][0]["cost"], 2),
+one, big = night(200.0, ask=0.78)[1], night(5000.0, fear=-.06, ask=0.78)[1]
+check([(x["sides"][0]["w"], x["qty"]) for x in one["positions"]] == [(1, 1)] and [(x["sides"][0]["w"], x["qty"]) for x in big["positions"]] == [(3, 6)] and big["positions"][0]["sides"][0]["k"] == 729 and "12 عقداً" in big["rng_meta"]["why"] and big["cash"] == round(5000 - big["positions"][0]["cost"], 2),
       "٢ج ومن 200$ عقدان بنقطةٍ واحدة، وليلةُ أقوى الأيّام بحصّتها", big["rng_meta"]["why"])
+
+# ‏D1143 (المالك 2026-12-23: «لنتنازل قليلا ونقول ان النجاح يكون 80% واكثر» ثمّ «اجعل محفظة صقر 200 دولار… لدخول بنفس المبلغ على الحساب الاساسي»): الحدُّ أقربُ من حدّ العقد اليوميّ
+# ولا يبلغ السعر، ولا يُدفع فوق ما قيس من نجاحه — والحسابُ الأساسيّ بالحدّ والسعرِ نفسِهما: ما يُمتحن هو ما يعمل
+far, off = [], []
+for _ in range(3000):
+    px, vol, hot_ = rnd.uniform(4000, 9000), rnd.uniform(6, 50), rnd.random() < .3
+    mine = SS.choose(9000.0, 9000.0, px, vol, hot_)
+    main, day_ = SS.careful(mine, px, vol, 9000.0), RG.one(px, vol, down=RG.HOT_DOWN if hot_ else None)
+    s_ = RG.VOL_K * vol / 100 / math.sqrt(252)
+    at_ = lambda k: max(RG.LOW[0], math.log(k * 10 / px) / s_)     # noqa: E731
+    if not mine or not main or main[0]["k"] != mine[0]["k"] or (main[0]["w"], main[0]["qty"], main[0]["cap"]) != (1, 1, SS.limit(px, vol, mine[0]["k"], 1)) or (day_ and day_["k"] > mine[0]["k"]):
+        off.append((round(px), round(vol, 1), mine, main))
+    elif at_(mine[0]["k"]) > -(SS.HOT_DOWN if hot_ else SS.DOWN) + 1e-9 or mine[0]["k"] * 10 >= px or mine[0]["cap"] / mine[0]["w"] >= RG.odds(RG.LOW, at_(mine[0]["k"] - mine[0]["w"])):
+        far.append((round(px), round(vol, 1), mine[0]))
+steps_ = [RG.odds(RG.LOW, -1.40 + .05 * i) for i in range(23)]
+check(not off and not far and (SS.DOWN, SS.HOT_DOWN, SS.MAIN_FEE) == (.5, .4, 2.29) and None not in steps_ and steps_ == sorted(steps_, reverse=True) and RG.odds(RG.LOW, -.25) is None and abs(RG.odds(RG.LOW, -.4) - .747) < 1e-6,
+      "٢د الحدُّ أقربُ (84٪) وهو نفسُه في محفظة صقر والحساب الأساسيّ وبعمولة أمرٍ واحد (2.29$)، وجدولُ النجاح مقيسٌ حتى ‎−0.30 ولا سعرَ لِما بعده", off[:1] or far[:2] or steps_[-3:])
 
 
 # ٣ الحسم
@@ -166,7 +184,7 @@ def close_at(px, mm=20, src=None):
     return s["closed"][0] if s["closed"] else None
 
 
-up, dn, mid, fin, edge = close_at(7271.5), close_at(7230.0), close_at(7262.0), close_at(7262.0, 50), close_at(7270.4)
+up, dn, mid, fin, edge = close_at(7281.5), close_at(7230.0), close_at(7272.0), close_at(7272.0, 50), close_at(7280.4)
 check(up["pl"] == p["win"] and dn["pl"] == p["loss"] and mid is None and edge is None and fin["exit_px"] == 2.2 and fin["pl"] == round(220 - p["cost"], 2) and up["exit_px"] == 3.0 and dn["exit_px"] == 0.0 and all(x["reason"] == "settled" and x["fee_out"] == 0 for x in (up, dn, fin)),
       "٣ كلُّه عند الحدّ فأعلى ولا شيءَ دون الأدنى، وبينهما بقدره — وما قرُب من الحدّين ينتظر الرقمَ النهائيّ", [up["pl"], dn["pl"], fin["pl"]])
 
@@ -214,7 +232,7 @@ s1, n1 = lab(lambda i: Q(.60, .55) if i == 1 else Q(.80, .32))
 bad = {k: lab(lambda _i, f=f: f) for k, f in {"حيٌّ في غير وقته": Q(.80, .32, typ=1), "بلا طلب": Q(0, .32), "طلبٌ بلا عدد": Q(.80, .32, bs=0), "مستحيل": Q(3.4, .30), "دون السوق": Q(1.9, .20), "لا جواب": (None, "لم تردّ البوّابةُ في وقتها")}.items()}
 p1 = s1["positions"][0] if s1["positions"] else {}
 thin = lab(lambda _i: Q(.9, .4, bs=2, as_=3), cash=5000.0)[0]
-check(n1 == [[("XSP", 727.0, "P"), ("XSP", 724.0, "P")]] * 2 and p1.get("cost") == round(252 + SS.FEE, 2) and not p1.get("bk") and "محاكاة بسعر عرض IBKR: 2.52$." in p1["why"] and not [k for k, (x, _) in bad.items() if x["positions"] or x["cash"] != 866.0]
+check(n1 == [[("XSP", 728.0, "P"), ("XSP", 725.0, "P")]] * 2 and p1.get("cost") == round(252 + SS.FEE, 2) and not p1.get("bk") and "محاكاة بسعر عرض IBKR: 2.52$." in p1["why"] and not [k for k, (x, _) in bad.items() if x["positions"] or x["cash"] != 866.0]
       and thin["positions"][0]["qty"] == 2 and thin["positions"][0]["sides"][0]["w"] == 3,
       "٥ أوّلُ كلفةٍ عند الحدّ فأدنى من عرضَي العقدين وبأقلّ ما عُرض منهما، وما ليس سوقاً لا يُسجَّل", {k: x["rng_meta"]["why"] for k, (x, _) in bad.items()} if not p1 else [p1["cost"], thin["positions"][0]["qty"]])
 
@@ -232,12 +250,12 @@ while d <= dt.date(2026, 12, 22):
                 prev[s] = DATA[s][d.isoformat()] = round(prev.get(s, b) * (1 + lev * k * m), 2)
     d += dt.timedelta(days=1)
 T._now = lambda: dt.datetime(2026, 12, 23, 1, 0, tzinfo=UTC)
-hist = T.fresh(200.0, True, "lab")
+hist = T.fresh(600.0, True, "lab")
 hist["settings"] = dict(T.LAB_START)
 RP.walk(hist, copy.deepcopy(DATA), "2026-01-20")
 rows = [c for c in hist["closed"] if c.get("rng")]
 bound = [(k, w, vol) for vol in (8.0, 12.0, 20.0) for k in (725, 731, 735) for w in (1, 2, 3) if not w * (RP.ask(740.0, k, vol, "C") - .02) - 1e-9 <= RP.ask(740.0, k, vol, "C", w) <= w * RP.ask(740.0, k - w, vol, "C") + .02 + 1e-9]
-check(len(rows) >= 8 and all(c["sides"][0]["w"] in (1, 2, 3) and c["fee_in"] == round(SS.FEE * c["qty"], 2) and "محسوب" in " ".join(c["why"]) for c in rows) and abs(200 + sum(c["pl"] for c in hist["closed"]) + sum(T.mark_of(y) - y["cost"] for y in hist["positions"]) - hist["equity"][-1][1]) < .02
+check(len(rows) >= 8 and all(c["sides"][0]["w"] in (1, 2, 3) and c["fee_in"] == round(SS.FEE * c["qty"], 2) and "محسوب" in " ".join(c["why"]) for c in rows) and abs(600 + sum(c["pl"] for c in hist["closed"]) + sum(T.mark_of(y) - y["cost"] for y in hist["positions"]) - hist["equity"][-1][1]) < .02
       and not bound, "٦ وعلى تاريخ السوق بالعقدين معاً، والحسابُ يستوي، وثمنُهما بين ثمنَي العقد اليوميّ عند حدّيهما", [len(rows), bound[:2]])
 
 # ٧ القيمة

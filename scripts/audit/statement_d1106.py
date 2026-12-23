@@ -97,7 +97,7 @@ for x in DAYS:
     for i, f, k in (("QQQ", "TQQQ", 1.3), ("SPY", "UPRO", 1.0)):
         DATA[i][x], DATA[f][x] = round(DATA[i].get(was, 600.0) * (1 + k * m), 2), round(DATA[f].get(was, 15.0) * (1 + 3 * k * m), 2)
     was = x
-lab = T.fresh(200.0, True, "lab")
+lab = T.fresh(1000.0, True, "lab")                              # يكفي سنةً من الصفقات أيّاً كانت نتيجتُها على سوقٍ مصنوع
 lab["settings"], N2 = dict(T.LAB_START), dt.datetime(2026, 12, 23, 1, 0, tzinfo=UTC)
 T._now = lambda: N2
 lab = RP.walk(lab, DATA, "2026-01-20")
