@@ -92,13 +92,17 @@ async def main():
     class IBX:
         def isConnected(self):
             return True
-    ns = {"acct_ok": lambda a: bool(a)}
+    held = {"at": None}                                                 # ‏D1122: والربطُ المفكوكُ غيرُ متّصل
+    ns = {"acct_ok": lambda a: bool(a), "freed_at": lambda: held["at"]}
     exec(compile(ast.Module([fn], []), "bridge", "exec"), ns)           # noqa: S102
     B = type("B", (), {"ib": IBX(), "accts": ["DU1"], "loading": True})
     mid = ns["connected"](B); B.loading = False
     co = src[src.index("async def connect_once"):src.index("async def keep")]
     seq = [co.find(x) for x in ("self.loading = True", "connectAsync(", "finally:", "self.loading = False", "managedAccounts()")]
-    say(mid is False and ns["connected"](B) is True and -1 not in seq and seq == sorted(seq), "٦ الوسيطُ موصولُ المقبس ولمّا تُحمَّل أوامرُه: غيرُ متّصل، فلا يخرج أمرٌ مرّتين")
+    ok = ns["connected"](B)
+    held["at"] = "2026-12-23T00:00:00+00:00"
+    off = ns["connected"](B)
+    say(mid is False and ok is True and off is False and -1 not in seq and seq == sorted(seq), "٦ الوسيطُ موصولُ المقبس ولمّا تُحمَّل أوامرُه: غيرُ متّصل، فلا يخرج أمرٌ مرّتين")
     print("النتيجة:", "نظيف ✔" if not BAD else f"{len(BAD)} ملاحظة")
     sys.exit(1 if BAD else 0)
 
