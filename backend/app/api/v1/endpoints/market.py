@@ -2514,16 +2514,17 @@ async def options_picks_run(payload: dict):
 
 # ══ ‏D763 · ‏D764: صقر — وكيلُ التداول الآليّ ومحفظتاه المستقلّتان (الأمريكيّ · السعوديّ) — لا تمسّان محفظةَ المالك ══
 def _mkt(v) -> str:
-    """الدفترُ المطلوب. ‏D1107: ‏lab محفظةُ التجارب للمالك وحده — وطلبُها وليست موجودةً يُرفض ولا يذهب إلى دفتر الحساب."""
+    """الدفترُ المطلوب. ‏D1107: ‏lab محفظةُ التجارب للمالك وحده — وطلبُها وليست موجودةً يُرفض ولا يذهب إلى دفتر الحساب. ‏D1133: وكذلك ‏own محفظةُ صقر متى انفصلت عنه."""
     x = str(v or "").strip().lower()
-    if x == "lab":
+    if x in ("lab", "own"):
         from app.core.tenancy import member_uid
-        from app.services.saqr_trader import has_lab
+        from app.services.saqr_trader import has_lab, has_own
+        name = "محفظة التجارب" if x == "lab" else "محفظة صقر"
         if member_uid():
-            raise HTTPException(status_code=403, detail="محفظة التجارب للمالك وحده.")
-        if not has_lab():
-            raise HTTPException(status_code=404, detail="لا توجد محفظة تجارب حالياً.")
-        return "lab"
+            raise HTTPException(status_code=403, detail=f"{name} للمالك وحده.")
+        if not (has_lab() if x == "lab" else has_own()):
+            raise HTTPException(status_code=404, detail="لا توجد محفظة تجارب حالياً." if x == "lab" else "محفظة صقر لم تنفصل عن حساب الوسيط بعد.")
+        return x
     return "sa" if x == "sa" else "us"
 
 
@@ -2774,7 +2775,7 @@ async def saqr_order(payload: dict):
                              **{k: p.get(k) for k in ("otype", "stop", "tif", "tp_px", "sl_px", "trail_pct")})   # ‏D777: التذكرةُ كاملة
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e) or "مدخلاتٌ غيرُ صالحة.")
-    return success_response(SQ.view("lab" if m == "lab" else "us"))
+    return success_response(SQ.view("us" if m == "sa" else m))
 
 
 @router.post("/saqr/order/{oid}/cancel", dependencies=[Depends(require_owner)])
@@ -2785,7 +2786,7 @@ async def saqr_order_cancel(oid: str, payload: dict | None = None):
         await SQ.cancel_order(oid, m)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    return success_response(SQ.view("lab" if m == "lab" else "us"))
+    return success_response(SQ.view("us" if m == "sa" else m))
 
 
 @router.post("/saqr/orders/{pid}", dependencies=[Depends(require_owner)])

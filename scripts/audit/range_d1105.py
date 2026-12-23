@@ -71,6 +71,7 @@ class Account:
         self.lose = 0                                             # كم ردّاً يضيع بعد وصول أمره
         self.refuse = None                                        # عقدٌ ترفضه IBKR
         self.dear = {}                                            # ‏D1116: سعرُ درجةٍ بعينها غيرُ سعر جهتها
+        self.fee = lambda n: round(0.178 * n, 3)
 
     async def place(self, o):
         self.log.append(o)
@@ -97,7 +98,7 @@ class Account:
             n = min(o["left"], self.depth[r])
             if px is None or px > o["lmt"] or n < 1:
                 continue
-            fee = round(0.178 * n, 3)
+            fee = self.fee(n)
             h = self.own.setdefault((o["expiry"], r, o["strike"]), {"qty": 0, "val": 0.0})
             h["qty"] += n
             h["val"] += n * px * 100 + fee
@@ -362,8 +363,8 @@ try:
     live_cfg = T.cfg(state())["rng"]
 finally:
     T._live = lambda: BK_LIVE()
-check(live_cfg is False and T.cfg(state())["rng"] is True and T.cfg({"market": "us", "settings": {}})["rng"] is True and T.cfg({"market": "us", "settings": {"rng": False}})["rng"] is False,
-      "٨ب يعمل على التجريبيّ ما لم يوقفه المالك، ولا يعمل على الحساب الأساسيّ")
+check(live_cfg is True and T.cfg(state())["rng"] is True and T.cfg({"market": "us", "settings": {}})["rng"] is True and T.cfg({"market": "us", "settings": {"rng": False}})["rng"] is False,
+      "٨ب يعمل على التجريبيّ وعلى الأساسيّ (‏D1133) ما لم يوقفه المالك")
 src = inspect.getsource(T._review)
 check('p.get("rng")' in src and src.index('p.get("rng")') < src.index("vol_exit") and T.PATHS.index("rng") < T.PATHS.index("vol"), "٨ج ومراجعةُ المراكز تتجاوزه قبل قواعد العقود الأخرى")
 
@@ -448,9 +449,9 @@ BR.MAX_NOTIONAL = rich
 check(BR.check_order(good)[1] is None and not let and "فوق حدّه" in (over or ""), "١٠ الوسيطُ لا يقبل إلا شراءً محدَّداً لليوم من هذا العقد بسقفيه — وأربعةَ عشرَ أمراً غيرَه تُرفض", let)
 lv_ = BR.live
 BR.live = lambda: True
-onlive = BR.check_order({**good, "acct": "live"})[1]             # ‏D1107: ولو جاءه بختم الأساسيّ
+onlive = [BR.check_order({**good, "acct": "live", **kw})[1] for kw in ({}, {"right": "P", "ref": refs[1]}, {"qty": 2}, {"ref": "saqr:test:idx-2026-12-22-b:in"})]   # ‏D1107: ولو جاءه بختم الأساسيّ
 BR.live = lv_
-check(onlive and "الأساسيُّ" in onlive, "١٠ب وعلى الحساب الأساسيّ يرفضه الوسيطُ نفسُه", onlive)
+check(onlive[0] is None and all(x and "الأساسيُّ" in x or x and "الأساسيّ" in x for x in onlive[1:]), "١٠ب وعلى الحساب الأساسيّ لا يقبل الوسيطُ نفسُه إلا عقدَ صعودٍ واحداً (‏D1133)", onlive)
 
 # ١١ سلّمُ الأهداف
 check([T.rung(x) for x in (None, -13.3, 0, 29.9, 30, 49, 50, 100, 640, 1000, 1999, 2000)] == [(0, [30]), (0, [30]), (0, [30]), (0, [30]), (30, [50]), (30, [50]), (50, [100]), (100, [200]), (500, [1000]), (1000, [2000]), (1000, [2000]), (2000, [3000])]
@@ -653,5 +654,135 @@ for mk, live_ in (("lab", False), ("sa", False), ("us", True), ("us", False)):
         no_.append(str(e))
 T.load, T._live = OLD_LOAD, (lambda: BK_LIVE())
 check(all(isinstance(x, str) and "محفظة صقر الأمريكية وحدها" in x for x in no_[:3]) and no_[3] is True and not T.cfg(state()).get("back"), "١٤ج والمفتاحُ لمحفظة صقر الأمريكية وحدها — لا للتجارب ولا للسعوديّ ولا للحساب الأساسيّ — وموقوفٌ حتى يأمر به المالك", no_)
+
+# ١٥ الحسابُ الأساسيّ (‏D1133 — المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر» ثمّ «نعم أقبل»): عقدُ صعودٍ واحدٌ في الليلة من النقد المسوّى، وثمنُ الرابح يصل بعد
+# مقاصّة الليل ولا يُحسب سحباً ولا إيداعاً
+MODE, ORDERS = settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS
+settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = "live", "yes"
+BR.live, T._live = (lambda: True), (lambda: BK_LIVE())
+
+
+class Main(Account):
+    """الحسابُ الأساسيُّ عند IBKR: نقدُه ومسوّاه بالدولار، وعمولتُه للأمر لا للعقد."""
+
+    def __init__(self, cash=200.0, settled=None, **k):
+        super().__init__(**k)
+        self.cash, self.hold, self.fee = cash, None if settled is None else cash - settled, lambda n: 2.29
+
+    async def snapshot(self):
+        s, e = await super().snapshot()
+        return (s and {**s, "paper": False, "live": True, "account": "U•••21", "ccy": "USD", "summary": {"TotalCashValue": round(self.cash, 2), "SettledCash": round(self.cash - (self.hold or 0.0), 2)}}), e
+
+
+class Cut(Main):
+    """ويخصم عمولةَ الإلغاء كعمولة التنفيذ (المالك: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر»)."""
+
+    async def cancel(self, prefix):
+        r = await super().cancel(prefix)
+        self.cash = round(self.cash - 2.29 * r[0]["cancelled"], 2)
+        return r
+
+
+def main_day(cash=200.0, fear=None, settled=None, down=(), kind=Main, **k):
+    """ليلةُ قوّةٍ في الأساسيّ: القرارُ 15:55 ثمّ دقائقُه حتى يُسجَّل ما نُفّذ."""
+    z = kind(cash, settled, **{"C": .80, **k})
+    BK.place, BK.cancel, BK.snapshot = z.place, z.cancel, z.snapshot
+    s_ = T.fresh(cash, True, "us")
+    s_["settings"] = {"dip": True, "rng": True}
+    for hh, mm in ((15, 55), (15, 56), (15, 57), (15, 58), (16, 1), (16, 2)):
+        z.down = mm in down
+        tick(s_, hh=hh, mm=mm, fear=fear)
+    return z, s_
+
+
+m1, r1 = main_day()
+sent1 = [(o["sec"], o["right"], o["strike"], o["qty"], o["lmt"], o["acct"], o["ref"]) for o in m1.log]
+paper_cap = RG.one(7310.0, 12.0)
+check(sent1 == [("BIN", "C", float(paper_cap["k"]), 1, round(paper_cap["cap"] - .03, 2), "live", "saqr:main:rg-2026-12-22-C:in")] and [(x["name"], x["qty"], x["cost"], x["win"]) for x in r1["positions"]] == [(f"عند {paper_cap['k'] * 10:,.0f} فأعلى", 1, 82.29, 17.71)]
+      and round(r1["cash"], 2) == round(m1.cash, 2) == 117.71 and RG.MAIN_FEE == 2.29 and T.MAIN_OFF.keys() >= {"trend", "fwd", "vol", "gap", "auto", "back"},
+      "١٥ أمرٌ واحدٌ بعقد صعودٍ واحد، وحدُّه أدنى من حدّ التجريبيّ بفرق العمولة (كسرُ السنت إلى أسفل)، وفي الدفتر عمولةُ أمره كما خصمها الوسيط ونقدُه نقدُ الحساب", [sent1, r1["cash"]])
+shapes = {k_: [(o["strike"], o["qty"]) for o in main_day(**kw)[0].log] for k_, kw in {"أقوى الليالي": dict(fear=-.06), "تسعون ألفاً": dict(cash=90000.0), "ألف وليلةٌ قوية": dict(cash=1000.0, fear=-.06)}.items()}
+need_, low_ = round(100 * (paper_cap["cap"] - .03) + 2.29, 2), math.ceil(1e4 * paper_cap["cap"] / RG.SPEND) / 100
+small = {k_: (lambda z, s_: (len(z.log), s_["rng_meta"]["do"]))(*main_day(**kw)) for k_, kw in {"يكفي": dict(settled=low_), "ينقصه سنت": dict(settled=low_ - .01), "نقدٌ لم يُسوَّ": dict(cash=200.0, settled=10.0)}.items()}
+leg_ = [{"id": "C", "right": "C", "k": 727, "cap": paper_cap["cap"], "qty": 3}, {"id": "P", "right": "P", "k": 734, "cap": .75, "qty": 3}]
+care = [[(x["id"], x["cap"], x["qty"]) for x in RG.careful(leg_, c_)] for c_ in (need_, need_ - .01)] + [RG.careful([{**leg_[0], "cap": .62}], 500.0), RG.careful([], 500.0)]
+check(care == [[("C", round(paper_cap["cap"] - .03, 2), 1)], [], [], []] and shapes == {"أقوى الليالي": [(727.0, 1)], "تسعون ألفاً": [(float(paper_cap["k"]), 1)], "ألف وليلةٌ قوية": [(727.0, 1)]} and small == {"يكفي": (1, "open"), "ينقصه سنت": (0, "small"), "نقدٌ لم يُسوَّ": (0, "small")},
+      "١٥ب وعقدٌ واحدٌ مهما كبر الحسابُ وفي أقوى الليالي، ومن النقد المسوّى وحده بعد عمولته — وما نقص سنتاً لا يُشترى به، ولا شيءَ متى نزل الحدُّ عمّا يكون سعراً", [shapes, small, care])
+(z1, s1), (z2, s2), (z3, s3) = main_day(down=(55, 56, 57, 58)), main_day(down=(55, 56)), main_day(C=round(paper_cap["cap"] - .02, 2))
+check(not z1.log and s1["rng_meta"]["do"] == "failed" and "النقد المسوّى" in s1["rng_meta"]["why"] and len(z2.log) == 1 and s2["positions"] and len(z3.log) == 1 and z3.cancelled and not s3["positions"] and s3["cash"] == 200.0 and s3["rng_meta"]["do"] == "missed" and not BM.meta(s3).get("errors"),
+      "١٥ج وبلا قراءةٍ لنقد الحساب لا أمر — ويُعاد في الدقيقة التالية ما دام الوقت — وما طلب السوقُ فيه أكثرَ من الحدّ لا يُشترى ولا يُعدّ خطأ", [s1["rng_meta"]["why"], s3["rng_meta"]["why"]])
+
+
+def nights(pay=None, take=0.0, px=7300.0, cut=0.0):
+    """من إغلاق الجلسة إلى التي بعدها: الدفترُ يكتب الربحَ في الحال، ونقدُ الحساب يصله ‏pay (اليوم، الساعة) — والمالكُ يسحب ‏take صباحاً قبل الافتتاح."""
+    z = Main(117.71)
+    BK.place, BK.cancel, BK.snapshot = z.place, z.cancel, z.snapshot
+    s_ = T.json.loads(T.json.dumps(r1))
+    s_["log"] = []
+    BOX["px"] = px
+    tick(s_, day=23, hh=16, mm=20, px=None)
+    seen = {}
+    if cut:                                                       # وأمرُ ليلته الثانية أُلغي بلا تنفيذٍ فخُصمت عمولتُه
+        BM.sent(s_, at(23, 15, 55).astimezone(UTC))
+        z.cash -= cut
+    for d_, hh, mm in ((23, 16, 25), (23, 16, 31), (23, 20, 0), (24, 4, 0), (24, 8, 0), (24, 8, 6), (24, 9, 29), (24, 9, 31), (24, 9, 36), (24, 11, 0), (24, 11, 6), (28, 10, 0), (28, 10, 6)):
+        if pay and (d_, hh) >= pay:
+            z.cash, pay = z.cash + 100.0, None
+        if take and (d_, hh) >= (24, 8):
+            z.cash, take = z.cash - take, 0.0
+        go(BM.funded(s_, at(d_, hh, mm).astimezone(UTC)), at(d_, hh, mm))
+        seen[(d_, hh, mm)] = round(s_["cash"], 2)
+    return z, s_, seen, [round(x["delta"], 2) for x in s_.get("fundings") or []], [x["text"] for x in s_["log"] if x["kind"] == "alert"]
+
+
+zz = {k_: nights(**kw) for k_, kw in {"بعد المقاصّة": dict(pay=(24, 4)), "وسحبٌ قبل الافتتاح": dict(pay=(24, 4), take=50.0), "تأخّر إلى الظهر": dict(pay=(24, 11)), "خسارة": dict(px=7100.0), "لم يصل": dict()}.items()}
+res = {k_: (round(x[1]["cash"], 2), x[3], len(x[4])) for k_, x in zz.items()}
+check(res == {"بعد المقاصّة": (217.71, [], 0), "وسحبٌ قبل الافتتاح": (167.71, [-50.0], 0), "تأخّر إلى الظهر": (217.71, [], 1), "خسارة": (117.71, [], 0), "لم يصل": (217.71, [], 1)}
+      and [x["closed"][0]["pl"] for x in (zz["بعد المقاصّة"][1], zz["خسارة"][1])] == [17.71, -82.29] and "لم يصل ثمنُ العقد" in zz["لم يصل"][4][0],
+      "١٥د وثمنُ العقد الرابح يُكتب عند الإغلاق ويصل الحسابَ بعد مقاصّة الليل: ما بينهما لا يُسجَّل سحباً ثمّ إيداعاً، وما تأخّر يُقال مرّةً واحدة، وسحبُ المالك يُسجَّل بمبلغه", res)
+late_ = nights()[1]
+clk = [BM.owed(late_, -100.0, at(d_, 11, 0).astimezone(UTC)) for d_ in (28, 29)]
+check(clk == [None, None] or clk == ["wait", None], "١٥هـ وبعد خمسة أيّامٍ يعود الفرقُ إلى قاعدته ولا يُنتظر بلا نهاية", clk)
+
+
+def looks(z, s_, *whens):
+    """نظراتُ نقد الحساب بعد الليلة: ما صار إليه النقدُ ورأسُ المال، وما سُجّل تمويلاً."""
+    BK.snapshot = z.snapshot
+    for d_, hh, mm in whens:
+        go(BM.funded(s_, at(d_, hh, mm).astimezone(UTC)), at(d_, hh, mm))
+    return round(s_["cash"], 2), round(float(s_["capital"]), 2), [round(x["delta"], 2) for x in s_.get("fundings") or []]
+
+
+same = ((22, 16, 10), (22, 16, 15), (22, 16, 20))
+(zc, sc), (zf, sf) = main_day(kind=Cut, C=round(paper_cap["cap"] - .02, 2)), main_day()
+zf.cash -= 1.5                                                    # والعمولةُ التي بلّغها الوسيطُ أقلُّ ممّا خصم
+charged = {"أمرٌ أُلغي": looks(zc, sc, *same), "عمولةٌ أكبر ممّا بُلّغ": looks(zf, sf, *same)}
+zc.cash -= 50.0
+charged["ثمّ سحبَ المالك"] = looks(zc, sc, (23, 11, 0), (23, 11, 5))
+zo, so = main_day(kind=Cut, C=round(paper_cap["cap"] - .02, 2))
+charged["وبعد ثلاثة أيّام"] = looks(zo, so, (28, 11, 0), (28, 11, 5))
+both_ = nights(pay=(24, 11), cut=2.29)
+charged["ومع ثمنٍ تأخّر"] = (round(both_[1]["cash"], 2), round(float(both_[1]["capital"]), 2), both_[3])
+check(charged == {"أمرٌ أُلغي": (197.71, 200.0, []), "عمولةٌ أكبر ممّا بُلّغ": (116.21, 200.0, []), "ثمّ سحبَ المالك": (147.71, 150.0, [-50.0]), "وبعد ثلاثة أيّام": (197.71, 197.71, [-2.29]), "ومع ثمنٍ تأخّر": (215.42, 200.0, [])}
+      and [x["text"] for x in sc["log"] if "عمولة" in x["text"]] == ["الوسيط: خُصمت 2.29$ عمولةً لأوامر صقر — سُجّلت كلفةً لا سحباً، والنقدُ الآن 197.71$."] and not BM.meta(T.fresh(9.0, True, "own")).get("sent"),
+      "١٥ز وعمولةُ الأمر الذي أُلغي — أو ما زاد على ما بلّغه الوسيط — كلفةٌ تُنقص الأداء لا سحبٌ يُنقص رأس المال، وسحبُ المالك بعدها يبقى سحباً", charged)
+from app.services import saqr_rebound as RB        # noqa: E402
+free_ = []
+for cash_, settled_, down_ in ((500.0, 300.0, False), (1.5, None, False), (500.0, None, True)):
+    z_ = Main(cash_, settled_)
+    z_.down = down_
+    BK.snapshot = z_.snapshot
+    free_.append(go(RB._free(T.fresh(cash_, True, "us")), at(22, 15, 50)))
+free_.append(go(RB._free(T.fresh(500.0, True, "own")), at(22, 15, 50)))
+check(free_ == [297.71, 0.0, None, 500.0], "١٥و وأسهمُ الارتداد في الأساسيّ من النقد المسوّى بعد عمولة أمرها — ومحفظةُ صقر من نقد دفترها", free_)
+settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = MODE, ORDERS
+BR.live = lv_
+
+# ١٦ ما يُكتب في شاشة المسارات هو قياسُ القاعدة العاملة لا قاعدةٍ قبلها (‏D1135: كُتب 92٪ لحدٍّ أبعد، والعقدُ عند ‎−0.8 نجح 90.3٪ من 1,601 يوم — ‏rate في scripts/research/saqr_paths/range_daily.py)
+SAID = {(0.9, 0.8, 0.64, 0.47): ("1,601 يوماً منذ 1991", "حدّ العقد فأعلى في 90% منها", "داخل النطاق في 65%", "+8% و+10% من كلفتها")}
+tsx = (ROOT / "frontend/src/components/saqr/SaqrPaths.tsx").read_text(encoding="utf-8")
+own_, main_ = tsx.split('k: "rng"', 1)[1].split("},", 1)[0], tsx.split("PATHS_MAIN", 1)[1].split("];", 1)[0]
+want_ = SAID.get((RG.VOL_K, RG.ONE_DOWN, RG.DOWN, RG.UP), ())
+check(want_ and all(x in own_ for x in want_) and all(x in main_ for x in want_[:2]) and "النطاق" not in main_.split("proof:")[1].split('"', 2)[1], "١٦ ‏(‏D1135) ونسبةُ النجاح المكتوبةُ قياسُ القاعدة العاملة بثوابتها — ومتى تغيّر ثابتٌ وجب قياسٌ جديد", want_)
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

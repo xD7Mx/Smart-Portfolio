@@ -249,7 +249,7 @@ check(not leak and holds == ["config.ini", "creds"] and modes.pop(".ibkr") == "0
 # ٦ كلمةُ المالك
 R = mod("sp_ready11", "scripts/ops/ibkr_ready.py")
 (S / "st/saqr").mkdir(parents=True)
-flat, midway = {}, {"clean": 1, "hold": {"TQQQ": {}}, "rows": [{"state": "done", "side": "BUY", "px": 71.23}, {"state": "done", "side": "SELL"}]}
+flat, midway = {}, {"clean": 1, "rows": [{"state": "done", "px": 0.7123}, {"state": "done", "px": 0.7}, {"state": "held"}]}   # ‏D1133: العشرُ عمليّاتُ العقد اليوميّ
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
     R.word(midway)
@@ -264,8 +264,8 @@ held = {"positions": [{"bk": {"state": "held"}}]}
 night = {"positions": [{"rng": True, "bk": {"state": "held"}}]}   # نطاقُ الليلة: يحسمه إغلاقُ المؤشّر الرسميّ بلا أمر
 hard = [bool(R.reasons("live", x, midway, True)) for x in (flat, held, {"dip_q": {"side": "BUY"}}, {"rng_q": {"qty": 1}}, {"bk_left": held["positions"]}, night)]
 soft = [bool(R.reasons("live", flat, midway)), bool(R.reasons("live", flat, {"done": True})), bool(R.reasons("paper", {"rng_q": {"qty": 1}}, {}))]
-check(live_ == [True, True, False, False, False, False] and hard == [False, True, True, True, True, False] and soft == [True, False, True] and "1 من 10" in buf.getvalue() and "شراءٌ 1 وبيعٌ 1" in buf.getvalue()
-      and "لم ينفّذ التجريبيُّ" in buf.getvalue() and free == 0 and "يجوز التبديل بكلمة المالك" in buf.getvalue() and "71" not in buf.getvalue(), "٦ كلمةُ المالك ليومٍ واحدٍ تُغني عن عدد الصفقات وحده — لا عن سهمٍ أو أمرٍ لم ينته", f"{live_} · {hard}")
+check(live_ == [True, True, False, False, False, False] and hard == [False, True, True, True, True, False] and soft == [True, False, True] and "1 من 10" in buf.getvalue() and "حُسم منه 2" in buf.getvalue()
+      and "لم يُحسم في التجريبيّ" in buf.getvalue() and free == 0 and "يجوز التبديل بكلمة المالك" in buf.getvalue() and "71" not in buf.getvalue(), "٦ كلمةُ المالك ليومٍ واحدٍ تُغني عن عدد العمليّات وحده — لا عن سهمٍ أو أمرٍ لم ينته", f"{live_} · {hard}")
 from app.core.config import settings         # noqa: E402
 from app.services import broker_ibkr as BK   # noqa: E402
 from app.services import broker_mirror as BM  # noqa: E402

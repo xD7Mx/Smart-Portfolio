@@ -38,7 +38,7 @@ function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
         <div className="su-tr hd" role="row"><span role="columnheader">المؤشر</span><span role="columnheader">السعر</span><span role="columnheader">سعر الشراء</span><span role="columnheader">يبقى</span></div>
         {rng && (
           <div className="su-tr" role="row" data-role="su-watch-row" data-idx="SPX">
-            <span role="cell"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · يشتري {(s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</small></span>
+            <span role="cell"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · يشتري {s.acct === "live" || (s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</small></span>
             <span role="cell"><Num v={n2(rx.px)} /></span>
             <span role="cell"><b><Num v={n2(rx.at)} /></b></span>
             <span role="cell" className="su-away"><b><Num v={rx.away == null ? "—" : `${rx.away.toFixed(1)}%`} /></b><i aria-hidden><i style={{ width: `${rx.fill * 100}%` }} /></i></span>

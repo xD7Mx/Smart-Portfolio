@@ -2,7 +2,7 @@
    طبقاتها: التجاربُ (محاكاة) ثمّ محفظةُ صقر برأس مالها ثمّ حسابُ الوسيط برصيده. يظهر منها الموجودُ وحده، ومؤشّرُه ينزلق بين الأسماء. */
 import type { SaqrState, SaqrView } from "./saqr";
 
-/** اسمُ الدفتر من ختمه — لا من البوّابة، فلا تُسمّى محفظةُ صقر أساسيّةً قبل أن تبدأ محفظةُ الأساسيّ */
+/** اسمُ الدفتر من ختمه — لا من البوّابة، فلا تُسمّى محفظةُ صقر أساسيّةً قبل أن تبدأ محفظةُ الأساسيّ. ‏D1133: ومتى بدأت فمحفظةُ صقر في مكانها باسمها (‏sim) */
 export const accountName = (acct: SaqrState["acct"]) => (acct === "live" ? "الحساب الأساسي" : "محفظة صقر");
 
 export default function BookSwitch({ value, views, acct, onChange }: { value: SaqrView; views: SaqrView[]; acct: SaqrState["acct"]; onChange: (b: SaqrView) => void }) {

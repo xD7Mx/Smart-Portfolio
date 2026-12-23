@@ -555,24 +555,33 @@ def main_acct(*a, **own):
 
 
 settings.IBKR_MODE = os.environ["IBKR_MODE"] = "live"
-A, st = main_acct(512.0), state(200.0)
+settings.IBKR_LIVE_ORDERS = "yes"                                 # ‏D1133: ولا تعمل أسهمُ الارتداد فيه دون 400$ ولا قبل اكتمال امتحان المزاد
+early = []
+for cash_, done_ in ((399.0, True), (500.0, False), (500.0, True)):
+    BD.save({**BD.load(), "clean": 10 if done_ else 9, "done": "2026-12-20T21:00:00+00:00" if done_ else None})
+    A, st = main_acct(cash_), state(cash_)
+    decide(st)
+    early.append((len(A.log), T.cfg(st)["dip"]))
+check(early == [(0, False), (0, False), (1, True)], "١٣ز ‏D1133 أسهمُ الارتداد في الأساسيّ من 400$ وبعد اكتمال امتحان المزاد — ودونهما لا أمرَ منها", str(early))
+settings.IBKR_LIVE_ORDERS = "no"
+A, st = main_acct(812.0), state(500.0)
 decide(st)
 now = at(22, 11, 0)
 for k in (0, 5):
     go(BM.funded(st, (now + dt.timedelta(minutes=k)).astimezone(UTC)), now + dt.timedelta(minutes=k))
-check(not A.log and not st.get("dip_q") and "مربوط للقراءة" in st["dip_meta"]["why"] and st["cash"] == st["capital"] == 200.0 and BM.summary(st)["on"] is False,
+check(not A.log and not st.get("dip_q") and "مربوط للقراءة" in st["dip_meta"]["why"] and st["cash"] == st["capital"] == 500.0 and BM.summary(st)["on"] is False,
       "١٣ ‏D1101 الحسابُ الأساسيُّ للقراءة: لا أمرَ يُرسَل ولا يُمسّ نقدُ صقر حتى يفتح المالكُ الأوامر", st["dip_meta"]["why"])
 settings.IBKR_LIVE_ORDERS = "yes"
-A, st = main_acct(200.0), state(200.0)
+A, st = main_acct(500.0), state(500.0)
 decide(st)
 A.close(54.0)
 settle(st, px=54.0)
 p = RB.pos_of(st)
-check(A.log and A.log[0]["qty"] == 2 and p["qty"] == 2 and p["fee_in"] == 0.35 and abs(st["cash"] - A.cash) < 0.01 and A.own == {"TQQQ": 2},
-      "١٣أ وأوامرُه مفتوحة: 200$ تشتري بنصفها سهمين في مزاد الإغلاق، ونقدُ صقر هو نقدُ الحساب إلى السنت", f"{st['cash']} · {A.cash:.2f}")
+check(A.log and A.log[0]["qty"] == 5 and p["qty"] == 5 and p["fee_in"] == 0.35 and st["cash"] == 229.65 and abs(st["cash"] - A.cash) < 0.01 and A.own == {"TQQQ": 5},
+      "١٣أ وأوامرُه مفتوحة: 500$ تشتري بنصفها خمسةَ أسهم في مزاد الإغلاق، ونقدُ صقر هو نقدُ الحساب إلى السنت", f"{st['cash']} · {A.cash:.2f}")
 out = []
 for free in (60.0, 40.0, -1.0):
-    A, st = main_acct(200.0, free), state(200.0)
+    A, st = main_acct(500.0, free), state(500.0)
     decide(st)
     out.append((len(A.log), A.log[0]["qty"] if A.log else 0, st["dip_meta"].get("why"), bool(st["dip_meta"].get("done"))))
 check(out[0][:2] == (1, 1) and out[1][0] == 0 and "المسوّى لا يكفي" in out[1][2] and out[2][0] == 0 and out[2][2] == RB.NO_CASH and not out[2][3],
@@ -592,7 +601,7 @@ for k in (40, 50):
 check(steps == [(200.0, 200.0, 0), (200.0, 200.0, 0), (300.0, 300.0, 1), (300.0, 300.0, 1), (300.0, 300.0, 1), (240.0, 240.0, 2), (240.0, 240.0, 2)] and st["cash"] == 240.0
       and T.equity(st) - st["capital"] == 0 and any("زاد نقدُ الحساب 100.00$" in x["text"] for x in st["log"]) and any("نقص نقدُ الحساب 60.00$" in x["text"] for x in st["log"]),
       "١٣ج الإيداعُ والسحبُ في الحساب يُقرآن تمويلاً بعد نظرتين — لا ربحاً ولا خسارة، ولا يُقرآن وللمسار أمر", str(steps[2]))
-st, A = state(200.0, fwd=True, gap=True, auto=True), main_acct(200.0)
+st, A = state(500.0, fwd=True, gap=True, auto=True), main_acct(500.0)
 c = T.cfg(st)
 no = []
 for f in (lambda: T.apply_settings(st, {"fwd": True}), lambda: T.apply_settings(st, {"equity_to": 900}), lambda: asyncio.run(T.manual_open("AAPL", 1, 200.0)), lambda: asyncio.run(T.place_order("SPY261222C00600000", 1))):
@@ -605,7 +614,7 @@ BM.lab_rows(st, {"id": "z", "opened": at(22, 11, 0).isoformat(), "entry_px": 1.0
 n0 = len(A.log)
 dd, _w = drill(OPEN_DAYS[:1], A)
 check(c["dip"] and not any(c[k] for k in ("fwd", "gap", "vol", "trend", "auto")) and all(no) and "التطبيق" not in no[0] and not st.get("lab") and not BM.enabled(st) and len(A.log) == n0 and BD.view() is None,
-      "١٣د لا يعمل على الأساسيّ إلا مسارُ الارتداد: لا مساراتِ عقودٍ ولا مختبرَ ولا امتحانَ ولا شراءَ يدويّاً في الدفتر", no[2])
+      "١٣د لا يعمل على الأساسيّ إلا الارتدادُ والعقدُ اليوميّ (‏D1133): لا ما يُجرَّب من مسارات العقود ولا مختبرَ ولا امتحانَ ولا شراءَ يدويّاً في الدفتر", no[2])
 T.load = load0
 from app.services import advisor_memory as AM           # noqa: E402
 told, up_, note0, health0 = [], {"v": False}, AM.notify, BK.health

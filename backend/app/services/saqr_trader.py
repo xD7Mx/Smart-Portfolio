@@ -62,7 +62,11 @@ MARKETS = {"us": {"file": "ledger.json", "ccy": "USD", "start": START, "broker":
            "sa": {"file": "ledger_sa.json", "ccy": "SAR", "start": 1_000.0, "broker": "الوسيط السعوديّ"},
            # ‏D1107 (المالك 2026-12-22: «حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ التجارب على محفظة صقر العادية»): محفظةُ التجارب —
            # السوقُ الأمريكيُّ نفسُه وقواعدُه، محاكاةٌ بلا وسيط. ولا دفترَ لها حتى يبدأ الحسابُ الأساسيّ فتنتقل إليها محفظةُ صقر بسجلّها كلِّه
-           "lab": {"file": "ledger_lab.json", "ccy": "USD", "start": START, "broker": "محاكاة"}}
+           "lab": {"file": "ledger_lab.json", "ccy": "USD", "start": START, "broker": "محاكاة"},
+           # ‏D1133 (المالك 2026-12-23: «محفظة صقر هي مختلفة عن حساب الوسيط لا تدمجها»): محفظةُ صقر نفسُها متى بدأ الحسابُ الأساسيُّ دفترَه عند الوسيط —
+           # برأس مالها ومراكزها وسجلّها كلِّه، محاكاةً بأسعار السوق — إلى جانب محفظة التجارب التي تمشي على تاريخه. ولا دفترَ لها قبل ذلك
+           "own": {"file": "ledger_saqr.json", "ccy": "USD", "start": START, "broker": "محاكاة"}}
+SIMS = ("own", "lab")                         # محاكاةٌ بلا وسيط، تعمل بعد الحساب في الأعمال نفسِها (‏beside)
 GOAL_X = 100
 FEE_SA = 0.00155                              # عمولةُ الوسيط السعوديّ مع ضريبتها لكلّ جهة
 STOCK_STOP = 0.93                             # وقفُ السهم: −7٪
@@ -133,9 +137,15 @@ def has_lab() -> bool:
     return os.path.exists(_path("lab"))
 
 
+def has_own() -> bool:
+    """‏D1133: بدأ الحسابُ الأساسيُّ دفترَه، فلمحفظة صقر ملفُّها."""
+    return os.path.exists(_path("own"))
+
+
 def trial() -> str:
-    """الدفترُ الذي تقرأ منه الدروسُ والتجاربُ وما يخرج من التطبيق: محفظةُ التجارب متى وُجدت، وإلا الأمريكيّ — فلا يخرج من الحساب الأساسيّ رقم (‏D1107)."""
-    return "lab" if has_lab() else "us"
+    """الدفترُ الذي تقرأ منه الدروسُ والتجاربُ وما يخرج من التطبيق: محفظةُ صقر متى انفصلت عن الحساب الأساسيّ (‏D1133)، وإلا محفظةُ التجارب متى وُجدت، وإلا
+    الأمريكيّ — فلا يخرج من الحساب الأساسيّ رقم (‏D1107)."""
+    return "own" if has_own() else "lab" if has_lab() else "us"
 
 
 def fresh(capital: float | None = None, on: bool = True, market: str = "us") -> dict:
@@ -193,18 +203,38 @@ def log(st: dict, kind: str, text: str, sym: str | None = None) -> None:
     st["log"] = ([{"at": _iso(), "kind": kind, "text": text, "sym": sym}] + st.get("log", []))[:400]
 
 
-def cfg(st: dict) -> dict:
+def plain(st: dict) -> dict:
     """إعداداتُ المالك فوق الافتراضيّ — وما لم يُضبط فصقرٌ يقرّره بطبقته."""
     if st.get("market") == "sa":
         # ‏D1063 (المالك 2026-12-16: «والمساراتُ أيضاً مفعّلةٌ تلقائياً لصقر السعوديّ مثل الأمريكيّ»): مسارُ القمّة السنوية مفعّلٌ ما لم يوقفه المالك
         return {**DEFAULTS, "stock_stop": 6, "hi52": True, **(st.get("settings") or {}), "mode": "balanced"}   # السعوديّ −6٪ ومتوازنٌ دائماً
-    # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077) — وعلى الحساب الأساسيّ وحدَه (‏D1101)
-    # ‏D1105: ومعه النطاقُ اليوميّ (‏saqr_range) على الحساب التجريبيّ — ما لم يوقفه المالك
-    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "rng": True, "gap": False, **(st.get("settings") or {}), **(DIP_ONLY if main_book(st) else {})}
+    # ‏D1098: مسارُ الارتداد مفعّلٌ ما لم يوقفه المالك (وكان الافتراضُ مسارَ الفجوة منذ ‏D1077)
+    # ‏D1105: ومعه النطاقُ اليوميّ (‏saqr_range) — ما لم يوقفه المالك
+    return {**DEFAULTS, **US_DEFAULTS, "dip": True, "rng": True, "gap": False, **(st.get("settings") or {})}
 
 
-DIP_ONLY = {"rng": False, "trend": False, "fwd": False, "vol": False, "gap": False, "auto": False}
-LIVE_ONLY_DIP = "حساب IBKR الأساسي مربوط: صقر يتداول فيه بمسار الارتداد وحده، والشراء اليدوي من تطبيق IBKR."
+def cfg(st: dict) -> dict:
+    """ما يعمل به الدفتر: إعداداتُ المالك، وفي الحساب الأساسيّ ما أُذن به فيه وحدَه (‏D1101 · ‏D1133)."""
+    c = plain(st)
+    return {**c, **MAIN_OFF, "dip": bool(c.get("dip")) and main_dip(st)} if main_book(st) else c
+
+
+# ‏D1101 · ‏D1133 (قرارُ المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): على الحساب الأساسيّ العقدُ اليوميُّ في ليالي القوّة وحده، ثمّ أسهمُ الارتداد
+# من 400$ — دونها تأكل عمولةُ الأمر (2.29$) ربحَها — وبعد اكتمال امتحان مزاد الإغلاق (‏D1100)
+MAIN_OFF = {"trend": False, "fwd": False, "vol": False, "gap": False, "auto": False, "back": False}
+DIP_MAIN = 400.0
+LIVE_ONLY_DIP = "الحساب الأساسي لا يعمل فيه إلا العقد اليومي ومسار الارتداد، والشراء اليدوي من تطبيق الوسيط."
+
+
+def drilled() -> bool:
+    """اكتمل امتحانُ مزاد الأسهم على الحساب التجريبيّ (‏D1100)؟"""
+    from app.services.broker_drill import load as drill
+    return bool(drill().get("done"))
+
+
+def main_dip(st: dict) -> bool:
+    """أبلغ الحسابُ الأساسيُّ ما تستحقّ معه أسهمُ الارتداد عمولتَها، واكتمل امتحانُ مزاد الأسهم؟ — والمركزُ القائمُ يُدار حتى يُباع أيّاً كان."""
+    return equity(st) >= DIP_MAIN and drilled()
 
 
 def _live() -> bool:
@@ -214,7 +244,7 @@ def _live() -> bool:
 
 
 def main_book(st: dict) -> bool:
-    """الدفترُ الأمريكيُّ والحسابُ الأساسيُّ مربوط، أو دفترُ الأساسيّ نفسُه: قيمتُه من الحساب، ولا يعمل فيه إلا مسارُ الارتداد. ومحفظةُ التجارب بمساراتها كلِّها (‏D1107)."""
+    """الدفترُ الأمريكيُّ والحسابُ الأساسيُّ مربوط، أو دفترُ الأساسيّ نفسُه: قيمتُه من الحساب، ولا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133). ومحفظةُ التجارب بمساراتها كلِّها (‏D1107)."""
     return st.get("market", "us") == "us" and (_live() or st.get("acct") == "live")
 
 
@@ -236,7 +266,7 @@ def _paper_only(st: dict) -> None:
 def win_floor() -> float:
     """‏D832 (المالك: «مستوى النجاح والاختيار في ليفل موحّد — صقرٌ واحد»): حدُّ النجاح الأدنى واحدٌ للسوقين — أعلى ما ضبطه المالك في أيٍّ منهما."""
     vals = []
-    for mk in ("us", "sa", *(["lab"] if has_lab() else [])):
+    for mk in ("us", "sa", *(["lab"] if has_lab() else []), *(["own"] if has_own() else [])):
         try:
             vals.append(float(cfg(load(mk)).get("min_win") or 0))
         except Exception:                                         # noqa: BLE001
@@ -310,7 +340,7 @@ def fund(st: dict, delta: float) -> None:
 def apply_settings(st: dict, upd: dict) -> list[str]:
     """يطبّق أوامرَ المالك ويعيد ما تغيّر بالعربية — والقيمةُ خارج حدودها تُرفض بسببها. والميزانيةُ تُعدَّل بلا محوٍ للسجلّ: الفرقُ يُضاف
     إلى النقد أو يُسحب منه (فلا يتغيّر الربحُ المحسوب)، والسحبُ لا يتجاوز النقدَ الحرّ."""
-    c, done = cfg(st), []
+    c, done = plain(st), []                                       # ‏D1133: يُحفظ ما أمر به المالك — لا ما يُمنع في الأساسيّ وحده، فلا يُطفئ حفظُ إعدادٍ مساراً
     if upd.get("equity_to") not in (None, ""):
         # ‏D769 (المالك): «المحفظةُ الآن — إذا صارت مثلاً 100 أرجعُ أعدّلها من جديد»: قيمتُها الآن كما يكتبها، والفرقُ تمويلٌ يُضاف إلى النقد
         # أو يُسحب منه — فلا يتغيّر الربحُ المحسوب ولا السجلّ
@@ -332,10 +362,10 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if delta:
             fund(st, delta)
             done.append(f"الميزانية {nb - delta:,.2f} ⇐ {nb:,.2f}")
-    if any(upd.get(k) for k in DIP_ONLY):                    # ‏D1101
+    if any(upd.get(k) for k in MAIN_OFF if k != "back"):     # ‏D1101 · ‏D1133
         _paper_only(st)
-    if upd.get("broker") is not None and st.get("market") == "lab":   # ‏D1107
-        raise ValueError("محفظة التجارب محاكاة بلا وسيط: لا أوامر منها إلى IBKR.")
+    if upd.get("broker") is not None and st.get("market") in SIMS:   # ‏D1107
+        raise ValueError(f"{'محفظة صقر' if st['market'] == 'own' else 'محفظة التجارب'} محاكاة بلا وسيط: لا أوامر منها إلى الحساب.")
     if "trend" in upd and upd["trend"] is not None:          # ‏D1025: قاعدةُ الاتّجاه — توقف الصيدَ المعتاد والاختبارَ الأماميّ
         c["trend"] = bool(upd["trend"])
         if c["trend"]:
@@ -375,7 +405,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             c["auto"] = False
         done.append("النطاق اليومي: " + ("يعمل — في يوم القوة يشتري نطاقاً لمؤشر S&P 500 يُحسم بإغلاق الجلسة القادمة" if c["rng"] else "موقوف — والمركز القائم يُحسم بإغلاق جلسته"))
     if upd.get("back") is not None:                          # ‏D1132 (المالك 2026-12-23: «انا اتكلم يوم يومين تداول»)
-        if st.get("market", "us") != "us" or main_book(st):
+        if st.get("market", "us") not in ("us", "own") or main_book(st):
             raise ValueError("العودة في ليلة واحدة لمحفظة صقر الأمريكية وحدها.")
         c["back"] = bool(upd["back"])
         done.append("العودة في ليلة واحدة: " + ("تعمل — في أقوى ليالي القوة يشتري عقوداً تعيد المحفظة إلى بدايتها إن ربحت" if c["back"] else "موقوفة — حجم الصفقة المعتاد"))
@@ -2166,18 +2196,24 @@ LAB_CYCLE_S, LAB_MINUTE_S = 180, 40
 
 
 async def beside(step: str) -> None:
-    """‏D1107: محفظةُ التجارب بعد الحساب في العمل المجدول نفسِه — متى وُجد دفترُها وحده، وخطؤها يُكتب ولا يُرفع. والقفلُ واحد، فلا تحمله وللحساب قرارٌ
+    """‏D1107 · ‏D1133: محفظةُ صقر (متى انفصلت عن الحساب الأساسيّ) ثمّ محفظةُ التجارب، بعد الحساب في العمل المجدول نفسِه — كلٌّ في محاولتها."""
+    for m, has in (("own", has_own()), ("lab", has_lab())):
+        if has:
+            await _beside(step, m)
+
+
+async def _beside(step: str, market: str) -> None:
+    """‏D1107: متى وُجد دفترُها وحده، وخطؤها يُكتب ولا يُرفع. والقفلُ واحد، فلا تحمله ولصقر قرارٌ
     أو أمرٌ لم يكتمل: دورتُها بمهلةٍ تنتهي قبل دقائق المزاد، ودقيقتُها بعد أن يفرغ الحسابُ من دقيقته — المالُ الحقيقيُّ أوّلاً."""
-    if not has_lab():
-        return
+    from app.services import saqr_range as RG
     from app.services import saqr_rebound as RB
     now = _now()
     clock = us_clock(now)
     if step == "cycle" and clock and clock[1] - timedelta(minutes=RB.DIP_FROM, seconds=LAB_CYCLE_S) < now < clock[1]:
         return
-    if step == "auction" and RB.waits(load("us"), now, clock):
+    if step == "auction" and (RB.waits(us := load("us"), now, clock) or RG.waits(us, now, clock)):
         return
-    past = bool(load("lab").get("replay"))                        # ‏D1125: على الماضي وحده — لا دورةَ لها ولا مزاد
+    past = market == "lab" and bool(load(market).get("replay"))   # ‏D1125: على الماضي وحده — لا دورةَ لها ولا مزاد
     if past and step != "after_close":
         return
     try:
@@ -2186,9 +2222,9 @@ async def beside(step: str) -> None:
     except Exception as e:                                        # noqa: BLE001
         logger.warning("صقر/جلسةُ محفظة التجارب: {} {}", type(e).__name__, str(e)[:120])
     try:
-        await asyncio.wait_for({"cycle": cycle, "auction": auction, "after_close": after_close}[step](market="lab"), LAB_CYCLE_S if step == "cycle" else LAB_MINUTE_S)
+        await asyncio.wait_for({"cycle": cycle, "auction": auction, "after_close": after_close}[step](market=market), LAB_CYCLE_S if step == "cycle" else LAB_MINUTE_S)
     except Exception as e:                                        # noqa: BLE001
-        logger.warning("صقر/محفظةُ التجارب ({}): {}", step, type(e).__name__)
+        logger.warning("صقر/{} ({}): {}", "محفظةُ صقر" if market == "own" else "محفظةُ التجارب", step, type(e).__name__)
 
 
 async def cycle(force: bool = False, market: str = "us") -> dict:
@@ -2442,8 +2478,8 @@ LAB_START = {"fwd": False, "day": True}
 
 
 def moves(old: dict) -> bool:
-    """بدءُ محفظة الحساب الأساسيّ: البوّابةُ عليه، والدفترُ للتجريبيّ وله ملفّ، ولا محفظةَ للتجارب بعد — فينتقل كلُّه إليها، ومراكزُه معه (‏D1107)."""
-    return unclosable(old) and not has_lab() and os.path.exists(_path("us"))
+    """بدءُ محفظة الحساب الأساسيّ: البوّابةُ عليه، والدفترُ لمحفظة صقر وله ملفّ، ولم تنفصل عنه بعد — فتنتقل كلُّها إلى ملفّها (‏D1133)، ومراكزُها معها."""
+    return unclosable(old) and not has_own() and os.path.exists(_path("us"))
 
 
 def unclosable(old: dict) -> bool:
@@ -2462,21 +2498,21 @@ def _past_runs(old: dict, new: dict, arch: str) -> list[dict]:
     return [r for r in out if r.get("acct") != "live" or acct_of(new) == "live"][:20]
 
 
-def _to_lab(old: dict, arch: str) -> None:
-    """‏D1107: محفظةُ الحساب التجريبيّ كاملةً — مراكزُها وصفقاتُها ومنحناها وسجلُّها — تصير محفظةَ التجارب: محاكاةٌ بلا وسيط. ولا يُمحى منها سطر: ما كان
+def _to_own(old: dict, arch: str) -> None:
+    """‏D1107 · ‏D1133: محفظةُ صقر كاملةً — رأسُ مالها ومراكزُها وصفقاتُها ومنحناها وسجلُّها وأوامرُ المالك فيها — تستمرّ في ملفّها محاكاةً بأسعار السوق. ولا يُمحى شيء: ما كان
     لمركزٍ في حساب IBKR التجريبيّ يبقى مكتوباً معه (‏bk0) ولا يُنتظر منه تنفيذ، وأمرٌ لم يُعرف ما نُفّذ منه قبل تبديل الحساب يُحفظ ويُقال."""
     import copy
     from app.services.broker_mirror import TERMINAL
-    lab = {**copy.deepcopy(old), "market": "lab", "acct": "sim", "broker": {"linked": False, "name": MARKETS["lab"]["broker"]}, "moved": {"at": _iso(), "archive": arch}}
-    for p in [*(lab.get("positions") or []), *(lab.get("closed") or [])]:
+    own = {**copy.deepcopy(old), "market": "own", "acct": "sim", "broker": {"linked": False, "name": MARKETS["own"]["broker"]}, "moved": {"at": _iso(), "archive": arch}}
+    for p in [*(own.get("positions") or []), *(own.get("closed") or [])]:
         if p.get("bk") and p["bk"].get("state") not in TERMINAL:
             p["bk0"] = p.pop("bk")
     for k in ("dip_q", "rng_q"):
-        if (lab.get(k) or {}).get("bk"):
-            lab[f"{k}0"] = lab.pop(k)
-            log(lab, "alert", "أمرٌ إلى حساب IBKR التجريبيّ لم يُعرف ما نُفّذ منه قبل ربط الحساب الأساسيّ — لا يُحسب مركزاً ولا نقداً.")
-    log(lab, "info", f"صارت هذه محفظةَ التجارب: محاكاةٌ بلا وسيط، بمراكزها وصفقاتها وسجلّها كما كانت. ونسخةٌ منها في الأرشيف ({arch}).")
-    save(lab)
+        if (own.get(k) or {}).get("bk"):
+            own[f"{k}0"] = own.pop(k)
+            log(own, "alert", "أمرٌ إلى حساب IBKR التجريبيّ لم يُعرف ما نُفّذ منه قبل ربط الحساب الأساسيّ — لا يُحسب مركزاً ولا نقداً.")
+    log(own, "info", f"انفصلت محفظةُ صقر عن حساب الوسيط: تستمرّ محاكاةً بأسعار السوق، برأس مالها ومراكزها وصفقاتها وسجلّها كما كانت. ونسخةٌ منها في الأرشيف ({arch}).")
+    save(own)
 
 
 async def set_capital(amount: float, market: str = "us", replay: str | None = None) -> dict:
@@ -2484,7 +2520,7 @@ async def set_capital(amount: float, market: str = "us", replay: str | None = No
     ‏D920 (المالك 2026-12-04: «بالنسبة لصقر الأمريكي ابدأ بالميزانية من جديد»): كانت التجربةُ الجديدة تمحو أوامرَ المالك أيضاً
     (‏fresh() بلا إعدادات ⇐ التداولُ الآليُّ يُطفأ وحدُّ الصفقة والنمطُ يعودان افتراضيّين) والدفترُ القديمُ لا يبقى منه إلا سطرُ ملخّص.
     فأوامرُه كما هي، والدفترُ القديمُ كاملاً في الأرشيف قبل الاستبدال.
-    ‏D1107: وبدءُ محفظة الحساب الأساسيّ من هنا وحده — والبوّابةُ عليه والدفترُ ما زال للتجريبيّ: الدفترُ كلُّه يصير محفظةَ التجارب (إن لم تكن)، ويبدأ دفترٌ جديدٌ
+    ‏D1107 · ‏D1133: وبدءُ محفظة الحساب الأساسيّ من هنا وحده — والبوّابةُ عليه والدفترُ ما زال لمحفظة صقر: تستمرّ كلُّها في ملفّها (‏_to_own)، ويبدأ دفترٌ جديدٌ
     بختم الأساسيّ وسجلٍّ من صفر. ولا ينتقل بين حسابين سهمٌ ينتظر البيع: أسهمُ حسابٍ لا تُباع من حساب."""
     from app.services.broker_mirror import acct_of, left_rows
     market = _mk(market)
@@ -2510,8 +2546,10 @@ async def set_capital(amount: float, market: str = "us", replay: str | None = No
             st["record"] = (list(old.get("record") or []) + [_rec_row(c) for c in old.get("closed") or []])[-5000:]   # ‏D1055: سجلُّ المسارات يبقى
             if left := left_rows(old):                            # ‏D1098
                 st["bk_left"] = left
+        if acct_of(st) == "live":                                 # ‏D1133: ولا يرث الأساسيُّ مساراً يُجرَّب في غيره — ولو رُفع المنعُ يوماً
+            st["settings"] = {k: v for k, v in st["settings"].items() if k not in MAIN_OFF}
         if moved:                                                 # وما مضى كلُّه هناك — فلا تُنسب تجاربُ التجريبيّ إلى الأساسيّ
-            _to_lab(old, arch)
+            _to_own(old, arch)
         else:
             st["runs"] = _past_runs(old, st, arch)
         if past:
@@ -2520,7 +2558,7 @@ async def set_capital(amount: float, market: str = "us", replay: str | None = No
                     st[k] = {"date": None, "next": old[k]["next"]}
             RP.walk(st, past, replay)
         log(st, "info", f"بدأت تجربةٌ جديدة برأس مال {amount:,.2f} {st['ccy']} — والهدف {st['goal']:,.0f}. أوامرُ المالك كما هي"
-                        + (f"، والمحفظةُ السابقةُ كاملةً بسجلّها في محفظة التجارب، ونسخةٌ منها في الأرشيف ({arch})." if moved else f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
+                        + (f"، ومحفظةُ صقر مستقلّةٌ عنها برأس مالها وسجلّها كلِّه، ونسخةٌ منها في الأرشيف ({arch})." if moved else f"، والدفترُ السابق كاملاً في الأرشيف ({arch})." if arch else "."))
         save(st)
         return st
 
@@ -2699,7 +2737,8 @@ def path_caps(st: dict) -> dict:
     if st.get("market", "us") == "sa":
         return {"hi52": {"full": SA_HI52_FULL, "mode": "scale"}}
     from app.services.saqr_range import START as RNG_START
-    return {"dip": {"full": DIP_FULL, "mode": "scale"}, "rng": {"full": RNG_START, "mode": "gate"},            # ‏D1098 · ‏D1105 · ‏D1115
+    dip = {"full": DIP_MAIN, "mode": "gate", "wait": not drilled()} if main_book(st) else {"full": DIP_FULL, "mode": "scale"}   # ‏D1133
+    return {"dip": dip, "rng": {"full": RNG_START, "mode": "gate"},            # ‏D1098 · ‏D1105 · ‏D1115
             "fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
             "vol": {"full": VOL_BUDGET * 4, "mode": "gate"}, "trend": {"full": float(cfg(st).get("per_trade") or 200) * 4, "mode": "gate"}}
 
@@ -2718,11 +2757,11 @@ def _sleeves(st: dict) -> dict | None:
 
 
 def _book_view(st: dict) -> dict:
-    """‏D1107: أيُّ حسابٍ هذا الدفتر، وهل للتجارب محفظة، وسببُ منع الأوامر وخطوةُ حلّه متى خالف الدفترُ الحسابَ المربوط."""
+    """‏D1107: أيُّ حسابٍ هذا الدفتر، وهل للتجارب محفظة ولمحفظة صقر ملفُّها (‏D1133)، وسببُ منع الأوامر وخطوةُ حلّه متى خالف الدفترُ الحسابَ المربوط."""
     if not is_us(st):
         return {}
     from app.services.broker_mirror import acct_of, mismatch
-    return {"acct": acct_of(st), "has_lab": has_lab(), "stopped": mismatch(st)}
+    return {"acct": acct_of(st), "has_lab": has_lab(), "has_own": has_own(), "stopped": mismatch(st)}
 
 
 def view(market: str = "us") -> dict:

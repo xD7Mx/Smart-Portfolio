@@ -10,9 +10,14 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type HuntView, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type HuntView, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
+import SaqrHeart from "./SaqrHeart";
+import SaqrTrades from "./SaqrTrades";
+import SaqrPaths from "./SaqrPaths";
+import Settings from "./SaqrSettings";
+import type { Session } from "../chart/LiveQuote";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -79,7 +84,7 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
           ))}
         </ul>
       )}
-      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "عقدان على S&P 500 يُشتريان قبيل الإغلاق، ويُحسمان بإغلاق الجلسة التالية."}</p>
+      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "أربعة عقود على S&P 500 تُشترى كل ليلة قبيل الإغلاق، وتُحسم بإغلاق الجلسة التالية."}</p>
     </section>
   );
 }
@@ -153,7 +158,10 @@ function Facts({ v, snap }: { v: NonNullable<ReturnType<typeof useBroker>["data"
   );
 }
 
-export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trade" | "rules"; nav?: ReactNode }) {
+/* ‏D1133: دفترُ الحساب الأساسيّ — ما ينتظره صقرٌ فيه وصفقاتُه ومساراه وقيمتُه — يُعرض هنا مع حسابه، وما يُؤمر به يذهب إليه لا إلى محفظة صقر */
+const Main = ({ role, children }: { role: string; children: ReactNode }) => <BookCtx.Provider value="us"><div className="bk-main" data-role={role}>{children}</div></BookCtx.Provider>;
+
+export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | "trade" | "rules"; nav?: ReactNode; ses?: Session }) {
   const owner = useAuthStore((st: any) => st.isOwner);
   const q = useBroker(!!owner);
   const v = q.data;
@@ -190,7 +198,7 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
       </div>
     );
   }
-  const sl = sq?.sleeves;
+  const sl = sq?.sleeves, main = sq?.acct === "live" && Array.isArray(sq.positions) ? sq : null;   // ‏D1133
   const snap = v.snapshot ?? v.stale;
   const held = (v.health?.held || sl?.held) ?? null;                 // ‏D1122: فصله المالك
   const live = v.connected && !!v.snapshot && !held;
@@ -208,6 +216,10 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
   /* ‏D1127 (المالك: «رتّبها كالبقية بثلاث تبويبات»): المحفظةُ أموالُه ومراكزُه وامتحانُه، والصفقاتُ أوامرُه وتنفيذاتُه وسجلُّها، والإعداداتُ مفتاحا الأمان وبياناتُ الربط */
   const pane = {
     dash: () => <>
+      {main && <Main role="sqb-main">
+        {main.stopped && <p className="su-stop" role="alert" data-role="sqb-main-stop">{main.stopped}</p>}
+        <SaqrHeart s={main} ses={ses} compact />
+      </Main>}
       {snap && (
         /* ‏D1067 (المالك 2026-12-16: «اريد واجهة انتراكتيف بروكر تكون بياناتها عندي في التطبيق اراها حتى لا احتاج للدخول»): الأرقامُ كما يحسبها الوسيط */
         <section className="bk-panel bk-money" data-role="sqb-figs">
@@ -251,7 +263,7 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
         </section>
       )}
     </>,
-    trade: () => !snap ? none : <>
+    trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} /></Main>}{!snap ? !main && none : <>
         <section className="bk-panel" data-role="sqb-pending">
           <header className="su-h"><h3>الأوامر المعلّقة</h3></header>
           {snap.orders.length > 0 ? (
@@ -305,9 +317,10 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
             ) : <p className="su-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>}
           </Fold>
         </div>
-    </>,
+    </>}</>,
     rules: () => <>
       <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
+      {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean /></div></Main>}
       <Facts v={v} snap={snap} />
     </>,
   };

@@ -8,8 +8,8 @@ import { money, useBook, useBroker, type Market, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
-/** ‏D1107: بدءُ محفظة الحساب الأساسيّ — بنقد الحساب كما تقوله IBKR لا برقمٍ يُكتب؛ والمحفظةُ الحاليّةُ كاملةً تصير محفظةَ التجارب (أو تُؤرشف إن كانت) */
-function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone: (m: string) => void }) {
+/** ‏D1107 · ‏D1133: بدءُ محفظة الحساب الأساسيّ — بنقد الحساب كما تقوله IBKR لا برقمٍ يُكتب؛ ومحفظةُ صقر تستمرّ وحدها برأس مالها وسجلّها (وما بعدها يُؤرشف) */
+function StartMain({ s, owner, onStarted }: { s: SaqrState; owner: boolean; onStarted?: () => void }) {
   const qc = useQueryClient(), usd = money("USD");
   const v = useBroker(owner).data, snap = v?.connected ? v.snapshot : null;
   const cash = snap && !snap.paper && snap.ccy === "USD" ? snap.summary?.TotalCashValue ?? null : null;
@@ -17,7 +17,7 @@ function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone:
   const [sure, setSure] = useState(false), [bad, setBad] = useState<string | null>(null);
   const go = useMutation({
     mutationFn: () => marketApi.saqrCapital(amt!, "us"),
-    onSuccess: r => { onDone("تم بدء محفظة الحساب الأساسي."); qc.setQueryData(["saqr", "us"], r.data.data); },
+    onSuccess: r => { onStarted?.(); qc.setQueryData(["saqr", "us"], r.data.data); },   // يُفتح «حساب الوسيط» وفيه ما بدأ
     onError: (e: any) => { setSure(false); setBad(e?.response?.data?.detail || "تعذّر البدء، يُرجى المحاولة مرة أخرى."); },
   });
   return (
@@ -29,7 +29,7 @@ function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone:
       {owner && <div className="sq-set-act">
         {!sure && <button type="button" className="btn-primary sq-btn" onClick={() => { setSure(true); setBad(null); }} disabled={!ok} data-role="sq-start-go"><Check size={14} /> بدء المحفظة</button>}
         {sure && <span className="sq-newrun" data-role="sq-start-confirm">
-          <small className="sq-muted">{s.has_lab ? "تُحفظ المحفظة الحالية كاملةً في الأرشيف" : "تنتقل المحفظة الحالية بمراكزها وسجلّها إلى محفظة التجارب"}، وتبدأ محفظة الحساب الأساسي بـ<Num v={usd(amt)} />. هل تريد المتابعة؟</small>
+          <small className="sq-muted">{s.has_own ? "تُحفظ محفظة الوسيط السابقة كاملةً في الأرشيف" : "تستمر محفظة صقر مستقلةً برأس مالها وسجلّها"}، وتبدأ محفظة الحساب الأساسي بـ<Num v={usd(amt)} />. هل تريد المتابعة؟</small>
           <button type="button" className="btn-primary sq-btn" onClick={() => go.mutate()} disabled={go.isPending || !ok} data-role="sq-start-ok">بدء المحفظة</button>
           <button type="button" className="btn-ghost sq-btn" onClick={() => setSure(false)} disabled={go.isPending}>تراجع</button>
         </span>}
@@ -39,7 +39,7 @@ function StartMain({ s, owner, onDone }: { s: SaqrState; owner: boolean; onDone:
   );
 }
 
-export default function Settings({ s, market, owner, lean }: { s: SaqrState; market: Market; owner: boolean; lean?: boolean }) {
+export default function Settings({ s, market, owner, lean, onStarted }: { s: SaqrState; market: Market; owner: boolean; lean?: boolean; onStarted?: () => void }) {
   /* ‏D1044 (المالك 2026-12-15: «ألغِ أوامرَك لصقر في الإعدادات — غيرُ ضرورية، غيرُ مبنيّةٍ على اختبارات وتجعل الأخطاءَ واردة… إذا كانت لا تفيدك أو تفيدني»):
      المساراتُ لا تقرأ منها شيئاً (قواعدُها ثابتةٌ مقيسة، وحدُّ قاعدة الاتّجاه محفوظٌ كما هو) — فـ‏lean قيمةُ المحفظة وحدها: مالُ المالك يزيده أو ينقصه */
   /* ‏D767 (المالك): «أضف خيارَ تحديد الميزانية — 150 أو 100 — وخلّ فيه مرونة، أقدر أغيّر الخيارات؛ هو العقلُ المدبّر وأنا أضع الأوامر» */
@@ -76,7 +76,7 @@ export default function Settings({ s, market, owner, lean }: { s: SaqrState; mar
     </span>
   );
   /* ‏D1107: ومحفظةُ الحساب الأساسيّ قيمتُها من الحساب نفسِه (‏D1101) — تُعرض ولا تُكتب */
-  if (lean && s.stopped && s.acct === "paper") return <StartMain s={s} owner={owner} onDone={setMsg} />;
+  if (lean && s.stopped && s.acct === "paper") return <StartMain s={s} owner={owner} onStarted={onStarted} />;
   if (lean && s.acct === "live") return (
     <section className="sq-card card card-rise wide sq-set" data-role="sq-live">
       <h4>قيمة المحفظة</h4>

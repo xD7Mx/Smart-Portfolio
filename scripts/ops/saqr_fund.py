@@ -16,7 +16,7 @@ for _p in ("/app", "backend", "."):
         sys.path.insert(0, _p)
 
 API = os.environ.get("SP_API", "http://localhost:8000")
-OWNER_MAX = {"us": 5000.0, "lab": 5000.0, "sa": 100000.0}   # حدُّ المالك نفسُه في «تجربةٌ جديدة» (‏D1020 · ‏D1061)
+OWNER_MAX = {"us": 5000.0, "own": 5000.0, "lab": 5000.0, "sa": 100000.0}   # حدُّ المالك نفسُه في «تجربةٌ جديدة» (‏D1020 · ‏D1061)
 UA = "sp-ops/saqr-fund (D1080, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
 
 
@@ -72,7 +72,7 @@ async def main(market: str, amount: float) -> int:
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
     m, _, amt = arg.partition(":")
-    if m not in ("us", "sa", "lab") or not amt.isdigit():
+    if m not in ("us", "sa", "lab", "own") or not amt.isdigit():
         print("الصيغة: السوقُ ثمّ القيمةُ بعد نقطتين — us:1000 أو sa:50000")
         sys.exit(2)
     sys.exit(asyncio.run(main(m, float(amt))))

@@ -10,7 +10,9 @@
 
 السعرُ تقديرٌ لا سجلّ: من منحنى تقلّبٍ عويِر على سلّم أسعار IBKR الحقيقيّ عند إغلاق 2026-12-21 (خطؤه 0.8 سنت)، ومعه نصفُ الفارق والعمولة.
 و‏VIX1D حقيقيٌّ منذ 2022، وما قبله من علاقته بـVIX9D، وما قبل 2011 من علاقة VIX9D بـVIX.
-    python range_daily.py fetch|rule|search|port|launch
+  rate    ‏D1135: نجاحُ العقد وحده والنطاق بثوابت التطبيق العاملة، ومتوسطُ الصفقة من كلفتها — وهو ما يُكتب في شاشة المسارات
+
+    python range_daily.py fetch|rule|search|port|launch|rate
 """
 import datetime as dt
 import importlib.util
@@ -391,6 +393,18 @@ def show_launch(cap=200.0, goal=400.0):
     print(f"أسابيعُ فيها يومُ قوّة: {np.mean(weeks) * 100:.0f}% من كلّ الأسابيع")
 
 
+def show_rate():
+    D = Days()
+    days = [i for i in np.where(D.sig)[0] if not np.isnan(D.x1[i])]
+    era = lambda x, w: " · ".join(f"{nm} {np.mean([v for i, v in zip(x, w) if m[i]]) * 100:.1f}%" for nm, m in D.eras.items())   # noqa: E731
+    for nm, curve in CURVE.items():
+        one = [r for r in (alone(D, i, curve) for i in days) if r]
+        two = [r for r in sets(D, days, curve) if r[1] > 1.2]
+        for lab, rows, full in (("العقد", one, 1), ("النطاق", two, 2)):
+            x, w = [r[0] for r in rows], [float(r[2] >= full) for r in rows]
+            print(f"{nm:10} {lab:7} {len(rows)} يوماً منذ {D.d[x[0]][:4]}: ربح {np.mean(w) * 100:.1f}% ({era(x, w)}) · متوسطُ الصفقة {np.mean([r[2] / r[1] - 1 for r in rows]) * 100:+.1f}% من كلفتها")
+
+
 if __name__ == "__main__":
     for a in sys.argv[1:] or ["rule"]:
-        {"fetch": fetch, "rule": show_rule, "search": show_search, "port": show_port, "launch": show_launch}[a]()
+        {"fetch": fetch, "rule": show_rule, "search": show_search, "port": show_port, "launch": show_launch, "rate": show_rate}[a]()

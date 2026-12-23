@@ -6123,6 +6123,9 @@ html.light .bk-ic svg { color: inherit; }
 .bk-row > span { min-width: 0; } .bk-row b { font-size: 15px; font-weight: 800; line-height: 1.45; } .bk-row small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .bk-row .e { text-align: end; } .bk-row .e b { font-weight: 900; } .bk-row .e .bk-st { font-size: 13.5px; } .bk-st:not(.pos) { color: var(--ink-muted); }
 .bk-log { padding-block: 2px; } .bk-log .su-fold { border-top: 0; }
 .bk .sqb-err { line-height: 1.7; }
+/* ‏D1133: دفترُ الحساب الأساسيّ داخل شاشة الوسيط — قلبُه شريطٌ في كلّ عرض، وما تحته كبقيّة ألواحها */
+.bk-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; } .bk-main .su-trades { gap: 14px; } .bk-panel.su-set { gap: 0; padding-block: 0; }
+@media (min-width: 1024px) { .bk-main .su-hw { position: static; grid-area: auto; } .bk-main .su-hw[data-compact="1"] .su-hw-f { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } .bk-main .su-hw .su-hw-s { display: grid; } }
 @media (min-width: 640px) { .bk-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); } .bk-panel { padding: 20px; } .bk-log { padding-block: 4px; } .bk-res { padding-block: 8px; } }
 @media (max-width: 1023px) {
   .bk:not([data-tab="dash"]) .bk-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; margin-top: -18px; } .bk:not([data-tab="dash"]) .bk-eq [data-k="net"] b { font-size: 30px; }

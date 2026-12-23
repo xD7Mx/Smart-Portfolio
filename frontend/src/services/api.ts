@@ -270,8 +270,8 @@ export const goalsApi = {
 };
 
 // ── Market ────────────────────────────────────────────────────
-/** ‏D1107: دفاترُ صقر — ‏us الحسابُ المربوط بـIBKR · ‏lab محفظةُ التجارب (محاكاةٌ بلا وسيط) · ‏sa السعوديّ */
-export type SaqrBook = "us" | "sa" | "lab";
+/** ‏D1107: دفاترُ صقر — ‏us الحسابُ المربوط بـIBKR · ‏lab محفظةُ التجارب (محاكاةٌ بلا وسيط) · ‏sa السعوديّ · ‏own محفظةُ صقر متى بدأ الحسابُ الأساسيُّ دفترَه (‏D1133) */
+export type SaqrBook = "us" | "sa" | "lab" | "own";
 export const marketApi = {
   directory: () => api.get<APIResponse>("/market/directory"),
   // رسومُ الشارت محفوظةٌ على الخادم لكلّ شركة (D496)
@@ -374,9 +374,9 @@ export const marketApi = {
   saqrQuote: (contract: string) => api.get<APIResponse>(`/market/saqr/quote/${encodeURIComponent(contract)}`),
   /* ‏D777: تذكرةُ الشراء كإنتراكتف بروكرز — النوعُ والمدّةُ والأوامرُ المرفقة */
   saqrOrder: (p: { contract: string; qty: number; limit?: number | null; tp_pct?: number | null; sl_pct?: number | null; otype?: "mkt" | "lmt" | "stp" | "stp_lmt";
-    stop?: number | null; tif?: "day" | "gtc"; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null }, market: "us" | "lab" = "us") =>
+    stop?: number | null; tif?: "day" | "gtc"; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null }, market: Exclude<SaqrBook, "sa"> = "us") =>
     api.post<APIResponse>("/market/saqr/order", { ...p, market }, { timeout: 60000 }),
-  saqrOrderCancel: (id: string, market: "us" | "lab" = "us") => api.post<APIResponse>(`/market/saqr/order/${encodeURIComponent(id)}/cancel`, { market }),
+  saqrOrderCancel: (id: string, market: Exclude<SaqrBook, "sa"> = "us") => api.post<APIResponse>(`/market/saqr/order/${encodeURIComponent(id)}/cancel`, { market }),
   saqrSetOrders: (pid: string, p: { tp_pct?: number | null; sl_pct?: number | null; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null },
     market: SaqrBook = "us") =>
     api.post<APIResponse>(`/market/saqr/orders/${encodeURIComponent(pid)}`, { ...p, market }),

@@ -22,7 +22,7 @@ import re
 import time
 from asyncio import get_running_loop
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.services import broker_ibkr as BK
 
@@ -369,6 +369,11 @@ async def funded(st: dict, now: datetime) -> None:
         m.pop("fund", None)
         return
     diff = round(float(cash) - st["cash"], 2)
+    if due := owed(st, diff, now):                                # ‏D1133: ثمنُ عقدٍ رابحٍ لم يدخل الحسابَ بعد — ليس سحباً
+        m.pop("fund", None)
+        if due == "late":
+            T.log(st, "alert", "الوسيط: لم يصل ثمنُ العقد اليوميّ الرابح إلى الحساب بعد — يُنتظر وصولُه، ولا يُحسب سحباً.")
+        return
     if abs(diff) < 1.0:                                           # سنتاتُ الرسوم والتوزيعات تتجمّع حتى تبلغ دولاراً
         m.pop("fund", None)
         return
@@ -379,9 +384,57 @@ async def funded(st: dict, now: datetime) -> None:
     if _age(seen["at"], now) < AGAIN_S:
         return
     m.pop("fund")
+    if 0 < -diff <= charges(st, now):                             # ‏D1133: عمولةُ أمرٍ من صقر أُلغي أو لم تُبلَّغ كاملةً — كلفةٌ تُنقص الأداء، لا سحبٌ يُنقص رأس المال
+        m["sent"] = m["sent"][max(1, round(-diff / _order_fee())):]
+        st["cash"] = round(st["cash"] + diff, 2)
+        T.log(st, "info", f"الوسيط: خُصمت {-diff:,.2f}$ عمولةً لأوامر صقر — سُجّلت كلفةً لا سحباً، والنقدُ الآن {st['cash']:,.2f}$.")
+        return
     T.fund(st, diff)
     T.log(st, "manual", f"IBKR: {'زاد' if diff > 0 else 'نقص'} نقدُ الحساب {abs(diff):,.2f}$ بلا صفقةٍ من صقر ({'إيداعٌ أو توزيع' if diff > 0 else 'سحبٌ أو رسوم'}) — سُجّل تمويلاً لا "
                         f"{'ربحاً' if diff > 0 else 'خسارة'}، والنقدُ الآن {st['cash']:,.2f}$.")
+
+
+OWED_DAYS = 5
+CHARGE_S = 3 * 24 * 60 * 60
+
+
+def _order_fee() -> float:
+    from app.services.saqr_range import MAIN_FEE
+    return MAIN_FEE
+
+
+def sent(st: dict, now: datetime) -> None:
+    """‏D1133: أمرٌ خرج إلى الحساب الأساسيّ — ولأمره عمولةٌ نُفّذ أو أُلغي (المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر»)."""
+    if acct_of(st) == "live":
+        m = meta(st)
+        m["sent"] = ([x for x in m.get("sent") or [] if _age(x, now) < CHARGE_S] + [now.isoformat()])[-10:]
+
+
+def charges(st: dict, now: datetime) -> float:
+    """أكثرُ ما تُنقصه من نقد الحساب عمولاتُ أوامره الأخيرة (ونصفُ دولارٍ لاختلافها) — وصفرٌ متى لم يخرج منه أمرٌ في ثلاثة أيّام."""
+    n = sum(_age(x, now) < CHARGE_S for x in meta(st).get("sent") or [])
+    return round(n * _order_fee() + 0.5, 2) if n else 0.0
+
+
+def owed(st: dict, diff: float, now: datetime) -> str | None:
+    """‏D1133: عقدٌ يوميٌّ حُسم رابحاً يُكتب ثمنُه في الدفتر عند الإغلاق، ويدخل حسابَ الوسيط بعد مقاصّة الليل. فما بينهما لا يُقرأ فرقُ النقد: ‏wait حتى تُفتح الجلسةُ
+    التالية، وبعدها ما دام الناقصُ هو الثمنَ نفسَه (‏late مرّةً واحدةً ليُقال) — وبعد خمسة أيّامٍ أو وصولِه يعود الفرقُ إلى قاعدته."""
+    from app.services.saqr_trader import us_clock
+    rows = [c for c in (st.get("closed") or [])[:20] if c.get("rng") and c.get("bk") and float(c["bk"].get("exit_px") or 0) > 0 and not c["bk"].get("in")]
+    if not rows:
+        return None
+    clock, last = us_clock(now), max(datetime.fromisoformat(c["bk"]["closed"]) for c in rows)
+    if not clock or not clock[0] > last or now < clock[0]:
+        return "wait"
+    short = diff + sum(100 * float(c["bk"]["exit_px"]) * float(c["qty"]) for c in rows)
+    if -1.0 - charges(st, now) < short < 1.0 and now < last + timedelta(days=OWED_DAYS):
+        told = all(c["bk"].get("late") for c in rows)
+        for c in rows:
+            c["bk"]["late"] = True
+        return "wait" if told else "late"
+    for c in rows:                                                # وصل — أو صار الفرقُ شيئاً آخر
+        c["bk"]["in"] = True
+    return None
 
 
 async def strangers(st: dict, snap: dict, now: datetime) -> None:
@@ -625,6 +678,8 @@ async def _leave(st: dict, p: dict, F: dict, snap: dict, now: datetime) -> bool:
     b["state"] = "closing"
     lmt = round(bid * (1 - LIFT), 2)
     res, err = await BK.place({"sec": "STK", "acct": acct_of(st), "sym": sym, "ref": r, "side": "SELL", "qty": need, "kind": "LMT", "lmt": lmt})
+    if res is not None:
+        sent(st, now)
     if res is None:
         x["bad"] = x.get("bad", 0) + 1
         if x["bad"] == 1 or x["bad"] % 12 == 0:

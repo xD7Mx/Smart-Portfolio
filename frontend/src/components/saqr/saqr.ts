@@ -6,11 +6,13 @@ import { marketApi, type SaqrBook } from "../../services/api";
 
 export type Market = "us" | "sa";
 /* ‏D1107 (المالك 2026-12-22: «سندخل بالحساب الأساسيّ… وبإمكانك عمل التجارب على محفظة صقر العادية»): الأمريكيُّ دفتران —
-   ‏us الحسابُ المربوط بـIBKR، و‏lab محفظةُ التجارب: محاكاةٌ بأسعار السوق بلا وسيط، تُعرض متى وُجدت وحدها */
+   ‏us الحسابُ المربوط بـIBKR، و‏lab محفظةُ التجارب: محاكاةٌ بأسعار السوق بلا وسيط، تُعرض متى وُجدت وحدها.
+   ‏D1133 (المالك 2026-12-23: «محفظةُ صقر هي مختلفةٌ عن حساب الوسيط، لا تدمجها»): ومتى بدأ الحسابُ الأساسيُّ دفترَه (‏us) فمحفظةُ صقر ‏own بسجلّها كلِّه */
 export type Book = SaqrBook;
+export type UsBook = Exclude<Book, "sa">;
 /** الدفترُ المعروضُ في لوحة الأمريكيّ: ما تحتها من أوامر المالك يذهب إليه لا إلى غيره */
-export const BookCtx = createContext<"us" | "lab">("us");
-export function useUsBook(): "us" | "lab" { return useContext(BookCtx); }
+export const BookCtx = createContext<UsBook>("us");
+export function useUsBook(): UsBook { return useContext(BookCtx); }
 export function useBook(market: Market): Book { const b = useUsBook(); return market === "us" ? b : market; }
 export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null; contract: string; symbol: string; type: "call" | "put" | "stock";
   strike: number | null; expiry: string | null; qty: number;
@@ -86,7 +88,7 @@ export type BudgetAdvice = {
 
 export type SaqrState = {
   /* ‏D1107: حسابُ الدفتر (الأساسيّ · التجريبيّ · محاكاة)، وهل لصقر محفظةُ تجارب، وسببُ توقّف الأوامر متى خالف الدفترُ الحسابَ المربوط */
-  acct?: "live" | "paper" | "sim"; has_lab?: boolean; stopped?: string | null;
+  acct?: "live" | "paper" | "sim"; has_lab?: boolean; has_own?: boolean; stopped?: string | null;   // ‏D1133: ‏has_own — لمحفظة صقر ملفُّها، و‏us للحساب الأساسيّ
   market: Book; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
@@ -103,7 +105,7 @@ export type SaqrState = {
   last_cycle: string | null; last_check: string | null;
   health: { news?: boolean; events?: boolean; quotes?: string | null };
   broker: { linked: boolean; name: string }; sleeves?: Sleeves | null;
-  path_caps?: Record<string, { full: number; mode: "scale" | "gate" }>;   // ‏D1079: أفضلُ بدايةٍ لكلّ مسار
+  path_caps?: Record<string, { full: number; mode: "scale" | "gate"; wait?: boolean }>;   // ‏D1079: أفضلُ بدايةٍ لكلّ مسار · ‏D1133: ‏wait ينتظر امتحانَه
   runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
   running: { on: boolean; msg: string; at: string | null };
   rules: any;
@@ -175,7 +177,7 @@ export function useSaqrMarket(): [Market, (m: Market) => void] {
   const [m, setM] = useState<Market>(readMarket);
   return [m, (v: Market) => { setM(v); try { localStorage.setItem("sp_saqr_market", v); } catch { /* */ } }];
 }
-/** ‏D1121: ما يعرضه المبدّل — الدفتران، وحسابُ الوسيط بشاشته المستقلّة (ليس دفتراً) */
+/** ‏D1121: ما يعرضه المبدّل — محفظةُ التجارب، ومحفظةُ صقر (‏us)، وحسابُ الوسيط بشاشته المستقلّة. ‏D1133: ومعها دفترُ الأساسيّ متى بدأ */
 export type SaqrView = "us" | "lab" | "broker";
 /* ‏D1107: وأيُّ محافظ الأمريكيّ عُرضت آخرَ مرّة — تفضيلٌ للحساب (‏ACCOUNT_PREF_KEYS) */
 export const BOOK_KEY = "sp_saqr_book";

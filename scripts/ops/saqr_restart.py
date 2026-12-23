@@ -16,7 +16,7 @@ for _p in ("/app", "backend", "."):
         sys.path.insert(0, _p)
 
 API = os.environ.get("SP_API", "http://localhost:8000")
-OWNER_MAX = {"us": 5000.0, "lab": 5000.0, "sa": 100000.0}   # ‏D1061 (المالك 2026-12-16: «ابدأ محفظةً جديدةً لصقر السعوديّ وبمبلغ 50000») · ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
+OWNER_MAX = {"us": 5000.0, "own": 5000.0, "lab": 5000.0, "sa": 100000.0}   # ‏D1061 (المالك 2026-12-16: «ابدأ محفظةً جديدةً لصقر السعوديّ وبمبلغ 50000») · ‏D1020 (المالك 2026-12-11): رأسُ مالٍ افتراضيٌّ للقياس حتى 5000$ والصفقةُ الواحدة 200$ — «بإمكاني الدخولُ بعقدٍ قيمته 200 دولار… أسمحُ لك»
 UA = "sp-ops/saqr-restart (D920, owner request)"   # ترويسةُ HTTP لاتينيّةٌ وحدها — يظهر في «الجلسات» فيُعرف
 
 
@@ -89,12 +89,12 @@ async def main(market: str, amount: float | str | None = None, replay: str | Non
     runs, live = a.get("runs") or [], a.get("acct") == "live"
     if runs and not live and b.get("acct") != "live":             # ولا ما كانت عليه محفظةُ الحساب الأساسيّ
         print(f"التجربةُ السابقة محفوظة: {runs[0]}")
-    if market == "us" and a.get("has_lab") and not b.get("has_lab"):
-        print("ومحفظةُ الحساب التجريبيّ كاملةً بسجلّها صارت محفظةَ التجارب")
+    if market == "us" and a.get("has_own") and not b.get("has_own"):   # ‏D1133
+        print("ومحفظةُ صقر كاملةً بسجلّها مستقلّةٌ عن حساب الوسيط")
     if a.get("replay"):
         print(f"على تاريخ السوق من {a['replay']['from']} إلى {a['replay']['to']}: صفقات {a.get('n_closed')} · نسبة الفوز {a.get('win_rate')}% · القيمة {a.get('equity')}")
     ok = (float(a.get("capital") or 0) == res["amount"] and (not (a.get("positions") or []) or bool(replay)) and bool(a.get("replay")) == bool(replay)
-          and (not b or (a.get("settings") or {}) == (b.get("settings") or {})))
+          and (not b or (live and b.get("acct") != "live") or (a.get("settings") or {}) == (b.get("settings") or {})))   # ‏D1133: وللأساسيّ أوامرُه وحدَه، لا أوامرُ ما قبله
     print(("✔ بدأت محفظةُ الحساب الأساسيّ بمبلغها" if live else f"✔ بدأت تجربةٌ جديدة بميزانية {'النقد الموجود في الحساب' if amount == 'cash' else format(res['amount'], '.0f')}" if amount is not None else "✔ بدأت تجربةٌ جديدة بالميزانية نفسِها")
           + "، وأوامرُ المالك كما هي، والدفترُ السابق في الأرشيف" if ok else "✘ الحالُ بعدها لا يطابق المتوقَّع — يُراجَع")
     return 0 if ok else 1
@@ -104,7 +104,7 @@ if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
     arg, _, past = arg.rpartition(":") if arg.startswith("lab:") and arg.count(":") == 2 else (arg, "", "")   # ‏D1120: ‏lab:200:2026-01-02 على تاريخ السوق منذ هذا اليوم
     m, _, amt = arg.partition(":")                 # ‏D1020: «us» بالميزانية نفسِها، أو «us:1000» بميزانيةٍ جديدة · ‏D1113: ‏us:cash بنقد الحساب الأساسيّ · ‏D1107: وlab محفظةُ التجارب
-    if m not in ("us", "sa", "lab") or (amt and not amt.isdigit() and arg != "us:cash"):
-        print("السوق: us أو sa أو lab — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000 أو lab:200 أو us:cash")
+    if m not in ("us", "sa", "lab", "own") or (amt and not amt.isdigit() and arg != "us:cash"):
+        print("السوق: us أو sa أو lab أو own (محفظة صقر متى انفصلت عن الحساب) — وميزانيةٌ اختياريةٌ بعد نقطتين: us:1000 أو lab:200 أو us:cash")
         sys.exit(2)
     sys.exit(asyncio.run(main(m, "cash" if amt == "cash" else float(amt) if amt else None, past or None)))

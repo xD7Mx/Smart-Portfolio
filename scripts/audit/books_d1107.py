@@ -220,6 +220,15 @@ def wipe():
         f.unlink()
     for f in (Path(_SB) / "saqr" / "archive").glob("*"):
         f.unlink()
+    drill_done()
+
+
+OWN = "ledger_saqr.json"                                           # ‏D1133: محفظةُ صقر متى بدأ الحسابُ الأساسيُّ دفترَه
+
+
+def drill_done(done="2026-12-20T21:00:00+00:00"):
+    """‏D1133: مسارُ الارتداد لا يعمل في الأساسيّ قبل اكتمال امتحان مزاد الأسهم — وامتحانٌ لم يكتمل يشتري كلَّ يوم."""
+    BD.save({**BD.load(), "clean": 10 if done else 3, "done": done})
 
 
 def paper_book(cash=1000.0, **kw):
@@ -315,8 +324,8 @@ st = T.load()
 check(set(used()) <= {"/health"} and st["dip_q"]["bk"]["state"] == "sent" and st["rng_q"] and not st["positions"] and st["cash"] == 1000.0,
       "٢ج أمرٌ أُرسل إلى التجريبيّ وبُدّلت البوّابةُ قبل تسجيله: تسعةُ أسهمٍ في الأساسيّ لا تُقرأ تنفيذاً له، ولا يُلغى هناك شيء", used())
 wipe()
-link("live", cash=200.0)
-go(T.set_capital(200.0), at(22, 12, 0))
+link("live", cash=500.0)
+go(T.set_capital(500.0), at(22, 12, 0))
 BOX.update(dip=feed(), px=54.0, state="open")
 minute(22, 15, 50)
 G[0].close(54.0)
@@ -331,10 +340,15 @@ for name, kw in (("التجريبيّ", dict(mode="paper", cash=9000.0)), ("بل
     s = T.load()
     x = RB.pos_of(s)
     out[name] = [p_ for w, p_ in G[0].calls if p_ not in ("/health",)], s["dip_meta"]["why"] == BM.OTHER["live"] == T.view("us")["stopped"], bool(x) and x["qty"] == was["qty"] and s["cash"] == own["cash"], T.cfg(s)["rng"]
-check(was and own["acct"] == "live" and all(o_[1:] == (True, True, False) for o_ in out.values()) and not out["بلا ربط"][0] and not out["بلا ربطٍ ولا وضع"][0] and not [c for c in G[0].sent],
+check(was and own["acct"] == "live" and all(o_[1:] == (True, True, True) for o_ in out.values()) and not out["بلا ربط"][0] and not out["بلا ربطٍ ولا وضع"][0] and not [c for c in G[0].sent],
       "٢د والعكس — دفترُ الأساسيّ والبوّابةُ على التجريبيّ أو بلا ربط: لا أمرَ ولا محاكاة، ومركزُه لا يُقرأ «بيع خارج صقر»، والسببُ يُقال", out)
-drill = [c for c in out["التجريبيّ"][0] if c != "/snapshot"]
-check(not drill, "٢هـ وامتحانُ التنفيذ لا يشتري والدفترُ لحسابٍ آخر", drill)
+put(own)
+drill_done(None)
+link("paper", cash=9000.0)
+every_way()
+drill = [c for w, c in G[0].calls if c not in ("/health", "/snapshot")]
+drill_done()
+check(not drill and not G[0].sent and out["التجريبيّ"][0] == [], "٢هـ وامتحانُ التنفيذ لا يشتري والدفترُ لحسابٍ آخر", drill)
 
 # ٣ ختمُ الأمر
 o = {"sec": "STK", "sym": "TQQQ", "ref": "saqr:main:dip-2026-12-22-TQQQ:in", "side": "BUY", "qty": 1, "kind": "LOC", "lmt": 56.9}
@@ -363,7 +377,7 @@ paper["closed"] = [{"id": f"c{i}", "symbol": "TQQQ", "contract": "TQQQ", "type":
                     "reason": "rebound", "bk": {"sleeve": "main", "state": "closing" if i == 1 else "closed", "fill_qty": 1, "fill_px": 50.0}} for i in range(1, 4)]
 paper.update(record=[{"path": "fwd", "pl_pct": -20.0}], runs=[{"started": "2026-11-01", "ended": "2026-12-01", "capital": 1000, "equity": 866.7, "trades": 9}], fundings=[{"at": "2026-12-10T00:00:00+00:00", "delta": 500.0}], orders=[{"id": "o1", "contract": "SPY"}],
              lab={"lab-trail": {"capital": 800.0, "rows": [{"id": "z"}]}}, signals=[{"s": 1}], bk_meta={"errors": {}}, extra_unknown={"x": 1})
-paper["settings"].update(broker=True, max_positions=2)
+paper["settings"].update(broker=True, max_positions=2, fwd=True, gap=True, back=True)     # ‏D1133: مساراتٌ تُجرَّب في محفظة صقر — لا يرثها الأساسيّ
 put(paper)
 src = (Path(_SB) / "saqr" / "ledger.json").read_bytes()
 link("live", orders="no", cash=512.4, TQQQ=50)                     # الخطوةُ الأولى: قراءةٌ وحدها
@@ -384,31 +398,43 @@ try:
     go(T.set_capital(200.0), at(23, 12, 0))
     broke = "لم يُرفع"
 except OSError:
-    broke = (Path(_SB) / "saqr" / "ledger.json").read_bytes() == src and not T.has_lab()
+    broke = (Path(_SB) / "saqr" / "ledger.json").read_bytes() == src and not T.has_own()
 T.save = real_save
 check(broke is True, "٤ ما لم يُحفظ لا يُستبدل: عطلٌ في القرص أثناء البدء يُبقي المحفظةَ كما هي", broke)
 allow = T.moves(T.load())
 go(T.set_capital(200.0), at(23, 12, 0))
-new, lab = raw(), raw("ledger_lab.json")
+new, lab = raw(), raw(OWN)
 arch = [f for f in (Path(_SB) / "saqr" / "archive").glob("ledger-*.json") if f.read_bytes() == src]
 diff = sorted(k for k in paper if lab.get(k) != paper[k])
 strip = lambda r: {k: v for k, v in r.items() if k not in ("bk", "bk0")}                        # noqa: E731
 lost = [k for k in ("positions", "closed") if [strip(x) for x in lab[k]] != [strip(x) for x in paper[k]] or [x.get("bk0") or x.get("bk") for x in lab[k]] != [x.get("bk") for x in paper[k]]]
-check(allow and arch and not lost and set(diff) <= {"positions", "closed", "log", "market", "acct", "broker"} and lab["log"][-len(paper["log"]):] == paper["log"] and lab["market"] == "lab" and lab["acct"] == "sim" and lab["cash"] == paper["cash"]
-      and lab["extra_unknown"] == {"x": 1} and lab["closed"][0].get("bk0") and not lab["closed"][0].get("bk") and lab["closed"][1].get("bk") and T.has_lab() and T.trial() == "lab",
-      "٤ب بدءُ الأساسيّ: محفظةُ صقر كلُّها — مراكزُها وصفقاتُها وسجلُّها ومنحناها وأوامرُها وإعداداتُها — صارت محفظةَ التجارب بلا فقد سطر، ونسختُها حرفاً بحرفٍ في الأرشيف", f"تغيّر: {diff}")
-check(new["acct"] == "live" and new["capital"] == new["cash"] == 200.0 and not new["positions"] and not new["closed"] and not new["runs"] and not new.get("record") and not new.get("bk_left") and not new.get("fundings") and new["settings"] == paper["settings"]
-      and T.view("us")["stopped"] is None and T.view("us")["has_lab"] is True and T.view("us")["acct"] == "live" and T.view("lab")["acct"] == "sim",
-      "٤ج والجديدةُ من صفر: 200$ بختم الأساسيّ وإعدادات المالك، بلا تجاربَ منسوبةٍ إليها ولا سهمٍ من التجريبيّ ينتظر بيعَه هنا — ولا يُمنع أمرُها", [new["acct"], new["cash"], new["runs"]])
+check(allow and arch and not lost and set(diff) <= {"positions", "closed", "log", "market", "acct", "broker"} and lab["log"][-len(paper["log"]):] == paper["log"] and lab["market"] == "own" and lab["acct"] == "sim" and lab["cash"] == paper["cash"]
+      and lab["extra_unknown"] == {"x": 1} and lab["closed"][0].get("bk0") and not lab["closed"][0].get("bk") and lab["closed"][1].get("bk") and T.has_own() and not T.has_lab() and T.trial() == "own" and lab["capital"] == paper["capital"]
+      and T.cfg(lab)["fwd"] is T.cfg(lab)["gap"] is T.cfg(lab)["back"] is True,
+      "٤ب ‏(‏D1133) بدءُ الأساسيّ: محفظةُ صقر كلُّها — رأسُ مالها ومراكزُها وصفقاتُها وسجلُّها ومنحناها وأوامرُها وإعداداتُها — تستمرّ مستقلّةً في ملفّها بلا فقد سطر، ونسختُها حرفاً بحرفٍ في الأرشيف", f"تغيّر: {diff}")
+vu = T.view("us")
+check(new["acct"] == "live" and new["capital"] == new["cash"] == 200.0 and not new["positions"] and not new["closed"] and not new["runs"] and not new.get("record") and not new.get("bk_left") and not new.get("fundings")
+      and new["settings"] == {k: v for k, v in paper["settings"].items() if k not in T.MAIN_OFF} and vu["stopped"] is None and vu["has_own"] is True and vu["has_lab"] is False and vu["acct"] == "live" and T.view("own")["acct"] == "sim",
+      "٤ج والجديدةُ من صفر: 200$ بختم الأساسيّ وإعدادات المالك إلا المساراتِ التي تُجرَّب، بلا تجاربَ منسوبةٍ إليها ولا سهمٍ من التجريبيّ ينتظر بيعَه هنا — ولا يُمنع أمرُها", [new["acct"], new["cash"], new["runs"]])
+on_ = {k: bool(T.cfg(new).get(k)) for k in ("rng", "dip", *T.MAIN_OFF)}
+at400 = {**copy.deepcopy(new), "cash": 400.0}
+drill_done(None)
+half_ = T.cfg(at400)["dip"], T.path_caps(at400)["dip"]
+drill_done()
+whole = T.cfg(at400)["dip"], T.path_caps(at400)["dip"], T.path_caps(lab)["dip"]
+new_ = T.apply_settings(kept0 := copy.deepcopy(new), {"max_positions": 3})
+check(on_ == {"rng": True, "dip": False, **{k: False for k in T.MAIN_OFF}} and half_ == (False, {"full": 400.0, "mode": "gate", "wait": True}) and whole == (True, {"full": 400.0, "mode": "gate", "wait": False}, {"full": 200.0, "mode": "scale"})
+      and new_ and kept0["settings"]["dip"] is True and kept0["settings"]["rng"] is True,
+      "٤ط ‏(‏D1133) وفي الأساسيّ العقدُ اليوميُّ وحده من 200$، ثمّ الارتدادُ من 400$ بعد اكتمال امتحان الأسهم — وحفظُ إعدادٍ آخر لا يُطفئ مساراً ينتظر بدايتَه", [on_, half_, whole])
 check(set(step1[0] + step2[0]) <= {"/health"} and step1[1] == step2[1] == BM.OTHER["paper"],
       "٤د والترتيبُ آمن: القراءةُ ثمّ فتحُ الأوامر لا يُخرجان أمراً حتى تبدأ المحفظة", [step1, step2])
-lab_bytes = (Path(_SB) / "saqr" / "ledger_lab.json").read_bytes()
+lab_bytes = (Path(_SB) / "saqr" / OWN).read_bytes()
 put({**T.fresh(500.0), "acct": "paper", "closed": [{"id": "k", "symbol": "TQQQ", "pl": 1.0, "pl_pct": 1.0, "legs": 1, "bk": {"state": "closing"}}]})
 again = T.moves(T.load())
 go(T.set_capital(300.0), at(23, 12, 30))
 x = raw()
-check(not again and (Path(_SB) / "saqr" / "ledger_lab.json").read_bytes() == lab_bytes and x["acct"] == "live" and x["runs"][0]["archive"] and not x.get("bk_left") and not x.get("record"),
-      "٤هـ ومحفظةُ تجاربَ موجودةٌ لا تُستبدل: الدفترُ يُؤرشف كالمعتاد، ولا سهمَ حسابٍ يُباع من حساب", x["runs"][0])
+check(not again and (Path(_SB) / "saqr" / OWN).read_bytes() == lab_bytes and x["acct"] == "live" and x["runs"][0]["archive"] and not x.get("bk_left") and not x.get("record"),
+      "٤هـ ومحفظةُ صقر المستقلّةُ لا تُستبدل: الدفترُ يُؤرشف كالمعتاد، ولا سهمَ حسابٍ يُباع من حساب", x["runs"][0])
 stuck = {**json.loads(src), "acct": "paper", "rng_q": {**copy.deepcopy(rq), "date": "2026-12-23", "close": at(23, 16, 0).isoformat()}}
 wipe()
 put(stuck)
@@ -418,9 +444,9 @@ try:
 except ValueError as e:
     held_ = str(e)
 go(T.set_capital(200.0), at(24, 16, 10))
-L = raw("ledger_lab.json")
+L = raw(OWN)
 check("مزاد الإغلاق" in held_ and not L.get("rng_q") and L["rng_q0"]["legs"] and any("لم يُعرف ما نُفّذ منه" in x_["text"] for x_ in L["log"]) and L["cash"] == stuck["cash"],
-      "٤و أمرٌ لم يُسجَّل يمنع البدءَ يومَه، وبعده يُحفظ في محفظة التجارب ويُقال — ولا يُحسب مركزاً ولا نقداً", held_)
+      "٤و أمرٌ لم يُسجَّل يمنع البدءَ يومَه، وبعده يُحفظ في محفظة صقر ويُقال — ولا يُحسب مركزاً ولا نقداً", held_)
 
 
 def start(amount, **kw):
@@ -433,15 +459,15 @@ def start(amount, **kw):
         return e.status_code, e.detail
 
 
-wipe()                                                             # مركزٌ في التجريبيّ والمربوطُ الأساسيّ، ومحفظةُ تجاربَ موجودة: لا يُغلق من هنا فلا يمنع البدء
+wipe()                                                             # مركزٌ في التجريبيّ والمربوطُ الأساسيّ، ومحفظةُ صقر منفصلةٌ من قبل: لا يُغلق من هنا فلا يمنع البدء
 put(json.loads(src))
-put(L, "ledger_lab.json")
+put(L, OWN)
 link("paper")
 same = start(200.0)                                                # والحسابُ نفسُه: يُغلق أوّلاً كما كان (‏D1055)
 link("live", cash=200.0)
 moved_ = start(200.0)
 arch2 = [f for f in (Path(_SB) / "saqr" / "archive").glob("ledger-*.json") if f.read_bytes() == src]
-check(same[0] == 409 and moved_["acct"] == "live" and not moved_["positions"] and moved_["runs"][0]["capital"] and arch2 and raw("ledger_lab.json") == L,
+check(same[0] == 409 and moved_["acct"] == "live" and not moved_["positions"] and moved_["runs"][0]["capital"] and arch2 and raw(OWN) == L,
       "٤ز مركزُ التجريبيّ لا يمنع بدءَ الأساسيّ (لا يُغلق من حسابٍ آخر) ويبقى كاملاً في الأرشيف — ومتى كان الحسابُ حسابَه يُغلق أوّلاً", same)
 real = raw()
 real.update(capital=213.37, cash=61.13, closed=[{"id": "r1", "symbol": "TQQQ", "contract": "TQQQ", "type": "stock", "kind": "stock", "dip": True, "qty": 1, "cost": 50.0, "opened": "2026-12-01T00:00:00+00:00", "closed": "2026-12-02T00:00:00+00:00", "pl": 7.77, "pl_pct": 15.5, "legs": 1, "bk": {"state": "closed"}}],
@@ -460,12 +486,13 @@ check([k[0] for k in kept_] == [409, 409] and "أعِد ربطه" in kept_[1][1]
 
 # ٥ يومٌ كاملٌ للمحفظتين
 wipe()
-put(json.loads(src))
-link("live", cash=200.0)
-go(T.set_capital(200.0), at(22, 12, 0))
-L = T.load("lab")
-L.update(positions=[], cash=1000.0, dip_meta={}, rng_meta={})     # محفظةُ التجارب بلا مركزٍ قائمٍ ولا قرارٍ ليومها
+put({**json.loads(src), "settings": {"dip": True, "rng": True}})
+link("live", cash=500.0)
+go(T.set_capital(500.0), at(22, 12, 0))
+L = T.load("own")
+L.update(positions=[], cash=1000.0, dip_meta={}, rng_meta={})     # محفظةُ صقر بلا مركزٍ قائمٍ ولا قرارٍ ليومها
 T.save(L)
+put({**T.fresh(700.0, True, "lab"), "settings": {"dip": True, "rng": True}}, "ledger_lab.json")
 BOX.update(dip=feed(), px=54.0, state="open", rng={"closes": list(CL), "px": 7310.0, "seen": 7310.0, "vol": 12.0}, idx=7300.0)
 
 
@@ -490,26 +517,29 @@ async def lv(now):
     return {"day": "x"}
 RB.levels, RG.levels = lv, lv
 day_of(22, 54.0)
-U, L = T.load("us"), T.load("lab")
-up, lp = RB.pos_of(U), RB.pos_of(L)
-check(set(used("lab")) <= {"/quotes"} and len(G[0].sent) == 1 and G[0].sent[0]["acct"] == "live" and G[0].sent[0]["qty"] == up["qty"] == 2 and up["bk"]["state"] == "held" and lp and not lp.get("bk") and lp["qty"] > up["qty"] and abs(U["cash"] - G[0].cash) < 0.01 and G[0].own == {"TQQQ": 2},
-      "٥ يومٌ كامل: من الأساسيّ أمرٌ واحدٌ بختمه ونقدُه نقدُ الحساب، ومن محفظة التجارب صفقةٌ في دفترها ولا أمرَ ولا إلغاءَ ولا قراءةَ حساب", f"us {used('us')} · lab {used('lab')} · {G[0].sent[0]['qty']} سهم مقابل {lp['qty'] if lp else None}")
-check(T.cfg(U)["rng"] is False and T.cfg(U)["dip"] is True and T.cfg(L)["rng"] is True and T.cfg(L)["dip"] is True and not U.get("rng_q"), "٥ب وعلى الأساسيّ مسارُ الارتداد وحده، ولمحفظة التجارب مساراتُها كلُّها")
+U, L, B = T.load("us"), T.load("own"), T.load("lab")
+up, lp, bp = RB.pos_of(U), RB.pos_of(L), RB.pos_of(B)
+check(set(used("lab")) <= {"/quotes"} and len(G[0].sent) == 1 and G[0].sent[0]["acct"] == "live" and G[0].sent[0]["qty"] == up["qty"] == 5 and up["bk"]["state"] == "held" and lp and bp and not lp.get("bk") and not bp.get("bk") and lp["qty"] > bp["qty"] > up["qty"]
+      and abs(U["cash"] - G[0].cash) < 0.01 and G[0].own == {"TQQQ": 5} and [x_["capital"] for x_ in (U, L, B)] == [500.0, 1000.0, 700.0],
+      "٥ يومٌ كامل: من الأساسيّ أمرٌ واحدٌ بختمه ونقدُه نقدُ الحساب، ومن محفظة صقر ومحفظة التجارب صفقةٌ في دفتر كلٍّ منهما ولا أمرَ ولا إلغاءَ ولا قراءةَ حساب", f"us {used('us')} · lab {used('lab')} · الأسهم {[x_['qty'] if x_ else None for x_ in (up, lp, bp)]}")
+check(all(T.cfg(x_)["rng"] is T.cfg(x_)["dip"] is True for x_ in (U, L, B)) and not U.get("rng_q") and "مركز الارتداد" in U["rng_meta"]["why"], "٥ب ومالُ مركز الارتداد في مزاد الإغلاق لا يُشترى به عقدُ الغد", U["rng_meta"]["why"])
 refuse = []
-for what in (lambda m: T.settings({"rng": True}, m), lambda m: T.settings({"budget": 999}, m), lambda m: T.manual_open("AAPL", 1, 100.0, m)):
-    for m in ("us", "lab"):
+for what in (lambda m: T.settings({"fwd": True}, m), lambda m: T.settings({"budget": 999}, m), lambda m: T.manual_open("AAPL", 1, 100.0, m)):
+    for m in ("us", "own", "lab"):
         try:
             go(what(m), at(22, 17, 0))
             refuse.append((m, True))
         except ValueError:
             refuse.append((m, False))
-try:
-    go(T.settings({"broker": True}, "lab"), at(22, 17, 0))
-    sim_ = ""
-except ValueError as e:
-    sim_ = str(e)
-check([r for r in refuse if r[0] == "us"] == [("us", False)] * 3 and [r for r in refuse if r[0] == "lab"] == [("lab", True)] * 3 and "بلا وسيط" in sim_ and set(used("lab")) <= {"/quotes"} and T.view("us")["positions"] and not [x_ for x_ in T.load("us")["positions"] if x_["symbol"] == "AAPL"],
-      "٥ج وما يُرفض على الأساسيّ (مسارٌ آخر · قيمةٌ تُكتب · مركزٌ يدويّ) يُقبل في محفظة التجارب وحدها — ولا وسيطَ يُفعَّل لها", [refuse, sim_])
+sim_ = []
+for m in ("lab", "own"):
+    try:
+        go(T.settings({"broker": True}, m), at(22, 17, 0))
+    except ValueError as e:
+        sim_.append(str(e))
+check([r for r in refuse if r[0] == "us"] == [("us", False)] * 3 and [r for r in refuse if r[0] != "us"] == [("own", True), ("lab", True)] * 3 and len(sim_) == 2 and "محفظة التجارب محاكاة بلا وسيط" in sim_[0] and "محفظة صقر محاكاة بلا وسيط" in sim_[1]
+      and set(used("lab")) <= {"/quotes"} and T.view("us")["positions"] and not [x_ for x_ in T.load("us")["positions"] if x_["symbol"] == "AAPL"],
+      "٥ج وما يُرفض على الأساسيّ (مسارٌ يُجرَّب · قيمةٌ تُكتب · مركزٌ يدويّ) يُقبل في محفظة صقر ومحفظة التجارب — ولا وسيطَ يُفعَّل لهما", [refuse, sim_])
 
 # ٦ النطاقُ اليوميّ بعرض IBKR
 SOLO, RG.solo = RG.solo, lambda _s: False          # ‏D1120: ومن ٦ إلى ٦ح تسجيلُ النطاق نفسُه — وقاعدةُ محفظة التجارب في ٦ط
@@ -573,8 +603,11 @@ check(len(p4) == 1 and [(x_["right"], x_["k"]) for x_ in p4[0]["sides"]] == [("C
       "٦ح ‏(‏D1116) ومن 140$ و200$ عقدٌ واحدٌ بعرضه الحقيقيّ، ومن 1,000$ نطاقٌ وعقدٌ معه بنداءٍ واحد — وعرضٌ دون ما يكون سوقاً أو فوق الحدّ لا يُسجَّل", [solo["rng_meta"]["why"], above["rng_meta"]["why"]])
 RG.solo = SOLO
 big, _g, p9 = night(cash=1300.0)
-check(RG.solo({"market": "lab"}) and not RG.solo({"market": "us"}) and [[(x_["right"], x_["k"]) for x_ in p_["sides"]] for p_ in p9] == [[("C", 727)]] and p9[0]["qty"] == 3 and big["cash"] == round(1300 - 3 * 80 - 3 * RG.FEE, 2),
-      "٦ط ‏(‏D1120) ومحفظةُ التجارب عقدُ الصعود وحده بخُمس المحفظة، بلا نطاق — والحسابُ المربوط بقاعدته", [(x_["name"], x_["qty"]) for x_ in p9])
+who_ = [RG.solo({"market": m}) for m in ("lab", "us", "own")]     # والبوّابةُ على الأساسيّ (‏D1133)
+link("paper")
+who_ += [RG.solo({"market": m}) for m in ("lab", "us", "own")]
+check(who_ == [True, True, False, True, False, False] and [[(x_["right"], x_["k"]) for x_ in p_["sides"]] for p_ in p9] == [[("C", 727)]] and p9[0]["qty"] == 3 and big["cash"] == round(1300 - 3 * 80 - 3 * RG.FEE, 2),
+      "٦ط ‏(‏D1120 · ‏D1133) ومحفظةُ التجارب عقدُ الصعود وحده بخُمس المحفظة، بلا نطاق، وكذلك الحسابُ الأساسيّ — ومحفظةُ صقر والحسابُ التجريبيّ بقاعدتهما", [(x_["name"], x_["qty"]) for x_ in p9])
 settings.IBKR_BRIDGE_TOKEN = None
 s = copy.deepcopy(base_lab)
 put(s, "ledger_lab.json")
@@ -609,17 +642,19 @@ for name, kw in (("us", dict(us=True)), ("lab", dict(lab_=True))):
     asyncio.run(SC.job_saqr_cycle())
     asyncio.run(SC.job_saqr_auction())
     got[name] = list(ran)
-want = [("cycle", "us"), ("cycle", "lab"), ("auction", "us"), ("drill", "us"), ("auction", "lab"), ("after_close", "us"), ("after_close", "lab")]
-os.remove(Path(_SB) / "saqr" / "ledger_lab.json")
-ran.clear()
-asyncio.run(SC.job_saqr_cycle())
-asyncio.run(SC.job_saqr_auction())
-alone = list(ran)
+want = [("cycle", "us"), ("cycle", "own"), ("cycle", "lab"), ("auction", "us"), ("drill", "us"), ("auction", "own"), ("auction", "lab"), ("after_close", "us"), ("after_close", "own"), ("after_close", "lab")]
+alone = []
+for f_ in ("ledger_lab.json", OWN):
+    os.remove(Path(_SB) / "saqr" / f_)
+    ran.clear()
+    asyncio.run(SC.job_saqr_cycle())
+    asyncio.run(SC.job_saqr_auction())
+    alone.append(list(ran))
 T.cycle, T.auction, T.after_close, BD.tick = keep
-check(got == {"us": want, "lab": want} and alone == [x_ for x_ in want if x_[1] == "us"] and "ledger_lab.json" not in os.listdir(Path(_SB) / "saqr"),
-      "٧ الحسابُ أوّلاً ثمّ التجاربُ في الأعمال نفسِها، وعطلُ أيٍّ منهما لا يُسقط الأخرى — وبلا محفظة تجاربَ لا يُعمل لها شيءٌ ولا تُنشأ", got)
+check(got == {"us": want, "lab": want} and alone == [[x_ for x_ in want if x_[1] != "lab"], [x_ for x_ in want if x_[1] == "us"]] and not {"ledger_lab.json", OWN} & set(os.listdir(Path(_SB) / "saqr")),
+      "٧ الحسابُ أوّلاً ثمّ محفظةُ صقر ثمّ التجاربُ في الأعمال نفسِها، وعطلُ أيٍّ منها لا يُسقط غيرَه — وما لا دفترَ له لا يُعمل له شيءٌ ولا يُنشأ", got)
 put(base_lab, "ledger_lab.json")
-wipe_us = T.fresh(200.0)
+wipe_us = T.fresh(500.0)
 wipe_us["settings"] = {"dip": True}
 put({**wipe_us, "acct": "live"})
 T.cycle = fake("cycle")
@@ -642,6 +677,22 @@ T.auction = fake("auction")
 go(T.beside("auction"), at(22, 15, 50, 20), "lab")
 T.auction = keep[1]
 check(not before and ran == [("auction", "lab")] and G[0].sent, "٧ج وتنتظر دقيقةُ التجارب حتى يُرسَل أمرُ الحساب", [before, list(ran)])
+real_us, day_ = raw(), {}                                          # ‏D1133: وكذلك العقدُ اليوميّ — أمرُ الحساب الأساسيّ قبل قرار محفظةِ صقر والتجارب
+put({**wipe_us, "acct": "live", "settings": {"dip": False, "rng": True}})
+link("live", cash=500.0)
+BOX.update(rng={"closes": list(CL), "px": 7310.0, "seen": 7310.0, "vol": 12.0})
+for step_ in ("قبل", "بعد"):
+    ran.clear()
+    T.auction = fake("auction")
+    go(T.beside("auction"), at(22, 15, 55, 10 if step_ == "قبل" else 30), "lab")
+    T.auction = keep[1]
+    day_[step_] = list(ran), len(G[0].sent)
+    minute(22, 15, 55)
+one_ = G[0].sent
+check(day_ == {"قبل": ([], 0), "بعد": ([("auction", "lab")], 1)} and [(o_["sec"], o_["right"], o_["qty"], o_["acct"]) for o_ in one_] == [("BIN", "C", 1, "live")] and one_[0]["lmt"] <= 0.82,
+      "٧و ‏(‏D1133) ومن الأساسيّ عقدُ صعودٍ واحدٌ بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة — ثمّ تقرّر المحفظتان بعده", [day_, one_])
+put(real_us)
+link("live")
 
 
 async def hang(*_a, **_k):
@@ -677,12 +728,16 @@ def mkt(v, uid=None):
 
 
 wipe()
-none = mkt("lab")
+none, none_ = mkt("lab"), mkt("own")
 row = lambda pl, sym: {"id": sym, "symbol": sym, "contract": sym, "type": "stock", "pl": pl, "pl_pct": pl, "votes": {"trend": 1}, "opened": "2026-12-01T00:00:00+00:00", "closed": "2026-12-02T00:00:00+00:00"}          # noqa: E731
 put({**wipe_us, "acct": "live", "closed": [row(-77.0, "SECRET")] * 9, "positions": []})
 put({**base_lab, "closed": [row(5.0, "OPEN")] * 9, "positions": []}, "ledger_lab.json")
 check(none == 404 and mkt("lab") == "lab" and mkt("LAB ") == "lab" and mkt("lab", 7) == 403 and [mkt(x_) for x_ in ("us", "sa", None, "x")] == ["us", "sa", "us", "us"],
       "٨ محفظةُ التجارب بطلبٍ من المالك وحده، وطلبُها وليست موجودةً يُرفض ولا يذهب إلى دفتر الحساب", [none, mkt("lab", 7)])
+put({**base_lab, "market": "own"}, OWN)
+own_ = mkt("own"), mkt("OWN "), mkt("own", 7), T.trial()
+os.remove(Path(_SB) / "saqr" / OWN)
+check(none_ == mkt("own") == 404 and own_ == ("own", "own", 403, "own"), "٨ز ‏(‏D1133) ومحفظةُ صقر المستقلّةُ كذلك — ومنها تقرأ الدروسُ والقائمةُ متى انفصلت", [none_, own_])
 paths = ["/api/v1/market/saqr", "/api/v1/market/saqr/broker", "/api/v1/market/saqr/capital", "/api/v1/market/saqr/list", "/api/v1/market/saqr/run", "/api/v1/market/saqr/opportunities"]
 check(not [x_ for x_ in paths if TN.member_allowed(x_)] and TN.member_allowed("/api/v1/market/saqr-mine"), "٨ب ولا يصل عضوٌ إلى دفترٍ من الدفاتر: دفترُه هو وحده")
 reads = []
@@ -721,12 +776,12 @@ class Client:
         return False
 
     async def get(self, path, params=None, headers=None):
-        data = {"connected": Client.on, "snapshot": Client.snap} if path.endswith("/broker") else {**self.base, "acct": "paper", "has_lab": False}
+        data = {"connected": Client.on, "snapshot": Client.snap} if path.endswith("/broker") else {**self.base, "acct": "paper", "has_own": False}
         return NS(status_code=200, raise_for_status=lambda: None, json=lambda: {"data": data})
 
     async def post(self, path, json=None, headers=None):
         self.posts.append((path, json))
-        return NS(status_code=200, raise_for_status=lambda: None, json=lambda: {"data": {**self.base, "capital": json["amount"], "cash": json["amount"], "equity": json["amount"], "acct": "live", "has_lab": True}} if json else {"data": {}})
+        return NS(status_code=200, raise_for_status=lambda: None, json=lambda: {"data": {**self.base, "capital": json["amount"], "cash": json["amount"], "equity": json["amount"], "acct": "live", "has_own": True, "settings": {"dip": False}}} if json else {"data": {}})
 
 
 sys.modules["httpx"].AsyncClient, real_client = Client, sys.modules["httpx"].AsyncClient
@@ -751,7 +806,7 @@ for change_ in (dict(on=False), dict(snap={**Client.snap, "paper": True}), dict(
     for k_, v_ in was_.items():
         setattr(Client, k_, v_)
 sys.modules["httpx"].AsyncClient = real_client
-check(code == 0 and err_ is None and posted and posted[0]["amount"] == 213.47 and posted[0]["market"] == "us" and "213" not in said and "محفظةُ الحساب الأساسيّ" in said and "صارت محفظةَ التجارب" in said and off == [True] * 5,
+check(code == 0 and err_ is None and posted and posted[0]["amount"] == 213.47 and posted[0]["market"] == "us" and "213" not in said and "محفظةُ الحساب الأساسيّ" in said and "ومحفظةُ صقر كاملةً بسجلّها مستقلّةٌ عن حساب الوسيط" in said and off == [True] * 5,
       "٨هـ ‏us:cash يبدأ بنقد الحساب كما تقوله IBKR ولا يكتبه ولا يطبعه — ولا يبدأ وهو غيرُ متّصلٍ أو تجريبيٌّ أو بعملةٍ أخرى أو بلا رقم", [err_, posted, off, said[-160:]])
 check(RD.reasons("live", {"rng_q": {"x": 1}}, {"done": True, "clean": 10}) and RD.reasons("live", {"dip_q": {"x": 1}}, {"done": True, "clean": 10}) and not RD.reasons("live", {}, {"done": True, "clean": 10}), "٨و ولا يُبدَّل حسابٌ وأمرُ النطاق لم يُسجَّل")
 

@@ -22,7 +22,7 @@ const PATHS: P[] = [
   /* ‏D1105 (المالك 2026-12-22: «أريد نتائجَ يوميةً وأسبوعية»): القاعدةُ وقياسُها في ‏scripts/research/saqr_paths/range_daily.py */
   { k: "rng", name: "النطاق اليومي", rule: "‏S&P 500 قبل الإغلاق فوق أعلى إغلاقٍ في 20 جلسة ومتوسط 200 يوم: يشتري للجلسة القادمة عقداً عند حدٍّ أدنى للمؤشر، ثم نطاقاً حوله بعقدين متى كبرت المحفظة، من عقود XSP.",
     exit: "يُحسم وحده بإغلاق الجلسة القادمة: يربح العقد عند حدّه فأعلى، ويربح النطاق إن أُغلق المؤشر داخله.",
-    proof: "1,601 يوماً منذ 1991 بأسعارٍ مقدَّرة على منحنى يومٍ حقيقيّ من IBKR: أُغلق المؤشر عند حدّ العقد فأعلى في 92% منها وداخل النطاق في 65%، ومتوسط الصفقة +7% و+9% من كلفتها.", limit: () => null, limLab: "حجم الدخول", limTxt: "دون 400$ عقدٌ واحد. وفوقها نطاقٌ أكبر خسارته 10% من المحفظة، ومعه عقودٌ بـ10% منها." },   /* ‏D1116 */
+    proof: "1,601 يوماً منذ 1991 بأسعارٍ مقدَّرة على منحنى يومٍ حقيقيّ من IBKR: أُغلق المؤشر عند حدّ العقد فأعلى في 90% منها وداخل النطاق في 65%، ومتوسط الصفقة +8% و+10% من كلفتها.", limit: () => null, limLab: "حجم الدخول", limTxt: "دون 400$ عقدٌ واحد. وفوقها نطاقٌ أكبر خسارته 10% من المحفظة، ومعه عقودٌ بـ10% منها." },   /* ‏D1116 */
   /* المساراتُ الأربعةُ السابقة: أُعيد قياسُها على حركة الصندوق أو السهم نفسِه بلا تسعير عقود (‏scripts/research/saqr_paths/old_paths.py) فلم تثبت أفضليّتُها */
   { k: "fwd", name: "مسار التدفّق", rule: "عقود البيع لأجل يومٍ أو أقل من الصفقات غير الاعتيادية والسوق هابط، وعقدٌ لكل 2,000$ من المحفظة حتى ستة.",
     exit: "عند +300%، وإلا قبل إغلاق يوم الانتهاء، بلا وقف.",
@@ -42,6 +42,14 @@ const PATHS: P[] = [
     proof: "أُعيد قياسه على الصناديق نفسها منذ 2006: +0.5% في الشهر والسوق صاعد مقابل +1.6% في غيره، فلا أفضلية مثبتة.", limit: s => (s.settings?.per_trade as number) || null },
 ];
 
+/* ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): ما يعمل في الحساب الأساسيّ وحدَه — عقدُ ليالي القوّة، ثمّ الارتدادُ من 400$ */
+const PATHS_MAIN: P[] = [
+  { ...PATHS[1], name: "العقد اليومي", rule: "‏S&P 500 قبل الإغلاق فوق أعلى إغلاقٍ في 20 جلسة ومتوسط 200 يوم: يشتري للجلسة القادمة عقد صعودٍ واحداً عند حدٍّ أدنى للمؤشر، من عقود XSP.",
+    exit: "يُحسم وحده بإغلاق الجلسة القادمة: يربح إن أُغلق المؤشر عند حدّه فأعلى.",
+    proof: "1,601 يوماً منذ 1991: أُغلق المؤشر عند حدّ العقد فأعلى في 90% منها.", limTxt: "عقدٌ واحد في الليلة." },
+  PATHS[0],
+];
+
 /* ‏D1060: مسارُ صقر السعوديّ — القمّةُ السنوية */
 const PATHS_SA: P[] = [
   { k: "hi52", name: "مسار القمّة السنوية", rule: "سهمٌ سائلٌ يغلق فوق أعلى إغلاقٍ في سنة، يُشترى قرب إغلاق الجلسة.",
@@ -54,19 +62,19 @@ const PATHS_SA: P[] = [
 function capOf(s: SaqrState, k: string, usd: (v: number, d?: number) => string) {
   const c = s.path_caps?.[k];
   if (!c) return null;
-  const full = (s.equity || 0) >= c.full;
-  return { full, at: usd(c.full, 0), pill: full ? "بقوّته الكاملة" : (c.mode === "scale" ? "يكتمل عند" : "يبدأ عند"),
-    note: c.mode === "scale" ? "ودونه يعمل بحجمٍ مخفَّف" : "ولا يدخل دونه" };
+  const low = (s.equity || 0) < c.full, full = !low && !c.wait;
+  return { full, at: low ? usd(c.full, 0) : "", pill: full ? "بقوّته الكاملة" : !low ? "ينتظر اكتمال امتحان الأسهم" : (c.mode === "scale" ? "يكتمل عند" : "يبدأ عند"),
+    need: usd(c.full, 0), note: c.mode === "scale" ? "ودونه يعمل بحجمٍ مخفَّف" : c.wait ? "بعد اكتمال امتحان الأسهم، ولا يدخل دونه" : "ولا يدخل دونه" };
 }
 
-/* ‏D1107: ومحفظةُ الحساب الأساسيّ لا يعمل فيها إلا مسارُ الارتداد (‏D1101) — فلا يُعرض فيها غيرُه */
+/* ‏D1107 · ‏D1133: ومحفظةُ الحساب الأساسيّ لا يُعرض فيها إلا ما يعمل فيها، وما لم يبلغ رأسُ ماله بدايتَه لا يُفعَّل قبلها */
 /* ‏D1104: ‏only في لوحة الأمريكيّ الجديدة — المسارُ العاملُ وحده (‏live) أو الموقوفةُ وحدها داخل «خيارات إضافية» (‏idle)، والحالُ مفتاحٌ لا وسمٌ وزرّ */
 export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrState; owner: boolean; market?: "us" | "sa"; only?: "live" | "idle" }) {
   const qc = useQueryClient(), book = useBook(market);
   const usd = money(s.ccy);
   const [open, setOpen] = useState<string | null>(null);   /* مطويّةٌ كلُّها افتراضاً، ويُفتح واحدٌ في كلّ مرّة */
   const set = useMutation({ mutationFn: (u: Record<string, boolean>) => marketApi.saqrSettings(u, book), onSuccess: r => qc.setQueryData(["saqr", book], r.data.data) });
-  const all = market === "sa" ? PATHS_SA : s.acct === "live" || s.stopped ? PATHS.filter(p => p.k === "dip") : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
+  const all = market === "sa" ? PATHS_SA : s.acct === "live" || s.stopped ? PATHS_MAIN : PATHS, isOn = (p: P) => !!(s.settings as any)?.[p.k];
   const live = all.filter(p => p.k === "dip" || p.k === "rng" || p.k === "hi52" || isOn(p)), idle = all.filter(p => !live.includes(p));   // ‏D1098: العاملُ أوّلاً، والموقوفُ تحته بعنوانه
   return (
     <section className="sqx" data-role="sqx">
@@ -84,9 +92,9 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
                 <ChevronDown size={16} className="sqx-ic" aria-hidden />
                 <b className="sqx-name">{p.name}</b>
                 {!only && <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>}
-                {cap && !(only && cap.full) && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{!cap.full && <> <Num v={cap.at} /></>}</span>}
+                {cap && !(only && cap.full) && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{cap.at && !cap.full && <> <Num v={cap.at} /></>}</span>}
               </button>
-              {only ? <span data-role="sqx-toggle"><Toggle checked={on} onChange={v => set.mutate({ [p.k]: v })} disabled={!owner || set.isPending} label={<span className="sr-only">{p.name}</span>} /></span> : owner && (
+              {only ? <span data-role="sqx-toggle"><Toggle checked={on} onChange={v => set.mutate({ [p.k]: v })} disabled={!owner || set.isPending || (s.acct === "live" && !!cap && !cap.full && !on)} label={<span className="sr-only">{p.name}</span>} /></span> : owner && (
                 <button type="button" className={(on ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => set.mutate({ [p.k]: !on })} disabled={set.isPending}
                   data-role="sqx-toggle" aria-pressed={on}>
                   {on ? <><Pause size={14} /> إيقاف</> : <><Play size={14} /> تفعيل</>}
@@ -100,7 +108,7 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
                   <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
                   <div><dt>القياس</dt><dd>{tx.proof}</dd></div>
                   <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{p.limTxt || (lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر")}</dd></div>
-                  {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.at} /> {cap.note}</dd></div>}
+                  {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.need} /> {cap.note}</dd></div>}
                 </dl>
               </div>
             </div>

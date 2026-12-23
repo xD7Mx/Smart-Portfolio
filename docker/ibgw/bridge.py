@@ -13,9 +13,9 @@
   والعلامةُ نفسُها لا تُرسَل مرّتين، والبيعُ لا يتجاوز ما يملكه الحسابُ من العقد، والإلغاءُ لا يمسّ أمراً بغير علامة صقر.
 - ‏D1098: وأسهمُ صندوقَي مسار الارتداد وحدهما (‏IBKR_STK) — بأمرٍ محدَّدٍ لليوم، في التداول (‏LMT) أو في مزاد الإغلاق (‏LOC)، وبسقفَين للعدد والمبلغ.
 - ‏D1101 (المالك 2026-12-21: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): الحسابُ الأساسيُّ بالبوّابة نفسِها (‏IBKR_MODE=live) — حسابٌ واحدٌ يبدأ بـU
-  ببصمته المحفوظة (‏IBKR_ACCT)، يبدأ قراءةً بلا أمر، ولا تعمل أوامرُه إلا بقرارٍ مستقلّ (‏IBKR_LIVE_ORDERS=yes) والبصمةُ محفوظة: أسهمُ المسار وحدها،
+  ببصمته المحفوظة (‏IBKR_ACCT)، يبدأ قراءةً بلا أمر، ولا تعمل أوامرُه إلا بقرارٍ مستقلّ (‏IBKR_LIVE_ORDERS=yes) والبصمةُ محفوظة: أسهمُ المسار والعقدُ اليوميّ (‏D1133) وحدهما،
   بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
-- ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) على التجريبيّ وحده — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع.
+- ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع. ‏D1133: وعلى الأساسيّ عقدُ صعودٍ واحدٌ وحده.
 """
 from __future__ import annotations
 
@@ -75,6 +75,7 @@ MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
 MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
 # ‏D1105: عقدُ النطاق اليوميّ الثنائيّ على XSP — شراءً وحده، ويُحسم عند انتهائه
 BIN = os.environ.get("IBKR_BIN", "XSPBW")
+LIVE_BIN = int(os.environ.get("IBKR_LIVE_BIN", "1"))      # ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى منه في أمرٍ على الأساسيّ
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
 LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
@@ -246,8 +247,10 @@ def check_order(o) -> tuple[dict | None, str | None]:
         return None, "طلبٌ غيرُ مفهوم"
     if (o.get("acct") or "paper") != ("live" if live() else "paper"):   # ‏D1107: ختمُ دفتر الأمر حسابُ هذه البوّابة نفسُه — وما لا ختمَ له فللتجريبيّ
         return None, "الأمرُ لحسابٍ غيرِ حساب البوّابة"
-    if live() and (o.get("sec") != "STK" or not str(o.get("ref") or "").startswith("saqr:main:")):
-        return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد وحدها"
+    if live() and (o.get("sec") not in ("STK", "BIN") or not str(o.get("ref") or "").startswith("saqr:main:")):
+        return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد والعقد اليوميّ وحدهما"
+    if live() and o.get("sec") == "BIN" and (o.get("right") != "C" or not isinstance(o.get("qty"), int) or o["qty"] > LIVE_BIN):   # ‏D1133
+        return None, f"العقدُ اليوميُّ في الحساب الأساسيّ عقدُ صعودٍ لا يزيد على {LIVE_BIN}"
     if o.get("sec") == "STK":
         return check_shares(o)
     if o.get("sec") == "BIN":
@@ -415,8 +418,8 @@ class Link:
                 "readonly": not orders_on(), "err": self.err or None}
 
     def _pending(self) -> float:
-        """‏D1112: ثمنُ أوامر الشراء المعلّقة — لا يُنقصها النقدُ المسوّى عند IBKR حتى تُنفَّذ."""
-        return sum(float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0) * float(num(t.order.lmtPrice) or 0)
+        """‏D1112: ثمنُ أوامر الشراء المعلّقة — لا يُنقصها النقدُ المسوّى عند IBKR حتى تُنفَّذ. ‏D1133: والعقدُ بمئة."""
+        return sum(float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0) * float(num(t.order.lmtPrice) or 0) * (100 if getattr(t.contract, "secType", "") == "OPT" else 1)
                    for t in list(self.ib.openTrades()) if t.order.action == "BUY")
 
     def _by_ref(self, ref: str):
@@ -452,7 +455,7 @@ class Link:
         today = dt.date.today().isoformat()
         if self.day.get(today, 0) >= MAX_DAY:
             return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
-        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] + self._pending() > (await self.settled() or 0):
+        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] * (1 if q.get("sec") == "STK" else 100) + self._pending() > (await self.settled() or 0):   # ‏D1133: وسعرُ العقد لكلّ واحدٍ من مئة
             return 422, {"error": "مبلغُ الأمر مع المشتريات المعلّقة فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"

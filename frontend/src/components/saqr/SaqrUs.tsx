@@ -5,7 +5,8 @@
    وعلى الشاشة العريضة يبقى القلبُ كاملاً بجانب ما يُقرأ.
    والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك).
    ‏D1107: ومتى وُجدت محفظةُ التجارب فاللوحةُ لمحفظتين بالتبويبات نفسِها، وما يأمر به المالكُ في إحداهما يذهب إلى دفترها وحده (‏BookCtx).
-   ‏D1121 (المالك 2026-12-23: «محفظةُ صقر مختلفةٌ عن حساب الوسيط، لا تدمجها»): وحسابُ الوسيط ثالثُها بشاشته وحده — لا تبويبَ له داخل محفظة صقر. */
+   ‏D1121 (المالك 2026-12-23: «محفظةُ صقر مختلفةٌ عن حساب الوسيط، لا تدمجها»): وحسابُ الوسيط ثالثُها بشاشته وحده — لا تبويبَ له داخل محفظة صقر.
+   ‏D1133: ومتى بدأ الحسابُ الأساسيُّ دفترَه عُرض في «حساب الوسيط»، ومحفظةُ صقر في مكانها بسجلّها — فالأسماءُ ثلاثةٌ كما هي. */
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -44,8 +45,9 @@ function More({ s, owner }: { s: SaqrState; owner: boolean }) {
 export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
   const [want, setBook] = useSaqrBook(), acc = useSaqr("us"), hasLab = !!acc.data?.has_lab;
   const bq = useBroker(!!owner), linked = !!bq.data?.linked;
-  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : "us";   /* وما لا محفظةَ تجارب له يُفتح على محفظة صقر */
-  const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : book;
+  const own = !!acc.data?.has_own;                                       // ‏D1133
+  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : own ? "own" : "us";   /* وما لا محفظةَ تجارب له يُفتح على محفظة صقر */
+  const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : book === "lab" ? "lab" : "us";
   /* ‏D1129 (صورةُ المالك 2026-12-23): فُتحت على حساب الوسيط قبل جوابه، فغاب اسمُه من الصفّ وخرج مؤشّرُه من الشاشة — وما هو مفتوحٌ يبقى في الصفّ */
   const views = (["lab", "us", "broker"] as SaqrView[]).filter(b => b === "us" || (b === "lab" ? hasLab : linked || atBroker));
   const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
@@ -60,9 +62,9 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
     trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
-    /* والأساسيُّ لا يعمل فيه إلا مسارُ الارتداد (‏D1101)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
+    /* والأساسيُّ لا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {
-      const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean />;
+      const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean onStarted={() => setBook("broker")} />;
       return <div className="su-set">{s!.stopped ? [value, paths]
         : [paths, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
@@ -86,8 +88,8 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
             <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
         </span>}
       </div>
-      {views.length > 1 && acc.data && <BookSwitch value={view} views={views} acct={acc.data.acct} onChange={setBook} />}
-      {atBroker ? <div className="bk-in" data-role="su-broker" key="broker"><SaqrBroker tab={tab} nav={nav} /></div> : <>
+      {views.length > 1 && acc.data && <BookSwitch value={view} views={views} acct={own ? "sim" : acc.data.acct} onChange={setBook} />}
+      {atBroker ? <div className="bk-in" data-role="su-broker" key="broker"><SaqrBroker tab={tab} nav={nav} ses={ses} /></div> : <>
       {ready && s.stopped && <div className="su-stop" role="alert" data-role="su-stop" key={book}>
         <p>{s.stopped}</p>
         {owner && s.acct === "paper" && tab !== "rules" && <button type="button" className="btn-primary sq-btn" onClick={() => pick("rules")} data-role="su-stop-go">بدء محفظة الحساب الأساسي</button>}

@@ -240,7 +240,11 @@ over = asyncio.run(ask(link(IBKR(TQQQ=900)), "POST", "/order", {**SELL, "qty": 9
 check(q1 and sold[0] and over[0] is None and q2 is None and q3 is None, "٥ سقفا الوسيط للشراء وحده: 900 سهمٍ يملكها الحسابُ تُباع كلُّها، و901 لا، والشراءُ فوق سقفَيه مرفوض", f"{e1 or 'قُبل البيع'} · {over[1]} · {e2} · {e3}")
 
 
-# ٤ التنفيذُ على أجزاء — من أمر صقر إلى تسجيله
+# ٤ التنفيذُ على أجزاء — من أمر صقر إلى تسجيله (‏D1133: ومسارُ الارتداد لا يعمل في الأساسيّ قبل اكتمال امتحان مزاد الأسهم)
+from app.services import broker_drill as BD   # noqa: E402
+BD.save({**BD.load(), "clean": 10, "done": "2026-12-20T21:00:00+00:00"})
+
+
 def at(day, hh, mm, ss=0):
     return dt.datetime(2026, 12, day, hh, mm, ss, tzinfo=NY)
 
@@ -393,9 +397,9 @@ MD.market_service.get_bars, RB.read = bars, READ
 sent = {}
 for name, px in (("هبوطٌ حقيقيّ", FALL[-1] - 12), ("نصفُ السعر", FALL[-1] / 2), ("عُشرُه", FALL[-1] / 10), ("ضعفُه", FALL[-1] * 2)):
     LQ.yahoo_quotes = quoted(px)
-    ib = IBKR(cash=200.0)
+    ib = IBKR(cash=500.0)
     join(ib)
-    st = T.fresh(200.0, True, "us")
+    st = T.fresh(500.0, True, "us")
     st["settings"] = {"dip": True}
     go(RB.step(st, NOW.astimezone(UTC), CLOCK, []), NOW)
     sent[name] = len(ib.real), bool((st.get("dip_meta") or {}).get("done"))

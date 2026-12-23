@@ -46,6 +46,9 @@ FEAR, FALL, HOT_DOWN, HOT_SHARE = "^VIX", -0.05, 0.7, 0.30
 # حدّها الأعلى لا يجاوز سبعةَ أعشارها، وهو حدُّ أعلى نموٍّ لهذا العقد (نجح 92.1 · 92.2 · 93.0٪ في ثلاثة عهود)
 BACK_DOWN, BACK_SHARE = 0.6, 0.70
 SOLO_SHARE = 0.20                               # ‏D1120 · ‏H097: ومحفظةُ التجارب عقدُ الصعود وحده في كلّ مراحلها — نجح 92٪ من صفقاته منذ 2013
+# ‏D1133 (المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر» ثمّ «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): على الحساب الأساسيّ عقدُ الصعود وحده،
+# واحدٌ في الليلة، ويُحطّ حدُّ سعره بما تزيده عمولةُ أمره على عمولة التجريبيّ — فلا يُشترى بسعرٍ تأكل عمولتُه ما بقي فيه من ربح
+MAIN_FEE, MAIN_QTY = 2.29, 1
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
 NAME = "النطاق اليومي"
@@ -103,9 +106,22 @@ def hot(fear: float | None) -> bool:
     return fear is not None and fear <= FALL
 
 
+def real(st: dict) -> bool:
+    """‏D1133: دفترُ الحساب الأساسيّ — مالٌ حقيقيٌّ بعمولة أمره."""
+    from app.services.saqr_trader import main_book
+    return main_book(st)
+
+
 def solo(st: dict) -> bool:
-    """‏D1120: محفظةُ التجارب تشتري عقدَ الصعود وحده في كلّ مراحلها — بلا نطاق."""
-    return st.get("market") == "lab"
+    """‏D1120: محفظةُ التجارب تشتري عقدَ الصعود وحده في كلّ مراحلها — بلا نطاق. ‏D1133: وكذلك الحسابُ الأساسيّ."""
+    return st.get("market") == "lab" or real(st)
+
+
+def careful(legs: list[dict], cash: float) -> list[dict]:
+    """‏D1133: ما يُشترى في الحساب الأساسيّ — عقدٌ واحدٌ بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة. ولا شيءَ متى نزل الحدُّ عمّا يكون سعراً لهذا العقد، أو لم يكفِ النقدُ ثمنَه وعمولتَه."""
+    out = [{**g, "qty": min(g["qty"], MAIN_QTY)} for g in legs[:1]]
+    out = [{**g, "cap": math.floor(g["cap"] * 100 - (MAIN_FEE - FEE * g["qty"]) / g["qty"] + 1e-9) / 100} for g in out]
+    return [g for g in out if g["cap"] >= ONE_MIN and g["qty"] * 100 * g["cap"] + MAIN_FEE <= cash]
 
 
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
@@ -225,6 +241,14 @@ def due(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> boo
     return bool(clock) and _time(now, clock) and on(st) and not (m.get("date") == _today(now) and m.get("done"))
 
 
+def waits(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> bool:
+    """‏D1133: قرارُ الحساب في دقائقه ولم يُتَّخذ بعد، أو أمرٌ لم يؤكَّد وصولُه — ولأجلهما تنتظر محفظةُ صقر ومحفظةُ التجارب دقيقتَهما."""
+    if not clock or not _time(now, clock):
+        return False
+    q, m = st.get("rng_q"), st.get("rng_meta") or {}
+    return (q.get("bk") or {}).get("state") == "retry" if q else on(st) and not (m.get("date") == _today(now) and m.get("done"))
+
+
 def in_order(st: dict, now: datetime) -> bool:
     """أمرُ شراءٍ لم يُعرف ما نُفّذ منه — فلا تبدأ محفظةٌ جديدةٌ قبله. ولا يحبس أمرٌ عالقٌ المالكَ أكثرَ من يوم."""
     q = st.get("rng_q")
@@ -341,9 +365,18 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
-    eq, best = T.equity(st), hot(d.get("fear"))
-    pick = choose(eq, st["cash"], k, px, d["vol"], best, solo(st))
-    back = regain(px, d["vol"], float(st["capital"]) - eq, eq, st["cash"]) if best and T.cfg(st).get("back") and not solo(st) else []
+    eq, best, cash = T.equity(st), hot(d.get("fear")), st["cash"]
+    if real(st) and not BM.mismatch(st):                          # ‏D1133: ومن النقد المسوّى في الحساب كما يقوله الوسيط، لا من الدفتر وحده
+        cash = await BM.spendable(st)
+        if cash is None:
+            meta["why"] = RB.NO_CASH
+            if last:
+                meta.update(done=True, do="failed")
+                T.log(st, "error", f"{NAME}: لا قرار اليوم — {meta['why']}")
+            return
+    pick = choose(eq, cash, k, px, d["vol"], best, solo(st))
+    pick = careful(pick, cash) if real(st) else pick
+    back = regain(px, d["vol"], float(st["capital"]) - eq, eq, cash) if best and T.cfg(st).get("back") and not solo(st) else []
     back = back if cost_of(back) > cost_of(pick) else []           # ما ينقصها قليلٌ فالحجمُ المعتادُ أكبر — فيبقى
     pick = back or pick
     if not pick:
@@ -351,7 +384,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
         if not box and one(px, d["vol"]) is None:
             meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا صفقة للغد.")
             return
-        meta.update(done=True, do="small", why=f"النقد {st['cash']:,.2f}$ لا يكفي {'نطاقاً واحداً' if box else 'عقداً واحداً'}: لا صفقة.")
+        meta.update(done=True, do="small", why=f"النقد {cash:,.2f}$ لا يكفي {'نطاقاً واحداً' if box else 'عقداً واحداً'}: لا صفقة.")
         return
     way, sim = BM.channel(st, "BUY"), BM.acct_of(st) == "sim" and BK.configured()
     if way != "broker" and not sim:
@@ -380,11 +413,14 @@ def order(q: dict, g: dict) -> dict:
 
 async def _send(st: dict, meta: dict, q: dict) -> None:
     from app.services import broker_ibkr as BK
+    from app.services import broker_mirror as BM
     from app.services import saqr_trader as T
     for g in q["legs"]:                                           # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
         if not g.get("sent"):
             res, err = await BK.place(order(q, g))
             g.update({"sent": T._iso(), "err": None} if res is not None else {"err": err or "بلا سبب"})
+            if res is not None:
+                BM.sent(st, T._now())
     left = [g for g in q["legs"] if not g.get("sent")]
     head = f"أمر شراء على S&P 500 لجلسة {dm(q['exp'])}: {told(q['legs'])}"
     if left:
@@ -514,7 +550,7 @@ def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
     out = []
     for n, rs in rows:
         sides = [{"right": leg[r]["right"], "k": leg[r]["k"], "px": round(got[r][1], 4)} for r in rs]
-        fee = round(sum(n * (got[r][2] / got[r][0] if got[r][2] else FEE if today else 0.0) for r in rs), 2)
+        fee = round(sum(n * (got[r][2] / got[r][0] if got[r][2] else (MAIN_FEE if real(st) else FEE) if today else 0.0) for r in rs), 2)
         px = round(sum(s["px"] for s in sides), 4)
         p = T.buy(st, {"contract": f"{SYM} {q['exp']} " + " ".join(f"{s['k']:g}{s['right']}" for s in sides), "symbol": "S&P 500", "name": say(sides), "type": "range", "expiry": q["exp"], "ask": px, "bid": px,
                        "price": q["px"], "stop": 0.0},

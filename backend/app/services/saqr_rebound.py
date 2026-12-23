@@ -377,8 +377,11 @@ NO_CASH = "لم يصل النقد المسوّى بالدولار من IBKR بع
 
 
 async def _free(st: dict) -> float | None:
+    """ما يُشترى به الآن — وفي الحساب الأساسيّ بعد عمولة أمره (‏D1133)."""
     from app.services import broker_mirror as BM
-    return await BM.spendable(st)
+    from app.services import saqr_range as RG
+    cash = await BM.spendable(st)
+    return cash if cash is None or not RG.real(st) else max(0.0, cash - RG.MAIN_FEE)
 
 
 async def _manage(st: dict, T, meta: dict, d: dict, pos: dict, on: bool, gates: list[str], base: dict) -> None:
@@ -483,6 +486,7 @@ async def _send(st: dict, meta: dict, q: dict) -> None:
         q["bk"]["err"] = err
         meta["why"] = f"لم يؤكَّد وصولُ الأمر إلى IBKR ({err})، ويُعاد خلال دقيقة."
         return
+    BM.sent(st, T._now())
     q["bk"] = {"state": "sent"}
     _tell(st, T, meta, q)
 

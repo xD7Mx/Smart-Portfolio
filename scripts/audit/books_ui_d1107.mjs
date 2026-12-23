@@ -6,7 +6,9 @@
 //  ٩ ‏D1121 «محفظة صقر مختلفة عن حساب الوسيط، لا تدمجها»: ثلاثةُ أسماءٍ في المبدّل، وشاشةُ الوسيط برصيده وحده بلا قلب صقر ولا تبويباته
 //  ١٠ ‏D1129 (صورةُ المالك 2026-12-23): تُفتح على حساب الوسيط قبل جوابه: اسمُه في الصفّ ومؤشّرُه عليه والتبويباتُ في مكانها وتحتها انتظار، وإن تعذّر قيل ومعه الإعادة
 //  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده، ومسارُ الراصد بين العاملة في التجارب · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
-//    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد · ٥ محفظةُ الأساسيّ: مسارُ الارتداد وحده، وقيمتُها تُعرض ولا تُكتب · ٦ اللمسُ والخطُّ والتباينُ والحركة
+//    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد ثمّ يُفتح «حساب الوسيط» · ٦ اللمسُ والخطُّ والتباينُ والحركة
+//  ٥ ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): دفترُ الأساسيّ داخل «حساب الوسيط» وحده — مركزُه وصفقاتُه ومساراه (العقدُ اليوميّ، ثمّ
+//    الارتدادُ حين يبلغ بدايتَه وامتحانَه) وقيمتُه من حسابه، وأمرُه إليه — ومحفظةُ صقر في مكانها بقيمتها وسجلّها ومساراتها كلِّها
 //    node scripts/audit/books_ui_d1107.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -61,17 +63,19 @@ const SES = { us: { market: "us", state: "open", label: "مفتوح", detail: ""
 const goal = { pct: 0, was: 0, next: 30, value: 260, left: 60 };
 const STOP = "الحساب المربوط هو الأساسي، وهذه محفظة الحساب التجريبي: لا أوامر حتى تبدأ محفظة الحساب الأساسي.";
 const ST = (m, mode, set) => {
-  const lab = m === "lab", live = m === "us" && mode === "live", eq = lab ? 212.4 : live ? 200 : 866.7;
-  return { market: m, ccy: m === "sa" ? "SAR" : "USD", acct: lab ? "sim" : live ? "live" : "paper", has_lab: mode !== "none" && mode !== "stop", stopped: m === "us" && mode === "stop" ? STOP : null,
-    on: true, capital: lab || live ? 200 : 1000, goal: 1e5, cash: eq, equity: eq, pl: 0, pl_pct: 0, progress: 0, started: "2026-12-22T21:40:00+00:00", positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: 0, realized: 0, fees: 0,
+  const lab = m === "lab", main = mode === "live" || mode === "big", live = m === "us" && main, own = m === "own", eq = lab ? 212.4 : live ? (mode === "big" ? 640 : 207.71) : 866.7;
+  return { market: m, ccy: m === "sa" ? "SAR" : "USD", acct: lab || own ? "sim" : live ? "live" : "paper", has_lab: mode !== "none" && mode !== "stop", has_own: main, stopped: m === "us" && mode === "stop" ? STOP : null,
+    on: true, capital: lab || live ? 200 : 1000, goal: 1e5, cash: live ? eq - 90 : eq, equity: eq, pl: live ? 7.71 : 0, pl_pct: live ? 3.9 : 0, progress: 0, started: "2026-12-22T21:40:00+00:00", positions: live ? [HELD] : [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: 0, realized: 0, fees: 0,
     today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-21T20:00", eq], ["2026-12-22T20:00", eq]], signals: [], gates: [], log: [],
-    settings: { per_trade: 150, mode: "balanced", auto: false, dip: true, rng: !live, gap: false, trend: false, fwd: lab, day: lab, vol: false, broker: true, ...set[m] }, orders: [], day: null, session: null, last_cycle: iso(now - 3e5), last_check: iso(now - 3e5),
+    settings: { per_trade: 150, mode: "balanced", auto: false, dip: !live, rng: true, gap: false, trend: false, fwd: lab, day: lab, vol: false, broker: true, ...set[m] }, orders: [], day: null, session: null, last_cycle: iso(now - 3e5), last_check: iso(now - 3e5),
     health: {}, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], tiers: [[500, 0.5, 2]] },
-    path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "scale" }, trend: { full: 1000, mode: "scale" } },
+    path_caps: { dip: live ? { full: 400, mode: "gate", wait: mode === "big" } : { full: 200, mode: "scale" }, rng: { full: 95, mode: "gate" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "scale" }, trend: { full: 1000, mode: "scale" } },
     weeks: [{ from: "2026-12-21", to: "2026-12-25", pct: 0, pl: 0, now: true }], goals: { total: { ...goal, steps: [30, 50, 100] }, week: goal, day: { pct: null, was: 0, next: 30, n: 0, open: false } }, dip: null, rng: null, sleeves: null,
     ...(lab && mode === "past" ? { replay: { from: "2026-01-02", to: "2026-12-22", n: 2 }, started: "2026-01-02T09:30:00-05:00", closed: [PAST(19.82, 6), PAST(-80.18, 4)], n_closed: 2, wins: 1, losses: 1, win_rate: 50, realized: -60.36 } : null),
     fwd: lab ? { at: iso(now - 3e5), regime: null, want: "put", open: 0, today: 0, bought: 0, skipped: {}, move: -0.95 } : null };
 };
+const HELD = { id: "m1", kind: "option", contract: "XSPBW 2026-12-24 727C", symbol: "S&P 500", name: "عند 7,270 فأعلى", type: "range", strike: null, expiry: "2026-12-24", qty: 1, entry_px: .8, cost: 82.29, fee_in: 2.29, opened: iso(now - 6e7), stop: 0, peak: .9, bid: .9, S: 7331.2, why: [], src: "rng",
+  auto: true, managed: true, rng: true, sides: [{ right: "C", k: 727, px: .8 }], win: 17.71, loss: -82.29, close: iso(now + 2e7), value: 90, pl: 7.71, pl_pct: 9.4, bk: { state: "held", fill_px: .8 } };   // ‏D1133
 const PAST = (pl, i) => ({ id: `p${i}`, kind: "option", contract: `XSPBW 2026-12-1${i} 727C`, symbol: "S&P 500", name: "عند 7,270 فأعلى", type: "range", expiry: `2026-12-1${i}`, qty: 1, entry_px: .8, cost: 80.18, fee_in: .18, fee_out: 0, opened: `2026-12-1${i}T16:00:00-05:00`, closed: `2026-12-1${i + 1}T16:00:00-05:00`,
   exit_px: pl > 0 ? 1 : 0, proceeds: 80.18 + pl, pl, pl_pct: +(pl / .8018).toFixed(1), reason: "settled", reason_ar: "حُسمت بإغلاق المؤشر", why: [], src: "rng", rng: true, replay: true, sides: [{ right: "C", k: 727, px: .8 }], close: `2026-12-1${i + 1}T16:00:00-05:00` });
 const BK = mode => ({ linked: true, connected: true, stale: null, err: null, health: { readonly: mode === "stop", live: mode !== "none" && mode !== "both" }, snapshot: { account: "U•••88", paper: mode === "none" || mode === "both", ccy: "USD", at: iso(now - 4e4),
@@ -162,18 +166,30 @@ const late = (vp, theme, l) => {
   });
 };
 await Promise.all([late({ width: 414, height: 896 }, "dark", "الجوال ٤١٤ · داكن"), late(PHONE, "light", "الجوال · فاتح")]);
+const main = (vp, theme, l, mode = "live") => scene({ mode, vp, theme }, async ({ page, go, book, see, shot, posts, errs }) => {
+  const rd = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), B = '[data-role="su-broker"] [data-role="sqb-main"]', P = [...document.querySelectorAll(`${B} [data-role="sqx-path"]`)], hw = document.querySelector(`${B} [data-role="su-hw"]`), x = e => { const r = e?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.right)].join() : ""; };
+    return { n: document.querySelectorAll(B).length, strip: t(`${B} [data-role="su-strip"]`), full: Math.round(hw?.querySelector(".su-hw-f")?.getBoundingClientRect().height || 0), pos: t(`${B} [data-role="su-pos"]`), trades: !!document.querySelector(`${B} [data-role="su-trades"]`), paths: P.map(p => p.dataset.path).join(),
+      sw: P.map(p => { const k = p.querySelector('[role="switch"]'); return `${k?.getAttribute("aria-checked")}${k?.disabled || k?.getAttribute("aria-disabled") === "true" ? "/مقفل" : ""}`; }).join(), caps: P.map(p => (p.querySelector('[data-role="sqx-cap"]')?.textContent || "").replace(/\s+/g, " ").trim()).join("·"),
+      v: t(`${B} [data-role="sq-live-v"]`), inp: document.querySelectorAll(`${B} input:not([type=checkbox])`).length, extra: document.querySelectorAll('[data-role="su-extra"]').length, big: t('[data-role="sqb-fig"][data-k="net"] b'), line: x(document.querySelector(B)) === x(document.querySelector('[data-role="sqb-pane"]')) }; });
+  const a = await see(), f0 = await fit(page); await go("rules"); const a2 = await see(); await shot("main-saqr"); await go("dash");
+  await book("broker"); const b = await rd(), s1 = await see(), f1 = await fit(page); await shot(mode); await go("trade"); const c = await rd(), f2 = await fit(page); await shot(mode + "-trade");
+  await go("rules"); const d = await rd(), f3 = await fit(page); await shot(mode + "-rules"); await flip(page, "rng"); const n1 = posts.length; await flip(page, "dip");
+  await book("us"); await go("rules"); await flip(page, "rng"); const w = posts.map(x => `${x.market}:${Object.keys(x).filter(k => !["p", "market"].includes(k)).map(k => k + "=" + x[k])}`).join();
+  if (mode === "live") say(/^محفظة التجاربمحاكاةمحفظة صقرحساب الوسيط$/.test(a.sw) && a.book === "us" && a.eq === "$866.70" && a2.paths === "dip,rng" && a2.extra === 1 && s1.book === "broker" && s1.ink <= 4 && okFit(f0), `${l}: ٥ ‏D1133 ومتى بدأ الأساسيُّ بقيت محفظةُ صقر في مكانها بقيمتها ومساراتها كلِّها، والأسماءُ ثلاثةٌ كما هي`, JSON.stringify([a.sw, a.eq, a2.paths, a2.extra, s1.ink, f0]));
+  say(b.n === 1 && b.full <= 1 && b.line && /يحتفظ بعقدٍ على S&P 500/.test(b.strip) && /\+9\.4%/.test(b.strip) && /213\.48/.test(b.big) && c.trades && /عند 7,270 فأعلى/.test(c.pos) && !/866/.test(b.strip + c.pos) && okFit(f1) && okFit(f2),
+    `${l}: ٥ب ودفترُ الأساسيّ في «حساب الوسيط»: نبضُه شريطٌ بمركزه وربحه الآن فوق أموال الحساب، وصفقتُه في «الصفقات»`, JSON.stringify([b, c.pos.slice(0, 90), f1, f2]));
+  say(d.paths === "rng,dip" && d.sw === "true,false/مقفل" && d.caps === (mode === "big" ? "·ينتظر اكتمال امتحان الأسهم" : "·يبدأ عند $400") && (mode === "big" ? /640\.00/ : /207\.71/).test(d.v) && d.inp === 0 && d.extra === 0 && n1 === 1 && w === "us:rng=false,own:rng=false" && okFit(f3) && !errs.length,
+    `${l}: ٥ج ‏(${mode === "big" ? "640$ قبل اكتمال الامتحان" : "207$"}) مساراه العقدُ اليوميُّ ثمّ الارتدادُ مقفلاً حتى بدايته، وقيمتُه تُعرض ولا تُكتب، وأمرُه إليه وأمرُ محفظة صقر إليها`, JSON.stringify([d.paths, d.sw, d.caps, d.v, d.inp, d.extra, n1, w, f3, errs[0]]));
+});
+await Promise.all([main(PHONE, "light", "الجوال · فاتح"), main(DESK, "dark", "الحاسوب · داكن"), main(PHONE, "dark", "الجوال · داكن", "big")]);
 await Promise.all([
   both(DESK, "dark", "الحاسوب · داكن"), late(DESK, "light", "الحاسوب · فاتح"), past(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
   scene({ mode: "stop", theme: "dark" }, async ({ page, see, shot, posts, errs }) => {
     const a = await see(); await shot("stop"); await page.locator('[data-role="su-stop-go"]').click().catch(() => {}); await sleep(700);
     const cash = await page.locator('[data-role="sq-start-cash"]').textContent().catch(() => ""), f = await fit(page), n0 = posts.length;
     await page.locator('[data-role="sq-start-go"]').click().catch(() => {}); await sleep(300); const mid = posts.length; await page.locator('[data-role="sq-start-ok"]').click().catch(() => {}); await sleep(900);
-    const z = posts.at(-1) || {}, b = await see();
-    say(a.stop === STOP && /213\.47/.test(cash) && n0 === 0 && mid === 0 && z.p === "capital" && z.amount === 213.47 && z.market === "us" && z.confirm === true && !b.stop && okFit(f) && !errs.length, "٤ دفترُ التجريبيّ والأساسيُّ مربوط: السببُ وخطوةُ حلّه، والبدءُ بنقد الحساب بعد تأكيد", JSON.stringify([a.stop, cash, z, b.stop, f, errs[0]]));
-  }),
-  scene({ mode: "live" }, async ({ page, go, see, shot, errs }) => {
-    const a = await see(); await go("rules"); const b = await see(), v = await page.locator('[data-role="sq-live-v"]').textContent().catch(() => ""), inp = await page.locator('[data-role="sq-live"] input').count(), f = await fit(page); await shot("live");
-    say(/^محفظة التجاربمحاكاةالحساب الأساسيحساب الوسيط$/.test(a.sw) && b.paths === "dip" && b.extra === 0 && /200\.00/.test(v) && inp === 0 && okFit(f) && !errs.length, "٥ محفظةُ الأساسيّ: مسارُ الارتداد وحده بلا خياراتٍ إضافية، وقيمتُها تُعرض ولا تُكتب", JSON.stringify([a.sw, b.paths, b.extra, v, inp, f, errs[0]]));
+    const z = posts.at(-1) || {}, b = await see(), at = await page.locator('[data-role="su-broker"] [data-role="sqb-main"]').count();
+    say(a.stop === STOP && /213\.47/.test(cash) && n0 === 0 && mid === 0 && z.p === "capital" && z.amount === 213.47 && z.market === "us" && z.confirm === true && !b.stop && b.book === "broker" && at === 1 && okFit(f) && !errs.length, "٤ دفترُ التجريبيّ والأساسيُّ مربوط: السببُ وخطوةُ حلّه، والبدءُ بنقد الحساب بعد تأكيد — ثمّ يُفتح «حساب الوسيط» وفيه ما بدأ", JSON.stringify([a.stop, cash, z, b.stop, b.book, at, f, errs[0]]));
   }),
   scene({ mode: "both", still: true }, async ({ page, book }) => {
     const q = () => page.evaluate(() => getComputedStyle(document.querySelector(".su-books-i")).transitionDuration); const s0 = await q(); await page.emulateMedia({ reducedMotion: "no-preference" }); await book("lab"); const s1 = await q();
