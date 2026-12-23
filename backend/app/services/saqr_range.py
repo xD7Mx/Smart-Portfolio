@@ -42,6 +42,9 @@ QUOTE_M = 10, 15                                # ‏D1107: دقائقُ قرا�
 ONE_DOWN, CALLS = 0.8, 0.10                     # ‏D1116 · ‏D1118: العقدُ من حدٍّ واحد — بُعدُه من الحركة المتوقَّعة، وحصّتُه من المحفظة إلى جانب النطاق
 # ‏D1118 · ‏H096: يومُ القوّة الذي يهبط فيه VIX خمسةً بالمئة فأكثر — نجح غدُه 91–95٪ في أربعة عهودٍ منذ 1990 والعقدُ أرخصُ من حقيقته بـ10–15 نقطة، فيُشترى أقربَ وبحصّةٍ أكبر
 FEAR, FALL, HOT_DOWN, HOT_SHARE = "^VIX", -0.05, 0.7, 0.30
+# ‏D1132 (المالك 2026-12-23: «أنا أتكلّم يوم يومين تداول»): في أقوى الليالي وبأمره وحده (‏back) عددُ عقودٍ يعيد المحفظةَ إلى بدايتها — وثمنُها عند
+# حدّها الأعلى لا يجاوز سبعةَ أعشارها، وهو حدُّ أعلى نموٍّ لهذا العقد (نجح 92.1 · 92.2 · 93.0٪ في ثلاثة عهود)
+BACK_DOWN, BACK_SHARE = 0.6, 0.70
 SOLO_SHARE = 0.20                               # ‏D1120 · ‏H097: ومحفظةُ التجارب عقدُ الصعود وحده في كلّ مراحلها — نجح 92٪ من صفقاته منذ 2013
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
@@ -129,6 +132,19 @@ def choose(eq: float, cash: float, k: dict, px: float, vol: float, best: bool = 
     o, left = one(px, vol, k["lo"]), SPEND * cash - n * 100 * (k["cl"] + k["ch"])
     m = min(int(CALLS * eq / (100 * o["cap"])), int(left / (100 * o["cap"])), MAX_SETS) if o else 0
     return ([leg("C", "C", k["lo"], k["cl"], n), leg("P", "P", k["hi"], k["ch"], n)] if n else []) + ([leg("X", "C", o["k"], o["cap"], m)] if m > 0 else [])
+
+
+def regain(px: float, vol: float, need: float, eq: float, cash: float) -> list[dict]:
+    """‏D1132: عقودُ ليلةٍ واحدةٍ تردّ ما ينقص المحفظةَ عن بدايتها (‏need) — وما زاد على ستّةٍ (حدُّ الوسيط للأمر) بالدرجة التي دونها، ولا يُجاوَز الحدّ."""
+    win, room = (lambda g: 100 * (1 - g["cap"]) - FEE), min(BACK_SHARE * eq, SPEND * cash)
+    legs, o = [], one(px, vol, down=BACK_DOWN) if need > 0 else None
+    for i in ("C", "X"):
+        n = min(math.ceil(need / win(o) - 1e-9), MAX_SETS, int(room / (100 * o["cap"]) + 1e-9)) if o and need > 1e-6 else 0
+        if n < 1:
+            break
+        legs.append({"id": i, "right": "C", "k": o["k"], "cap": o["cap"], "qty": n})
+        need, room, o = need - n * win(o), room - n * 100 * o["cap"], one(px, vol, o["k"], BACK_DOWN) if n == MAX_SETS else None
+    return legs
 
 
 def cost_of(legs: list[dict]) -> float:
@@ -325,7 +341,11 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
-    pick = choose(T.equity(st), st["cash"], k, px, d["vol"], hot(d.get("fear")), solo(st))
+    eq, best = T.equity(st), hot(d.get("fear"))
+    pick = choose(eq, st["cash"], k, px, d["vol"], best, solo(st))
+    back = regain(px, d["vol"], float(st["capital"]) - eq, eq, st["cash"]) if best and T.cfg(st).get("back") and not solo(st) else []
+    back = back if cost_of(back) > cost_of(pick) else []           # ما ينقصها قليلٌ فالحجمُ المعتادُ أكبر — فيبقى
+    pick = back or pick
     if not pick:
         box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear")) and not solo(st)
         if not box and one(px, d["vol"]) is None:
@@ -342,7 +362,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     nxt = RB._next_day(datetime.fromisoformat(meta["date"]).date(), 1)
     legs = [{**g, **({} if sim else {"ref": BM.ref("main", f"rg-{meta['date']}-{g['id']}", "in")})} for g in pick]
     st["rng_q"] = q = {"date": meta["date"], "close": clock[1].isoformat(), "exp": nxt.isoformat(), "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(),
-                       "px": round(px, 2), "vol": round(d["vol"], 2), "line": round(w["line"], 2), "legs": legs, **({"sim": True} if sim else {"acct": BM.acct_of(st), "bk": {"state": "retry"}})}
+                       "px": round(px, 2), "vol": round(d["vol"], 2), "line": round(w["line"], 2), "legs": legs, **({"back": True} if back else {}), **({"sim": True} if sim else {"acct": BM.acct_of(st), "bk": {"state": "retry"}})}
     meta.update(done=True, do="order")
     if sim:
         meta["why"] = f"محاكاة على S&P 500 لجلسة {dm(q['exp'])}: {told(legs)}، وتُسجَّل بأسعار IBKR متى وصلت، وهي متأخرة ربع ساعة."
@@ -500,6 +520,7 @@ def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
                        "price": q["px"], "stop": 0.0},
                   n, [f"S&P 500 قبل الإغلاق عند {q['px']:,.2f}: فوق أعلى إغلاق في {HIGH_N} جلسة ومتوسط 200 يوم.",
                       f"يربح إن أُغلق {say(sides)} في جلسة {dm(q['exp'])}، ويُحسم وحده بإغلاقها الرسمي.",
+                      *(["بحجمٍ أكبر من المعتاد لاسترداد ما خسرته المحفظة، بأمر المالك."] if q.get("back") else []),
                       *(["على تاريخ السوق: المؤشر بإغلاقه الرسمي، وسعر العقد محسوب من VIX1D."] if q.get("replay") else [f"محاكاة بسعر عرض IBKR: {pair(s['px'] for s in sides)}."] if q.get("sim") else [])],
                   src="rng", px=px, kind="option", fee=fee, at=q.get("at") or T._iso())
         p.update(auto=True, managed=True, rng=True, sides=sides, close=q["end"], v1d=q["vol"], win=round(100 * n * len(sides) - p["cost"], 2), loss=round(100 * n * (len(sides) - 1) - p["cost"], 2),

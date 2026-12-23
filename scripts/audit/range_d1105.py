@@ -610,5 +610,48 @@ C_, s3 = acct(), state(82.0)
 tick(s3, fear=-.06)
 check(hot_ == ([("C", 727.0, 3, "C:in")], [("عند 7,270 فأعلى", 3, 240.53)], 759.47, -.06) and up_ == [59.47] and down_ == [-240.53] and [o["right"] for o in B.log] == ["C", "P", "C"] and not C_.log and "لا يكفي عقداً واحداً" in s3["rng_meta"]["why"],
       "١٣ب والأمرُ واحدٌ بثلاثة عقود يربح 59.47$ أو يخسر ثمنَه وحده، وهبوطٌ دون الحدّ يومٌ كغيره، ونقدٌ لا يكفي يُقال", [hot_, up_, down_, s3["rng_meta"]["why"]])
+
+# ١٤ العودةُ في ليلةٍ واحدة (‏D1132 · المالك 2026-12-23: «أنا أتكلّم يوم يومين تداول»): بأمر المالك وحده، وفي أقوى الليالي وحدها، وثمنُها دون سبعة أعشار المحفظة
+size = {eq: [(g_["id"], g_["k"], g_["cap"], g_["qty"]) for g_ in RG.regain(7310.0, 14.0, 1000.0 - eq, eq, eq)] for eq in (300.0, 866.7, 950.0, 1000.0, 1100.0)}
+over = []
+for v in range(5, 60):
+    for L in (5200.0, 7349.16, 7999.9):
+        for eq in (120.0, 300.0, 500.0, 700.0, 866.7, 950.0, 995.0):
+            z = RG.regain(L, float(v), 1000.0 - eq, eq, eq)
+            back_ = sum(g_["qty"] * (100 * (1 - g_["cap"]) - RG.FEE) for g_ in z)
+            full = RG.cost_of(z) + 100 > RG.BACK_SHARE * eq or all(g_["qty"] == RG.MAX_SETS for g_ in z) and len(z) == 2
+            if RG.cost_of(z) > RG.BACK_SHARE * eq + 1e-6 or any(not 1 <= g_["qty"] <= RG.MAX_SETS or g_["right"] != "C" for g_ in z) or len({g_["k"] for g_ in z}) != len(z) or not (back_ >= 1000.0 - eq - 1e-6 or full or not z):
+                over.append((L, v, eq, z))
+check(size[1000.0] == size[1100.0] == [] and size[866.7] and sum(x[3] for x in size[866.7]) > sum(x[3] for x in size[950.0]) and not over,
+      "١٤ عددُ العقود بقدر ما ينقص المحفظةَ، وستّةٌ على الأكثر لكلّ درجة، وثمنُها دون سبعة أعشارها في كلّ خوفٍ وكلّ قيمة", [size, over[:2]])
+
+
+def back_day(on_, fear, cash=866.7, vol=14.0, px_=7310.0):
+    z, s_ = acct(C=.80), state(cash, **({"back": True} if on_ else {}))
+    s_["capital"] = 1000.0
+    tick(s_, fear=fear, vol=vol, px=px_), tick(s_, mm=56, fear=fear, vol=vol, px=px_)
+    return z, s_
+
+
+(on_a, on_s), (off_a, off_s), (cold_a, cold_s), (near_a, near_s) = back_day(True, -.06), back_day(False, -.06), back_day(True, -.04), back_day(True, -.06, 995.0)
+got_ = [(o["strike"], o["qty"]) for o in on_a.log]
+won = close_at(7400.0, st0=on_s)
+lost = close_at(7000.0, st0=on_s)
+check(got_ == [(float(k_), n_) for _, k_, _, n_ in size[866.7]] and sum(o["qty"] for o in on_a.log) > sum(o["qty"] for o in off_a.log) and all(o["right"] == "C" for o in on_a.log)
+      and [o["qty"] for o in cold_a.log] == [o["qty"] for o in back_day(False, -.04)[0].log] and [o["qty"] for o in near_a.log] == [o["qty"] for o in back_day(False, -.06, 995.0)[0].log]
+      and T.equity(won) > 966 and T.equity(lost) > .28 * 866.7 and any("بأمر المالك" in x for p_ in on_s["positions"] for x in p_["why"]) and not any("بأمر المالك" in x for p_ in off_s["positions"] for x in p_["why"]),
+      "١٤ب بأمره وفي أقوى الليالي وحدها، ويبقى الحجمُ المعتادُ في غيرها ومتى كان ما ينقصها قليلاً", [got_, [o["qty"] for o in off_a.log], [o["qty"] for o in cold_a.log], round(T.equity(won), 2), round(T.equity(lost), 2)])
+OLD_LOAD, no_ = T.load, []
+for mk, live_ in (("lab", False), ("sa", False), ("us", True), ("us", False)):
+    T._live = lambda _v=live_: _v
+    s_ = T.fresh(1000.0, True, mk)
+    T.load = lambda *a, _s=s_, **k: _s
+    try:
+        go(T.settings({"back": True}, mk), at(23, 10, 0))
+        no_.append(bool(T.cfg(s_).get("back")))
+    except ValueError as e:
+        no_.append(str(e))
+T.load, T._live = OLD_LOAD, (lambda: BK_LIVE())
+check(all(isinstance(x, str) and "محفظة صقر الأمريكية وحدها" in x for x in no_[:3]) and no_[3] is True and not T.cfg(state()).get("back"), "١٤ج والمفتاحُ لمحفظة صقر الأمريكية وحدها — لا للتجارب ولا للسعوديّ ولا للحساب الأساسيّ — وموقوفٌ حتى يأمر به المالك", no_)
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

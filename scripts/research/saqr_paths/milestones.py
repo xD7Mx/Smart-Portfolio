@@ -4,6 +4,7 @@
 المؤشّرُ والأسهمُ أسعارُها حقيقيّة، وسعرُ العقد محسوبٌ من منحنى ‏range_daily.   python milestones.py
   order   بعمولة الحساب الأساسيّ (‎2.29$ لكلّ أمر شراءٍ أو بيع، قولُ المالك 2026-12-23): ومن أيّ مبلغٍ تستحقّ أسهمُ الارتداد عمولتَها
   back [من] [إلى]   متى تعود محفظةٌ خاسرةٌ إلى بدايتها والمؤشّرُ تحت متوسّط 200 يومٍ بأقلّ من 3٪ (المالك 2026-12-23: «محفظة صقر… تحويلها للربحية هو أقوى برهان»)
+  night [من] [إلى]  ليلةٌ واحدةٌ من أقوى الليالي بحجمٍ يعيدها (‏D1132)
 """
 import os
 import sys
@@ -94,8 +95,32 @@ def back(W, eq=866.70, goal=1000.0):
     A.RISK, A.RISK_ONE, A.CALLS, A.HOT_SHARE, A.SOLO_SHARE = keep
 
 
+def night(W, eq=866.70, goal=1000.0):
+    """‏D1132: ليلةٌ واحدةٌ من أقوى الليالي بحجم ‏regain: كم نجحت، وأين تقف المحفظةُ بعدها رابحةً وخاسرة — وبعقودٍ أغلى."""
+    D, _, _ = W
+    H, yr = D.sig & D.hot & ~np.isnan(D.x1), np.array([int(x[:4]) for x in D.d])
+    for nm, c in R.CURVE.items():
+        book = R.Book(D, W[1], [], c, R.AR.choose)
+        for a, b in ((1990, 2012), (2013, 2021), (2022, 2026)):
+            I, X = [i for i in np.where(H)[0] if a <= yr[i] <= b], []
+            for i in I:
+                cost = pay = n = 0.0
+                for g in R.AR.regain(R.LEVEL, D.v1[i], goal - eq, eq, eq):
+                    x, w = book._leg(i, g["right"], g["k"])
+                    if x <= g["cap"]:
+                        cost, pay, n = cost + 100 * g["qty"] * x, pay + 100 * g["qty"] * w, n + g["qty"]
+                if n:
+                    X.append((n, cost, eq + pay - cost))
+            X = np.array(X)
+            up = X[:, 2] > eq
+            print(f"{nm} · {a}–{b}: {len(I)} ليلة، اشترى في {len(X)} · نجح {up.mean():.1%} · {X[:, 0].mean():.1f} عقود بـ{X[:, 1].mean():.0f}$ · إن ربح {np.median(X[up, 2]):,.0f}$ وبلغ {goal:,.0f}$ في {(X[up, 2] >= goal).mean():.0%} · "
+                  f"إن خسر {np.median(X[~up, 2]) if (~up).any() else np.nan:,.0f}$ · المتوسّط {X[:, 2].mean() - eq:+.0f}$")
+
+
 def main():
     W = R.with_rebound()
+    if sys.argv[1:2] == ["night"]:
+        return night(W, *map(float, sys.argv[2:4]))
     if sys.argv[1:2] == ["back"]:
         return back(W, *map(float, sys.argv[2:4]))
     D, _, busy = W

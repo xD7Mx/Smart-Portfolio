@@ -511,6 +511,7 @@ jobs:
                 us:trend|us:trend-off) ;;   # ‏D1025: قاعدةُ الاتّجاه المقيسةُ على 22 سنة
                 us:vol|us:vol-off) ;;   # ‏D1032: زخمُ الحجم
                 us:gap|us:gap-off) ;;   # ‏D1131: مسارُ الفجوة
+                us:back|us:back-off) ;;   # ‏D1132: العودةُ في ليلةٍ واحدة — بأمر المالك
                 lab:on|lab:off|lab:fwd|lab:fwd-off|lab:trend|lab:trend-off|lab:vol|lab:vol-off) ;;   # ‏D1107: محفظةُ التجارب
                 us:trend=[0-9]*) case "${P#*=}" in *[!0-9]*) echo "حدٌّ غيرُ مقبول: [$P]"; exit 2 ;; esac ;;   # ‏D1025: مع حدّ الصفقة
                 *) echo "صيغةٌ غيرُ مقبولة: [$P] — us:off · us:on · us:fwd · us:fwd-off · us:gap · us:gap-off"; exit 2 ;;

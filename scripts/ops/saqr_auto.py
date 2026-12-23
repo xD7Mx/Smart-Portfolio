@@ -34,7 +34,7 @@ async def set_auto(client, market: str, on) -> dict:
             on, pt = "trend", int(on.split("=", 1)[1])
         body = ({"fwd": True} if on == "fwd" else {"fwd": False} if on == "fwd-off" else {"trend": True} if on == "trend"
                 else {"trend": False} if on == "trend-off" else {"vol": True} if on == "vol"
-                else {"vol": False} if on == "vol-off" else {"gap": on == "gap"} if on in ("gap", "gap-off") else {"auto": on})   # ‏D1131: ومسارُ الفجوة
+                else {"vol": False} if on == "vol-off" else {on.split("-")[0]: "-" not in on} if on in ("gap", "gap-off", "back", "back-off") else {"auto": on})   # ‏D1131 · ‏D1132: ومسارُ الفجوة، والعودةُ في ليلةٍ واحدة
         if pt:
             body["per_trade"] = pt
         r1 = await client.post("/api/v1/market/saqr/settings", json={**body, "market": market}, headers=H)
@@ -56,16 +56,17 @@ async def main(market: str, on) -> int:
     sb, sa = b.get("settings") or {}, a.get("settings") or {}
     pt = int(on.split("=", 1)[1]) if isinstance(on, str) and on.startswith("trend=") else None
     on = "trend" if pt else on
-    print(f"قبل: آليّ {sb.get('auto')} · أماميّ {sb.get('fwd')} · اتّجاه {sb.get('trend')} · زخم {sb.get('vol')} · فجوة {sb.get('gap')} · حدُّ الصفقة {sb.get('per_trade')} · النقد {b.get('cash')} · مراكز {len(b.get('positions') or [])}")
-    print(f"بعد: آليّ {sa.get('auto')} · أماميّ {sa.get('fwd')} · اتّجاه {sa.get('trend')} · زخم {sa.get('vol')} · فجوة {sa.get('gap')} · حدُّ الصفقة {sa.get('per_trade')} · النقد {a.get('cash')} · مراكز {len(a.get('positions') or [])}")
-    same = {k: v for k, v in sb.items() if k not in ("auto", "fwd", "trend", "vol", "gap", "per_trade")} == {k: v for k, v in sa.items() if k not in ("auto", "fwd", "trend", "vol", "gap", "per_trade")}
+    print(f"قبل: آليّ {sb.get('auto')} · أماميّ {sb.get('fwd')} · اتّجاه {sb.get('trend')} · زخم {sb.get('vol')} · فجوة {sb.get('gap')} · عودة {sb.get('back')} · حدُّ الصفقة {sb.get('per_trade')} · النقد {b.get('cash')} · مراكز {len(b.get('positions') or [])}")
+    print(f"بعد: آليّ {sa.get('auto')} · أماميّ {sa.get('fwd')} · اتّجاه {sa.get('trend')} · زخم {sa.get('vol')} · فجوة {sa.get('gap')} · عودة {sa.get('back')} · حدُّ الصفقة {sa.get('per_trade')} · النقد {a.get('cash')} · مراكز {len(a.get('positions') or [])}")
+    same = {k: v for k, v in sb.items() if k not in ("auto", "fwd", "trend", "vol", "gap", "back", "per_trade")} == {k: v for k, v in sa.items() if k not in ("auto", "fwd", "trend", "vol", "gap", "back", "per_trade")}
     same = same and (sa.get("per_trade") == pt if pt else sb.get("per_trade") == sa.get("per_trade")) and b.get("cash") == a.get("cash")
     if on == "vol":
         ok, msg = sa.get("vol") is True and not sa.get("auto") and same, "✔ زخمُ الحجم يعمل بجانب المسارين"
     elif on == "vol-off":
         ok, msg = not sa.get("vol") and same, "✔ زخمُ الحجم موقوف"
-    elif on in ("gap", "gap-off"):
-        ok, msg = bool(sa.get("gap")) is (on == "gap") and same, "✔ مسارُ الفجوة " + ("يعمل" if on == "gap" else "موقوف")
+    elif on in ("gap", "gap-off", "back", "back-off"):
+        k, want = on.split("-")[0], "-" not in on
+        ok, msg = bool(sa.get(k)) is want and same, {"gap": "✔ مسارُ الفجوة: ", "back": "✔ العودةُ في ليلةٍ واحدة: "}[k] + ("تعمل" if want else "إيقاف")
     elif on == "trend":
         ok, msg = sa.get("trend") is True and not sa.get("auto") and not sa.get("fwd") and same, "✔ قاعدةُ الاتّجاه تعمل (والصيدُ المعتادُ والاختبارُ الأماميُّ موقوفان)"
     elif on == "trend-off":
@@ -83,8 +84,8 @@ async def main(market: str, on) -> int:
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
     m, _, v = arg.partition(":")
-    if m not in ("us", "sa", "lab") or not (v in ("on", "off", "fwd", "fwd-off", "trend", "trend-off", "vol", "vol-off", "gap", "gap-off")
+    if m not in ("us", "sa", "lab") or not (v in ("on", "off", "fwd", "fwd-off", "trend", "trend-off", "vol", "vol-off", "gap", "gap-off", "back", "back-off")
                                      or re.fullmatch(r"trend=\d{2,7}", v)):
-        print("الصيغة: us:off · us:on · us:fwd · us:fwd-off · us:trend · us:trend-off · us:trend=1500 · us:vol · us:vol-off · us:gap · us:gap-off")
+        print("الصيغة: us:off · us:on · us:fwd · us:fwd-off · us:trend · us:trend-off · us:trend=1500 · us:vol · us:vol-off · us:gap · us:gap-off · us:back · us:back-off")
         sys.exit(2)
-    sys.exit(asyncio.run(main(m, v if v.startswith(("fwd", "trend", "vol", "gap")) else v == "on")))
+    sys.exit(asyncio.run(main(m, v if v.startswith(("fwd", "trend", "vol", "gap", "back")) else v == "on")))

@@ -374,6 +374,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["rng"]:
             c["auto"] = False
         done.append("النطاق اليومي: " + ("يعمل — في يوم القوة يشتري نطاقاً لمؤشر S&P 500 يُحسم بإغلاق الجلسة القادمة" if c["rng"] else "موقوف — والمركز القائم يُحسم بإغلاق جلسته"))
+    if upd.get("back") is not None:                          # ‏D1132 (المالك 2026-12-23: «انا اتكلم يوم يومين تداول»)
+        if st.get("market", "us") != "us" or main_book(st):
+            raise ValueError("العودة في ليلة واحدة لمحفظة صقر الأمريكية وحدها.")
+        c["back"] = bool(upd["back"])
+        done.append("العودة في ليلة واحدة: " + ("تعمل — في أقوى ليالي القوة يشتري عقوداً تعيد المحفظة إلى بدايتها إن ربحت" if c["back"] else "موقوفة — حجم الصفقة المعتاد"))
     if "broker" in upd and upd["broker"] is not None:        # ‏D1071: إرسالُ أوامر صقر إلى حساب IBKR التجريبيّ — والإيقافُ يُعيد ما أوقفه الخطأُ آلياً
         c["broker"] = bool(upd["broker"])
         if c["broker"]:
