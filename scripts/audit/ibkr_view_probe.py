@@ -17,3 +17,11 @@ print("مراكز:", len(s.get("positions") or []), "· أوامرُ معلّق�
 for h in (s.get("history") or [])[:5]:
     print("   ", h.get("t"), h.get("side"), h.get("sym"), h.get("sec"), h.get("status"), h.get("filled"), "/", h.get("qty"), "·", h.get("avg"))
 print("الخطأ:", v.get("err"))
+if s.get("paper") and str(s.get("account") or "").startswith("DU"):       # التجريبيُّ وحده: ما ينتظر من أوامره وما نُفّذ، وصيدُ اليوم بخروجه
+    for o in s.get("orders") or []:
+        print("  ينتظر:", o.get("ref"), o.get("side"), o.get("sym"), o.get("sec"), o.get("strike") or "", o.get("right") or "", o.get("expiry") or "", "·", o.get("type"), o.get("lmt"), "·", o.get("status"))
+    for f in s.get("fills") or []:
+        print("  نُفّذ:", f.get("t"), f.get("ref"), f.get("side"), f.get("qty"), f.get("sym"), f.get("sec"), f.get("strike") or "", f.get("right") or "", "·", f.get("px"), "· العمولة", f.get("fee"))
+    from app.services import broker_hunt as HU     # noqa: E402
+    for r in HU.load()["rows"][-3:]:
+        print("  صيد:", r["id"], r.get("strike"), r.get("type"), r.get("expiry"), {k: x for k, x in r["bk"].items() if k != "sleeve"})
