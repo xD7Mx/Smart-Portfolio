@@ -42,7 +42,7 @@ export type RngMeta = { date?: string; at?: string; err?: string | null; why?: s
   order?: { qty: number; name: string; exp: string; cost: number } | null };
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
 export type SGoal = { pct: number | null; was: number; next: number; value?: number | null; left?: number | null; steps?: number[]; n?: number; open?: boolean };
-export type SGoals = { total: SGoal; week: SGoal; day: SGoal };
+export type SGoals = { total: SGoal; week: SGoal; month?: SGoal; day: SGoal };
 /* ‏D1104: عائدُ كلّ أسبوعٍ من عمر المحفظة كما يحسبه الخادم (بلا أثر الإيداع والسحب) */
 export type SWeek = { from: string; to: string; pct: number | null; pl: number; now?: boolean };
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */

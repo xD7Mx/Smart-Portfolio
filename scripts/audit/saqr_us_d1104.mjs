@@ -67,8 +67,8 @@ const ST = (m, mode, set) => {
   if (m === "sa") return { ...base, positions: [], closed: [], n_closed: 0, settings: { hi52: true }, path_caps: { hi52: { full: 10000, mode: "scale" } } };
   return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null } },
     weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: -13.33, pl: -133.3 }, { from: "2026-12-21", to: "2026-12-25", pct: many ? 59.9 : 0, pl: 0, now: true }],
-    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(59.9, 50, 100), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
-      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 30), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
+    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(59.9, 50, 100), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
+      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 6, { left: 52 }), month: goal(-13.33, 0, 8, { left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
 };
 const BK = { linked: true, connected: true, stale: null, err: null, health: { readonly: false, live: false }, snapshot: { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 4e4), summary: { NetLiquidation: 1015842.87, TotalCashValue: 1014179.79, BuyingPower: 4056719.15, UnrealizedPnL: 0, RealizedPnL: 0 },
   pnl: { daily: 0, unreal: 0, real: 0 }, positions: [{ sym: "XSPBW", sec: "OPT", right: "C", strike: 737, expiry: "20261223", mult: 100, conId: 1, local: "x", ccy: "USD", qty: 1, avg: 80.18, px: 0.86, mv: 86, upnl: 5.82, rpnl: 0 }], orders: [], fills: [], history: [] } };
@@ -161,7 +161,7 @@ async function main([label, vp, theme]) {
     const home = await page.evaluate(() => ({ rungs: [...document.querySelectorAll('[data-role="su-rung"]')].map(r => r.textContent.trim() + (r.dataset.next ? "*" : "")).join(" "), left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(),
       goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(g => g.dataset.k + ":" + g.textContent.replace(/\s+/g, " ").trim()), wk: [...document.querySelectorAll('[data-role="su-week"]')].map(w => w.dataset.tone).join(), wn: document.querySelector('[data-role="su-weeks-n"]')?.textContent.replace(/\s+/g, " ").trim(),
       facts: document.querySelectorAll('[data-role="su-facts"] > div').length, eq: document.querySelector('[data-role="su-equity"]')?.textContent, net: document.querySelector('[data-role="su-net"] b')?.textContent.trim(), curve: document.querySelector('[data-role="su-curve"]')?.dataset.up }));
-    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "+30%* +50% +100% +200% +300% +500%" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\+30%0\.0% هذا الأسبوع/.test(home.goals[0]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[1]) && home.wk === "neg,flat"
+    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "+30%* +50% +100% +200% +300% +500%" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\+6%0\.0% هذا الأسبوع\s*يبقى \$52\.00/.test(home.goals[0]) && /^month:هدف الشهر\+8%-13\.3% هذا الشهر\s*يبقى \$213\.30/.test(home.goals[1]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[2]) && home.wk === "neg,flat"
         && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0", `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من ‎+30٪، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
     const fits = [await fit(page)];
     await shot("dash");
@@ -244,7 +244,7 @@ await pool(3, [
     const g = await page.evaluate(() => ({ left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(), next: document.querySelector('[data-role="su-rung"][data-next]')?.textContent.trim(), w: +document.querySelector('[data-role="su-rung"][data-next] i i').style.width.replace("%", ""),
       goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(x => x.dataset.was).join() }));
     await shot("many");
-    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "50,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
+    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "50,8,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
   }),
   /* ‏D1106 (المالك 2026-12-22): «كشفُ حسابٍ للصفقات… محدّدَ التاريخ أو كاملاً» */
   ...[[PHONE, "dark"], [SMALL, "light"], [DESK, "light"]].map(([vp, theme]) => () => scene({ vp, theme, stmt: [4, 3, 2, 1].map(i => ({ no: `SQ-2026-000${i}`, from: "2026-11-01", to: "2026-11-30", full: i === 4, issued: `2026-12-0${i}T18:00:00+00:00`, name: i === 4 ? "الاسم المحفوظ" : "", n: i - 1, net: 12.5 * i })) }, async ({ page, T, go, shot, posts, errs }) => {

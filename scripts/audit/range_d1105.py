@@ -478,6 +478,15 @@ st["cash"] = 1300.0
 g30 = T.goals(st, now.astimezone(UTC))
 check(g["total"]["next"] == 30 and g["total"]["was"] == 0 and abs(g["total"]["value"] - 1300) < 1 and abs(g["total"]["left"] - (g["total"]["value"] - 866.70)) < 0.02 and len(g["total"]["steps"]) == 6 and g["day"] == {"pct": None, "was": 0, "next": 30, "n": 0, "open": False}
       and g30["total"]["was"] == 30 and g30["total"]["next"] == 50 and g30["week"]["was"] == 30, "١١ب من رأس المال لا من القاع: 866.70$ من 1,000$ يبقى لها حتى 1,300$ — ومتى بُلغت ظهرت التالية", g["total"])
+st["cash"] = 1000.0
+g0, st["cash"] = T.goals(st, now.astimezone(UTC)), 1070.0
+g7 = T.goals(st, now.astimezone(UTC))
+jan = dt.datetime(2027, 1, 4, 15, 0, tzinfo=now.tzinfo).astimezone(UTC)          # شهرٌ جديدٌ يبدأ من قيمتها في آخر سابقه
+st["equity"] = [[at(23, 15, 0).astimezone(UTC).isoformat(), 1070.0]]
+st["cash"] = 1155.6
+gj = T.goals(st, jan)
+check((g0["week"]["next"], g0["month"]["next"], g0["total"]["next"]) == (6, 8, 30) and abs(g0["week"]["left"] - 60) < .02 and abs(g0["month"]["left"] - 80) < .02 and (g7["week"]["was"], g7["week"]["next"], g7["month"]["was"], g7["month"]["next"]) == (6, 20, 0, 8)
+      and abs(gj["month"]["pct"] - 8) < .01 and (gj["month"]["was"], gj["month"]["next"]) == (8, 15) and abs(gj["total"]["pct"] - 15.56) < .01, "١١و ‏D1144 هدفا الأسبوع والشهر ممّا يُبلغ (‎+6٪ ثمّ ‎+20٪ · ‎+8٪ ثمّ ‎+15٪)، والشهرُ يبدأ من قيمتها في آخر سابقه", [g0["week"], g7["month"], gj["month"]])
 T.save = lambda s: None
 st = T.fresh(1000.0, True, "us")
 T.fund(st, -500.0)

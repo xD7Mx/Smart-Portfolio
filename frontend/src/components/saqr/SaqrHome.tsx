@@ -38,15 +38,15 @@ const up = (v: number) => `+${v.toLocaleString("en-US")}%`;
 const filled = (g: SGoal) => (g.pct == null ? 0 : Math.max(0, Math.min(1, (g.pct - g.was) / (g.next - g.was))) * 100);
 const Hit = ({ v }: { v: number }) => <span className="su-hit"><Check size={13} aria-hidden /> تحقّق <Num v={up(v)} /></span>;
 
-/** سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪… وبلا حدودٍ للنسبة العليا») — سلّمُ المحفظة كلِّها، وتحته هدفُ أسبوعها وهدفُ صفقة يومها.
+/** سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪… وبلا حدودٍ للنسبة العليا») — سلّمُ المحفظة كلِّها، وتحته هدفا أسبوعها وشهرها (‏D1144) وهدفُ صفقة يومها.
     كلُّ درجةٍ تُبلغ تظهر التي تليها وحدها، ولا درجةَ أخيرة */
 export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
   const usd = money(ccy), t = g.total;
-  const one = (k: "week" | "day", name: string, txt: ReactNode) => (
-    <div className="su-goal" data-role="su-goal" data-k={k} data-was={g[k].was}>
-      <span className="su-lab">{name}</span><b className="su-goal-t"><Num v={up(g[k].next)} /></b>
-      <i className="su-goal-b" aria-hidden><i style={{ width: `${filled(g[k])}%` }} /></i>
-      <span className="su-goal-n">{txt}{g[k].was > 0 && <Hit v={g[k].was} />}</span>
+  const one = (k: "week" | "month" | "day", x: SGoal, name: string, txt: ReactNode) => (
+    <div className="su-goal" data-role="su-goal" data-k={k} data-was={x.was}>
+      <span className="su-lab">{name}</span><b className="su-goal-t"><Num v={up(x.next)} /></b>
+      <i className="su-goal-b" aria-hidden><i style={{ width: `${filled(x)}%` }} /></i>
+      <span className="su-goal-n">{txt}{x.left != null && <span>يبقى <Num v={usd(x.left)} /></span>}{x.was > 0 && <Hit v={x.was} />}</span>
     </div>
   );
   const now = (x: SGoal, of: string) => <span><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b> {of}</span>;
@@ -58,8 +58,9 @@ export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
         {(t.steps || [t.next]).map((x, i) => <li key={x} data-role="su-rung" data-next={i ? undefined : "1"}><i aria-hidden><i style={{ width: `${i ? 0 : filled(t)}%` }} /></i><b><Num v={up(x)} /></b></li>)}
       </ol>
       <div className="su-goals2">
-        {one("week", "هدف الأسبوع", now(g.week, "هذا الأسبوع"))}
-        {one("day", "هدف اليوم", g.day.n ? now(g.day, g.day.open ? "على المركز المفتوح" : "على صفقة اليوم") : <span>لا توجد صفقة اليوم</span>)}
+        {one("week", g.week, "هدف الأسبوع", now(g.week, "هذا الأسبوع"))}
+        {g.month && one("month", g.month, "هدف الشهر", now(g.month, "هذا الشهر"))}
+        {one("day", g.day, "هدف اليوم", g.day.n ? now(g.day, g.day.open ? "على المركز المفتوح" : "على صفقة اليوم") : <span>لا توجد صفقة اليوم</span>)}
       </div>
     </section>
   );
