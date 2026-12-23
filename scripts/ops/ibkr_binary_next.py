@@ -2,7 +2,7 @@
 عقدَ اليوم مسعَّراً بفارق سنتٍ إلى ثلاثة، وعقدَ الغد بلا طلبٍ ولا عرض. قراءةٌ وحدها بعميلٍ مستقلّ، بلا أمر:
   ١ ساعاتُ تداول كلّ أجلٍ كما تقولها IBKR
   ٢ طلبُ عقد الغد وعرضُه (متأخّرَين ربعَ ساعة — والحيُّ والمجمَّدُ لا يعطيهما اشتراكُنا، 2026-12-23)
-  ٣ وبديلُه من عقود XSP العاديّة للأجل نفسِه: ثمنُ «المؤشّر عند K فأعلى» من عقدَين بينهما نقطة
+  ٣ وبديلُه من عقود XSP العاديّة للأجل نفسِه: بيعُ بوتِ K وشراءُ بوتِ K−1 (أو K−2) — ربحُه ربحُ «المؤشّر عند K فأعلى» نفسُه
   ٤ ومتى ظهر سوقُ عقد اليوم أمس: شموعُه ونبضاتُه التاريخيّة إن أعطتها البوّابة
 """
 import asyncio
@@ -99,18 +99,19 @@ async def main():
             q = await read(ib, cs, kind)
             print(f"   {e} · {name}: " + " · ".join(f"{k:g}C {s2(v[0])}/{s2(v[1])} حجم {v[2] if ok(v[2]) else '—'}/{v[3] if ok(v[3]) else '—'} آخر {s2(v[4])} إغلاق {s2(v[5])} [{v[6]}]" for (k, _), v in q.items()))
         opt = {}
-        for k in sorted({y for k in ks for y in (k, k - 1)}):
-            opt[k] = Option("XSP", e, k, "C", "CBOE", "100", "USD", tradingClass="XSP")
+        for k in range(int(spot) - 13, int(spot) + 3):
+            opt[float(k)] = Option("XSP", e, float(k), "P", "CBOE", "100", "USD", tradingClass="XSP")
         await ib.qualifyContractsAsync(*opt.values())
         opt = {k: c for k, c in opt.items() if c.conId}
         q = await read(ib, opt, 3)
-        print(f"   {e} · عقودُ XSP العاديّة (متأخّرة): " + " · ".join(f"{k:g}C {s2(v[0])}/{s2(v[1])}" for k, v in q.items()))
-        line = []
-        for k in ks:
-            if k in q and k - 1 in q and ok(q[k][0]) and ok(q[k - 1][1]) and ok(q[k][1]) and ok(q[k - 1][0]):
-                lo, hi = q[k - 1], q[k]
-                line.append(f"{k:g}: وسط {(lo[0] + lo[1] - hi[0] - hi[1]) / 2:.2f} شراءٌ بالعرض {lo[1] - hi[0]:.2f}")
-        print("   وثمنُ «عند K فأعلى» منها:", " · ".join(line) or "—")
+        print(f"   {e} · بوتُ XSP العاديّ (متأخّر): " + " · ".join(f"{k:g}P {s2(v[0])}/{s2(v[1])}" for k, v in q.items()))
+        for w in (1, 2):
+            line = []
+            for k in sorted(q):
+                a, z = q[k], q.get(k - w)
+                if z and all(ok(x) for x in (a[0], a[1], z[0], z[1])):
+                    line.append(f"{k:g} ({(k / spot - 1) * 100:+.2f}%): {(a[0] + a[1] - z[0] - z[1]) / 2:.3f} ← {a[0] - z[1]:.2f}")
+            print(f"   بيعُ K وشراءُ K−{w} (الوسط ← فوراً): ", " · ".join(line) or "—")
     print("أخطاء:", dict(list(errs.items())[:8]))
     ib.disconnect()
 
