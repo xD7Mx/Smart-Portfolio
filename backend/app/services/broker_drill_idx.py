@@ -8,6 +8,7 @@
 - ‏D1137 (2026-12-23): الأمرُ عقدان عاديّان على XSP معاً (‏saqr_spread) لا العقدُ الثنائيّ — فليس للثنائيّ بائعٌ لجلسة الغد في مساء اليوم، وامتحانُه لا يُنفَّذ منه شيء.
 - خمسةُ أوامرَ في الليلة، كلٌّ منها عقدان: عند حدّ أقوى الليالي وحوله درجةً ودرجتين — بعلامة الامتحان فلا تمسّ محفظةَ صقر ولا نتائجَه. ‏D1136 (المالك: «فأنا متأخّرٌ يومين عملٍ عن
   الدخول بمالٍ حقيقيّ»): كانت اثنين ثمّ أربعة، وبالخمسة يكتمل الامتحانُ في ليلتين.
+- ‏D1145 (2026-12-23): أوّلُ ليلةٍ نُفّذ فيها أربعةٌ من خمسة، وبخمسةٍ بعدها تنقص العشرُ واحداً فتتأخّر ليلةً كاملة — فما لم يُشترَ يُعوَّض بسادسٍ في الليلة التالية.
 - وحدُّ سعر الامتحان (‏LIMIT) أوسعُ من حدّ المسار ليُنفَّذ كلَّ ليلة: الامتحانُ للتنفيذ والحسم لا للربح. وحدُّ المسار نفسُه محفوظٌ مع كلّ أمر (‏rule)، فيُعرف أكان المسارُ يشتري بذاك السعر.
 - العمليةُ النظيفة: أمرٌ وصل، ونُفّذ بحدّه فأدنى، ووُجد عقداه في الحساب في يوم حسمه، وحُسم بإغلاق المؤشّر الرسميّ — ربح أم خسر.
 - وأمرٌ لم يصل، أو عقدٌ نُفّذ وليس في الحساب، أو بقي فيه بعد انتهائه، خطأٌ يُعيد العدَّ من الصفر. وما طلب السوقُ فيه أكثرَ من الحدّ ليس خطأً ولا عملية.
@@ -24,7 +25,8 @@ from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
 NEED = 10                                       # عملياتٌ متتاليةٌ بلا خطأ تنفيذ
-WAYS = (("a", 0), ("b", -1), ("c", 1), ("d", -2), ("e", 2))   # أوامرُ الليلة: حدُّ أقوى الليالي ثمّ ما حوله بدرجات XSP
+WAYS = (("a", 0), ("b", -1), ("c", 1), ("d", -2), ("e", 2), ("f", 3))   # أوامرُ الليلة: حدُّ أقوى الليالي ثمّ ما حوله بدرجات XSP
+NIGHT = 5                                       # وسادسُها يعوّض ما لم يُشترَ في الليلة السابقة وحده
 LIMIT = 0.95                                    # أعلى كلفةٍ يقبلها أمرُ الامتحان من الدولار الذي يدفعه
 FEE_S = 180                                     # أقصى انتظارٍ لخبر العمولة بعد الإغلاق
 
@@ -52,7 +54,7 @@ def view() -> dict | None:
         return None
     d = load()
     return {"clean": d["clean"], "need": NEED, "done": bool(d["done"]), "why": d["why"],
-            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"][-len(WAYS):])]}
+            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"]) if r["date"] == d["rows"][-1]["date"]]}
 
 
 def _open(d: dict) -> list[dict]:
@@ -163,7 +165,7 @@ async def _settle(d: dict, now: datetime) -> None:
 
 async def _quotes(d: dict, now: datetime) -> None:
     """كلفةُ العقدين فوراً وبالانتظار (‏ask · bid) كما كانت في دقائق الشراء (تصل متأخّرةً ربعَ ساعة): بها يُعرف كم يوفّر أمرٌ أصبر. وتعذّرُها لا يغيّر شيئاً."""
-    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and r["state"] in ("held", "missed") and "ask" not in r]
+    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and r["state"] in ("held", "missed") and "ask" not in r and r["id"] != "f"]   # والوسيطُ يقرأ ستّةَ عقودٍ في المرّة
     if not rows or not RG.QUOTE_M[0] <= (now - datetime.fromisoformat(rows[0]["close"])).total_seconds() / 60 < RG.QUOTE_M[1]:
         return
     ks = sorted({float(k) for r in rows for k in (r["k"], r["k"] - SS.WIDE)})[:6]
@@ -216,7 +218,9 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
     base = {"date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(),
             "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "right": "P", "qty": 1, "state": "retry"}
     o, new = RG.one(x["px"], x["vol"], down=RG.HOT_DOWN), []
-    for i, far in WAYS[:max(0, NEED - d["clean"] - sum(1 for r in d["rows"] if r["state"] == "held"))] if o else ():   # وما يُتمّ العشرَ لا يُشترى بعده
+    left = NEED - d["clean"] - sum(1 for r in d["rows"] if r["state"] == "held")       # وما يُتمّ العشرَ لا يُشترى بعده
+    short = sum(1 for r in d["rows"] if r["state"] == "missed" and r["date"] == d["rows"][-1]["date"])
+    for i, far in WAYS[:max(0, min(left, NIGHT + short))] if o else ():
         k = o["k"] + far
         new.append({**base, "id": i, "k": k, "cap": LIMIT, "rule": SS.limit(x["px"], x["vol"], k), "ref": BM.ref("test", f"idx-{today}-{i}", "in")})
     if o is None:
