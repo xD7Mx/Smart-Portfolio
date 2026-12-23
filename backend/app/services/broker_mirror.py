@@ -501,6 +501,7 @@ async def halt(st: dict) -> list[str]:
     if not BK.configured() or acct_of(st) == "sim" or mismatch(st):   # ‏D1107: ولا يُلغى في حسابٍ ليس حسابَه
         return []
     from app.services import broker_drill as BD
+    from app.services import broker_drill_idx as BX
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
     refs = ["saqr:test"] + ([q["ref"]] if q.get("ref") and q["side"] == "BUY" else [])
     if len(refs) > 1:
@@ -509,6 +510,7 @@ async def halt(st: dict) -> list[str]:
         g["halted"] = True
         refs.append(g["legs"][0]["ref"].rsplit("-", 1)[0])
     BD.halted()
+    BX.halted()                                                   # ‏D1130: وعقدا الامتحان ببادئته نفسِها
     said = [await BK.cancel(r) for r in refs]
     if any(err for _, err in said):
         return ["ولم يصل طلبُ إلغاء المشتريات المعلّقة إلى IBKR"]

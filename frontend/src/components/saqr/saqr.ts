@@ -151,7 +151,11 @@ export type BkSnap = { account: string; paper: boolean; ccy: string | null; at: 
 export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed: number; wins: number; pl: number; open: number; slip: number[] };
 export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; held?: string | null; main: SleeveAgg;
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
-  drill?: { clean: number; need: number; done: boolean; why: string | null } | null };   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
+  drill?: { clean: number; need: number; done: boolean; why: string | null } | null;   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
+  drill_idx?: DrillIdx | null };
+/* ‏D1130: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه للدولار الواحد، وما دفعه */
+export type DrillIdx = { clean: number; need: number; done: boolean; why: string | null;
+  rows: { k: number; exp: string; state: string; px: number | null; paid: number | null; pl: number | null }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {

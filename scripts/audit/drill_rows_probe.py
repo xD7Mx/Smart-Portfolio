@@ -6,9 +6,11 @@ import sys
 
 sys.path.insert(0, "/app")
 from app.services import broker_drill as BD        # noqa: E402
+from app.services import broker_drill_idx as BX    # noqa: E402
 from app.services import broker_ibkr as BK         # noqa: E402
 from app.services import saqr_trader as T          # noqa: E402
 
+NIGHT = {"retry": "لم يصل بعد", "sent": "في السوق", "held": "نُفّذ وبانتظار الحسم", "done": "حُسم", "missed": "لم يُشترَ", "lost": "ليس في الحساب"}
 STATE = {"retry": "لم يصل بعد", "sent": "في المزاد", "done": "نُفّذ", "missed": "لم يُنفَّذ"}
 
 
@@ -22,6 +24,11 @@ async def main():
     for x in BD.load()["rows"][-4:]:
         print(f"  {x['date']} · {'شراء' if x['side'] == 'BUY' else 'بيع'} {x['qty']} {x['fund']} بحدّ {x['lmt']}: {STATE.get(x['state'], x['state'])}"
               + (f" بسعر {x['px']} · الإغلاقُ الرسميّ {x.get('official')} · العمولة {x.get('fee')}$" if x["state"] == "done" else "") + (f" ({x['err']})" if x.get("err") else ""))
+    d = BX.load()                                                 # ‏D1130: العقدُ اليوميّ
+    print(f"امتحانُ العقد اليوميّ: {d['clean']} من {BX.NEED}" + (" · اكتمل" if d["done"] else ""), "· " + d["why"] if d["why"] else "")
+    for x in d["rows"][-6:]:
+        print(f"  {x['date']} · كول {x['k'] * 10:,.0f} لجلسة {x['exp']} بحدّ {x['cap']}: {NIGHT.get(x['state'], x['state'])}" + (f" · الثمن {x['px']} · العمولة {x.get('fee')}$" if x.get("px") else "")
+              + (f" · العرضُ وقتَها {x.get('ask')} والطلبُ {x.get('bid')}" if x.get("ask") else "") + (f" · الإغلاقُ الرسميّ {x['official']} · دفع {x['paid']}$ · الربح {x['pl']}$" if x["state"] == "done" else "") + (f" ({x['err']})" if x.get("err") else ""))
     for book in ("us", "lab"):
         if book == "lab" and not getattr(T, "has_lab", lambda: False)():
             print("محفظةُ التجارب: لم تبدأ بعد")

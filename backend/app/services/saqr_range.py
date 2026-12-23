@@ -352,13 +352,18 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     await _send(st, meta, q)
 
 
+def order(q: dict, g: dict) -> dict:
+    """أمرُ العقد إلى الوسيط — لصقر ولامتحان العقد اليوميّ (‏D1130) معاً، فما يُمتحن هو ما يعمل."""
+    return {"sec": "BIN", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"], "ref": g["ref"], "side": "BUY", "qty": g["qty"],
+            "kind": "LMT", "lmt": g["cap"]}
+
+
 async def _send(st: dict, meta: dict, q: dict) -> None:
     from app.services import broker_ibkr as BK
     from app.services import saqr_trader as T
     for g in q["legs"]:                                           # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
         if not g.get("sent"):
-            res, err = await BK.place({"sec": "BIN", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"], "ref": g["ref"], "side": "BUY", "qty": g["qty"],
-                                       "kind": "LMT", "lmt": g["cap"]})
+            res, err = await BK.place(order(q, g))
             g.update({"sent": T._iso(), "err": None} if res is not None else {"err": err or "بلا سبب"})
     left = [g for g in q["legs"] if not g.get("sent")]
     head = f"أمر شراء على S&P 500 لجلسة {dm(q['exp'])}: {told(q['legs'])}"

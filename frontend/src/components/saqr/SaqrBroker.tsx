@@ -10,7 +10,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type SleeveAgg } from "./saqr";
+import { useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 
@@ -58,6 +58,29 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
       <span><b>{name}</b><small>نُفّذ <Num v={`${a.filled}`} /> من <Num v={`${a.sent}`} /> · مغلقة <Num v={`${a.closed}`} />{a.closed > 0 && <>، رابحة <Num v={`${a.wins}`} /></>}{a.open > 0 && <> · مفتوحة <Num v={`${a.open}`} /></>}</small></span>
       <span className="e"><b className={tone(a.pl)}><Num v={susd(a.pl)} /></b></span>
     </li>
+  );
+}
+
+/* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من العشر، وآخرُ العقود بثمنها وما دفعت */
+const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", lost: "ليس في الحساب" };
+function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; susd: (v: number) => string }) {
+  return (
+    <section className="bk-panel" data-role="sqb-drill-idx">
+      <header className="su-h"><h3>امتحان العقد اليومي</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
+      <ol className="su-steps bk-steps" aria-hidden>{Array.from({ length: d.need }, (_, i) => <li key={i} className={i < d.clean ? "on" : ""} />)}</ol>
+      {d.rows.length > 0 && (
+        <ul className="bk-rows" data-role="sqb-nights">
+          {d.rows.map(r => (
+            <li key={`${r.exp}-${r.k}`} className="bk-row flat" data-state={r.state}>
+              <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
+                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "عقدان على S&P 500 يُشتريان قبيل الإغلاق، ويُحسمان بإغلاق الجلسة التالية."}</p>
+    </section>
   );
 }
 
@@ -193,6 +216,7 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
+      {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (
         <section className="bk-panel" data-role="sqb-drill">

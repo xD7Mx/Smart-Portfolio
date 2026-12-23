@@ -518,6 +518,11 @@ async def job_saqr_auction():
         await BD.tick()
     except Exception as e:
         logger.error(f"امتحانُ التنفيذ: {e}")
+    try:                                                          # ‏D1130: ثمّ امتحانُ العقد اليوميّ — عقدان كلَّ ليلةٍ على الحساب التجريبيّ حتى تكتمل عشرُ عملياتٍ نظيفة
+        from app.services import broker_drill_idx as BX
+        await BX.tick()
+    except Exception as e:
+        logger.error(f"امتحانُ العقد اليوميّ: {e}")
     await _saqr_lab("auction")
     await job_saqr_levels()
 

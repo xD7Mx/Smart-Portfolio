@@ -7,9 +7,11 @@
           غيرُه، ثمّ تُعاد كما كانت — يعمل والسوقُ مغلق.
   exits : والسوقُ مفتوح — شراءُ عقدٍ رخيص (0.05–0.30$)، ثمّ أمرا الخروج المودَعان بإلغاءٍ متبادل (الهدفُ ×4، والبيعُ عند 15:45 بتوقيت
           نيويورك)، ثمّ يُلغيان ويُباع العقدُ بسعر الطلب — ليُعرف أنّ IBKR تقبلهما على عقود الخيارات قبل أن يعتمد عليهما صقر.
+  idx   : ‏D1130 العقدُ اليوميّ — أمرُ شراءِ عقد الجلسة القادمة على ‏XSPBW بطريق صقر نفسِه (‏saqr_range.order) بسنتٍ لا يُنفَّذ، ثمّ إعادتُه بعلامته،
+          ثمّ إلغاؤه: أتقبله IBKR على هذا الحساب؟ — يعمل قبل الجلسة، فيُعرف الجوابُ قبل دقائق الشراء.
 
 للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
-    python /app/scripts/ops/ibkr_order_test.py place|stop|exits
+    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx
 """
 import asyncio
 import sys
@@ -133,6 +135,36 @@ async def stop_test() -> None:
     say(BM.channel(T.load("us"), "BUY") == "broker", "وأُعيدت كما كانت")
 
 
+async def idx_test() -> None:
+    from app.services import saqr_range as RG
+    from app.services import saqr_trader as T
+    from app.services.live_quote import yahoo_quotes
+    from app.services.market_session import NY
+    from app.services.saqr_rebound import _next_day
+    v = await BK.view()
+    say(bool(v.get("connected")) and str((v.get("snapshot") or {}).get("account") or "").startswith("DU"), "متّصلٌ بالحساب التجريبيّ")
+    px = ((await yahoo_quotes(["^GSPC"])).get("^GSPC") or {}).get("regularMarketPrice")
+    if not v.get("connected") or not px:
+        say(bool(px), "سعرُ S&P 500")
+        return
+    exp = _next_day(T._now().astimezone(NY).date(), 1).isoformat()
+    g = {"k": int(px / 10) - 2, "right": "C", "qty": 1, "cap": 0.01, "ref": f"saqr:test:idxtry-{int(time.time())}:test"}
+    o = RG.order({"exp": exp}, g)
+    r1, e1 = await BK.place(o)
+    say(r1 is not None and r1.get("again") is False, f"أمرُ {RG.SYM} كول {g['k']} لجلسة {exp} بسعر 0.01$ قُبل", f"{(r1 or {}).get('status')} · {e1 or ''}")
+    if r1 is None:
+        return
+    r2, _ = await BK.place(o)
+    say(r2 is not None and r2.get("again") is True, "العلامةُ نفسُها لا تُنشئ أمراً ثانياً")
+    await asyncio.sleep(5)
+    st = await status_of(g["ref"])
+    say(st in ("PreSubmitted", "Submitted", "PendingSubmit"), "الأمرُ ظاهرٌ عند IBKR بانتظار التنفيذ", str(st))
+    c, ce = await BK.cancel(g["ref"])
+    await asyncio.sleep(4)
+    st = await status_of(g["ref"])
+    say(c is not None and (c.get("cancelled") or 0) >= 1 and st in ("Cancelled", "ApiCancelled", None), "وأُلغي", f"{st} · {ce or ''}")
+
+
 async def exits_test() -> None:
     from app.services.market_session import NY
     ny = datetime.now(NY)
@@ -186,9 +218,9 @@ async def exits_test() -> None:
 
 
 mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
-TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test}
+TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test}
 if mode not in TESTS:
-    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits")
+    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx")
     sys.exit(2)
 asyncio.run(TESTS[mode]())
 print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))

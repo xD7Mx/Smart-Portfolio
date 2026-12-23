@@ -54,7 +54,10 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
   sleeves: m === "us" ? { held: HELD.v, on: !HELD.v && SLEEVE_ON.v, paused: false, why: null, last_err: null,
     main: { sent: 2, filled: 1, unfilled: 1, closed: 1, wins: 1, pl: 166.7, open: 0, slip: [0.01] },
     labs: { "lab-trail": { label: "وقفٌ متحرّك 65٪ من القمّة بعد ×1.5", capital: 250, sent: 1, filled: 1, unfilled: 0, closed: 1, wins: 1, pl: 2.7, open: 0, slip: [] } },
-    drill: { clean: 3, need: 10, done: false, why: null } } : null });
+    drill: { clean: 3, need: 10, done: false, why: null },
+    /* ‏D1130 */
+    drill_idx: { clean: 2, need: 10, done: false, why: null, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", px: 0.8, paid: null, pl: null },
+      { k: 7250, exp: "2026-12-24", state: "done", px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "done", px: 0.83, paid: 0, pl: -83.18 }] } } : null });
 const HELD = { v: null };                                          // ‏D1122: الربطُ مفصولٌ بأمر المالك
 const SLEEVE_ON = { v: true };
 const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
@@ -195,6 +198,15 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const dr = await page.evaluate(() => document.querySelector('[data-role="sqb-drill"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
   if (SHOTS) await page.locator('[data-role="sqb-drill"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
   say(/^امتحان التنفيذ\s*3 من 10/.test(dr) && /للحساب الأساسي/.test(dr) && b.steps === 10 && b.clean === 3, `${label}: ٦ج ‏D1100 «امتحان التنفيذ» بعدد الصفقات النظيفة من العشر`, dr);
+  /* ‏D1130: امتحانُ العقد اليوميّ — عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع، ولونُ ربحه وخسارته من الرموز */
+  const nx = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-drill-idx"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
+    const li = [...c.querySelectorAll('[data-role="sqb-nights"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
+    return { head: t(c.querySelector("header")), on: c.querySelectorAll(".su-steps li.on").length, rows: li.map(t), last: t(c.querySelector(".su-exit")), two: pl.length === 2 && getComputedStyle(pl[0]).color !== getComputedStyle(pl[1]).color,
+      over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
+  if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-idx-${theme}.png` }).catch(() => {});
+  say(nx && /^امتحان العقد اليومي\s*2 من 10/.test(nx.head) && nx.on === 2 && nx.rows.length === 4 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الثمن \$80\.00\s*بانتظار الحسم$/.test(nx.rows[1])
+      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /يُحسمان بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
+    `${label}: ٦د ‏D1130 «امتحان العقد اليومي»: عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع أو حاله`, JSON.stringify(nx));
   /* ‏D1122: مفتاحا الأمان في شاشة الحساب نفسِه — الربطُ والأوامرُ الآليّة */
   await to("rules");
   const sw = await page.evaluate(() => ({ link: document.querySelector('[data-role="sqb-link-toggle"] [role="switch"]')?.getAttribute("aria-checked") || "", on: document.querySelector('[data-role="su-broker"] [data-role="sqb-switch"] [data-role="sqb-on"]')?.getAttribute("data-on") || "",
