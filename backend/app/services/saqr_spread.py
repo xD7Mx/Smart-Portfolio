@@ -6,9 +6,11 @@
 
   يُغلق المؤشّرُ عند الحدّ فأعلى ⇐ يبقى المحصَّلُ كلُّه، ودون الأدنى ⇐ يُخسر ما بينهما ناقص المحصَّل، وبينهما بقدره. فالكلفةُ نقطةٌ (100$) ناقص المحصَّل، وما يُدفع 100$ أو أقلّ منها
   — كالعقد اليوميّ، فالحدُّ والسعرُ والحسمُ بلغته نفسِها. والعقدان أوروبيّان يُحسمان نقداً بالإغلاق الرسميّ: لا تسليمَ أسهمٍ ولا أمرَ بيع.
-  أعلى سعر: متوسّطُ نسبة التحقّق المقيسة بين الحدّين ناقص عمولة الأمر وسنتٍ.
+  أعلى سعر: متوسّطُ نسبة التحقّق المقيسة بين الحدّين ناقص عمولة الأمر وسنتٍ لكلّ نقطة.
 
-القياسُ في ‏scripts/research/saqr_paths/put_spread.py (‏H124)، والحارسُ ‏scripts/audit/spread_d1137.py. يعمل الآن في امتحان التنفيذ على الحساب التجريبيّ (‏broker_drill_idx).
+‏D1139: ومسارُ صقر نفسُه يشتري بهما (‏saqr_range.PAIR). والعرضُ من نقطةٍ إلى ثلاث بحجم المحفظة: العمولةُ وكلفةُ العرض للأمر لا للنقطة، فالأعرضُ يربح من كلّ دولارٍ أكثر — ومن 200$ نقطةٌ واحدة.
+
+القياسُ في ‏scripts/research/saqr_paths/put_spread.py (‏H124)، والحارسان ‏scripts/audit/spread_d1137.py و‏pair_d1139.py.
 """
 from __future__ import annotations
 
@@ -17,15 +19,19 @@ import math
 from app.services import saqr_range as RG
 
 SYM, WIDE = "XSP", 1
+WIDTHS = 3, 2, 1                                # ‏D1139: الأعرضُ أوّلاً ما اتّسعت له الحصّة
+SHARE, HOT_SHARE = RG.SOLO_SHARE, RG.HOT_SHARE   # حصّةُ الليلة من المحفظة وليلةُ أقوى الأيّام: على 18 بدايةً منذ آب 2024 بدوالّ الخادم صارت 866$ ضِعفَها 2.97 في الوسط و1.71 في الأدنى، و‏.30/.45 أنفدت 200$ في إحداها
+MAX_COST = 1500.0                               # حدُّ الوسيط للأمر الواحد
+MAIN_FEE = 4.58                                 # الحسابُ الأساسيّ: 2.29$ لكلّ أمر — ولم يُعرف بعدُ أهي للأمر بعقديه أم لكلّ عقد، فيُحسب الأكثر
 FEE = 2.4                                       # عمولةُ الأمر بعقديه: قالت IBKR بين 2.00 و2.39$ — لِما تأخّر خبرُ عمولته
 EDGE = 0.01
 
 
-def limit(px: float, vol: float, k: float) -> float | None:
+def limit(px: float, vol: float, k: float, w: int = WIDE) -> float | None:
     """أعلى ما يُدفع للعقدين عند الحدّ ‏k — وNone وهو أقربُ إلى السعر ممّا قيس، وما هو أبعدُ من المقيس فبأبعده."""
     s, x = RG.VOL_K * vol / 100 / math.sqrt(252), px / 10
-    p = [RG.odds(RG.LOW, max(RG.LOW[0], math.log((k - WIDE * i / 4) / x) / s)) for i in range(5)]
-    return None if None in p else math.floor((sum(p) / 5 - FEE / 100 - EDGE) * 100 + 1e-9) / 100
+    p = [RG.odds(RG.LOW, max(RG.LOW[0], math.log((k - i / 4) / x) / s)) for i in range(4 * w + 1)]
+    return None if None in p else math.floor((w * sum(p) / len(p) - FEE / 100 - EDGE * w) * 100 + 1e-9) / 100
 
 
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
@@ -35,14 +41,37 @@ def one(px: float, vol: float, under: float | None = None, down: float | None = 
     return None if c is None else {"k": o["k"], "cap": c}
 
 
+def choose(eq: float, cash: float, px: float, vol: float, best: bool = False) -> list[dict]:
+    """‏D1139: ما يُشترى للغد — أعرضُ أمرٍ تتّسع له حصّةُ الليلة (إلى أقرب عدد)، وأصغرُه نقطةٌ واحدةٌ ما كفى النقد."""
+    if (o := RG.one(px, vol, down=RG.HOT_DOWN if best else None)) is None:
+        return []
+    budget, room = (HOT_SHARE if best else SHARE) * eq, RG.SPEND * cash
+    for w in WIDTHS:
+        if (c := limit(px, vol, o["k"], w)) is None:
+            return []
+        one_ = 100 * c + FEE
+        n = min(int(budget / one_ + 0.5) if w > WIDTHS[-1] else max(1, int(budget / one_)), int(room / one_), int(MAX_COST / (100 * c)), RG.MAX_SETS)
+        if n > 0:
+            return [{"id": "C", "right": "C", "k": o["k"], "w": w, "cap": c, "qty": n}]
+    return []
+
+
+def careful(legs: list[dict], px: float, vol: float, cash: float) -> list[dict]:
+    """‏D1133 · ‏D1139: وفي الحساب الأساسيّ أمرٌ واحدٌ بعرض نقطة، بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة، وبما يكفيه النقدُ وعمولتُه."""
+    if not legs or (c := limit(px, vol, legs[0]["k"], 1)) is None:
+        return []
+    c = round(c - (MAIN_FEE - FEE) / 100, 2)
+    return [{**legs[0], "w": 1, "cap": c, "qty": 1}] if c >= RG.ONE_MIN and 100 * c + MAIN_FEE <= cash else []
+
+
 def order(q: dict, g: dict) -> dict:
-    return {"sec": "SPR", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "low": float(g["k"] - WIDE), "right": "P", "ref": g["ref"],
+    return {"sec": "SPR", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "low": float(g["k"] - g.get("w", WIDE)), "right": "P", "ref": g["ref"],
             "side": "BUY", "qty": g["qty"], "kind": "LMT", "lmt": g["cap"]}
 
 
-def filled(snap: dict, ref: str, k: float) -> tuple[int, float, float] | None:
+def filled(snap: dict, ref: str, k: float, w: int = WIDE) -> tuple[int, float, float] | None:
     """ما نُفّذ من أمر العقدين اليوم: (العدد، الكلفة، العمولة). ‏IBKR تقول تنفيذَ الأمر وتنفيذَي عقديه بالعلامة نفسِها — فيُؤخذ العقدان، والأمرُ ما لم يصلا."""
-    n, val, whole, fee = {}, {}, [], 0.0
+    n, val, whole, fee, wait = {}, {}, [], 0.0, False
     for f in snap.get("fills") or []:
         if f.get("ref") != ref:
             continue
@@ -53,15 +82,50 @@ def filled(snap: dict, ref: str, k: float) -> tuple[int, float, float] | None:
         elif f.get("sec") == "OPT" and f.get("right") == "P":
             s = float(f.get("strike") or 0)
             n[s], val[s] = n.get(s, 0.0) + q, val.get(s, 0.0) + q * px
-    hi, lo = float(k), float(k - WIDE)
+            wait = wait or f.get("fee") is None                    # ‏D1139: عمولةُ أحد العقدين تأخّرت — فلا تُقال ناقصةً
+    hi, lo = float(k), float(k - w)
     if n.get(hi) and n.get(hi) == n.get(lo):
-        qty, cost = n[hi], WIDE - val[hi] / n[hi] + val[lo] / n[lo]
+        qty, cost = n[hi], w - val[hi] / n[hi] + val[lo] / n[lo]
     elif not n and whole:
         qty = sum(q for q, _ in whole)
-        cost = WIDE + sum(q * px for q, px in whole) / qty        # يُشترى بما يُحصَّل بالسالب
+        cost = w + sum(q * px for q, px in whole) / qty           # يُشترى بما يُحصَّل بالسالب
     else:                                                         # عقدٌ وصل خبرُه قبل صاحبه — فالدقيقةُ التالية
         return None
-    return (int(round(qty)), round(cost, 4), round(fee, 2)) if 0 < cost < WIDE else None
+    return (int(round(qty)), round(cost, 4), 0.0 if wait else round(fee, 2)) if 0 < cost < w else None
+
+
+def _leg(snap: dict, exp: str, k: float) -> dict | None:
+    e = exp.replace("-", "")
+    return next((x for x in snap.get("positions") or [] if x.get("sym") == SYM and x.get("sec") == "OPT" and x.get("right") == "P" and str(x.get("expiry"))[:8] == e
+                 and abs(float(x.get("strike") or 0) - k) < 1e-6), None)
+
+
+def owned(snap: dict, exp: str, g: dict) -> tuple[int, float, float] | None:
+    """‏D1139: انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — فالعددُ والكلفةُ من مركزَي العقدين في الحساب (وعمولتُهما فيها)."""
+    hi, lo = _leg(snap, exp, g["k"]), _leg(snap, exp, g["k"] - g["w"])
+    if not hi or not lo or not hi.get("avg") or not lo.get("avg"):
+        return None
+    n = int(min(-float(hi["qty"]), float(lo["qty"]), g["qty"]))
+    cost = g["w"] - (abs(float(hi["avg"])) - abs(float(lo["avg"]))) / 100
+    return (n, round(cost, 4), 0.0) if n > 0 and 0 < cost < g["w"] else None
+
+
+def worth(snap: dict, exp: str, s: dict) -> float | None:
+    """قيمةُ العقدين الآن كما تسعّرهما IBKR — وNone ما غاب سعرُ أحدهما أو استحال."""
+    a, b = ((_leg(snap, exp, k) or {}).get("px") for k in (s["k"], s["k"] - s["w"]))
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        return None
+    v = round(s["w"] - a + b, 4)
+    return v if 0 <= v <= s["w"] else None
+
+
+def ask_of(hi: dict, lo: dict, w: int) -> float | None:
+    """كلفةُ العقدين فوراً من عرضَيهما: يُباع الأعلى بطلبه ويُشترى الأدنى بعرضه — من بيانٍ متأخّر (‏saqr_range.ask_of) وله طلبٌ وعرض."""
+    b, a = hi.get("bid"), lo.get("ask")
+    if any(x.get("type") not in (3, 4) for x in (hi, lo)) or not isinstance(b, (int, float)) or not isinstance(a, (int, float)) or b <= 0 or a <= 0 or lo.get("ask_size") == 0 or hi.get("bid_size") == 0:
+        return None
+    v = round(w - b + a, 4)
+    return v if 0 < v < w else None
 
 
 def held(snap: dict, exp: str) -> dict:
@@ -81,6 +145,6 @@ def inside(snap: dict, exp: str, ks: list) -> set:
     return {k for k, n in on.items() if n >= 1}
 
 
-def paid(k: float, px: float) -> float:
+def paid(k: float, px: float, w: int = WIDE) -> float:
     """ما دُفع من الدولار عند إغلاق المؤشّر: كلُّه عند الحدّ فأعلى، ولا شيءَ دون الأدنى، وبينهما بقدره. و‏XSP عُشرُ المؤشّر بخانتين."""
-    return round(min(max(round(px / 10, 2) - (k - WIDE), 0.0), WIDE), 2)
+    return round(min(max(round(px / 10, 2) - (k - w), 0.0), w), 2)

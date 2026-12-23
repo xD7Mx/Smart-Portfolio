@@ -38,7 +38,7 @@ export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number
   if (dm?.order) return { mode: "order", beat: 1.3, title: dm.order.side === "BUY" ? "أمر شراء في مزاد الإغلاق" : "أمر بيع في مزاد الإغلاق",
     sub: <>{sharesOf(dm.order.qty)[0] && <><Num v={sharesOf(dm.order.qty)[0]} /> </>}{sharesOf(dm.order.qty)[1]} من <Num v={dm.order.fund} /> بحدّ <Num v={`$${n2(dm.order.lmt)}`} /></> };
   if (rm?.order) return { mode: "order", beat: 1.3, title: "أمر شراء للجلسة القادمة", sub: <>{spx} {rm.order.name}، بكلفةٍ لا تتجاوز <Num v={`$${n2(rm.order.cost)}`} /></> };
-  if (pos?.rng) return { mode: "hold", beat: rest, title: <>{pos.sides?.length === 1 ? "يحتفظ بعقدٍ على" : "يحتفظ بنطاقٍ على"} {spx}</>, sub: <>يربح إن أُغلق المؤشر {pos.name}</> };
+  if (pos?.rng) return { mode: "hold", beat: rest, title: <>{pos.sides?.[0]?.w ? "يحتفظ بعقدين على" : pos.sides?.length === 1 ? "يحتفظ بعقدٍ على" : "يحتفظ بنطاقٍ على"} {spx}</>, sub: <>يربح إن أُغلق المؤشر {pos.name}</> };
   if (pos) return { mode: "hold", beat: rest, title: <>يحتفظ بـ{sharesOf(pos.qty)[0] && <><Num v={sharesOf(pos.qty)[0]} /> </>}{sharesOf(pos.qty)[1]} من <Num v={pos.symbol} /></>,
     sub: pos.owner ? "يُباع بأوامرك على المركز" : pos.mode === "calm" ? "يبيع عند الارتداد والمركز رابح" : "يبيع في أول يومٍ يُغلق فيه المركز رابحاً" };
   if (s.replay) return { mode: "wait", beat: rest, title: <>حتى جلسة <Num v={s.replay.to.split("-").reverse().join("/")} /></>, sub: "تُضاف كل جلسة بعد إغلاقها" };   // ‏D1125: على الماضي وحده — لا تنتظر سعراً

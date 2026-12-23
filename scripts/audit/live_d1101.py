@@ -61,6 +61,7 @@ class Order:
 fake = types.ModuleType("ib_async")
 fake.Stock = lambda sym, exch, currency="", primaryExchange="": NS(symbol=sym, exchange=exch, currency=currency, primaryExchange=primaryExchange, conId=0)
 fake.Option = lambda *a, **k: NS(conId=0, secType="OPT")
+fake.ComboLeg = lambda **k: NS(**k)
 fake.Contract = lambda **k: NS(**{"conId": 0, "right": "", "strike": 0.0, **k})
 fake.LimitOrder = Order
 fake.MarketOrder = lambda a, q: Order(a, q)
@@ -71,7 +72,8 @@ BR = mod("sp_bridge_live", "docker/ibgw/bridge.py")
 class IB:
     """بوّابةُ IBKR كما يراها الوسيط: حساباتُها ونقدُها وأسهمُها."""
 
-    def __init__(self, accts, cash=200.0, settled=200.0, ccy="USD", own=0, up=True):
+    def __init__(self, accts, cash=200.0, settled=200.0, ccy="USD", own=0, up=True, pair=()):
+        self.pair = pair                                           # ‏D1139: عقدا XSP قائمان — (الدرجة، العدد)
         self.accts, self.cash, self.settled, self.ccy, self.own, self.up = accts, cash, settled, ccy, own, up
         self.conn, self.kw, self.placed = False, {}, []
 
@@ -92,12 +94,13 @@ class IB:
     async def accountSummaryAsync(self, acct=""):
         return [NS(account=self.accts[0], tag=t, value=str(v), currency=self.ccy) for t, v in (("NetLiquidation", 512.4), ("TotalCashValue", self.cash), ("SettledCash", self.settled)) if v is not None]
 
-    async def qualifyContractsAsync(self, c):
-        c.conId = 9
-        return [c]
+    async def qualifyContractsAsync(self, *cs):
+        for c in cs:
+            c.conId = 9
+        return list(cs)
 
     def positions(self, acct=""):
-        return [NS(contract=NS(conId=9), position=self.own)] if self.own else []
+        return ([NS(contract=NS(conId=9), position=self.own)] if self.own else []) + [NS(contract=NS(conId=k, symbol="XSP", secType="OPT", right="P", strike=float(k), lastTradeDateOrContractMonth="20261222"), position=n) for k, n in self.pair]
 
     async def reqPositionsAsync(self):                             # ‏D1138: تُسأل عنها لحظةَ البيع
         return self.positions()
@@ -195,8 +198,8 @@ SELL = {**BUY, "ref": "saqr:main:dip-2026-12-23-TQQQ:out", "side": "SELL", "lmt"
 sold = go(send(IB([ME], cash=0.0, settled=0.0, own=2), SELL))[0], go(send(IB([ME], own=1), SELL))[0]
 check(sold == (200, 422), "٢ج والبيعُ لا ينتظر نقداً، ولا يتجاوز ما في الحساب", sold)
 # ‏D1133: العقدُ اليوميُّ على الأساسيّ — عقدُ صعودٍ واحدٌ من النقد المسوّى، وسعرُه لكلّ واحدٍ من مئة
-CALL = {"sec": "BIN", "acct": "live", "ref": "saqr:main:rg-2026-12-22-C:in", "sym": BR.BIN, "expiry": "20261223", "strike": 727, "right": "C", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.8}
-day_ = {k: go(send(IB([ME], cash=c, settled=c), {**CALL, **kw})) for k, (c, kw) in {"عقد": (200.0, {}), "عقدان": (400.0, {"qty": 2}), "كسر": (400.0, {"qty": 0.5}), "هبوط": (200.0, {"right": "P"}), "نقدٌ لا يكفي": (79.0, {}),
+CALL = {"sec": "SPR", "acct": "live", "ref": "saqr:main:rg-2026-12-22-C:in", "sym": BR.SPR, "expiry": "20261223", "strike": 727, "low": 726, "right": "P", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 0.8}
+day_ = {k: go(send(IB([ME], cash=c, settled=c), {**CALL, **kw})) for k, (c, kw) in {"عقد": (200.0, {}), "عقدان": (400.0, {"qty": 2}), "كسر": (400.0, {"qty": 0.5}), "كول": (200.0, {"right": "C"}), "نقطتان": (400.0, {"low": 725}), "ثنائيّ": (200.0, {"sec": "BIN", "sym": BR.BIN, "right": "C"}), "نقدٌ لا يكفي": (79.0, {}),
         "امتحان": (200.0, {"ref": "saqr:test:idx-2026-12-22-b:in"}), "بيع": (200.0, {"side": "SELL"}), "لحساب آخر": (200.0, {"acct": "paper"})}.items()}
 two = IB([ME], cash=200.0, settled=200.0)
 
@@ -207,8 +210,9 @@ async def both():
 
 
 seq = go(both())
-check({k: v[0] for k, v in day_.items()} == {"عقد": 200, "عقدان": 422, "كسر": 422, "هبوط": 422, "نقدٌ لا يكفي": 422, "امتحان": 422, "بيع": 422, "لحساب آخر": 422} and BR.LIVE_BIN == 1 and seq == [200, 200, 422, 422],
-      "٢د ‏(‏D1133) ومن العقد اليوميّ عقدُ صعودٍ واحدٌ في الأمر، بثمنه كاملاً (مئةُ مرّةٍ سعرُه) من النقد المسوّى، والمعلَّقُ منه محسوبٌ مثلَه", f"{ {k: v[0] for k, v in day_.items()} } · {seq}")
+keeps = [go(send(IB([ME], cash=c, settled=c, pair=p), CALL))[0] for c, p in ((180.0, ()), (180.0, ((728, -1), (727, 1))), (179.0, ((728, -1), (727, 1))), (260.0, ((728, -2), (727, 1), (726, 1))), (180.0, ((728, 1), (727, -1))))]   # ‏D1139: ما يحجزه القائمُ ليس نقداً يُشترى به
+check({k: v[0] for k, v in day_.items()} == {"عقد": 200, "عقدان": 422, "كسر": 422, "كول": 422, "نقطتان": 422, "ثنائيّ": 422, "نقدٌ لا يكفي": 422, "امتحان": 422, "بيع": 422, "لحساب آخر": 422} and BR.LIVE_SPR == 1 and seq == [200, 200, 422, 422] and keeps == [200, 200, 422, 422, 200],
+      "٢د ‏(‏D1133 · ‏D1139) وعقدا XSP معاً أمرٌ واحدٌ بعرض نقطة، بكلفته كاملةً (مئةُ مرّةٍ سعرُه) من النقد المسوّى، والمعلَّقُ منه محسوبٌ مثلَه — والقائمُ يحجز نقطتَه من النقد، والعقدُ اليوميُّ لا يُرسَل", f"{keeps} · { {k: v[0] for k, v in day_.items()} } · {seq}")
 
 # ٣ موافقةُ المالك
 et = lambda d, h, m=0: BR.dt.datetime(2026, 12, d, h, m)          # noqa: E731
@@ -438,7 +442,7 @@ src = rd("scripts/ops/ibkr_live_check.py")
 
 
 TODAY = LC.dt.datetime.now(LC.dt.timezone.utc).date()
-EXPS = [(TODAY + LC.dt.timedelta(days=n)).strftime("%Y%m%d") for n in (2, 0, 1)]
+EXP = (TODAY + LC.dt.timedelta(days=2)).strftime("%Y%m%d")         # وغداً عطلةٌ لا أجلَ له
 ASKED: list = []
 
 
@@ -458,16 +462,16 @@ def ask(fee, reject=None, ccy="USD"):
             return [NS(account=ME, tag="SettledCash", value="200.55", currency=ccy), NS(account=ME, tag="NetLiquidation", value="200.55", currency=ccy)]
 
         async def reqContractDetailsAsync(self, c):
-            if getattr(c, "secType", "") == "OPT":                # سلّمُ العقد اليوميّ: ثلاثةُ آجالٍ أوّلُها غيرُ مرتَّب، وصعودٌ وهبوط
-                return [NS(contract=NS(**{**vars(c), "lastTradeDateOrContractMonth": e, "strike": k, "right": r})) for e in EXPS for k in (727.0, 726.0, 728.0) for r in "PC"
-                        if e.startswith(c.lastTradeDateOrContractMonth)]
+            if getattr(c, "secType", "") == "OPT":                # ‏D1139: سلّمُ بوت XSP لأجلٍ واحد غيرُ مرتَّب، وفيه درجةٌ بلا جارتها
+                ASKED.append(c.lastTradeDateOrContractMonth)
+                return [NS(contract=NS(**{**vars(c), "strike": k, "conId": int(k)})) for k in (727.0, 720.0, 726.0, 728.0)] if c.lastTradeDateOrContractMonth == EXP and c.right == "P" else []
             return [NS(contract=c)]
 
         async def reqHistoricalDataAsync(self, c, *a):
             return [NS(close=54.0 if c.symbol == "TQQQ" else 123.0)]
 
         async def whatIfOrderAsync(self, c, o):
-            ASKED.append((c.symbol, getattr(c, "right", ""), getattr(c, "strike", None), getattr(c, "lastTradeDateOrContractMonth", ""), o.action, o.totalQuantity, o.orderType, o.tif))
+            ASKED.append((c.symbol, c.secType if hasattr(c, "comboLegs") else "", [(x.conId, x.action) for x in getattr(c, "comboLegs", [])], o.lmtPrice < 0, o.action, o.totalQuantity, o.orderType, o.tif))
             if reject == c.symbol:
                 for f in self.errorEvent:
                     f(1, 201, "Order rejected - reason: No trading permission. Settled cash 200.55 USD")
@@ -485,15 +489,16 @@ def ask(fee, reject=None, ccy="USD"):
 
 
 t, asked_ = ask(2.29), list(ASKED)
-cheap, f_, n, x_, sar, mute = ask(0.35), ask(2.6), ask(2.29, "UPRO"), ask(2.29, "XSPBW"), ask(2.29, ccy="SAR"), ask(None)
-from app.services import saqr_range as RG            # noqa: E402
+whole = ask(4.58)
+cheap, f_, n, x_, sar, mute = ask(0.35), ask(4.7), ask(2.29, "UPRO"), ask(2.29, "XSP"), ask(2.29, ccy="SAR"), ask(None)
+from app.services import saqr_range as RG, saqr_spread as SS_  # noqa: E402
 
-check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقد اليوميّ" in x_[1] and "permission" in x_[1]
-      and sar[0] == 1 and "ليست الدولار" in sar[1] and mute[0] == 0 and "لم تُعرف عمولةُ" in mute[1] and not any(re.search(r"200|2\.29|2\.6|0\.35", y[1]) for y in (t, cheap, f_, n, x_, sar, mute)) and "placeOrder" not in src
-      and LC.FEE == RG.MAIN_FEE,
-      "٧ قبل أوّل إشارة: هل العملةُ الدولار، وهل يقبل الحسابُ العقدَ اليوميّ، وهل عمولتُه كما حُسبت (‏D1133) — بلا أمرٍ ولا رقمٍ من الحساب", x_[1].replace("\n", " ⏎ "))
-check(n[0] == 0 and "• UPRO: لا يقبله" in n[1] and "✔ TQQQ" in n[1] and asked_[0] == ("XSPBW", "C", 727.0, sorted(EXPS)[1], "BUY", 1, "LMT", "DAY") and [(y[0], y[6]) for y in asked_[1:]] == [("TQQQ", "LOC"), ("UPRO", "LOC")],
-      "٧ب والمسؤولُ عنه عقدُ صعودٍ لأقرب جلسةٍ بعد اليوم، ونقصُ صلاحية صندوقٍ يُقال ولا يمنع البداية — الارتدادُ لا يعمل قبل 400$", asked_[0])
+check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقدان" in x_[1] and whole[0] == 0 and whole[1].count("✔ وعمولةُ") == 1 and "permission" in x_[1]
+      and sar[0] == 1 and "ليست الدولار" in sar[1] and mute[0] == 0 and "لم تُعرف عمولةُ" in mute[1] and not any(re.search(r"200|2\.29|4\.7|4\.58|0\.35", y[1]) for y in (t, cheap, f_, n, x_, sar, mute)) and "placeOrder" not in src
+      and (LC.FEE, LC.PAIR_FEE) == (RG.MAIN_FEE, SS_.MAIN_FEE),
+      "٧ قبل أوّل إشارة: هل العملةُ الدولار، وهل يقبل الحسابُ العقدين معاً، وهل عمولتُهما كما حُسبت (‏D1133 · ‏D1139) — بلا أمرٍ ولا رقمٍ من الحساب", x_[1].replace("\n", " ⏎ "))
+check(n[0] == 0 and "• UPRO: لا يقبله" in n[1] and "✔ TQQQ" in n[1] and asked_[:2] == [(TODAY + LC.dt.timedelta(days=1)).strftime("%Y%m%d"), EXP] and asked_[2] == ("XSP", "BAG", [(727, "BUY"), (728, "SELL")], True, "BUY", 1, "LMT", "DAY") and [(y[0], y[6]) for y in asked_[3:]] == [("TQQQ", "LOC"), ("UPRO", "LOC")],
+      "٧ب والمسؤولُ عنه بوتا XSP المتجاوران لأقرب جلسةٍ بعد اليوم (يُباع الأعلى)، ونقصُ صلاحية صندوقٍ يُقال ولا يمنع البداية — الارتدادُ لا يعمل قبل 400$", asked_[2])
 
 # ٨ التطبيق
 from app.core.config import settings          # noqa: E402

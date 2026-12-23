@@ -50,6 +50,7 @@ SOLO_SHARE = 0.20                               # ‏D1120 · ‏H097: ومحف�
 # واحدٌ في الليلة، ويُحطّ حدُّ سعره بما تزيده عمولةُ أمره على عمولة التجريبيّ — فلا يُشترى بسعرٍ تأكل عمولتُه ما بقي فيه من ربح
 MAIN_FEE, MAIN_QTY = 2.29, 1
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
+PAIR = True                                      # ‏D1139: الرهانُ بعقدَي XSP معاً (‏saqr_spread) — فالعقدُ اليوميُّ لا بائعَ له قبل يومه (‏H121). وبـFalse يعود المسارُ إلى العقد اليوميّ إن وُجد له سوقٌ في المساء
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
 NAME = "النطاق اليومي"
 
@@ -173,10 +174,20 @@ def cost_of(legs: list[dict]) -> float:
     return round(100 * sum(g["qty"] * g["cap"] for g in legs), 2)
 
 
-def paid(sides: list[dict], px: float) -> int:
-    """كم عقداً دفع: ‏XSP عُشرُ المؤشّر بخانتين، والأوّلُ يدفع عند حدّه فأعلى والثاني دونه."""
+def paid(sides: list[dict], px: float) -> float:
+    """كم دُفع لكلّ ما اشتُري: ‏XSP عُشرُ المؤشّر بخانتين، والأوّلُ يدفع عند حدّه فأعلى والثاني دونه — والعقدان معاً (‏D1139) عرضَهما كلَّه أو بعضَه بين الحدّين."""
     x = round(px / 10, 2)
-    return sum(1 for s in sides if (x >= s["k"] if s["right"] == "C" else x < s["k"]))
+    return sum(_pair().paid(s["k"], px, s["w"]) if s.get("w") else 1 if (x >= s["k"] if s["right"] == "C" else x < s["k"]) else 0 for s in sides)
+
+
+def most(sides: list[dict]) -> int:
+    """أقصى ما يدفعه ما اشتُري إن أُغلق المؤشّرُ حيث يربح كلُّه."""
+    return sum(s.get("w") or 1 for s in sides)
+
+
+def _pair():
+    from app.services import saqr_spread
+    return saqr_spread
 
 
 def say(sides: list[dict]) -> str:
@@ -189,7 +200,9 @@ def dm(day: str) -> str:
     return f"{int(day[8:10])}/{int(day[5:7])}"
 
 
-def sized(n: int, legs: int = 2) -> str:
+def sized(n: int, legs: int = 2, wide: int = 0) -> str:
+    if wide:                                                      # ‏D1139: كلُّ أمرٍ عقدان
+        return "عقدين معاً" if n == 1 else f"{2 * n} {'عقود' if n <= 5 else 'عقداً'}"
     if legs == 1:
         return "عقد واحد" if n == 1 else "عقدين" if n == 2 else f"{n} عقود"
     return "نطاق واحد" if n == 1 else "نطاقين" if n == 2 else f"{n} نطاقات"
@@ -203,7 +216,12 @@ def parts(legs: list[dict]) -> list[list[dict]]:
 
 def told(legs: list[dict]) -> str:
     """«نطاق واحد بين 7,270 و7,340» · «عقدين عند 7,260 فأعلى» · وهما معاً."""
-    return " و".join(f"{sized(x[0]['qty'], len(x))} {say(x)}" for x in parts(legs))
+    return " و".join(f"{sized(x[0]['qty'], len(x), x[0].get('w') or 0)} {say(x)}" for x in parts(legs))
+
+
+def held_of(legs: list[dict]) -> int:
+    """كم عقداً في الأمر: العقدان معاً عقدان."""
+    return sum(2 if g.get("w") else 1 for g in legs)
 
 
 def names(legs: list[dict]) -> str:
@@ -380,17 +398,21 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
                 meta.update(done=True, do="failed")
                 T.log(st, "error", f"{NAME}: لا قرار اليوم — {meta['why']}")
             return
-    pick = choose(eq, cash, k, px, d["vol"], best, solo(st))
-    pick = careful(pick, cash) if real(st) else pick
-    back = regain(px, d["vol"], float(st["capital"]) - eq, eq, cash) if best and T.cfg(st).get("back") and not solo(st) else []
+    if PAIR:                                                      # ‏D1139
+        pick = _pair().choose(eq, cash, px, d["vol"], best)
+        pick = _pair().careful(pick, px, d["vol"], cash) if real(st) else pick
+    else:
+        pick = choose(eq, cash, k, px, d["vol"], best, solo(st))
+        pick = careful(pick, cash) if real(st) else pick
+    back = regain(px, d["vol"], float(st["capital"]) - eq, eq, cash) if best and T.cfg(st).get("back") and not solo(st) and not PAIR else []
     back = back if cost_of(back) > cost_of(pick) else []           # ما ينقصها قليلٌ فالحجمُ المعتادُ أكبر — فيبقى
     pick = back or pick
     if not pick:
-        box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear")) and not solo(st)
+        box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear")) and not solo(st) and not PAIR
         if not box and one(px, d["vol"]) is None:
             meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا صفقة للغد.")
             return
-        meta.update(done=True, do="small", why=f"النقد {cash:,.2f}$ لا يكفي {'نطاقاً واحداً' if box else 'عقداً واحداً'}: لا صفقة.")
+        meta.update(done=True, do="small", why=f"النقد {cash:,.2f}$ لا يكفي {'نطاقاً واحداً' if box else 'أصغر أمرٍ بعقديه' if PAIR else 'عقداً واحداً'}: لا صفقة.")
         return
     way, sim = BM.channel(st, "BUY"), BM.acct_of(st) == "sim" and BK.configured()
     if way != "broker" and not sim:
@@ -413,6 +435,8 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
 
 def order(q: dict, g: dict) -> dict:
     """أمرُ العقد إلى الوسيط — لصقر ولامتحان العقد اليوميّ (‏D1130) معاً، فما يُمتحن هو ما يعمل."""
+    if g.get("w"):
+        return _pair().order(q, g)
     return {"sec": "BIN", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"], "ref": g["ref"], "side": "BUY", "qty": g["qty"],
             "kind": "LMT", "lmt": g["cap"]}
 
@@ -426,12 +450,12 @@ async def _send(st: dict, meta: dict, q: dict) -> None:
             res, err = await BK.place(order(q, g))
             g.update({"sent": T._iso(), "err": None} if res is not None else {"err": err or "بلا سبب"})
             if res is not None:
-                BM.sent(st, T._now())
+                BM.sent(st, T._now(), 2 if g.get("w") else 1)
     left = [g for g in q["legs"] if not g.get("sent")]
     head = f"أمر شراء على S&P 500 لجلسة {dm(q['exp'])}: {told(q['legs'])}"
     if left:
-        n = len(q["legs"])
-        meta["why"] = f"{head}، ولم يؤكَّد وصول {'أحد ' if len(left) < n else ''}{what(n, True)} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
+        n = held_of(q["legs"])
+        meta["why"] = f"{head}، ولم يؤكَّد وصول {'أحد ' if len(left) < len(q['legs']) else ''}{what(n, True)} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
         return
     q["bk"] = {"state": "sent"}
     meta["why"] = f"{head}، بكلفة لا تتجاوز {cost_of(q['legs']):,.0f}$."
@@ -448,6 +472,10 @@ def filled(snap: dict, q: dict, today: bool) -> dict:
     from app.services import broker_mirror as BM
     out, F = {}, BM._fills(snap)
     for g in q["legs"]:
+        if g.get("w"):                                            # ‏D1139: من العقدين معاً
+            if x := _pair().filled(snap, g["ref"], g["k"], g["w"]) if today or F.get(g["ref"]) else _pair().owned(snap, q["exp"], g):
+                out[g["id"]] = x
+            continue
         f = F.get(g["ref"])
         if f and f["qty"]:
             out[g["id"]] = (int(round(f["qty"])), f["px"], round(f["fee"], 2))
@@ -485,7 +513,7 @@ async def follow(st: dict, now: datetime) -> None:
     if got:
         _book(st, T, meta, q, got, today)
         if bad:
-            BM.fault(st, SYM, f"{NAME}: لم يصل أحد {what(len(q['legs']))} إلى IBKR ({bad})، وسُجِّل ما نُفّذ وحده.", now)
+            BM.fault(st, SYM, f"{NAME}: لم يصل أحد {what(held_of(q['legs']))} إلى IBKR ({bad})، وسُجِّل ما نُفّذ وحده.", now)
         return
     lost = gone and not today
     meta.update(do="missed", why="لم يُشترَ النطاق: " + ("أُوقفت أوامر صقر إلى IBKR." if q.get("halted") else f"لم يصل الأمر إلى IBKR ({bad})." if bad
@@ -506,10 +534,25 @@ def ask_of(x: dict) -> float | None:
     return float(a) if x.get("type") in (3, 4) and isinstance(a, (int, float)) and 0 < a <= 1 and n != 0 else None
 
 
+async def _asks(q: dict) -> tuple[list | None, str | None, list]:
+    """عروضُ عقود الأمر — وللعقدين معاً (‏D1139) كلفتُهما فوراً وأقلُّ ما عُرض منهما."""
+    from app.services import broker_ibkr as BK
+    P, e = _pair(), q["exp"].replace("-", "")
+    if not any(g.get("w") for g in q["legs"]):
+        rows, err = await BK.quotes([{"sym": SYM, "expiry": e, "strike": float(g["k"]), "right": g["right"]} for g in q["legs"]])
+        return rows, err, [ask_of(x) for x in rows or []]
+    rows, err = await BK.quotes([{"sym": P.SYM, "expiry": e, "strike": float(k), "right": "P"} for g in q["legs"] for k in (g["k"], g["k"] - g["w"])])
+    if rows is None or len(rows) != 2 * len(q["legs"]):
+        return None, err or "ردٌّ ناقص", []
+    two = [(rows[2 * i], rows[2 * i + 1], g) for i, g in enumerate(q["legs"])]
+    size = lambda a, b: min((int(x) for x in (a.get("bid_size"), b.get("ask_size")) if x), default=None)   # noqa: E731
+    return [{"ask_size": size(a, b)} for a, b, _ in two], err, [P.ask_of(a, b, g["w"]) for a, b, g in two]
+
+
 def _by(legs: list[dict], asks: list) -> list[list[tuple]]:
     """عروضُ كلّ صفقةٍ في الأمر معاً: عقدا النطاق، ثمّ كلُّ عقدٍ وحده."""
     at = {g["id"]: a for g, a in zip(legs, asks)}
-    return [[(g["id"], at[g["id"]]) for g in x] for x in parts(legs)]
+    return [[(g, at[g["id"]]) for g in x] for x in parts(legs)]
 
 
 async def asked(st: dict, now: datetime) -> None:
@@ -522,11 +565,10 @@ async def asked(st: dict, now: datetime) -> None:
     if open_ and late < QUOTE_M[0]:
         return
     if open_:
-        rows, err = await BK.quotes([{"sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "right": g["right"]} for g in q["legs"]])
-        asks = [ask_of(x) for x in rows or []]
+        rows, err, asks = await _asks(q)
         if rows is None:
             q["err"] = err
-        elif any(all(x[1] for x in y) and sum(x[1] for x in y) < (1 if len(y) == 2 else ONE_MIN) for y in _by(q["legs"], asks)):
+        elif any(all(x[1] for x in y) and sum(x[1] for x in y) < (1 if len(y) == 2 else ONE_MIN * (y[0][0].get("w") or 1)) for y in _by(q["legs"], asks)):
             q["err"] = "قراءة غير متسقة"                          # أحدُ عقدي النطاق يدفع دولاراً دائماً — فعرضان مجموعُهما دونه ليسا سوقاً
         else:
             for g, x, a in zip(q["legs"], rows, asks):
@@ -536,11 +578,11 @@ async def asked(st: dict, now: datetime) -> None:
         if not all(g.get("px") for g in q["legs"]):
             return
     st.pop("rng_q")
-    got = {g["id"]: (g["n"], g["px"], round(FEE * g["n"], 2)) for g in q["legs"] if g.get("px")}
+    got = {g["id"]: (g["n"], g["px"], round((_pair().FEE if g.get("w") else FEE) * g["n"], 2)) for g in q["legs"] if g.get("px")}
     if got:
         _book(st, T, meta, q, got, True)
         return
-    seen, w = [g.get("seen") for g in q["legs"]], what(len(q["legs"]))
+    seen, w = [g.get("seen") for g in q["legs"]], what(held_of(q["legs"]))
     meta.update(do="missed", why="لم تُسجَّل صفقة النطاق: " + (f"طلب السوق {pair(seen)} لل{w[2:]} فوق الحدّ {pair(g['cap'] for g in q['legs'])}." if all(seen)
                 else f"لم تصل أسعار {w} من IBKR ({q['err']})." if q.get("err") else f"لم تصل أسعار {w} من IBKR في وقتها."))
     T.log(st, "info", f"{NAME}: {meta['why']}")
@@ -555,27 +597,34 @@ def _book(st: dict, T, meta: dict, q: dict, got: dict, today: bool) -> None:
     rows += [(n, (i,)) for i, x in got.items() if (n := x[0] - (both if i in two else 0)) > 0]
     out = []
     for n, rs in rows:
-        sides = [{"right": leg[r]["right"], "k": leg[r]["k"], "px": round(got[r][1], 4)} for r in rs]
-        fee = round(sum(n * (got[r][2] / got[r][0] if got[r][2] else (MAIN_FEE if real(st) else FEE) if today else 0.0) for r in rs), 2)
+        sides = [{"right": leg[r]["right"], "k": leg[r]["k"], "px": round(got[r][1], 4), **({"w": leg[r]["w"]} if leg[r].get("w") else {})} for r in rs]
+        wide, top = sides[0].get("w") or 0, most(sides)
+        usual = (_pair().MAIN_FEE if real(st) else _pair().FEE) if wide else MAIN_FEE if real(st) else FEE
+        fee = round(sum(n * (got[r][2] / got[r][0] if got[r][2] else usual if today else 0.0) for r in rs), 2)
         px = round(sum(s["px"] for s in sides), 4)
-        p = T.buy(st, {"contract": f"{SYM} {q['exp']} " + " ".join(f"{s['k']:g}{s['right']}" for s in sides), "symbol": "S&P 500", "name": say(sides), "type": "range", "expiry": q["exp"], "ask": px, "bid": px,
+        p = T.buy(st, {"contract": f"{_pair().SYM} {q['exp']} {sides[0]['k']:g}/{sides[0]['k'] - wide:g}P" if wide else f"{SYM} {q['exp']} " + " ".join(f"{s['k']:g}{s['right']}" for s in sides), "symbol": "S&P 500", "name": say(sides), "type": "range", "expiry": q["exp"], "ask": px, "bid": px,
                        "price": q["px"], "stop": 0.0},
                   n, [f"S&P 500 قبل الإغلاق عند {q['px']:,.2f}: فوق أعلى إغلاق في {HIGH_N} جلسة ومتوسط 200 يوم.",
                       f"يربح إن أُغلق {say(sides)} في جلسة {dm(q['exp'])}، ويُحسم وحده بإغلاقها الرسمي.",
+                      *([f"عقدان على XSP في أمرٍ واحد: بيع {sides[0]['k']:g} وشراء {sides[0]['k'] - wide:g}، وأكبر خسارةٍ ثمنهما."] if wide else []),
                       *(["بحجمٍ أكبر من المعتاد لاسترداد ما خسرته المحفظة، بأمر المالك."] if q.get("back") else []),
                       *(["على تاريخ السوق: المؤشر بإغلاقه الرسمي، وسعر العقد محسوب من VIX1D."] if q.get("replay") else [f"محاكاة بسعر عرض IBKR: {pair(s['px'] for s in sides)}."] if q.get("sim") else [])],
                   src="rng", px=px, kind="option", fee=fee, at=q.get("at") or T._iso())
-        p.update(auto=True, managed=True, rng=True, sides=sides, close=q["end"], v1d=q["vol"], win=round(100 * n * len(sides) - p["cost"], 2), loss=round(100 * n * (len(sides) - 1) - p["cost"], 2),
+        p.update(auto=True, managed=True, rng=True, sides=sides, close=q["end"], v1d=q["vol"], win=round(100 * n * top - p["cost"], 2), loss=round((0 if wide else 100 * n * (len(sides) - 1)) - p["cost"], 2),
                  **({} if q.get("sim") else {"bk": {"sleeve": "main", "state": "held", "fill_qty": n, "fill_px": px, "fee_in": fee}}))
         out.append(p)
-        T.log(st, "buy", f"{NAME}: شراء {sized(n, len(sides))} على S&P 500 {say(sides)} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$ — الربح {p['win']:+,.2f}$ أو الخسارة {p['loss']:+,.2f}$.")
-    meta.update(do="open", why=f"اشترى على S&P 500 لجلسة {dm(q['exp'])}: " + " و".join(f"{sized(int(p['qty']), len(p['sides']))} {p['name']}" for p in out) + f"، بكلفة {sum(p['cost'] for p in out):,.2f}$.")
+        T.log(st, "buy", f"{NAME}: شراء {sized(n, len(sides), wide)} على S&P 500 {say(sides)} لجلسة {dm(q['exp'])} بكلفة {p['cost']:,.2f}$ — الربح {p['win']:+,.2f}$ أو الخسارة {p['loss']:+,.2f}$.")
+    meta.update(do="open", why=f"اشترى على S&P 500 لجلسة {dm(q['exp'])}: " + " و".join(f"{sized(int(p['qty']), len(p['sides']), p['sides'][0].get('w') or 0)} {p['name']}" for p in out) + f"، بكلفة {sum(p['cost'] for p in out):,.2f}$.")
     day = st.setdefault("day", {})
     day["new"] = int(day.get("new") or 0) + 1
 
 
 def mark(p: dict, snap: dict, at: str) -> None:
     """قيمةُ النطاق الآن كما تسعّره IBKR — وقراءةٌ ناقصةٌ أو مستحيلة (أحدُ عقديه يدفع دائماً) لا تُؤخذ، فيبقى آخرُ سعرٍ معروف."""
+    if p["sides"][0].get("w"):                                    # ‏D1139
+        if (v := _pair().worth(snap, p["expiry"], p["sides"][0])) is not None:
+            p.update(bid=v, marked=at)
+        return
     px = [(_have(snap, p["expiry"], s) or {}).get("px") for s in p["sides"]]
     if any(not isinstance(x, (int, float)) or not 0 < x <= 1 for x in px):
         return
@@ -591,16 +640,17 @@ async def settle(st: dict, now: datetime) -> list[dict]:
     for p in [x for x in mine(st) if ripe(x, now)]:
         end = datetime.fromisoformat(p["close"])
         px = await close_of(p["expiry"], end, now)
-        if px is None or (_today(now) == p["expiry"] and now < end + timedelta(minutes=NEAR_M) and min(abs(px - s["k"] * 10) for s in p["sides"]) < 1):
+        if px is None or (_today(now) == p["expiry"] and now < end + timedelta(minutes=NEAR_M) and any((s["k"] - (s.get("w") or 0)) * 10 - 1 < px < s["k"] * 10 + 1 for s in p["sides"])):
             continue
         n = paid(p["sides"], px)
-        inside = n == len(p["sides"])
-        c = T.sell(st, p["id"], float(n), "settled", f"أُغلق S&P 500 عند {px:,.2f} {'داخل النطاق' if inside else 'خارج النطاق'}.", fee=0.0, at=p["close"])
+        inside = n == most(p["sides"])
+        where = ("عند الحدّ فأعلى" if inside else "دون الحدّ") if p["sides"][0].get("w") else "داخل النطاق" if inside else "خارج النطاق"
+        c = T.sell(st, p["id"], float(n), "settled", f"أُغلق S&P 500 عند {px:,.2f} {where}.", fee=0.0, at=p["close"])
         c.update(S=round(px, 2))
         if c.get("bk"):
             c["bk"] = {**c["bk"], "state": "closed", "exit_px": float(n), "exit_ref": "settle", "fee_out": 0.0, "pl": c["pl"], "closed": p["close"]}
         _meta(st, now)["last"] = {"date": p["expiry"], "px": round(px, 2), "in": inside, "pl": c["pl"], "name": p["name"]}
-        T.log(st, "sell", f"{NAME}: أُغلق S&P 500 عند {px:,.2f} {'داخل النطاق' if inside else 'خارج النطاق'} ({p['name']}) — النتيجة {c['pl']:+,.2f}$ ({c['pl_pct']:+.1f}٪).")
+        T.log(st, "sell", f"{NAME}: أُغلق S&P 500 عند {px:,.2f} {where} ({p['name']}) — النتيجة {c['pl']:+,.2f}$ ({c['pl_pct']:+.1f}٪).")
         done.append(c)
     return done
 

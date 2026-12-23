@@ -21,7 +21,8 @@ const n2 = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStri
 /* ‏D1105: النطاقُ باسمه «S&P 500 بين 7,310 و7,380» */
 const Name = ({ p }: { p: SPos | SClosed }) => (p.rng ? <><Num v={SPX} /> {p.name}</> : <Num v={nameOf(p)} />);
 const nameOf = (p: SPos | SClosed) => { const o = p.kind === "stock" ? null : parseOption(p.contract); return o ? optionTitle(o) : p.symbol; };
-const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng && p.sides?.length === 1 ? (p.qty === 1 ? "عقد واحد" : p.qty === 2 ? "عقدان" : <><Num v={`${p.qty}`} /> عقود</>) : p.rng ? (p.qty === 1 ? "نطاق واحد" : p.qty === 2 ? "نطاقان" : <><Num v={`${p.qty}`} /> نطاقات</>) : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> {p.qty > 2 && p.qty < 11 ? "عقود" : "عقد"}</>);
+const pairOf = (p: SPos | SClosed) => !!p.sides?.[0]?.w;   // ‏D1139: عقدان معاً في الأمر الواحد
+const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng && pairOf(p) ? (p.qty === 1 ? "عقدان معاً" : <><Num v={`${2 * p.qty}`} /> {p.qty > 5 ? "عقداً" : "عقود"}</>) : p.rng && p.sides?.length === 1 ? (p.qty === 1 ? "عقد واحد" : p.qty === 2 ? "عقدان" : <><Num v={`${p.qty}`} /> عقود</>) : p.rng ? (p.qty === 1 ? "نطاق واحد" : p.qty === 2 ? "نطاقان" : <><Num v={`${p.qty}`} /> نطاقات</>) : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> {p.qty > 2 && p.qty < 11 ? "عقود" : "عقد"}</>);
 
 function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
   const open = ses?.state === "open", on = dipRuns(s), lv = on ? dipLevels(s.dip) : null;
@@ -81,7 +82,7 @@ function OpenTrade({ p, s, owner, i, onChart, open }: { p: SPos; s: SaqrState; o
       {/* ‏D1105: النطاقُ يُحسم وحده — فما يُعرض ربحُه وخسارتُه المعروفان ووقتُ حسمه، ولا أوامرَ عليه */}
       {p.rng ? <><dl className="su-facts" data-role="su-pos-rng">
         <div><dt>{p.sides?.length === 1 ? "الربح إن تحقّق" : "الربح داخل النطاق"}</dt><dd className={tone(p.win)}><Num v={susd(p.win)} /></dd></div>
-        <div><dt>{p.sides?.length === 1 ? "الخسارة إن لم يتحقّق" : "الخسارة خارجه"}</dt><dd className={tone(p.loss)}><Num v={susd(p.loss)} /></dd></div>
+        <div><dt>{pairOf(p) ? "أكبر خسارة" : p.sides?.length === 1 ? "الخسارة إن لم يتحقّق" : "الخسارة خارجه"}</dt><dd className={tone(p.loss)}><Num v={susd(p.loss)} /></dd></div>
         <div><dt>يُحسم</dt><dd><Num v={stamp(p.close)} /></dd></div>
         <div><dt>الكلفة</dt><dd><Num v={usd(p.cost)} /></dd></div>
         <div><dt>القيمة الآن</dt><dd><Num v={usd(p.value)} /></dd></div>

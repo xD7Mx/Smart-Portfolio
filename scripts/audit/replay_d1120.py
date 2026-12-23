@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path[:0] = [os.path.join(ROOT, "backend"), os.path.join(ROOT, "scripts", "ops")]
 from app.services import market_data as MD, saqr_range as RG, saqr_rebound as RB, saqr_replay as RP, saqr_trader as T  # noqa: E402
 
-fail = 0
+fail, RG.PAIR = 0, False                                          # ‏D1139: بالعقد اليوميّ هنا — والعقدان معاً في ‏pair_d1139.py
 
 
 def check(ok, name, got=""):

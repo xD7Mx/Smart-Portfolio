@@ -2,6 +2,7 @@
 
     python put_spread.py          # كلُّ الليالي بأنواعها، عرضُ نقطةٍ ونقطتين وخمس
     python put_spread.py fit      # ليالي القوّة وحدها: أيُّ بُعدٍ وعرضٍ أفضل، بعمولتَي 2.2$ و4.58$
+    python put_spread.py rule     # ‏D1139: قاعدةُ صقر نفسُها (−0.8، و−0.7 ليلةَ ينزل VIX ‏5٪) بعرض نقطةٍ واثنتين وثلاث
 
 السعرُ محسوبٌ من VIX1D بانحرافٍ قيس على أسعار الوسيط (2026-12-21 إلى 2026-12-23)، وفوقه 1.2 سنت: ما بين العرض المقروء والوسط."""
 import math
@@ -53,8 +54,22 @@ def fit():
                 print(f"  عرض {w} بُعد {z}: نجاح {np.mean(pl > 0) * 100:.0f}|{np.mean(pl[new] > 0) * 100:.0f}% · مخاطرة {risk:.0f}$ · ربح {pl.mean():+.1f}|{pl[new].mean():+.1f}$ (t {f(pl):.1f}|{f(pl[new]):.1f})")
 
 
+def rule():
+    sig, hot = N["القوّة"], np.r_[np.nan, D.vix[1:] / D.vix[:-1] - 1] <= -.05
+    for com in (2.4, 4.58):
+        for w in (1, 2, 3):
+            k = np.floor(F * np.exp(np.where(hot, -.7, -.8) * u) + 1e-9); i = np.where(sig & (k >= 701 + w) & (k <= 740))[0]; kk = k[i].astype(int)
+            cost = 100 * w - 100 * (P[i, kk - 700] - P[i, kk - 700 - w]) + (1.2 if w > 1 else .8) + com
+            pl = 100 * w - cost - 100 * np.clip(kk - E[i], 0, w)
+            for nm, g in (("منذ 1991", D.yr[i] > 0), ("منذ 2013", D.yr[i] >= 2013)):
+                x = pl[g]
+                print(f"عمولة {com}$ عرض {w} {nm}: {len(x)} ليلة، نجح {100 * np.mean(x > 0):.1f}%، الكلفة {cost[g].mean():.0f}$، الربح {x.mean():+.2f}$ ({100 * x.sum() / cost[g].sum():+.1f}%، ‏t {x.mean() / x.std(ddof=1) * len(x) ** .5:.1f}) · الرابحة {x[x > 0].mean():+.1f}$ والخاسرة {x[x <= 0].mean():+.1f}$")
+
+
 if sys.argv[1:] == ["fit"]:
     fit()
+elif sys.argv[1:] == ["rule"]:
+    rule()
 elif __name__ == "__main__":
     for w, com in ((1, 2.2), (2, 2.2), (5, 2.2)):
         print(f"══ عرضٌ {w} نقطة · العمولة {com}$ وفوقها 1.2$ فوق الوسط")

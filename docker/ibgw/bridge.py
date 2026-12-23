@@ -78,8 +78,8 @@ MAX_SH_NOTIONAL = float(os.environ.get("IBKR_MAX_SH_NOTIONAL", "10000"))
 BIN = os.environ.get("IBKR_BIN", "XSPBW")
 # ‏D1137: والرهانُ نفسُه بعقدَي XSP العاديّين في أمرٍ واحد (يُباع بوتُ الحدّ ويُشترى الذي تحته) — أوروبيّان يُحسمان نقداً، ولهما بائعٌ لأجل الغد طوال الجلسة
 SPR = os.environ.get("IBKR_SPR", "XSP")
-SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "2"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
-LIVE_BIN = int(os.environ.get("IBKR_LIVE_BIN", "1"))      # ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى منه في أمرٍ على الأساسيّ
+SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
+LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
 LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
@@ -279,15 +279,15 @@ def check_order(o) -> tuple[dict | None, str | None]:
         return None, "طلبٌ غيرُ مفهوم"
     if (o.get("acct") or "paper") != ("live" if live() else "paper"):   # ‏D1107: ختمُ دفتر الأمر حسابُ هذه البوّابة نفسُه — وما لا ختمَ له فللتجريبيّ
         return None, "الأمرُ لحسابٍ غيرِ حساب البوّابة"
-    if live() and (o.get("sec") not in ("STK", "BIN") or not str(o.get("ref") or "").startswith("saqr:main:")):
-        return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد والعقد اليوميّ وحدهما"
-    if live() and o.get("sec") == "BIN" and (o.get("right") != "C" or not isinstance(o.get("qty"), int) or o["qty"] > LIVE_BIN):   # ‏D1133
-        return None, f"العقدُ اليوميُّ في الحساب الأساسيّ عقدُ صعودٍ لا يزيد على {LIVE_BIN}"
+    if live() and (o.get("sec") not in ("STK", "SPR") or not str(o.get("ref") or "").startswith("saqr:main:")):
+        return None, "الحسابُ الأساسيُّ لأسهم مسار الارتداد وعقدَي XSP معاً وحدهما"
+    if live() and o.get("sec") == "SPR" and (not isinstance(o.get("qty"), int) or o["qty"] > LIVE_SPR or num(o.get("strike")) is None or num(o.get("low")) is None or num(o["strike"]) - num(o["low"]) != 1):   # ‏D1139: ما امتُحن عشراً هو ما يُرسَل
+        return None, f"عقدا XSP في الحساب الأساسيّ بعرض نقطةٍ واحدة، ولا يزيد الأمرُ على {LIVE_SPR}"
     if o.get("sec") == "STK":
         return check_shares(o)
     if o.get("sec") == "BIN":
         return check_binary(o)
-    if o.get("sec") == "SPR":                                # في الأساسيّ رُدّ من قبل
+    if o.get("sec") == "SPR":
         return check_spread(o)
     ref, sym, exp, side, kind = str(o.get("ref") or ""), str(o.get("sym") or ""), str(o.get("expiry") or ""), o.get("side"), o.get("kind", "LMT")
     if not REF_RX.match(ref):
@@ -443,6 +443,15 @@ class Link:
         got = {v.tag: num(v.value) for v in summ if v.account == self.accts[0] and v.currency == "USD"}
         return None if got.get("SettledCash") is None or got.get("TotalCashValue") is None else min(got["SettledCash"], got["TotalCashValue"])
 
+    async def reserve(self) -> float:
+        """‏D1139: ما يحجزه في النقد المسوّى عقدا XSP القائمان — أكثرُ ما قد يُخسر في كلّ أجل. فالعقدان يُدخلان ما حُصِّل يومَ شرائهما، ونقدُ الحساب لا يقول ما عليه."""
+        rows, by = await asyncio.wait_for(self.ib.reqPositionsAsync(), 8), {}
+        for p in rows or []:
+            c = p.contract
+            if getattr(p, "account", self.accts[0]) == self.accts[0] and getattr(c, "symbol", "") == SPR and getattr(c, "secType", "") == "OPT" and getattr(c, "right", "")[:1] == "P":
+                by.setdefault(c.lastTradeDateOrContractMonth, []).append((float(c.strike), float(p.position)))
+        return sum(max(0.0, *(-100 * sum(n * max(k - s, 0.0) for k, n in x) for s in (0.0, *(k for k, _ in x)))) for x in by.values())
+
     def health(self) -> dict:
         ok = self.connected()
         return {"connected": ok, "held": freed_at(), "paper": paper_ok(self.accts), "live": live(), **({"fp": fp(self.accts[0])} if ok and live() and not os.environ.get("IBKR_ACCT") else {}),
@@ -452,9 +461,12 @@ class Link:
                 "readonly": not orders_on(), "err": self.err or None}
 
     def _pending(self) -> float:
-        """‏D1112: ثمنُ أوامر الشراء المعلّقة — لا يُنقصها النقدُ المسوّى عند IBKR حتى تُنفَّذ. ‏D1133: والعقدُ بمئة."""
-        return sum(float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0) * float(num(t.order.lmtPrice) or 0) * (100 if getattr(t.contract, "secType", "") == "OPT" else 1)
-                   for t in list(self.ib.openTrades()) if t.order.action == "BUY")
+        """‏D1112: ثمنُ أوامر الشراء المعلّقة — لا يُنقصها النقدُ المسوّى عند IBKR حتى تُنفَّذ. ‏D1133: والعقدُ بمئة. ‏D1139: والعقدان معاً بما يُحصَّل
+        بالسالب، فثمنُهما نقطةٌ ناقص ما يُحصَّل (ولا أعرضَ من نقطةٍ في الأساسيّ)."""
+        def cost(t) -> float:
+            kind, px = getattr(t.contract, "secType", ""), float(num(t.order.lmtPrice) or 0)
+            return 100 * (1 + px) if kind == "BAG" else 100 * px if kind == "OPT" else px
+        return sum(float(getattr(t.orderStatus, "remaining", None) or t.order.totalQuantity or 0) * cost(t) for t in list(self.ib.openTrades()) if t.order.action == "BUY")
 
     def _by_ref(self, ref: str):
         for t in list(self.ib.trades()):
@@ -489,7 +501,7 @@ class Link:
         today = dt.date.today().isoformat()
         if self.day.get(today, 0) >= MAX_DAY:
             return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
-        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] * (1 if q.get("sec") == "STK" else 100) + self._pending() > (await self.settled() or 0):   # ‏D1133: وسعرُ العقد لكلّ واحدٍ من مئة
+        if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] * (1 if q.get("sec") == "STK" else 100) + self._pending() > (await self.settled() or 0) - await self.reserve():   # ‏D1133: وسعرُ العقد لكلّ واحدٍ من مئة
             return 422, {"error": "مبلغُ الأمر مع المشتريات المعلّقة فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
         stk = q.get("sec") == "STK"

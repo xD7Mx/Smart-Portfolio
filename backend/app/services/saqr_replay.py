@@ -17,6 +17,7 @@ from datetime import date, datetime, time, timedelta
 
 from app.services import saqr_range as RG
 from app.services import saqr_rebound as RB
+from app.services import saqr_spread as SS
 
 IDX, FUNDS = RG.IDX, [x for p in RB.PAIRS for x in p]
 SYMS = [IDX, RG.VOL, RG.FEAR, *FUNDS]
@@ -25,8 +26,8 @@ BACK_D = 800                                        # أبعدُ بدايةٍ ت
 AFTER = timedelta(minutes=30)                       # ‏D1125: ما بعد الإغلاق حتى تثبت الإغلاقاتُ الرسميّة
 
 
-def ask(px: float, k: float, vol: float, right: str) -> float:
-    """ثمنُ شراء عقدٍ يدفع دولاراً غداً: من ميل سعر الخيار حول درجته، بالسنت الأعلى."""
+def _odds(px: float, k: float, vol: float, right: str) -> float:
+    """وسطُ عقدٍ يدفع دولاراً غداً: من ميل سعر الخيار حول درجته."""
     n = lambda x: .5 * (1 + math.erf(x / math.sqrt(2)))           # noqa: E731
     s0, call = CURVE * vol / 100 / math.sqrt(252), right == "P"
 
@@ -35,7 +36,15 @@ def ask(px: float, k: float, vol: float, right: str) -> float:
         d = math.log(px / z) / s + s / 2
         return px * n(d) - z * n(d - s) if call else z * n(s - d) - px * n(-d)
     v = (opt(k + .05) - opt(k - .05)) / .1
-    return min(.99, math.ceil(((1 + v if right == "P" else 1 - v) + HALF) * 100 - 1e-6) / 100)
+    return 1 + v if right == "P" else 1 - v
+
+
+def ask(px: float, k: float, vol: float, right: str, w: int = 0) -> float:
+    """ثمنُ الشراء بالسنت الأعلى: لعقدٍ يدفع دولاراً، أو لعقدَي XSP معاً (‏D1139 · ‏w نقاطُ عرضهما) — وهما متوسّطُه بين حدّيهما مضروباً في عرضهما."""
+    if not w:
+        return min(.99, math.ceil((_odds(px, k, vol, right) + HALF) * 100 - 1e-6) / 100)
+    z = [_odds(px, k - (i + .5) / 4, vol, right) for i in range(4 * w)]
+    return min(w - .01, math.ceil((w * sum(z) / len(z) + HALF) * 100 - 1e-6) / 100)
 
 
 async def load(start: str, now: datetime) -> dict:
@@ -110,8 +119,10 @@ def _calls(st: dict, T, data: dict, day: str, nxt: str, end: datetime) -> None:
     if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)):
         return
     was = [x for x in sorted(data[RG.FEAR]) if x < day][-1]
-    legs = [{**g, "ask": ask(px / 10, g["k"], vol, g["right"])} for g in RG.choose(T.equity(st), st["cash"], k, px, vol, RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1), RG.solo(st))]
-    got = {g["id"]: (g["qty"], g["ask"], RG.FEE * g["qty"]) for g in legs if g["ask"] <= g["cap"]}
+    best = RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1)
+    pick = SS.choose(T.equity(st), st["cash"], px, vol, best) if RG.PAIR else RG.choose(T.equity(st), st["cash"], k, px, vol, best, RG.solo(st))
+    legs = [{**g, "ask": ask(px / 10, g["k"], vol, g["right"], g.get("w") or 0)} for g in pick]
+    got = {g["id"]: (g["qty"], g["ask"], (SS.FEE if g.get("w") else RG.FEE) * g["qty"]) for g in legs if g["ask"] <= g["cap"]}
     if got:
         w = RG.watch(closes)
         RG._book(st, T, RG._meta(st, end), {"date": day, "exp": nxt, "end": _clock(date.fromisoformat(nxt)).isoformat(), "px": round(px, 2), "vol": round(vol, 2), "line": round(w["line"], 2),

@@ -48,6 +48,7 @@ from app.services import econ_calendar as EC     # noqa: E402
 from app.services import live_quote as LQ        # noqa: E402
 from app.services import saqr_learn as SL        # noqa: E402
 from app.services import saqr_range as RG        # noqa: E402
+from app.services import saqr_spread as SS       # noqa: E402
 from app.services import saqr_rebound as RB      # noqa: E402
 from app.services import saqr_trader as T        # noqa: E402
 from app.services import cache                   # noqa: E402
@@ -189,6 +190,7 @@ async def _notify(title, body, *_a, **_k):
 
 async def nap(_s):
     return None
+RG.PAIR = False                                    # ‏D1139: دفاترُ المحافظ بالعقد اليوميّ — وبالعقدين معاً في ‏pair_d1139.py
 RB.read, RB.close_px, RG.read, RG.close_of, T.quote_position = _rd, _cpx, _rg, _idx, _quote
 LQ.sessions, EC.raw_week, AM.notify = _sessions, _none, _notify
 BM.asyncio = NS(sleep=nap)
@@ -680,6 +682,7 @@ check(not before and ran == [("auction", "lab")] and G[0].sent, "٧ج وتنتظ
 real_us, day_ = raw(), {}                                          # ‏D1133: وكذلك العقدُ اليوميّ — أمرُ الحساب الأساسيّ قبل قرار محفظةِ صقر والتجارب
 put({**wipe_us, "acct": "live", "settings": {"dip": False, "rng": True}})
 link("live", cash=500.0)
+RG.PAIR = True                                                     # ‏D1139: وأمرُه بعقديه
 BOX.update(rng={"closes": list(CL), "px": 7310.0, "seen": 7310.0, "vol": 12.0})
 for step_ in ("قبل", "بعد"):
     ran.clear()
@@ -689,8 +692,9 @@ for step_ in ("قبل", "بعد"):
     day_[step_] = list(ran), len(G[0].sent)
     minute(22, 15, 55)
 one_ = G[0].sent
-check(day_ == {"قبل": ([], 0), "بعد": ([("auction", "lab")], 1)} and [(o_["sec"], o_["right"], o_["qty"], o_["acct"]) for o_ in one_] == [("BIN", "C", 1, "live")] and one_[0]["lmt"] <= 0.82,
-      "٧و ‏(‏D1133) ومن الأساسيّ عقدُ صعودٍ واحدٌ بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة — ثمّ تقرّر المحفظتان بعده", [day_, one_])
+check(day_ == {"قبل": ([], 0), "بعد": ([("auction", "lab")], 1)} and [(o_["sec"], o_["right"], o_["qty"], o_["acct"]) for o_ in one_] == [("SPR", "P", 1, "live")] and one_[0]["strike"] - one_[0]["low"] == 1 and one_[0]["lmt"] < SS.one(7310.0, 12.0)["cap"],
+      "٧و ‏(‏D1133) ومن الأساسيّ أمرٌ واحدٌ بعقديه بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة — ثمّ تقرّر المحفظتان بعده", [day_, one_])
+RG.PAIR = False
 put(real_us)
 link("live")
 

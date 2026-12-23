@@ -349,7 +349,19 @@ async def spendable(st: dict) -> float | None:
     snap = (await BK.snapshot())[0] or {}
     s = snap.get("summary") or {}
     got = [s.get("SettledCash"), s.get("TotalCashValue")]
-    return None if snap.get("ccy") != "USD" or any(x is None for x in got) else max(0.0, min(st["cash"], *map(float, got)))
+    return None if snap.get("ccy") != "USD" or any(x is None for x in got) else max(0.0, min(st["cash"], *(float(x) - pledged(st) for x in got)))
+
+
+def _wide(x: dict) -> float:
+    """عرضُ ما اشتراه الوسيطُ من العقدين معاً (نقاط) — وصفرٌ لغيرهما."""
+    return float((x.get("sides") or [{}])[0].get("w") or 0) if x.get("rng") and x.get("bk") else 0.0
+
+
+def pledged(st: dict) -> float:
+    """‏D1139: ما في نقد الحساب وليس لصقر أن يشتري به: العقدان معاً يُدخلان ما حُصِّل ويحجزان عرضَهما كلَّه حتى يُحسما — والدفترُ يكتبهما كلفةً تُدفع. فالفرقُ عرضُهما ما داما
+    قائمين، وما خُسر منه حتى تُخصم الخسارةُ بعد مقاصّة الليل."""
+    rows = [(p, 0.0) for p in st.get("positions") or []] + [(c, float(c["bk"].get("exit_px") or 0)) for c in (st.get("closed") or [])[:20] if c.get("bk") and not c["bk"].get("in")]
+    return round(sum(100 * float(x["qty"]) * (_wide(x) - got) for x, got in rows if _wide(x)), 2)
 
 
 async def funded(st: dict, now: datetime) -> None:
@@ -368,11 +380,12 @@ async def funded(st: dict, now: datetime) -> None:
     if cash is None or snap.get("ccy") != "USD" or snap.get("orders"):
         m.pop("fund", None)
         return
-    diff = round(float(cash) - st["cash"], 2)
+    diff = round(float(cash) - st["cash"] - sum(100 * float(p["qty"]) * _wide(p) for p in st.get("positions") or [] if _wide(p)), 2)   # ‏D1139: ‏pledged
     if due := owed(st, diff, now):                                # ‏D1133: ثمنُ عقدٍ رابحٍ لم يدخل الحسابَ بعد — ليس سحباً
         m.pop("fund", None)
         if due == "late":
-            T.log(st, "alert", "الوسيط: لم يصل ثمنُ العقد اليوميّ الرابح إلى الحساب بعد — يُنتظر وصولُه، ولا يُحسب سحباً.")
+            T.log(st, "alert", "الوسيط: لم يصل ثمنُ العقد اليوميّ الرابح إلى الحساب بعد — يُنتظر وصولُه، ولا يُحسب سحباً." if diff < 0 else
+                  "الوسيط: لم تُخصم خسارةُ العقدين من الحساب بعد — يُنتظر خصمُها، ولا تُحسب إيداعاً.")
         return
     if abs(diff) < 1.0:                                           # سنتاتُ الرسوم والتوزيعات تتجمّع حتى تبلغ دولاراً
         m.pop("fund", None)
@@ -403,11 +416,12 @@ def _order_fee() -> float:
     return MAIN_FEE
 
 
-def sent(st: dict, now: datetime) -> None:
-    """‏D1133: أمرٌ خرج إلى الحساب الأساسيّ — ولأمره عمولةٌ نُفّذ أو أُلغي (المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر»)."""
+def sent(st: dict, now: datetime, n: int = 1) -> None:
+    """‏D1133: أمرٌ خرج إلى الحساب الأساسيّ — ولأمره عمولةٌ نُفّذ أو أُلغي (المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر»).
+    ‏D1139: وللأمر بعقديه اثنتان على الأكثر."""
     if acct_of(st) == "live":
         m = meta(st)
-        m["sent"] = ([x for x in m.get("sent") or [] if _age(x, now) < CHARGE_S] + [now.isoformat()])[-10:]
+        m["sent"] = ([x for x in m.get("sent") or [] if _age(x, now) < CHARGE_S] + [now.isoformat()] * n)[-10:]
 
 
 def charges(st: dict, now: datetime) -> float:
@@ -420,13 +434,15 @@ def owed(st: dict, diff: float, now: datetime) -> str | None:
     """‏D1133: عقدٌ يوميٌّ حُسم رابحاً يُكتب ثمنُه في الدفتر عند الإغلاق، ويدخل حسابَ الوسيط بعد مقاصّة الليل. فما بينهما لا يُقرأ فرقُ النقد: ‏wait حتى تُفتح الجلسةُ
     التالية، وبعدها ما دام الناقصُ هو الثمنَ نفسَه (‏late مرّةً واحدةً ليُقال) — وبعد خمسة أيّامٍ أو وصولِه يعود الفرقُ إلى قاعدته."""
     from app.services.saqr_trader import us_clock
-    rows = [c for c in (st.get("closed") or [])[:20] if c.get("rng") and c.get("bk") and float(c["bk"].get("exit_px") or 0) > 0 and not c["bk"].get("in")]
+    def due(c: dict) -> float:                                    # ‏D1139: والعقدان معاً حُصِّل ثمنُهما يومَ الشراء — فلا يبقى إلا أن تُخصم خسارتُهما
+        return round(100 * (float(c["bk"].get("exit_px") or 0) - _wide(c)) * float(c["qty"]), 2)
+    rows = [c for c in (st.get("closed") or [])[:20] if c.get("rng") and c.get("bk") and not c["bk"].get("in") and due(c)]
     if not rows:
         return None
     clock, last = us_clock(now), max(datetime.fromisoformat(c["bk"]["closed"]) for c in rows)
     if not clock or not clock[0] > last or now < clock[0]:
         return "wait"
-    short = diff + sum(100 * float(c["bk"]["exit_px"]) * float(c["qty"]) for c in rows)
+    short = diff + sum(due(c) for c in rows)
     if -1.0 - charges(st, now) < short < 1.0 and now < last + timedelta(days=OWED_DAYS):
         told = all(c["bk"].get("late") for c in rows)
         for c in rows:
