@@ -3,6 +3,7 @@
 #   run    (من المجدول) — يحفظ اليومَ في ~/ibkr_opt/YYYY-MM-DD.csv.gz إن كان في النافذة، ولا يترك ملفّاً فارغاً
 #   now    تشغيلٌ فوريٌّ للتجربة خارجَ النافذة
 #   setup  يضع السطرَ في جدول المستخدم (19:52 و20:52 UTC أيّامَ العمل — أحدُهما 15:52 بنيويورك صيفاً وشتاءً) · remove يزيله
+#   check  هل يُشترى عقدا ليلة القوّة بالسعر الذي حُسبت به؟ (‏pair_price_check.py — قراءةٌ وحدها، ويطبع الخلاصة)
 #   list   الأرشيفُ وسطرُ الجدول · pack يجمعه في ملفٍّ واحدٍ للقياس
 set -u
 MODE="${1:-run}"
@@ -28,5 +29,9 @@ case "$MODE" in
     ls -la "$DIR" | tail -30; tail -6 "$DIR/log" 2>/dev/null ;;
   pack)
     tar czf "$RUNNER_TEMP/ibkr-opt.tgz" -C "$DIR" $(cd "$DIR" && ls *.csv.gz contracts/*.csv.gz 2>/dev/null) && ls -la "$RUNNER_TEMP/ibkr-opt.tgz" ;;
+  check)
+    for f in $(ls "$DIR"/20??-??-??.csv.gz | tail -4); do
+      zcat "$f" | docker exec -i sp_backend python /app/scripts/ops/pair_price_check.py "$(basename "$f" .csv.gz)" 2>&1 | grep -v "INFO"
+    done ;;
   *) echo "وضعٌ غيرُ مقبول: [$MODE]"; exit 2 ;;
 esac
