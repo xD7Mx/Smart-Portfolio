@@ -3,6 +3,7 @@
   ١ على التنبيهات الحيّة بعيّناتها: كلُّ صفةٍ معروفةٍ لحظةَ التنبيه (المالُ · الأجلُ · السعرُ · البعدُ · الساعةُ · حركةُ السهم · تكرارُ التنبيه) ونتيجتُها كلَّ يومٍ وحدَه
   ٢ ما يستطيع صقر تنفيذَه فعلاً: أوّلُ تنبيهٍ يستوفي الشرط (لا «أعلى تنبيهات اليوم» فذاك لا يُعرف إلا آخرَه) — ومعه الاختيارُ العشوائيّ من المرشّحين أنفسِهم
   ٣ على تنبيهات الماضي (الدخولُ بإغلاق يومها): الصفاتُ نفسُها على أيّامٍ أكثر
+  ٤ والصيغةُ المجمَّدة في 2026-12-23 (‏H078) على ما أتى بعدها وحدَه: يوماً يوماً، وبعد عمولة الحساب الأساسيّ
 لا يكتب شيئاً."""
 import asyncio
 import itertools
@@ -17,7 +18,7 @@ from app.services import uoa as U                                   # noqa: E402
 from app.services.market_data import market_service as M           # noqa: E402
 
 RY = timezone(timedelta(hours=3))
-COST = 0.03
+COST, ORDER = 0.03, 2.29                                          # فارقُ التنفيذ لكلّ جهة · وعمولةُ الأمر في الحساب الأساسيّ (قولُ المالك 2026-12-23)
 
 
 def when(a):
@@ -139,6 +140,19 @@ async def main():
     print("جُرّب", len(rows), "· وسيطُ المتوسّطات", f"{sorted(r[1] for r in rows)[len(rows) // 2]:+.0f}%", "· أفضلُ من العشوائيّ في", sum(r[10] > .5 for r in rows))
     for r in sorted(rows, key=lambda r: (-r[0], -r[1]))[:16]:
         print(f"  {'السهم والسوق' if r[2] == 'with' else 'السهم':12} مالٌ≥{r[3] / 1000:.0f}ألف أجلٌ≤{r[4]} سعرٌ≤{r[5]:g} {r[6]}/يوم ×{r[7][0]}{' وقف' if r[7][1] else ''}: أخضر {r[0] * 100:.0f}% متوسّط {r[1]:+.0f}% (العشوائيّ {r[9]:+.0f}% · أعلى من {r[10] * 100:.0f}% منه) · " + " ".join(f"{d[8:]}:{v:+.0f}" for d, v in r[8].items()))
+    print("\n══ ٤ · الصيغةُ المجمَّدة: أوّلُ تنبيهٍ على شركةٍ بمليونَي دولارٍ فأكثر مع سهمها، لأسبوعٍ فأقلّ وعقدٍ بدولارين فأقلّ، هدفُ ×1.5 ووقفُ النصف")
+    new = []
+    for d in days:
+        c = [a for a in al if a["date"] == d and a["ws"] and a["prem"] >= 2e6 and a["d"] <= 7 and a["entry"] <= 2 and 615 <= a["ny"] <= 900 and a["r"][(1.5, .5)] is not None]
+        if not c:
+            print(f"  {d}: لا تنبيهَ يستوفيها")
+            continue
+        a = min(c, key=lambda a: (when(a), -a["prem"]))
+        r = a["r"][(1.5, .5)]
+        net = r - 2 * ORDER / (a["entry"] * (1 + COST))
+        new += [net] if d > "2026-12-22" else []
+        print(f"  {d} {when(a).astimezone(RY):%H:%M} {a['symbol']:5} {a['type']:4} {a['strike']:g} ينتهي {a['expiry']} بـ{a['entry']:.2f} · مالٌ {a['prem'] / 1e6:.1f} مليون · {r:+.0f}% وبعد العمولة {net:+.0f}%")
+    print(f"  ما بعد التجميد: {len(new)} يوماً · أخضرُ {sum(x > 0 for x in new)} · متوسّطٌ بعد العمولة {mean(new):+.0f}%")
     print("\n══ ٣ · تنبيهاتُ الماضي (الدخولُ بإغلاق يومها): متوسّطُ الأيّام وt وعددُ الأيّام")
     today = datetime.now(timezone.utc).date().isoformat()
     for a in hi:
