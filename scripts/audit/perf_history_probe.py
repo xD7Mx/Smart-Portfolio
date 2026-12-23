@@ -31,7 +31,7 @@ def book(name: str, st: dict) -> None:
         if not dup:
             t = tot[path(c)]
             t[0] += 1; t[1] += (c.get("pl") or 0) > 0; t[2] += c.get("pl") or 0      # noqa: E702
-        print(f"     {str(c.get('opened'))[:10]}→{str(c.get('closed'))[:10]} [{path(c)}] {c.get('contract')} · كلفة {c.get('cost')} · {c.get('pl')}$ ({c.get('pl_pct')}%) · {c.get('reason_ar')}{' · مكرّرة' if dup else ''}")
+        print(f"     {str(c.get("opened"))[:16]}→{str(c.get("closed"))[:16]} [{path(c)}] {c.get('contract')} · كلفة {c.get('cost')} · {c.get('pl')}$ ({c.get('pl_pct')}%) · {c.get('reason_ar')}{' · مكرّرة' if dup else ''}")
 
 
 for m in ("us", "own", "lab"):
