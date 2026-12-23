@@ -561,13 +561,13 @@ check(not lies and "لم تردّ" in rows["بوّابةٌ لا تجيب"][0]["r
 few, _g, pf = night(cash=2500.0, sizes={"C": 2, "P": 9})
 check([(len(x_["sides"]), x_["qty"]) for x_ in pf] == [(2, 2), (1, 2)] and few["cash"] == round(2500 - 2 * 80 - 4 * 70 - 6 * RG.FEE, 2), "٦و ولا يُشترى أكثرُ مما عُرض: عقدان من أربعةٍ نطاقان، وما زاد في الآخر مركزٌ بعقده وحده", [(len(x_["sides"]), x_["qty"]) for x_ in pf])
 RG.CALLS = CALLS
-solo, g4, p4 = night(cash=140.0, asks={"C": .86})
+solo, g4, p4 = night(cash=140.0, asks={"C": .83})
 odd4, _g, p5 = night(cash=140.0, asks={"C": .50})
 above, _g, p6 = night(cash=140.0, asks={"C": .95})
 start_, _g, p7 = night(cash=200.0)
 full, g8, p8 = night()
-check(len(p4) == 1 and [(x_["right"], x_["k"]) for x_ in p4[0]["sides"]] == [("C", 726)] and p4[0]["cost"] == round(86 + RG.FEE, 2) and p4[0]["loss"] == -p4[0]["cost"] and solo["cash"] == round(140 - p4[0]["cost"], 2) and "عقد واحد" in solo["rng_meta"]["why"]
-      and not p5 and "غير متسقة" in odd4["rng_meta"]["why"] and not p6 and "0.95$ للعقد فوق الحدّ 0.89$" in above["rng_meta"]["why"] and [(len(x_["sides"]), x_["cost"]) for x_ in p7] == [(1, round(80 + RG.FEE, 2))] and set(g4.calls) == {("lab", "/quotes")}
+check(len(p4) == 1 and [(x_["right"], x_["k"]) for x_ in p4[0]["sides"]] == [("C", 727)] and p4[0]["cost"] == round(83 + RG.FEE, 2) and p4[0]["loss"] == -p4[0]["cost"] and solo["cash"] == round(140 - p4[0]["cost"], 2) and "عقد واحد" in solo["rng_meta"]["why"]
+      and not p5 and "غير متسقة" in odd4["rng_meta"]["why"] and not p6 and "0.95$ للعقد فوق الحدّ 0.85$" in above["rng_meta"]["why"] and [(len(x_["sides"]), x_["cost"]) for x_ in p7] == [(1, round(80 + RG.FEE, 2))] and set(g4.calls) == {("lab", "/quotes")}
       and [(x_["name"], x_["cost"]) for x_ in p8] == [("بين 7,270 و7,340", c0), ("عند 7,260 فأعلى", round(80 + RG.FEE, 2))] and full["cash"] == round(1000 - c0 - 80 - RG.FEE, 2) and g8.calls == [("lab", "/quotes")],
       "٦ح ‏(‏D1116) ومن 140$ و200$ عقدٌ واحدٌ بعرضه الحقيقيّ، ومن 1,000$ نطاقٌ وعقدٌ معه بنداءٍ واحد — وعرضٌ دون ما يكون سوقاً أو فوق الحدّ لا يُسجَّل", [solo["rng_meta"]["why"], above["rng_meta"]["why"]])
 settings.IBKR_BRIDGE_TOKEN = None

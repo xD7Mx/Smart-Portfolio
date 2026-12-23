@@ -101,6 +101,7 @@ check([g[0] for g in got] == ["put", "call", None, None, None] and abs(got[0][1]
 
 # ٤ الصيد
 NOW = datetime(2026, 12, 22, 16, 0, tzinfo=timezone.utc)
+T._now = lambda: NOW                              # الساعةُ ساعةُ الحال المفحوصة: كان الحارسُ يسقط متى مضى يومُها
 D = "2026-12-22"
 
 

@@ -71,6 +71,7 @@ class Days:
         a, b, q.v3 = pick(v9), pick(v1), pick(v3)
         fill = lambda y, x: np.where(np.isnan(y), np.exp(np.polyval(np.polyfit(np.log(x[~np.isnan(y)]), np.log(y[~np.isnan(y)]), 1), np.log(x))), y)   # noqa: E731
         q.v9 = fill(a, q.vix)
+        q.hot = np.append(False, q.vix[1:] / q.vix[:-1] - 1 <= AR.FALL)   # ‏D1118
         q.v1, q.real = fill(b, q.v9), ~np.isnan(b)
         q.n, q.yr = len(q.d), np.array([int(x[:4]) for x in q.d])
         q.x1 = np.append(np.log(q.c[1:] / q.c[:-1]), np.nan)       # حركةُ الجلسة التالية
@@ -273,7 +274,7 @@ def with_rebound():
     return D, reb, busy
 
 
-def before(eq, cash, k, px, vol):
+def before(eq, cash, k, px, vol, best=False):
     """ما كان قبل ‏D1116: النطاقُ وحده بحجمه، ودون 400$ نطاقٌ واحدٌ ما كفى النقد وإلا فعقدٌ واحد (‏D1115 · ‏H079)."""
     two = lambda n: [{"right": "C", "k": k["lo"], "cap": k["cl"], "qty": n}, {"right": "P", "k": k["hi"], "cap": k["ch"], "qty": n}]   # noqa: E731
     n = AR.sets(eq, cash, k["cl"], k["ch"])
@@ -301,7 +302,7 @@ class Book:
     def buy(q, i, eq, cash):
         k = AR.plan(LEVEL, q.D.v1[i])
         cost = pay = 0.0
-        for g in q.rule(eq, cash, k, LEVEL, q.D.v1[i]) if k else []:
+        for g in q.rule(eq, cash, k, LEVEL, q.D.v1[i], bool(q.D.hot[i])) if k else []:
             a, w = q._leg(i, g["right"], g["k"])
             if a - AR.FEE / 100 <= g["cap"]:
                 cost, pay = cost + 100 * g["qty"] * a, pay + 100 * g["qty"] * w
@@ -350,7 +351,7 @@ def show_port():
     for nm, curve in CURVE.items():
         print("──", nm)
         for lab, rule in (("النطاقُ وحده", _with(CALLS=0.0)), ("القاعدة", AR.choose), ("وخسارةُ الليلة 15%", _with(RISK=.15)), ("العقدُ وحده بربع المحفظة", None)):
-            bk = Book(D, reb, days, curve, rule or (lambda eq, cash, k, px, vol: [{"right": "C", "k": o["k"], "cap": o["cap"], "qty": min(int(.25 * eq / (100 * o["cap"])), int(AR.SPEND * cash / (100 * o["cap"])))}] if (o := AR.one(px, vol)) else []))
+            bk = Book(D, reb, days, curve, rule or (lambda eq, cash, k, px, vol, best=False: [{"right": "C", "k": o["k"], "cap": o["cap"], "qty": min(int(.25 * eq / (100 * o["cap"])), int(AR.SPEND * cash / (100 * o["cap"])))}] if (o := AR.one(px, vol)) else []))
             say = []
             for era, a, b in _eras(D, 252):
                 y, dd, w, n = [], [], 0, 0

@@ -39,7 +39,9 @@ FRESH_S = 180                                   # أقدمُ سعرٍ للمؤش
 CUT_S, SETTLE_M, NEAR_M = 0, 20, 50             # عند الإغلاق يُلغى ما لم يُنفَّذ، ووقتُ الحسم بعده — ومتى قارب الإغلاقُ حدّاً انتُظر رقمُه النهائيّ
 FEE = 0.18                                      # عمولةُ العقد كما قالتها IBKR — لِما تأخّر خبرُ عمولته، ولمحفظة التجارب
 QUOTE_M = 10, 15                                # ‏D1107: دقائقُ قراءة العرض المتأخّر ربعَ ساعة — يقول ما كان بين 15:55 و15:59
-ONE_DOWN, CALLS = 0.9, 0.10                     # ‏D1116: العقدُ من حدٍّ واحد — بُعدُه من الحركة المتوقَّعة، وحصّتُه من المحفظة إلى جانب النطاق
+ONE_DOWN, CALLS = 0.8, 0.10                     # ‏D1116 · ‏D1118: العقدُ من حدٍّ واحد — بُعدُه من الحركة المتوقَّعة، وحصّتُه من المحفظة إلى جانب النطاق
+# ‏D1118 · ‏H096: يومُ القوّة الذي يهبط فيه VIX خمسةً بالمئة فأكثر — نجح غدُه 91–95٪ في أربعة عهودٍ منذ 1990 والعقدُ أرخصُ من حقيقته بـ10–15 نقطة، فيُشترى أقربَ وبحصّةٍ أكبر
+FEAR, FALL, HOT_DOWN, HOT_SHARE = "^VIX", -0.05, 0.7, 0.30
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
 NAME = "النطاق اليومي"
@@ -92,20 +94,28 @@ def sets(eq: float, cash: float, cl: float, ch: float) -> int:
     return max(0, min(k, int(SPEND * cash / (100 * (cl + ch))), MAX_SETS))
 
 
-def one(px: float, vol: float, under: float | None = None) -> dict | None:
+def hot(fear: float | None) -> bool:
+    """أهبط مؤشّرُ الخوف اليومَ بما يجعل يومَ القوّة أقواها — وبلا قراءةٍ فيومٌ كغيره."""
+    return fear is not None and fear <= FALL
+
+
+def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
     """‏D1115 · ‏D1116: عقدُ الحدّ الأدنى وحده — أبعدَ من حدّ النطاق (‏under) بدرجةٍ على الأقلّ حين يرافقه، وبحدّ سعرٍ من الجدول نفسِه."""
     if not 4 < vol < 100 or px <= 0:
         return None
     s, x = VOL_K * vol / 100 / math.sqrt(252), px / 10
-    lo = math.floor(x * math.exp(-ONE_DOWN * s) + 1e-9)
+    lo = math.floor(x * math.exp(-(down or ONE_DOWN) * s) + 1e-9)
     lo = lo if under is None else min(lo, under - 1)
     c = cap(LOW, math.log(lo / x) / s)
     return None if c is None else {"k": lo, "cap": c}
 
 
-def choose(eq: float, cash: float, k: dict, px: float, vol: float) -> list[dict]:
+def choose(eq: float, cash: float, k: dict, px: float, vol: float, best: bool = False) -> list[dict]:
     """ما يُشترى للغد: لكلّ عقدٍ علامتُه وجهتُه ودرجتُه وأعلى سعره وعددُه. ما لم يتّسع حدُّ الخسارة لنطاقٍ فعقدُ الحدّ الأدنى وحده؛ وإلا فالنطاقُ ثمّ عقودُه بما بقي من النقد."""
     leg = lambda i, r, s, c, n: {"id": i, "right": r, "k": s, "cap": c, "qty": n}   # noqa: E731
+    if best and (o := one(px, vol, down=HOT_DOWN)):               # ‏D1118: أقوى الأيّام للصعود وحده — وعقدٌ واحدٌ على الأقلّ ما كفى النقد
+        n = min(max(1, int(HOT_SHARE * eq / (100 * o["cap"]))), int(SPEND * cash / (100 * o["cap"])), MAX_SETS)
+        return [leg("C", "C", o["k"], o["cap"], n)] if n > 0 else []
     if not fits(eq, k["cl"], k["ch"]):
         o = one(px, vol)
         return [leg("C", "C", o["k"], o["cap"], 1)] if o and 100 * o["cap"] <= SPEND * cash else []
@@ -208,7 +218,7 @@ async def read(now: datetime, end: datetime | None = None) -> tuple[dict | None,
     from app.services.market_session import NY
     from app.services.saqr_rebound import _next_day
     try:
-        bars, q = await asyncio.gather(asyncio.wait_for(M.get_bars(IDX, "1d"), 40), asyncio.wait_for(yahoo_quotes([IDX, VOL]), 15))
+        bars, q = await asyncio.gather(asyncio.wait_for(M.get_bars(IDX, "1d"), 40), asyncio.wait_for(yahoo_quotes([IDX, VOL, FEAR]), 15))
     except Exception as e:                                        # noqa: BLE001
         return None, f"تعذّرت قراءة S&P 500 ({type(e).__name__})."
     today = now.astimezone(NY).date()
@@ -229,8 +239,11 @@ async def read(now: datetime, end: datetime | None = None) -> tuple[dict | None,
         fresh = now.timestamp() - at <= FRESH_S
     v, vat = vrow.get("regularMarketPrice"), vrow.get("regularMarketTime")
     # ‏VIX1D يصل متأخّراً ربعَ ساعة — وانحرافُه 10–20٪ لا يغيّر النتيجةَ المقيسة، فيُقبل ما قيل في آخر أربعين دقيقةً من الجلسة
-    vok = isinstance(v, (int, float)) and isinstance(vat, (int, float)) and (end is None or vat >= end.timestamp() - 40 * 60)
-    return {"closes": [hist[x] for x in sorted(hist)], "px": float(px) if fresh else None, "seen": px, "vol": float(v) if vok else None}, ""
+    seen = lambda x, t: isinstance(x, (int, float)) and isinstance(t, (int, float)) and (end is None or t >= end.timestamp() - 40 * 60)   # noqa: E731
+    vok, f = seen(v, vat), (q or {}).get(FEAR) or {}
+    x, x0, xat = f.get("regularMarketPrice"), f.get("regularMarketPreviousClose"), f.get("regularMarketTime")
+    fear = x / x0 - 1 if seen(x, xat) and isinstance(x0, (int, float)) and x0 > 0 and datetime.fromtimestamp(xat, NY).date() == today else None
+    return {"closes": [hist[x] for x in sorted(hist)], "px": float(px) if fresh else None, "seen": px, "vol": float(v) if vok else None, "fear": fear}, ""
 
 
 async def close_of(day: str, end: datetime, now: datetime) -> float | None:
@@ -298,7 +311,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
             T.log(st, "error", f"{NAME}: لا قرار اليوم — {meta['why']}")
         return
     px, w = d["px"], watch(d["closes"])
-    meta.update(px=round(px, 2), line=round(w["line"], 2), avg=round(w["avg"], 2), top=round(w["top"], 2), vol=round(d["vol"], 2))
+    meta.update(px=round(px, 2), line=round(w["line"], 2), avg=round(w["avg"], 2), top=round(w["top"], 2), vol=round(d["vol"], 2), fear=None if d.get("fear") is None else round(d["fear"], 4))
     if not strong(d["closes"], px):
         meta.update(done=True, do="none", why=f"S&P 500 قبل الإغلاق عند {px:,.2f} دون {w['line']:,.2f}: لا نطاق للغد.")
         return
@@ -306,9 +319,9 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
-    pick = choose(T.equity(st), st["cash"], k, px, d["vol"])
+    pick = choose(T.equity(st), st["cash"], k, px, d["vol"], hot(d.get("fear")))
     if not pick:
-        box = fits(T.equity(st), k["cl"], k["ch"])
+        box = fits(T.equity(st), k["cl"], k["ch"]) and not hot(d.get("fear"))
         if not box and one(px, d["vol"]) is None:
             meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا صفقة للغد.")
             return

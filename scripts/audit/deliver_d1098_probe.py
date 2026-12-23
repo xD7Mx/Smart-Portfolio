@@ -25,7 +25,7 @@ async def main():
     st = T.load("us")
     s = T.cfg(st)
     on = [k for k in T.PATHS if s.get(k)]
-    say(on == ["dip"] and not s.get("auto"), f"المساراتُ العاملة: {on} · الصيدُ المعتاد: {'يعمل' if s.get('auto') else 'موقوف'}")
+    say("dip" in on and "rng" in on and not s.get("auto"), f"المساراتُ العاملة: {on} · الصيدُ المعتاد: {'يعمل' if s.get('auto') else 'موقوف'}")
     say(s.get("broker", True) is not False, "أوامرُ صقر إلى IBKR مفعّلة")
     d, err = await RB.read(now)
     if d is None:
