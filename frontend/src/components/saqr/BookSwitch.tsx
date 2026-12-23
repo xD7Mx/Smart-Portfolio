@@ -8,7 +8,7 @@ export const accountName = (acct: SaqrState["acct"]) => (acct === "live" ? "ال
 export default function BookSwitch({ value, views, acct, onChange }: { value: SaqrView; views: SaqrView[]; acct: SaqrState["acct"]; onChange: (b: SaqrView) => void }) {
   const name: Record<SaqrView, string> = { lab: "محفظة التجارب", us: accountName(acct), broker: "حساب الوسيط" };
   return (
-    <div className="su-books" role="tablist" aria-label="محافظ صقر الأمريكي" data-role="su-books" data-value={value} style={{ "--n": views.length, "--i": views.indexOf(value) } as any}>
+    <div className="su-books" role="tablist" aria-label="محافظ صقر الأمريكي" data-role="su-books" data-value={value} style={{ "--n": views.length, "--i": Math.max(0, views.indexOf(value)) } as any}>
       <i className="su-books-i" aria-hidden />
       {views.map(b => (
         <button key={b} type="button" role="tab" aria-selected={value === b} className={value === b ? "on" : ""} onClick={() => onChange(b)} data-book={b}>

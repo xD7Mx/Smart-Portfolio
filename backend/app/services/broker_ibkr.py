@@ -76,8 +76,8 @@ async def health() -> dict:
     return {"linked": True, **{k: v for k, v in d.items() if k != "fp"}, **({"readonly": True} if live_readonly() else {})}
 
 
-async def snapshot() -> tuple[dict | None, str | None]:
-    d, err = await _get("/snapshot", 30.0)
+async def snapshot(wait: float = 30.0) -> tuple[dict | None, str | None]:
+    d, err = await _get("/snapshot", wait)
     if d is None:
         return None, err
     if not ours(d):
@@ -140,12 +140,14 @@ async def hold(on: bool) -> tuple[dict | None, str | None]:
 
 # ‏D1066: آخرُ لقطةٍ صحيحةٍ في ذاكرة الخادم — فإن انقطعت البوّابةُ عُرضت بوقتها موسومةً «آخرُ قراءة»، لا أرقاماً حيّةً ولا مقدَّرة
 _LAST: dict = {}
+# ‏D1129: والتطبيقُ ينتظر الجوابَ ثلاثين ثانية (‏api.ts) — فاللقطةُ التي تتأخّر عن هذا تُستبدل بآخر قراءةٍ بوقتها قبل أن ينقطع هو
+VIEW_WAIT = 18.0
 
 
 async def view() -> dict:
     """حالُ الربط ولقطةُ الحساب معاً — لصقر الأمريكيّ (‏/market/saqr/broker، للمالك وحده)."""
     h = await health()
-    snap, err = (await snapshot()) if h.get("connected") else (None, h.get("err"))
+    snap, err = (await snapshot(VIEW_WAIT)) if h.get("connected") else (None, h.get("err"))
     if snap is not None:
         _LAST["snap"] = snap
     stale = None if snap is not None or not h.get("linked") else _LAST.get("snap")

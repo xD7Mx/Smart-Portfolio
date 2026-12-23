@@ -14,6 +14,7 @@
   ٧ مهمّةُ الربط: السرّان لا يصلان إلا ‎ibkr_setup‎، ولا يُطبعان، والملفُّ 600، وكلُّ سطرٍ من سجلّ IBC يمرّ بالمقنِّع
   ١٠ ‏D1070: أوامرُ الحساب التجريبيّ موقوفةٌ بلا IBKR_READONLY=no، وبسقوفها، وبلا تكرار، وبلا بيعٍ على المكشوف، والإلغاءُ لصقر وحده
   ٩ ‏D1066: آخرُ قراءةٍ صحيحةٍ تُعرض موسومةً بوقتها عند الانقطاع، ولا شيءَ بلا ربط
+  ٩ب ‏D1129: ولقطةٌ أبطأُ من صبر التطبيق ⇐ آخرُ قراءةٍ بوقتها، والجوابُ يصل قبل أن ينقطع التطبيق فلا تبقى الشاشةُ فارغة
   ٨ ‏D1065: المقنِّعُ يحجب معرّفَ الحساب واسمَ المستخدم بأيّ حالةٍ للحروف، ولا يطبع سطورَ النوافذ (المستودعُ عامّ)
   ١٢ ‏D1083: بوّابةٌ متّصلةٌ لا تجيب ⇐ يُعاد الاتّصال، وبعد ربع ساعةٍ تُعاد الحاويةُ لدخولٍ جديد (لا في نافذة الإعادة الليليّة ولا نهاية الأسبوع)
 """
@@ -357,10 +358,13 @@ class FakeResp:
         return self._b
 
 
+waits = []
+
+
 def fake_client(routes):
     class C:
         def __init__(self, *a, **k):
-            pass
+            waits.append(k.get("timeout"))
 
         async def __aenter__(self):
             return self
@@ -410,7 +414,35 @@ async def stale_scenario():
     return v1, v2, v3
 
 
+async def slow_scenario():
+    """‏D1129: لقطةٌ أبطأُ من صبر التطبيق ⇐ آخرُ قراءةٍ بوقتها، والجوابُ كلُّه قبل أن ينقطع التطبيق."""
+    settings.IBKR_BRIDGE_TOKEN = "t0k"
+    ok = {"health": FakeResp(200, {"connected": True, "paper": True, "account": "DU•••67"}),
+          "snapshot": FakeResp(200, {"paper": True, "account": "DU•••67", "at": "T9", "summary": {}})}
+    BK._LAST.clear()
+    BK.httpx.AsyncClient = fake_client(ok)
+    waits.clear()
+    await BK.view()
+    total = sum(w or 999 for w in waits)
+
+    def boom(*_a, **_k):
+        raise BK.httpx.ReadTimeout("-")
+    base = fake_client(ok)
+
+    class C(base):
+        async def get(self, url, headers=None):
+            return boom() if url.endswith("/snapshot") else await base.get(self, url, headers)
+    BK.httpx.AsyncClient = C
+    v = await BK.view()
+    settings.IBKR_BRIDGE_TOKEN = None
+    return total, v
+
+
 V1, V2, V3 = asyncio.run(stale_scenario())
+SLOW, V4 = asyncio.run(slow_scenario())
+APP_WAIT = int(re.search(r"\n\s+timeout: (\d+),", rd("frontend/src/services/api.ts")).group(1)) / 1000
+check(SLOW <= APP_WAIT - 4 and V4["linked"] is True and V4["connected"] is False and V4["snapshot"] is None and (V4["stale"] or {}).get("at") == "T9",
+      "٩ب ‏D1129 لقطةٌ أبطأُ من صبر التطبيق ⇐ آخرُ قراءةٍ بوقتها، والجوابُ يصل قبل أن ينقطع التطبيق", f"{SLOW:g} من {APP_WAIT:g} ثانية · {(V4.get('stale') or {}).get('at')}")
 check(V1["stale"] is None and V2["connected"] is False and V2["snapshot"] is None and (V2["stale"] or {}).get("at") == "T1"
       and V3["linked"] is False and V3["stale"] is None,
       "٩ ‏D1066 الانقطاعُ يعرض آخرَ قراءةٍ بوقتها (لا لقطةً حيّة)، وبلا ربطٍ لا شيء", f"{(V2.get('stale') or {}).get('at')} · {V3.get('stale')}")

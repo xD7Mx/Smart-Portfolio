@@ -2,7 +2,7 @@
    المالك 2026-12-16: «اريد ان يكون صقر هو مرآة للحساب داخل التطبيق… يضع مايراه على انتركتيف عند الربط ويذهب عند فك الربط».
    ما يُعرض هو ما أكّدته IBKR لا ما نواه صقر: بلا ربطٍ لا تظهر البطاقة، والانقطاعُ يُقال بسببه، وآخرُ قراءةٍ تُعرض بوقتها موسومةً بها،
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Bot, Landmark, Link2, Link2Off, RefreshCw } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
@@ -116,7 +116,34 @@ export default function SaqrBroker({ tab = "dash", nav }: { tab?: "dash" | "trad
      ومنقطعٌ ⇐ تُعاد البوّابةُ بدخولٍ جديد (نحو دقيقتين) ويُتابَع حتى تتّصل */
   const [retry, setRetry] = useState<number>(0);
   const re = useMutation({ mutationFn: () => marketApi.saqrBrokerReconnect(), onSettled: () => { setRetry(Date.now() + 4 * 60e3); setTimeout(() => q.refetch(), 15e3); } });
-  if (!owner || !v || !v.linked) return null;
+  const lost = useRef(false);   // ‏D1129: تعذّرَ الجوابُ مرّةً ⇒ تبقى بطاقتُه حتى يصل، فلا تومض مع كلّ إعادة
+  if (v) lost.current = false; else if (q.isError || v === null) lost.current = true;
+  if (!owner || (v && !v.linked)) return null;
+  /* ‏D1129 (صورةُ المالك 2026-12-23: شاشةٌ فارغةٌ تحت الأسماء): تُفتح قبل جواب الوسيط فتبويباتُها في مكانها وتحتها انتظار، وإن تعذّر الجوابُ قيل ذلك ومعه الإعادة */
+  if (!v) {
+    const wait = !lost.current;
+    return (
+      <div className="su-body bk" data-role="sqb-wait" data-state={wait ? "wait" : "lost"} data-tab={tab}>
+        {nav}
+        <div className="bk-top">
+          {wait ? <div className="h-60 skeleton rounded-xl" aria-hidden /> : (
+            <section className="bk-card" role="alert">
+              <header className="bk-h">
+                <span className="bk-n"><b>حساب الوسيط</b></span>
+                <button type="button" className="bk-re" data-role="sqb-again" onClick={() => q.refetch()} disabled={q.isFetching}>
+                  <RefreshCw size={15} className={q.isFetching ? "spin" : ""} aria-hidden /> إعادة المحاولة
+                </button>
+              </header>
+              <p className="bk-none">تعذّر الوصول إلى حساب الوسيط حالياً.</p>
+            </section>
+          )}
+        </div>
+        <div key={tab} className="su-pane bk-pane" role="tabpanel" aria-label="حساب الوسيط" aria-busy={wait} data-role="sqb-pane" data-tab={tab}>
+          {wait && <div className="h-60 skeleton rounded-xl" aria-hidden />}
+        </div>
+      </div>
+    );
+  }
   const sl = sq?.sleeves;
   const snap = v.snapshot ?? v.stale;
   const held = (v.health?.held || sl?.held) ?? null;                 // ‏D1122: فصله المالك

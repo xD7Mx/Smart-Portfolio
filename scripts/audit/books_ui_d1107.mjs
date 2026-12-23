@@ -4,6 +4,7 @@
 //  ٧ ‏D1114 «تنبيهات الراصد» في «الصفقات»: مطويّةٌ بعددها، وتُفتح على جهتيها بأسعارها الآن وأعلى ما بلغته، وسطرُ اتّجاه اليوم في التجارب وحدها
 //  ٨ ‏D1120 ومتى بدأت على تاريخ السوق: ختمُ القلب يقوله، وعنوانُ صفقاتها يذكر يومَ بدايتها، وكلُّ صفقةِ عقدٍ تقول إنّ سعره محسوب
 //  ٩ ‏D1121 «محفظة صقر مختلفة عن حساب الوسيط، لا تدمجها»: ثلاثةُ أسماءٍ في المبدّل، وشاشةُ الوسيط برصيده وحده بلا قلب صقر ولا تبويباته
+//  ١٠ ‏D1129 (صورةُ المالك 2026-12-23): تُفتح على حساب الوسيط قبل جوابه: اسمُه في الصفّ ومؤشّرُه عليه والتبويباتُ في مكانها وتحتها انتظار، وإن تعذّر قيل ومعه الإعادة
 //  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده، ومسارُ الراصد بين العاملة في التجارب · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
 //    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد · ٥ محفظةُ الأساسيّ: مسارُ الارتداد وحده، وقيمتُها تُعرض ولا تُكتب · ٦ اللمسُ والخطُّ والتباينُ والحركة
 //    node scripts/audit/books_ui_d1107.mjs        (‏SHOTS=مجلّد لحفظ الصور)
@@ -79,19 +80,19 @@ const row = (sym, t, k, prem, entry, cur, peak) => ({ contract: `${sym}261222${t
 const AL = { date: new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), at: iso(now - 6e5), put: { n: 370, x2: 19, rows: [row("MSFT", "put", 455, 2.4e6, .61, .9, 157), row("QQQ", "put", 663, 8.1e5, 1.2, .4, 142)] }, call: { n: 331, x2: 0, rows: [row("SPY", "call", 735, 9.9e5, .5, .1, 40)] } };
 const browser = await chromium.launch({ executablePath: CHROME });
 const PHONE = { width: 390, height: 844 }, DESK = { width: 1366, height: 900 };
-async function scene({ vp = PHONE, theme = "light", mode, still = false }, fn) {
+async function scene({ vp = PHONE, theme = "light", mode, still = false, saved = "", broker = null }, fn) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
   const page = await ctx.newPage(), errs = [], posts = [], set = {};
   let cur = mode;
   page.setDefaultTimeout(8000);
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
-  await page.addInitScript(th => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } }, theme);
+  await page.addInitScript(([th, sv]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); if (sv) localStorage.setItem("sp_saqr_book", sv); } catch { /* */ } }, [theme, saved]);
   await page.route(u => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && u.protocol.startsWith("http"), r => r.abort());
   await page.route("**/api/v1/**", async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, ""), m = u.searchParams.get("market") || "us", b = r.request().method() === "POST" ? JSON.parse(r.request().postData() || "{}") : null;
     if (p === "/market/saqr/settings") { posts.push({ p: "settings", ...b }); const { market, ...x } = b; set[market] = { ...set[market], ...x }; return r.fulfill(body(ST(market, cur, set))); }
     if (p === "/market/saqr/capital") { posts.push({ p: "capital", ...b }); cur = "live"; return r.fulfill(body(ST("us", cur, set))); }
-    if (p === "/market/saqr/broker") return r.fulfill(body(BK(cur)));
+    if (p === "/market/saqr/broker") return broker ? broker(r) : r.fulfill(body(BK(cur)));
     if (p === "/market/saqr") return r.fulfill(body(ST(m, cur, set)));
     if (p === "/market/saqr/alerts") return r.fulfill(body(cur === "stop" ? { date: null, at: null, put: { n: 0, x2: 0, rows: [] }, call: { n: 0, x2: 0, rows: [] } } : AL));
     if (p === "/market/sessions") return r.fulfill(body(SES));
@@ -99,7 +100,7 @@ async function scene({ vp = PHONE, theme = "light", mode, still = false }, fn) {
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 40000 }).catch(() => {});
-  await page.waitForSelector('[data-role="su-heart"]', { timeout: 30000, state: "attached" }).catch(() => {});
+  await page.waitForSelector(saved ? '[data-role="su-books"]' : '[data-role="su-heart"]', { timeout: 30000, state: "attached" }).catch(() => {});
   await page.evaluate(x => { const el = document.documentElement; el.classList.toggle("light", x === "light"); el.classList.toggle("dark", x === "dark"); }, theme);
   await sleep(1200);
   const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(600); };
@@ -148,8 +149,21 @@ const past = (vp, theme, l) => scene({ mode: "past", vp, theme }, async ({ page,
   say(a.stamp === "على تاريخ السوق" && b.head === "على تاريخ السوق منذ 02/01/2026" && /على تاريخ السوق، وسعر العقد محسوب$/.test(b.det) && !/IBKR/.test(b.det) && okFit(f1) && okFit(f2) && !errs.length, `${l}: ٨ محفظةُ التجارب على تاريخ السوق: الختمُ ويومُ البداية وسعرُ العقد المحسوب ظاهرة`, JSON.stringify([a.stamp, b, f1, f2]));
 });
 await past(PHONE, "light", "الجوال · فاتح");
+const late = (vp, theme, l) => {
+  let st = "hang"; const held = [], ans = r => (st === "ok" ? r.fulfill(body(BK("both"))) : r.fulfill({ status: 504, contentType: "application/json", body: '{"detail":"-"}' }));
+  return scene({ mode: "both", vp, theme, saved: "broker", broker: r => (st === "hang" ? new Promise(ok => held.push(() => ok(ans(r).catch(() => {})))) : ans(r)) }, async ({ page, go, book, see, shot, errs }) => {
+    const look = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = document.querySelector('[data-role="sqb-wait"]'), f = document.querySelector('[data-role="su-books"]')?.getBoundingClientRect(), i = document.querySelector(".su-books-i")?.getBoundingClientRect();
+      return { st: w?.dataset.state || (document.querySelector('[data-role="sqb"]') ? "card" : "none"), sk: w ? w.querySelectorAll(".skeleton").length : 0, h: Math.round(document.querySelector('[data-role="su-broker"]')?.getBoundingClientRect().height || 0), msg: t('[data-role="sqb-wait"] [role="alert"]'), in: !!(f && i && i.left >= f.left - 1 && i.right <= f.right + 1) }; });
+    const a = await see(), A = await look(), f1 = await fit(page); await shot("late"); await go("trade"); const a2 = await see(); await go("dash");
+    st = "lost"; held.splice(0).forEach(x => x()); await sleep(900); const b = await see(), B = await look(), f2 = await fit(page); await shot("lost");
+    st = "ok"; await page.locator('[data-role="sqb-again"]').click().catch(() => {}); await sleep(900); const c = await see(), C = await look(); await book("us"); const d = await see();
+    say(a.book === "broker" && /حساب الوسيط$/.test(a.sw) && a.ink <= 4 && A.in && A.st === "wait" && A.sk > 0 && A.h > 300 && a.tabs === "dash,trade,rules" && a2.book === "broker" && okFit(f1), `${l}: ١٠ وقبل جواب الوسيط: اسمُه في الصفّ ومؤشّرُه عليه، والتبويباتُ في مكانها وتحتها انتظار`, JSON.stringify([a.sw, a.ink, A, a.tabs, f1]));
+    say(b.book === "broker" && b.ink <= 4 && B.in && B.st === "lost" && /تعذّر الوصول إلى حساب الوسيط/.test(B.msg) && okFit(f2) && c.book === "broker" && C.st === "card" && d.book === "us" && d.eq === "$866.70" && !errs.length, `${l}: ١٠ب وإن تعذّر جوابُه قيل ذلك ومعه الإعادة، وتعود الشاشةُ متى وصل`, JSON.stringify([b.sw, b.ink, B, f2, C, d.eq, errs[0] || ""]));
+  });
+};
+await Promise.all([late({ width: 414, height: 896 }, "dark", "الجوال ٤١٤ · داكن"), late(PHONE, "light", "الجوال · فاتح")]);
 await Promise.all([
-  both(DESK, "dark", "الحاسوب · داكن"), past(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
+  both(DESK, "dark", "الحاسوب · داكن"), late(DESK, "light", "الحاسوب · فاتح"), past(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
   scene({ mode: "stop", theme: "dark" }, async ({ page, see, shot, posts, errs }) => {
     const a = await see(); await shot("stop"); await page.locator('[data-role="su-stop-go"]').click().catch(() => {}); await sleep(700);
     const cash = await page.locator('[data-role="sq-start-cash"]').textContent().catch(() => ""), f = await fit(page), n0 = posts.length;

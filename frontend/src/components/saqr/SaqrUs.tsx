@@ -44,9 +44,10 @@ function More({ s, owner }: { s: SaqrState; owner: boolean }) {
 export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
   const [want, setBook] = useSaqrBook(), acc = useSaqr("us"), hasLab = !!acc.data?.has_lab;
   const bq = useBroker(!!owner), linked = !!bq.data?.linked;
-  const views = (["lab", "us", "broker"] as SaqrView[]).filter(b => b === "us" || (b === "lab" ? hasLab : linked));
   const book = want === "lab" && (hasLab || !acc.data) ? "lab" : "us";   /* وما لا محفظةَ تجارب له يُفتح على محفظة صقر */
   const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : book;
+  /* ‏D1129 (صورةُ المالك 2026-12-23): فُتحت على حساب الوسيط قبل جوابه، فغاب اسمُه من الصفّ وخرج مؤشّرُه من الشاشة — وما هو مفتوحٌ يبقى في الصفّ */
+  const views = (["lab", "us", "broker"] as SaqrView[]).filter(b => b === "us" || (b === "lab" ? hasLab : linked || atBroker));
   const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
   const [tab0, setTab] = useState<UsTab>(readTab);
   const tabs = ["dash", "trade", "rules"] as UsTab[];

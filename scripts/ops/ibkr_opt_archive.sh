@@ -27,6 +27,6 @@ case "$MODE" in
     crontab -l 2>/dev/null | grep -- "$TAG" || echo "لا سطرَ في الجدول"
     ls -la "$DIR" | tail -30; tail -6 "$DIR/log" 2>/dev/null ;;
   pack)
-    tar czf "$RUNNER_TEMP/ibkr-opt.tgz" -C "$DIR" $(cd "$DIR" && ls *.csv.gz 2>/dev/null) && ls -la "$RUNNER_TEMP/ibkr-opt.tgz" ;;
+    tar czf "$RUNNER_TEMP/ibkr-opt.tgz" -C "$DIR" $(cd "$DIR" && ls *.csv.gz contracts/*.csv.gz 2>/dev/null) && ls -la "$RUNNER_TEMP/ibkr-opt.tgz" ;;
   *) echo "وضعٌ غيرُ مقبول: [$MODE]"; exit 2 ;;
 esac

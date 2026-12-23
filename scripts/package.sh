@@ -69,7 +69,8 @@ say "  ✔ لا سرّ."
 
 # ── ٤) البناء ───────────────────────────────────────────────────────────────
 rm -f "$NAME"
-git ls-files -z | tar --null -czf "$NAME" -T - || { say "✖ تعذّر البناء."; exit 1; }
+# ‏D1128: أسعارُ العقود الحقيقيّة للبحث وحده (عشراتُ الميجابايت) وهي في المستودع — فلا تحملها الحزمة
+git ls-files -z -- . ':(exclude)scripts/research/saqr_paths/contracts/*.spoc' | tar --null -czf "$NAME" -T - || { say "✖ تعذّر البناء."; exit 1; }
 
 COUNT=$(tar -tzf "$NAME" | wc -l | tr -d ' ')
 SIZE=$(du -h "$NAME" | cut -f1)

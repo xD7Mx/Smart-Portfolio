@@ -63,7 +63,7 @@ on:
           - ibkr_hist        # ‏D1095: قراءةٌ فقط — ما تعطيه بوّابةُ IBKR من تاريخ الأسعار (SPY وعقودُه القائمة والمنتهية) بعميلٍ مستقلّ · shares في probe_name: هل يقبل الحسابُ أسهمَ TQQQ (بلا أمر)
           - ibkr_bars        # ‏D1095: قراءةٌ فقط — شموعُ الخمس دقائق لعشر سنواتٍ من IBKR لرمزٍ في probe_name (SPY · QQQ · IWM · DIA · TQQQ · SQQQ · SPY-old · QQQ-old) تبقى على الخادم
           - ibkr_measure     # ‏D1098: قراءةٌ فقط — قياسٌ على الشموع المحفوظة في الخادم (noise_live.py · two_engines.py · engines_live.py · rebound_live.py · rebound_close.py في probe_name) يطبع النتيجةَ وحدها
-          - ibkr_archive     # ‏D1095: أرشيفُ أسعار العقود اليوميّ من IBKR — setup · remove · now · list · pack في probe_name
+          - ibkr_archive     # ‏D1095: أرشيفُ أسعار العقود اليوميّ من IBKR — setup · remove · now · list · pack في probe_name · ومعه contracts-setup · contracts-remove · contracts-now · contracts-list لأرشيف عقود الشركات والصناديق (‏D1128)
       probe_name:
         description: >-
           اسمُ ملفِّ الكاشف حين تكون المهمّةُ probe — من `scripts/audit`
@@ -498,8 +498,11 @@ jobs:
             ibkr_archive)
               # ‏D1095: سطرٌ في جدول مستخدم الخادم يحفظ أسعارَ العقود القريبة كلَّ يومٍ قبل الإغلاق (قراءةٌ وحدها) — يُزال بـremove
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in setup|remove|now|list|pack) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack"; exit 2 ;; esac
-              bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
+              case "$P" in
+                setup|remove|now|list|pack) bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
+                contracts-setup|contracts-remove|contracts-now|contracts-list) bash scripts/ops/contracts_archive.sh "${P#contracts-}" ;;   # ‏D1128: أيّامُ عقود الشركات والصناديق من المصدر العامّ
+                *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack · contracts-setup · contracts-remove · contracts-now · contracts-list"; exit 2 ;;
+              esac ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
               case "$P" in
