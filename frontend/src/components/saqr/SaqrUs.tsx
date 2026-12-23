@@ -18,6 +18,7 @@ import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
 import SaqrHome from "./SaqrHome";
 import SaqrTrades from "./SaqrTrades";
+import SaqrStatement from "./SaqrStatement";
 import Fold from "./SaqrFold";
 import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
@@ -61,7 +62,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const works = ready && !s.stopped && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
-    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
+    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} statement={owner && <SaqrStatement key={book} s={s!} />} />,
     /* والأساسيُّ لا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {
       const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean onStarted={() => setBook("broker")} />;
