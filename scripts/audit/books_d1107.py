@@ -692,8 +692,8 @@ for step_ in ("قبل", "بعد"):
     day_[step_] = list(ran), len(G[0].sent)
     minute(22, 15, 55)
 one_ = G[0].sent
-check(day_ == {"قبل": ([], 0), "بعد": ([("auction", "lab")], 1)} and [(o_["sec"], o_["right"], o_["qty"], o_["acct"]) for o_ in one_] == [("SPR", "P", 1, "live")] and one_[0]["strike"] - one_[0]["low"] == 1 and one_[0]["lmt"] < SS.one(7310.0, 12.0)["cap"],
-      "٧و ‏(‏D1133) ومن الأساسيّ أمرٌ واحدٌ بعقديه بحدٍّ أدنى من حدّ التجريبيّ بفرق العمولة — ثمّ تقرّر المحفظتان بعده", [day_, one_])
+check(day_ == {"قبل": ([], 0), "بعد": ([("auction", "lab")], 1)} and [(o_["sec"], o_["right"], o_["qty"], o_["acct"]) for o_ in one_] == [("SPR", "P", 1, "live")] and one_[0]["strike"] - one_[0]["low"] == 1 and one_[0]["lmt"] == round(SS.limit(7310.0, 12.0, one_[0]["strike"]) - max(0, SS.MAIN_FEE - SS.FEE) / 100, 2),
+      "٧و ‏(‏D1133 · ‏D1143) ومن الأساسيّ أمرٌ واحدٌ بعقديه بحدّ درجته، ناقصاً ما تزيده عمولتُه على المحسوبة — ثمّ تقرّر المحفظتان بعده", [day_, one_])
 RG.PAIR = False
 put(real_us)
 link("live")
