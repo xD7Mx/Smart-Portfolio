@@ -9,6 +9,7 @@
 //  ٦ أحوالُ القلب: ينتظر · اقترب · أمرٌ قيد التنفيذ · يحتفظ (بربحه أو خسارته) · متوقف · تعذّرت القراءة — ونبضُه يسرع ويسكن معها
 //  ٧ مركزُ النطاق بربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه
 //  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
+//  ٩ ‏D1106 «كشف الحساب»: مطويٌّ في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
 //    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -74,10 +75,10 @@ const BK = { linked: true, connected: true, stale: null, err: null, health: { re
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
-async function scene({ vp, theme, mode = "now", open = false, linked = true, tab = null, still = false }, fn) {
+async function scene({ vp, theme, mode = "now", open = false, linked = true, tab = null, still = false, stmt = null }, fn) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
   const page = await ctx.newPage(), errs = [], posts = [];
-  let set = {};
+  let set = {}, stmts = stmt || [];
   page.setDefaultTimeout(8000);
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(([th, t]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); if (t) localStorage.setItem("sp_saqr_tab", t); } catch { /* */ } }, [theme, tab]);
@@ -86,6 +87,16 @@ async function scene({ vp, theme, mode = "now", open = false, linked = true, tab
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, ""), m = u.searchParams.get("market") === "sa" ? "sa" : "us";
     if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); const { market, ...x } = b; set = { ...set, ...x }; return r.fulfill(body(ST("us", mode, set))); }
     if (p === "/market/saqr/broker") return r.fulfill(body(linked ? BK : { linked: false, connected: false, snapshot: null, stale: null, err: null, health: {} }));
+    if (p.startsWith("/market/saqr/statements")) {                    // ‏D1106
+      const k = p.slice("/market/saqr/statements".length), bk = u.searchParams.get("market");
+      if (k === "/view") return r.fulfill({ status: 200, contentType: "text/html", body: `<title>${u.searchParams.get("no")}</title>` });
+      if (k === "/link") return r.fulfill(body({ path: `/market/saqr/statements/view?no=${u.searchParams.get("no")}&exp=1&sig=x` }));
+      if (r.request().method() === "GET") return r.fulfill(body(bk === "us" ? stmts : []));
+      const b = JSON.parse(r.request().postData() || "{}"); posts.push({ bk, ...b });
+      if (b.name === "خطأ") return r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "تعذّرت طباعةُ الكشف" }) });
+      const row = { no: `SQ-2026-${String(stmts.length + 1).padStart(4, "0")}`, from: b.from || "2026-12-17", to: b.to || nyDay, full: !b.from, issued: iso(now), name: b.name, n: 1, net: -133.3 }; stmts = [row, ...stmts];
+      return r.fulfill(body({ row, path: `/market/saqr/statements/view?no=${row.no}&exp=1&sig=x` }));
+    }
     if (p === "/market/saqr") return r.fulfill(body(ST(m, mode, set)));
     if (p === "/market/sessions") return r.fulfill(body(SES(open)));
     if (p.startsWith("/market/history/")) return r.fulfill(body(Array.from({ length: 60 }, (_, i) => { const c = 48 + i * 0.06 + Math.sin(i / 3) * 0.5, t = new Date(now - (60 - i) * H).toISOString(); return { date: `${t.slice(0, 10)} ${t.slice(11, 16)}`, open: c, high: c * 1.01, low: c * 0.99, close: c, volume: 100 }; })));
@@ -235,6 +246,29 @@ await pool(3, [
     await shot("many");
     say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "50,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
   }),
+  /* ‏D1106 (المالك 2026-12-22): «كشفُ حسابٍ للصفقات… محدّدَ التاريخ أو كاملاً» */
+  ...[[PHONE, "dark"], [SMALL, "light"], [DESK, "light"]].map(([vp, theme]) => () => scene({ vp, theme, stmt: [4, 3, 2, 1].map(i => ({ no: `SQ-2026-000${i}`, from: "2026-11-01", to: "2026-11-30", full: i === 4, issued: `2026-12-0${i}T18:00:00+00:00`, name: i === 4 ? "الاسم المحفوظ" : "", n: i - 1, net: 12.5 * i })) }, async ({ page, T, go, shot, posts, errs }) => {
+    await go("trade");
+    const q = s => page.locator(`[data-role="${s}"]`), shut = await q("su-stmt").getAttribute("data-open");
+    await q("su-stmt-open").click(); await sleep(600);
+    const a = await page.evaluate(() => ({ spans: [...document.querySelectorAll('[data-role="su-stmt"] [data-span]')].map(b => b.textContent + (b.getAttribute("aria-checked") === "true" ? "*" : "")).join(), rows: document.querySelectorAll('[data-role="su-stmt-row"]').length, d: Math.round(document.querySelector(".su-st-d").getBoundingClientRect().height), name: document.querySelector('[data-role="su-stmt-name"]').value }));
+    say(shut === "0" && a.spans === "كامل*,هذا الشهر,الشهر الماضي,فترة محددة" && a.rows === 3 && a.d < 3 && a.name === "الاسم المحفوظ" && /SQ-2026-0004\s*كامل حتى 30\/11\/2026\s*\+\$50\.00\s*الصفقات 3/.test(await T('[data-role="su-stmt-row"]')), `٩ كشفُ الحساب مطويٌّ في «الصفقات» (${vp.width} · ${theme}): أربعُ فترات، وآخرُ ثلاثة كشوفٍ بأرقامها، والاسمُ كما كُتب آخرَ مرّة`, JSON.stringify({ shut, ...a, r: await T('[data-role="su-stmt-row"]') }));
+    await page.locator('[data-span="pick"]').click(); await sleep(500);
+    await q("su-stmt-from").fill("2026-12-18"); await q("su-stmt-to").fill("2026-12-17"); await sleep(120);
+    const wrong = await q("su-stmt-go").isDisabled();
+    await q("su-stmt-to").fill(nyDay); await sleep(120);
+    await page.locator('[data-role="su-stmt"]').scrollIntoViewIfNeeded(); const ft = await fit(page); await shot("stmt");
+    const [w] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await w.waitForURL(/view\?no=SQ-2026-0005/, { timeout: 6000 }).catch(() => {}); await sleep(300);
+    const p1 = posts.at(-1), first = await T('[data-role="su-stmt-row"]'), u1 = w.url();
+    say(wrong && okFit(ft) && p1.bk === "us" && p1.from === "2026-12-18" && p1.to === nyDay && p1.name === "الاسم المحفوظ" && /no=SQ-2026-0005/.test(u1) && first.startsWith("SQ-2026-0005"), "٩ب فترةٌ محددة تفتح حقلَيها، والمعكوسةُ لا تُصدَر، والكشفُ يُفتح ويسبق غيرَه في القائمة", JSON.stringify({ wrong, ft, p1, u1, first }));
+    await page.locator('[data-span="last"]').click(); await sleep(450);
+    const [w2] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await w2.waitForURL(/view\?no=/, { timeout: 6000 }).catch(() => {});
+    const p2 = posts.at(-1), end = new Date(Date.UTC(+nyDay.slice(0, 4), +nyDay.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
+    const [w3] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-row").nth(1).click()]); await w3.waitForURL(/view\?no=SQ-2026-0005/, { timeout: 6000 }).catch(() => {});
+    await q("su-stmt-name").fill("خطأ"); await page.locator('[data-span="all"]').click();
+    const [w4] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await sleep(700);
+    say(p2.from === end.slice(0, 8) + "01" && p2.to === end && /no=SQ-2026-0005/.test(w3.url()) && w4.isClosed() && await T('[data-role="su-stmt-err"]') === "تعذّرت طباعةُ الكشف" && !posts.at(-1).from && !errs.length, "٩ج الشهرُ الماضي بيومَيه، وصفُّ الكشف يفتحه، وما تعذّر يُقال بسببه وتُغلق صفحتُه", JSON.stringify({ p2, end, u3: w3.url(), shut: w4.isClosed(), e: await T('[data-role="su-stmt-err"]'), last: posts.at(-1), err: errs[0] }));
+  })),
   () => scene({ vp: PHONE, theme: "dark", still: true }, async ({ page, go }) => {
     const mo = () => page.evaluate(() => { const c = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null; }; const z = x => !x || /^0s(, 0s)*$/.test(x);
       return { pane: c('[data-role="su-pane"]')?.animationName, fill: z(c(".su-fill")?.transitionDuration), fold: z(c(".su-fold-b")?.transitionDuration), wing: c(".sqe-wing")?.animationName, ink: z(c(".su-ink")?.transitionDuration) }; });

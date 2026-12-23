@@ -5879,8 +5879,7 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su-books button { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; min-width: 0; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--ink-muted); cursor: pointer; transition: color var(--dur-1, 160ms) var(--ease-out); }
 .su-books button:hover, .su-books button.on { color: var(--ink); } .su-books button.on { font-weight: 900; }
 .su-books button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
-.su-sim, .su-stamp { border: 1.5px dashed var(--brand-ink); color: var(--brand-ink); font-weight: 900; line-height: 1.5; }
-.su-sim { padding: 0 7px; border-radius: 7px; font-size: 11.5px; }
+.su-stamp { border: 1.5px dashed var(--brand-ink); color: var(--brand-ink); font-weight: 900; line-height: 1.5; }
 .su-stamp { position: absolute; z-index: 1; top: 6px; inset-inline-start: 0; padding: 2px 11px; border-radius: 9px; font-size: 14px; transform: rotate(-7deg); animation: suStamp .42s cubic-bezier(.2,.8,.2,1) .25s both; }
 @keyframes suStamp { from { opacity: 0; transform: rotate(-7deg) scale(1.7); } to { opacity: 1; transform: rotate(-7deg); } }
 /* وسببُ توقّف الأوامر متى خالفت المحفظةُ الحسابَ المربوط، ومعه خطوةُ حلّه */
@@ -5991,6 +5990,17 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su-val-m, .su-val-n { display: flex; flex-direction: column; gap: 1px; }
 .su-val-m b { font-size: 40px; font-weight: 900; color: var(--ink); line-height: 1.12; } .su-val-n b { font-size: 19px; font-weight: 800; color: var(--ink); }
 /* سلّمُ الأهداف: الدرجةُ التالية تمتلئ وما بعدها ينتظر، وآخرُه يذوب لأنّه لا ينتهي */
+/* ‏D1106: كشفُ الحساب — الفترةُ بضغطة، وما صدر منه صفوفٌ تُفتح */
+.su-st { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 18px; } .su-st-p { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 2px; }
+.su-st-p button { min-height: 40px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 11px; background: none; font-size: 13.5px; font-weight: 700; color: var(--ink-muted); cursor: pointer; transition: border-color .24s ease, color .24s ease, background-color .24s ease; }
+.su-st-p button.on { color: var(--ink); font-weight: 900; border-color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 9%, transparent); }
+.su-st-p button:focus-visible, .su-st-r:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.su-st-d { margin-top: -14px; } .su-st-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 2px 2px; }
+.su-st label { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .su-st .sp-in { width: 100%; min-height: 40px; text-align: right; } .su-st-go { min-height: 42px; justify-content: center; font-size: 14px; }
+.su-st-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--hairline); background: none; text-align: right; color: var(--ink); cursor: pointer; animation: fadeUp .3s var(--ease-out) both; }
+.su-st-r span { min-width: 0; } .su-st-r b { font-size: 14.5px; font-weight: 800; } .su-st-r small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .su-st-r > svg { color: var(--ink-muted); transition: transform .24s ease; } .su-st-r:hover > svg { transform: translateX(-3px); }
+@media (min-width: 640px) { .su-st-p { grid-template-columns: repeat(4, minmax(0, 1fr)); } .su-st-n, .su-st-f { max-width: 460px; } .su-st-go { align-self: flex-start; min-width: 190px; } }
+@media (prefers-reduced-motion: reduce) { .su-st-r { animation: none; } .su-st-p button, .su-st-r > svg { transition: none; } }
 .su-goals { gap: 12px; } .su-goals .su-note { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
 .su-rungs { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; mask-image: linear-gradient(to left, #000 68%, transparent 102%); -webkit-mask-image: linear-gradient(to left, #000 68%, transparent 102%); }
 .su-rungs li { display: flex; flex-direction: column; gap: 6px; text-align: center; min-width: 0; } .su-rungs li > i, .su-goal-b { display: block; height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; }

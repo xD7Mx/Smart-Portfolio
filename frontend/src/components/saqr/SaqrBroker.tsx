@@ -15,6 +15,7 @@ import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
 import SaqrTrades from "./SaqrTrades";
+import SaqrStatement from "./SaqrStatement";
 import SaqrPaths from "./SaqrPaths";
 import Settings from "./SaqrSettings";
 import type { Session } from "../chart/LiveQuote";
@@ -267,7 +268,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
         </section>
       )}
     </>,
-    trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} /></Main>}{!snap ? !main && none : <>
+    trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} statement={!!owner && <SaqrStatement s={main} />} /></Main>}{!snap ? !main && none : <>
         <section className="bk-panel" data-role="sqb-pending">
           <header className="su-h"><h3>الأوامر المعلّقة</h3></header>
           {snap.orders.length > 0 ? (

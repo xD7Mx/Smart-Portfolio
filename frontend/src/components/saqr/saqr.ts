@@ -177,11 +177,11 @@ export function useSaqrMarket(): [Market, (m: Market) => void] {
   const [m, setM] = useState<Market>(readMarket);
   return [m, (v: Market) => { setM(v); try { localStorage.setItem("sp_saqr_market", v); } catch { /* */ } }];
 }
-/** ‏D1121: ما يعرضه المبدّل — محفظةُ التجارب، ومحفظةُ صقر (‏us)، وحسابُ الوسيط بشاشته المستقلّة. ‏D1133: ومعها دفترُ الأساسيّ متى بدأ */
-export type SaqrView = "us" | "lab" | "broker";
+/** ‏D1121 · ‏D1142: ما يعرضه المبدّل — محفظةُ صقر (‏us)، وحسابُ الوسيط بشاشته المستقلّة. ‏D1133: ومعها دفترُ الأساسيّ متى بدأ */
+export type SaqrView = "us" | "broker";
 /* ‏D1107: وأيُّ محافظ الأمريكيّ عُرضت آخرَ مرّة — تفضيلٌ للحساب (‏ACCOUNT_PREF_KEYS) */
 export const BOOK_KEY = "sp_saqr_book";
-const readBook = (): SaqrView => { try { const v = localStorage.getItem(BOOK_KEY); return v === "lab" || v === "broker" ? v : "us"; } catch { return "us"; } };
+const readBook = (): SaqrView => { try { const v = localStorage.getItem(BOOK_KEY); return v === "broker" ? v : "us"; } catch { return "us"; } };
 export function useSaqrBook(): [SaqrView, (b: SaqrView) => void] {
   const [b, setB] = useState<SaqrView>(readBook);
   return [b, v => { setB(v); try { localStorage.setItem(BOOK_KEY, v); } catch { /* */ } }];

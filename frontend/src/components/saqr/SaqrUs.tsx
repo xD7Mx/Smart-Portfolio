@@ -6,6 +6,7 @@
    والسعوديُّ على لوحته السابقة حتى يُعاد تصميمُه بعد الأمريكيّ (قرارُ المالك).
    ‏D1107: ومتى وُجدت محفظةُ التجارب فاللوحةُ لمحفظتين بالتبويبات نفسِها، وما يأمر به المالكُ في إحداهما يذهب إلى دفترها وحده (‏BookCtx).
    ‏D1121 (المالك 2026-12-23: «محفظةُ صقر مختلفةٌ عن حساب الوسيط، لا تدمجها»): وحسابُ الوسيط ثالثُها بشاشته وحده — لا تبويبَ له داخل محفظة صقر.
+   ‏D1142 (المالك 2026-12-23: «محفظةُ التجارب … تأخذ تصميماً ومساحةً بدون نتيجة، محفظةُ صقر هي المنشودة»): خرجت من الواجهة، وتبقى على الخادم بسجلّها.
    ‏D1133: ومتى بدأ الحسابُ الأساسيُّ دفترَه عُرض في «حساب الوسيط»، ومحفظةُ صقر في مكانها بسجلّها — فالأسماءُ ثلاثةٌ كما هي. */
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
 import SaqrHome from "./SaqrHome";
 import SaqrTrades from "./SaqrTrades";
+import SaqrStatement from "./SaqrStatement";
 import Fold from "./SaqrFold";
 import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
@@ -43,13 +45,13 @@ function More({ s, owner }: { s: SaqrState; owner: boolean }) {
 }
 
 export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket: (m: Market) => void }) {
-  const [want, setBook] = useSaqrBook(), acc = useSaqr("us"), hasLab = !!acc.data?.has_lab;
+  const [want, setBook] = useSaqrBook(), acc = useSaqr("us");
   const bq = useBroker(!!owner), linked = !!bq.data?.linked;
   const own = !!acc.data?.has_own;                                       // ‏D1133
-  const book = want === "lab" && (hasLab || !acc.data) ? "lab" : own ? "own" : "us";   /* وما لا محفظةَ تجارب له يُفتح على محفظة صقر */
-  const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : book === "lab" ? "lab" : "us";
+  const book = own ? "own" : "us";
+  const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : "us";
   /* ‏D1129 (صورةُ المالك 2026-12-23): فُتحت على حساب الوسيط قبل جوابه، فغاب اسمُه من الصفّ وخرج مؤشّرُه من الشاشة — وما هو مفتوحٌ يبقى في الصفّ */
-  const views = (["lab", "us", "broker"] as SaqrView[]).filter(b => b === "us" || (b === "lab" ? hasLab : linked || atBroker));
+  const views = (["us", "broker"] as SaqrView[]).filter(b => b === "us" || linked || atBroker);
   const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
   const [tab0, setTab] = useState<UsTab>(readTab);
   const tabs = ["dash", "trade", "rules"] as UsTab[];
@@ -61,7 +63,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const works = ready && !s.stopped && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
-    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
+    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} statement={owner && <SaqrStatement key={book} s={s!} />} />,
     /* والأساسيُّ لا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {
       const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean onStarted={() => setBook("broker")} />;

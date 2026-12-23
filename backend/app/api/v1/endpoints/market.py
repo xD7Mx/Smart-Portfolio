@@ -2587,6 +2587,64 @@ async def saqr_state(market: str = "us"):
     return success_response(SQ.view(_mkt(market)))
 
 
+# ══ ‏D1106 (المالك 2026-12-22): «كشفُ الحساب» — يُصدَر من دفتر المحفظة المفتوحة ويُحفظ برقمه، ويُعرض في قارئ المتصفّح برابطٍ موقَّعٍ قصيرِ العمر (‏D830) ══
+@router.get("/saqr/statements", dependencies=[Depends(require_owner)])
+async def saqr_statements(market: str = "us"):
+    from app.services import saqr_statement as ST
+    return success_response(ST.rows_of(_mkt(market)))
+
+
+def _stmt_link(no: str) -> str:
+    import time as _t
+    from urllib.parse import urlencode
+    exp = int(_t.time()) + _PDF_LINK_TTL
+    return "/market/saqr/statements/view?" + urlencode({"no": no, "exp": exp, "sig": _pdf_sig("saqr-statement", no, "", exp)})
+
+
+@router.post("/saqr/statements", dependencies=[Depends(require_owner)])
+async def saqr_statement_issue(payload: dict | None = None, market: str = "us"):
+    """يُصدر كشفاً للفترة (بتوقيت نيويورك) أو كاملاً — والفترةُ التي صدرت بأرقامها نفسِها يعود كشفُها ولا يتكرّر."""
+    from datetime import date as _date
+    from app.services import saqr_statement as ST
+    m, p = _mkt(market), payload or {}
+    if m == "sa":
+        raise HTTPException(422, "كشف الحساب لصقر الأمريكي وحده حالياً.")
+    try:
+        a, b = (_date.fromisoformat(str(p[k])) if p.get(k) else None for k in ("from", "to"))
+    except ValueError:
+        raise HTTPException(422, "تاريخٌ غير مفهوم.")
+    try:
+        row = await ST.issue(m, a, b, str(p.get("name") or ""))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+    return success_response({"row": row, "path": _stmt_link(row["no"])})
+
+
+@router.get("/saqr/statements/link", dependencies=[Depends(require_owner)])
+async def saqr_statement_link(no: str):
+    from app.services import saqr_statement as ST
+    if not ST.file_of(no):
+        raise HTTPException(404, "الكشف غير موجود.")
+    return success_response({"path": _stmt_link(no)})
+
+
+@public_router.get("/saqr/statements/view")
+async def saqr_statement_view(no: str, exp: int, sig: str):
+    """الملفُّ المحفوظُ كما صدر — بالرابط الموقَّع وحدَه، وينتهي بعد عشر دقائق."""
+    import hmac
+    import time as _t
+    from fastapi.responses import FileResponse
+    from app.services import saqr_statement as ST
+    if exp < _t.time() or not hmac.compare_digest(sig, _pdf_sig("saqr-statement", no, "", exp)):
+        raise HTTPException(status_code=403, detail="انتهى الرابط — افتح الكشف من جديد.")
+    f = ST.file_of(no)
+    if not f:
+        raise HTTPException(status_code=404, detail="الكشف غير موجود.")
+    return FileResponse(f, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{no}.pdf"', "Cache-Control": "private, no-store"})
+
+
 @router.get("/saqr/broker", dependencies=[Depends(require_owner)])
 async def saqr_broker():
     """‏D1064: حسابُ المالك التجريبيّ في IBKR كما أكّدته البوّابة — قراءةٌ فقط، وللمالك وحده."""

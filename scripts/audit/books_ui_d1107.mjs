@@ -1,11 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────
 // D1107 · D1114 — محفظتا صقر الأمريكيّ (المالك 2026-12-22: «حافظ عليه من النزيف لأنّ المال حقيقيّ… وبإمكانك عملُ التجارب على محفظة صقر العادية»)
-//  ١ بلا محفظة تجاربَ لا مبدّل · ٢ ومتى وُجدت: مبدّلٌ باسمَي المحفظتين، و«محاكاة» على اسم التجارب وقلبها، ولا «وسيط» فيها
-//  ٧ ‏D1114 «تنبيهات الراصد» في «الصفقات»: مطويّةٌ بعددها، وتُفتح على جهتيها بأسعارها الآن وأعلى ما بلغته، وسطرُ اتّجاه اليوم في التجارب وحدها
-//  ٨ ‏D1120 ومتى بدأت على تاريخ السوق: ختمُ القلب يقوله، وعنوانُ صفقاتها يذكر يومَ بدايتها، وكلُّ صفقةِ عقدٍ تقول إنّ سعره محسوب
-//  ٩ ‏D1121 «محفظة صقر مختلفة عن حساب الوسيط، لا تدمجها»: ثلاثةُ أسماءٍ في المبدّل، وشاشةُ الوسيط برصيده وحده بلا قلب صقر ولا تبويباته
+//  ١ محفظتان لا غير: صقر وحسابُ الوسيط · ٢ ‏D1142 (المالك 2026-12-23: «محفظةُ التجارب تأخذ تصميماً ومساحةً بدون نتيجة»): لا اسمَ لها ولا لوحةَ ولو وُجد دفترُها وحُفظت آخرَ ما عُرض
+//  ٧ ‏D1114 «تنبيهات الراصد» في «الصفقات»: مطويّةٌ بعددها، وتُفتح على جهتيها بأسعارها الآن وأعلى ما بلغته
+//  ٩ ‏D1121 «محفظة صقر مختلفة عن حساب الوسيط، لا تدمجها»: اسمان في المبدّل، وشاشةُ الوسيط برصيده وحده بلا قلب صقر ولا تبويباته
 //  ١٠ ‏D1129 (صورةُ المالك 2026-12-23): تُفتح على حساب الوسيط قبل جوابه: اسمُه في الصفّ ومؤشّرُه عليه والتبويباتُ في مكانها وتحتها انتظار، وإن تعذّر قيل ومعه الإعادة
-//  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده، ومسارُ الراصد بين العاملة في التجارب · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
+//  ٣ وأمرُ كلّ محفظةٍ يذهب إلى دفترها وحده · ٤ دفترُ التجريبيّ والحسابُ الأساسيُّ مربوط: السببُ
 //    وخطوةُ حلّه، والبدءُ بنقد الحساب بتأكيد ثمّ يُفتح «حساب الوسيط» · ٦ اللمسُ والخطُّ والتباينُ والحركة
 //  ٥ ‏D1133 (المالك 2026-12-23: «نعم أقبل» — عقدٌ واحدٌ بعد العمليات العشر): دفترُ الأساسيّ داخل «حساب الوسيط» وحده — مركزُه وصفقاتُه ومساراه (العقدُ اليوميّ، ثمّ
 //    الارتدادُ حين يبلغ بدايتَه وامتحانَه) وقيمتُه من حسابه، وأمرُه إليه — ومحفظةُ صقر في مكانها بقيمتها وسجلّها ومساراتها كلِّها
@@ -119,18 +118,18 @@ async function scene({ vp = PHONE, theme = "light", mode, still = false, saved =
 }
 const flip = async (page, k) => { await page.locator(`[data-role="sqx-path"][data-path="${k}"] [role="switch"]`).click().catch(() => {}); await sleep(450); };
 
-await scene({ mode: "none" }, async ({ see, errs }) => { const a = await see(); say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !a.stamp && a.tabs === "dash,trade,rules" && !errs.length, "١ بلا محفظة تجاربَ: محفظةُ صقر وحسابُ الوسيط، بلا خانة تجارب", JSON.stringify(a)); });
-const both = async (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page, go, book, see, shot, posts, errs }) => {
-  const a = await see(); await book("lab"); const b = await see(); await shot("lab");
-  say(a.book === "us" && a.sw === "محفظة التجاربمحاكاةمحفظة صقرحساب الوسيط" && !a.stamp && a.eq === "$866.70" && a.ink <= 4 && b.book === "lab" && b.stamp === "محاكاة" && b.tabs === "dash,trade,rules" && b.eq === "$212.40" && b.ink <= 4, `${l}: ٢ المبدّلُ باسمَي المحفظتين، والتجاربُ مختومةٌ «محاكاة» بقيمتها وبلا «وسيط»`, JSON.stringify([a, b]));
+await scene({ mode: "none" }, async ({ see, errs }) => { const a = await see(); say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !a.stamp && a.tabs === "dash,trade,rules" && !errs.length, "١ محفظةُ صقر وحسابُ الوسيط", JSON.stringify(a)); });
+const both = async (vp, theme, l) => scene({ mode: "both", vp, theme, saved: "lab" }, async ({ page, go, book, see, shot, posts, errs }) => {
+  const a = await see(), lab = await page.evaluate(() => document.querySelectorAll('[data-book="lab"], [data-role="su-sim"]').length + (/تجارب/.test(document.querySelector('[data-role="sq"]')?.textContent || "") ? 1 : 0)); await shot("saqr");
+  say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !lab && !a.stamp && a.eq === "$866.70" && a.ink <= 4 && a.tabs === "dash,trade,rules", `${l}: ٢ محفظتان لا غير، ومن كانت التجاربُ آخرَ ما عرض يُفتح على محفظة صقر`, JSON.stringify([a, lab]));
   const fits = [await fit(page)];
-  await go("rules"); const c = await see(); fits.push(await fit(page)); await shot("lab-rules"); await flip(page, "fwd"); await book("us"); await go("rules"); const d = await see(); await flip(page, "rng"); fits.push(await fit(page));
-  say(c.paths === "dip,rng,fwd" && d.paths === "dip,rng" && posts.length === 2 && posts[0].market === "lab" && posts[0].fwd === false && posts[1].market === "us" && posts[1].rng === false, `${l}: ٣ مسارُ الراصد بين العاملة في التجارب، وأمرُ كلّ محفظةٍ إلى دفترها وحده`, JSON.stringify([c.paths, d.paths, posts]));
+  await go("rules"); const d = await see(); await flip(page, "rng"); fits.push(await fit(page));
+  say(d.paths === "dip,rng" && posts.length === 1 && posts[0].market === "us" && posts[0].rng === false, `${l}: ٣ وأمرُ محفظة صقر إلى دفترها`, JSON.stringify([d.paths, posts]));
   await book("broker"); const k = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { card: !!document.querySelector('[data-role="su-broker"] [data-role="sqb"]'), name: t('[data-role="sqb-name"]'), figs: t('[data-role="sqb"]'), heart: !!document.querySelector('[data-role="su-heart"]'), nav: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(x => x.dataset.view).join() }; }), ks = await see(); fits.push(await fit(page)); await shot("broker");
   say(k.card && /^حساب IBKR/.test(k.name) && /213\.48/.test(k.figs) && !/866/.test(k.figs) && !k.heart && k.nav === "dash,trade,rules" && ks.book === "broker" && ks.ink <= 4, `${l}: ٩ حسابُ الوسيط بشاشته ورصيده وحده — لا قيمةَ محفظة صقر ولا قلبَها فيها، وبالتبويبات الثلاثة نفسِها (‏D1127)`, JSON.stringify([k, ks.ink]));
   await book("us"); await go("dash"); const u = await see(), inside = await page.locator('[data-role="sqb"]').count(); say(u.eq === "$866.70" && !inside && u.tabs === "dash,trade,rules", `${l}: ٩ب ومحفظةُ صقر بقيمتها ونتائجها، ولا بطاقةَ وسيطٍ داخلها`, JSON.stringify([u.eq, inside, u.tabs]));
-  await book("lab"); await page.reload({ waitUntil: "load" }).catch(() => {}); await page.waitForSelector('[data-role="su-books"]').catch(() => {}); await sleep(900);
-  say((await see()).book === "lab" && !errs.length, `${l}: ٣ب وتُفتح على ما عُرض آخرَ مرّة`, errs[0] || "");
+  await book("broker"); const kept = await page.evaluate(() => localStorage.getItem("sp_saqr_book"));
+  say(kept === "broker" && !errs.length, `${l}: ٣ب ويُحفظ ما عُرض آخرَ مرّة (ويُفتح عليه: ١٠)`, errs[0] || String(kept));
   say(fits.every(okFit), `${l}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض`, JSON.stringify(fits));
 });
 await both(PHONE, "light", "الجوال · فاتح");
@@ -140,19 +139,10 @@ const board = (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page
       rows: [...(f?.querySelectorAll('[data-role="su-alert-row"]') || [])].map(x => [...x.children].filter(c => getComputedStyle(c).display !== "none").map(t).join("|")), day: t(w), why: t(document.querySelector('[data-role="su-uoa-why"]')) }; });
   await go("trade"); const a = await read(); await page.locator('[data-role="su-alerts-open"]').click().catch(() => {}); await sleep(600);
   const b = await read(), f1 = await fit(page); await page.locator('[data-role="su-alerts"]').scrollIntoViewIfNeeded().catch(() => {}); await sleep(250); await shot("alerts"); await page.locator('[data-side="call"]').click().catch(() => {}); await sleep(500); const c = await read();
-  await book("lab"); await go("trade"); const d = await read(), f2 = await fit(page); await shot("lab-trade");
   say(a.open === "0" && a.h <= 1 && / · 701$/.test(a.head) && b.open === "1" && b.h > 120 && b.seg === "بيع 370*,شراء 331" && /بلغ ضعف سعره منها 19 /.test(b.x2) && b.rows.length === 2 && /MSFT/.test(b.rows[0]) && /0\.61\|\+47\.5%\|\+157\.0%$/.test(b.rows[0]) && /-66\.7%/.test(b.rows[1])
-    && c.seg === "بيع 370,شراء 331*" && c.rows.length === 1 && /SPY/.test(c.rows[0]) && okFit(f1) && !errs.length, `${l}: ٧ «تنبيهات الراصد» مطويّةٌ بعددها، وتُفتح على جهتيها بسعرها الآن وأعلى ما بلغته`, JSON.stringify([a, b, c, f1, errs[0]]));
-  say(!a.day && /^تنبيهات الراصدعقود بيع باتجاه اليوم-0\.95%±0\.30%0\.00%$/.test(d.day.replace(/ (?=[-±0])/g, "")) && /لا تنبيه يوافق حد اليوم/.test(d.why) && okFit(f2), `${l}: ٧ب واتّجاهُ اليوم وسببُ الامتناع في محفظة التجارب وحدها`, JSON.stringify([a.day, d.day, d.why, f2]));
+    && c.seg === "بيع 370,شراء 331*" && c.rows.length === 1 && /SPY/.test(c.rows[0]) && okFit(f1) && !a.day && !errs.length, `${l}: ٧ «تنبيهات الراصد» مطويّةٌ بعددها، وتُفتح على جهتيها بسعرها الآن وأعلى ما بلغته`, JSON.stringify([a, b, c, f1, errs[0]]));
 });
 await board(PHONE, "dark", "الجوال · داكن");
-const past = (vp, theme, l) => scene({ mode: "past", vp, theme }, async ({ page, go, book, see, shot, errs }) => {
-  await book("lab"); const a = await see(), f1 = await fit(page), heart = await page.evaluate(() => ["su-say", "su-base", "su-gem-t", "sq-run"].map(r => document.querySelector(`[data-role="${r}"], .${r}`)?.textContent || "").join(" ").replace(/\s+/g, " ").trim()); await shot("past"); await go("trade"); await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(500);
-  const b = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { head: t('[data-role="su-replay"]'), det: t('[data-role="su-closed-det"][data-open="1"] .su-exit') }; }), f2 = await fit(page); await shot("past-trade");
-  say(/حتى جلسة 22\/12\/2026/.test(heart) && /تُضاف كل جلسة بعد إغلاقها/.test(heart) && /رأس المال ?\$200\.00 ?النمو ?-?\+?[\d.]+% ?القيمة الآن ?\$212\.40/.test(heart) && !/ينتظر|يقرر|سعر الشراء/.test(heart), `${l}: ٨ب وعلى الماضي وحده: آخرُ جلسةٍ مضافة ونموُّها وقيمتُها، ولا انتظارَ سعر`, heart);
-  say(a.stamp === "على تاريخ السوق" && b.head === "على تاريخ السوق منذ 02/01/2026" && /على تاريخ السوق، وسعر العقد محسوب$/.test(b.det) && !/IBKR/.test(b.det) && okFit(f1) && okFit(f2) && !errs.length, `${l}: ٨ محفظةُ التجارب على تاريخ السوق: الختمُ ويومُ البداية وسعرُ العقد المحسوب ظاهرة`, JSON.stringify([a.stamp, b, f1, f2]));
-});
-await past(PHONE, "light", "الجوال · فاتح");
 const late = (vp, theme, l) => {
   let st = "hang"; const held = [], ans = r => (st === "ok" ? r.fulfill(body(BK("both"))) : r.fulfill({ status: 504, contentType: "application/json", body: '{"detail":"-"}' }));
   return scene({ mode: "both", vp, theme, saved: "broker", broker: r => (st === "hang" ? new Promise(ok => held.push(() => ok(ans(r).catch(() => {})))) : ans(r)) }, async ({ page, go, book, see, shot, errs }) => {
@@ -175,7 +165,7 @@ const main = (vp, theme, l, mode = "live") => scene({ mode, vp, theme }, async (
   await book("broker"); const b = await rd(), s1 = await see(), f1 = await fit(page); await shot(mode); await go("trade"); const c = await rd(), f2 = await fit(page); await shot(mode + "-trade");
   await go("rules"); const d = await rd(), f3 = await fit(page); await shot(mode + "-rules"); await flip(page, "rng"); const n1 = posts.length; await flip(page, "dip");
   await book("us"); await go("rules"); await flip(page, "rng"); const w = posts.map(x => `${x.market}:${Object.keys(x).filter(k => !["p", "market"].includes(k)).map(k => k + "=" + x[k])}`).join();
-  if (mode === "live") say(/^محفظة التجاربمحاكاةمحفظة صقرحساب الوسيط$/.test(a.sw) && a.book === "us" && a.eq === "$866.70" && a2.paths === "dip,rng" && a2.extra === 1 && s1.book === "broker" && s1.ink <= 4 && okFit(f0), `${l}: ٥ ‏D1133 ومتى بدأ الأساسيُّ بقيت محفظةُ صقر في مكانها بقيمتها ومساراتها كلِّها، والأسماءُ ثلاثةٌ كما هي`, JSON.stringify([a.sw, a.eq, a2.paths, a2.extra, s1.ink, f0]));
+  if (mode === "live") say(a.sw === "محفظة صقرحساب الوسيط" && a.book === "us" && a.eq === "$866.70" && a2.paths === "dip,rng" && a2.extra === 1 && s1.book === "broker" && s1.ink <= 4 && okFit(f0), `${l}: ٥ ‏D1133 ومتى بدأ الأساسيُّ بقيت محفظةُ صقر في مكانها بقيمتها ومساراتها كلِّها، والاسمان كما هما`, JSON.stringify([a.sw, a.eq, a2.paths, a2.extra, s1.ink, f0]));
   say(b.n === 1 && b.full <= 1 && b.line && /يحتفظ بعقدين على S&P 500/.test(b.strip) && /عقدان معاً/.test(c.pos) && /\+9\.4%/.test(b.strip) && /213\.48/.test(b.big) && c.trades && /عند 7,270 فأعلى/.test(c.pos) && !/866/.test(b.strip + c.pos) && okFit(f1) && okFit(f2),
     `${l}: ٥ب ودفترُ الأساسيّ في «حساب الوسيط»: نبضُه شريطٌ بمركزه وربحه الآن فوق أموال الحساب، وصفقتُه في «الصفقات»`, JSON.stringify([b, c.pos.slice(0, 90), f1, f2]));
   say(d.paths === "rng,dip" && d.sw === "true,false/مقفل" && d.caps === (mode === "big" ? "·ينتظر اكتمال امتحان الأسهم" : "·يبدأ عند $400") && (mode === "big" ? /640\.00/ : /207\.71/).test(d.v) && d.inp === 0 && d.extra === 0 && n1 === 1 && w === "us:rng=false,own:rng=false" && okFit(f3) && !errs.length,
@@ -183,7 +173,7 @@ const main = (vp, theme, l, mode = "live") => scene({ mode, vp, theme }, async (
 });
 await Promise.all([main(PHONE, "light", "الجوال · فاتح"), main(DESK, "dark", "الحاسوب · داكن"), main(PHONE, "dark", "الجوال · داكن", "big")]);
 await Promise.all([
-  both(DESK, "dark", "الحاسوب · داكن"), late(DESK, "light", "الحاسوب · فاتح"), past(DESK, "dark", "الحاسوب · داكن"), board(DESK, "light", "الحاسوب · فاتح"),
+  both(DESK, "dark", "الحاسوب · داكن"), late(DESK, "light", "الحاسوب · فاتح"), board(DESK, "light", "الحاسوب · فاتح"),
   scene({ mode: "stop", theme: "dark" }, async ({ page, see, shot, posts, errs }) => {
     const a = await see(); await shot("stop"); await page.locator('[data-role="su-stop-go"]').click().catch(() => {}); await sleep(700);
     const cash = await page.locator('[data-role="sq-start-cash"]').textContent().catch(() => ""), f = await fit(page), n0 = posts.length;
@@ -192,7 +182,7 @@ await Promise.all([
     say(a.stop === STOP && /213\.47/.test(cash) && n0 === 0 && mid === 0 && z.p === "capital" && z.amount === 213.47 && z.market === "us" && z.confirm === true && !b.stop && b.book === "broker" && at === 1 && okFit(f) && !errs.length, "٤ دفترُ التجريبيّ والأساسيُّ مربوط: السببُ وخطوةُ حلّه، والبدءُ بنقد الحساب بعد تأكيد — ثمّ يُفتح «حساب الوسيط» وفيه ما بدأ", JSON.stringify([a.stop, cash, z, b.stop, b.book, at, f, errs[0]]));
   }),
   scene({ mode: "both", still: true }, async ({ page, book }) => {
-    const q = () => page.evaluate(() => getComputedStyle(document.querySelector(".su-books-i")).transitionDuration); const s0 = await q(); await page.emulateMedia({ reducedMotion: "no-preference" }); await book("lab"); const s1 = await q();
+    const q = () => page.evaluate(() => getComputedStyle(document.querySelector(".su-books-i")).transitionDuration); const s0 = await q(); await page.emulateMedia({ reducedMotion: "no-preference" }); await book("broker"); const s1 = await q();
     say(/^0s/.test(s0) && !/^0s/.test(s1), "٦ب المؤشّرُ ينزلق بانسياب، ويسكن مع تقليل الحركة", `${s0} · ${s1}`);
   }),
 ]);
