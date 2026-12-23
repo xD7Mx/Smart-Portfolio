@@ -202,14 +202,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const dr = await page.evaluate(() => document.querySelector('[data-role="sqb-drill"]')?.textContent?.replace(/\s+/g, " ").trim() || "");
   if (SHOTS) await page.locator('[data-role="sqb-drill"]').screenshot({ path: `${SHOTS}/sqb-drill-${label.replace(/\W+/g, "_")}.png` }).catch(() => {});
   say(/^امتحان التنفيذ\s*3 من 10/.test(dr) && /للحساب الأساسي/.test(dr) && b.steps === 10 && b.clean === 3, `${label}: ٦ج ‏D1100 «امتحان التنفيذ» بعدد الصفقات النظيفة من العشر`, dr);
-  /* ‏D1130: امتحانُ العقد اليوميّ — عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع، ولونُ ربحه وخسارته من الرموز */
+  /* ‏D1130 · D1136: امتحانُ العقد اليوميّ (أربعةُ عقودٍ في الليلة) — عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع، ولونُ ربحه وخسارته من الرموز */
   const nx = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-drill-idx"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-nights"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
     return { head: t(c.querySelector("header")), on: c.querySelectorAll(".su-steps li.on").length, rows: li.map(t), last: t(c.querySelector(".su-exit")), two: pl.length === 2 && getComputedStyle(pl[0]).color !== getComputedStyle(pl[1]).color,
       over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-idx-${theme}.png` }).catch(() => {});
   say(nx && /^امتحان العقد اليومي\s*2 من 10/.test(nx.head) && nx.on === 2 && nx.rows.length === 4 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الثمن \$80\.00\s*بانتظار الحسم$/.test(nx.rows[1])
-      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /يُحسمان بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
+      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /^أربعة عقود على S&P 500 .*تُحسم بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
     `${label}: ٦د ‏D1130 «امتحان العقد اليومي»: عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع أو حاله`, JSON.stringify(nx));
   /* ‏D1131: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله */
   const hu = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-hunt"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
