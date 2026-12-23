@@ -41,6 +41,7 @@ export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number
   if (pos?.rng) return { mode: "hold", beat: rest, title: <>{pos.sides?.length === 1 ? "يحتفظ بعقدٍ على" : "يحتفظ بنطاقٍ على"} {spx}</>, sub: <>يربح إن أُغلق المؤشر {pos.name}</> };
   if (pos) return { mode: "hold", beat: rest, title: <>يحتفظ بـ{sharesOf(pos.qty)[0] && <><Num v={sharesOf(pos.qty)[0]} /> </>}{sharesOf(pos.qty)[1]} من <Num v={pos.symbol} /></>,
     sub: pos.owner ? "يُباع بأوامرك على المركز" : pos.mode === "calm" ? "يبيع عند الارتداد والمركز رابح" : "يبيع في أول يومٍ يُغلق فيه المركز رابحاً" };
+  if (s.replay) return { mode: "wait", beat: rest, title: <>حتى جلسة <Num v={s.replay.to.split("-").reverse().join("/")} /></>, sub: "تُضاف كل جلسة بعد إغلاقها" };   // ‏D1125: على الماضي وحده — لا تنتظر سعراً
   if (!s.on || !(dip || rng)) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات" };
   const err = dip ? dm?.err : rm?.err;
   if (err) return { mode: "fault", beat: 0, title: "تعذّرت قراءة السوق", sub: `${err.replace(/[.\s]+$/, "")}، وتُعاد القراءة تلقائياً` };
@@ -95,7 +96,7 @@ const dayOf = (d?: string) => {
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
 export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Session | undefined; compact?: boolean }) {
-  const open = ses?.state === "open", dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, left = useToClose(ses);
+  const open = ses?.state === "open" && !s.replay, dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, toClose = useToClose(ses), left = s.replay ? null : toClose;
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
   const dips = IDX.map(i => legOf(i, (open && lv && live[i]) || lv?.idx[i]?.px, lv?.idx[i]?.buy_at));

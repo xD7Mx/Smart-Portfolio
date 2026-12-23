@@ -139,5 +139,64 @@ for a in ("lab:200:2026-01-02", "lab:200", "us:cash", "us", "sa:50000"):
     got.append((ns["m"], ns["amt"], ns["past"]))
 check("lab:[0-9]*:20[0-9][0-9]-[0-9][0-9]-[0-9][0-9])" in line and "[!0-9:-]" in line and got == [("lab", "200", "2026-01-02"), ("lab", "200", ""), ("us", "cash", ""), ("us", "", ""), ("sa", "50000", "")] and RB.MAX_AGE == 10,
       "٨ ومهمّةُ الخادم تقبل lab:200:2026-01-02 بشكلها وحده، وسائرُ مداخلها كما كانت", [line[:60], got])
+
+
+# ══ ‏D1125 (المالك 2026-12-23): محفظةُ التجارب على الماضي وحده — كلُّ جلسةٍ تُضاف بعد انقضائها، ومحفظةُ صقر على الآتي وحده
+CUT = "2026-12-01"
+upto = lambda x: {s: {d: z for d, z in v.items() if d <= x} for s, v in DATA.items()}              # noqa: E731
+grow, steps = run(upto(CUT)), 0
+kept = [key(c) for c in grow["closed"]]
+for x in [d for d in DAYS if d > CUT]:
+    steps += RP.add(grow, upto(x)) == [x]
+same = lambda a, b: [key(c) for c in a["closed"]] == [key(c) for c in b["closed"]] and a["equity"] == b["equity"] and abs(a["cash"] - b["cash"]) < 1e-9 and a["replay"] == b["replay"]      # noqa: E731
+check(steps == len([d for d in DAYS if d > CUT]) >= 14 and same(grow, st) and set(kept) <= {key(c) for c in grow["closed"]} and RP.add(grow, DATA) == [] and same(grow, st),
+      "٩ وجلسةٌ بعد جلسةٍ كالمشي مرّةً واحدة، وما سُجّل لا يُعاد حسابُه ولا تُضاف جلسةٌ مرّتين", [steps, grow["equity"][-1], st["equity"][-1]])
+utc = lambda *a: dt.datetime(2026, 12, *a, tzinfo=dt.timezone.utc)      # noqa: E731
+
+
+def day_at(now, src):
+    global SRC
+    SRC, T._LOCK, T._now = src, asyncio.Lock(), lambda: now
+    try:
+        return go(T.lab_day())
+    except ValueError as e:
+        return str(e)
+T.save(run(upto("2026-12-21")))
+us1, told = T.load("us"), [day_at(utc(22, 19), upto("2026-12-21")), day_at(utc(22, 21, 20), DATA)]     # في الجلسة · بعد إغلاقها بعشرين دقيقة
+no_fear = copy.deepcopy(DATA)
+del no_fear["^VIX1D"]["2026-12-22"]
+told += [day_at(utc(22, 21, 31), no_fear), T.load("lab")["replay"]["to"], day_at(utc(22, 21, 33), DATA), day_at(utc(22, 21, 34), DATA)]
+check(told[0] == [] and told[1] == [] and "الخوف" in told[2] and told[3] == "2026-12-21" and told[4] == ["2026-12-22"] and told[5] == [] and same(T.load("lab"), st) and T.load("us") == us1,
+      "١٠ تُضاف بعد الإغلاق بنصف ساعةٍ مرّةً واحدة، وناقصُ الخوف يُنتظر، ومحفظةُ صقر لا تُمسّ", told)
+ran = []
+
+
+async def spy(market="us", **k):
+    ran.append(market)
+real = T.cycle, T.auction, T.after_close, T.lab_day
+hand = [tried_ for tried_ in ()]
+for f, a in ((T.manual_open, ("AAPL", 1, 1.0, "lab")), (T.manual_close, ("x", 1.0, "lab")), (T.close_limit, ("x", 1.0, "lab"))):
+    T._LOCK = asyncio.Lock()
+    try:
+        go(f(*a))
+        hand.append("مرّ")
+    except ValueError as e:
+        hand.append(str(e))
+own = go(T.cycle(force=True, market="lab"))
+before = T.load("lab")
+T.cycle, T.auction = spy, spy
+T.after_close = T.lab_day = lambda market="lab", **k: spy(market)
+T._now = lambda: utc(22, 17)
+go(T.beside("cycle")), go(T.beside("auction"))
+quiet = list(ran)
+go(T.beside("after_close"))
+after, live = len(ran), T.load("lab")
+live.pop("replay")
+T.save(live)
+ran.clear()
+go(T.beside("cycle"))
+T.cycle, T.auction, T.after_close, T.lab_day = real
+check(quiet == [] and after == 2 and ran == ["lab"] and hand == [T.PAST_ONLY] * 3 and own == {"ran": False, "why": T.PAST_ONLY} and before["positions"] == T.load("lab")["positions"],
+      "١١ ولا دورةَ لها في الجلسة ولا مزادَ ولا أمرَ بيد — ومحفظةُ تجاربٍ بلا تاريخٍ كما كانت", [quiet, after, ran, hand])
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)

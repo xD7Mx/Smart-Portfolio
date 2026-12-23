@@ -1,7 +1,10 @@
 """‏D1120 (المالك 2026-12-23: «اجعل محفظة التجارب تبدأ الصفقات من الآن خارج وقت السوق اعتماداً على تاريخ الماضي بدلاً من الانتظار») — محفظةُ التجارب على تاريخ السوق.
 
 تمشي المحفظةُ من يوم بدايتها جلسةً جلسةً حتى آخر إغلاق، بقواعد صقر المثبَّتة نفسِها (دوالُّ ‏saqr_range وsaqr_rebound) لا بنسخةٍ منها: كلُّ قرارٍ لا يرى إلا ما كان معروفاً
-في يومه، ومالُ عقدٍ حُسم لا يُشترى به إلا في الجلسة التالية، والعمولةُ على كلّ أمر. ثمّ تُكمل مباشرةً من الجلسة القادمة كعادتها.
+في يومه، ومالُ عقدٍ حُسم لا يُشترى به إلا في الجلسة التالية، والعمولةُ على كلّ أمر.
+
+‏D1125 (المالك 2026-12-23: «محفظة التجارب تكون تاريخ ماضي… من أمس إلى بداية السوق، ومحفظة صقر العكس تبدأ من يومها وتستمر»): وتبقى على الماضي وحده — كلُّ جلسةٍ تُضاف إليها
+بعد انقضائها بنصف ساعةٍ بإغلاقاتها الرسميّة، بالقواعد نفسِها، ولا تمسّها دورةُ الجلسة ولا مزادُها. وما سُجّل فيها لا يُعاد حسابُه. والمباشرُ كلُّه لمحفظة صقر.
 
 والأسعار: S&P 500 وQQQ وSPY وTQQQ وUPRO ومؤشّرا الخوف بإغلاقاتها الرسميّة. وثمنُ العقد وحده محسوبٌ — لا تاريخَ أسعارٍ له — من VIX1D في يومه بالمنحنى الذي عويِر على عروض IBKR
 (تسعةُ أعشار VIX1D وميلٌ ‎−0.10)، وفوقه نصفُ الفارق، ويُقرَّب إلى السنت الأعلى. فكلُّ صفقةٍ منها موسومةٌ ‏(replay) وتقول ذلك في الواجهة، ولا تُنسب إلى IBKR.
@@ -19,6 +22,7 @@ IDX, FUNDS = RG.IDX, [x for p in RB.PAIRS for x in p]
 SYMS = [IDX, RG.VOL, RG.FEAR, *FUNDS]
 CURVE, SLOPE, HALF = 0.90, -0.10, 0.01              # نسبةُ التقلّب إلى VIX1D وميلُه، ونصفُ الفارق لكلّ دولار
 BACK_D = 800                                        # أبعدُ بدايةٍ تُقبل، بالأيّام
+AFTER = timedelta(minutes=30)                       # ‏D1125: ما بعد الإغلاق حتى تثبت الإغلاقاتُ الرسميّة
 
 
 def ask(px: float, k: float, vol: float, right: str) -> float:
@@ -124,11 +128,33 @@ def _settle(st: dict, T, data: dict, day: str, end: datetime) -> None:
 
 def walk(st: dict, data: dict, start: str) -> dict:
     """المحفظةُ من يوم ‏start حتى آخر جلسة: قراراتُ كلّ يومٍ بترتيبها الحيّ — الارتدادُ ثمّ العقدُ ثمّ حسمُ عقد أمس — وقيمتُها عند كلّ إغلاق."""
-    from app.services import saqr_trader as T
-    days = sorted(data[IDX])
-    run = [d for d in days if d >= start]
+    run = [d for d in sorted(data[IDX]) if d >= start]
     st.update(started=_clock(date.fromisoformat(run[0])).replace(hour=9, minute=30).isoformat(), equity=[], log=[])
     st["equity"].append([st["started"], st["cash"]])
+    return _days(st, data, run, run[0])
+
+
+async def due(st: dict, now: datetime) -> dict | None:
+    """‏D1125: تاريخُ ما انقضى من جلساتٍ ولم يُضف بعد — أو ‏None. وناقصُ الإغلاق أو الخوف يُنتظر ولا يُتجاوز يومُه."""
+    r, a = st.get("replay"), RB.around(now)
+    if not r or not a or a[0].isoformat() <= r["to"] or now < a[1] + AFTER:
+        return None
+    data = await load((date.fromisoformat(r["to"]) + timedelta(days=1)).isoformat(), now)
+    if a[0].isoformat() not in data[RG.VOL]:
+        raise ValueError("مؤشر الخوف ليوم الجلسة لم يصل بعد.")
+    return data
+
+
+def add(st: dict, data: dict) -> list[str]:
+    """‏D1125: تُضاف الجلساتُ المنقضيةُ بعد آخر يومٍ في المحفظة — وما قبله كما سُجّل."""
+    run = [d for d in sorted(data[IDX]) if d > st["replay"]["to"]]
+    if run:
+        _days(st, data, run, st["replay"]["from"])
+    return run
+
+
+def _days(st: dict, data: dict, run: list[str], first: str) -> dict:
+    from app.services import saqr_trader as T
     for i, day in enumerate(run):
         end, had = _clock(date.fromisoformat(day)), {id(x) for x in st["log"]}
         nxt = run[i + 1] if i + 1 < len(run) else RB._next_day(date.fromisoformat(day), 1).isoformat()
@@ -145,6 +171,6 @@ def walk(st: dict, data: dict, start: str) -> dict:
         st["equity"].append([end.isoformat(), T.equity(st)])
     for p in st["closed"]:
         p["replay"] = True
-    st["replay"] = {"from": run[0], "to": run[-1], "n": len(st["closed"]) + len(st["positions"])}
+    st["replay"] = {"from": first, "to": run[-1], "n": len(st["closed"]) + len(st["positions"])}
     st["day"] = {"date": run[-1], "start_eq": st["equity"][-2][1], "new": 0}
     return st

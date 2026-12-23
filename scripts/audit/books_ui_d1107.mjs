@@ -142,8 +142,9 @@ const board = (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page
 });
 await board(PHONE, "dark", "الجوال · داكن");
 const past = (vp, theme, l) => scene({ mode: "past", vp, theme }, async ({ page, go, book, see, shot, errs }) => {
-  await book("lab"); const a = await see(), f1 = await fit(page); await shot("past"); await go("trade"); await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(500);
+  await book("lab"); const a = await see(), f1 = await fit(page), heart = await page.evaluate(() => (document.querySelector('[data-role="su-say"]')?.textContent || "").replace(/\s+/g, " ").trim()); await shot("past"); await go("trade"); await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(500);
   const b = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { head: t('[data-role="su-replay"]'), det: t('[data-role="su-closed-det"][data-open="1"] .su-exit') }; }), f2 = await fit(page); await shot("past-trade");
+  say(/حتى جلسة 22\/12\/2026/.test(heart) && /تُضاف كل جلسة بعد إغلاقها/.test(heart) && !/ينتظر|يقرر/.test(heart), `${l}: ٨ب وعلى الماضي وحده: آخرُ جلسةٍ مضافة، ولا انتظارَ سعر`, heart);
   say(a.stamp === "على تاريخ السوق" && b.head === "على تاريخ السوق منذ 02/01/2026" && /على تاريخ السوق، وسعر العقد محسوب$/.test(b.det) && !/IBKR/.test(b.det) && okFit(f1) && okFit(f2) && !errs.length, `${l}: ٨ محفظةُ التجارب على تاريخ السوق: الختمُ ويومُ البداية وسعرُ العقد المحسوب ظاهرة`, JSON.stringify([a.stamp, b, f1, f2]));
 });
 await past(PHONE, "light", "الجوال · فاتح");

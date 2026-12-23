@@ -218,6 +218,15 @@ def main_book(st: dict) -> bool:
     return st.get("market", "us") == "us" and (_live() or st.get("acct") == "live")
 
 
+PAST_ONLY = "محفظة التجارب على تاريخ السوق: تُضاف كل جلسةٍ بعد إغلاقها، ولا أوامر يدوية فيها."
+
+
+def _not_past(market: str) -> None:
+    """‏D1125: ما على تاريخ السوق لا يدخله أمرٌ من يومه — لا بيدٍ ولا بدورة."""
+    if market == "lab" and load(market).get("replay"):
+        raise ValueError(PAST_ONLY)
+
+
 def _paper_only(st: dict) -> None:
     """ما لا يُنفَّذ في الحساب الأساسيّ لا يدخل دفترَه (‏D1101) — فنقدُ الدفتر هو نقدُ الحساب."""
     if main_book(st):
@@ -2131,6 +2140,23 @@ async def after_close(market: str = "us") -> dict | None:
     return got
 
 
+async def lab_day() -> list[str]:
+    """‏D1125: الجلسةُ المنقضيةُ تُضاف إلى محفظة التجارب بعد إغلاقها — والشبكةُ خارج القفل، فلا يؤخّر أمراً."""
+    from app.services import saqr_replay as RP
+    seen = load("lab").get("replay") or {}
+    past = await RP.due(load("lab"), _now())
+    if not past:
+        return []
+    async with _LOCK:
+        st = load("lab")
+        if (st.get("replay") or {}) != seen:                      # بدأت محفظةٌ جديدةٌ في أثنائها
+            return []
+        run = RP.add(st, past)
+        if run:
+            save(st)
+        return run
+
+
 LAB_CYCLE_S, LAB_MINUTE_S = 180, 40
 
 
@@ -2146,6 +2172,14 @@ async def beside(step: str) -> None:
         return
     if step == "auction" and RB.waits(load("us"), now, clock):
         return
+    past = bool(load("lab").get("replay"))                        # ‏D1125: على الماضي وحده — لا دورةَ لها ولا مزاد
+    if past and step != "after_close":
+        return
+    try:
+        if past:
+            await asyncio.wait_for(lab_day(), LAB_CYCLE_S)
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("صقر/جلسةُ محفظة التجارب: {} {}", type(e).__name__, str(e)[:120])
     try:
         await asyncio.wait_for({"cycle": cycle, "auction": auction, "after_close": after_close}[step](market="lab"), LAB_CYCLE_S if step == "cycle" else LAB_MINUTE_S)
     except Exception as e:                                        # noqa: BLE001
@@ -2156,6 +2190,8 @@ async def cycle(force: bool = False, market: str = "us") -> dict:
     """دورةُ صقر: في الجلسة الرسمية وحدها — مراجعةُ المراكز كلَّ دورة، والبحثُ عن جديدٍ كلَّ عشرين دقيقة (أو بأمر المالك)."""
     from app.services.econ_calendar import raw_week, shape
     from app.services.live_quote import sessions
+    if market == "lab" and load(market).get("replay"):            # ‏D1125
+        return {"ran": False, "why": PAST_ONLY}
     async with _LOCK:
         _JOB.update(on=True, msg="يبدأ", at=_iso())
         try:
@@ -2249,6 +2285,7 @@ async def manual_open(contract: str, qty: float, price: float | None = None, mar
     if not sym or qty <= 0:
         raise ValueError("رمزٌ غيرُ صالح أو كمّيةٌ صفر.")
     _paper_only(load(market))
+    _not_past(market)
     async with _LOCK:
         st = load(market)
         if o:
@@ -2295,6 +2332,7 @@ def _manual_why(managed: bool, k: dict, px: float) -> str:
 
 async def manual_close(pid: str, price: float | None = None, market: str = "us") -> dict:
     market = _mk(market)
+    _not_past(market)
     async with _LOCK:
         st = load(market)
         p = next((x for x in st["positions"] if x["id"] == pid), None)
@@ -2329,6 +2367,7 @@ async def close_limit(pid: str, limit, market: str = "us") -> dict:
     lim = _px(limit)
     if lim is not None and lim <= 0:
         raise ValueError("سعرُ الإغلاق أكبرُ من صفر.")
+    _not_past(market)
     async with _LOCK:
         st = load(market)
         p = next((x for x in st["positions"] if x["id"] == pid), None)
