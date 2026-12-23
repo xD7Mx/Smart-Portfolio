@@ -489,11 +489,11 @@ def ask(fee, reject=None, ccy="USD"):
 
 
 t, asked_ = ask(2.29), list(ASKED)
-whole = ask(4.58)
+twice = ask(4.58)                                                  # ‏D1143: ولو حُسبت لكلّ عقدٍ من العقدين لوقف الفتحُ
 cheap, f_, n, x_, sar, mute = ask(0.35), ask(4.7), ask(2.29, "UPRO"), ask(2.29, "XSP"), ask(2.29, ccy="SAR"), ask(None)
 from app.services import saqr_range as RG, saqr_spread as SS_  # noqa: E402
 
-check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقدان" in x_[1] and whole[0] == 0 and whole[1].count("✔ وعمولةُ") == 1 and "permission" in x_[1]
+check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقدان" in x_[1] and twice[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in twice[1] and "permission" in x_[1]
       and sar[0] == 1 and "ليست الدولار" in sar[1] and mute[0] == 0 and "لم تُعرف عمولةُ" in mute[1] and not any(re.search(r"200|2\.29|4\.7|4\.58|0\.35", y[1]) for y in (t, cheap, f_, n, x_, sar, mute)) and "placeOrder" not in src
       and (LC.FEE, LC.PAIR_FEE) == (RG.MAIN_FEE, SS_.MAIN_FEE),
       "٧ قبل أوّل إشارة: هل العملةُ الدولار، وهل يقبل الحسابُ العقدين معاً، وهل عمولتُهما كما حُسبت (‏D1133 · ‏D1139) — بلا أمرٍ ولا رقمٍ من الحساب", x_[1].replace("\n", " ⏎ "))

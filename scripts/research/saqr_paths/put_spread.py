@@ -59,7 +59,7 @@ def rule():
     """بوحدة الخادم: ‏0.9×VIX1D (‏saqr_range.VOL_K) — وكان القياسُ قبل ‏D1143 بـVIX1D كاملاً، فكُتب في الشاشة نجاحُ حدٍّ أبعدَ ممّا يشتريه صقر (92٪ بدل 91٪)."""
     sig, hot = N["القوّة"], np.r_[np.nan, D.vix[1:] / D.vix[:-1] - 1] <= -.05
     for a, b in ((.8, .7), (.6, .5), (.5, .4), (.4, .3), (.3, .2)):
-        for com, w in ((2.4, 1), (2.4, 3), (4.58, 1)):
+        for com, w in ((2.4, 1), (2.4, 3), (2.29, 1)):
             k = np.floor(F * np.exp(np.where(hot, -b, -a) * s0) + 1e-9); i = np.where(sig & (k >= 701 + w) & (k <= 740))[0]; kk = k[i].astype(int)
             cost = 100 * w - 100 * (P[i, kk - 700] - P[i, kk - 700 - w]) + (1.2 if w > 1 else .8) + com
             pl = 100 * w - cost - 100 * np.clip(kk - E[i], 0, w)

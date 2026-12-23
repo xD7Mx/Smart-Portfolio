@@ -158,23 +158,22 @@ one, big = night(200.0, ask=0.78)[1], night(5000.0, fear=-.06, ask=0.78)[1]
 check([(x["sides"][0]["w"], x["qty"]) for x in one["positions"]] == [(1, 1)] and [(x["sides"][0]["w"], x["qty"]) for x in big["positions"]] == [(3, 6)] and big["positions"][0]["sides"][0]["k"] == 729 and "12 عقداً" in big["rng_meta"]["why"] and big["cash"] == round(5000 - big["positions"][0]["cost"], 2),
       "٢ج ومن 200$ عقدان بنقطةٍ واحدة، وليلةُ أقوى الأيّام بحصّتها", big["rng_meta"]["why"])
 
-# ‏D1143 (المالك 2026-12-23: «لنتنازل قليلا ونقول ان النجاح يكون 80% واكثر»): حدُّ المحافظ أقربُ بدرجةٍ على الأقلّ حين يتّسع اليومُ لها، ولا يبلغ السعر، ولا يُدفع فوق ما قيس من نجاحه — وحدُّ الأساسيّ كما كان
+# ‏D1143 (المالك 2026-12-23: «لنتنازل قليلا ونقول ان النجاح يكون 80% واكثر» ثمّ «اجعل محفظة صقر 200 دولار… لدخول بنفس المبلغ على الحساب الاساسي»): الحدُّ أقربُ من حدّ العقد اليوميّ
+# ولا يبلغ السعر، ولا يُدفع فوق ما قيس من نجاحه — والحسابُ الأساسيّ بالحدّ والسعرِ نفسِهما: ما يُمتحن هو ما يعمل
 far, off = [], []
 for _ in range(3000):
     px, vol, hot_ = rnd.uniform(4000, 9000), rnd.uniform(6, 50), rnd.random() < .3
-    mine, main = SS.choose(9000.0, 9000.0, px, vol, hot_), SS.careful([{"id": "C", "right": "C", "k": 1, "w": 3, "cap": 1.0, "qty": 2}], px, vol, 9000.0, hot_)
+    mine = SS.choose(9000.0, 9000.0, px, vol, hot_)
+    main, day_ = SS.careful(mine, px, vol, 9000.0), RG.one(px, vol, down=RG.HOT_DOWN if hot_ else None)
     s_ = RG.VOL_K * vol / 100 / math.sqrt(252)
-    if not main and RG.one(px, vol, down=RG.HOT_DOWN if hot_ else None) is None:      # حدُّ الأساسيّ أبعدُ ممّا قيس (خوفٌ ضئيل) ⇐ لا يُشترى فيه
-        continue
-    if not mine or not main or not main[0]["k"] <= mine[0]["k"] < px / 10 or main[0]["w"] != 1 or main[0]["qty"] != 1:
-        off.append((round(px), round(vol, 1), mine, main))
-        continue
     at_ = lambda k: max(RG.LOW[0], math.log(k * 10 / px) / s_)     # noqa: E731
-    if at_(mine[0]["k"]) > -(SS.HOT_DOWN if hot_ else SS.DOWN) + 1e-9 or at_(main[0]["k"]) > -(RG.HOT_DOWN if hot_ else RG.ONE_DOWN) + 1e-9 or mine[0]["cap"] / mine[0]["w"] >= RG.odds(RG.LOW, at_(mine[0]["k"] - mine[0]["w"])):
+    if not mine or not main or main[0]["k"] != mine[0]["k"] or (main[0]["w"], main[0]["qty"], main[0]["cap"]) != (1, 1, SS.limit(px, vol, mine[0]["k"], 1)) or (day_ and day_["k"] > mine[0]["k"]):
+        off.append((round(px), round(vol, 1), mine, main))
+    elif at_(mine[0]["k"]) > -(SS.HOT_DOWN if hot_ else SS.DOWN) + 1e-9 or mine[0]["k"] * 10 >= px or mine[0]["cap"] / mine[0]["w"] >= RG.odds(RG.LOW, at_(mine[0]["k"] - mine[0]["w"])):
         far.append((round(px), round(vol, 1), mine[0]))
 steps_ = [RG.odds(RG.LOW, -1.40 + .05 * i) for i in range(23)]
-check(not off and not far and (SS.DOWN, SS.HOT_DOWN, RG.ONE_DOWN, RG.HOT_DOWN) == (.5, .4, .8, .7) and None not in steps_ and steps_ == sorted(steps_, reverse=True) and RG.odds(RG.LOW, -.25) is None and abs(RG.odds(RG.LOW, -.4) - .747) < 1e-6,
-      "٢د حدُّ المحافظ أقربُ (84٪) وحدُّ الأساسيّ على بُعده (90٪)، وجدولُ النجاح مقيسٌ حتى ‎−0.30 ولا سعرَ لِما بعده", off[:1] or far[:2] or steps_[-3:])
+check(not off and not far and (SS.DOWN, SS.HOT_DOWN, SS.MAIN_FEE) == (.5, .4, 2.29) and None not in steps_ and steps_ == sorted(steps_, reverse=True) and RG.odds(RG.LOW, -.25) is None and abs(RG.odds(RG.LOW, -.4) - .747) < 1e-6,
+      "٢د الحدُّ أقربُ (84٪) وهو نفسُه في محفظة صقر والحساب الأساسيّ وبعمولة أمرٍ واحد (2.29$)، وجدولُ النجاح مقيسٌ حتى ‎−0.30 ولا سعرَ لِما بعده", off[:1] or far[:2] or steps_[-3:])
 
 
 # ٣ الحسم

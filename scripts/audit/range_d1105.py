@@ -711,18 +711,18 @@ def main_day(cash=200.0, fear=None, settled=None, down=(), kind=Main, **k):
 
 m1, r1 = main_day()
 sent1 = [(o["sec"], o["right"], o["strike"], o["qty"], o["lmt"], o["acct"], o["ref"]) for o in m1.log]
-paper_cap = SS.one(7310.0, 12.0, down=RG.ONE_DOWN)                # ‏D1143: وحدُّ الأساسيّ على بُعده (90٪) وإن قرُب حدُّ المحافظ
-main_cap = round(paper_cap["cap"] - (SS.MAIN_FEE - SS.FEE) / 100, 2)
+paper_cap = SS.one(7310.0, 12.0)                                  # ‏D1143: وحدُّ الأساسيّ هو حدُّ محفظة صقر — فما يُمتحن فيها هو ما يعمل فيه
+main_cap = paper_cap["cap"]
 check(sent1 == [("SPR", "P", float(paper_cap["k"]), 1, main_cap, "live", "saqr:main:rg-2026-12-22-C:in")] and [(x["name"], x["qty"], x["cost"], x["win"]) for x in r1["positions"]] == [(f"عند {paper_cap['k'] * 10:,.0f} فأعلى", 1, 82.29, 17.71)]
       and round(r1["cash"], 2) == round(m1.cash - 100, 2) == 117.71 and BM.pledged(r1) == 100.0 and RG.MAIN_FEE == 2.29 and T.MAIN_OFF.keys() >= {"trend", "fwd", "vol", "gap", "auto", "back"},
-      "١٥ أمرٌ واحدٌ بعقديه، وحدُّه أدنى من حدّ التجريبيّ بفرق العمولة، وفي الدفتر عمولةُ أمره كما خصمها الوسيط — ونقدُه نقدُ الحساب ناقصَ النقطة المحجوزة", [sent1, r1["cash"]])
+      "١٥ أمرٌ واحدٌ بعقديه، وحدُّه حدُّ محفظة صقر نفسُه، وفي الدفتر عمولةُ أمره كما خصمها الوسيط — ونقدُه نقدُ الحساب ناقصَ النقطة المحجوزة", [sent1, r1["cash"]])
 shapes = {k_: [(o["strike"], o["qty"]) for o in main_day(**kw)[0].log] for k_, kw in {"أقوى الليالي": dict(fear=-.06), "تسعون ألفاً": dict(cash=90000.0), "ألف وليلةٌ قوية": dict(cash=1000.0, fear=-.06)}.items()}
-need_ = round(100 * main_cap + SS.MAIN_FEE, 2)
-small = {k_: (lambda z, s_: (len(z.log), s_["rng_meta"]["do"]))(*main_day(**kw)) for k_, kw in {"يكفي": dict(settled=need_), "ينقصه سنت": dict(settled=need_ - .01), "نقدٌ لم يُسوَّ": dict(cash=200.0, settled=10.0)}.items()}
+need_, low_ = round(100 * main_cap + SS.MAIN_FEE, 2), math.ceil(100 * (100 * paper_cap["cap"] + SS.FEE) / RG.SPEND) / 100
+small = {k_: (lambda z, s_: (len(z.log), s_["rng_meta"]["do"]))(*main_day(**kw)) for k_, kw in {"يكفي": dict(settled=low_), "ينقصه سنت": dict(settled=low_ - .01), "نقدٌ لم يُسوَّ": dict(cash=200.0, settled=10.0)}.items()}
 leg_ = [{"id": "C", "right": "C", "k": 728, "w": 3, "cap": 2.5, "qty": 3}]
-care = [[(x["id"], x["k"], x["cap"], x["w"], x["qty"]) for x in SS.careful(leg_, 7310.0, 12.0, c_)] for c_ in (need_, need_ - .01)] + [SS.careful(leg_, 7310.0, 3.0, 500.0), SS.careful([], 7310.0, 12.0, 500.0)]
-check(care == [[("C", 727, main_cap, 1, 1)], [], [], []] and SS.one(7310.0, 12.0)["k"] == 728 and SS.one(7310.0, 12.0, down=SS.HOT_DOWN)["k"] == 729 and shapes == {"أقوى الليالي": [(727.0, 1)], "تسعون ألفاً": [(float(paper_cap["k"]), 1)], "ألف وليلةٌ قوية": [(727.0, 1)]} and small == {"يكفي": (1, "open"), "ينقصه سنت": (0, "small"), "نقدٌ لم يُسوَّ": (0, "small")},
-      "١٥ب وأمرٌ واحدٌ بعرض نقطةٍ مهما كبر الحسابُ وفي أقوى الليالي، ومن النقد المسوّى وحده بعد عمولته — وما نقص سنتاً لا يُشترى به، وعند حدّه هو لا حدِّ المحافظ الأقرب، ولا شيءَ لخوفٍ دون ما قيس", [shapes, small, care])
+care = [[(x["id"], x["k"], x["cap"], x["w"], x["qty"]) for x in SS.careful(leg_, 7310.0, 12.0, c_)] for c_ in (need_, need_ - .01)] + [SS.careful([{**leg_[0], "k": 731}], 7310.0, 12.0, 500.0), SS.careful([], 7310.0, 12.0, 500.0)]
+check(care == [[("C", 728, main_cap, 1, 1)], [], [], []] and SS.one(7310.0, 12.0)["k"] == 728 and SS.one(7310.0, 12.0, down=SS.HOT_DOWN)["k"] == 729 and shapes == {"أقوى الليالي": [(729.0, 1)], "تسعون ألفاً": [(728.0, 1)], "ألف وليلةٌ قوية": [(729.0, 1)]} and small == {"يكفي": (1, "open"), "ينقصه سنت": (0, "small"), "نقدٌ لم يُسوَّ": (0, "small")},
+      "١٥ب وأمرٌ واحدٌ بعرض نقطةٍ مهما كبر الحسابُ وفي أقوى الليالي، ومن النقد المسوّى وحده بعد عمولته — وما نقص سنتاً لا يُشترى به، وعند حدّ محفظة صقر نفسِه، ولا شيءَ لحدٍّ أقربَ إلى السعر ممّا قيس", [shapes, small, care])
 (z1, s1), (z2, s2), (z3, s3) = main_day(down=(55, 56, 57, 58)), main_day(down=(55, 56)), main_day(C=round(main_cap + .01, 2))
 check(not z1.log and s1["rng_meta"]["do"] == "failed" and "النقد المسوّى" in s1["rng_meta"]["why"] and len(z2.log) == 1 and s2["positions"] and len(z3.log) == 1 and z3.cancelled and not s3["positions"] and s3["cash"] == 200.0 and s3["rng_meta"]["do"] == "missed" and not BM.meta(s3).get("errors"),
       "١٥ج وبلا قراءةٍ لنقد الحساب لا أمر — ويُعاد في الدقيقة التالية ما دام الوقت — وما طلب السوقُ فيه أكثرَ من الحدّ لا يُشترى ولا يُعدّ خطأ", [s1["rng_meta"]["why"], s3["rng_meta"]["why"]])
@@ -752,7 +752,7 @@ def nights(pay=None, take=0.0, px=7100.0, cut=0.0):
     return z, s_, seen, [round(x["delta"], 2) for x in s_.get("fundings") or []], [x["text"] for x in s_["log"] if x["kind"] == "alert"]
 
 
-zz = {k_: nights(**kw) for k_, kw in {"بعد المقاصّة": dict(pay=(24, 4)), "وسحبٌ قبل الافتتاح": dict(pay=(24, 4), take=50.0), "تأخّرت إلى الظهر": dict(pay=(24, 11)), "ربح": dict(px=7300.0), "وبين الحدّين": dict(px=7264.0), "لم تُخصم": dict()}.items()}
+zz = {k_: nights(**kw) for k_, kw in {"بعد المقاصّة": dict(pay=(24, 4)), "وسحبٌ قبل الافتتاح": dict(pay=(24, 4), take=50.0), "تأخّرت إلى الظهر": dict(pay=(24, 11)), "ربح": dict(px=7300.0), "وبين الحدّين": dict(px=7274.0), "لم تُخصم": dict()}.items()}
 res = {k_: (round(x[1]["cash"], 2), x[3], len(x[4])) for k_, x in zz.items()}
 check(res == {"بعد المقاصّة": (117.71, [], 0), "وسحبٌ قبل الافتتاح": (67.71, [-50.0], 0), "تأخّرت إلى الظهر": (117.71, [], 1), "ربح": (217.71, [], 0), "وبين الحدّين": (157.71, [], 1), "لم تُخصم": (117.71, [], 1)}
       and [zz[x][1]["closed"][0]["pl"] for x in ("ربح", "وبين الحدّين", "بعد المقاصّة")] == [17.71, -42.29, -82.29] and "لم تُخصم خسارةُ العقدين" in zz["لم تُخصم"][4][0],
@@ -796,11 +796,11 @@ settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = MODE, ORDERS
 BR.live = lv_
 
 # ١٦ ما يُكتب في شاشة المسارات هو قياسُ القاعدة العاملة لا قاعدةٍ قبلها (‏D1135: كُتب 92٪ لحدٍّ أبعد، والعقدُ عند ‎−0.8 نجح 90.3٪ من 1,601 يوم — ‏rate في scripts/research/saqr_paths/range_daily.py)
-# ‏D1139 · ‏D1143: وبالعقدين معاً — ‏python scripts/research/saqr_paths/put_spread.py rule: للمحافظ عند ‎−0.5/−0.4، وللأساسيّ عند ‎−0.8/−0.7
-SAID = {(0.9, 0.5, 0.4, 0.8, 0.7, 2.4, 4.58, 3): (("1,601 ليلةً منذ 1991", "نجح 83% منها بعرض نقطةٍ واحدة", "+5.3% من كلفتها", "84% بعرض ثلاث", "+7.0%"), ("1,601 ليلةً منذ 1991", "نجح 90% منها", "+2.1% من كلفتها"))}
+# ‏D1139 · ‏D1143: وبالعقدين معاً — ‏python scripts/research/saqr_paths/put_spread.py rule: للمحافظ عند ‎−0.5/−0.4، وللأساسيّ مثلُها بعرض نقطةٍ وعمولته
+SAID = {(0.9, 0.5, 0.4, 2.4, 2.29, 3): (("1,601 ليلةً منذ 1991", "نجح 83% منها بعرض نقطةٍ واحدة", "+5.3% من كلفتها", "84% بعرض ثلاث", "+7.0%"), ("1,601 ليلةً منذ 1991", "نجح 83% منها", "+5.4% من كلفتها"))}
 tsx = (ROOT / "frontend/src/components/saqr/SaqrPaths.tsx").read_text(encoding="utf-8")
 own_, main_ = tsx.split('k: "rng"', 1)[1].split("},", 1)[0], tsx.split("PATHS_MAIN", 1)[1].split("];", 1)[0]
-want_ = SAID.get((RG.VOL_K, SS.DOWN, SS.HOT_DOWN, RG.ONE_DOWN, RG.HOT_DOWN, SS.FEE, SS.MAIN_FEE, SS.WIDTHS[0]), ())
+want_ = SAID.get((RG.VOL_K, SS.DOWN, SS.HOT_DOWN, SS.FEE, SS.MAIN_FEE, SS.WIDTHS[0]), ())
 check(want_ and all(x in own_ for x in want_[0]) and all(x in main_ for x in want_[1]) and "النطاق" not in main_.split("proof:")[1].split('"', 2)[1], "١٦ ‏(‏D1135) ونسبةُ النجاح المكتوبةُ قياسُ القاعدة العاملة بثوابتها — ومتى تغيّر ثابتٌ وجب قياسٌ جديد", want_)
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)
