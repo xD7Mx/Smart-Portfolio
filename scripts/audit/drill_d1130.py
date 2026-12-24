@@ -42,6 +42,7 @@ BR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
+SS.LOOK_S = 0
 REAL = BX.NEED, BX.NIGHTS
 BX.NEED, BX.NIGHTS = 10, 2                            # ‏D1158: العددُ ثلاثون في خمس ليالٍ (‏exam_d1158.py) — وهنا الآليّةُ نفسُها بليلتين
 fail = 0
@@ -186,15 +187,16 @@ check(o == SS.order(r, r) and r["k"] == want["k"] and o["ref"] == "saqr:test:idx
 BOX["close"] = {}
 A = Account(ask=0.97)
 d = run(DAYS[:1], A)
-check(d["clean"] == 0 and [r["state"] for r in d["rows"]] == ["missed"] * 5 and "طلب السوق فوق حدّ السعر" in d["why"] and "من جديد" not in d["why"] and A.cancelled == ["saqr:test:idx-2026-12-23"] and not A.orders and len({o["ref"] for o in A.log}) == 5,
-      "٣ ما طلب السوقُ فيه أكثرَ من الحدّ يُلغى بعد الإغلاق، ولا يُعدّ خطأً ولا عملية", d["why"])
+check(d["clean"] == 0 and [r["state"] for r in d["rows"]] == ["missed"] * 5 and "طلب السوق فوق حدّ السعر" in d["why"] and "من جديد" not in d["why"] and A.cancelled == ["saqr:test:idx-2026-12-23"] and not A.orders and [o["strike"] for o in A.log] == [727, 725, 729]
+      and [r.get("err") for r in d["rows"]] == [None, SS.BUSY, SS.BUSY, None, None] and all(r["miss"] == "price" and "wait" not in r for r in d["rows"]),
+      "٣ ما طلب السوقُ فيه أكثرَ من الحدّ يُلغى بعد الإغلاق، وجارُه الذي ينتظره لا يُرسل (‏D1166) — ولا يُعدّان خطأً ولا عملية", d["why"])
 A.ask = 0.78
 d = run(DAYS[1:3], A, fresh=False)
 check(d["clean"] == 6 and d["why"] is None, "٣ب والليلةُ التالية تُعاد المحاولة", d["clean"])
 A = Account(ask=lambda k: 0.97 if k in (725, 727) else 0.9)      # الأبعدُ والأوسطُ فوق الحدّ
 d = run(DAYS[:2], A)
-check([(r["k"], r["state"]) for r in d["rows"][:5]] == [(727, "missed"), (726, "done"), (728, "done"), (725, "missed"), (729, "done")] and [r["state"] for r in d["rows"][5:]] == ["missed", "held", "held", "missed", "held", "held"]
-      and d["clean"] == 3 and "7,250" in d["why"] and A.own == {("20261228", 730.0): -1, ("20261228", 727.0): 1, ("20261228", 726.0): -1, ("20261228", 725.0): 1},
+check([(r["k"], r["state"]) for r in d["rows"][:5]] == [(727, "missed"), (726, "missed"), (728, "missed"), (725, "missed"), (729, "done")] and [r["state"] for r in d["rows"][5:]] == ["missed"] * 4 + ["held"] * 2
+      and d["clean"] == 1 and "7,250" in d["why"] and A.own == {("20261228", 730.0): -1, ("20261228", 728.0): 1},
       "٣ج وما بلغ حدَّه يُشترى وحده، وما تقاصّ من عقود الأوامر المتجاورة في الحساب لا يُظنّ غائباً", [[(r["k"], r["state"]) for r in d["rows"]], d["clean"], A.own])
 A = Account(ask=lambda k: 0.97 if k == 726 else 0.78)             # ‏D1145: ليلةُ 23 ديسمبر نفسُها — أربعةٌ من خمسة
 d = run(DAYS[:1], A)
@@ -289,7 +291,7 @@ no3 = run(DAYS[:1], A)["rows"], len(A.log)
 live0, BK.live = BK.live, lambda: True
 no4 = run(DAYS[:1], Account())["rows"], BX.view()
 BK.live = live0
-check(h7 == (["missed"] * 5, None, 0, True, 5) and no == no2 == no3 == ([], 0) and no4 == ([], None), "٧ إيقافُ الأوامر أو فكُّ الربط يوقفه ويلغي المعلَّق بلا خطأ، ولا أمرَ إلى الأساسيّ ولا إلى حسابٍ غير تجريبيّ", [h7, no, no2, no3, no4])
+check(h7 == (["missed"] * 5, None, 0, True, 3) and no == no2 == no3 == ([], 0) and no4 == ([], None), "٧ إيقافُ الأوامر أو فكُّ الربط يوقفه ويلغي المعلَّق بلا خطأ، ولا أمرَ إلى الأساسيّ ولا إلى حسابٍ غير تجريبيّ", [h7, no, no2, no3, no4])
 
 # ٨ في العمل نفسِه
 from app.scheduler import scheduler as SC           # noqa: E402

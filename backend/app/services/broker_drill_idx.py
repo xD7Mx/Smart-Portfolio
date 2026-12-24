@@ -19,6 +19,8 @@
 - ‏D1159 (المالك 2026-12-24: «سجّل Bid وAsk اللحظيين عند إرسال الأمر، وليس بعد 15 دقيقة. إذا كانت البيانات متأخرة، اكتب ذلك بوضوح ولا تعتبرها أسعار لحظة التنفيذ»): ‏quote تُقرأ مع الإرسال
   في الثواني نفسِها ولا تؤخّره (فتأخيرُ الأمر يغيّر ما يُقاس)، ومعها وقتُها وأهي لحظيّةٌ (‏live) أم متأخّرةٌ ربعَ ساعة — والمتأخّرةُ لا تدخل حساباً. و‏after ما قاله البيانُ المتأخّرُ عن تلك الدقيقة حين وصل، للاطّلاع وحده. والعقدان بسعرهما الصافي معاً، وسعرُ كلّ
   عقدٍ محفوظٌ لإثباته (‏legs). و‏events سجلٌّ لا يُقصّ: كلُّ تصفيرٍ للعدّاد بسببه وما بلغه، وكلُّ ليلةٍ مرّت بلا أمرٍ وسببُها.
+- ‏D1166 (2026-12-24): العقدُ المشترى في أمرٍ هو المبيعُ في جاره، وIBKR ترفض الأمرين معاً (الرمز 201) فسقطت ثلاثةٌ من ستّة — فتخرج غيرُ المتجاورة أوّلاً، ثمّ ما بينها
+  متى نُفّذت (‏saqr_spread.clash)، ولكلّ دفعةٍ قراءتُها عند إرسالها. وما لم يُنفَّذ جارُه حتى الإغلاق لم يُرسل: «لم يُشترَ»، لا خطأ.
 """
 from __future__ import annotations
 
@@ -124,6 +126,7 @@ async def tick(now: datetime | None = None) -> None:
 
 async def _send(d: dict, r: dict) -> None:
     from app.services import saqr_trader as T
+    r.pop("wait", None)
     r["sent_at"] = T._now().isoformat(timespec="seconds")
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     if res is None:                                               # ‏D1158: وكلُّ رفضٍ بوقته وسببه يبقى، ولو قُبل الأمرُ بعده
@@ -170,12 +173,15 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
             await BK.cancel(q["ref"].rsplit("-", 1)[0])           # ويُقرأ ما نُفّذ قبل الإلغاء في الدقيقة التالية
             return
         for r in left:
-            sent = r["state"] == "sent"
+            sent, wait = r["state"] == "sent", r.pop("wait", None)
             r["state"] = "missed"
             if r.get("halted"):
                 continue
             r["miss"] = "refused" if not sent else "unknown" if snap is None else r.get("miss") or "price"
-            if not sent:
+            if wait and not r.get("log"):                               # لم يُرسل: جارُه في السوق لم يُنفَّذ حتى الإغلاق — فاته السعرُ كجاره، وليس خطأَ إرسال
+                r.update(miss="price", err=SS.BUSY)
+                d["why"] = f"{_name(r)} لم يُرسل: {SS.BUSY}."
+            elif not sent:
                 _fault(d, f"{_name(r)} لم يصل أمره إلى الوسيط ({r.get('err')})")
             elif snap is None:
                 _fault(d, f"{_name(r)} انقطع الاتصال حتى انتهى، ولا يُعرف ما نُفّذ منه")
@@ -252,7 +258,31 @@ async def _net(rows: list[dict]) -> dict:
     return out
 
 
-async def _go(d: dict, rows: list[dict]) -> None:
+async def _go(d: dict, rows: list[dict], snap: dict | None = None) -> None:
+    """‏D1166: ما اشترك مع أمرٍ لم يُنفَّذ في عقدٍ واحدٍ ينتظره — فالمشترى في أمرٍ هو المبيعُ في جاره، وIBKR ترفض الجهتين معاً. فتخرج الأوامرُ دفعتين: غيرُ المتجاورة
+    فوراً، ثمّ ما بينها متى نُفّذت؛ وما طال انتظارُه يُعاد في الدقيقة التالية."""
+    due = list(rows)
+    for r in due:
+        r["wait"] = True
+    for i in range(SS.LOOKS):
+        if snap is None or i:
+            snap = (await BK.snapshot())[0]
+            save(d)                                               # أوقفها المالكُ وهي تنتظر — فالحفظُ يعيد علامتَه
+            due = [r for r in due if not r.get("halted")]
+        part, near = [], [x for x in rows if x["state"] == "sent"] if snap is None else []      # ولا خبرَ من البوّابة ⇐ ما أُرسل ما زال في السوق
+        for r in due:
+            if not SS.clash(snap, r["exp"], r["k"], me=r["ref"]) and all(abs(r["k"] - x["k"]) != SS.WIDE for x in part + near):
+                part.append(r)
+        if part:
+            await _batch(d, part)
+        due = [r for r in due if r not in part and not r.get("halted")]
+        if not due:
+            return
+        await asyncio.sleep(SS.LOOK_S)
+    save(d)
+
+
+async def _batch(d: dict, rows: list[dict]) -> None:
     """‏D1159: تُطلب قراءةُ العرض والطلب ثمّ تُرسل الأوامرُ معها بلا انتظارها — فالأمرُ يخرج لحظةَ قراره كما يخرج أمرُ صقر. وما تعذّر يبقى غيرَ متوفّر."""
     read = asyncio.create_task(_net(rows))
     await asyncio.sleep(0)                                        # فتسبق القراءةُ أوّلَ أمر
@@ -341,4 +371,4 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
     d["day"] = today
     save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
     if new:
-        await _go(d, new)
+        await _go(d, new, snap)

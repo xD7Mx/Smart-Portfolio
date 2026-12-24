@@ -1,4 +1,4 @@
-"""‏D1131 · ‏D1164 — صيدُ العقود الرخيصة على الحساب التجريبيّ: ما يكشفه رادارُنا من شراءٍ كبيرٍ على عقود الشركات.
+"""‏D1131 · ‏D1164 · ‏D1165 — صيدُ العقود الرخيصة على الحساب التجريبيّ: ما يكشفه رادارُنا من شراءٍ كبيرٍ على عقود الشركات.
 
 المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… النتيجةُ النهائية أنّه يقتنص عقوداً وتنجح بكلّ ثقة». وبدأ بعقدٍ واحدٍ في اليوم بهدف ‎+50٪ ووقف النصف (‏H120).
 وقال 2026-12-24 عن COIN 100 الذي التقطه الرادارُ ولم يُشترَ: «المشكلة في الشروط لا تقيد الرادار حتى نبدا نربح». فقيس كلُّ شرطٍ وحدَه على 5,773 تنبيهاً في
@@ -6,8 +6,10 @@
 الواحد. والذي يختار هو حركةُ السهم والمال (‏H187).
 
 - أوّلُ ثلاث شركاتٍ في اليوم، بمليون دولارٍ فأكثر، والسهمُ في جهة العقد باثنين بالمئة فأكثر، لأسبوعين فأقلّ وعقدٍ بـ3.5$ فأقلّ، بين 10:15 و15:00.
-- عقدٌ واحدٌ من كلٍّ بسعرٍ محدَّدٍ فوق عرض التنبيه بـ3٪، يُلغى إن لم يُنفَّذ في عشر دقائق. والهدفُ ضعفُ الثمن مودَعٌ عند IBKR، بلا وقف، ولا يبقى العقدُ بعد يوم
-  انتهائه. وما اشتُري بالقاعدة السابقة يخرج بها.
+- عقدٌ واحدٌ من كلٍّ بسعرٍ محدَّدٍ فوق عرض التنبيه بـ3٪، يُلغى إن لم يُنفَّذ في عشر دقائق. بلا وقف، ولا يبقى العقدُ بعد يوم انتهائه. وما اشتُري بالقاعدة السابقة
+  يخرج بها.
+- والرابحُ يُترك (‏D1165 — من صور المالك 2026-12-24: باع المنافسُ COIN بـ‎+111٪ وMSTR بـ‎+126٪، «مؤشّراته عكست»): متى ربح العقدُ نصفَ ثمنه بِيع عند أوّل نصف ساعةٍ
+  تُغلق فيها شمعةُ هايكن آشي على سهمه ضدَّه. قِيس على عقود القاعدة نفسِها فرفع متوسّطَها من ‎+36 إلى ‎+70٪ (‏radar_exit_probe)، وقطعُ الخاسر بالانعكاس أضرّها فلا يُعمل به (‏H188).
 - الطريقُ طريقُ حصص المختبر (‏broker_mirror._step) — وسجلُّه وحدَه: لا يدخل محفظةَ صقر ولا نتائجَه، وخطؤه لا يوقف أوامرَ صقر.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
 """
@@ -21,7 +23,8 @@ from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
 
 PREM, MOVE, DTE, ASK, FROM, TO, DAY = 1_000_000, 2.0, 14, 3.5, 615, 900, 3      # المالُ · حركةُ السهم ٪ · الأجل · عرضُ العقد · دقائقُ اليوم في نيويورك · عقودُ اليوم
-OVER, TAKE, STOP = 0.03, 2.0, 0.5                                      # فوق العرض · الهدفُ من ثمن الشراء · وقفُ ما اشتُري قبل ‏D1164 (صفٌّ بلا stop_x)
+OVER, RUN, STOP = 0.03, 1.5, 0.5                                       # فوق العرض · ما يبلغه العقدُ من ثمنه فيُلاحَق ربحُه · وقفُ ما اشتُري قبل ‏D1164 (صفٌّ بلا stop_x)
+FRAME = 30                                                             # دقائقُ شمعة هايكن آشي التي يُباع الرابحُ بانعكاسها
 FRESH_S = 10 * 60                                                      # تنبيهٌ أقدمُ من هذا فات سعرُه
 LAST_MIN = 15                                                          # ومن يوم الانتهاء: يخرج قبل الإغلاق بهذا — والجلسةُ قد تكون نصفَ يوم
 _BUSY = asyncio.Lock()                                                 # مسحُ الرادار ودورةُ صقر عملان مستقلّان — فلا يكتب أحدُهما فوق صفٍّ أضافه الآخر
@@ -140,7 +143,7 @@ async def seek(now: datetime | None = None) -> None:
             late = (now - _at(a)).total_seconds() > FRESH_S
             fresh |= not late
             d["rows"].append({"id": f"{day}-{a['symbol']}", "date": day, "at": a["at"], "contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": float(a["strike"]),
-                              "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": TAKE, "stop_x": 0.0,
+                              "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": 0, "stop_x": 0.0, "run_x": RUN,
                               "opened": now.isoformat(), "bk": {"sleeve": "hunt", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "hunt", "state": "new"}})
         if ok:
             save(d)
@@ -196,8 +199,45 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
         return
     last, fp = r["expiry"] == _today(now) and now >= clock[1] - timedelta(minutes=r.get("last_min", LAST_MIN)), float(b["fill_px"])
     bid = await BM._bid(r, own)
-    if last or (bid and (bid <= fp * r.get("stop_x", STOP) or (b["state"] == "open-noexit" and r["take_x"] and bid >= fp * r["take_x"]))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
+    if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
+        b["ran"] = now.isoformat()
+    if last or (b.get("ran") and await _turned(r, now)) or (bid and (bid <= fp * r.get("stop_x", STOP) or (b["state"] == "open-noexit" and r["take_x"] and bid >= fp * r["take_x"]))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
         await _sell(r, bid, now)
+
+
+def heikin(bars: list[dict], now: datetime) -> list[tuple]:
+    """[(إغلاقُ الشمعة، 1 صاعدةٌ أو ‎-1)] من شموع الخمس دقائق (بتوقيت الرياض كما يكتبها get_bars) — المكتملُ وحدَه، والجلسةُ الرسميّة وحدَها."""
+    from app.services.market_session import NY, RY
+    G: dict = {}
+    for x in bars:
+        t = datetime.strptime(str(x["date"])[:16], "%Y-%m-%d %H:%M").replace(tzinfo=RY).astimezone(NY)
+        k = t.hour * 60 + t.minute - 570
+        if not 0 <= k < 390 or None in (x.get("open"), x.get("high"), x.get("low"), x.get("close")):
+            continue
+        s = t.replace(hour=9, minute=30) + timedelta(minutes=k // FRAME * FRAME)
+        g = G.get(s)
+        G[s] = [x["open"], x["high"], x["low"], x["close"]] if g is None else [g[0], max(g[1], x["high"]), min(g[2], x["low"]), x["close"]]
+    out, ho, pc = [], None, None
+    for s in sorted(G):
+        end = s + timedelta(minutes=FRAME)
+        if end + timedelta(minutes=1) > now:                      # آخرُ خمس دقائقَ منها تصل بعد إغلاقها بلحظات
+            break
+        c = sum(G[s]) / 4
+        ho = (G[s][0] + G[s][3]) / 2 if ho is None else (ho + pc) / 2
+        pc = c
+        out.append((end, 1 if c > ho else -1))
+    return out
+
+
+async def _turned(r: dict, now: datetime) -> bool:
+    """أأغلقت شمعةٌ على السهم ضدَّ العقد بعد أن بلغ ربحَه؟ وما لم تصل شموعُه لا يُباع به."""
+    from app.services.market_data import market_service as M
+    try:
+        ha = heikin(await asyncio.wait_for(M.get_bars(r["symbol"], "5m"), 20) or [], now)
+    except Exception:                                             # noqa: BLE001
+        return False
+    side, since = 1 if r["type"] == "call" else -1, datetime.fromisoformat(r["bk"]["ran"])
+    return any(t > since and c == -side for t, c in ha)
 
 
 async def _sell(r: dict, bid: float | None, now: datetime) -> None:

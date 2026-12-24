@@ -5,8 +5,8 @@
 
   ١ الصيغةُ كما قيست (‏D1164: ‏radar_open_probe القسم ٦): بترتيب وصولها والسهمُ مرّةً واحدة، وما خالف شرطاً واحداً لا يُختار
   ٢ حتى ثلاث شركاتٍ في اليوم، عقدٌ من كلٍّ بسعرٍ محدَّدٍ فوق العرض بـ3٪ — والرابعةُ لا تُشترى، والقديمُ يُسجَّل «فات وقته» بلا أمرٍ ولا يأخذ مكاناً
-  ٣ ما نُفّذ يُودَع هدفُه عند IBKR في الدورة نفسِها، وبلوغُه يُغلقه بربحه بعد العمولتين
-  ٤ وما هبط إلى نصف ثمنه يبقى حتى هدفه أو يوم انتهائه؛ وما اشتُري بالقاعدة السابقة يُباع عنده بسعر السوق ويُلغى أمراه، ولا يُعاد البيعُ إلا إن رُفض
+  ٣ ما نُفّذ يُودَع بيعُه يوم انتهائه عند IBKR في الدورة نفسِها، ومتى ربح نصفَ ثمنه تُرك حتى تنعكس شموعُ هايكن آشي على سهمه (‏D1165: ‏radar_exit_probe) فبِيع بربحه
+  ٤ والخاسرُ لا يقطعه انعكاسُ الشموع ولا نصفُ ثمنه؛ وما اشتُري بالقاعدة السابقة يُباع عنده بسعر السوق ويُلغى أمراه، ولا يُعاد البيعُ وهو معلَّق
   ٥ ما لم يُنفَّذ في عشر دقائق يُلغى — وما نُفّذ بين اللقطة والإلغاء لا يبقى بلا خروج
   ٦ لا يبقى عقدٌ بعد يوم انتهائه: يُباع قبل الإغلاق ولو كانت الجلسةُ نصفَ يوم
   ٧ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمرَ شراء، والمعلَّقُ يُلغى بزرّ الإيقاف
@@ -38,6 +38,7 @@ from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import broker_mirror as BM        # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
 from app.services import uoa as U                   # noqa: E402
+from app.services.market_data import market_service as MK  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)
@@ -157,6 +158,27 @@ def run(day, A, alerts, st=None, start="10:36", stop="16:00", before=None, fresh
     return HU.load()["rows"]
 
 
+def five(turn="16:00", up=True):
+    """شموعُ سهمٍ يصعد في كلّ خمس دقائق حتى turn ثمّ يهبط (أو العكس) — جلسةُ أمس كلُّها واليومُ إلى الآن، بتوقيت الرياض كما يكتبها get_bars."""
+    async def bars(_sym, tf):
+        now, out, px, sg = T._now(), [], 100.0, 1 if up else -1
+        day = now.astimezone(NY).strftime("%Y-%m-%d")
+        for d in ((dt.date.fromisoformat(day) - dt.timedelta(days=1)).isoformat(), day):
+            for k in range(78):
+                t = at(d, f"{(570 + 5 * k) // 60}:{(570 + 5 * k) % 60:02d}").replace(second=0)
+                if t > now:
+                    break
+                step = sg * (.1 if d != day or t.astimezone(NY).strftime("%H:%M") < turn else -.3)
+                out.append({"date": t.astimezone(ZoneInfo("Asia/Riyadh")).strftime("%Y-%m-%d %H:%M"), "open": px, "high": max(px, px + step) + .02, "low": min(px, px + step) - .02, "close": px + step})
+                px += step
+        assert tf == "5m"
+        return out
+    return bars
+
+
+MK.get_bars = five()
+
+
 async def prev(syms, day):
     return {s: 166.0 for s in syms}
 
@@ -172,7 +194,7 @@ check(not any(got.values()) and names([alert()], base) == ["QCOM"] and names([al
       and names([alert(entry=3.5, dte=14, prem=1_000_000)], base) == ["QCOM"], "١ ما يستوفي الصيغةَ بترتيبه، والأكبرُ مالاً إن اجتمعا، والسهمُ بأوّل تنبيهاته، وما خالف شرطاً واحداً لا يُختار", [k for k, v in got.items() if v])
 probe = (ROOT / "scripts/audit/radar_open_probe.py").read_text(encoding="utf-8")
 check("def rule(ask=3.5, d=14, prem=2e6, mv=2.0, k=3, side=None)" in probe and "for pm in (2.5e5, 5e5, 7.5e5, 1e6, 2e6)" in probe and "say(rule(prem=pm, mv=mv, k=k), 2.0)" in probe and '615 <= a["ny"] <= 900' in probe
-      and (HU.PREM, HU.DTE, HU.ASK, HU.FROM, HU.TO, HU.MOVE, HU.TAKE, HU.DAY) == (1_000_000, 14, 3.5, 615, 900, 2.0, 2.0, 3), "١ب وهي أرقامُ القياس نفسُها")
+      and (HU.PREM, HU.DTE, HU.ASK, HU.FROM, HU.TO, HU.MOVE, HU.RUN, HU.FRAME, HU.DAY) == (1_000_000, 14, 3.5, 615, 900, 2.0, 1.5, 30, 3), "١ب وهي أرقامُ القياس نفسُها")
 
 # ٢ ثلاثُ شركاتٍ في اليوم
 A, st = Account(), ledger()
@@ -180,7 +202,7 @@ frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
 rows = run(day, A, [alert(), alert("COIN", "11:07"), alert("QCOM", "12:07"), alert("AMD", "13:37"), alert("MU", "14:07")], st, stop="15:30")
 buys = [o for o in A.log if o["side"] == "BUY"]
 check([r["symbol"] for r in rows] == ["QCOM", "COIN", "AMD"] == [o["sym"] for o in buys] and buys[0] == {"sym": "QCOM", "expiry": "20261231", "strike": 170.0, "right": "C", "ref": "saqr:hunt:2026-12-28-QCOM:in", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 1.29}
-      and [r["bk"]["state"] for r in rows] == ["exits"] * 3 and len(A.orders) == 6, "٢ ثلاثُ شركاتٍ في اليوم، عقدٌ من كلٍّ بحدٍّ فوق العرض بـ3٪، والرابعةُ وتكرارُ السهم لا يُشتريان", [o["ref"] for o in buys])
+      and [r["bk"]["state"] for r in rows] == ["exits"] * 3 and len(A.orders) == 3, "٢ ثلاثُ شركاتٍ في اليوم، عقدٌ من كلٍّ بحدٍّ فوق العرض بـ3٪، والرابعةُ وتكرارُ السهم لا يُشتريان", [o["ref"] for o in buys])
 B = Account()
 one = run(day, B, [alert(), alert("COIN"), alert("AMD"), alert("MU")], stop="11:30")
 check([r["symbol"] for r in one] == ["QCOM", "COIN", "AMD"] and all(r["bk"]["state"] == "exits" for r in one) and len({r["id"] for r in one}) == 3 and len(HU.view()["rows"]) == 3, "٢ج وما وصل في مسحٍ واحدٍ يُشترى معاً حتى الثلاثة")
@@ -195,14 +217,65 @@ frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
 rows = run(day, A, [alert()], st, stop="15:30")
 b = rows[0]["bk"]
 exits = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("lmt"), o.get("gat"), o["tif"], o["oca"]) for o in A.log[1:]]
-check(b["state"] == "exits" and exits == [("tp", "LMT", 2.5, None, "GTC", "saqr:hunt:2026-12-28-QCOM:x"), ("tx", "MKT", None, "20261231 15:45:00 US/Eastern", "GTC", "saqr:hunt:2026-12-28-QCOM:x")]
-      and b["filled"][:16] == rows[0]["opened"][:16], "٣ هدفُه وبيعُه المؤجَّل عند IBKR في الدقيقة التي اشتُري فيها", exits)
-A.ask, A.bid = 2.60, 2.55
-rows = run(day, A, [], st, start="15:31", fresh=False)
+check(b["state"] == "exits" and exits == [("tx", "MKT", None, "20261231 15:45:00 US/Eastern", "GTC", "saqr:hunt:2026-12-28-QCOM:x")] and rows[0]["run_x"] == 1.5 and "ran" not in b
+      and b["filled"][:16] == rows[0]["opened"][:16], "٣ بيعُه يوم انتهائه عند IBKR في الدقيقة التي اشتُري فيها، ولا هدفَ يسقف ربحَه", exits)
+
+
+def climb(hm):
+    if hm in RISE:
+        A.bid = RISE[hm]
+        A.ask = A.bid + .05
+
+
+A, st = Account(), ledger()
+frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
+RISE = {"11:40": 1.95, "12:30": 3.10, "13:20": 4.40, "13:50": 4.10}               # بلغ النصفَ 11:40، وتضاعف 12:30، والسهمُ ينقلب 13:30
+MK.get_bars = five("13:30")
+rows = run(day, A, [alert()], st, before=climb)
 b, v = rows[0]["bk"], HU.view()
-check(b["state"] == "closed" and b["exit_px"] == 2.55 and b["pl"] == round((2.55 - 1.25) * 100 - 1.3, 2) and v["n"] == v["wins"] == 1 and v["pl"] == b["pl"] and v["rows"][0]["sym"] == "QCOM" and not A.orders and A.own["QCOM"] == 0,
-      "٣ب وبلوغُ الهدف يُغلقه بربحه بعد العمولتين، والشاشةُ تقوله", v)
+sold = dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") if b.get("closed") else None
+check(b["state"] == "closed" and b["exit_px"] == 4.10 and sold in ("14:02", "14:03") and b["pl"] == round((4.10 - 1.25) * 100 - 1.3, 2) and v["n"] == v["wins"] == 1 and v["pl"] == b["pl"] and v["rows"][0]["sym"] == "QCOM" and not A.orders
+      and A.own["QCOM"] == 0 and dt.datetime.fromisoformat(b["ran"]).astimezone(NY).strftime("%H:%M") == "11:40", "٣ب والرابحُ تجاوز الضعفَ ولم يُبع حتى أغلقت نصفُ ساعةٍ على سهمه ضدَّه، والشاشةُ تقوله", [sold, b["exit_px"], v["pl"]])
 check({k: v for k, v in st.items() if k != "bk_meta"} == frozen and not (st.get("bk_meta") or {}).get("errors"), "٣ج ومحفظةُ صقر وعدّادُ أخطائها كما كانا")
+A = Account()
+RISE = {"13:40": 1.95}                                             # انقلب السهمُ 11:00 والعقدُ لم يربح نصفَه إلا 13:40
+MK.get_bars = five("11:00")
+rows = run(day, A, [alert()], before=climb, stop="13:40")
+kept = rows[0]["bk"]["state"]
+rows = run(day, A, [], before=climb, start="13:40", fresh=False)
+b = rows[0]["bk"]
+check(kept == "exits" and b["state"] == "closed" and dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") in ("14:02", "14:03") and b["exit_px"] == 1.95, "٣د وانعكاسٌ سبق ربحَه لا يبيعه، بل أوّلُ شمعةٍ تُغلق بعده", b.get("closed"))
+A = Account()
+RISE = {"11:40": 1.95}
+MK.get_bars = five("13:30", up=False)
+put = run(day, A, [alert(type="put", S=162.0)], before=climb)[0]["bk"]
+A = Account()
+MK.get_bars = five(up=False)
+hold = run(day, A, [alert(type="put", S=162.0)], before=climb)[0]["bk"]
+
+
+async def none(_s, _tf):
+    raise RuntimeError("لا شموع")
+
+
+A = Account()
+MK.get_bars = none
+blind = run(day, A, [alert()], before=climb)[0]["bk"]
+check(put["state"] == "closed" and dt.datetime.fromisoformat(put["closed"]).astimezone(NY).strftime("%H:%M") in ("14:02", "14:03") and hold["state"] == blind["state"] == "exits" and blind.get("ran"),
+      "٣هـ والبوتُ بعكسه، وما لم تصل شموعُه لا يُباع بها ويبقى بيعُه يومَ انتهائه", [put.get("closed"), hold["state"], blind["state"]])
+code = (ROOT / "scripts/audit/radar_exit_probe.py").read_text(encoding="utf-8")
+box: dict = {"ZoneInfo": ZoneInfo, "datetime": dt.datetime, "timedelta": dt.timedelta, "timezone": dt.timezone, "NY": NY, "RY": ZoneInfo("Asia/Riyadh")}
+exec(code[code.index("def heikin("):code.index("def turn(")], box)                  # noqa: S102 — دالّةُ القياس من ملفّنا
+import random                                        # noqa: E402
+rnd, px, walk = random.Random(7), 100.0, []
+for k in range(78 * 6):
+    t = at(f"2026-12-{14 + k // 78:02d}", f"{(570 + 5 * (k % 78)) // 60}:{(570 + 5 * (k % 78)) % 60:02d}").replace(second=0)
+    o, px = px, px + rnd.gauss(0, .4)
+    walk.append({"date": t.astimezone(ZoneInfo("Asia/Riyadh")).strftime("%Y-%m-%d %H:%M"), "open": o, "high": max(o, px) + .1, "low": min(o, px) - .1, "close": px})
+mine, his = [(t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M"), c) for t, c in HU.heikin(walk, at("2026-12-28", "09:00"))], box["heikin"](walk, 30)
+half_way = HU.heikin(walk, at("2026-12-16", "11:15"))
+check(mine == his and len(mine) == 78 and {c for _, c in mine} == {1, -1} and half_way[-1][0].astimezone(NY).strftime("%d %H:%M") == "16 11:00", "٣و وشموعُه شموعُ القياس نفسُها، والمكتملُ منها وحدَه", [len(mine), str(half_way[-1][0])])
+MK.get_bars = five()
 late = Account()
 r2 = run(day, late, [alert(hm="10:37"), alert(hm="11:07"), *(alert(x, "11:07") for x in ("COIN", "AMD", "MU"))], start="10:58", stop="12:00")
 check([(r["symbol"], r["bk"]["state"]) for r in r2] == [("QCOM", "skipped"), ("COIN", "exits"), ("AMD", "exits"), ("MU", "exits")] and not any(o["sym"] == "QCOM" for o in late.log), "٢ب وتنبيهٌ فات سعرُه يُسجَّل بلا أمرٍ ولا يُلاحَق سهمُه، ولا يأخذ مكاناً من الثلاثة", [r["bk"].get("why") for r in r2])
@@ -218,16 +291,19 @@ def fall(hm):
         A.ask, A.bid = 2.60, 2.52
 
 
+MK.get_bars = five("11:00")
 rows = run(day, A, [alert()], before=fall)
+MK.get_bars = five()
 b = rows[0]["bk"]
-check(rows[0]["stop_x"] == 0.0 and b["state"] == "closed" and b["exit_px"] == 2.52 and not any(o["ref"].endswith(":out") for o in A.log), "٤ج ما هبط إلى نصف ثمنه يبقى حتى يبلغ ضعفَه", b)
+check(rows[0]["stop_x"] == 0.0 and b["state"] == "closed" and b["exit_px"] == 2.52 and dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") in ("14:32", "14:33") and sum(o["ref"].endswith(":out") for o in A.log) == 1, "٤ج ما هبط إلى نصف ثمنه وانعكست شموعُ سهمه يبقى، ومتى ربح بِيع بانعكاسها بعد ربحه", b)
 A = Account()
 
 
 def drop(hm):
     if hm == "10:40":                                              # صفٌّ اشتُري قبل ‏D1164: بلا stop_x فوقفُه عند النصف
         d = HU.load()
-        d["rows"][0].pop("stop_x", None)
+        for k in ("stop_x", "run_x"):
+            d["rows"][0].pop(k, None)
         HU.save(d)
     if hm == "11:30":
         A.ask, A.bid = 0.60, 0.55
@@ -274,7 +350,7 @@ def cross():
 
 A.after = cross
 rows = run(day, A, [alert()], stop="15:00")
-check(rows[0]["bk"]["state"] == "exits" and rows[0]["bk"]["fill_px"] == 1.28 and len(A.orders) == 2, "٥ب وما نُفّذ بين اللقطة والإلغاء يُعرف ويُودَع خروجُه", rows[0]["bk"])
+check(rows[0]["bk"]["state"] == "exits" and rows[0]["bk"]["fill_px"] == 1.28 and len(A.orders) == 1, "٥ب وما نُفّذ بين اللقطة والإلغاء يُعرف ويُودَع خروجُه", rows[0]["bk"])
 
 # ٦ يومُ الانتهاء
 half = "2026-12-24"
@@ -314,7 +390,7 @@ def cut(hm):
 
 
 rows = run(day, A, [alert()], before=cut, stop="15:30")
-check([r["bk"]["state"] for r in rows] == ["exits"] and sum(f["side"] == "BOT" for f in A.fills) == 1 and len(A.orders) == 2, "٨ انقطاعُ البوّابة لا يكرّر أمراً، ويُكمَل ما بدأ متى عادت", [o["ref"] for o in A.orders])
+check([r["bk"]["state"] for r in rows] == ["exits"] and sum(f["side"] == "BOT" for f in A.fills) == 1 and len(A.orders) == 1, "٨ انقطاعُ البوّابة لا يكرّر أمراً، ويُكمَل ما بدأ متى عادت", [o["ref"] for o in A.orders])
 
 # ٩ في مواعيده وعلى الشاشة وفي السجلّ
 T.load, T._now, U.load, HU._prev, BM._bid = KEEP

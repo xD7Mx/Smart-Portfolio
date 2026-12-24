@@ -48,6 +48,7 @@ BR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
+SS.LOOK_S = 0
 fail = 0
 
 

@@ -128,6 +128,13 @@ async def tick(now: datetime | None = None) -> None:
 
 
 async def _send(d: dict, r: dict) -> None:
+    ok = await SS.clear(r["exp"], r["k"], r["w"], r["ref"])        # ‏D1166: أمرُ امتحانٍ مجاورٌ ما زال في السوق — فيُعاد في الدقيقة التالية ولا يُرفض
+    if any(x["ref"] == r["ref"] and x.get("halted") for x in load()["rows"]):      # أوقفه المالكُ وهو ينتظر
+        r["halted"] = True
+    if not ok or r.get("halted"):
+        r.update(state="retry", err=None if ok else SS.BUSY)
+        save(d)
+        return
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
     save(d)

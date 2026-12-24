@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import math
 
 from app.services import saqr_range as RG
@@ -29,6 +30,8 @@ MAX_COST = 1500.0                               # حدُّ الوسيط للأم
 MAIN_FEE = RG.MAIN_FEE                          # الحسابُ الأساسيّ (المالك 2026-12-23): «للأمر الواحد تنفيذ شراء 2.29، وأمرُ البيع مثلُه» — والعقدان أمرُ شراءٍ واحدٌ يُحسم بلا بيع. ويتحقّق منها الوسيطُ قبل فتح الأوامر (‏ibkr_live_check)
 FEE = 2.4                                       # عمولةُ الأمر بعقديه: قالت IBKR بين 2.00 و2.39$ — لِما تأخّر خبرُ عمولته
 EDGE = 0.01
+LOOK_S, LOOKS = 3.0, 5                          # ‏D1166: كم يُنتظر الأمرُ المجاورُ حتى يُنفَّذ — وقد نُفّذت أوامرُ الليالي في 3 إلى 7 ثوانٍ
+BUSY = "أمر آخر على العقد نفسه لم يُنفَّذ بعد"
 
 
 def limit(px: float, vol: float, k: float, w: int = WIDE) -> float | None:
@@ -180,6 +183,37 @@ def inside(snap: dict, exp: str, ks: list) -> set:
     if any(k - WIDE not in on and got.get(k - WIDE, 0.0) != n for k, n in on.items()):
         return set()
     return {k for k, n in on.items() if n >= 1}
+
+
+def _marks(exp: str) -> tuple[dict, set]:
+    """(أوامرُ العقدين لجلسةٍ واحدةٍ في الدفاتر كلِّها: علامتُها ⇐ الحدّ والعرض، وما لصقر منها ولم يصل إلى الوسيط بعد)."""
+    from app.services import broker_cvd as CV
+    from app.services import broker_drill_idx as BX
+    from app.services import broker_fast as FA
+    from app.services import saqr_trader as T
+    out = {r["ref"]: (r["k"], r.get("w", WIDE)) for d in (BX.load()["rows"], FA.load()["rows"], CV.load()["pairs"]) for r in d if r["exp"] == exp and r.get("ref")}
+    q = T.load().get("rng_q") or {}
+    mine = {g["ref"]: (g["k"], g["w"]) for g in q.get("legs") or [] if g.get("w") and g.get("ref")} if q.get("exp") == exp else {}
+    return {**out, **mine}, set(mine) if (q.get("bk") or {}).get("state") == "retry" else set()
+
+
+def clash(snap: dict | None, exp: str, k: float, w: int = WIDE, me: str | None = None) -> bool:
+    """‏D1166: أفي السوق أمرٌ لم يُنفَّذ يشتري ما يبيعه هذا أو يبيع ما يشتريه؟ — ترفض IBKR الثاني (الرمز 201، 2026-12-24: «لا يجوز أمران مفتوحان على جهتي العقد نفسه»)
+    فسقطت ثلاثةٌ من ستّة أوامر الامتحان. وأمرُ صقر الذي لم يصل بعدُ يُنتظر كذلك."""
+    book, first = _marks(exp)
+    there = {o.get("ref") for o in (snap or {}).get("orders") or []} | first
+    return any(ref in there and ref != me and (a - b == k or a == k - w) for ref, (a, b) in book.items())
+
+
+async def clear(exp: str, k: float, w: int, ref: str) -> bool:
+    """يُنتظر المجاورُ ثوانيَ حتى يُنفَّذ — ولا خبرَ من البوّابة ⇐ يُرسل، فهي التي تقول."""
+    from app.services import broker_ibkr as BK
+    for i in range(LOOKS):
+        if not clash((await BK.snapshot())[0], exp, k, w, ref):
+            return True
+        if i < LOOKS - 1:
+            await asyncio.sleep(LOOK_S)
+    return False
 
 
 def paid(k: float, px: float, w: int = WIDE) -> float:

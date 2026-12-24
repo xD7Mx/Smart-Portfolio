@@ -239,7 +239,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-hunt"]').screenshot({ path: `${SHOTS}/sqb-hunt-${theme}.png` }).catch(() => {});
   say(hu && /^صيد العقود الرخيصة\s*\+\$21\.40 · رابحة 1 من 2$/.test(hu.head) && hu.rows.length === 4 && /AMD/.test(hu.rows[0]) && /الثمن \$132\.00\s*مفتوح$/.test(hu.rows[0]) && /MSTR/.test(hu.rows[1]) && /فات وقته$/.test(hu.rows[1])
-      && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /^حتى ثلاثة عقود في اليوم.*بمليون دولار فأكثر.*2%.*عند ضعف ثمنه/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
+      && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /^حتى ثلاثة عقود في اليوم.*بمليون دولار فأكثر.*2%.*متى ربح العقد 50% يُباع عند أول انعكاس/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
     `${label}: ٦هـ ‏D1131 «صيد العقود الرخيصة»: حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله`, JSON.stringify(hu));
   /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه */
   const cv = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cvd"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
