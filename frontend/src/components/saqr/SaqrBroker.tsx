@@ -10,7 +10,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type FastView, type HuntView, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type CvdView, type DrillIdx, type FastView, type HuntView, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -54,7 +54,7 @@ const got = (c: { sec: string }, v: number) => c.sec === "BAG" && v < 0;
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
 /* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان · صيد — وما بلا علامةٍ أمرٌ للمالك نفسه */
-const TAGS: Record<string, string> = { main: "صقر", test: "امتحان", hunt: "صيد", flow: "التدفق", fast: "الخطة السريعة" };
+const TAGS: Record<string, string> = { main: "صقر", test: "امتحان", hunt: "صيد", flow: "التدفق", fast: "الخطة السريعة", cvd: "CVD D7M" };
 const tag = (ref: string | null) => {
   const r = String(ref || "");
   if (!r.startsWith("saqr:")) return null;
@@ -152,6 +152,37 @@ function Hunt({ d, usd, susd, role, name, children }: { d: HuntView; usd: (v: nu
         </ul>
       )}
       <p className="su-exit">{children}</p>
+    </section>
+  );
+}
+
+/* ‏D1160 (المالك 2026-12-24: «لو كان أخضر يقدّم الكول على البوت أو العكس… ابنِ مسار CVD D7M»): رصيدُ الأخضر من 250$، ونتيجةُ الأحمر وحدَها، وآخرُ الأيّام بلونها */
+function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (v: number) => string }) {
+  const sum = (s: CvdView["green"]) => s.n ? <><span className={tone(s.pl)}><Num v={susd(s.pl)} /></span><small>رابحة <Num v={`${s.wins}`} /> من <Num v={`${s.n}`} /></small></> : <small>لا صفقات بعد</small>;
+  return (
+    <section className="bk-panel" data-role="sqb-cvd">
+      <header className="su-h"><h3>مسار <Num v="CVD D7M" /></h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></span></header>
+      <dl className="su-facts sqb-cvd2" data-role="sqb-cvd-sum">
+        <div><dt><i className="sqb-hue green" aria-hidden />الأخضر</dt><dd>{sum(d.green)}</dd></div>
+        <div><dt><i className="sqb-hue red" aria-hidden />الأحمر</dt><dd>{sum(d.red)}</dd></div>
+      </dl>
+      {d.rows.length > 0 && (
+        <ul className="bk-rows" data-role="sqb-cvds">
+          {d.rows.map(r => (
+            <li key={`${r.date}-${r.side}`} className="bk-row flat" data-state={r.state}>
+              <span><b><i className={`sqb-hue ${r.side}`} aria-hidden />{r.side === "green" ? <><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</> : <>بوت <Num v="SPY" /> عند <Num v={r.k.toLocaleString("en-US")} /></>}</b>
+                <small>{dayMonth(r.date)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{!r.paid ? "لم يدفع" : r.side === "green" ? <>دفع <Num v={usd(r.paid)} /></> : <>بِيع بـ<Num v={usd(r.paid)} /></>}</small></> : <small>{(r.side === "green" ? NIGHT : HUNT)[r.state]}</small>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.past.length > 0 && (
+        <Fold title="الدورات السابقة" note={<Num v={`${d.past.length}`} />} role="sqb-cvd-past">
+          <ul className="bk-rows">{d.past.map(p => <li key={p.n} className="bk-row flat"><span><b>الدورة <Num v={`${p.n}`} /></b><small>{ENDED[p.how]} · {dayMonth(p.end)}</small></span><span className="e">{p.value == null ? <NA /> : <b className={tone(p.value - d.start)}><Num v={usd(p.value)} /></b>}</span></li>)}</ul>
+        </Fold>
+      )}
+      <p className="su-exit">{d.why || "لون المؤشر بين العاشرة والثانية عشرة بتوقيت نيويورك يختار الجهة. الأخضر عقدان على S&P 500 حتى الإغلاق، والأحمر عقد بوت واحد ونتيجته منفصلة عن الرصيد."}</p>
     </section>
   );
 }
@@ -330,6 +361,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
+      {sl?.cvd && <Cvd d={sl.cvd} usd={usd} susd={susd} />}
       {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
       {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع عند أربعة أضعاف ثمنه أو قبل الإغلاق.</Hunt>}
       {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</Hunt>}

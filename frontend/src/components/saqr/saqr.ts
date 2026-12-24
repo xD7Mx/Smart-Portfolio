@@ -154,7 +154,7 @@ export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed
 export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; held?: string | null; main: SleeveAgg;
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null;   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
-  drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null };
+  drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null; cvd?: CvdView | null };
 /* ‏D1130 · ‏D1158: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة ولياليها، وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه المحسوبُ والمنفَّذُ للدولار الواحد، وما دفعه.
    و‏cmp كلُّ ما حُسم منذ البداية: الربحُ لو نُفّذ كلُّ أمرٍ بالسعر المحسوب في مقابل الفعليّ، وما لم يُنفَّذ أو رُفض، والعمولات، وتوزيعُ انحراف الثمن بالدولار لكلّ أمر، وكلُّ ليلةٍ وحدها (‏D1159: أوامرُها متجاورةٌ فهي العيّنةُ المستقلّة)،
    و‏live كم أمراً قُرئ عرضُه وطلبُه لحظيَّين عند إرساله، و‏late كم وصلا متأخّرَين — والمتأخّرُ لا يُعدّ سعرَ لحظته */
@@ -169,6 +169,10 @@ export type HuntView = { n: number; wins: number; pl: number;
 export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
   past: { n: number; end: string; value: number | null; how: string }[];
   rows: { date: string; exp: string; k: number; w: number; qty: number; state: string; px: number | null; paid: number | null; pl: number | null }[] };
+/* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر من بدايته ونتائجُه، ونتيجةُ بوتات الأحمر وحدَها، وآخرُ أوامر اللونين (‏paid ما عاد من الأمر كلِّه بالدولار) */
+export type CvdView = { n: number; start: number; value: number; green: { n: number; wins: number; pl: number }; red: { n: number; wins: number; pl: number }; why: string | null;
+  past: { n: number; end: string; value: number | null; how: string }[];
+  rows: { date: string; side: "green" | "red"; k: number; state: string; px: number | null; qty: number; paid: number | null; pl: number | null }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {

@@ -516,6 +516,15 @@ async def job_flow_put():
         logger.error(f"بوتُ التدفّق المؤكَّد: {type(e).__name__} {e}")
 
 
+async def job_cvd_day():
+    """‏D1160: مسارُ CVD D7M على الحساب التجريبيّ — كلَّ خمس دقائق بعد إغلاق الشمعة، بعد وظيفة التدفّق بثوانٍ فالشموعُ نفسُها في الذاكرة."""
+    try:
+        from app.services import broker_cvd as CV
+        await CV.step()
+    except Exception as e:
+        logger.error(f"مسارُ CVD: {type(e).__name__} {e}")
+
+
 async def _saqr_lab(step: str):
     """‏D1107: محفظةُ التجارب بعد الحساب في العمل نفسِه — في محاولةٍ مستقلّة: خطأُ أحدهما لا يمسّ الآخر."""
     try:
@@ -537,6 +546,11 @@ async def job_saqr_auction():
         await BD.tick()
     except Exception as e:
         logger.error(f"امتحانُ التنفيذ: {e}")
+    try:                                                          # ‏D1160: وما اشتراه مسارُ CVD اليومَ — بيعُ بوته وحسمُ عقديه؛ وقبل الامتحان فيُعرف ما لغيره من المراكز
+        from app.services import broker_cvd as CV
+        await CV.tick()
+    except Exception as e:
+        logger.error(f"مسارُ CVD: {type(e).__name__} {e}")
     try:                                                          # ‏D1130: ثمّ امتحانُ العقد اليوميّ — أربعةُ عقودٍ كلَّ ليلةٍ على الحساب التجريبيّ حتى تكتمل عشرُ عملياتٍ نظيفة
         from app.services import broker_drill_idx as BX
         await BX.tick()
@@ -1169,6 +1183,7 @@ def start_scheduler():
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
     _scheduler.add_job(job_flow_put, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", timezone="America/New_York"), id="flow_put", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1156
+    _scheduler.add_job(job_cvd_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", second=20, timezone="America/New_York"), id="cvd_day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1160
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017

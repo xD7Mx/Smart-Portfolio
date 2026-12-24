@@ -54,8 +54,8 @@ def tick(px: float) -> float:
     return round(round(px / 0.05) * 0.05, 2) if px >= 3 else round(px, 2)
 
 
-def gat_of(expiry: str) -> str:
-    return str(expiry).replace("-", "")[:8] + " 15:45:00 US/Eastern"
+def gat_of(expiry: str, hm: str = "15:45") -> str:
+    return str(expiry).replace("-", "")[:8] + f" {hm}:00 US/Eastern"
 
 
 def contract_of(p: dict) -> dict:
@@ -233,9 +233,9 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
         return
     if st_ == "open":
         q, fp = int(b["fill_qty"]), float(b["fill_px"])
-        tp = tick(min(fp * float(row.get("take_x") or 4.0), 100.0))
-        t1, e1 = await BK.place({**c, "ref": r_tp, "side": "SELL", "qty": q, "kind": "LMT", "lmt": tp, "oca": oca, "tif": "GTC"})
-        t2, e2 = await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row["expiry"]), "oca": oca, "tif": "GTC"})
+        tp = None if row.get("take_x") == 0 else tick(min(fp * float(row.get("take_x") or 4.0), 100.0))   # ‏D1160: 0 ⇐ بلا هدف، يبقى إلى وقت بيعه
+        t1, e1 = await BK.place({**c, "ref": r_tp, "side": "SELL", "qty": q, "kind": "LMT", "lmt": tp, "oca": oca, "tif": "GTC"}) if tp else ({}, None)
+        t2, e2 = await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row["expiry"], row.get("gat") or "15:45"), "oca": oca, "tif": "GTC"})
         if t1 is None or t2 is None:
             _err(st, row, f"تعذّر إيداعُ أمرَي الخروج ({e1 or e2}) — المركزُ عند IBKR بلا خروجٍ مودَع، فأغلقه يدويّاً إن لزم", now)
             b["state"] = "open-noexit"
@@ -299,7 +299,7 @@ async def _lab_rule(st: dict, row: dict, now: datetime, lab: tuple, c: dict, r_t
 
 
 def _sl(s: str) -> str:
-    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
+    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
 
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══
@@ -569,13 +569,14 @@ async def halt(st: dict) -> list[str]:
     """‏D1102: أوقف المالكُ أوامرَ صقر إلى IBKR ⇐ يُطلب إلغاءُ مشترياته التي لم تُنفَّذ ولا تُعاد. والبيعُ باقٍ (يُنقص المخاطرة)، وما دخل المزادَ قد لا تقبل البورصةُ إلغاءَه فيُسجَّل ما نُفّذ."""
     if not BK.configured() or acct_of(st) == "sim" or mismatch(st):   # ‏D1107: ولا يُلغى في حسابٍ ليس حسابَه
         return []
+    from app.services import broker_cvd as CV
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
     from app.services import broker_flow as FL
     from app.services import broker_hunt as HU
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted()]   # ‏D1131 · ‏D1156 · ‏D1154: وشراءُ الصيد والتدفّق والخطّة السريعة المعلَّق — والبيعُ لما اشتُري باقٍ
+    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *CV.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
     if q.get("ref") and q["side"] == "BUY":
         refs.append(q["ref"])
         q["halted"] = True

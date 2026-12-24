@@ -180,9 +180,9 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
         return
     if b["state"] not in ("exits", "open-noexit"):
         return
-    last, fp = r["expiry"] == _today(now) and now >= clock[1] - timedelta(minutes=LAST_MIN), float(b["fill_px"])
+    last, fp = r["expiry"] == _today(now) and now >= clock[1] - timedelta(minutes=r.get("last_min", LAST_MIN)), float(b["fill_px"])
     bid = await BM._bid(r, own)
-    if last or (bid and (bid <= fp * r.get("stop_x", STOP) or (b["state"] == "open-noexit" and bid >= fp * r["take_x"]))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
+    if last or (bid and (bid <= fp * r.get("stop_x", STOP) or (b["state"] == "open-noexit" and r["take_x"] and bid >= fp * r["take_x"]))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
         await _sell(r, bid, now)
 
 

@@ -61,8 +61,8 @@ def _ema(x: list[float], n: int) -> list[float]:
     return y
 
 
-def first(bars: list[dict], now: datetime) -> tuple[datetime | None, float | None, str | None]:
-    """(إغلاقُ أوّل شمعةٍ اتّفقت فيها السبعةُ على الهبوط اليوم، سعرُها، سببُ التعذّر) — من شموع الجلسة الرسميّة المكتملة وحدها."""
+def days(bars: list[dict], now: datetime) -> dict:
+    """شموعُ الجلسة الرسميّة المكتملةُ وحدها: {اليوم: {إغلاقُ الشمعة: (الافتتاح، الأعلى، الأدنى، الإغلاق، الحجم)}}."""
     from zoneinfo import ZoneInfo
 
     from app.services.market_session import NY
@@ -72,31 +72,57 @@ def first(bars: list[dict], now: datetime) -> tuple[datetime | None, float | Non
         v = [b.get(k) for k in ("open", "high", "low", "close")]
         if 570 <= t.hour * 60 + t.minute < 960 and t + timedelta(minutes=5) <= now and all(isinstance(x, (int, float)) and x > 0 for x in v):
             D.setdefault(t.date(), {})[t + timedelta(minutes=5)] = (*map(float, v), float(b.get("volume") or 0))
+    return D
+
+
+def short(D: dict, now: datetime) -> str | None:
+    """سببُ الامتناع: تاريخٌ ناقصٌ أو شموعُ اليوم متأخّرة — أو None."""
+    from app.services.market_session import NY
     ds, today = sorted(D), now.astimezone(NY).date()
     if len(ds) <= DAYS or ds[-1] != today or min(map(len, (D[d] for d in ds[-DAYS - 1:-1]))) < 36:   # نصفُ الجلسة 42 شمعة
-        return None, None, "شموع SPY ناقصة"
+        return "شموع SPY ناقصة"
+    a, z = min(D[today]), max(D[today])
+    return "شموع اليوم متأخرة" if a.hour * 60 + a.minute != 575 or now - z > timedelta(minutes=10) else None
+
+
+def reads(D: dict):
+    """لكلّ شمعةٍ من اليوم: (إغلاقُها، سعرُها، إشاراتُ القراءات السبع: 1 فوق و‎−1 تحت) — المحورُ والأطر كما في ‏flow_agree.agree."""
+    ds, sign = sorted(D), lambda x: (x > 0) - (x < 0)                 # noqa: E731
+    today = ds[-1]
     seq = [(t, *D[d][t]) for d in ds for t in sorted(D[d])]
     e1, e2, i0 = _ema([x[4] for x in seq], SLOW), _ema([x[4] for x in seq], HOURS), len(seq) - len(D[today])
     y, cl = [D[ds[-2]][t] for t in sorted(D[ds[-2]])], [D[d][max(D[d])][3] for d in ds[-DAYS - 1:-1]]
-    piv, below = (max(x[1] for x in y) + min(x[2] for x in y) + y[-1][3]) / 3, cl[-1] < sum(cl) / DAYS
+    piv, side = (max(x[1] for x in y) + min(x[2] for x in y) + y[-1][3]) / 3, sign(cl[-1] - sum(cl) / DAYS)
     bars_, pv, vv = seq[i0:], 0.0, 0.0
-    if not bars_[0][0].hour * 60 + bars_[0][0].minute == 575 or now - bars_[-1][0] > timedelta(minutes=10):
-        return None, None, "شموع اليوم متأخرة"
     for k, (t, o, h, lo, c, v) in enumerate(bars_):
-        pv, vv, m = pv + (h + lo + c) / 3 * v, vv + v, t.hour * 60 + t.minute
+        pv, vv = pv + (h + lo + c) / 3 * v, vv + v
+        yield t, c, [sign(c - x) for x in (piv, bars_[0][1], e1[i0 + k], e2[i0 + k], bars_[k - BACK][4] if k >= BACK else bars_[0][1])] + [side, sign(c - pv / vv) if vv > 0 else 0]
+
+
+def first(bars: list[dict], now: datetime) -> tuple[datetime | None, float | None, str | None]:
+    """(إغلاقُ أوّل شمعةٍ اتّفقت فيها السبعةُ على الهبوط اليوم، سعرُها، سببُ التعذّر)."""
+    D = days(bars, now)
+    if err := short(D, now):
+        return None, None, err
+    for t, c, s in reads(D):
+        m = t.hour * 60 + t.minute
         if m > TO:
             break
-        if m >= FROM and below and vv > 0 and c < min(piv, pv / vv, bars_[0][1], e1[i0 + k], e2[i0 + k], bars_[k - BACK][4] if k >= BACK else bars_[0][1]):
+        if m >= FROM and sum(s) == -7:
             return t, c, None
     return None, None, None
 
 
-def price(S: float, K: float, vol: float, hours: float) -> float:
-    """ثمنُ البوت ليومه كما في القياس: ما بقي من حركة اليوم بمؤشّر الخوف ليومٍ واحد، وفوقه سنتٌ ونصف."""
+def span(vol: float, hours: float) -> float:
+    """ما بقي من حركة اليوم بمؤشّر الخوف ليومٍ واحد، بعد هذه الساعات من الافتتاح."""
     x, y = CURVE
     j = next((i for i in range(1, len(x)) if hours <= x[i]), len(x) - 1)
-    f = y[j - 1] + (y[j] - y[j - 1]) * (min(max(hours, x[0]), x[-1]) - x[j - 1]) / (x[j] - x[j - 1])
-    s, n = vol / 100 / math.sqrt(252) * f, lambda z: .5 * (1 + math.erf(z / math.sqrt(2)))
+    return vol / 100 / math.sqrt(252) * (y[j - 1] + (y[j] - y[j - 1]) * (min(max(hours, x[0]), x[-1]) - x[j - 1]) / (x[j] - x[j - 1]))
+
+
+def price(S: float, K: float, vol: float, hours: float) -> float:
+    """ثمنُ البوت ليومه كما في القياس: ما بقي من حركة اليوم، وفوقه سنتٌ ونصف."""
+    s, n = span(vol, hours), lambda z: .5 * (1 + math.erf(z / math.sqrt(2)))
     d = math.log(S / K) / s + s / 2
     return K * n(s - d) - S * n(-d) + .015
 

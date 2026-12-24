@@ -2756,13 +2756,14 @@ def _sleeves(st: dict) -> dict | None:
     if st.get("market", "us") != "us":
         return None
     try:
+        from app.services import broker_cvd as CV
         from app.services import broker_drill as BD
         from app.services import broker_drill_idx as BX
         from app.services import broker_fast as FA
         from app.services import broker_flow as FL
         from app.services import broker_hunt as HU
         from app.services import broker_mirror as BM
-        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.view(), "flow_put": FL.view(), "fast": FA.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154
+        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.view(), "flow_put": FL.view(), "fast": FA.view(), "cvd": CV.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160
     except Exception:                                             # noqa: BLE001
         return None
 

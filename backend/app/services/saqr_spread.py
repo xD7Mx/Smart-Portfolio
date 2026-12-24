@@ -140,7 +140,8 @@ def held(snap: dict, exp: str) -> dict:
 
 
 def others(me: str, exp: str) -> list[tuple]:
-    """‏D1154: ما لغير هذا الدفتر من عقدَي XSP لجلسةٍ واحدةٍ في الحساب التجريبيّ نفسِه: (الحدّ، العرض، العدد). ‏main محفظةُ صقر · ‏test الامتحان · ‏fast الخطّةُ السريعة."""
+    """‏D1154: ما لغير هذا الدفتر من عقدَي XSP لجلسةٍ واحدةٍ في الحساب التجريبيّ نفسِه: (الحدّ، العرض، العدد). ‏main محفظةُ صقر · ‏test الامتحان · ‏fast الخطّةُ السريعة · ‏D1160: وعقدا CVD لليوم نفسِه."""
+    from app.services import broker_cvd as CV
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
     from app.services import broker_ibkr as BK
@@ -149,6 +150,7 @@ def others(me: str, exp: str) -> list[tuple]:
         return []
     out = [] if me == "test" else [(r["k"], WIDE, 1) for r in BX.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out += [] if me == "fast" else [(r["k"], r["w"], r["qty"]) for r in FA.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
+    out += [(r["k"], r["w"], r["qty"]) for r in CV.load()["pairs"] if r["exp"] == exp and r["state"] == "held"]
     out += [] if me == "main" else [(s["k"], s["w"], int(p["qty"])) for p in RG.mine(T.load()) if p.get("bk") and p["expiry"] == exp for s in p["sides"] if s.get("w")]
     return out
 
