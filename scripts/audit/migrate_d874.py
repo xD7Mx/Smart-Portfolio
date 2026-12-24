@@ -38,7 +38,7 @@ bk = (OPS / "backup.sh").read_text(encoding="utf-8")
 SECRETS = {("backup_setup", "GDRIVE_TOKEN"), ("backup_setup", "BACKUP_PASSPHRASE"), ("mail_setup", "SES_SMTP_USER"), ("mail_setup", "SES_SMTP_PASSWORD"),
            ("ibkr_setup", "IBKR_PAPER_USER"), ("ibkr_setup", "IBKR_PAPER_PASS"),
            ("ibkr_setup", "IBKR_LIVE_USER"), ("ibkr_setup", "IBKR_LIVE_PASS")}   # ‏D1064: سرّا حساب IBKR التجريبيّ لمهمّة ربطه وحدها
-_gated = re.findall(r"\$\{\{ inputs\.task == '(\w+)' && (?:inputs\.probe_name == 'live' && )?secrets\.(\w+) \|\| '' \}\}", wf)
+_gated = re.findall(r"\$\{\{ inputs\.task == '(\w+)' && (?:\(inputs\.probe_name == 'live' \|\| inputs\.probe_name == 'live-ask'\) && )?secrets\.(\w+) \|\| '' \}\}", wf)
 fail = 0
 
 
