@@ -71,6 +71,122 @@ def scale(n, i, c, p):
             f" · فوق 250$ {100 * np.mean(np.array(end) > 250):.0f}٪")
 
 
+def ha(X):
+    hc = X.mean(1)
+    return hc, M.ha_open(X[:, 0], hc)
+
+
+def chart(ds, A, C, pv):
+    """شروطُ المالك على شارت المؤشّر نفسِه (2026-12-24)، كلُّها من إغلاق أمس وما قبله: ‎+1 صاعدٌ و‏−1 هابط."""
+    n = len(ds)
+    D = np.stack([A[:, 0, 0], np.nanmax(A[:, :, 1], 1), np.nanmin(A[:, :, 2], 1), C[:, 77], np.nansum(A[:, :, 4], 1)], 1)
+    c, cum, wk = D[:, 3], M.cvd(D), np.array([(d.toordinal() - 1) // 7 for d in ds])
+    q = np.stack([np.r_[cum[0], cum[:-1]], cum], 1)
+    q = np.stack([q[:, 0], q.max(1), q.min(1), q[:, 1]], 1)
+
+    def week(X):
+        out, ho, cur = np.zeros(n), None, None
+        for i in range(n):
+            if i == 0 or wk[i] != wk[i - 1]:
+                if cur is not None:
+                    ho = ((cur[0] + cur[3]) / 2 if ho is None else ho) / 2 + sum(cur) / 8
+                cur = list(X[i])
+            else:
+                cur = [cur[0], max(cur[1], X[i, 1]), min(cur[2], X[i, 2]), X[i, 3]]
+            out[i] = 0 if ho is None else np.sign(sum(cur) / 4 - ho)
+        return out
+
+    mv = lambda k: np.array([np.nan if i < k - 1 else c[i - k + 1:i + 1].mean() for i in range(n)])      # noqa: E731
+    (a, b), (e, f) = ha(D[:, :4]), ha(q)
+    F = {"خطُّ 200": np.sign(c - mv(200)), "خطُّ 50": np.sign(c - mv(50)), "خطُّ 20": np.sign(c - mv(20)), "50 فوق 200": np.sign(mv(50) - mv(200)), "هايكن آشي الأسبوع": week(D[:, :4]), "CVD الأسبوع": week(q),
+         "هايكن آشي اليوم": np.sign(a - b), "CVD اليوم": np.sign(e - f), "أمس صاعد": np.sign(np.r_[0, np.diff(c)]), "خمسةُ أيّامٍ صاعدة": np.sign(c - np.r_[c[:5], c[:-5]])}
+    F = {k: np.r_[0, np.nan_to_num(v)[:-1]] for k, v in F.items()}                                        # يُعرف صباحاً: إغلاقُ أمس
+    F["الخوفُ دون 20"] = np.where(pv * 100 * 252 ** .5 < 20, 1, -1)
+    F["فتح فوق إغلاق أمس"] = np.r_[0, np.sign(D[1:, 0] - c[:-1])]
+    return F
+
+
+def lines():
+    """كلُّ شرطٍ مع الأخضر (العقدان) ومع الأحمر (البوت)، وبعكسه؛ وبلا مؤشّر المالك في ساعته نفسِها. البحثُ على 2017–2026 لصندوقين، والحكمُ على ما لم يدخله."""
+    V = O.vix()
+    keys, R = sorted(V), {}
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM", "DIA") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0, "DIA": 480.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        F = chart(ds, A, C, pv)
+        ok = np.arange(n) >= 200
+        for side, base in (("أخضر", sig > 0), ("أحمر", sig < 0), ("كلُّ يوم ⇐ عقدان", np.ones((n, 78), bool)), ("كلُّ يوم ⇐ بوت", np.ones((n, 78), bool))):
+            i, k = first(base)
+            i, k = i[ok[i]], k[ok[i]]
+            if side in ("أخضر", "كلُّ يوم ⇐ عقدان"):
+                c, p = pair(A, C, sg, i, k, px, 2)
+                q = p / c
+            else:
+                g, K = px / A[i, k + 1, 0], round(px * .9975)
+                c = 100 * (opt(np.full(len(i), px), np.full(len(i), float(K)), sg[i, k], False) * 1.01 + .005) + FEE
+                e = 100 * np.maximum(opt(g * C[i, 76], np.full(len(i), float(K)), sg[i, 76], False) * .99 - .005, 0)
+                p = e - np.where(e > FEE, FEE, 0) - c
+                q = p / c
+            for nm, m in [("بلا شرط", None)] + [(f"{x} {w}", F[x][i] == v) for x in F for v, w in ((1, "↑"), (-1, "↓"))]:
+                u = np.ones(len(i), bool) if m is None else m
+                R.setdefault((side, nm), {})[name] = q[u]
+    say = lambda a: "—" if a is None or len(a) < 25 else f"{len(a)}ي {100 * (a > 0).mean():.0f}٪ {100 * a.mean():+.1f}٪ (t {t(a):+.1f})"      # noqa: E731
+    print("══ شروطُ الشارت على المؤشّر · الأعمدة: " + " | ".join(names))
+    for (side, nm), v in R.items():
+        print(f"  {side} · {nm}: " + " | ".join(say(v.get(x)) for x in names))
+
+
+def put(A, C, sg, i, k, px, dear=1.0):
+    """بوتُ الأحمر كما في الخادم (‏D1160): سنترُه 0.25٪ تحت السعر، يُباع 15:55. ‏(الكلفة، العائد)."""
+    g, K = px / A[i, k + 1, 0], np.full(len(i), float(round(px * .9975)))
+    c = 100 * (opt(np.full(len(i), px), K, sg[i, k] * dear, False) * 1.01 + .005) + FEE
+    e = 100 * np.maximum(opt(g * C[i, 76], K, sg[i, 76] * dear, False) * .99 - .005, 0)
+    return c, (e - np.where(e > FEE, FEE, 0) - c) / c
+
+
+def weekly():
+    """امتحانُ ما ظهر: الأحمرُ والأسبوعُ هابط ⇐ بوت. أين ذهب المؤشّرُ نفسُه، وهل يبقى الربحُ لو كان العقدُ أغلى بقدر حركة تلك الأيّام فعلاً، وفي كلّ نصفٍ وسنة؟"""
+    V = O.vix()
+    keys = sorted(V)
+    for name in ("SPY-old", "QQQ-old", "SPY", "QQQ", "IWM", "DIA"):
+        if not os.path.exists(os.path.join(O.BARS, name + ".csv.gz")):
+            continue
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0, "DIA": 480.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        F, yr = chart(ds, A, C, pv), np.array([d.year for d in ds])
+        ok, wk = np.arange(n) >= 200, F["هايكن آشي الأسبوع"]
+        mid = np.median(yr[200:])
+        print(f"══ {name} · {ds[200]} ← {ds[-1]} · الأسبوعُ هابطٌ {100 * (wk[200:] < 0).mean():.0f}٪ من الأيّام")
+        for nm, base, m in (("أحمر والأسبوعُ هابط", sig < 0, wk < 0), ("أحمر والأسبوعُ هابطٌ ودون خطّ 20", sig < 0, (wk < 0) & (F["خطُّ 20"] < 0)), ("أحمر والأسبوعُ هابطٌ ودون خطّ 200", sig < 0, (wk < 0) & (F["خطُّ 200"] < 0)), ("أحمر والأسبوعُ صاعد", sig < 0, wk > 0),
+                            ("بلا مؤشّرٍ والأسبوعُ هابط", np.ones((n, 78), bool), wk < 0), ("أخضر والأسبوعُ هابط", sig > 0, wk < 0), ("أخضر والأسبوعُ صاعد", sig > 0, wk > 0)):
+            i, k = first(base)
+            u = ok[i] & m[i]
+            i, k = i[u], k[u]
+            if len(i) < 25:
+                print(f"  {nm}: {len(i)} يوماً (قليل)")
+                continue
+            r = C[i, 77] / A[i, k + 1, 0] - 1
+            fair = np.abs(r).mean() / (sg[i, k] * (2 / np.pi) ** .5).mean()                 # كم تحرّك فعلاً مقابل ما سُعّر به
+            h = yr[i] < mid
+            c, q = put(A, C, sg, i, k, px)
+            c2, q2 = put(A, C, sg, i, k, px, max(fair, 1))
+            _, q1 = put(A, C, sg, i, k, px, 1.1)                                             # السوقُ يزيد ثمنَ العقود ‎9٪ في الأسابيع الهابطة (أسعارُ SPY الفعليّة)
+            _, q3 = put(A, C, sg, i, k, px, 1.3)
+            print(f"  {nm}: {len(i)} يوماً · المؤشّرُ إلى الإغلاق {100 * r.mean():+.3f}٪ (t {t(r):+.1f}) · تحرّكُه ÷ المُسعَّر {fair:.2f}")
+            print(f"     بوت {np.median(c):.0f}$: نجح {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.0f}٪ (t {t(q):+.1f}) النصفان {100 * q[h].mean():+.0f} {100 * q[~h].mean():+.0f} · أغلى بـ10٪ {100 * q1.mean():+.0f}٪ (t {t(q1):+.1f}) بلا أفضل خمسة {100 * np.sort(q1)[:-5].mean():+.0f}٪ · بثمن الحركة الفعليّة {100 * q2.mean():+.0f}٪ (t {t(q2):+.1f}) · أغلى بـ30٪ {100 * q3.mean():+.0f}٪ (t {t(q3):+.1f})")
+            if nm == "أحمر والأسبوعُ هابط":
+                print("     كلُّ سنةٍ (أغلى بـ10٪): " + " · ".join(f"{y} {100 * q1[yr[i] == y].mean():+.0f}٪ ({(yr[i] == y).sum()})" for y in sorted(set(yr[i]))))
+            if nm != "بلا مؤشّرٍ والأسبوعُ هابط":
+                cc, p = pair(A, C, sg, i, k, px, 2)
+                x = p / cc
+                print(f"     وعقدا الصعود: نجح {100 * (x > 0).mean():.0f}٪ {100 * x.mean():+.1f}٪ (t {t(x):+.1f})")
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -108,4 +224,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    {"lines": lines, "main": main}.get(os.environ.get("PART"), weekly)()

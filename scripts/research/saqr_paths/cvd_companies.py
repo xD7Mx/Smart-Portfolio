@@ -174,4 +174,5 @@ def main():
             print(f"      {nm}: {line(v[k])}")
 
 
-main()
+if __name__ == "__main__":
+    main()
