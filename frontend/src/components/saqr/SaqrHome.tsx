@@ -1,7 +1,8 @@
 /* ══ ‏D1104 «المحفظة» في صقر الأمريكيّ ══ (المالك 2026-12-22: «واجهةٌ بسيطةٌ جديدةٌ ونظيفةٌ وواضحة» و«لا يكاد يمرّ يومٌ أو نهايةُ أسبوعٍ إلا وبنسبةٍ
    خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ منحناها منذ بدايتها، ثمّ مقياسُ المالك نفسُه: لونُ كلّ أسبوعٍ بعائده، ثمّ ستّةُ أرقامٍ لا غير. */
 import { useMemo, type ReactNode } from "react";
-import { Check, ChevronLeft } from "lucide-react";
+import { Banknote, Check, PieChart, ChevronLeft, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
+import CompanyLogo from "../common/CompanyLogo";
 import { money, smoney, spct, dday, tone, sharesOf, SPX, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -91,6 +92,9 @@ export function Weeks({ rows }: { rows: SWeek[] }) {
   );
 }
 
+/* ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر أيقوناتٍ مثل محفظة الوسيط لإعطاء هويّةٍ بصريةٍ أجمل»): لكلّ رقمٍ أيقونتُه، ولكلّ مركزٍ شعارُ أصله */
+const Fact = ({ I, k, children }: { I: LucideIcon; k: string; children: ReactNode }) => <div><span className="bk-ic" aria-hidden><I size={18} /></span><dt>{k}</dt><dd>{children}</dd></div>;
+
 export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () => void }) {
   const usd = money(s.ccy), susd = smoney(s.ccy), net = s.equity - s.capital;
   const val = s.positions.reduce((a, p) => a + (p.value || 0), 0);
@@ -105,19 +109,19 @@ export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () =
       <SuCurve pts={s.equity_curve || []} base={s.capital} />
       {s.positions.map(p => (
         <button key={p.id} type="button" className="su-openrow" onClick={onTrades} data-role="su-openrow">
-          <span className="su-dot" aria-hidden /><b><Num v={p.rng ? SPX : p.symbol} /></b>
+          <CompanyLogo symbol={p.rng ? "^GSPC" : p.symbol} size={36} /><b><Num v={p.rng ? SPX : p.symbol} /></b>
           <span className="su-note">{p.rng ? p.name : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> عقد</>} · مركز مفتوح</span>
           <b className={"su-end " + tone(p.pl)}><Num v={susd(p.pl)} /> <Num v={spct(p.pl_pct)} className="su-sub" /></b><ChevronLeft size={16} aria-hidden className="su-go" />
         </button>
       ))}
       <Weeks rows={s.weeks || []} />
-      <dl className="su-facts" data-role="su-facts">
-        <div><dt>النقد</dt><dd><Num v={usd(s.cash)} /></dd></div>
-        <div><dt>في السوق</dt><dd><Num v={usd(val)} /></dd></div>
-        <div><dt>رأس المال المخصّص</dt><dd><Num v={usd(s.capital)} /></dd></div>
-        <div><dt>الصفقات المغلقة</dt><dd><Num v={`${s.n_closed}`} /></dd></div>
-        <div><dt>نسبة الفوز</dt><dd>{s.win_rate == null ? <span className="su-na">غير متوفّر</span> : <Num v={`${s.win_rate.toFixed(0)}%`} />}</dd></div>
-        <div><dt>العمولات</dt><dd><Num v={usd(s.fees)} /></dd></div>
+      <dl className="su-facts su-fic" data-role="su-facts">
+        <Fact I={Banknote} k="النقد"><Num v={usd(s.cash)} /></Fact>
+        <Fact I={PieChart} k="في السوق"><Num v={usd(val)} /></Fact>
+        <Fact I={Wallet} k="رأس المال المخصّص"><Num v={usd(s.capital)} /></Fact>
+        <Fact I={ListChecks} k="الصفقات المغلقة"><Num v={`${s.n_closed}`} /></Fact>
+        <Fact I={Target} k="نسبة الفوز">{s.win_rate == null ? <span className="su-na">غير متوفّر</span> : <Num v={`${s.win_rate.toFixed(0)}%`} />}</Fact>
+        <Fact I={Receipt} k="العمولات"><Num v={usd(s.fees)} /></Fact>
       </dl>
     </div>
   );

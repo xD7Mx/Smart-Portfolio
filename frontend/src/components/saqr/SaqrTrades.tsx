@@ -21,6 +21,9 @@ const n2 = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStri
 /* ‏D1105: النطاقُ باسمه «S&P 500 بين 7,310 و7,380» */
 const Name = ({ p }: { p: SPos | SClosed }) => (p.rng ? <><Num v={SPX} /> {p.name}</> : <Num v={nameOf(p)} />);
 const nameOf = (p: SPos | SClosed) => { const o = p.kind === "stock" ? null : parseOption(p.contract); return o ? optionTitle(o) : p.symbol; };
+/* ‏D1168: كلُّ سطرٍ بشعار أصله كما في مراكز الوسيط */
+const Cell = ({ sym, children }: { sym: string; children: ReactNode }) => <><CompanyLogo symbol={sym} size={30} /><span>{children}</span></>;
+const symOf = (p: SPos | SClosed) => (p.rng ? "^GSPC" : p.symbol);
 const pairOf = (p: SPos | SClosed) => !!p.sides?.[0]?.w;   // ‏D1139: عقدان معاً في الأمر الواحد
 const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng && pairOf(p) ? (p.qty === 1 ? "عقدان معاً" : <><Num v={`${2 * p.qty}`} /> {p.qty > 5 ? "عقداً" : "عقود"}</>) : p.rng && p.sides?.length === 1 ? (p.qty === 1 ? "عقد واحد" : p.qty === 2 ? "عقدان" : <><Num v={`${p.qty}`} /> عقود</>) : p.rng ? (p.qty === 1 ? "نطاق واحد" : p.qty === 2 ? "نطاقان" : <><Num v={`${p.qty}`} /> نطاقات</>) : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> {p.qty > 2 && p.qty < 11 ? "عقود" : "عقد"}</>);
 
@@ -39,7 +42,7 @@ function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
         <div className="su-tr hd" role="row"><span role="columnheader">المؤشر</span><span role="columnheader">السعر</span><span role="columnheader">سعر الشراء</span><span role="columnheader">يبقى</span></div>
         {rng && (
           <div className="su-tr" role="row" data-role="su-watch-row" data-idx="SPX">
-            <span role="cell"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · {rl?.skip ? "لا شراء قبل عطلة طويلة" : <>يشتري {s.acct === "live" || (s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</>}</small></span>
+            <span role="cell" className="su-co"><Cell sym="^GSPC"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · {rl?.skip ? "لا شراء قبل عطلة طويلة" : <>يشتري {s.acct === "live" || (s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</>}</small></Cell></span>
             <span role="cell"><Num v={n2(rx.px)} /></span>
             <span role="cell"><b><Num v={n2(rx.at)} /></b></span>
             <span role="cell" className="su-away"><b><Num v={rx.away == null ? "—" : `${rx.away.toFixed(1)}%`} /></b><i aria-hidden><i style={{ width: `${rx.fill * 100}%` }} /></i></span>
@@ -49,7 +52,7 @@ function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
           const x = lv?.idx[i], l = legOf(i, (open && lv && live[i]) || x?.px, x?.buy_at);
           return (
             <div key={i} className="su-tr" role="row" data-role="su-watch-row" data-idx={i}>
-              <span role="cell"><b><Num v={i} /></b><small>{x?.up == null ? "غير متوفّر" : x.up ? "سوق صاعد" : "سوق هابط"}{x?.fund && <> · يشتري <Num v={x.fund} /></>}</small></span>
+              <span role="cell" className="su-co"><Cell sym={i}><b><Num v={i} /></b><small>{x?.up == null ? "غير متوفّر" : x.up ? "سوق صاعد" : "سوق هابط"}{x?.fund && <> · يشتري <Num v={x.fund} /></>}</small></Cell></span>
               <span role="cell"><Num v={n2(l.px)} /></span>
               <span role="cell"><b><Num v={n2(l.at)} /></b></span>
               <span role="cell" className="su-away"><b><Num v={l.away == null ? "—" : `${l.away.toFixed(1)}%`} /></b><i aria-hidden><i style={{ width: `${l.fill * 100}%` }} /></i></span>
@@ -75,7 +78,7 @@ function OpenTrade({ p, s, owner, i, onChart, open }: { p: SPos; s: SaqrState; o
   return (
     <article className="su-pos" data-role="su-pos" data-path={pathOf(p)}>
       <header>
-        <CompanyLogo symbol={p.rng ? "^GSPC" : p.symbol} size={34} />
+        <CompanyLogo symbol={symOf(p)} size={38} />
         <span className="su-pos-t"><b><Name p={p} /></b><small>{qtyOf(p)} · {PATH_NAMES[pathOf(p)]}{byBroker(p) ? <> · نُفّذ في <Num v="IBKR" /></> : null}</small></span>
         <span className={"su-pl " + tone(p.pl)} data-role="su-pos-pl"><b><Num v={spct(p.pl_pct)} /></b><small><Num v={susd(p.pl)} /></small></span>
       </header>
@@ -111,7 +114,7 @@ function ClosedRow({ c, s }: { c: SClosed; s: SaqrState }) {
   return (
     <Fragment>
       <button type="button" className="su-tr" onClick={() => setOpen(v => !v)} aria-expanded={open} data-role="su-closed-row" data-tone={tone(c.pl) || "flat"}>
-        <span><b><Name p={c} /></b><small><Num v={dday(c.closed)} /></small></span>
+        <span className="su-co"><Cell sym={symOf(c)}><b><Name p={c} /></b><small><Num v={dday(c.closed)} /></small></Cell></span>
         <span className="su-wide">{qtyOf(c)}</span>
         <span><Num v={px(c.entry_px)} /></span>
         <span><Num v={px(c.exit_px)} /></span>

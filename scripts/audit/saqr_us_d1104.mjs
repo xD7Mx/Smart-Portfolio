@@ -10,6 +10,7 @@
 //  ٧ مركزُ النطاق بربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه
 //  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
 //  ٩ ‏D1106 · ‏D1155 «كشف الحساب»: مطويٌّ في «الإعدادات» لا في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
+//  ١٠ ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر ايقونات مثل محفظة الوسيط لاعطاء هوية بصرية اجمل»): شعارُ الأصل لكلّ سطرٍ يُرصد أو أُغلق، وأيقونةٌ لكلّ رقمٍ ومسار
 //    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -168,6 +169,9 @@ async function main([label, vp, theme]) {
         && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0", `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من ‎+30٪، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
     const fits = [await fit(page)];
     await shot("dash");
+    /* ‏D1168 */
+    const ic = { legs: await page.locator('[data-role="su-base"] [data-role="su-leg"] .co-logo').count(), facts: await page.locator('[data-role="su-facts"] > div > .bk-ic svg').count() };
+    if (SHOTS) await page.locator('[data-role="su-facts"]').screenshot({ path: `${SHOTS}/us-facts-${vp.width}-${theme}.png` }).catch(() => {});
     await go("trade");
     const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
     const desk = vp.width > 900;
@@ -182,6 +186,8 @@ async function main([label, vp, theme]) {
       `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
     fits.push(await fit(page));
     await shot("trade");
+    Object.assign(ic, await page.evaluate(() => { const all = q => { const e = [...document.querySelectorAll(q)]; return e.length ? e.filter(x => { const l = x.querySelector(".su-co > .co-logo"); if (!l) return false; const a = l.getBoundingClientRect(), b = l.nextElementSibling.getBoundingClientRect(); return a.width >= 24 && a.left >= b.right; }).length + "/" + e.length : "لا سطور"; };
+      return { watch: all('[data-role="su-watch-row"]'), closed: all('[data-role="su-closed-row"]') }; }));
     await page.locator('[data-role="su-books"] [data-book="broker"]').click().catch(() => {}); await sleep(650); await go("dash");   // ‏D1127: مراكزُه في «المحفظة»
     const bk = await T('[data-role="sqb-pos"]');
     say(/S&P 500 عند 7,370 فأعلى/.test(bk) && /عقد نطاق/.test(bk) && !/XSPBW/.test(bk), `${label}: ٤ب ‏D1105 وعقدُ النطاق في «حساب الوسيط» بمعناه لا برمزه`, bk);
@@ -193,6 +199,8 @@ async function main([label, vp, theme]) {
     fits.push(await fit(page));
     await page.locator('[data-role="sqx-path"][data-path="rng"] [role="switch"]').click().catch(() => {}); await sleep(500);
     const sw = await page.locator('[data-role="sqx-path"][data-path="rng"] [role="switch"]').getAttribute("aria-checked").catch(() => "");
+    ic.paths = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-role="su-pane"] [data-role="sqx-path"]')]; return e.filter(x => x.querySelector(".sqx-sum > .bk-ic svg")).length + "/" + e.length; });
+    say(ic.legs === 2 && ic.facts === 6 && ic.watch === "3/3" && ic.closed === "1/1" && ic.paths === "6/6", `${label}: ١٠ ‏D1168 شعارُ الأصل يمينَ كلّ سطرٍ يُرصد أو أُغلق وتحت القلب، وأيقونةٌ لكلّ رقمٍ ولكلّ مسار`, JSON.stringify(ic));
     await page.locator('[data-role="su-extra-open"]').click().catch(() => {}); await sleep(600);
     fits.push(await fit(page));
     say(st0.live === "dip,rng | extra:fwd,gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",

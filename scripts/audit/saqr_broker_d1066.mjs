@@ -13,6 +13,8 @@
 //   ٨ ‏D1101: متى رُبط الأساسيُّ قيل «حساب IBKR الأساسي»، وانتظارُ الموافقة على الجوال يُقال، ولا مفتاحَ أوامرٍ وهو للقراءة
 //   ١٠ ‏D1127 (المالك 2026-12-23: «شاشة الوسيط غير جميلة، أعد تصميمها بشكل احترافي وجميل»): بطاقةُ الحساب ورصيدُها أكبرُ ما في الشاشة، والربطُ مرسومٌ
 //     ينبض وهو قائمٌ وينقطع وهو مفصول، وقسمةُ النقد والمراكز متى كان للمراكز نصيب، وتبويباتُه الثلاثةُ كسائر المحافظ
+//   ١١ ‏D1168 (المالك 2026-12-24: «البطاقة البنفسجية كل شوي تتغير وتتحرك صلحها والخلفيه السوداء لا تواكب التصميم غيرها وضع ايقونة الوسيط IBKR الاصلية»):
+//     القراءةُ الدوريةُ لا تحرّك في البطاقة شيئاً ولا تبهت زرَّها، والفائتةُ لا تقلبها قبل دقيقتين ونصف، ولا حركةَ دائمةً فيها ولا خلفيّةَ سوداء، وشعارُ الوسيط بأحمره وأسوده
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -94,6 +96,10 @@ const VIEWS = {
   wait: { linked: true, connected: false, snapshot: null, stale: null, err: "تنتظر البوّابةُ موافقتك على الدخول في تطبيق IBKR على جوالك", health: { live: true, readonly: true, connected: false, account: null } },
   /* ‏D1127: حسابٌ صغيرٌ ثلثُه في مركز */
   small: { linked: true, connected: true, snapshot: { ...SNAP, summary: { ...SNAP.summary, NetLiquidation: 240, TotalCashValue: 160 } }, stale: null, err: null, health: { readonly: false } },
+  /* ‏D1168: قراءةٌ، والتاليةُ بأرقامٍ أطول ولونٍ آخر، والفائتةُ كما يردّها الخادمُ حين لا تجيب البوّابة: بلا صلاحيةٍ ولا نوعِ حساب */
+  steady: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { live: false, readonly: false } },
+  miss: { linked: true, connected: false, snapshot: null, stale: SNAP, err: "ReadTimeout", health: { linked: true, connected: false, err: "ReadTimeout" } },
+  swing: { linked: true, connected: true, snapshot: { ...SNAP, summary: { ...SNAP.summary, NetLiquidation: 998112.4 }, pnl: { ...SNAP.pnl, daily: -11234.56 } }, stale: null, err: null, health: { readonly: false } },
   /* ‏D1069: وسيطٌ أقدمُ من ‏D1067 — لقطةٌ بلا سجلٍّ ولا ربحِ يوم */
   old: { linked: true, connected: true, snapshot: (({ pnl, history, ...rest }) => rest)(SNAP), stale: null, err: null, health: { readonly: true } },
 };
@@ -108,17 +114,19 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } });
   const paint = () => page.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
-  await page.route("**/api/v1/**", async r => {
+  const hold = { p: null };
+  const wire = async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr/broker/reconnect") { posts.push({ reconnect: true }); return r.fulfill(body({ restarting: true })); }   // ‏D1091
     if (p === "/market/saqr/broker/link") { const b = JSON.parse(r.request().postData() || "{}"); posts.push({ link: b.on }); HELD.v = b.on ? null : new Date().toISOString(); return r.fulfill(body(ST("us"))); }   // ‏D1122
-    if (p === "/market/saqr/broker") { gets.n++; const v = VIEWS[mode]; return r.fulfill(body(HELD.v ? { ...v, connected: false, snapshot: null, stale: v.snapshot, health: { ...v.health, held: HELD.v } } : v)); }
+    if (p === "/market/saqr/broker") { gets.n++; if (hold.p) await hold.p; const v = VIEWS[mode]; return r.fulfill(body(HELD.v ? { ...v, connected: false, snapshot: null, stale: v.snapshot, health: { ...v.health, held: HELD.v } } : v)); }
     if (p === "/market/saqr/settings") { const b = JSON.parse(r.request().postData() || "{}"); posts.push(b); if (b.broker !== undefined) SLEEVE_ON.v = !!b.broker; return r.fulfill(body(ST("us"))); }
     if (p === "/market/saqr") return r.fulfill(body(ST(u.searchParams.get("market") === "sa" ? "sa" : market)));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     if (p === "/auth/me") return r.fulfill(body({ username: "d7m", role: "owner" }));
     return r.fulfill(body([]));
-  });
+  };
+  await page.route("**/api/v1/**", wire);
   const open = async m => {
     mode = m;
     await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
@@ -287,7 +295,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     const on = lum(px(cs('[data-role="sqb-card"]').color)), root = getComputedStyle(document.documentElement), ends = ["--brand-a", "--brand-b"].map(t => (on + .05) / (lum(px(root.getPropertyValue(t).trim())) + .05));
     const card = box('[data-role="sqb-card"]'), nav = box('[data-role="sq-nav-main"]'), pane = box('[data-role="sqb-pane"]');
     return { state: c.dataset.state, tab: c.dataset.tab, tabs: [...c.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.textContent.trim()).join(), has: ["figs", "now", "drill", "pending", "today", "sleeves", "log", "switch", "facts"].filter(k => g(`[data-role="sqb-${k}"]`)).join(),
-      pulse: cs('[data-role="sqb-wire"] i', "::after").animationName, cut: cs('[data-role="sqb-wire"] i').transform, sleep: cs('[data-role="sqb-card"]', "::before").filter, wire: Math.round(box(".bk-fold").height),
+      pulse: g('[data-role="sqb-card"]').getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === Infinity).length, cut: cs('[data-role="sqb-wire"] i').transform, sleep: cs('[data-role="sqb-card"]', "::before").filter, wire: Math.round(box(".bk-fold").height),
       big: parseFloat(cs('[data-role="sqb-fig"][data-k="net"] b').fontSize), max: Math.max(...sizes), ends: Math.min(...ends), bird: !!g('[data-role="sqb-wire"] [data-role="sq-emblem"]'), split: g('[data-role="sqb-split"]')?.textContent.replace(/\s+/g, " ").trim() || "", bar: g('[data-role="sqb-split"] i')?.style.width || "",
       side: card.left >= nav.right && card.left >= pane.right, stack: nav.bottom <= card.top && card.bottom <= pane.top + 1, facts: g('[data-role="sqb-facts"]')?.textContent.replace(/\s+/g, " ").trim() || "" };
   });
@@ -298,14 +306,48 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await open("small"); const v3 = await look();
   if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-small-${theme}.png` }).catch(() => {});
   await page.emulateMedia({ reducedMotion: "reduce" }); const v4 = await look(); await page.emulateMedia({ reducedMotion: "no-preference" });
-  say(v1.state === "live" && v1.pulse === "bkPulse" && v1.cut === "none" && v1.bird && v2.state === "held" && v2.pulse === "none" && /matrix\(0\.45/.test(v2.cut) && /saturate/.test(v2.sleep) && v4.pulse === "none",
-    `${label}: ١٠ ‏D1127 الربطُ مرسومٌ بين صقر والوسيط: ينبض وهو قائم، وينقطع وتخفت البطاقةُ وهو مفصول، ويسكن مع تفضيل تقليل الحركة`, JSON.stringify([v1.pulse, v1.cut, v2.state, v2.cut, v2.sleep, v4.pulse]));
+  say(v1.state === "live" && v1.pulse === 0 && v1.cut === "none" && v1.bird && v2.state === "held" && v2.pulse === 0 && /matrix\(0\.45/.test(v2.cut) && /saturate/.test(v2.sleep) && v4.pulse === 0,
+    `${label}: ١٠ ‏D1127 ‏D1168 الربطُ مرسومٌ بين صقر والوسيط: ساكنٌ وهو قائم بلا حركةٍ دائمة، وينقطع وتخفت البطاقةُ وهو مفصول`, JSON.stringify([v1.pulse, v1.cut, v2.state, v2.cut, v2.sleep, v4.pulse]));
   say(v1.big === v1.max && v1.big >= 34 && v1.ends >= 4.5 && !v1.split && /نقد 66\.7%\s*مراكز 33\.3%/.test(v3.split) && /^66\.6/.test(v3.bar),
     `${label}: ١٠ب والرصيدُ أكبرُ ما في الشاشة وتباينُه ≥ 4.5 على طرفَي التدرّج، وقسمةُ النقد والمراكز متى كان لها نصيب`, JSON.stringify([v1.big, v1.max, +v1.ends.toFixed(1), v3.split, v3.bar]));
   const wide = vp.width > 1000;
   say(v1.tabs === "المحفظة,الصفقات,الإعدادات" && v1.has === "figs,now,drill" && vt.has === "pending,today,sleeves,log" && vr.has === "switch,facts" && /نوع الحساب\s*تجريبي.*الصلاحية\s*قراءة فقط/.test(vr.facts)
       && v1.wire > 40 && (wide ? v1.side && vt.wire === v1.wire : v1.stack && vt.wire < 12 && vt.big < v1.big),
     `${label}: ١٠ج (المالك: «رتّبها كالبقية بثلاث تبويبات») لكلّ تبويبٍ ما يخصّه، ${wide ? "والبطاقةُ كاملةٌ بجانبها" : "والبطاقةُ مختصرةٌ في غير «المحفظة»"}`, JSON.stringify([v1.tabs, v1.has, vt.has, vr.has, vr.facts, v1.wire, vt.wire, v1.big, vt.big, v1.side, v1.stack]));
+
+  /* ‏D1168: البطاقةُ ثابتة — ساعةٌ يُقدّمها الفاحصُ فتقع القراءاتُ الدوريةُ (كلَّ ثلاثين ثانية) أمامه: أثناءَ القراءة، وبعدها بأرقامٍ أخرى، وبعد قراءةٍ فاتت، وبعد ثلاث دقائق */
+  {
+    mode = "steady";
+    const p2 = await ctx.newPage(); p2.setDefaultTimeout(6000);
+    await p2.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_book", "broker"); } catch { /* */ } });
+    await p2.route("**/api/v1/**", wire); await p2.clock.install({ time: new Date(now) });
+    await p2.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 30000 }).catch(() => {});
+    await p2.locator('[data-role="sqb-card"]').waitFor({ timeout: 15000 }).catch(() => {}); await p2.clock.runFor(1500);
+    await p2.evaluate(th => { const el = document.documentElement; el.classList.toggle("light", th === "light"); el.classList.toggle("dark", th === "dark"); }, theme);
+    const see = () => p2.evaluate(() => { const c = document.querySelector('[data-role="sqb-card"]'); if (!c) return null; const o = c.getBoundingClientRect(), b = c.querySelector('[data-role="sqb-refresh"]');
+      const at = s => { const r = c.querySelector(s).getBoundingClientRect(); return [r.right - o.right, r.top - o.top, r.height].map(x => Math.round(x)).join(); };
+      return { place: [Math.round(o.width), Math.round(o.height), ...['[data-role="sqb-name"]', '[data-role="sqb-at"]', '[data-role="sqb-refresh"]', '[data-k="net"] b', '[data-k="day"]', '[data-k="day"] b', '[data-role="sqb-wire"]', '[data-role="sqb-state"]', '.bk-node:first-child', '.bk-node:last-child'].map(at)].join(" "),
+        btn: `${b.disabled ? "معطّل" : "حيّ"} ${getComputedStyle(b).opacity} ${b.querySelector(".spin") ? "يدور" : "ساكن"}`, state: document.querySelector('[data-role="sqb"]').dataset.state, day: c.querySelector('[data-role="sqb-pnl"]').textContent.trim(), ro: c.querySelector('[data-role="sqb-ro"]') ? 1 : 0 }; });
+    const beat = async ms => { const g = gets.n; await p2.clock.runFor(ms); for (let i = 0; i < 30 && gets.n === g; i++) await p2.waitForTimeout(50); await p2.waitForTimeout(250); await p2.clock.runFor(700); };
+    const s0 = await see(); let free; hold.p = new Promise(z => { free = z; }); mode = "swing";
+    await beat(30000); const s1 = await see(); free(); hold.p = null; await p2.waitForTimeout(300); await p2.clock.runFor(700); const s2 = await see();
+    mode = "miss"; await beat(30000); const s3 = await see(); for (let i = 0; i < 6; i++) await beat(30000); const s4 = await see();
+    say(s0 && s0.state === "live" && s0.day === "+$12.50" && s1.btn === "حيّ 1 ساكن" && s1.place === s0.place && s2.day === "-$11,234.56" && s2.place === s0.place && s2.state === "live",
+      `${label}: ١١ ‏D1168 القراءةُ الدوريةُ صامتة: لا يتحرّك في البطاقة موضعٌ ولا يبهت زرُّها، والأرقامُ تتبدّل في مكانها`, JSON.stringify([s0, s1, s2]));
+    say(s3 && s3.state === "live" && s3.place === s0.place && s3.day === "-$11,234.56" && s4.state === "down", `${label}: ١١ب وقراءةٌ واحدةٌ فاتت لا تقلب البطاقة، وبعد ثلاث دقائقَ يُقال «غير متّصل»`, JSON.stringify([s3 && [s3.state, s3.day, s3.place === s0.place], s4 && s4.state]));
+    const mk = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-card"]'), m = c.querySelector('[data-role="ibkr-mark"]'), cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const px = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; }, lum = v => { const f = v.slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+      const root = getComputedStyle(document.documentElement), tk = t => lum(px(root.getPropertyValue(t).trim())), k = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+      const glass = e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopColor, s.borderTopWidth].join(); }, btn = glass(c.querySelector('[data-role="sqb-refresh"]'));
+      return { red: getComputedStyle(m.querySelector(".ibk-r")).fill, ink: getComputedStyle(m.querySelector("stop")).stopColor, rim: getComputedStyle(m.querySelector(".ibk-line")).stroke, svg: m.querySelectorAll("path, circle").length, web: m.querySelectorAll("img, image, use").length, name: m.getAttribute("aria-label"),
+        glass: [...c.querySelectorAll(".bk-node")].filter(e => glass(e) === btn).length,
+        black: [c, ...c.querySelectorAll("*")].filter(e => { const b = px(getComputedStyle(e).backgroundColor); return b[3] > 200 && lum(b) < .03; }).map(e => e.className).join(), tone: Math.min(...["--pos-on", "--neg-on"].flatMap(t => ["--brand-a", "--brand-b"].map(b => k(tk(t), tk(b))))) }; });
+    say(mk.red === "rgb(216, 18, 34)" && mk.ink === "rgb(16, 16, 16)" && mk.rim === "rgb(255, 255, 255)" && mk.name === "Interactive Brokers" && mk.svg === 6 && mk.web === 0 && mk.glass === 2 && mk.black === "" && mk.tone >= 4.5,
+      `${label}: ١١ج شعارُ الوسيط بأحمره وأسوده مرسوماً في التطبيق بحدٍّ أبيض، وأرضيّةُ الأيقونتين أرضيّةُ زرّ «تحديث» نفسُها، ولا خلفيّةَ سوداءَ في البطاقة، ولونا الربح والخسارة ≥ 4.5 عليها`, JSON.stringify(mk));
+    const lg = await page.evaluate(() => ["pos", "nights", "hunts", "cvds", "fasts"].map(k => { const li = [...document.querySelectorAll(`[data-role="sqb-${k}"] > li`)]; return `${k}:${li.length && li.every(x => x.querySelector(".co-logo")) ? li.length : "ناقص"}`; }).join(" "));
+    say(!/ناقص/.test(lg), `${label}: ١١د كلُّ سطرٍ في قوائم الحساب بشعار أصله`, lg);
+    await p2.close();
+  }
 
   /* ‏D1101: الحسابُ الأساسيّ */
   const nm = () => page.evaluate(() => ({ name: document.querySelector('[data-role="sqb-name"]')?.textContent?.trim() || "", ask: document.querySelector('[data-role="sqb-approve"]')?.textContent?.trim() || "",

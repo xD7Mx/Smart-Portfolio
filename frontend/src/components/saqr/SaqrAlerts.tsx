@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { marketApi } from "../../services/api";
+import CompanyLogo from "../common/CompanyLogo";
 import { optionTitle, parseOption } from "../../lib/options";
 import { hhmm, px, spct, tone, dday, type SaqrState } from "./saqr";
 import Fold from "./SaqrFold";
@@ -33,7 +34,7 @@ export default function SaqrAlerts({ s }: { s: SaqrState }) {
           <div className="su-tr hd" role="row"><span role="columnheader">العقد</span><span role="columnheader" className="su-wide">القيمة</span><span role="columnheader">سعر التنبيه</span><span role="columnheader">الآن</span><span role="columnheader">أعلى ما بلغ</span></div>
           {v.rows.map(r => (
             <div key={r.contract} className="su-tr" role="row" data-role="su-alert-row">
-              <span role="cell"><b><Num v={nameOf(r)} /></b><small>{mine.has(r.contract) ? "دخله صقر · " : ""}<Num v={hhmm(r.at)} /></small></span>
+              <span role="cell" className="su-co"><CompanyLogo symbol={r.symbol} size={30} /><span><b><Num v={nameOf(r)} /></b><small>{mine.has(r.contract) ? "دخله صقر · " : ""}<Num v={hhmm(r.at)} /></small></span></span>
               <span role="cell" className="su-wide"><Num v={big(r.prem)} /></span>
               <span role="cell"><Num v={px(r.entry)} /></span>
               <span role="cell" className={"su-res " + tone(r.now_pct)}><b><Num v={spct(r.now_pct)} /></b></span>

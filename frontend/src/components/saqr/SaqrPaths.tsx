@@ -4,7 +4,7 @@
    والأرقامُ من القياس نفسِه (‏scripts/research/saqr_paths · ‏uoa_rule_probe) — لا تُخمَّن. */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Play, Pause, ChevronDown } from "lucide-react";
+import { Play, Pause, ChevronDown, BarChart3, CornerRightUp, MoonStar, Split, TrendingUp, Waves, type LucideIcon } from "lucide-react";
 import { marketApi } from "../../services/api";
 import Toggle from "../common/Toggle";
 import { money, useBook, type SaqrState } from "./saqr";
@@ -58,6 +58,9 @@ const PATHS_SA: P[] = [
     limit: s => (s.hi52?.budget as number) || null },
 ];
 
+/* ‏D1168: لكلّ مسارٍ أيقونتُه في صقر الأمريكيّ — بالمربّع نفسِه الذي لمفتاحي الوسيط */
+const ICON: Record<P["k"], LucideIcon> = { dip: CornerRightUp, rng: MoonStar, fwd: Waves, gap: Split, vol: BarChart3, trend: TrendingUp, hi52: TrendingUp };
+
 /* ‏D1079: حالُ رأس المال — بقوّته الكاملة، أو يتدرّج حتى رأس ماله الأمثل (يعمل مخفَّفاً بقاعدة الربع)، أو ينتظره (عقدٌ بكلفةٍ ثابتة) */
 function capOf(s: SaqrState, k: string, usd: (v: number, d?: number) => string) {
   const c = s.path_caps?.[k];
@@ -84,12 +87,13 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
         const lim = p.limit(s), tx = (s.settings?.day && p.day) || p;
         const cap = capOf(s, p.k, usd);
         const isOpen = open === p.k;
-        const bid = `sqx-b-${market}-${p.k}`;
+        const bid = `sqx-b-${market}-${p.k}`, I = ICON[p.k];
         return (
           <article key={p.k} className="sqx-card card" data-role="sqx-path" data-path={p.k} data-on={on ? "1" : "0"} data-open={isOpen ? "1" : "0"}>
             <header className="sqx-head">
               <button type="button" className="sqx-sum" onClick={() => setOpen(isOpen ? null : p.k)} aria-expanded={isOpen} aria-controls={bid} data-role="sqx-open">
                 <ChevronDown size={16} className="sqx-ic" aria-hidden />
+                {only && <span className="bk-ic" data-side={on ? "in" : undefined} aria-hidden><I size={18} /></span>}
                 <b className="sqx-name">{p.name}</b>
                 {!only && <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>}
                 {cap && !(only && cap.full) && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{cap.at && !cap.full && <> <Num v={cap.at} /></>}</span>}

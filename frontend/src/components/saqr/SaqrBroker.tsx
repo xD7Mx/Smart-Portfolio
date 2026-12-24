@@ -4,8 +4,9 @@
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Bot, Landmark, Link2, Link2Off, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Bot, Link2, Link2Off, RefreshCw } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
+import IbkrMark from "../common/IbkrMark";
 import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
@@ -22,6 +23,8 @@ import type { Session } from "../chart/LiveQuote";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
+const NEAR = 150_000;   // ‏D1168: خمسُ قراءاتٍ دوريةٍ فائتةٍ قبل أن يُقال الانقطاع
+const Idx = () => <CompanyLogo symbol="^GSPC" size={38} />;
 
 const isoDay = (e: string | null) => (e && /^\d{8}$/.test(e) ? `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}` : null);
 /* ‏D1105: عقدُ النطاق (‏XSPBW) بما يعنيه لا برمزه: ‏C يدفع عند درجته فأعلى و‏P دونها — ودرجتُه عُشرُ نقاط المؤشّر */
@@ -119,7 +122,8 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role="sqb-nights">
           {d.rows.map(r => (
-            <li key={`${r.exp}-${r.k}`} className="bk-row flat" data-state={r.state}>
+            <li key={`${r.exp}-${r.k}`} className="bk-row" data-state={r.state}>
+              <Idx />
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
                 <small>جلسة {dayMonth(r.exp)}</small>{r.px != null && <small>الكلفة <Num v={usd(r.px * 100)} /> والمحسوبة <Num v={usd(r.est * 100)} /></small>}</span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
@@ -143,7 +147,8 @@ function Hunt({ d, usd, susd, role, name, children }: { d: HuntView; usd: (v: nu
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role={`${role}s`}>
           {d.rows.map(r => (
-            <li key={`${r.date}-${r.sym}`} className="bk-row flat" data-state={r.state}>
+            <li key={`${r.date}-${r.sym}`} className="bk-row" data-state={r.state}>
+              <CompanyLogo symbol={r.sym} size={38} />
               <span><b>{optionTitle({ root: r.sym, strike: r.strike, type: r.type === "put" ? "put" : "call", expiry: r.expiry })}</b>
                 <small>{dayMonth(r.date)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
               <span className="e">{r.pl != null && r.out != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>بِيع بـ<Num v={usd(r.out * 100)} /></small></> : <small>{HUNT[r.state]}</small>}</span>
@@ -169,7 +174,8 @@ function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role="sqb-cvds">
           {d.rows.map(r => (
-            <li key={`${r.date}-${r.side}`} className="bk-row flat" data-state={r.state}>
+            <li key={`${r.date}-${r.side}`} className="bk-row" data-state={r.state}>
+              {r.side === "green" ? <Idx /> : <CompanyLogo symbol="SPY" size={38} />}
               <span><b><i className={`sqb-hue ${r.side}`} aria-hidden />{r.side === "green" ? <><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</> : <>بوت <Num v="SPY" /> عند <Num v={r.k.toLocaleString("en-US")} /></>}</b>
                 <small>{dayMonth(r.date)}{r.by === "div" && <> · تباعد <Num v="RSI" /></>}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{!r.paid ? "لم يدفع" : r.side === "green" ? <>دفع <Num v={usd(r.paid)} /></> : <>بِيع بـ<Num v={usd(r.paid)} /></>}</small></> : <small>{(r.side === "green" ? NIGHT : HUNT)[r.state]}</small>}</span>
@@ -199,7 +205,8 @@ function Fast({ d, usd, susd }: { d: FastView; usd: (v: number) => string; susd:
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role="sqb-fasts">
           {d.rows.map(r => (
-            <li key={r.date} className="bk-row flat" data-state={r.state}>
+            <li key={r.date} className="bk-row" data-state={r.state}>
+              <Idx />
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
                 <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
@@ -282,6 +289,12 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
   const re = useMutation({ mutationFn: () => marketApi.saqrBrokerReconnect(), onSettled: () => { setRetry(Date.now() + 4 * 60e3); setTimeout(() => q.refetch(), 15e3); } });
   const lost = useRef(false);   // ‏D1129: تعذّرَ الجوابُ مرّةً ⇒ تبقى بطاقتُه حتى يصل، فلا تومض مع كلّ إعادة
   if (v) lost.current = false; else if (q.isError || v === null) lost.current = true;
+  /* ‏D1168 (المالك 2026-12-24: «البطاقة البنفسجية كل شوي تتغيّر وتتحرّك»): القراءةُ الدوريةُ كلَّ ثلاثين ثانيةً صامتة — فالزرُّ لا يبهت ولا يدور إلا
+     بضغطة المالك؛ وقراءةٌ واحدةٌ فاتت لا تقلب البطاقة: تبقى على آخر قراءةٍ بوقتها دقيقتين ونصفاً، ثمّ يُقال الانقطاع */
+  const [busy, setBusy] = useState(false);
+  const again = () => { setBusy(true); q.refetch().finally(() => setBusy(false)); };
+  const good = useRef<{ t: number; live: boolean; ro: boolean; snap: NonNullable<BrokerView["snapshot"]> } | null>(null);
+  if (v?.connected && v.snapshot) good.current = { t: q.dataUpdatedAt, live: !!v.health?.live, ro: v.health?.readonly !== false, snap: v.snapshot };
   if (!owner || (v && !v.linked)) return null;
   /* ‏D1129 (صورةُ المالك 2026-12-23: شاشةٌ فارغةٌ تحت الأسماء): تُفتح قبل جواب الوسيط فتبويباتُها في مكانها وتحتها انتظار، وإن تعذّر الجوابُ قيل ذلك ومعه الإعادة */
   if (!v) {
@@ -294,8 +307,8 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
             <section className="bk-card" role="alert">
               <header className="bk-h">
                 <span className="bk-n"><b>حساب الوسيط</b></span>
-                <button type="button" className="bk-re" data-role="sqb-again" onClick={() => q.refetch()} disabled={q.isFetching}>
-                  <RefreshCw size={15} className={q.isFetching ? "spin" : ""} aria-hidden /> إعادة المحاولة
+                <button type="button" className="bk-re" data-role="sqb-again" onClick={again} disabled={busy}>
+                  <RefreshCw size={15} className={busy ? "spin" : ""} aria-hidden /> إعادة المحاولة
                 </button>
               </header>
               <p className="bk-none">تعذّر الوصول إلى حساب الوسيط حالياً.</p>
@@ -309,11 +322,14 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
     );
   }
   const sl = sq?.sleeves, main = sq?.acct === "live" && Array.isArray(sq.positions) ? sq : null;   // ‏D1133
-  const snap = v.snapshot ?? v.stale;
   const held = (v.health?.held || sl?.held) ?? null;                 // ‏D1122: فصله المالك
-  const live = v.connected && !!v.snapshot && !held;
+  const near = !held && good.current && (v.health?.live ?? good.current.live) === good.current.live && q.dataUpdatedAt - good.current.t < NEAR ? good.current.snap : null;   // ‏D1168
+  const snap = v.snapshot ?? near ?? v.stale;
+  const live = ((v.connected && !!v.snapshot) || !!near) && !held;
+  /* والقراءةُ الفائتةُ لا تقول الصلاحيةَ ولا نوعَ الحساب، فيبقيان كما قالتهما آخرُ قراءة — وكان سطرُ «قراءة فقط» يظهر معها فتطول البطاقة */
+  const ro = near && !v.snapshot ? good.current!.ro : v.health?.readonly !== false, acct = v.health?.live ?? (near ? good.current!.live : false);
   const waking = !live && !held && (re.isPending || Date.now() < retry);
-  const refresh = () => (live ? q.refetch() : re.mutate());
+  const refresh = () => (live ? again() : re.mutate());
   const usd = money(snap?.ccy || "USD"), susd = smoney(snap?.ccy || "USD");
   const sm = snap?.summary;
   const fig = (x: number | null | undefined) => (x == null ? <NA /> : <Num v={usd(x, Math.abs(x) < 10_000 ? 2 : 0)} />);   // ‏D1121: حسابٌ بمئتين يُقرأ بسنتاته
@@ -444,11 +460,11 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
       <div className="bk-top">
       <section className="bk-card" data-role="sqb-card">
         <header className="bk-h" data-role="sqb-head">
-          <span className="bk-n"><b data-role="sqb-name">حساب IBKR {v.health?.live ? "الأساسي" : "التجريبي"}</b>
+          <span className="bk-n"><b data-role="sqb-name">حساب IBKR {acct ? "الأساسي" : "التجريبي"}</b>
             {snap && <small data-role="sqb-at"><Num v={snap.account} /> · {live ? "آخر تحديث" : "آخر قراءة"} <Num v={hhmm(snap.at)} /></small>}</span>
-          <button type="button" className="bk-re" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || q.isFetching || waking || !!held}
+          <button type="button" className="bk-re" data-role="sqb-refresh" onClick={refresh} disabled={re.isPending || busy || waking || !!held}
             aria-label={live ? "تحديث" : "إعادة الاتصال"} title={live ? "تحديث" : "إعادة الاتصال"}>
-            <RefreshCw size={15} className={q.isFetching || waking ? "spin" : ""} aria-hidden /> تحديث
+            <RefreshCw size={15} className={busy || waking ? "spin" : ""} aria-hidden /> تحديث
           </button>
         </header>
         {snap ? <div className="bk-eq">
@@ -456,11 +472,11 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
           <div className="bk-day" data-role="sqb-fig" data-k="day"><small>ربح اليوم</small><b data-role="sqb-pnl">{pl(snap.pnl?.daily)}</b></div>
         </div> : <p className="bk-none" data-role="sqb-none">لا توجد قراءةٌ من الحساب حالياً.</p>}
         <div className="bk-fold"><div><div className="bk-link" data-role="sqb-wire">
-          <span className="bk-node"><SaqrEmblem size={38} live={live} /></span>
+          <span className="bk-node"><SaqrEmblem size={46} /></span>
           <span className="bk-wire"><i aria-hidden /><b className="bk-state" data-role="sqb-state" key={state}>{live ? "متّصل" : held ? "مفصول بطلبك" : waking ? "يعيد الاتصال…" : "غير متّصل"}</b><i aria-hidden /></span>
-          <span className="bk-node" aria-hidden><Landmark size={21} /></span>
+          <span className="bk-node"><IbkrMark /></span>
         </div></div></div>
-        {v.health?.readonly !== false && <small className="bk-ro" data-role="sqb-ro">قراءةٌ فقط</small>}
+        {ro && <small className="bk-ro" data-role="sqb-ro">قراءةٌ فقط</small>}
         {/* ‏D1101: الدخولُ إلى الأساسيّ بموافقةٍ على جوال المالك — وهي وحدَها ما يُطلب منه هنا */}
         {!live && !held && v.health?.live && <p className="bk-ask" data-role="sqb-approve">اضغط «تحديث»، ثم وافق على الدخول في تطبيق IBKR على جوالك.</p>}
       </section>

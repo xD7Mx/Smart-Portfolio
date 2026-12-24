@@ -7,6 +7,7 @@
    — ومتى اشترى امتلأ القوسان بلون ربح المركز أو خسارته وصار الرقمُ في القاعدة ربحَه.
    وفي «المحفظة» يُعرض كاملاً؛ وفي غيرها على الجوّال شريطاً نابضاً بسطره ورقمه، فيُقرأ ما تحته بلا تمرير — والشاشةُ العريضةُ تعرضه كاملاً دائماً. */
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import { useLive, type Session } from "../chart/LiveQuote";
 import { dipLevels, dipRuns, rngLevels, rngRuns, sharesOf, spct, tone, usd, SPX, type SaqrState } from "./saqr";
@@ -114,7 +115,7 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
   const edge = (x: "C" | "P") => { const k = pos?.sides?.find(z => z.right === x)?.k; return k == null ? "—" : (k * 10).toLocaleString("en-US"); };
   const side = (name: string, v: string) => <span className="su-leg"><small>{name}</small><b><Num v={v} /></b></span>;
   const spot = (open && live["^GSPC"]) || rl?.px, bound = (x: "C" | "P", name: string) => (edge(x) === "—" ? side("المؤشر الآن", spot ? Math.round(spot).toLocaleString("en-US") : "—") : side(name, edge(x)));   // ‏D1115: للعقد الواحد حدٌّ واحد
-  const leg = (l: Leg) => <span className="su-leg" data-role="su-leg" data-idx={l.idx} data-k={l.k}><small>{l.k === "rng" ? "إن صعد " : "إن نزل "}<Num v={l.idx} /></small><b><Num v={l.away == null ? "—" : `${l.away.toFixed(1)}%`} /></b></span>;
+  const leg = (l: Leg) => <span className="su-leg" data-role="su-leg" data-idx={l.idx} data-k={l.k}><CompanyLogo symbol={l.k === "rng" ? "^GSPC" : l.idx} size={24} /><small>{l.k === "rng" ? "إن صعد " : "إن نزل "}<Num v={l.idx} /></small><b><Num v={l.away == null ? "—" : `${l.away.toFixed(1)}%`} /></b></span>;
   const say = <><b data-role="su-title">{p.title}</b>{p.sub && <span data-role="su-sub">{p.sub}</span>}</>;
   const mark = { "data-mode": p.mode, "data-tone": pos ? tone(pos.pl) || "flat" : undefined, "data-beat": p.beat || undefined, style: { "--beat": `${p.beat || 4.8}s` } as CSSProperties };
   return (
