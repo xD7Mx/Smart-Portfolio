@@ -38,7 +38,7 @@ def pivots(x, side, L=5, R=2):
     return out
 
 
-def read(h, l, c, trend, p=14, keep=3, R=2, gap=(5, 40)):
+def read(h, l, c, trend, p=14, keep=3, L=5, R=2, gap=(5, 40)):
     """‏trend: جهةُ الترند لكلّ شمعة. و‏keep: كم شمعةً تبقى الإشارةُ الحادثةُ قائمة."""
     n, r = len(c), rsi(c, p)
     m, F = ema(r, 9), {}
@@ -48,7 +48,7 @@ def read(h, l, c, trend, p=14, keep=3, R=2, gap=(5, 40)):
     ev["RP"][(was < 45) & (r >= 45) & (trend > 0)], ev["RP"][(was > 55) & (r <= 55) & (trend < 0)] = 1, -1
     ev["RX"][(was < 30) & (r >= 30)], ev["RX"][(was > 70) & (r <= 70)] = 1, -1
     for sd, x in ((1, l), (-1, h)):
-        P, Q = pivots(x, sd), pivots(r, -sd)
+        P, Q = pivots(x, sd, L, R), pivots(r, -sd, L, R)
         for a, b in zip(P, P[1:]):
             if gap[0] <= b - a <= gap[1]:
                 if sd * x[b] < sd * x[a] and sd * r[b] > sd * r[a]:

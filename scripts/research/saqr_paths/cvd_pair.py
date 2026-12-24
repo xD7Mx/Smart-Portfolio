@@ -308,6 +308,51 @@ def rsis():
         print(f"  {good}/{sum(1 for y in z if y)} {'أخضر' if sd > 0 else 'أحمر'} · {fr} · {RT.NAMES[k]} · {wn}: " + " | ".join("—" if not y else f"{y[2]:.0f}/سنة {100 * y[0].mean():+.3f}٪ ({t(y[0]):+.1f}) ⇒ {100 * (y[1] > 0).mean():.0f}٪ {100 * y[1].mean():+.0f}٪ ({t(y[1]):+.1f})" for y in z))
 
 
+def hidden():
+    """أقوى ما في rsis(): دايفرجنس خفيّ صاعد مع الترند على 5 دقائق والأسبوعُ أخضر ⇐ عقدا الصعود. هل يزيد على شراءٍ بلا إشارةٍ في الساعة نفسِها؟ وهل يثبت بغير هذه الأرقام؟ وكم يوماً يزيد على مسار CVD؟"""
+    import rsi_trend as RT
+    V = O.vix()
+    keys, out, yr = sorted(V), {}, {}
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    grid = [(5, 2, 14, 200, 1), (3, 2, 14, 200, 1), (8, 2, 14, 200, 1), (5, 3, 14, 200, 1), (5, 2, 9, 200, 1), (5, 2, 21, 200, 1), (5, 2, 14, 100, 1), (5, 2, 14, 400, 1), (5, 2, 14, 200, 3)]
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        X, last = M.bars(A, 1)
+        day = np.arange(n) >= 200
+        base = {}
+        for j in range(LO, 53):                                                 # الشراءُ في الدقيقة نفسِها كلَّ يومٍ أسبوعُه أخضر
+            i = np.where(day & (wk > 0))[0]
+            cc, p = pair(A, C, sg, i, np.full(len(i), j), px, 2, dear=.97)
+            base[j] = ((p - 3) / (cc + 3)).mean()
+        for g in grid:
+            L, R, q, e, kp = g
+            F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], e)), p=q, L=L, R=R, keep=kp)
+            b = (F["DH2"][last] > 0) & (wk > 0)[:, None]
+            b[:, :LO] = b[:, 53:] = False
+            i = np.where(b.any(1) & day)[0]
+            j = b[i].argmax(1)
+            for dear in (.97, .93):
+                cc, p = pair(A, C, sg, i, j, px, 2, dear=dear)
+                x = (p - 3) / (cc + 3)
+                out.setdefault((g, dear), {})[name] = x
+                if dear == .97:
+                    out.setdefault((g, "زيادة"), {})[name] = x - np.array([base[k] for k in j])
+                    if g == grid[0]:
+                        green = np.array([(sig[a, LO:53] > 0).any() for a in i])
+                        out[("في غير يوم CVD الأخضر", .97)] = {**out.get(("في غير يوم CVD الأخضر", .97), {}), name: x[~green]}
+                        out[("في يوم CVD الأخضر", .97)] = {**out.get(("في يوم CVD الأخضر", .97), {}), name: x[green]}
+                        for a, z in zip(i, x):
+                            yr.setdefault(str(ds[a])[:4], []).append(z)
+    print("══ الأعمدة: " + " | ".join(names) + " · (قاعٌ قبله، بعده، RSI، متوسّطُ الترند، بقاءُ الإشارة) ثمّ السعر")
+    for k, v in out.items():
+        print(f"  {k}: " + " | ".join(f"{len(x)} {100 * (x > 0).mean():.0f}٪ {100 * x.mean():+.1f}٪ ({t(x):+.1f})" for x in v.values()))
+    print("══ كلُّ سنةٍ في كلّ العيّنات: " + " · ".join(f"{y} {len(x)}ع {100 * (np.array(x) > 0).mean():.0f}٪ {100 * np.mean(x):+.0f}٪" for y, x in sorted(yr.items())))
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -345,4 +390,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow}.get(os.environ.get("PART"), rsis)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis}.get(os.environ.get("PART"), hidden)()
