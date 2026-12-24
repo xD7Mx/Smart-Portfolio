@@ -65,8 +65,8 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
         { date: "2026-12-24", exp: "2026-12-28", k: 7240, w: 1, qty: 1, state: "done", px: 0.7, paid: 0, pl: -72.4 }] },
     flow_put: { n: 1, wins: 1, pl: 278.7, rows: [{ date: "2026-12-29", sym: "SPY", type: "put", strike: 696, expiry: "2026-12-29", state: "closed", px: 0.9, out: 3.7, pl: 278.7 }] },
     /* ‏D1130 */
-    drill_idx: { clean: 2, need: 10, done: false, why: null, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", px: 0.8, paid: null, pl: null },
-      { k: 7250, exp: "2026-12-24", state: "done", px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "done", px: 0.83, paid: 0, pl: -83.18 }] } } : null });
+    drill_idx: { clean: 12, need: 30, nights: 2, need_nights: 5, done: false, why: null, cmp: { sent: 14, filled: 12, refused: 1, unfilled: 1, settled: 12, theory: 61.4, actual: 44.18, dev: { min: -2, p25: 1, p50: 2, p75: 3, max: 4 } }, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", est: 0.84, px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", est: 0.78, px: 0.8, paid: null, pl: null },
+      { k: 7250, exp: "2026-12-24", state: "done", est: 0.77, px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "refused", est: 0.71, px: null, paid: null, pl: null }, { k: 7230, exp: "2026-12-24", state: "done", est: 0.8, px: 0.83, paid: 0, pl: -83.18 }] } } : null });
 const HELD = { v: null };                                          // ‏D1122: الربطُ مفصولٌ بأمر المالك
 const SLEEVE_ON = { v: true };
 const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
@@ -213,11 +213,20 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   const nx = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-drill-idx"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-nights"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
     return { head: t(c.querySelector("header")), on: c.querySelectorAll(".su-steps li.on").length, rows: li.map(t), last: t(c.querySelector(".su-exit")), two: pl.length === 2 && getComputedStyle(pl[0]).color !== getComputedStyle(pl[1]).color,
-      over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
+      over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign, seg: Math.min(...[...c.querySelectorAll(".su-steps li")].map(e => e.offsetWidth)),
+      nights: t(c.querySelector('[data-role="sqb-nights-n"]')), shut: c.querySelector('[data-role="sqb-cmp"]')?.dataset.open, cmpH: c.querySelector('[data-role="sqb-cmp"] .su-fold-b')?.offsetHeight }; });
   if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-idx-${theme}.png` }).catch(() => {});
-  say(nx && /^امتحان العقد اليومي\s*2 من 10/.test(nx.head) && nx.on === 2 && nx.rows.length === 4 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الكلفة \$80\.00\s*بانتظار الحسم$/.test(nx.rows[1])
-      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[3]) && nx.two && /^خمسة أوامر على S&P 500 .*تُحسم بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
+  say(nx && /^امتحان العقد اليومي\s*12 من 30/.test(nx.head) && nx.on === 12 && nx.seg >= 4 && /^الليالي المكتملة 2 من 5$/.test(nx.nights) && nx.rows.length === 5 && /7,270 فأعلى.*جلسة 28 ديسمبر\s*لم يُشترَ$/.test(nx.rows[0]) && /الكلفة \$80\.00 والمحسوبة \$78\.00\s*بانتظار الحسم$/.test(nx.rows[1]) && /7,240 فأعلى.*رُفض$/.test(nx.rows[3])
+      && /\+\$20\.82\s*دفع \$100\.00$/.test(nx.rows[2]) && /-\$83\.18\s*لم يدفع$/.test(nx.rows[4]) && nx.two && /^خمسة أوامر على S&P 500 .*تُحسم بإغلاق الجلسة التالية/.test(nx.last) && nx.over <= 1 && nx.font >= 9.5 && nx.align === "right",
     `${label}: ٦د ‏D1130 «امتحان العقد اليومي»: عددُه، وكلُّ عقدٍ بدرجته وثمنه وما دفع أو حاله`, JSON.stringify(nx));
+  /* ‏D1158: النظريُّ في مقابل الفعليّ مطويٌّ، ويُفتح: الأرقامُ الثلاثةُ وما لم يُنفَّذ وما رُفض وتوزيعُ الانحراف */
+  await page.locator('[data-role="sqb-cmp-open"]').click(); await page.waitForTimeout(450);
+  const cm = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cmp"]'), t = e => e.textContent.replace(/\s+/g, " ").trim();
+    return { open: c.dataset.open, h: c.querySelector(".su-fold-b").offsetHeight, cells: [...c.querySelectorAll("dl > div")].map(t), over: c.scrollWidth - c.clientWidth }; });
+  if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-cmp-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sqb-cmp-open"]').click(); await page.waitForTimeout(400);
+  say(nx && nx.shut === "0" && nx.cmpH === 0 && cm.open === "1" && cm.h > 60 && cm.over <= 1 && cm.cells.join("|") === "النظري+$61.40|الفعلي+$44.18|الفرق-$17.22|نُفّذ12 من 14|لم يُشترَ1|رُفض1|الأدنى-$2.00|الوسيط+$2.00|الأعلى+$4.00",
+    `${label}: ٦هـ ‏D1158 «الربح النظري والفعلي» مطويٌّ ويُفتح: الربحان وفرقُهما، وما لم يُشترَ وما رُفض، وانحرافُ الثمن`, JSON.stringify(cm));
   /* ‏D1131: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله */
   const hu = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-hunt"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-hunts"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());

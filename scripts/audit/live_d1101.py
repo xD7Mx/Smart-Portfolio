@@ -387,11 +387,11 @@ left = [p.name for p in (W / ".ibkr").iterdir() if "realPass9!" in p.read_text()
 leak = [w for w in ("realUser9", "realPass9!", "demoUser7", "demoPass7!", "U1234567", "f" * 32, "U1•••67") if w.lower() in out.lower()]
 check(not leak and not left and not re.search(r"\d[\d,]*\.\d", "\n".join(x[1] for x in (a1, a2, a3, a4, a5))), "٥ه لا اسمَ ولا كلمةَ ولا بصمةَ ولا مبلغَ من الأساسيّ في السجلّ، ولا نسخةَ من كلمته بعد العودة", leak or left)
 READY = mod("sp_ready", "scripts/ops/ibkr_ready.py")
-full = {"clean": 10, "done": True}
+full = {"clean": 30, "nights": [1] * 5, "done": True}
 held = {"positions": [{"bk": {"state": "held"}}]}
-why = [READY.reasons(*x) for x in (("live", {}, full), ("live", {}, {"clean": 9}), ("live", {}, {}), ("live", held, full), ("live", {"dip_q": {"side": "BUY"}}, full), ("paper", held, {}), ("paper", {}, {}),
+why = [READY.reasons(*x, True, True) for x in (("live", {}, full), ("live", {}, {"clean": 29, "nights": [1] * 5}), ("live", {}, {}), ("live", held, full), ("live", {"dip_q": {"side": "BUY"}}, full), ("paper", held, {}), ("paper", {}, {}),
                                    ("live", {"closed": [{"bk": {"state": "closing"}}]}, full), ("live", {"closed": [{"bk": {"state": "closed"}}]}, full))]
-check([bool(x) for x in why] == [False, True, True, True, True, True, False, True, False] and why[1] == ["امتحانُ العقد اليوميّ 9 من 10"], "٥و لا يُربط الأساسيُّ قبل عشر عمليّاتٍ من العقد اليوميّ بلا خطأ (‏D1133)، ولا يُبدَّل حسابٌ وفيه لصقر سهمٌ أو أمر", why[1])
+check([bool(x) for x in why] == [False, True, True, True, True, True, False, True, False] and why[1] == ["امتحانُ العقد اليوميّ 29 من 30 في 5 من 5 ليالٍ"], "٥و لا يُربط الأساسيُّ قبل ثلاثين عمليّةً من العقد اليوميّ بلا خطأ (‏D1133)، ولا يُبدَّل حسابٌ وفيه لصقر سهمٌ أو أمر", why[1])
 from app.services import broker_drill as BS          # noqa: E402
 from app.services import broker_drill_idx as BD      # noqa: E402
 import contextlib                                    # noqa: E402
@@ -400,6 +400,8 @@ import io                                            # noqa: E402
 
 def ready(idx, shares):
     BD.save({**BD.load(), **idx})
+    READY._write("live_word", {})                                # ‏D1158: والكلمةُ والمراجعةُ حاضرتان — فالمقيسُ هنا الامتحانان
+    READY._write("live_review", {"done": idx.get("done", "2026-12-31")})
     BS.save({**BS.load(), **shares})
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -407,9 +409,9 @@ def ready(idx, shares):
     return rc, buf.getvalue().strip()
 
 
-r0, r1, r2 = ready({"clean": 4}, {"clean": 10, "done": "2026-12-20"}), ready({"clean": 10, "done": "2026-12-31"}, {"clean": 6, "done": None, "hold": {"TQQQ": {}}}), ready({}, {"clean": 10, "done": "2027-01-07", "hold": {}})
-check(r0 == (1, "✘ امتحانُ العقد اليوميّ 4 من 10") and r1[0] == r2[0] == 0 and "امتحانُ مزاد الأسهم 6 من 10" in r1[1] and "الارتداد" in r1[1] and "مزاد" not in r2[1],
-      "٥ز والعشرُ عشرُ العقد اليوميّ: اكتمالُ امتحان الأسهم وحده لا يفتح الربط، ونقصُه لا يمنعه ويُقال ما ينتظره", [r0, r1, r2])
+r0, r1, r2 = ready({"clean": 4, "nights": ["2026-12-23"]}, {"clean": 10, "done": "2026-12-20"}), ready({"clean": 30, "nights": ["1", "2", "3", "4", "5"], "done": "2026-12-31"}, {"clean": 6, "done": None, "hold": {"TQQQ": {}}}), ready({}, {"clean": 10, "done": "2027-01-07", "hold": {}})
+check(r0[0] == 1 and "امتحانُ العقد اليوميّ 4 من 30 في 1 من 5 ليالٍ" in r0[1] and r1[0] == r2[0] == 0 and "امتحانُ مزاد الأسهم 6 من 10" in r1[1] and "الارتداد" in r1[1] and "مزاد" not in r2[1],
+      "٥ز والامتحانُ امتحانُ العقد اليوميّ: اكتمالُ امتحان الأسهم وحده لا يفتح الربط، ونقصُه لا يمنعه ويُقال ما ينتظره", [r0, r1, r2])
 
 # ٦ مهامُّ الخادم
 ops = rd(".github/workflows/ops.yml")

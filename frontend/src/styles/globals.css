@@ -6127,6 +6127,8 @@ html.light .bk-card .bk-node svg { color: var(--brand-ink); }
 .bk-sw[data-on="1"] .bk-ic, .bk-ic[data-side="in"] { color: var(--brand-ink); } .bk-ic[data-side="out"] { color: var(--ink); }
 html.light .bk-ic svg { color: inherit; }
 .bk-of { font-size: 13.5px; font-weight: 700; color: var(--ink-muted); } .bk-of b { font-size: 24px; font-weight: 900; line-height: 1; color: var(--ink); } .bk-steps { gap: 5px; } .bk-steps li { height: 9px; }
+/* ‏D1158: ثلاثون عمليةً في صفٍّ واحد، والمقارنةُ مطويّةٌ تحتها */
+.bk-steps.many { gap: 2px; } .bk-steps.many li { border-radius: 3px; } .sqb-cmp { padding: 4px 0 14px; } .sqb-dev { padding-bottom: 6px; }
 /* ‏D1154: مالُ الخطّة السريعة بين بدايتها (العلامة) وهدفها */
 .bk-run { position: relative; height: 10px; border-radius: 10px; background: var(--track); overflow: hidden; } .bk-run i { position: absolute; inset: 0; border-radius: inherit; background: var(--pos-ink); transform-origin: right center; transition: transform .7s cubic-bezier(.22,.8,.3,1); } .bk-run em { position: absolute; inset-block: 0; width: 2px; background: var(--ink); opacity: .55; }
 @media (prefers-reduced-motion: reduce) { .bk-run i { transition: none; } }

@@ -3,7 +3,7 @@
 
 حسابٌ وهميٌّ كحساب IBKR أمامه حدودُ الوسيط الحقيقيّة وشيفرةُ صقر نفسُها، ويُدار دقيقةً دقيقةً على أيّام التداول الآتية — وبينها جلسةٌ مختصرةٌ وعطلتان:
 
-  ١ خمسةُ أوامرَ في الليلة (‏D1136 · ‏D1137) وسادسٌ يعوّض ما لم يُشترَ في التي قبلها (‏D1145) بحدودٍ متجاورة، في كلٍّ عقدان يقبلهما الوسيط، حتى عشر عملياتٍ نظيفة ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وبالإغلاق الرسميّ
+  ١ خمسةُ أوامرَ في الليلة (‏D1136 · ‏D1137) وسادسٌ يعوّض ما لم يُشترَ في التي قبلها (‏D1145) بحدودٍ متجاورة، في كلٍّ عقدان يقبلهما الوسيط، حتى يكتمل العددُ ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وبالإغلاق الرسميّ
   ٢ القراءةُ والدرجةُ والأمرُ والحسمُ من ‏saqr_range و‏saqr_spread — لا طريقَ ثانياً، وحدُّ المسار محفوظٌ مع كلّ أمر
   ٣ ما طلب السوقُ فيه أكثرَ من الحدّ لا يُعدّ خطأً ولا عملية، ويُلغى أمرُه بعد الإغلاق
   ٤ أمرٌ لم يصل، وعقدٌ نُفّذ وليس في الحساب، وعقدٌ بقي بعد انتهائه: يبدأ العدُّ من جديدٍ بسببه
@@ -42,6 +42,8 @@ BR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
+REAL = BX.NEED, BX.NIGHTS
+BX.NEED, BX.NIGHTS = 10, 2                            # ‏D1158: العددُ ثلاثون في خمس ليالٍ (‏exam_d1158.py) — وهنا الآليّةُ نفسُها بليلتين
 fail = 0
 
 
@@ -176,7 +178,7 @@ o, r = A.log[0], rows[0]
 want = RG.one(7310.0, 12.0, down=RG.HOT_DOWN)
 src = (ROOT / "backend/app/services/saqr_spread.py").read_text(encoding="utf-8")
 mine = (ROOT / "backend/app/services/broker_drill_idx.py").read_text(encoding="utf-8")
-check(o == SS.order(r, r) and r["k"] == want["k"] and o["ref"] == "saqr:test:idx-2026-12-23-a:in" and o["qty"] == 1 and o["lmt"] == BX.LIMIT == 0.95 and r["rule"] == SS.one(7310.0, 12.0, down=RG.HOT_DOWN)["cap"] < BX.LIMIT
+check(o == SS.order(r, r) and r["k"] == want["k"] and o["ref"] == "saqr:test:idx-2026-12-23-a:in" and o["qty"] == 1 and o["lmt"] == BX.LIMIT == 0.95 and REAL == (30, 5) and r["rule"] == SS.one(7310.0, 12.0, down=RG.HOT_DOWN)["cap"] < BX.LIMIT
       and rows[4]["rule"] == SS.limit(7310.0, 12.0, 729) < r["rule"] and mine.count("BK.place(") == 1 and "BK.place(SS.order(" in mine and all(f"RG.{f}(" in mine for f in ("read", "one", "close_of")) and all(f"SS.{f}(" in mine for f in ("filled", "inside", "held", "paid", "limit"))
       and '"XSP' not in mine and "RG.one(" in src, "٢ القراءةُ والدرجةُ والإغلاقُ من مسار صقر، والأمرُ والتنفيذُ والحسمُ من عقديه — وحدُّ المسار محفوظٌ مع الأمر", [o, r["rule"]])
 
@@ -199,7 +201,7 @@ d = run(DAYS[:1], A)
 A.ask = 0.78
 d = run(DAYS[1:9], A, fresh=False)
 six = [r for r in d["rows"] if r["date"] == "2026-12-24"]
-check(d["clean"] == 10 and d["done"] and len(d["rows"]) == 11 and [r["k"] for r in six] == [727, 726, 728, 725, 729, 730] and all(r["state"] == "done" for r in six) and ["ask" in r for r in six] == [True] * 5 + [False]
+check(d["clean"] == 10 and d["done"] and len(d["rows"]) == 11 and [r["k"] for r in six] == [727, 726, 728, 725, 729, 730] and all(r["state"] == "done" for r in six) and all("ask" in r for r in six)
       and len(BX.view()["rows"]) == 6 and len({r["date"] for r in d["rows"]}) == 2, "٣د وما لم يُشترَ في ليلةٍ يُعوَّض بسادسٍ في التالية — فتكتمل العشرُ في ليلتين", [d["clean"], [(r["date"], r["k"], r["state"]) for r in d["rows"]]])
 
 

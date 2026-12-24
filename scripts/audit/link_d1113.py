@@ -7,7 +7,7 @@
   ٣ الأوامر: لا تُفتح في التطبيق إلا بعد الدخول واجتياز الفحص — وما فات منهما لا يفتحها، ولا يطلب موافقةً أخرى
   ٤ الانقطاعُ في منتصف التبديل (خمسةُ مواضع): لا أمرَ يخرج، و‏link وحدها تعيد التجريبيَّ ولا تترك من كلمة الأساسيّ شيئاً
   ٥ السرّ: لا في سطر أمرٍ ولا سجلٍّ ولا ملفٍّ غيرِ ملفَّيه، وملفّاه لصاحبهما وحده
-  ٦ كلمةُ المالك (‏word): تُغني عن عدد صفقات الامتحان أربعاً وعشرين ساعة، ولا تُغني عن أن يكون صقر بلا سهمٍ ولا أمر — ومنه أمرُ النطاق اليوميّ.
+  ٦ كلمةُ المالك (‏word): أربعٌ وعشرون ساعة، وتُغني عن عدد عمليات الامتحان في سؤال الأساسيّ بلا أمرٍ وحده (‏D1158)، ولا تُغني عن أن يكون صقر بلا سهمٍ ولا أمر — ومنه أمرُ النطاق اليوميّ.
     ونطاقٌ اشتُري لا يمنع الربط: لا أمرَ له بعد شرائه، ويُحسم بإغلاق المؤشّر الرسميّ والأساسيُّ مربوط، بلا أن يُقال إنه بِيع
   ٧ البداية (‏us:cash): بنقد الحساب الأساسيّ كما تقوله IBKR، ولا يُطبع — وغيرُ متّصلٍ أو تجريبيٌّ أو بغير الدولار أو خارج الحدّ لا يغيّر شيئاً
 """
@@ -281,10 +281,10 @@ at.unlink(missing_ok=True)
 live_.append(R.worded())
 held = {"positions": [{"bk": {"state": "held"}}]}
 night = {"positions": [{"rng": True, "bk": {"state": "held"}}]}   # نطاقُ الليلة: يحسمه إغلاقُ المؤشّر الرسميّ بلا أمر
-hard = [bool(R.reasons("live", x, midway, True)) for x in (flat, held, {"dip_q": {"side": "BUY"}}, {"rng_q": {"qty": 1}}, {"bk_left": held["positions"]}, night)]
-soft = [bool(R.reasons("live", flat, midway)), bool(R.reasons("live", flat, {"done": True})), bool(R.reasons("paper", {"rng_q": {"qty": 1}}, {}))]
-check(live_ == [True, True, False, False, False, False] and hard == [False, True, True, True, True, False] and soft == [True, False, True] and "1 من 10" in buf.getvalue() and "حُسم منه 2" in buf.getvalue()
-      and "لم يُحسم في التجريبيّ" in buf.getvalue() and free == 0 and "يجوز التبديل بكلمة المالك" in buf.getvalue() and "71" not in buf.getvalue(), "٦ كلمةُ المالك ليومٍ واحدٍ تُغني عن عدد العمليّات وحده — لا عن سهمٍ أو أمرٍ لم ينته", f"{live_} · {hard}")
+hard = [bool(R.reasons("ask", x, midway, True)) for x in (flat, held, {"dip_q": {"side": "BUY"}}, {"rng_q": {"qty": 1}}, {"bk_left": held["positions"]}, night)]
+soft = [bool(R.reasons("live", flat, midway, True, True)), bool(R.reasons("live", flat, {"done": True}, True, True)), bool(R.reasons("paper", {"rng_q": {"qty": 1}}, {}))]
+check(live_ == [True, True, False, False, False, False] and hard == [False, True, True, True, True, False] and soft == [True, False, True] and "1 من 30" in buf.getvalue() and "حُسم منه 2" in buf.getvalue()
+      and "لم يُحسم في التجريبيّ" in buf.getvalue() and free == 1 and "يجوز التبديل" not in buf.getvalue() and "المراجعةُ المستقلّة" in buf.getvalue() and "71" not in buf.getvalue(), "٦ كلمةُ المالك ليومٍ واحد، ولا تفتح الأساسيَّ وحدها (‏D1158) — وتُغني عن عدد العمليّات في سؤاله بلا أمر، لا عن سهمٍ أو أمرٍ لم ينته", f"{live_} · {hard}")
 from app.core.config import settings         # noqa: E402
 from app.services import broker_ibkr as BK   # noqa: E402
 from app.services import broker_mirror as BM  # noqa: E402

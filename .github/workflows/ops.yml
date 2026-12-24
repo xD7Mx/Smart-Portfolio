@@ -448,9 +448,9 @@ jobs:
               # ‏D1064: البوّابةُ تُبنى من مثبّت IBKR الرسميّ وتدخل بالحساب التجريبيّ للقراءة فقط — وبلا سرَّين فحصُ بناءٍ لا يكتب شيئاً
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               # ‏D1101: ‏live الحسابُ الأساسيُّ قراءةً · live-orders أوامرُه · live-readonly إيقافُها — وكلُّ خطوةٍ بقرارٍ من المالك
-              # ‏D1113: ‏word كلمةُ المالك ليومٍ واحد — يُربط قبل اكتمال عشر صفقات الامتحان
+              # ‏D1113: ‏word كلمةُ المالك ليومٍ واحد · ‏D1158: ‏review المراجعةُ المستقلّة بعد اكتمال الامتحان — ولا يُربط الأساسيُّ إلا بالثلاثة معاً
               # ‏D1151: ‏live-ask يسأل الأساسيَّ بلا أمرٍ ويعود إلى التجريبيّ وحده
-              case "$P" in ""|link|smoke|word|live|live-ask|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو word أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
+              case "$P" in ""|link|smoke|word|review|live|live-ask|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو word أو review أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
               bash scripts/ops/ibkr_setup.sh "${P:-link}" ;;
             ibkr_order_test)
               # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)

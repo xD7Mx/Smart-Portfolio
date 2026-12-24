@@ -14,15 +14,17 @@
 #   ولا يُبدَّل الحسابُ ولصقر فيه سهمٌ أو أمر، ولا إلى الأساسيّ قبل اكتمال امتحان التنفيذ (‏ibkr_ready.py). ولا يُطبع من الأساسيّ رقمٌ واحد.
 #   وأوّلُ دخولٍ لم يكتمل (كلمةُ مرورٍ خاطئةٌ أو موافقةٌ فاتت) يُعيد كلَّ شيءٍ إلى التجريبيّ كما كان — فلا تتكرّر محاولةُ دخولٍ فاشلةٍ على حساب المالك.
 # ‏D1113 (المالك 2026-12-22: «لو أعجبتني نتيجةُ اليوم سندخل بالحساب الأساسيّ غداً بدلاً من التجريبيّ»): ‏word يسجّل كلمتَه ليومٍ واحدٍ فيُربط قبل اكتمال
-#   عشر الصفقات — ولا يُسقط غيرَ عددها. وسببُ التوقّف يُقال باسمه، والتطبيقُ لا تُفتح أوامرُه إلا بعد الدخول واجتياز الفحص — فما فات أو انقطع يبقى قراءة.
+#   عشر الصفقات — ولا يُسقط غيرَ عددها. (‏D1158: لم تعد تُغني عنه إلا في ‏live-ask.) وسببُ التوقّف يُقال باسمه، والتطبيقُ لا تُفتح أوامرُه إلا بعد الدخول واجتياز الفحص — فما فات أو انقطع يبقى قراءة.
 # ‏D1151 (المالك 2026-12-24: «ما الذي يمنع الأساسيَّ ويجعلك متردّداً»): ‏live-ask يسأل الأساسيَّ نفسَه بلا أمر — هل يقبل عقدَي XSP معاً وكم عمولتُهما — ثمّ يعود
 #   إلى التجريبيّ وحده، أجاب أو لم يُجب. والوسيطُ والتطبيقُ مغلقان عن الأوامر طوال ذلك. بموافقةٍ على الجوال، وبإذنٍ من المالك لكلّ مرّة.
+# ‏D1158 (المالك 2026-12-24: «لا تنتقل إلى الحساب الحقيقي تلقائياً بعد نجاح الاختبار. نريد مراجعة مستقلة»): ‏live و‏live-orders لا تعملان إلا والامتحانُ مكتملٌ والمراجعةُ
+#   مسجَّلةٌ له (‏review — بعد أن يقرأها المالكُ ويقبلها) وكلمتُه في يومها (‏word).
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 MODE="${1:-link}"
-case "$MODE" in smoke|link|word|live|live-ask|live-orders|live-readonly) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link أو word أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
+case "$MODE" in smoke|link|word|review|live|live-ask|live-orders|live-readonly) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link أو word أو review أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
 ASK=no; [ "$MODE" = live-ask ] && { ASK=ask; MODE=live; }
-if [ "$MODE" = word ]; then docker exec sp_backend python /app/scripts/ops/ibkr_ready.py word; exit $?; fi
+if [ "$MODE" = word ] || [ "$MODE" = review ]; then docker exec sp_backend python /app/scripts/ops/ibkr_ready.py "$MODE"; exit $?; fi
 
 # ‏D1065 (قِيس 2026-12-16): IBC يُسمّي نوافذَ البوّابة باسم الحساب («‏<المعرّف> Trader Workstation Configuration») — والمستودعُ عامّ
 # وسجلُّ المهمّة يراه كلُّ أحد، وإقناعُ GitHub للأسرار حرفيٌّ بحالة الحروف فلا يمسك المعرّفَ بحروفٍ كبيرة. فلا يُطبع سطرُ نافذة،
@@ -68,8 +70,13 @@ fi
 if [ "$MODE" = live-orders ] && [ -z "$(env_get IBKR_ACCT)" ]; then
   echo "✘ بصمةُ الحساب الأساسيّ لم تُحفظ بعد — أعد live أوّلاً"; exit 1
 fi
+# ‏D1158: ولا تُفتح أوامرُ الأساسيّ بعد ربطه إلا بالامتحان مكتملاً، والمراجعةِ المستقلّة، وكلمةِ المالك في يومها
+if [ "$MODE" = live-orders ]; then
+  docker exec sp_backend python /app/scripts/ops/ibkr_ready.py orders || { echo "✘ لا تُفتح أوامرُ الحساب الأساسيّ — لم يتغيّر شيء"; exit 1; }
+fi
 if [ "$MODE" != smoke ] && [ "$TO" != "$NOW" ]; then
-  docker exec sp_backend python /app/scripts/ops/ibkr_ready.py "$TO" || { echo "✘ لا يُبدَّل الحسابُ الآن — لم يتغيّر شيء"; exit 1; }
+  WHAT="$TO"; [ "$ASK" = ask ] && WHAT=ask
+  docker exec sp_backend python /app/scripts/ops/ibkr_ready.py "$WHAT" || { echo "✘ لا يُبدَّل الحسابُ الآن — لم يتغيّر شيء"; exit 1; }
 fi
 
 echo "• الموارد قبل البناء:"; free -m | sed -n 1,3p; df -h / | tail -1

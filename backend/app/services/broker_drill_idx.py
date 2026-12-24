@@ -12,23 +12,29 @@
 - وحدُّ سعر الامتحان (‏LIMIT) أوسعُ من حدّ المسار ليُنفَّذ كلَّ ليلة: الامتحانُ للتنفيذ والحسم لا للربح. وحدُّ المسار نفسُه محفوظٌ مع كلّ أمر (‏rule)، فيُعرف أكان المسارُ يشتري بذاك السعر.
 - العمليةُ النظيفة: أمرٌ وصل، ونُفّذ بحدّه فأدنى، ووُجد عقداه في الحساب في يوم حسمه، وحُسم بإغلاق المؤشّر الرسميّ — ربح أم خسر.
 - وأمرٌ لم يصل، أو عقدٌ نُفّذ وليس في الحساب، أو بقي فيه بعد انتهائه، خطأٌ يُعيد العدَّ من الصفر. وما طلب السوقُ فيه أكثرَ من الحدّ ليس خطأً ولا عملية.
-- ينتظر قرارَ صقر أوّلاً، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط، وينتهي وحده عند العاشرة.
+- ينتظر قرارَ صقر أوّلاً، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
+- ‏D1158 (المالك 2026-12-24: «اعتمد رفع امتحان التنفيذ من 10 إلى 30 عملية تجريبية مكتملة، موزعة على خمس ليالٍ مختلفة على الأقل»): وينتهي وحده عند الثلاثين في خمس ليالٍ. ويُحفظ لكلّ أمرٍ
+  السعرُ المحسوب (‏est) ووقتُ الإرسال (‏sent_at) والعرضُ والطلبُ لحظتَه (‏ask · bid) وحدُّه وثمنُه ووقتُ تنفيذه (‏filled_at) وعمولتُه وتسويتُه ونتيجتُه — وما رُفض (‏log · miss) وما لم يُنفَّذ يبقى في
+  الدفتر ويُحسم نظريّاً (‏would) فيدخل التقييم. والكشفُ في ‏broker_exam. ولا يفتح اكتمالُه الحسابَ الأساسيّ: مراجعةٌ مستقلّة ثمّ كلمةُ المالك (‏scripts/ops/ibkr_ready.py).
 """
 from __future__ import annotations
 
 import os
 from datetime import datetime, timedelta
 
+from app.services import broker_exam as EX
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
-NEED = 10                                       # عملياتٌ متتاليةٌ بلا خطأ تنفيذ
+NEED, NIGHTS = 30, 5                            # ‏D1158: عملياتٌ متتاليةٌ بلا خطأ تنفيذ، في خمس ليالٍ مختلفةٍ على الأقلّ
+KEEP = 600                                      # فلا يسقط من الدفتر أمرٌ قبل التقييم
 WAYS = (("a", 0), ("b", -1), ("c", 1), ("d", -2), ("e", 2), ("f", 3))   # أوامرُ الليلة: حدُّ أقوى الليالي ثمّ ما حوله بدرجات XSP
 NIGHT = 5                                       # وسادسُها يعوّض ما لم يُشترَ في الليلة السابقة وحده
 LIMIT = 0.95                                    # أعلى كلفةٍ يقبلها أمرُ الامتحان من الدولار الذي يدفعه
 FEE_S = 180                                     # أقصى انتظارٍ لخبر العمولة بعد الإغلاق
+LAG_M, SEE_M = 15, 4                            # بيانُ العقود يصل متأخّراً ربعَ ساعة — فيُقرأ بعد الإرسال بربع ساعةٍ ليقول ما كان لحظتَه، وتُعاد القراءةُ أربعَ دقائق
 
 
 def _path() -> str:
@@ -39,22 +45,22 @@ def _path() -> str:
 
 def load() -> dict:
     from app.core.state_file import load_json
-    return {"clean": 0, "rows": [], "day": None, "done": None, "why": None, **load_json(_path())}
+    return {"clean": 0, "nights": [], "rows": [], "day": None, "done": None, "why": None, **load_json(_path())}
 
 
 def save(d: dict) -> None:
     from app.core.state_file import save_json
-    d["rows"] = d["rows"][-60:]
+    d["rows"] = d["rows"][-KEEP:]
     save_json(_path(), d)
 
 
 def view() -> dict | None:
-    """لشاشة الوسيط: كم عمليةً متتاليةً نظيفة، وآخرُ العقود بثمنها وما دفعت."""
+    """لشاشة الوسيط: كم عمليةً متتاليةً نظيفةً وفي كم ليلة، وآخرُ العقود بثمنها المحسوب والمنفَّذ وما دفعت، والربحُ النظريُّ في مقابل الفعليّ."""
     if not BK.configured() or BK.live():
         return None
     d = load()
-    return {"clean": d["clean"], "need": NEED, "done": bool(d["done"]), "why": d["why"],
-            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"]) if r["date"] == d["rows"][-1]["date"]]}
+    return {"clean": d["clean"], "need": NEED, "nights": len(d["nights"]), "need_nights": NIGHTS, "done": bool(d["done"]), "why": d["why"], "cmp": EX.brief(d["rows"]),
+            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": "refused" if r["state"] == "missed" and r.get("miss") == "refused" else r["state"], "est": EX.est(r), "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"]) if r["date"] == d["rows"][-1]["date"]]}
 
 
 def _open(d: dict) -> list[dict]:
@@ -71,7 +77,7 @@ def halted() -> None:
 
 
 def _fault(d: dict, text: str) -> None:
-    d.update(clean=0, why=f"{text}، فبدأ العدّ من جديد.")
+    d.update(clean=0, nights=[], why=f"{text}، فبدأ العدّ من جديد.")
 
 
 def _name(r: dict) -> str:
@@ -94,7 +100,13 @@ async def tick(now: datetime | None = None) -> None:
 
 
 async def _send(d: dict, r: dict) -> None:
+    from app.services import saqr_trader as T
+    r["sent_at"] = T._now().isoformat(timespec="seconds")
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
+    if res is None:                                               # ‏D1158: وكلُّ رفضٍ بوقته وسببه يبقى، ولو قُبل الأمرُ بعده
+        r["log"] = [*(r.get("log") or []), {"at": r["sent_at"], "err": err or "بلا سبب"}]
+    elif res.get("again") and r.get("log"):                       # كان قد وصل وضاع ردُّه — فوقتُه وقتُ محاولته تلك
+        r["sent_at"] = r["log"][-1]["at"]
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
     save(d)
 
@@ -120,8 +132,15 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
         got = {r["id"]: (1, None, None) for r in rows if r["k"] in there}
     for r in rows:
         if (x := got.get(r["id"])) and (x[2] or not today or late >= FEE_S):
-            r.update(state="held", px=x[1], fee=x[2] or (SS.FEE if today else None))
+            r.update(state="held", px=x[1], fee=x[2] or (SS.FEE if today else None), filled_at=_when(snap, r["ref"]) if today else None)
+            if today and not x[2]:                                # لم يصل خبرُ العمولة — فهي المفروضةُ لا المقروءة، ويُقال ذلك
+                r["fee_est"] = True
     left = [r for r in rows if r["id"] not in got]
+    if today and not q.get("cut"):                                # ‏D1158: قُبل ثمّ أسقطه الوسيطُ قبل أن نلغيه — رفضٌ لا «السوقُ أغلى»
+        off = {h.get("ref"): h.get("status") for h in (snap or {}).get("history") or [] if h.get("status") in ("Cancelled", "ApiCancelled", "Inactive") and not h.get("filled")}
+        for r in left:
+            if r["state"] == "sent" and r["ref"] in off and not r.get("halted"):
+                r.update(miss="refused", err=f"أسقطه الوسيط: {off[r['ref']]}")
     if left and late >= RG.CUT_S:
         if today and not q.get("cut"):
             for r in rows:
@@ -134,19 +153,28 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
             r["state"] = "missed"
             if r.get("halted"):
                 continue
+            r["miss"] = "refused" if not sent else "unknown" if snap is None else r.get("miss") or "price"
             if not sent:
                 _fault(d, f"{_name(r)} لم يصل أمره إلى الوسيط ({r.get('err')})")
             elif snap is None:
                 _fault(d, f"{_name(r)} انقطع الاتصال حتى انتهى، ولا يُعرف ما نُفّذ منه")
+            elif r["miss"] == "refused":
+                _fault(d, f"{_name(r)} لم يقبله الوسيط ({r['err']})")
             else:
                 d["why"] = f"{_name(r)} لم يُشترَ: طلب السوق فوق حدّ السعر."
     save(d)
 
 
+def _when(snap: dict, ref: str) -> str | None:
+    """وقتُ آخر تنفيذٍ من الأمر كما تقوله IBKR."""
+    ts = [str(f["t"]) for f in snap.get("fills") or [] if f.get("ref") == ref and f.get("t")]
+    return max(ts, key=lambda t: datetime.fromisoformat(t)) if ts else None
+
+
 async def _settle(d: dict, now: datetime) -> None:
-    """يُحسم الأمرُ بعقديه بإغلاق جلسته الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ."""
+    """يُحسم الأمرُ بعقديه بإغلاق جلسته الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ. ‏D1158: وما لم يُنفَّذ يُحفظ له ما كان سيدفعه (‏would) بلا أن يُعدّ عملية."""
     px: dict = {}
-    for r in [x for x in d["rows"] if x["state"] == "held"]:
+    for r in [x for x in d["rows"] if x["state"] == "held" or x["state"] in ("missed", "lost") and "would" not in x and not x.get("halted")]:
         end = datetime.fromisoformat(r["end"])
         if now < end + timedelta(minutes=RG.SETTLE_M):
             continue
@@ -156,25 +184,32 @@ async def _settle(d: dict, now: datetime) -> None:
         if x is None or (RG._today(now) == r["exp"] and now < end + timedelta(minutes=RG.NEAR_M) and (r["k"] - SS.WIDE) * 10 - 1 < x < r["k"] * 10 + 1):
             continue
         paid = round(100 * SS.paid(r["k"], x), 2)
+        if r["state"] != "held":
+            r.update(official=round(x, 2), would=paid)
+            save(d)
+            continue
         r.update(state="done", official=round(x, 2), paid=paid, pl=None if r["px"] is None else round(paid - 100 * r["px"] - r["fee"], 2))
-        d["clean"] = min(NEED, d["clean"] + 1)
-        if d["clean"] >= NEED and not d["done"]:
+        d["clean"], d["nights"] = min(NEED, d["clean"] + 1), sorted({*d["nights"], r["date"]})
+        if d["clean"] >= NEED and len(d["nights"]) >= NIGHTS and not d["done"]:
             d.update(done=now.isoformat(), why=None)
         save(d)
 
 
 async def _quotes(d: dict, now: datetime) -> None:
-    """كلفةُ العقدين فوراً وبالانتظار (‏ask · bid) كما كانت في دقائق الشراء (تصل متأخّرةً ربعَ ساعة): بها يُعرف كم يوفّر أمرٌ أصبر. وتعذّرُها لا يغيّر شيئاً."""
-    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and r["state"] in ("held", "missed") and "ask" not in r and r["id"] != "f"]   # والوسيطُ يقرأ ستّةَ عقودٍ في المرّة
-    if not rows or not RG.QUOTE_M[0] <= (now - datetime.fromisoformat(rows[0]["close"])).total_seconds() / 60 < RG.QUOTE_M[1]:
+    """كلفةُ العقدين فوراً وبالانتظار (‏ask · bid) لحظةَ إرسال كلّ أمر — نُفّذ أو رُفض أو لم يُنفَّذ (‏D1158). وتعذّرُها يبقيها غيرَ متوفّرةٍ ولا يغيّر شيئاً."""
+    age = lambda r: (now - datetime.fromisoformat(r["sent_at"])).total_seconds() / 60 if r.get("sent_at") else -1      # noqa: E731
+    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and "ask" not in r and LAG_M - .5 <= age(r) < LAG_M + SEE_M]
+    if not rows:
         return
-    ks = sorted({float(k) for r in rows for k in (r["k"], r["k"] - SS.WIDE)})[:6]
-    got, _ = await BK.quotes([{"sym": SS.SYM, "expiry": rows[0]["exp"].replace("-", ""), "strike": k, "right": "P"} for k in ks])
-    q = {k: x for k, x in zip(ks, got or []) if x.get("type") in (3, 4) and x.get("bid") and x.get("ask")}
+    ks, q = sorted({float(k) for r in rows for k in (r["k"], r["k"] - SS.WIDE)}), {}
+    for i in range(0, len(ks), 6):                                # والوسيطُ يقرأ ستّةَ عقودٍ في المرّة
+        part = ks[i:i + 6]
+        got, _ = await BK.quotes([{"sym": SS.SYM, "expiry": rows[0]["exp"].replace("-", ""), "strike": k, "right": "P"} for k in part])
+        q |= {k: x for k, x in zip(part, got or []) if x.get("type") in (3, 4) and x.get("bid") and x.get("ask")}
     for r in rows:
         if (hi := q.get(float(r["k"]))) and (lo := q.get(float(r["k"] - SS.WIDE))):
-            r.update(ask=round(SS.WIDE - hi["bid"] + lo["ask"], 2), bid=round(SS.WIDE - hi["ask"] + lo["bid"], 2))
-    if got:
+            r.update(ask=round(SS.WIDE - hi["bid"] + lo["ask"], 2), bid=round(SS.WIDE - hi["ask"] + lo["bid"], 2), quote_at=(now - timedelta(minutes=LAG_M)).isoformat(timespec="seconds"))
+    if q:
         save(d)
 
 
@@ -216,13 +251,17 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
             _fault(d, f"{_name(r)} باقٍ في الحساب بعد انتهائه")
     nxt = _next_day(datetime.fromisoformat(today).date(), 1)
     base = {"date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(),
-            "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "right": "P", "qty": 1, "state": "retry"}
+            "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "right": "P", "qty": 1, "state": "retry", "strong": RG.strong(x["closes"], x["px"])}      # وليلةُ القوّة نفسُها تُعرف من غيرها
     o, new = RG.one(x["px"], x["vol"], down=RG.HOT_DOWN), []
-    left = NEED - d["clean"] - sum(1 for r in d["rows"] if r["state"] == "held")       # وما يُتمّ العشرَ لا يُشترى بعده
+    own = [r for r in d["rows"] if r["state"] == "held"]
+    left = NEED - d["clean"] - len(own)                           # وما يُتمّ العددَ لا يُشترى بعده — إلا أن تنقص الليالي
+    if left < 1 and len({*d["nights"], *(r["date"] for r in own)}) < NIGHTS:
+        left = 1
     short = sum(1 for r in d["rows"] if r["state"] == "missed" and r["date"] == d["rows"][-1]["date"])
     for i, far in WAYS[:max(0, min(left, NIGHT + short))] if o else ():
         k = o["k"] + far
         new.append({**base, "id": i, "k": k, "cap": LIMIT, "rule": SS.limit(x["px"], x["vol"], k), "ref": BM.ref("test", f"idx-{today}-{i}", "in")})
+        new[-1]["est"] = EX.est(new[-1])
     if o is None:
         d["why"] = f"قراءة VIX1D ({x['vol']:.2f}) خارج المدى المقيس: لا عقد للجلسة القادمة."
     d["rows"] += new

@@ -819,7 +819,7 @@ for change_ in (dict(on=False), dict(snap={**Client.snap, "paper": True}), dict(
 sys.modules["httpx"].AsyncClient = real_client
 check(code == 0 and err_ is None and posted and posted[0]["amount"] == 213.47 and posted[0]["market"] == "us" and "213" not in said and "محفظةُ الحساب الأساسيّ" in said and "ومحفظةُ صقر كاملةً بسجلّها مستقلّةٌ عن حساب الوسيط" in said and off == [True] * 5,
       "٨هـ ‏us:cash يبدأ بنقد الحساب كما تقوله IBKR ولا يكتبه ولا يطبعه — ولا يبدأ وهو غيرُ متّصلٍ أو تجريبيٌّ أو بعملةٍ أخرى أو بلا رقم", [err_, posted, off, said[-160:]])
-check(RD.reasons("live", {"rng_q": {"x": 1}}, {"done": True, "clean": 10}) and RD.reasons("live", {"dip_q": {"x": 1}}, {"done": True, "clean": 10}) and not RD.reasons("live", {}, {"done": True, "clean": 10}), "٨و ولا يُبدَّل حسابٌ وأمرُ النطاق لم يُسجَّل")
+check(RD.reasons("live", {"rng_q": {"x": 1}}, {"done": True}, True, True) and RD.reasons("live", {"dip_q": {"x": 1}}, {"done": True}, True, True) and not RD.reasons("live", {}, {"done": True}, True, True), "٨و ولا يُبدَّل حسابٌ وأمرُ النطاق لم يُسجَّل")
 
 # ٩ قراءةُ الأسعار في الوسيط
 BR.live = lambda: False

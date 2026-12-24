@@ -155,9 +155,11 @@ export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_e
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null;   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
   drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null };
-/* ‏D1130: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه للدولار الواحد، وما دفعه */
-export type DrillIdx = { clean: number; need: number; done: boolean; why: string | null;
-  rows: { k: number; exp: string; state: string; px: number | null; paid: number | null; pl: number | null }[] };
+/* ‏D1130 · ‏D1158: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة ولياليها، وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه المحسوبُ والمنفَّذُ للدولار الواحد، وما دفعه.
+   و‏cmp كلُّ ما حُسم منذ البداية: الربحُ لو نُفّذ كلُّ أمرٍ بالسعر المحسوب في مقابل الفعليّ، وما لم يُنفَّذ أو رُفض، وتوزيعُ انحراف الثمن بالدولار لكلّ أمر */
+export type DrillIdx = { clean: number; need: number; nights: number; need_nights: number; done: boolean; why: string | null;
+  cmp: { sent: number; filled: number; refused: number; unfilled: number; settled: number; theory: number; actual: number; dev: { min: number; p25: number; p50: number; p75: number; max: number } | null } | null;
+  rows: { k: number; exp: string; state: string; est: number; px: number | null; paid: number | null; pl: number | null }[] };
 /* ‏D1131: صيدُ العقود الرخيصة بالرادار — ما أُغلق وما ربح منه وبكم، وآخرُ العقود: ثمنُها وما بِيعت به للسهم الواحد */
 export type HuntView = { n: number; wins: number; pl: number;
   rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; pl: number | null }[] };

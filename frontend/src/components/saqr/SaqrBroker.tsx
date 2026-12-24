@@ -72,25 +72,51 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
   );
 }
 
-/* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من العشر، وآخرُ العقود بثمنها وما دفعت */
-const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", lost: "ليس في الحساب", done: "حُسم" };
+/* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من الثلاثين وفي كم ليلة (‏D1158)، وآخرُ العقود بثمنها وما دفعت، والنظريُّ في مقابل الفعليّ مطويّاً */
+const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
+function Compare({ c, susd }: { c: NonNullable<DrillIdx["cmp"]>; susd: (v: number) => string }) {
+  return (
+    <Fold title="الربح النظري والفعلي" note={<b className={tone(c.actual)}><Num v={susd(c.actual)} /></b>} role="sqb-cmp">
+      <dl className="su-facts sqb-cmp">
+        <div><dt>النظري</dt><dd className={tone(c.theory)}><Num v={susd(c.theory)} /></dd></div>
+        <div><dt>الفعلي</dt><dd className={tone(c.actual)}><Num v={susd(c.actual)} /></dd></div>
+        <div><dt>الفرق</dt><dd className={tone(c.actual - c.theory)}><Num v={susd(c.actual - c.theory)} /></dd></div>
+        <div><dt>نُفّذ</dt><dd><Num v={`${c.filled}`} /> من <Num v={`${c.sent}`} /></dd></div>
+        <div><dt>لم يُشترَ</dt><dd><Num v={`${c.unfilled}`} /></dd></div>
+        <div><dt>رُفض</dt><dd><Num v={`${c.refused}`} /></dd></div>
+      </dl>
+      {c.dev && (
+        <>
+          <p className="su-note sqb-dev">انحراف الثمن عن المحسوب لكل أمر</p>
+          <dl className="su-facts sqb-cmp">
+            <div><dt>الأدنى</dt><dd><Num v={susd(c.dev.min)} /></dd></div>
+            <div><dt>الوسيط</dt><dd><Num v={susd(c.dev.p50)} /></dd></div>
+            <div><dt>الأعلى</dt><dd><Num v={susd(c.dev.max)} /></dd></div>
+          </dl>
+        </>
+      )}
+    </Fold>
+  );
+}
 function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <section className="bk-panel" data-role="sqb-drill-idx">
       <header className="su-h"><h3>امتحان العقد اليومي</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
-      <ol className="su-steps bk-steps" aria-hidden>{Array.from({ length: d.need }, (_, i) => <li key={i} className={i < d.clean ? "on" : ""} />)}</ol>
+      <ol className="su-steps bk-steps many" aria-hidden>{Array.from({ length: d.need }, (_, i) => <li key={i} className={i < d.clean ? "on" : ""} />)}</ol>
+      <p className="su-note" data-role="sqb-nights-n">الليالي المكتملة <Num v={`${d.nights}`} /> من <Num v={`${d.need_nights}`} /></p>
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role="sqb-nights">
           {d.rows.map(r => (
             <li key={`${r.exp}-${r.k}`} className="bk-row flat" data-state={r.state}>
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100)} /></>}</small></span>
+                <small>جلسة {dayMonth(r.exp)}</small>{r.px != null && <small>الكلفة <Num v={usd(r.px * 100)} /> والمحسوبة <Num v={usd(r.est * 100)} /></small>}</span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="su-exit">{d.done ? "اكتمل: نُفّذت العمليات المتتالية بلا خطأ." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
+      {d.cmp && <Compare c={d.cmp} susd={susd} />}
+      <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
     </section>
   );
 }
