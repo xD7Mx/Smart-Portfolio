@@ -224,4 +224,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"lines": lines, "main": main}.get(os.environ.get("PART"), weekly)()
+    {"weekly": weekly, "main": main}.get(os.environ.get("PART"), lines)()
