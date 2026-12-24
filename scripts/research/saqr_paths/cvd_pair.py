@@ -353,6 +353,36 @@ def hidden():
     print("══ كلُّ سنةٍ في كلّ العيّنات: " + " · ".join(f"{y} {len(x)}ع {100 * (np.array(x) > 0).mean():.0f}٪ {100 * np.mean(x):+.0f}٪" for y, x in sorted(yr.items())))
 
 
+def mix():
+    """الجهةُ الخضراء: أوّلُ ما يظهر في اليوم من لون CVD أو الدايفرجنس الخفيّ مع الترند (والأسبوعُ أخضر) ⇐ عقدا الصعود، أمرٌ واحدٌ في اليوم. وبالدولار للأمر على ثمنه."""
+    import rsi_trend as RT
+    V = O.vix()
+    keys, out = sorted(V), {}
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        X, last = M.bars(A, 1)
+        F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], 200)), L=3, keep=1)
+        dv, green, up = F["DH2"][last] > 0, sig > 0, (wk > 0)[:, None]
+        for k, b in (("CVD وحدَه", green), ("CVD والأسبوع", green & up), ("الدايفرجنس والأسبوع", dv & up), ("أيُّهما أوّلاً، والأسبوعُ للدايفرجنس", green | dv & up), ("أيُّهما أوّلاً والأسبوعُ لهما", (green | dv) & up), ("كلاهما في لحظة", green & dv)):
+            b = b.copy()
+            b[:, :LO] = b[:, 53:] = False
+            i = np.where(b.any(1) & (np.arange(n) >= 200))[0]
+            if len(i) < 25:
+                continue
+            for dear in (.97, .93):
+                cc, p = pair(A, C, sg, i, b[i].argmax(1), px, 2, dear=dear)
+                q = (p - 3) / (cc + 3)
+                out.setdefault((k, dear), []).append(f"{len(i) / (n - 200) * 252:.0f}/سنة {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.1f}٪ {(p - 3).mean():+.1f}$ ({t(q):+.1f}) خسارةٌ متتالية {max(map(len, ''.join('x' if v < 0 else ' ' for v in q).split()))}")
+    print("══ الجهةُ الخضراء · الأعمدة: " + " | ".join(names))
+    for k, v in out.items():
+        print(f"  {k}: " + " | ".join(v))
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -390,4 +420,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis}.get(os.environ.get("PART"), hidden)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden}.get(os.environ.get("PART"), mix)()
