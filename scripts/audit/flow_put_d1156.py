@@ -265,7 +265,7 @@ scr = src("frontend/src/components/saqr/SaqrBroker.tsx")
 hu = src("backend/app/services/broker_hunt.py")
 check("FL.step()" in job and "except Exception" in job and 'minute="1-59/5", timezone="America/New_York"), id="flow_put"' in sch and '"flow_put": FL.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body
       and 'role="sqb-flow"' in scr and re.search(r"flow_put\?: HuntView", src("frontend/src/components/saqr/saqr.ts")) is not None, "٧ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
-check(hu.count('BM.ref("hunt"') == 0 and '"take_x": TAKE' in hu and 'r.get("stop_x", STOP)' in hu and (HU.TAKE, HU.STOP) == (1.5, .5), "٧ب والصيدُ بهدفه ووقفه كما كان")
+check(hu.count('BM.ref("hunt"') == 0 and '"take_x": TAKE' in hu and 'r.get("stop_x", STOP)' in hu and (HU.TAKE, HU.STOP) == (2.0, .5), "٧ب والصيدُ بهدفه ووقفه كما كان")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))
 check(any(h["id"] == "H160" and "D1156" in str(h) for h in rows), "٧ج وفرضيّتُه في السجلّ")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")

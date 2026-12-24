@@ -1,13 +1,13 @@
-"""‏D1131 — صيدُ العقود الرخيصة على الحساب التجريبيّ: كلَّ يومٍ عقدٌ واحدٌ على شركةٍ بما يكشفه رادارُنا، بصيغةٍ جُمّدت قبل أن تُمتحن.
+"""‏D1131 · ‏D1164 — صيدُ العقود الرخيصة على الحساب التجريبيّ: ما يكشفه رادارُنا من شراءٍ كبيرٍ على عقود الشركات.
 
-المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… النتيجةُ النهائية أنّه يقتنص عقوداً وتنجح بكلّ ثقة»، وقبلها «دعنا نركّز هنا كيف نصطاد العقودَ الرخيصة».
+المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… النتيجةُ النهائية أنّه يقتنص عقوداً وتنجح بكلّ ثقة». وبدأ بعقدٍ واحدٍ في اليوم بهدف ‎+50٪ ووقف النصف (‏H120).
+وقال 2026-12-24 عن COIN 100 الذي التقطه الرادارُ ولم يُشترَ: «المشكلة في الشروط لا تقيد الرادار حتى نبدا نربح». فقيس كلُّ شرطٍ وحدَه على 5,773 تنبيهاً في
+تسعة أيّام (‏radar_open_probe): فتحُها كلِّها يخسر 20٪ من كلّ عقد، والذي كان يخنقه وقفُ النصف — أكثرُ ما تضاعف هبط قبلها إلى نصفه — ثمّ سقفُ السعر والعقدُ
+الواحد. والذي يختار هو حركةُ السهم والمال (‏H187).
 
-مؤشّراتُ المنافس على 363 ألف عقدٍ حقيقيٍّ لا تربح (‏H115)، وما لا تقيسه الأسعارُ الماضيةُ هو الرادارُ نفسُه: من يشتري بالملايين الآن. وهذه الصيغةُ ربحت خمسةَ
-أيّامٍ من ستّة — وهي من أفضل 392 صيغةً جُرّبت، فلا يُحكم لها ولا عليها إلا بما يأتي (‏H120). ويقول هذا أيضاً ما لا يقوله الماضي: أيُنفَّذ الشراءُ بسعر التنبيه،
-أم لا يُنفَّذ إلا ما نزل بعده.
-
-- أوّلُ تنبيهٍ في اليوم على شركةٍ بمليونَي دولارٍ فأكثر، والسهمُ في جهته بنصفٍ بالمئة فأكثر، لأسبوعٍ فأقلّ وعقدٍ بدولارين فأقلّ، بين 10:15 و15:00. وما بعده لا يُنظر إليه.
-- عقدٌ واحدٌ بسعرٍ محدَّدٍ فوق عرض التنبيه بـ3٪، يُلغى إن لم يُنفَّذ في عشر دقائق. والهدفُ ‎+50٪ مودَعٌ عند IBKR، والوقفُ عند نصف الثمن، ولا يبقى العقدُ بعد يوم انتهائه.
+- أوّلُ ثلاث شركاتٍ في اليوم، بمليون دولارٍ فأكثر، والسهمُ في جهة العقد باثنين بالمئة فأكثر، لأسبوعين فأقلّ وعقدٍ بـ3.5$ فأقلّ، بين 10:15 و15:00.
+- عقدٌ واحدٌ من كلٍّ بسعرٍ محدَّدٍ فوق عرض التنبيه بـ3٪، يُلغى إن لم يُنفَّذ في عشر دقائق. والهدفُ ضعفُ الثمن مودَعٌ عند IBKR، بلا وقف، ولا يبقى العقدُ بعد يوم
+  انتهائه. وما اشتُري بالقاعدة السابقة يخرج بها.
 - الطريقُ طريقُ حصص المختبر (‏broker_mirror._step) — وسجلُّه وحدَه: لا يدخل محفظةَ صقر ولا نتائجَه، وخطؤه لا يوقف أوامرَ صقر.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
 """
@@ -20,8 +20,8 @@ from datetime import datetime, timedelta
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
 
-PREM, MOVE, DTE, ASK, FROM, TO = 2_000_000, 0.5, 7, 2.0, 615, 900      # المالُ · حركةُ السهم ٪ · الأجل · عرضُ العقد · دقائقُ اليوم في نيويورك
-OVER, TAKE, STOP = 0.03, 1.5, 0.5                                      # فوق العرض · الهدفُ والوقفُ من ثمن الشراء
+PREM, MOVE, DTE, ASK, FROM, TO, DAY = 1_000_000, 2.0, 14, 3.5, 615, 900, 3      # المالُ · حركةُ السهم ٪ · الأجل · عرضُ العقد · دقائقُ اليوم في نيويورك · عقودُ اليوم
+OVER, TAKE, STOP = 0.03, 2.0, 0.5                                      # فوق العرض · الهدفُ من ثمن الشراء · وقفُ ما اشتُري قبل ‏D1164 (صفٌّ بلا stop_x)
 FRESH_S = 10 * 60                                                      # تنبيهٌ أقدمُ من هذا فات سعرُه
 LAST_MIN = 15                                                          # ومن يوم الانتهاء: يخرج قبل الإغلاق بهذا — والجلسةُ قد تكون نصفَ يوم
 _BUSY = asyncio.Lock()                                                 # مسحُ الرادار ودورةُ صقر عملان مستقلّان — فلا يكتب أحدُهما فوق صفٍّ أضافه الآخر
@@ -40,7 +40,7 @@ def load() -> dict:
 
 def save(d: dict) -> None:
     from app.core.state_file import save_json
-    d["rows"] = d["rows"][-250:]
+    d["rows"] = d["rows"][-1000:]
     save_json(_path(), d)
 
 
@@ -49,14 +49,14 @@ def _live_rows(d: dict) -> list[dict]:
 
 
 def view(load=load) -> dict | None:
-    """لشاشة الوسيط: كم صفقةً أُغلقت وربحت وبكم، وآخرُ العقود."""
+    """لشاشة الوسيط: كم صفقةً أُغلقت وربحت وبكم، وآخرُ العقود — ومعها كلُّ ما لم يُغلق."""
     if not BK.configured() or BK.live():
         return None
     d = load()
     done = [r["bk"] for r in d["rows"] if r["bk"]["state"] == "closed"]
     return {"n": len(done), "wins": sum(b["pl"] > 0 for b in done), "pl": round(sum(b["pl"] for b in done), 2),
             "rows": [{"date": r["date"], "sym": r["symbol"], "type": r["type"], "strike": r["strike"], "expiry": r["expiry"], "state": r["bk"]["state"],
-                      "px": r["bk"].get("fill_px"), "out": r["bk"].get("exit_px"), "pl": r["bk"].get("pl")} for r in reversed(d["rows"][-5:])]}
+                      "px": r["bk"].get("fill_px"), "out": r["bk"].get("exit_px"), "pl": r["bk"].get("pl")} for i, r in reversed(list(enumerate(d["rows"]))) if i >= len(d["rows"]) - 5 or r["bk"]["state"] not in BM.TERMINAL]}
 
 
 def _own() -> dict:
@@ -86,11 +86,20 @@ def fits(a: dict, day: str) -> bool:
             and FROM <= t.hour * 60 + t.minute <= TO)
 
 
-def pick(alerts: list[dict], prev: dict, day: str) -> dict | None:
-    """أوّلُ تنبيهٍ يستوفي الصيغة، والأكبرُ مالاً إن اجتمعا في لحظة."""
+def picks(alerts: list[dict], prev: dict, day: str) -> list[dict]:
+    """ما يستوفي الصيغةَ بترتيب وصوله، والأكبرُ مالاً إن اجتمعا في لحظة — والسهمُ مرّةً واحدة."""
     ok = [a for a in alerts if fits(a, day) and prev.get(a["symbol"])
           and (a["S"] / prev[a["symbol"]] - 1) * 100 * (1 if a["type"] == "call" else -1) >= MOVE]
-    return min(ok, key=lambda a: (_at(a), -a["prem"]), default=None)
+    out: dict = {}
+    for a in sorted(ok, key=lambda a: (_at(a), -a["prem"])):
+        out.setdefault(a["symbol"], a)
+    return list(out.values())
+
+
+def _today_rows(d: dict, day: str) -> tuple[set, int]:
+    """(أسهمُ اليوم، ما بقي من عقوده) — وما فات سعرُه لا يأخذ مكاناً."""
+    mine = [r for r in d["rows"] if r["date"] == day]
+    return {r["symbol"] for r in mine}, DAY - sum(r["bk"]["state"] != "skipped" for r in mine)
 
 
 async def _prev(syms: list[str], day: str) -> dict:
@@ -108,29 +117,34 @@ async def _prev(syms: list[str], day: str) -> dict:
 
 
 async def seek(now: datetime | None = None) -> None:
-    """بعد كلّ مسحٍ للرادار: أوّلُ ما يستوفي الصيغةَ اليوم يُشترى منه عقدٌ واحد — ومرّةً في اليوم."""
+    """بعد كلّ مسحٍ للرادار: ما يستوفي الصيغةَ يُشترى منه عقدٌ واحد — حتى ثلاث شركاتٍ في اليوم."""
     from app.services import saqr_trader as T
     from app.services import uoa as U
     from app.services.saqr_range import _today
     now = now or T._now()
     clock, day, own = T.us_clock(now), _today(now), _own()
-    if not BM.enabled(own) or not clock or not clock[0] <= now < clock[1] or any(r["date"] == day for r in load()["rows"]):
+    had, left = _today_rows(load(), day)
+    if not BM.enabled(own) or not clock or not clock[0] <= now < clock[1] or left <= 0:
         return
-    alerts = [a for a in U.load().get("alerts") or [] if fits(a, day)]
-    a = pick(alerts, await _prev(sorted({x["symbol"] for x in alerts}), day), day) if alerts else None
-    if a is None:
-        return
-    late = (now - _at(a)).total_seconds() > FRESH_S
-    row = {"id": f"{day}-{a['symbol']}", "date": day, "at": a["at"], "contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": float(a["strike"]),
-           "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": TAKE,
-           "opened": now.isoformat(), "bk": {"sleeve": "hunt", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "hunt", "state": "new"}}
+    alerts = [a for a in U.load().get("alerts") or [] if a["symbol"] not in had and fits(a, day)]
+    ok = picks(alerts, await _prev(sorted({x["symbol"] for x in alerts}), day), day) if alerts else []
+    fresh = False
     async with _BUSY:
         d = load()
-        if any(r["date"] == day for r in d["rows"]):
-            return
-        d["rows"].append(row)
-        save(d)
-    if not late:
+        for a in ok:
+            had, left = _today_rows(d, day)
+            if left <= 0:
+                break
+            if a["symbol"] in had:
+                continue
+            late = (now - _at(a)).total_seconds() > FRESH_S
+            fresh |= not late
+            d["rows"].append({"id": f"{day}-{a['symbol']}", "date": day, "at": a["at"], "contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": float(a["strike"]),
+                              "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": TAKE, "stop_x": 0.0,
+                              "opened": now.isoformat(), "bk": {"sleeve": "hunt", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "hunt", "state": "new"}})
+        if ok:
+            save(d)
+    if fresh:
         await tick(now)
 
 

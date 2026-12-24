@@ -143,7 +143,7 @@ function Hunt({ d, usd, susd, role, name, children }: { d: HuntView; usd: (v: nu
       {d.rows.length > 0 && (
         <ul className="bk-rows" data-role={`${role}s`}>
           {d.rows.map(r => (
-            <li key={r.date} className="bk-row flat" data-state={r.state}>
+            <li key={`${r.date}-${r.sym}`} className="bk-row flat" data-state={r.state}>
               <span><b>{optionTitle({ root: r.sym, strike: r.strike, type: r.type === "put" ? "put" : "call", expiry: r.expiry })}</b>
                 <small>{dayMonth(r.date)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
               <span className="e">{r.pl != null && r.out != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>بِيع بـ<Num v={usd(r.out * 100)} /></small></> : <small>{HUNT[r.state]}</small>}</span>
@@ -364,7 +364,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
       {sl?.cvd && <Cvd d={sl.cvd} usd={usd} susd={susd} />}
       {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
       {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}
-      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</Hunt>}
+      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">حتى ثلاثة عقود في اليوم من الصفقات غير المعتادة على الشركات بمليون دولار فأكثر، إذا تحرك السهم <Num v="2%" /> في جهتها. يُباع العقد عند ضعف ثمنه أو يوم انتهائه.</Hunt>}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (

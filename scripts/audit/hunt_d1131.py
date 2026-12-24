@@ -3,10 +3,10 @@
 
 حسابٌ وهميٌّ كحساب IBKR أمامه حدودُ الوسيط الحقيقيّة، وتنبيهاتٌ كما يكتبها الرادار، ويُدار كلَّ خمس دقائق على جلساتٍ حقيقيّة الموعد:
 
-  ١ الصيغةُ كما قيست (‏uoa_pick_probe القسم ٤): أوّلُ تنبيهٍ يستوفيها، وما خالف شرطاً واحداً لا يُختار
-  ٢ عقدٌ واحدٌ في اليوم بسعرٍ محدَّدٍ فوق العرض بـ3٪ — وما بعد الأوّل لا يُشترى، والقديمُ يُسجَّل «فات وقته» بلا أمر
+  ١ الصيغةُ كما قيست (‏D1164: ‏radar_open_probe القسم ٦): بترتيب وصولها والسهمُ مرّةً واحدة، وما خالف شرطاً واحداً لا يُختار
+  ٢ حتى ثلاث شركاتٍ في اليوم، عقدٌ من كلٍّ بسعرٍ محدَّدٍ فوق العرض بـ3٪ — والرابعةُ لا تُشترى، والقديمُ يُسجَّل «فات وقته» بلا أمرٍ ولا يأخذ مكاناً
   ٣ ما نُفّذ يُودَع هدفُه عند IBKR في الدورة نفسِها، وبلوغُه يُغلقه بربحه بعد العمولتين
-  ٤ وما هبط إلى نصف ثمنه يُباع بسعر السوق ويُلغى أمراه، ولا يُعاد البيعُ إلا إن رُفض — فلا تُستنفد به أوامرُ اليوم
+  ٤ وما هبط إلى نصف ثمنه يبقى حتى هدفه أو يوم انتهائه؛ وما اشتُري بالقاعدة السابقة يُباع عنده بسعر السوق ويُلغى أمراه، ولا يُعاد البيعُ إلا إن رُفض
   ٥ ما لم يُنفَّذ في عشر دقائق يُلغى — وما نُفّذ بين اللقطة والإلغاء لا يبقى بلا خروج
   ٦ لا يبقى عقدٌ بعد يوم انتهائه: يُباع قبل الإغلاق ولو كانت الجلسةُ نصفَ يوم
   ٧ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمرَ شراء، والمعلَّقُ يُلغى بزرّ الإيقاف
@@ -62,7 +62,7 @@ def at(day, hm):
 
 def alert(sym="QCOM", hm="10:37", day="2026-12-28", **k):
     return {"contract": f"{sym}C", "type": "call", "strike": 170.0, "vol": 20000, "oi": 900, "prem": 2_500_000, "entry": 1.25, "last": 1.2, "symbol": sym, "date": day,
-            "at": at(day, hm).isoformat(), "expiry": "2026-12-31", "t": 1, "dte": 3, "S": 168.0, "src": "live", "status": "مستمرة", "path": [], **k}
+            "at": at(day, hm).isoformat(), "expiry": "2026-12-31", "t": 1, "dte": 3, "S": 170.0, "src": "live", "status": "مستمرة", "path": [], **k}
 
 
 class Account:
@@ -162,44 +162,73 @@ async def prev(syms, day):
 
 # ١ الصيغةُ كما قيست
 day, base = "2026-12-28", {"QCOM": 166.0, "COIN": 166.0}
-bad = {"المال": {"prem": 1_999_999}, "الأجل": {"dte": 8}, "السعر": {"entry": 2.01}, "صندوق": {"symbol": "SPY"}, "مؤشّر": {"symbol": "^SPX"}, "يومٌ آخر": {"date": "2026-12-24"}, "من الماضي": {"src": "hist"},
-       "قبل 10:15": {"at": at(day, "10:14").isoformat()}, "بعد 15:00": {"at": at(day, "15:01").isoformat()}, "ضدّ السهم": {"type": "put"}, "السهمُ لم يتحرّك": {"S": 166.8}, "بلا سعر سهم": {"S": None}}
-got = {k: HU.pick([alert(**v)], {**base, "SPY": 166.0, "^SPX": 166.0}, day) for k, v in bad.items()}
+bad = {"المال": {"prem": 999_999}, "الأجل": {"dte": 15}, "السعر": {"entry": 3.51}, "صندوق": {"symbol": "SPY"}, "مؤشّر": {"symbol": "^SPX"}, "يومٌ آخر": {"date": "2026-12-24"}, "من الماضي": {"src": "hist"},
+       "قبل 10:15": {"at": at(day, "10:14").isoformat()}, "بعد 15:00": {"at": at(day, "15:01").isoformat()}, "ضدّ السهم": {"type": "put"}, "السهمُ لم يتحرّك": {"S": 169.0}, "بلا سعر سهم": {"S": None}}
+got = {k: HU.picks([alert(**v)], {**base, "SPY": 166.0, "^SPX": 166.0}, day) for k, v in bad.items()}
 two = [alert("COIN", "10:38"), alert("QCOM", "10:37"), alert("AMD", "10:37", prem=9_000_000)]
-check(not any(got.values()) and HU.pick([alert()], base, day) and HU.pick([alert()], {}, day) is None and HU.pick(two, base, day)["symbol"] == "QCOM" and HU.pick(two, {**base, "AMD": 160.0}, day)["symbol"] == "AMD"
-      and HU.pick([alert(type="put", S=165.0)], base, day), "١ أوّلُ تنبيهٍ يستوفي الصيغة، والأكبرُ مالاً إن اجتمعا، وما خالف شرطاً واحداً لا يُختار", [k for k, v in got.items() if v])
-probe = (ROOT / "scripts/audit/uoa_pick_probe.py").read_text(encoding="utf-8")
-check('a["ws"] and a["prem"] >= 2e6 and a["d"] <= 7 and a["entry"] <= 2 and 615 <= a["ny"] <= 900 and a["r"][(1.5, .5)]' in probe and (HU.PREM, HU.DTE, HU.ASK, HU.FROM, HU.TO, HU.MOVE, HU.TAKE, HU.STOP) == (2_000_000, 7, 2.0, 615, 900, 0.5, 1.5, 0.5)
-      and "a[\"own\"] * a[\"sg\"] >= .5" in probe, "١ب وهي أرقامُ القياس نفسُها")
+names = lambda v, b: [a["symbol"] for a in HU.picks(v, b, day)]                  # noqa: E731
+check(not any(got.values()) and names([alert()], base) == ["QCOM"] and names([alert()], {}) == [] and names(two, base) == ["QCOM", "COIN"] and names(two, {**base, "AMD": 160.0}) == ["AMD", "QCOM", "COIN"]
+      and names([alert(hm="11:07", entry=1.0), alert()], base) == ["QCOM"] and HU.picks([alert(hm="11:07", entry=1.0), alert()], base, day)[0]["entry"] == 1.25 and names([alert(type="put", S=162.0)], base) == ["QCOM"]
+      and names([alert(entry=3.5, dte=14, prem=1_000_000)], base) == ["QCOM"], "١ ما يستوفي الصيغةَ بترتيبه، والأكبرُ مالاً إن اجتمعا، والسهمُ بأوّل تنبيهاته، وما خالف شرطاً واحداً لا يُختار", [k for k, v in got.items() if v])
+probe = (ROOT / "scripts/audit/radar_open_probe.py").read_text(encoding="utf-8")
+check("def rule(ask=3.5, d=14, prem=2e6, mv=2.0, k=3, side=None)" in probe and "for pm in (2.5e5, 5e5, 7.5e5, 1e6, 2e6)" in probe and "say(rule(prem=pm, mv=mv, k=k), 2.0)" in probe and '615 <= a["ny"] <= 900' in probe
+      and (HU.PREM, HU.DTE, HU.ASK, HU.FROM, HU.TO, HU.MOVE, HU.TAKE, HU.DAY) == (1_000_000, 14, 3.5, 615, 900, 2.0, 2.0, 3), "١ب وهي أرقامُ القياس نفسُها")
 
-# ٢ عقدٌ واحد
+# ٢ ثلاثُ شركاتٍ في اليوم
 A, st = Account(), ledger()
 frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
-rows = run(day, A, [alert(), alert("COIN", "11:07"), alert("AMD", "13:37")], st, stop="15:30")
+rows = run(day, A, [alert(), alert("COIN", "11:07"), alert("QCOM", "12:07"), alert("AMD", "13:37"), alert("MU", "14:07")], st, stop="15:30")
 buys = [o for o in A.log if o["side"] == "BUY"]
-check(len(rows) == 1 and len(buys) == 1 and buys[0] == {"sym": "QCOM", "expiry": "20261231", "strike": 170.0, "right": "C", "ref": "saqr:hunt:2026-12-28-QCOM:in", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 1.29},
-      "٢ عقدٌ واحدٌ في اليوم بحدٍّ فوق العرض بـ3٪، وما بعده لا يُشترى", buys)
+check([r["symbol"] for r in rows] == ["QCOM", "COIN", "AMD"] == [o["sym"] for o in buys] and buys[0] == {"sym": "QCOM", "expiry": "20261231", "strike": 170.0, "right": "C", "ref": "saqr:hunt:2026-12-28-QCOM:in", "side": "BUY", "qty": 1, "kind": "LMT", "lmt": 1.29}
+      and [r["bk"]["state"] for r in rows] == ["exits"] * 3 and len(A.orders) == 6, "٢ ثلاثُ شركاتٍ في اليوم، عقدٌ من كلٍّ بحدٍّ فوق العرض بـ3٪، والرابعةُ وتكرارُ السهم لا يُشتريان", [o["ref"] for o in buys])
+B = Account()
+one = run(day, B, [alert(), alert("COIN"), alert("AMD"), alert("MU")], stop="11:30")
+check([r["symbol"] for r in one] == ["QCOM", "COIN", "AMD"] and all(r["bk"]["state"] == "exits" for r in one) and len({r["id"] for r in one}) == 3 and len(HU.view()["rows"]) == 3, "٢ج وما وصل في مسحٍ واحدٍ يُشترى معاً حتى الثلاثة")
+d6 = HU.load()
+d6["rows"] = [{**d6["rows"][0], "date": f"2026-12-{x}", "id": f"2026-12-{x}-QCOM"} for x in range(20, 28)] + [{**d6["rows"][0], "bk": {**d6["rows"][0]["bk"], "state": "closed", "pl": 1.0}} for _ in range(5)]
+HU.save(d6)
+check(len(HU.view()["rows"]) == 13 and HU.view()["n"] == 5, "٢د والشاشةُ تعرض كلَّ عقدٍ لم يُغلق ولو كثُر ما بعده")
 
 # ٣ الهدف
+A, st = Account(), ledger()
+frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
+rows = run(day, A, [alert()], st, stop="15:30")
 b = rows[0]["bk"]
 exits = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("lmt"), o.get("gat"), o["tif"], o["oca"]) for o in A.log[1:]]
-check(b["state"] == "exits" and exits == [("tp", "LMT", 1.88, None, "GTC", "saqr:hunt:2026-12-28-QCOM:x"), ("tx", "MKT", None, "20261231 15:45:00 US/Eastern", "GTC", "saqr:hunt:2026-12-28-QCOM:x")]
+check(b["state"] == "exits" and exits == [("tp", "LMT", 2.5, None, "GTC", "saqr:hunt:2026-12-28-QCOM:x"), ("tx", "MKT", None, "20261231 15:45:00 US/Eastern", "GTC", "saqr:hunt:2026-12-28-QCOM:x")]
       and b["filled"][:16] == rows[0]["opened"][:16], "٣ هدفُه وبيعُه المؤجَّل عند IBKR في الدقيقة التي اشتُري فيها", exits)
-A.ask, A.bid = 1.95, 1.90
+A.ask, A.bid = 2.60, 2.55
 rows = run(day, A, [], st, start="15:31", fresh=False)
 b, v = rows[0]["bk"], HU.view()
-check(b["state"] == "closed" and b["exit_px"] == 1.9 and b["pl"] == round((1.9 - 1.25) * 100 - 1.3, 2) and v["n"] == v["wins"] == 1 and v["pl"] == b["pl"] and v["rows"][0]["sym"] == "QCOM" and not A.orders and A.own["QCOM"] == 0,
+check(b["state"] == "closed" and b["exit_px"] == 2.55 and b["pl"] == round((2.55 - 1.25) * 100 - 1.3, 2) and v["n"] == v["wins"] == 1 and v["pl"] == b["pl"] and v["rows"][0]["sym"] == "QCOM" and not A.orders and A.own["QCOM"] == 0,
       "٣ب وبلوغُ الهدف يُغلقه بربحه بعد العمولتين، والشاشةُ تقوله", v)
 check({k: v for k, v in st.items() if k != "bk_meta"} == frozen and not (st.get("bk_meta") or {}).get("errors"), "٣ج ومحفظةُ صقر وعدّادُ أخطائها كما كانا")
 late = Account()
-r2 = run(day, late, [alert(hm="10:37")], start="10:58", stop="12:00")
-check([r["bk"]["state"] for r in r2] == ["skipped"] and not late.log, "٢ب وتنبيهٌ فات سعرُه يُسجَّل بلا أمر، ولا يُشترى غيرُه مكانَه", [r["bk"].get("why") for r in r2])
+r2 = run(day, late, [alert(hm="10:37"), alert(hm="11:07"), *(alert(x, "11:07") for x in ("COIN", "AMD", "MU"))], start="10:58", stop="12:00")
+check([(r["symbol"], r["bk"]["state"]) for r in r2] == [("QCOM", "skipped"), ("COIN", "exits"), ("AMD", "exits"), ("MU", "exits")] and not any(o["sym"] == "QCOM" for o in late.log), "٢ب وتنبيهٌ فات سعرُه يُسجَّل بلا أمرٍ ولا يُلاحَق سهمُه، ولا يأخذ مكاناً من الثلاثة", [r["bk"].get("why") for r in r2])
 
 # ٤ الوقف
 A = Account()
 
 
+def fall(hm):
+    if hm == "11:30":
+        A.ask, A.bid = 0.60, 0.55
+    if hm == "14:00":
+        A.ask, A.bid = 2.60, 2.52
+
+
+rows = run(day, A, [alert()], before=fall)
+b = rows[0]["bk"]
+check(rows[0]["stop_x"] == 0.0 and b["state"] == "closed" and b["exit_px"] == 2.52 and not any(o["ref"].endswith(":out") for o in A.log), "٤ج ما هبط إلى نصف ثمنه يبقى حتى يبلغ ضعفَه", b)
+A = Account()
+
+
 def drop(hm):
+    if hm == "10:40":                                              # صفٌّ اشتُري قبل ‏D1164: بلا stop_x فوقفُه عند النصف
+        d = HU.load()
+        d["rows"][0].pop("stop_x", None)
+        HU.save(d)
     if hm == "11:30":
         A.ask, A.bid = 0.60, 0.55
 
@@ -207,7 +236,7 @@ def drop(hm):
 rows = run(day, A, [alert()], before=drop)
 b, outs = rows[0]["bk"], [o for o in A.log if o["ref"].endswith(":out")]
 check(b["state"] == "closed" and b["exit_px"] == 0.55 and b["pl"] == round((0.55 - 1.25) * 100 - 1.3, 2) and [(o["ref"], o["kind"], o["gat"]) for o in outs] == [("saqr:hunt:2026-12-28-QCOM-x1:out", "MKT", "20261228 11:31:05 US/Eastern")]
-      and dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") <= "11:32" and not A.orders and HU.view()["wins"] == 0, "٤ ما هبط إلى نصف ثمنه يُباع بسعر السوق في دقيقتين ويُلغى هدفُه", b)
+      and dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") <= "11:32" and not A.orders and HU.view()["wins"] == 0, "٤ وما اشتُري بالقاعدة السابقة يُباع عند نصف ثمنه بسعر السوق في دقيقتين ويُلغى هدفُه", b)
 
 
 def stuck(hm):
@@ -233,8 +262,8 @@ check(rows[0]["bk"]["state"] == "closed" and len(one) == 1 and once == 1 and row
 
 # ٥ لم يُنفَّذ
 A = Account(ask=1.50, bid=1.45)
-rows = run(day, A, [alert(), alert("COIN", "11:07")])
-check([r["bk"]["state"] for r in rows] == ["unfilled"] and len(A.log) == 1 and "saqr:hunt:2026-12-28-QCOM:in" in A.cancelled and not A.orders and HU.view()["n"] == 0, "٥ ما لم يُنفَّذ في عشر دقائق يُلغى، ولا محاولةَ ثانيةً في يومه")
+rows = run(day, A, [alert(), alert(hm="11:07")])
+check([r["bk"]["state"] for r in rows] == ["unfilled"] and len(A.log) == 1 and "saqr:hunt:2026-12-28-QCOM:in" in A.cancelled and not A.orders and HU.view()["n"] == 0, "٥ ما لم يُنفَّذ في عشر دقائق يُلغى، ولا محاولةَ ثانيةً على سهمه في يومه")
 A = Account(ask=1.50, bid=1.45)
 
 
@@ -315,8 +344,8 @@ src = (ROOT / "backend/app/services").joinpath("broker_mirror.py").read_text(enc
 states = set(re.findall(r'state(?:"\])?\s*=\s*"([a-z-]+)"|"state": "([a-z-]+)"', src))
 states = {a or b for a, b in states} - {"closed", "held"}
 said = set(re.findall(r'"?([a-z-]+)"?: "', re.search(r"const HUNT[^{]*\{(.*?)\};", ui, re.S).group(1)))
-check(sl and sl["hunt"] == HU.view() and 'role="sqb-hunt"' in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
+check(sl and sl["hunt"] == HU.view() and 'role="sqb-hunt"' in ui and "`${r.date}-${r.sym}`" in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
 hyp = [h for h in json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"] if h.get("lab") == "hunt"]
-check(len(hyp) == 1 and hyp[0]["status"] == "lab" and hyp[0]["recorded"] == "2026-12-23" and "392" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها")
+check(len(hyp) == 1 and hyp[0]["status"] == "lab" and hyp[0]["id"] == "H187" and hyp[0]["recorded"] == "2026-12-24" and "صيغة" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها")
 print("نظيف ✔" if not fail else "✘ أخفق")
 sys.exit(fail)
