@@ -81,14 +81,36 @@ async def main():
                     if m:
                         out.append(f"{e[0]} {sum(m) / len(m):+.0f}٪ نجح{100 * sum(r > 0 for r in w) / len(w):.0f} أخضر{sum(r > 0 for r in m)}/{len(m)}")
                 print(f"  {n} · {'الأوّل' if k == 1 else 'أوّلُ ثلاثة' if k == 3 else f'كلُّها ({sum(map(len, by.values()))})'}: " + " | ".join(out))
-    q = [a for a in al if a["entry"] <= 3.5 and a["d"] <= 14 and a["prem"] >= 5e5 and a["mv"] >= .5]
-    print("\n══ يوماً يوماً: سعرٌ إلى 3.5$ وأجلٌ إلى 14 ومالٌ من 500 ألف — كلُّ سهمٍ مرّة، ×2 بلا وقف")
-    for d in days:
-        seen = {}
-        for a in sorted((a for a in q if a["date"] == d), key=when):
-            seen.setdefault(a["symbol"], a)
-        r = [a["r"][2] for a in seen.values()]
-        print(f"  {d}: {len(r)} · متوسّطٌ {sum(r) / len(r):+.0f}٪ · رابحٌ {sum(x > 0 for x in r)} · كول {sum(a['type'] == 'call' for a in seen.values())}" if r else f"  {d}: لا شيء")
+    def rule(ask=3.5, d=14, prem=2e6, mv=2.0, k=3, side=None):
+        by = defaultdict(list)
+        for a in sorted((a for a in al if a["entry"] <= ask and a["d"] <= d and a["prem"] >= prem and a["mv"] >= mv and 615 <= a["ny"] <= 900 and side in (None, a["type"])), key=lambda a: (when(a), -a["prem"])):
+            if len(by[a["date"]]) < k and a["symbol"] not in {x["symbol"] for x in by[a["date"]]}:
+                by[a["date"]].append(a)
+        return by
+
+    def say(by, tp, sl=None):
+        z = {d: [r for a in v if (r := play(a, tp, sl, False)) is not None] for d, v in by.items()}
+        z = {d: v for d, v in z.items() if v}
+        w = [r for v in z.values() for r in v]
+        h = [[r for d, v in z.items() if (d <= "2026-12-18") == f for r in v] for f in (True, False)]
+        return "لا شيء" if not w else (f"{len(w)}ع نجح{100 * sum(r > 0 for r in w) / len(w):.0f} {sum(w) / len(w):+.0f}٪ أخضر{sum(sum(v) > 0 for v in z.values())}/{len(z)}"
+                                       f" · حتى 18 {sum(h[0]) / max(1, len(h[0])):+.0f} وبعده {sum(h[1]) / max(1, len(h[1])):+.0f}")
+    print("\n══ ٣ · ما حول القاعدة: سعرٌ إلى 3.5$ وأجلٌ إلى 14 ومليونان وحركةُ 2٪ وثلاثةٌ في اليوم — ×2 بلا وقف")
+    for n, vs in (("ask", (2, 2.5, 3, 3.5, 4, 5)), ("d", (4, 7, 10, 14, 21, 45)), ("prem", (1e6, 1.5e6, 2e6, 3e6, 5e6)), ("mv", (0, .5, 1, 1.5, 2, 3, 4)), ("k", (1, 2, 3, 5, 99))):
+        for v in vs:
+            print(f"  {n}={v:g}: {say(rule(**{n: v}), 2.0)} || كول: {say(rule(**{n: v}, side='call'), 2.0)}")
+    for tp, sl in ((1.3, None), (1.5, None), (2.0, None), (3.0, None), (5.0, None), (None, None), (2.0, .3), (2.0, .5)):
+        print(f"  هدف {tp} وقف {sl}: {say(rule(), tp, sl)} || كول: {say(rule(side='call'), tp, sl)}")
+    print("══ ٤ · عقودُها واحداً واحداً")
+    for d, v in sorted(rule().items()):
+        for a in v:
+            px = [x for t, x in a["ticks"] if t > when(a).strftime("%Y-%m-%dT%H:%M")]
+            r = play(a, 2.0, None, False)
+            print(f"  {d[5:]} {when(a).astimezone(NY):%H:%M} {a['symbol']:5} {a['type']:4} {a['strike']:g} ينتهي {a['expiry'][5:]} بـ{a['entry']:.2f} · السهم {a['mv']:+.1f}٪ · أدناه {min(px) / a['entry']:.2f} أعلاه {max(px) / a['entry']:.2f} آخرُه {px[-1] / a['entry']:.2f} ({a['ticks'][-1][0][5:16]}) · {r:+.0f}٪")
+    print("══ ٥ · تنبيهاتُ COIN: كولُ 100 و101 لأجل 31 ديسمبر")
+    for a in sorted(al, key=when):
+        if a["symbol"] == "COIN" and a["type"] == "call" and a["strike"] in (100, 101) and a["expiry"] == "2026-12-31":
+            print(f"  {when(a).astimezone(NY):%m-%d %H:%M} كول {a['strike']:g} بـ{a['entry']} · مالٌ {a['prem'] / 1e6:.2f} مليون · السهم {a['mv']:+.1f}٪ · أجلٌ {a['d']} · أعلاه {max(x for _, x in a['ticks']) / a['entry']:.2f} آخرُه {a['ticks'][-1][1] / a['entry']:.2f}")
 
 
 asyncio.run(main())
