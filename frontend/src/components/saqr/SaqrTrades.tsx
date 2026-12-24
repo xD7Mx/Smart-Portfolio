@@ -27,7 +27,7 @@ const qtyOf = (p: SPos | SClosed): ReactNode => (p.rng && pairOf(p) ? (p.qty ===
 function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
   const open = ses?.state === "open", on = dipRuns(s), lv = on ? dipLevels(s.dip) : null;
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price };
-  const rng = rngRuns(s), rl = rng ? rngLevels(s.rng) : null, sp = useLive(open && rng ? "^GSPC" : null).data?.price, rx = legOf(SPX, (open && rl && sp) || rl?.px, rl?.line, "rng");
+  const rng = rngRuns(s), rl = rng ? rngLevels(s.rng) : null, sp = useLive(open && rng ? "^GSPC" : null).data?.price, rx = legOf(SPX, (open && rl && sp) || rl?.px, rl?.skip ? null : rl?.line, "rng");
   const at = lv?.at || (on ? s.dip?.next_at : null) || rl?.at;
   /* ‏D1114: والراصدُ باتّجاه اليوم في محفظة التجارب — حركةُ السوق كما قرأتها آخرُ دورةٍ اليوم، وسببُ الدخول أو الامتناع */
   const uoa = !!s.settings?.fwd && !!s.settings?.day, f = uoa && s.fwd && nyDay(new Date(s.fwd.at)) === nyDay() ? s.fwd : null, mv = f?.move ?? null;
@@ -39,7 +39,7 @@ function Watch({ s, ses }: { s: SaqrState; ses?: Session }) {
         <div className="su-tr hd" role="row"><span role="columnheader">المؤشر</span><span role="columnheader">السعر</span><span role="columnheader">سعر الشراء</span><span role="columnheader">يبقى</span></div>
         {rng && (
           <div className="su-tr" role="row" data-role="su-watch-row" data-idx="SPX">
-            <span role="cell"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · يشتري {s.acct === "live" || (s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</small></span>
+            <span role="cell"><b><Num v={SPX} /></b><small>{rl?.avg == null || rx.px == null ? "غير متوفّر" : rx.px > rl.avg ? "سوق صاعد" : "سوق هابط"} · {rl?.skip ? "لا شراء قبل عطلة طويلة" : <>يشتري {s.acct === "live" || (s.equity || 0) < 400 ? "عقداً" : "نطاقاً"}</>}</small></span>
             <span role="cell"><Num v={n2(rx.px)} /></span>
             <span role="cell"><b><Num v={n2(rx.at)} /></b></span>
             <span role="cell" className="su-away"><b><Num v={rx.away == null ? "—" : `${rx.away.toFixed(1)}%`} /></b><i aria-hidden><i style={{ width: `${rx.fill * 100}%` }} /></i></span>

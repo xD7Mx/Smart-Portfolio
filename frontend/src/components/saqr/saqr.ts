@@ -36,8 +36,8 @@ export type DipMeta = { date?: string; at?: string; next_at?: string; err?: stri
   order?: { side: "BUY" | "SELL"; qty: number; fund: string; lmt: number } | null };
 /* ‏D1105: ما ينتظره النطاقُ اليوميّ — إغلاقُ S&P 500 ومستوى شرائه، وما فعله قرارُ الليلة، وأمرُه، ومستوى الجلسة القادمة */
 export type RngMeta = { date?: string; at?: string; err?: string | null; why?: string; done?: boolean;
-  do?: "none" | "busy" | "small" | "tired" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
-  next?: { from: string; date: string; at: string; px: number; line: number; avg: number; top: number } | null;
+  do?: "none" | "busy" | "small" | "tired" | "holiday" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
+  next?: { from: string; date: string; skip?: boolean; at: string; px: number; line: number; avg: number; top: number } | null;
   last?: { date: string; px: number; in: boolean; pl: number; name: string } | null;
   order?: { qty: number; name: string; exp: string; cost: number } | null };
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
@@ -230,10 +230,10 @@ export function dipLevels(dm?: DipMeta | null): { idx: Record<string, DipIdx>; a
 }
 /* ‏D1105: مستوى شراء النطاق — للجلسة القادمة متى حُسب بعد الإغلاق، وإلا فقراءةُ اليوم */
 export const rngRuns = (s: SaqrState) => (!!s.on && !!s.settings?.rng) || s.positions.some(p => p.rng);
-export function rngLevels(m?: RngMeta | null): { px: number | null; line: number; avg?: number; at?: string; day?: string; next: boolean } | null {
-  const n = m?.next;
-  if (n?.line && (!m?.date || n.date > m.date)) return { px: n.px, line: n.line, avg: n.avg, at: n.at, day: n.date, next: true };
-  return m?.line ? { px: m.px ?? null, line: m.line, avg: m.avg, day: m.date, next: false } : null;
+export function rngLevels(m?: RngMeta | null): { px: number | null; line: number; avg?: number; at?: string; day?: string; next: boolean; skip: boolean } | null {
+  const n = m?.next, skip = !!n?.skip && (!m?.date || n.date >= m.date);   // ‏D1148: ليلةُ عطلةٍ طويلةٍ لا يُشترى فيها — فلا يُعرض لها سعرُ شراء
+  if (n?.line && (!m?.date || n.date > m.date)) return { px: n.px, line: n.line, avg: n.avg, at: n.at, day: n.date, next: true, skip };
+  return m?.line ? { px: m.px ?? null, line: m.line, avg: m.avg, day: m.date, next: false, skip } : null;
 }
 export const SPX = "S&P 500";
 export const tone = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "pos" : "neg");

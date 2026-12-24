@@ -100,7 +100,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
   const dips = IDX.map(i => legOf(i, (open && lv && live[i]) || lv?.idx[i]?.px, lv?.idx[i]?.buy_at));
-  const legs: Leg[] = rngOn ? [byAway(dips)[0] || dips[0], legOf(SPX, (open && rl && live["^GSPC"]) || rl?.px, rl?.line, "rng")] : dips;
+  const legs: Leg[] = rngOn ? [byAway(dips)[0] || dips[0], legOf(SPX, (open && rl && live["^GSPC"]) || rl?.px, rl?.skip ? null : rl?.line, "rng")] : dips;
   const done = !!s.stopped || (!!s.dip?.done && s.dip.date === nyDay()), dipNext = !!s.settings?.dip && !done, rngDone = !!s.rng?.done && s.rng.date === nyDay();
   const mins = left == null ? null : dipNext || !s.settings?.rng ? (done ? null : left - DIP_BEFORE) : rngDone ? null : left - RNG_BEFORE;
   const p = pulseOf(s, open, legs, mins);

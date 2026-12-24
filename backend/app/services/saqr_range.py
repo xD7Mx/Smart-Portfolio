@@ -52,6 +52,7 @@ MAIN_FEE, MAIN_QTY = 2.29, 1
 ONE_MIN = 0.6                                   # وعرضُه دون هذا ليس سوقاً: أدنى ما قيس من نسبة تحقّقه 81٪
 PAIR = True                                      # ‏D1139: الرهانُ بعقدَي XSP معاً (‏saqr_spread) — فالعقدُ اليوميُّ لا بائعَ له قبل يومه (‏H121). وبـFalse يعود المسارُ إلى العقد اليوميّ إن وُجد له سوقٌ في المساء
 START = 95.0                                    # أصغرُ ما يشتري هذا العقدَ وعمولتَه
+LONG_D = 4                                       # ‏D1148: كم يوماً إلى الجلسة القادمة فتُترك ليلتُها
 NAME = "النطاق اليومي"
 
 
@@ -235,6 +236,11 @@ def what(n: int, mine_: bool = False) -> str:
 
 # ══ الدفتر ══
 
+def far(day: str, nxt: str) -> bool:
+    """‏D1148 · ‏H143: أبين اليوم والجلسة القادمة عطلةٌ طويلة؟ منذ 1990 كُسر حدُّنا في 34٪ من هذه الليالي مقابل 26٪ في غيرها، ونجاحُ أوامرها دون ما يغطّي ثمنَها."""
+    return (datetime.fromisoformat(nxt[:10]) - datetime.fromisoformat(day[:10])).days >= LONG_D
+
+
 def mine(st: dict) -> list[dict]:
     return [p for p in st["positions"] if p.get("rng")]
 
@@ -384,6 +390,10 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if st.get("dip_q") or RB.pos_of(st) or any(                    # أمرٌ في مزاد الإغلاق مالُه مرصودٌ له، وثمنُ ما يُباع فيه لا يُسوَّى قبل الغد
             c.get("dip") and _today(datetime.fromisoformat(c["closed"])) == meta["date"] for c in (st.get("closed") or [])[:5]):
         meta.update(done=True, do="busy", why="مال المحفظة في مركز الارتداد: لا نطاق للغد.")
+        return
+    if PAIR and far(meta["date"], RB._next_day(datetime.fromisoformat(meta["date"]).date(), 1).isoformat()):
+        meta.update(done=True, do="holiday", why="الجلسة القادمة بعد عطلة طويلة: لا شراء اليوم.")
+        T.log(st, "info", f"{NAME}: {meta['why']}")
         return
     d, err = await read(now, clock[1])
     meta.update(at=T._iso(), err=err or None)
@@ -699,8 +709,8 @@ async def look(st: dict, now: datetime) -> None:
 
 def levels_due(st: dict, now: datetime) -> bool:
     from app.services.saqr_rebound import around
-    a = around(now)
-    return bool(a) and on(st) and now >= a[1] + timedelta(minutes=SETTLE_M) and ((st.get("rng_meta") or {}).get("next") or {}).get("from") != a[0].isoformat()
+    a, n = around(now), (st.get("rng_meta") or {}).get("next") or {}
+    return bool(a) and on(st) and now >= a[1] + timedelta(minutes=SETTLE_M) and (n.get("from") != a[0].isoformat() or "skip" not in n)
 
 
 async def levels(now: datetime) -> dict | None:
@@ -723,7 +733,7 @@ async def levels(now: datetime) -> dict | None:
     if px is None or len(hist) < SMA_N + 50 or any(x.isoformat() not in hist for x in need):
         return None
     w = watch([hist[x] for x in sorted(hist)] + [px])
-    return {"from": last.isoformat(), "date": nxt.isoformat(), "at": (nxt_end + timedelta(minutes=FROM_M)).astimezone(RY).strftime("%H:%M"), "px": round(px, 2),
+    return {"from": last.isoformat(), "date": nxt.isoformat(), "skip": PAIR and far(nxt.isoformat(), _next_day(nxt, 1).isoformat()), "at": (nxt_end + timedelta(minutes=FROM_M)).astimezone(RY).strftime("%H:%M"), "px": round(px, 2),
             "line": round(w["line"], 2), "avg": round(w["avg"], 2), "top": round(w["top"], 2)}
 
 

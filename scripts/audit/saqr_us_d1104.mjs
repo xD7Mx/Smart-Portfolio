@@ -53,7 +53,7 @@ const IDX = (q = 677.21, y = 731.23) => ({ QQQ: { px: q, avg: 687.93, gap: -1.56
 const dipM = m => { const b = { date: nyDay, at: iso(now - 3e5), next_at: "23:50", done: false, err: null, why: "", idx: IDX(), next: null, order: null };
   return m === "order" ? { ...b, idx: IDX(611.4, 676.9), done: true, do: "open", order: { side: "BUY", qty: 8, fund: "TQQQ", lmt: 50.12 } } : m === "fault" ? { ...b, err: "لم تصل أسعار QQQ في وقتها." } : b; };
 const rngM = m => { const b = { date: nyDay, at: iso(now - 3e5), err: null, px: 7349.16, line: 7405.98, avg: 7385.1, top: 7405.98, next: null, last: null, order: null };
-  return m === "near" ? { ...b, px: 7391.4 } : m === "rngorder" ? { ...b, px: 7412.31, done: true, do: "order", order: { qty: 1, name: "بين 7,370 و7,440", exp: "2026-12-23", cost: 157 } } : b; };
+  return m === "near" ? { ...b, px: 7391.4 } : m === "holiday" ? { ...b, next: { from: "2026-12-23", date: nyDay, skip: true, at: "20:55", px: b.px, line: b.line, avg: b.avg, top: b.top } } : m === "rngorder" ? { ...b, px: 7412.31, done: true, do: "order", order: { qty: 1, name: "بين 7,370 و7,440", exp: "2026-12-23", cost: 157 } } : b; };
 const goal = (pct, was, next, x = {}) => ({ pct, was, next, value: 1300, left: 433.3, ...x });
 const ST = (m, mode, set) => {
   const rh = mode === "rnghold" || mode === "rngred" || mode === "rngone", pos = mode === "rngone" ? [ONE] : rh ? [mode === "rngred" ? { ...RNG, bid: 1.3, value: 130, pl: -21.36, pl_pct: -14.1 } : RNG] : mode === "hold" ? [DIP] : [], many = mode === "many", cash = rh ? 715.34 : mode === "hold" ? 470.99 : many ? 1386 : 866.70, eq = +(cash + (pos[0]?.value || 0)).toFixed(2);
@@ -212,6 +212,7 @@ const MODES = [
   ["rngred", { open: true, theme: "light" }, h => h.mode === "hold" && h.tone === "neg" && /خسارته الآن-14\.1%/.test(h.base.replace(/\s+/g, " ")), "وخاسرٌ الآن ⇐ يقول خسارتَه"],
   ["rngone", { open: true }, h => h.mode === "hold" && h.tone === "pos" && h.pl === "+4.4%" && h.title === "يحتفظ بعقدين على S&P 500" && h.sub === "يربح إن أُغلق المؤشر عند 7,260 فأعلى" && /الحد الأدنى7,260/.test(h.base) && /المؤشر الآن[\d,]+$/.test(h.base) && !/—/.test(h.base), "‏D1115 · ‏D1139 والعقدان معاً ⇐ يُقالان بحدّهما"],
   ["hold", { open: true, tab: "portfolio" }, h => h.mode === "hold" && h.title === "يحتفظ بـ8 أسهم من TQQQ" && h.pl === "+4.8%", "يحتفظ بأسهم الارتداد بربحها"],
+  ["holiday", { open: true }, h => h.mode === "wait" && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:—" && h.title === "ينتظر سعر الشراء" && /SPY/.test(h.sub) && !/S&P 500/.test(h.sub), "‏D1148 ليلةُ عطلةٍ طويلة ⇐ لا سعرَ شراءٍ لليلة القوّة، وينتظر الارتدادَ وحده"],
   ["off", { linked: false, tab: "unusual" }, h => h.mode === "off" && !h.beat && h.title === "صقر متوقف", "متوقفٌ ⇐ يسكن نبضُه"],
   ["fault", { open: true }, h => h.mode === "fault" && !h.beat && h.title === "تعذّرت قراءة السوق" && /لم تصل أسعار QQQ في وقتها، وتُعاد القراءة تلقائياً/.test(h.sub), "تعذّرت القراءة ⇐ تُقال بسببها"],
 ];
@@ -225,6 +226,12 @@ await pool(3, [
     const h = await heart(page);
     say(!!h && ok(h) && !errs.length, `٦ القلب «${mode}»: ${l}`, JSON.stringify(h).slice(0, 420) + (errs[0] || ""));
     await shot(mode);
+    if (mode === "holiday") {
+      await go("trade");
+      const w = await page.evaluate(() => { const c = [...document.querySelector('[data-role="su-watch-row"][data-idx="SPX"]').querySelectorAll('[role="cell"]')].map(x => x.textContent.trim()); return { say: c[0], at: c[2], left: c[3] }; }), m = await fit(page);
+      say(/لا شراء قبل عطلة طويلة/.test(w.say) && w.at === "—" && w.left === "—" && okFit(m), "٦ب وصفُّه في «الرصد» يقول سببَه بلا سعر شراء", JSON.stringify({ w, m }));
+      await shot("holiday-trade");
+    }
     if (mode === "rnghold" || mode === "rngone" || mode === "hold") {
       await go("trade");
       const p = await page.evaluate(() => { const a = document.querySelector('[data-role="su-pos"]'); return { path: a?.dataset.path, first: document.querySelector('[data-role="su-trades"] > *')?.dataset.role, rng: (a?.querySelector('[data-role="su-pos-rng"]')?.textContent || "").replace(/\s+/g, " "), exit: a?.querySelector('[data-role="su-exit"]')?.textContent, man: a?.querySelectorAll('[data-role="su-manage"]').length, pl: a?.querySelector('[data-role="su-pos-pl"]')?.textContent.trim(), sub: (a?.querySelector(".su-pos-t small")?.textContent || "").replace(/\s+/g, " ").trim() }; });

@@ -4,6 +4,7 @@
 
 لا يدخل المجموعَ إلا أمرٌ حُسم قبل يوم القرار. والمجموعُ من كلّ ليالي القوّة ولو كان المالُ في الارتداد — كما في ‏saqr_replay.lately. السعرُ محسوب."""
 import contextlib
+import datetime as dt
 import io
 import sys
 
@@ -15,7 +16,10 @@ with contextlib.redirect_stdout(io.StringIO()):
     import week_goal as G  # noqa: E402
 D, reb, busy = R.with_rebound()
 reb, busy, n, C, W, yr, FEE = np.nan_to_num(np.asarray(reb, float)), np.asarray(busy, bool), G.n, G.C, G.W, G.yr, 2.29
-I = np.where(G.sig & ~np.isnan(C[:, 1]))[0]
+day = [dt.date.fromisoformat(a) for a in D.d]
+far = np.array([(b - a).days >= 4 for a, b in zip(day, day[1:])] + [False])       # ‏D1148: ليلةُ العطلة الطويلة تُترك
+sig = G.sig & ~far
+I = np.where(sig & ~np.isnan(C[:, 1]))[0]
 x = W[I, 1] - C[I, 1] - FEE
 cs, known = np.r_[0, np.cumsum(x)], np.searchsorted(I + 1, I, side="left")      # ما حُسم قبل اليوم
 
@@ -33,7 +37,7 @@ def walk(a, ok, cap=250.0, H=252):
         j = a + h
         if reb[j] != 0:
             c += c * reb[j] - (.7 if not reb[j - 1] else 0) - (.35 if j + 1 < n and not reb[j + 1] else 0)
-        elif G.sig[j] and not busy[j] and ok[j] and not np.isnan(C[j, 1]):
+        elif sig[j] and not busy[j] and ok[j] and not np.isnan(C[j, 1]):
             q, w = G.calm(c, j)
             if q:
                 c += q * (W[j, w] - C[j, w]) - FEE

@@ -82,7 +82,7 @@ def lately(data: dict, day: str, n: int = 0) -> dict:
     px, out = [data[IDX][x] for x in days], []
     for i in range(len(days) - 2, RG.SMA_N - 1, -1):              # نتيجتُه في الجلسة التالية، وهي قبل ‏day
         vol, a, b = data[RG.VOL].get(days[i]), data[RG.FEAR].get(days[i]), data[RG.FEAR].get(days[i - 1])
-        if vol is None or not RG.strong(px[i - RG.SMA_N:i], px[i]):
+        if vol is None or RG.far(days[i], days[i + 1]) or not RG.strong(px[i - RG.SMA_N:i], px[i]):
             continue
         o = RG.one(px[i], vol, down=SS.HOT_DOWN if a and b and RG.hot(a / b - 1) else SS.DOWN)
         if o:
@@ -150,7 +150,7 @@ def _dip(st: dict, T, data: dict, day: str, end: datetime) -> bool:
 def _calls(st: dict, T, data: dict, day: str, nxt: str, end: datetime) -> None:
     """قرارُ عقد الغد قبل إغلاق اليوم — بسعر المؤشّر عند إغلاقه وخوفِ يومه."""
     closes, px, vol = [data[IDX][x] for x in sorted(data[IDX]) if x < day], data[IDX][day], data[RG.VOL].get(day)
-    if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)) or RG.PAIR and tired(lately(data, day)):
+    if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)) or RG.PAIR and (RG.far(day, nxt) or tired(lately(data, day))):
         return
     was = [x for x in sorted(data[RG.FEAR]) if x < day][-1]
     best = RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1)
