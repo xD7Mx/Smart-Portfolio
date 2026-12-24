@@ -263,6 +263,51 @@ def flow():
             print(f"  التدفّق · {name} · {nm}: " + " | ".join(out))
 
 
+def rsis():
+    """‏RSI المدمجُ مع الترند والدايفرجنس (المالك 2026-12-24) على المؤشّر: يوميّاً يُقرأ من إغلاق أمس، ولحظيّاً على 30 و15 و5 دقائق من 10:10 إلى 14:00.
+    أخضر ⇐ عقدا الصعود، أحمر ⇐ بوت؛ وحدَه، ومع أسبوع المؤشّر في جهته، ومع لون CVD D7M."""
+    import rsi_trend as RT
+    V = O.vix()
+    keys, R = sorted(V), {}
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        H, L, c = np.nanmax(A[:, :, 1], 1), np.nanmin(A[:, :, 2], 1), C[:, 77]
+        mv = np.array([np.nan if i < 49 else c[i - 49:i + 1].mean() for i in range(n)])
+        F, _ = RT.read(H, L, c, np.nan_to_num(np.sign(c - mv)))
+        G = {("اليوم", k): np.repeat(np.r_[0, v[:-1]][:, None], 78, 1) for k, v in F.items()}
+        for m in (6, 3, 1):
+            X, last = M.bars(A, m)
+            tr = np.sign(X[:, 3] - RT.ema(X[:, 3], 200))
+            F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], tr, keep=1 if m > 1 else 2)
+            G.update({(f"{5 * m} د", k): v[last] for k, v in F.items()})
+        for (fr, k), g in G.items():
+            for sd in (1, -1):
+                for wn, base in (("وحدَه", g == sd), ("والأسبوع", (g == sd) & (wk == sd)[:, None]), ("ولون CVD", (g == sd) & (sig == sd))):
+                    b = base.copy()
+                    b[:, :LO] = b[:, 53:] = False
+                    i = np.where(b.any(1) & (np.arange(n) >= 200))[0]
+                    if len(i) < 25:
+                        continue
+                    j = b[i].argmax(1)
+                    r = sd * (C[i, 77] / A[i, j + 1, 0] - 1)
+                    if sd > 0:
+                        cc, p = pair(A, C, sg, i, j, px, 2, dear=.97)
+                        q = (p - 3) / (cc + 3)
+                    else:
+                        q = put(A, C, sg, i, j, px, 1.1)[1]
+                    R.setdefault((sd, fr, k, wn), {})[name] = (r, q, len(i) / (n - 200) * 252)
+    print("══ RSI والترند والدايفرجنس · السعرُ متحفّظ · الأعمدة: " + " | ".join(names))
+    for (sd, fr, k, wn), v in R.items():
+        z = [v.get(x) for x in names]
+        good = sum(1 for y in z if y and y[1].mean() > 0)
+        print(f"  {good}/{sum(1 for y in z if y)} {'أخضر' if sd > 0 else 'أحمر'} · {fr} · {RT.NAMES[k]} · {wn}: " + " | ".join("—" if not y else f"{y[2]:.0f}/سنة {100 * y[0].mean():+.3f}٪ ({t(y[0]):+.1f}) ⇒ {100 * (y[1] > 0).mean():.0f}٪ {100 * y[1].mean():+.0f}٪ ({t(y[1]):+.1f})" for y in z))
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -300,4 +345,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend}.get(os.environ.get("PART"), flow)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow}.get(os.environ.get("PART"), rsis)()

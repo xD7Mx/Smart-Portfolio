@@ -17,6 +17,7 @@ import pandas as pd                                                    # noqa: E
 
 sys.argv = ["x", DB, HR]
 import cvd_companies as K                                              # noqa: E402
+import rsi_trend as RT                                                 # noqa: E402
 
 FEE, CUT = 2.29, (np.datetime64("2024-01-01") - np.datetime64("1970-01-01")).astype(int)
 NAMES = {"T200": "خطُّ 200", "T50": "خطُّ 50", "WH": "هايكن آشي الأسبوع", "WC": "CVD الأسبوع", "WP": "محورُ الأسبوع", "DC": "CVD اليوم", "DH": "هايكن آشي اليوم", "BO": "اختراقُ 20 يوماً", "PB": "تراجعٌ خمسةَ أيّامٍ عكسَ الجهة",
@@ -54,17 +55,20 @@ def flags(d):
     st = np.abs(dl) / pd.Series(np.abs(dl)).rolling(120, min_periods=60).median().shift().to_numpy()
     f = {"T200": np.sign(c - K.ema(c, 200)), "T50": np.sign(c - K.ema(c, 50)), "WH": weekly(d, X[:, :4]), "WC": weekly(d, q), "WP": np.sign(c - wk.map((g.h + g.l + g.c) / 3).to_numpy()), "DC": np.sign(hc - K.ha_open(op, hc)),
          "DH": np.sign(pc - K.ha_open(X[:, 0], pc)), "BO": np.where(c > hi, 1, np.where(c < lo, -1, 0)), "PB": -np.sign(c - pd.Series(c).shift(5).to_numpy()), "V": np.where(st >= 1.5, np.sign(dl), 0)}
+    f.update(RT.read(X[:, 1], X[:, 2], c, f["T50"])[0])
     f = pd.DataFrame(f).fillna(0)
     f["dd"] = d.dd.to_numpy()
-    f.loc[:199, list(NAMES)[:10]] = 0                                   # خطُّ 200 لا يُقرأ قبل اكتماله
+    f.loc[:199, list(NAMES)[:10] + list(RT.NAMES)] = 0                                   # خطُّ 200 لا يُقرأ قبل اكتماله
     return f
 
 
 def stat(r, dd):
     if len(r) < 40:
         return None
-    u, inv = np.unique(dd, return_inverse=True)
-    w = np.bincount(inv, r) / np.bincount(inv)
+    z = np.bincount(dd - 17000, r)
+    k = np.bincount(dd - 17000)
+    w = z[k > 0] / k[k > 0]
+    u = w
     return None if len(u) < 25 else (len(r), len(u), (r > 0).mean(), r.mean(), w.mean(), w.mean() / w.std() * len(u) ** .5)
 
 
@@ -100,8 +104,10 @@ def main():
     c.execute("""create temp table e as select * from (select q.s,q.dd,q.ee,q.k,q.c,q.a,q.b,case when q.ee-q.dd<=24 then 0 else 1 end cl,
         row_number() over (partition by q.s,q.dd,q.c,(q.ee-q.dd<=24) order by q.b/q.a desc,abs(q.k/sp.u-1)) rn from z.q q join sp using(s,dd)
         where q.a between .5 and 2.4 and q.b>=.95*q.a and q.ee-q.dd between 8 and 60 and (q.k/sp.u-1)*(case when q.c then 1 else -1 end) between -.02 and .08) where rn=1""")
+    WITH = os.environ.get("RSI")                                       # ‏RSI=1: كلُّ شكلٍ فيه قراءةٌ واحدةٌ على الأقلّ من RSI
+    NAMES.update(RT.NAMES if WITH else {})
     keys, best = list(NAMES), []
-    subs = [x for r in (1, 2, 3) for x in itertools.combinations(keys, r)]
+    subs = [x for r in (1, 2, 3) for x in itertools.combinations(keys, r) if not WITH or set(x) & set(RT.NAMES)]
     tested, T = 0, {}
     for h in (1, 3, 5, 10):
         t = c.execute(f"""select * from (select e.*,x.b bx,row_number() over (partition by e.s,e.dd,e.ee,e.k,e.c order by b.i) r2 from e join cal a on a.dd=e.dd join cal b on b.i between a.i+{h} and a.i+{h}+2
@@ -132,6 +138,16 @@ def main():
         ok = bool(z2 and z3 and z2[4] > 0 and z3[4] > 0)
         good += ok
         print(f"{'✔' if ok else ' '} {'كول' if call else 'بوت'} {'قصير' if cl == 0 else 'طويل'} بعد {h} · {' + '.join(NAMES[j] for j in x)}: {say(z)} ⇒ بعدها {say(z2)} ⇒ جديدة {say(z3)}")
+    if WITH:
+        print("══ كلُّ قراءةٍ وحدَها ومع الترند")
+        for h, cl in ((1, 0), (3, 0), (5, 1), (10, 1)):
+            for call in (True, False):
+                F, r, dd, a, b, new = T[h, cl, call]
+                for x in [(j,) for j in RT.NAMES] + [("DR", "WH"), ("DR", "T200"), ("DH2", "WH"), ("RP", "WH"), ("RB", "T200"), ("R50", "RT", "T50")]:
+                    k = np.logical_and.reduce([F[j] for j in x])
+                    zs = [stat(r[k & q], dd[k & q]) for q in (a, b, new)]
+                    print(f"  {'كول' if call else 'بوت'} {'قصير' if cl == 0 else 'طويل'} بعد {h} · {' + '.join(NAMES[j] for j in x)}: " + " | ".join("—" if z is None else f"{z[0]}ع {100 * z[2]:.0f}٪ {100 * z[3]:+.1f}٪ (t {z[5]:+.1f})" for z in zs))
+        return
     print("══ شروطُ المالك كما قالها، منفردةً ومعاً، على كلّ ما بعد 2023")
     for h, cl in ((1, 0), (5, 1), (10, 1)):
         for call in (True, False):
