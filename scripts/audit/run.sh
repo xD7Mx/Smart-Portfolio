@@ -707,7 +707,7 @@ python3 scripts/audit/link_d1113.py || _note "$LINENO"   # ‏D1113: بروفة�
 python3 scripts/audit/broker_mirror_d1071.py || _note "$LINENO"   # ‏D1071 · ‏D1072: مسارُ التدفّق وحصصُ المختبر في حساب IBKR التجريبيّ — إرسالٌ وتنفيذٌ وأمرا خروجٍ مودَعان وإيقاف
 python3 scripts/audit/saqr_method_d1073.py || _note "$LINENO"   # ‏D1073: منهجيّةُ صقر وسجلُّ فرضيّاتها — المعتمَدُ بقراره، والمختبرُ بفرضيّته، ولا مرفوضَ يجري
 python3 scripts/audit/contracts_d1128.py || _note "$LINENO"   # ‏D1128: أرشيفُ العقود الحقيقيّة — بلا فقد، وأشهرُه متّصلة، وتحديثُه اليوميُّ كاملٌ أو لا يُحفظ
-python3 scripts/audit/opt_archive_d1146.py || _note "$LINENO"   # ‏D1128: أرشيفُ العقود الحقيقيّة — بلا فقد، وأشهرُه متّصلة، وتحديثُه اليوميُّ كاملٌ أو لا يُحفظ
+python3 scripts/audit/opt_archive_d1146.py || _note "$LINENO"   # ‏D1146: خطوةٌ علقت في مسجِّل أسعار العقود لا تُضيع يومَها، وعقدا ليلة القوّة فيه يُقابَلان بحسابنا
 python3 scripts/audit/saqr_review_d1074.py || _note "$LINENO"   # ‏D1074: هدفُ اليوم لا يمسّ مراكزَ المسارات، وعقدُ اليوم يُباع ولو غابت سلسلتُه
 python3 scripts/audit/gap_d1077.py || _note "$LINENO"   # ‏D1077: مسارُ الفجوة — فجوةٌ هابطة 1٪ ⇐ عقدُ شراءٍ لأجل اليوم فوق الافتتاح بـ1٪، ×4 وإلا 15:45
 python3 scripts/audit/oi_d1078.py || _note "$LINENO"   # ‏D1078: لقطةُ العقود القائمة اليوميّة — صغيرةٌ مضغوطة، ولقياس حوائط جاما لاحقاً
