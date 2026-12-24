@@ -467,6 +467,39 @@ def deploy():
                 print(f"     نقطةٌ، ونقطتان متى اجتمعتا: {np.where(z, p, p1).mean():+.1f}$ · {scale(n, i, np.where(z, c, c1), np.where(z, p, p1))}")
 
 
+def path():
+    """‏D1162 — المسارُ كما يُبنى: لونُ CVD إلى 12:00، ودايفرجنسٌ خفيٌّ وأسبوعٌ أخضر إلى 13:55، وأوّلُ أخضرَ منهما يشتري؛ والأحمرُ يشتري في أسبوعٍ هابطٍ ويُنهي اليوم، وفي الصاعد لا يمنع ما بعده."""
+    import rsi_trend as RT
+    V = O.vix()
+    keys = sorted(V)
+    for name in ("SPY-old", "QQQ-old", "SPY", "QQQ", "IWM"):
+        if not os.path.exists(os.path.join(O.BARS, name + ".csv.gz")):
+            continue
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        X, last = M.bars(A, 1)
+        F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], 200)), L=3, keep=1)
+        dv = (F["DH2"][last] > 0) & (wk > 0)[:, None]
+        g, r = sig > 0, (sig < 0) & (wk < 0)[:, None]
+        g[:, 30:] = r[:, 30:] = dv[:, 53:] = False
+        print(f"══ {name}")
+        for nm, up in (("لونُ CVD وحدَه", g), ("ومعه الدايفرجنس", g | dv)):
+            e = np.where(up, 1, np.where(r, -1, 0))
+            e[:, :LO] = 0
+            i = np.where((e != 0).any(1) & (np.arange(n) >= 200))[0]
+            j = (e[i] != 0).argmax(1)
+            u = e[i, j] > 0
+            i, j = i[u], j[u]
+            for wide in (2, 1):
+                c, p = pair(A, C, sg, i, j, px, wide, dear=.97)
+                h = i < np.median(i)
+                x = "".join("x" if v < 0 else " " for v in p).split()
+                print(f"  {nm} · عرض {wide}: {len(i) / (n - 200) * 252:.0f}/سنة · نجح {100 * (p > 0).mean():.0f}٪ {p.mean():+.1f}$ (t {t(p / c):+.1f}) · النصفان {p[h].mean():+.1f} {p[~h].mean():+.1f} · أطولُ خسائر {max(map(len, x), default=0)} · {scale(n, i, c, p)}")
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -504,4 +537,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden, "mix": mix, "points": points, "deploy": deploy}.get(os.environ.get("PART"), lambda: (points(), deploy()))()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden, "mix": mix, "points": points, "deploy": deploy, "path": path}.get(os.environ.get("PART"), path)()

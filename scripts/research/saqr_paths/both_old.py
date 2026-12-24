@@ -129,7 +129,10 @@ def put_exit(A, C, sg, f, yr, px):
         out = np.where(on & (v >= 4 * c), 4 * c, out)
         if j == 74:
             out = np.where(np.isnan(out), np.maximum(v - np.maximum(1, .01 * v), 0), out)
-    for nm, v in (("هدفٌ أربعةُ أمثال أو 15:45 (المعمولُ به)", out), ("إلى الإغلاق بلا هدف", 100 * np.maximum(K - g * C[i, 77], 0))):
+    x, s = g * C[i, 76], sg[i, 76]                                                            # ‏D1163: عقدُ الصندوق يُسلَّم أسهماً، فآخرُ بيعه 15:55 بفرقه
+    v = 100 * opt(x, K, s * (1 - .08 * np.clip(np.log(K / x) / s, -2.5, 2.5)), False)
+    five = np.maximum(v - np.maximum(1, .01 * v), 0)
+    for nm, v in (("هدفٌ أربعةُ أمثال أو 15:45", out), ("بلا هدفٍ ويُباع 15:55", five), ("إلى الإغلاق بلا هدف", 100 * np.maximum(K - g * C[i, 77], 0))):
         r = (v - c - 2.29 - np.where(v > 0, 2.29, 0)) / c
         half = np.median(yr[i])
         print(f"  بوتُ التدفق وحده · {nm}: {len(r)}، ثمن {np.median(c):.0f}$، نجح {100 * (r > 0).mean():.0f}٪، {100 * r.mean():+.1f}٪ (t {r.mean() / r.std() * len(r) ** .5:+.1f})، "
