@@ -36,7 +36,7 @@ def when(a):
 
 
 def play(a, tp, sl):
-    """(الثمن، ربحُ العقد بالدولار بعد العمولة) في اليوم نفسِه: هدفٌ بأمرٍ محدَّد، أو وقفٌ، أو آخرُ سعر."""
+    """(الثمن، ربحُ العقد بالدولار قبل العمولة) في اليوم نفسِه: هدفٌ بأمرٍ محدَّد، أو وقفٌ، أو آخرُ سعر. والعمولةُ على الأمر لا على العقد."""
     t0, buy = when(a) + dt.timedelta(minutes=14), None
     val = last = None
     for t, px in a["ticks"]:
@@ -56,7 +56,22 @@ def play(a, tp, sl):
             break
     if buy is None or last is None:
         return None
-    return 100 * buy, 100 * ((val or last) - buy) - 2 * FEE
+    if not 30 <= 100 * buy <= START - FEE:
+        return None
+    return 100 * buy, 100 * ((last if val is None else val) - buy)
+
+
+def whole(m, r):
+    """المبلغُ بعد صفقةٍ بكامله: أكبرُ عددٍ من العقود، وعمولةُ أمرين."""
+    n = int((m - FEE) // r[0]) if m > FEE else 0
+    return max(0.0, m + n * r[1] - 2 * FEE) if n else m
+
+
+def rise(a):
+    """صعودُ العقد بين التنبيه وأوّل سعرٍ بعد ربع ساعة — تأكيدُ الحركة قبل الشراء."""
+    t0 = when(a) + dt.timedelta(minutes=14)
+    px = next((float(p) for t, p in a["ticks"] if dt.datetime.fromisoformat(t).replace(tzinfo=dt.timezone.utc) >= t0), None)
+    return px / a["entry"] - 1 if px else -1
 
 
 async def main():
@@ -88,10 +103,14 @@ async def main():
         t = when(a).astimezone(NY)
         a["ny"], a["turn"], a["etf"] = t.hour * 60 + t.minute, turn(t), a["symbol"] in U.ETFS or a["symbol"].startswith("^")
         a["call"], a["d"] = a["type"] == "call", a["dte"] if a.get("dte") is not None else 9
+        a["rise"] = rise(a)
         a["otm"] = (a["strike"] / a["S"] - 1) * 100 * (1 if a["call"] else -1)
     F = {"كلُّ عقود الشركات": lambda a: not a["etf"], "كولُ الشركات": lambda a: not a["etf"] and a["call"], "بوتُ الشركات": lambda a: not a["etf"] and not a["call"],
          "كصفقات المنافس: كولُ شركةٍ خارجَ السعر 2–9٪ والسوقُ ارتدّ نصفَ نقطةٍ فأكثر": lambda a: not a["etf"] and a["call"] and 2 <= a["otm"] <= 9 and a["d"] >= 4 and a["turn"] >= .005,
          "ومنها بعد 13:00": lambda a: not a["etf"] and a["call"] and 2 <= a["otm"] <= 9 and a["d"] >= 4 and a["turn"] >= .005 and a["ny"] >= 780,
+         "كولُ شركةٍ صعد 5٪ فأكثر بعد التنبيه": lambda a: not a["etf"] and a["call"] and a["rise"] >= .05,
+         "وصعد والسوقُ مرتدّ": lambda a: not a["etf"] and a["call"] and a["rise"] >= .05 and a["turn"] >= .005,
+         "بوتُ شركةٍ صعد 5٪ فأكثر بعد التنبيه": lambda a: not a["etf"] and not a["call"] and a["rise"] >= .05,
          "كولُ الصناديق والمؤشّرات": lambda a: a["etf"] and a["call"], "بوتُ الصناديق والمؤشّرات": lambda a: a["etf"] and not a["call"]}
     print(f"\n══ ٢ العقودُ بين 30 و240$: {len(al)} · الأيّام {len({a['date'] for a in al})}")
     rnd = random.Random(7)
@@ -107,16 +126,16 @@ async def main():
             z = [r for q in by.values() for r in q]
             if len(z) < 15:
                 continue
-            dm = [100 * sum(p / c for c, p in q) / len(q) for q in by.values()]
+            g = [100 * (whole(START, r) / START - 1) for r in z]
+            dm = [sum(100 * (whole(START, r) / START - 1) for r in q) / len(q) for q in by.values()]
             end = []
             for _ in range(2000):                                                      # عقدٌ عشوائيٌّ كلَّ يومٍ بكامل المبلغ
                 m = START
                 for d in sorted(by):
-                    c, p = rnd.choice(by[d])
-                    m += int(m // (c + FEE)) * p if m >= c + FEE else 0
+                    m = whole(m, rnd.choice(by[d]))
                 end.append(m)
             end.sort()
-            print(f"    هدف {'بلا' if tp is None else f'{100 * tp:.0f}٪'} وقف {'بلا' if sl is None else f'{100 * sl:.0f}٪'}: نجح {100 * sum(p > 0 for _, p in z) / len(z):.0f}٪ · للصفقة {100 * sum(p / c for c, p in z) / len(z):+.1f}٪ · أيّامٌ رابحة {sum(x > 0 for x in dm)} من {len(dm)} · "
+            print(f"    هدف {'بلا' if tp is None else f'{100 * tp:.0f}٪'} وقف {'بلا' if sl is None else f'{100 * sl:.0f}٪'}: نجح {100 * sum(x > 0 for x in g) / len(g):.0f}٪ · للمبلغ {sum(g) / len(g):+.1f}٪ · أيّامٌ رابحة {sum(x > 0 for x in dm)} من {len(dm)} · "
                   f"250$ بعدها: وسيط {end[1000]:.0f}$ عُشرٌ أدنى {end[200]:.0f}$ أعلى {end[1800]:.0f}$")
 
 
