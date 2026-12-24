@@ -55,6 +55,22 @@ def pair(A, C, sg, i, k, px, wd, off=.5, dear=1.0):
     return buy, 100 * np.clip(e - K + wd, 0, wd) - buy
 
 
+def scale(n, i, c, p):
+    """ميزانُ المالك: أيّامُ الربح تغطّي الخسارةَ وتزيد؟ ومن 250$ بأمرٍ واحدٍ متى اتّسع المال، ثلاثةُ أشهرٍ من كلّ ثالث يوم."""
+    d, k = np.zeros(n), np.full(n, 1e9)
+    d[i], k[i] = p, c
+    a, end = d[130:], []
+    w, m = (np.add.reduceat(a, np.arange(0, len(a), x)) for x in (5, 21))
+    for s in range(130, n - 63, 3):
+        v = 250.0
+        for j in range(s, s + 63):
+            v += d[j] if v >= k[j] else 0
+        end.append(v)
+    q = np.quantile(end, [.1, .5, .9])
+    return (f"الربحُ÷الخسارة {a[a > 0].sum() / -a[a < 0].sum():.2f} · أسابيعُ رابحة {100 * (w[w != 0] > 0).mean():.0f}٪ · أشهرٌ {100 * (m > 0).mean():.0f}٪ · 250$ بعد ثلاثة أشهر: وسيط {q[1]:.0f}$ (عُشرٌ أدنى {q[0]:.0f}$ وأعلى {q[2]:.0f}$)"
+            f" · فوق 250$ {100 * np.mean(np.array(end) > 250):.0f}٪")
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -77,6 +93,8 @@ def main():
                     q = p / c
                     c2, p2 = pair(A, C, sg, i, k, px, wd, dear=.85)
                     print(f"     العقدان بعرض {wd}: {np.median(c):.0f}$ نجح {100 * (p > 0).mean():.0f}٪ {p.mean():+.1f}$ {100 * q.mean():+.1f}٪ (t {t(q):+.1f}) النصفان {100 * q[h].mean():+.1f} {100 * q[~h].mean():+.1f} · ولو كان التقلّبُ المسعَّرُ أدنى 15٪: نجح {100 * (p2 > 0).mean():.0f}٪ {p2.mean():+.1f}$ {100 * (p2 / c2).mean():+.1f}٪")
+                    if nm == "أخضر":
+                        print("         " + scale(n, i, c, p))
             else:
                 g, K = px / A[i, k + 1, 0], round(px * .9975)
                 c = 100 * (opt(np.full(len(i), px), np.full(len(i), float(K)), sg[i, k], False) * 1.01 + .005) + FEE
