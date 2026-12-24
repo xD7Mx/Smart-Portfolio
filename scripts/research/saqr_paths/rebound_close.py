@@ -18,6 +18,11 @@ import numpy as np
 import rebound_live as L
 
 CAP, FLOOR = 1.05, 0.95
+DAYS = 2                                                            # ‏H145: ‏1 = الدخولُ من أوّل يومٍ دون 25 — أيّامٌ أكثر وربحٌ أقلّ، فسقط
+
+
+def low(K, i):
+    return K.r[i] < L.IN and (DAYS == 1 or K.ry[i] < L.IN)
 
 
 def even(sh, cost, mn=.35):
@@ -55,7 +60,7 @@ def sim(b0, U, a, b, mn=.35, calm=True, panic=True, dep=0.0):
             i, p0 = K.ix.get(x), L.PRICE[K.sym]
             if i is None or i < L.N + 5:
                 continue
-            if calm and K.up[i] and K.r[i] < L.IN and K.ry[i] < L.IN:
+            if calm and K.up[i] and low(K, i):
                 md, q = "calm", max(1, int(L.CUM[0] * cash / (p0 * L.SLACK)))
             elif panic and not K.up[i] and K.r[i] < L.LO:
                 md, q = "panic", max(1, int(L.SIZE * cash / (p0 * L.SLACK) + .5))
@@ -76,7 +81,7 @@ def edge(K, md, a, b):
     """الإشارةُ من سعر 15:50 والتنفيذُ بالإغلاق، على المؤشّر نفسِه بلا رافعةٍ ولا عمولة — ومعها حركةُ أيّام الحال نفسِها بلا إشارة."""
     R, H, i, n = [], [], L.N + 5, len(K.d)
     while i < n - 1:
-        sig = (K.up[i] and K.r[i] < L.IN and K.ry[i] < L.IN) if md == "calm" else (not K.up[i] and K.r[i] < L.LO)
+        sig = (K.up[i] and low(K, i)) if md == "calm" else (not K.up[i] and K.r[i] < L.LO)
         if sig and a <= K.d[i] < b:
             j = i + 1
             while j < n - 1 and not (K.c[j] > K.c[i] or j - i >= L.MAX_AGE if md == "panic" else K.r[j] > L.OUT):
@@ -90,7 +95,7 @@ def edge(K, md, a, b):
 
 
 def last_minutes(K, md, a, b):
-    R = [K.c[i] / K.p[i] - 1 for i in range(L.N + 5, len(K.d)) if a <= K.d[i] < b and ((K.up[i] and K.r[i] < L.IN and K.ry[i] < L.IN) if md == "calm" else (not K.up[i] and K.r[i] < L.LO))]
+    R = [K.c[i] / K.p[i] - 1 for i in range(L.N + 5, len(K.d)) if a <= K.d[i] < b and ((K.up[i] and low(K, i)) if md == "calm" else (not K.up[i] and K.r[i] < L.LO))]
     return f"{len(R)} يوماً {np.mean(R) * 1e4:+.1f} نقطة أساس (t {L.tstat(R):+.1f})" if len(R) > 5 else f"{len(R)} يوماً"
 
 

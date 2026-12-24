@@ -325,8 +325,8 @@ check(not st["positions"] and not st.get("rng_q") and st["rng_meta"]["do"] in ("
 A = acct()
 cases = []
 for nm, edit, want, word in (
-        ("سوقٌ دون المستوى", {}, "none", "دون 7,295.00"), ("مركزُ ارتدادٍ قائم", {"positions": [{"id": "x", "dip": True, "kind": "stock", "symbol": "TQQQ", "qty": 5, "bid": 50, "cost": 250}]}, "busy", "الارتداد"),
-        ("ارتدادٌ بيع اليوم", {"closed": [{"dip": True, "closed": at(22, 16, 0).isoformat()}]}, "busy", "الارتداد"), ("صقرٌ موقوف", {"on": False}, "blocked", "موقوف"),
+        ("سوقٌ دون المستوى", {}, "none", "دون 7,295.00"), ("مركزُ ارتدادٍ أخذ النقدَ كلَّه", {"cash": 6.0, "positions": [{"id": "x", "dip": True, "kind": "stock", "symbol": "TQQQ", "qty": 5, "bid": 50, "cost": 250}]}, "small", "لا يكفي"),
+        ("ارتدادٌ بيع اليوم وثمنُه لم يُسوَّ", {"cash": 206.0, "closed": [{"dip": True, "proceeds": 200.0, "closed": at(22, 16, 0).isoformat()}]}, "small", "لا يكفي"), ("صقرٌ موقوف", {"on": False}, "blocked", "موقوف"),
         ("نقدٌ لا يكفي عقداً", {"cash": 85.0}, "small", "لا يكفي عقداً"), ("أوامرُ IBKR موقوفة", {"broker": False}, "blocked", "موقوفة"), ("خوفٌ خارج ما قيس", {"v": 3.0}, "none", "VIX1D")):
     st = state(**({"broker": False} if "broker" in edit else {}))
     st.update({k_: v_ for k_, v_ in edit.items() if k_ not in ("broker", "v")})
@@ -335,11 +335,11 @@ for nm, edit, want, word in (
     cases.append((nm, m.get("do") == want and m.get("done") and word in m.get("why", "") and not st.get("rng_q")))
 check(all(x[1] for x in cases) and not A.log, "٧ لا نطاقَ في سبع حالات، وسببُ كلٍّ مقول، ولا أمرَ يخرج", [x[0] for x in cases if not x[1]])
 st, A = state(), acct()
-st["dip_q"] = {"ref": "r", "side": "SELL"}
+st["dip_q"] = {"ref": "r", "side": "BUY"}
 tick(st)
 w1 = st["rng_meta"]
 st.pop("dip_q")
-check(w1["do"] == "busy" and w1["done"] and "الارتداد" in w1["why"] and not tick(st, mm=56) and not A.log, "٧ب وأمرُ الارتداد في مزاد الإغلاق ⇐ لا نطاق: ثمنُ ما يُباع فيه لا يُسوَّى قبل الغد", w1["why"])
+check(w1["do"] == "busy" and w1["done"] and "الارتداد" in w1["why"] and not tick(st, mm=56) and not A.log, "٧ب وأمرُ شراءٍ للارتداد في مزاد الإغلاق ⇐ لا نطاق: مالُه مرصودٌ له", w1["why"])
 A, st = acct(C=0.95, P=0.95), state()
 tick(st)
 said = go(BM.halt(st), at(22, 15, 56))

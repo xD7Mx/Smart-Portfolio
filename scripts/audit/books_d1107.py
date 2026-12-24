@@ -524,7 +524,7 @@ up, lp, bp = RB.pos_of(U), RB.pos_of(L), RB.pos_of(B)
 check(set(used("lab")) <= {"/quotes"} and len(G[0].sent) == 1 and G[0].sent[0]["acct"] == "live" and G[0].sent[0]["qty"] == up["qty"] == 5 and up["bk"]["state"] == "held" and lp and bp and not lp.get("bk") and not bp.get("bk") and lp["qty"] > bp["qty"] > up["qty"]
       and abs(U["cash"] - G[0].cash) < 0.01 and G[0].own == {"TQQQ": 5} and [x_["capital"] for x_ in (U, L, B)] == [500.0, 1000.0, 700.0],
       "٥ يومٌ كامل: من الأساسيّ أمرٌ واحدٌ بختمه ونقدُه نقدُ الحساب، ومن محفظة صقر ومحفظة التجارب صفقةٌ في دفتر كلٍّ منهما ولا أمرَ ولا إلغاءَ ولا قراءةَ حساب", f"us {used('us')} · lab {used('lab')} · الأسهم {[x_['qty'] if x_ else None for x_ in (up, lp, bp)]}")
-check(all(T.cfg(x_)["rng"] is T.cfg(x_)["dip"] is True for x_ in (U, L, B)) and not U.get("rng_q") and "مركز الارتداد" in U["rng_meta"]["why"], "٥ب ومالُ مركز الارتداد في مزاد الإغلاق لا يُشترى به عقدُ الغد", U["rng_meta"]["why"])
+check(all(T.cfg(x_)["rng"] is T.cfg(x_)["dip"] is True for x_ in (U, L, B)) and not U.get("rng_q") and "لأمر الارتداد" in U["rng_meta"]["why"], "٥ب ومالُ مركز الارتداد في مزاد الإغلاق لا يُشترى به عقدُ الغد", U["rng_meta"]["why"])
 refuse = []
 for what in (lambda m: T.settings({"fwd": True}, m), lambda m: T.settings({"budget": 999}, m), lambda m: T.manual_open("AAPL", 1, 100.0, m)):
     for m in ("us", "own", "lab"):

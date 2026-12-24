@@ -116,7 +116,7 @@ def _clock(d: date) -> datetime:
 
 
 def _dip(st: dict, T, data: dict, day: str, end: datetime) -> bool:
-    """مسارُ الارتداد في مزاد إغلاق اليوم — ويقول أفي مالِ المحفظة مركزٌ له بعد القرار أو بيعٌ لم يُسوَّ."""
+    """مسارُ الارتداد في مزاد إغلاق اليوم — ويقول أاشترى فيه، فمالُ الليلة مرصودٌ له (‏D1149)."""
     pos, hist = RB.pos_of(st), {i: [data[i][x] for x in sorted(data[i]) if x < day] for i, _ in RB.PAIRS}
     base = {"date": day, "close": end.isoformat()}
     if pos:
@@ -132,9 +132,9 @@ def _dip(st: dict, T, data: dict, day: str, end: datetime) -> bool:
             n = RB.leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], fund)
             if n:
                 RB._book(st, T, {**q, "side": "BUY", "kind": "add"}, n, fund, None)
-            else:
-                pos.update(n=pos["n"] + 1, last=px)
-        return True
+                return True
+            pos.update(n=pos["n"] + 1, last=px)
+        return False
     for i, f in RB.PAIRS:
         v = RB.read_at(hist[i], data[i][day])
         md, fund = RB.open_mode(v), data[f][day]
@@ -154,7 +154,8 @@ def _calls(st: dict, T, data: dict, day: str, nxt: str, end: datetime) -> None:
         return
     was = [x for x in sorted(data[RG.FEAR]) if x < day][-1]
     best = RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1)
-    pick = SS.choose(T.equity(st), st["cash"], px, vol, best) if RG.PAIR else RG.choose(T.equity(st), st["cash"], k, px, vol, best, RG.solo(st))
+    cash = st["cash"] - RG.unsettled(st, day)
+    pick = SS.choose(T.equity(st), cash, px, vol, best) if RG.PAIR else RG.choose(T.equity(st), cash, k, px, vol, best, RG.solo(st))
     legs = [{**g, "ask": ask(px / 10, g["k"], vol, g["right"], g.get("w") or 0)} for g in pick]
     got = {g["id"]: (g["qty"], g["ask"], (SS.FEE if g.get("w") else RG.FEE) * g["qty"]) for g in legs if g["ask"] <= g["cap"]}
     if got:

@@ -376,6 +376,11 @@ async def _run(st: dict, now: datetime) -> dict | None:
     return old if old and old["to"] >= (now - timedelta(days=30)).date().isoformat() else None
 
 
+def unsettled(st: dict, day: str) -> float:
+    """‏D1149: ثمنُ أسهم الارتداد المبيعة اليوم — في الدفتر ولا يُسوَّى قبل الغد، فلا يُشترى به الليلة."""
+    return sum(float(c.get("proceeds") or 0) for c in (st.get("closed") or [])[:5] if c.get("dip") and c.get("closed") and _today(datetime.fromisoformat(c["closed"])) == day)
+
+
 async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
     from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
@@ -387,9 +392,8 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not st.get("on"):
         meta.update(done=True, do="blocked", why="صقر موقوف: لا صفقات جديدة.")
         return
-    if st.get("dip_q") or RB.pos_of(st) or any(                    # أمرٌ في مزاد الإغلاق مالُه مرصودٌ له، وثمنُ ما يُباع فيه لا يُسوَّى قبل الغد
-            c.get("dip") and _today(datetime.fromisoformat(c["closed"])) == meta["date"] for c in (st.get("closed") or [])[:5]):
-        meta.update(done=True, do="busy", why="مال المحفظة في مركز الارتداد: لا نطاق للغد.")
+    if (st.get("dip_q") or {}).get("side") == "BUY":              # أمرُ شراءٍ في مزاد الإغلاق: مالُه مرصودٌ له
+        meta.update(done=True, do="busy", why="مال المحفظة مرصود لأمر الارتداد في مزاد الإغلاق: لا شراء للغد.")
         return
     if PAIR and far(meta["date"], RB._next_day(datetime.fromisoformat(meta["date"]).date(), 1).isoformat()):
         meta.update(done=True, do="holiday", why="الجلسة القادمة بعد عطلة طويلة: لا شراء اليوم.")
@@ -426,7 +430,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
             meta.update(done=True, do="tired", why=f"خسرت آخر {run['n']} أمراً محسوباً لليلة القوة {abs(run['sum']):,.0f}$: لا شراء حتى تعود رابحة.")
             T.log(st, "alert", f"{NAME}: {meta['why']}")
             return
-    eq, best, cash = T.equity(st), hot(d.get("fear")), st["cash"]
+    eq, best, cash = T.equity(st), hot(d.get("fear")), round(st["cash"] - unsettled(st, meta["date"]), 2)
     if real(st) and not BM.mismatch(st):                          # ‏D1133: ومن النقد المسوّى في الحساب كما يقوله الوسيط، لا من الدفتر وحده
         cash = await BM.spendable(st)
         if cash is None:
