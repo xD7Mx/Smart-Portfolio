@@ -172,7 +172,7 @@ export type FastView = { n: number; value: number; start: number; goal: number; 
 /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر من بدايته ونتائجُه، ونتيجةُ بوتات الأحمر وحدَها، وآخرُ أوامر اللونين (‏paid ما عاد من الأمر كلِّه بالدولار) */
 export type CvdView = { n: number; start: number; value: number; green: { n: number; wins: number; pl: number }; red: { n: number; wins: number; pl: number }; why: string | null;
   past: { n: number; end: string; value: number | null; how: string }[];
-  rows: { date: string; side: "green" | "red"; k: number; state: string; px: number | null; qty: number; paid: number | null; pl: number | null }[] };
+  rows: { date: string; side: "green" | "red"; by?: string | null; k: number; state: string; px: number | null; qty: number; paid: number | null; pl: number | null }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {

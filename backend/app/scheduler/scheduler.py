@@ -551,6 +551,11 @@ async def job_saqr_auction():
         await CV.tick()
     except Exception as e:
         logger.error(f"مسارُ CVD: {type(e).__name__} {e}")
+    try:                                                          # ‏D1163: وبوتُ التدفّق يُباع 15:55 — فما أُسقط بيعُه يُعاد كلَّ دقيقة
+        from app.services import broker_flow as FL
+        await FL.tick()
+    except Exception as e:
+        logger.error(f"بوتُ التدفّق المؤكَّد: {type(e).__name__} {e}")
     try:                                                          # ‏D1130: ثمّ امتحانُ العقد اليوميّ — أربعةُ عقودٍ كلَّ ليلةٍ على الحساب التجريبيّ حتى تكتمل عشرُ عملياتٍ نظيفة
         from app.services import broker_drill_idx as BX
         await BX.tick()

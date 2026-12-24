@@ -66,7 +66,7 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
     flow_put: { n: 1, wins: 1, pl: 278.7, rows: [{ date: "2026-12-29", sym: "SPY", type: "put", strike: 696, expiry: "2026-12-29", state: "closed", px: 0.9, out: 3.7, pl: 278.7 }] },
     /* ‏D1160 */
     cvd: { n: 2, start: 250, value: 289.6, green: { n: 1, wins: 1, pl: 39.6 }, red: { n: 1, wins: 0, pl: -81.3 }, why: null, past: [{ n: 1, end: "2026-12-28", value: 14.6, how: "out" }],
-      rows: [{ date: "2026-12-31", side: "green", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
+      rows: [{ date: "2026-12-31", side: "green", by: "div", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
         { date: "2026-12-29", side: "green", k: 7340, state: "done", px: 1.58, qty: 1, paid: 200, pl: 39.6 }] },
     /* ‏D1130 */
     drill_idx: { clean: 12, need: 30, nights: 2, need_nights: 5, done: false, why: null, cmp: { sent: 14, filled: 12, refused: 1, unfilled: 1, settled: 12, theory: 61.4, actual: 44.18, fee: 28.4, live: 0, late: 14, dev: { mean: 1.75, p50: 2, p90: 3.6 }, by: [{ date: "2026-12-24", sent: 6, filled: 5, done: false, theory: 0, actual: 0, dev: 2 }, { date: "2026-12-23", sent: 8, filled: 7, done: true, theory: 61.4, actual: 44.18, dev: 1.5 }] }, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", est: 0.84, px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", est: 0.78, px: 0.8, paid: null, pl: null },
@@ -247,7 +247,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return { head: t(c.querySelector("header")), sum: [...c.querySelectorAll('[data-role="sqb-cvd-sum"] > div')].map(t), rows: [...c.querySelectorAll('[data-role="sqb-cvds"] li')].map(t), hue: hue.length === 3 && hue[0] === hue[2] && hue[0] !== hue[1], past: t(c.querySelector('[data-role="sqb-cvd-past"]')),
       last: t(c.querySelector(".su-exit")), over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-cvd"]').screenshot({ path: `${SHOTS}/sqb-cvd-${theme}.png` }).catch(() => {});
-  say(cv && /^مسار\s*CVD D7M\s*\$289\.60\s*من\s*\$250\.00$/.test(cv.head) && /\+\$39\.60\s*رابحة 1 من 1$/.test(cv.sum[0]) && /-\$81\.30\s*رابحة 0 من 1$/.test(cv.sum[1]) && cv.rows.length === 3 && /7,360/.test(cv.rows[0]) && /الكلفة \$158\.00\s*بانتظار الحسم$/.test(cv.rows[0])
+  say(cv && /^مسار\s*CVD D7M\s*\$289\.60\s*من\s*\$250\.00$/.test(cv.head) && /\+\$39\.60\s*رابحة 1 من 1$/.test(cv.sum[0]) && /-\$81\.30\s*رابحة 0 من 1$/.test(cv.sum[1]) && cv.rows.length === 3 && /7,360/.test(cv.rows[0]) && /تباعد RSI · الكلفة \$158\.00\s*بانتظار الحسم$/.test(cv.rows[0]) && !/تباعد/.test(cv.rows[2])
       && /^بوت\s*SPY\s*عند\s*734/.test(cv.rows[1]) && /-\$81\.30\s*لم يدفع$/.test(cv.rows[1]) && /\+\$39\.60\s*دفع \$200\.00$/.test(cv.rows[2]) && cv.hue && /الدورات السابقة/.test(cv.past) && /نيويورك/.test(cv.last) && cv.over <= 1 && cv.font >= 9.5 && cv.align === "right",
     `${label}: ٦ح ‏D1160 «مسار CVD D7M»: رصيدُ الأخضر من بدايته، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه وكلفته ونتيجته`, JSON.stringify(cv));
   /* ‏D1154 · ‏D1156: الخطّةُ السريعة — مالُها من هدفها بشريطٍ بقدره وعلامةِ بدايتها، وأوامرُها، ودوراتُها؛ وبوتُ التدفّق المؤكَّد بلوحة الصيد نفسِها */

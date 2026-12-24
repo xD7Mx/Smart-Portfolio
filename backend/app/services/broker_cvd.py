@@ -7,6 +7,8 @@
 - أخضر ⇐ عقدا XSP معاً لليوم نفسِه، تحت السعر بنصف ما بقي من حركة اليوم، إلى الإغلاق الرسميّ بلا أمر بيع: يربح ما لم يهبط المؤشّرُ دون الحدّ. عرضُه نقطتان ما كفى الرصيد، ثمّ نقطة.
 - أحمر ⇐ بوتٌ واحدٌ على SPY ليومه دون السعر 0.25٪، بلا هدفٍ ولا وقف، ويُباع قبل الإغلاق بخمس دقائق (وعقدُ الصندوق يُسلَّم أسهماً، فلا يبقى إلى الانتهاء).
 - والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابطٌ بهايكن آشي حتى إغلاق أمس (‏D1161 — شرطُ المالك «الاطار الاسبوعي… وتحته نستهدف البوت»، ‏H183): في الأسبوع الصاعد خسر البوتُ في أربعٍ من خمس عيّنات، ومتوسّطُه ‏−10٪.
+- ومن الأخضر أيضاً الدايفرجنسُ الخفيُّ مع الترند (‏D1162 — المالك «ادخل مؤشر rsi المدمج مع الترند… والدايفرجنس» ثمّ «أي شي يفيد وينجح اضفه بشكل مباشر»، ‏H185): قاعان صاعدان في السعر وRSI عند
+  الثاني أدنى، والسعرُ فوق متوسّط 200 شمعة على 5 دقائق، والأسبوعُ صاعد، حتى 13:55. وأوّلُ أخضرَ من الإشارتين يشتري العقدين نفسَهما، وأحمرُ الأسبوع الصاعد لا يمنعه.
 - ورصيدُ الـ250$ للأخضر، ونتيجةُ الأحمر تُعدّ وحدَها: ثمنُ البوت من مال الأخضر استنزف 250$ في ستٍّ من كلّ عشر بداياتٍ بدل اثنتين ونصف. ومتى نفد الرصيدُ سُجّلت الدورةُ وبدأت التالية من 250$.
 - هامشُ الأخضر ضيّق، وثمنُه في القياس محسوب: فما زاد فوقه على ربحه المقيس في السنوات التي لم تُرَ (‏OVER) لا يُدفع، ويُسجَّل المحسوبُ بجانب المنفَّذ.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط. وعقداه لليوم نفسِه قد يقاصّان عقودَ الامتحان المنتهيةَ اليوم — فيُنقصهما كلُّ دفترٍ قبل أن يقرأ مراكزَه (‏SS.others).
@@ -32,6 +34,7 @@ BACK, LEAST, FULL = 40, 20, 77                                         # أيّ�
 START, WIDTHS, FAR, OVER = 250.0, (2, 1), .5, .025                     # بدايةُ الرصيد · عرضُ العقدين · بُعدُ الحدّ بما بقي من حركة اليوم · الزيادةُ على المحسوب لكلّ نقطة
 LOW = 90.0                                                             # دون هذا لا يكفي لأصغر أمر
 RED, SELL_AT, LAST = .0025, "15:55", 4                                 # البوت: بُعدُه، ووقتُ بيعه، والدقائقُ الأخيرةُ التي يُعاد فيها إن لم يُبَع
+DIV_TO, RSI, TREND, LEFT, RIGHT, GAP = 835, 14, 200, 3, 2, (5, 40)     # الدايفرجنس: آخرُ إغلاقٍ له · RSI والمتوسّط · القاعُ أدنى من ثلاثٍ قبله واثنتين بعده · ما بين القاعين
 WEEKS = 8                                                              # أقلُّ ما يُقرأ به لونُ الأسبوع، وعنده يذوب أثرُ أوّل شمعة
 LATE_S, SEND_S, FEE_S = 11 * 60, 5 * 60, 180                           # إشارةٌ فات سعرُها · أمرٌ لم يصل · أقصى انتظارٍ لخبر العمولة
 _BUSY = asyncio.Lock()
@@ -70,7 +73,7 @@ def view() -> dict | None:
         return None
     d, red = load(), HU.view(load)
     done = _of(d, "done")
-    rows = [{"date": r["date"], "side": "green", "k": r["k"] * 10, "state": r["state"], "px": r.get("px"), "qty": r["qty"], "paid": r.get("paid"), "pl": r.get("pl")} for r in d["pairs"][-6:]]
+    rows = [{"date": r["date"], "side": "green", "by": r.get("by"), "k": r["k"] * 10, "state": r["state"], "px": r.get("px"), "qty": r["qty"], "paid": r.get("paid"), "pl": r.get("pl")} for r in d["pairs"][-6:]]
     rows += [{"date": r["date"], "side": "red", "k": r["strike"], "state": r["state"], "px": r["px"], "qty": 1, "paid": None if r["out"] is None else round(100 * r["out"], 2), "pl": r["pl"]} for r in red["rows"]]
     return {"n": d["n"], "start": START, "value": round(d["cash"] + sum(_cost(r) for r in _of(d, "held")), 2), "green": {"n": len(done), "wins": sum(r["pl"] > 0 for r in done), "pl": round(sum(r["pl"] for r in done), 2)},
             "red": {k: red[k] for k in ("n", "wins", "pl")}, "why": d["why"], "past": d["past"][-4:][::-1], "rows": sorted(rows, key=lambda r: r["date"], reverse=True)[:6]}
@@ -164,6 +167,43 @@ def look(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float |
         if side and z * side > 0 and side * sum(s) >= NEED and abs(z) >= TIMES * median(abs(p[k]) for p in past):
             return t, side, c, None
     return None, 0, None, None
+
+
+def hidden(bars: list[dict], now: datetime) -> list[tuple]:
+    """شموعُ اليوم التي اكتمل عندها دايفرجنسٌ خفيٌّ صاعدٌ مع الترند: (إغلاقُها، سعرُ SPY) — كما في القياس (‏rsi_trend.read)."""
+    from app.services.market_session import NY
+    D, today = FL.days(bars, now), now.astimezone(NY).date()
+    seq = [(t, *D[d][t]) for d in sorted(D) if d == today or len(D[d]) >= FULL for t in sorted(D[d])]
+    lo, c, n = [x[3] for x in seq], [x[4] for x in seq], len(seq)
+    if n <= TREND:
+        return []
+    ema, rsi, up, dn = c[0], [50.0] * n, 0.0, 0.0
+    trend = [False] * n
+    for i in range(1, n):
+        ema += 2 / (TREND + 1) * (c[i] - ema)
+        trend[i], g = c[i] > ema, c[i] - c[i - 1]
+        a = 1 / min(i, RSI)                                           # متوسّطٌ بسيطٌ لأوّل أربع عشرة، ثمّ وايلدر
+        up, dn = up + a * (max(g, 0) - up), dn + a * (max(-g, 0) - dn)
+        if i >= RSI:
+            rsi[i] = 100 - 100 / (1 + up / dn) if dn > 0 else 100.0
+    P = [i for i in range(LEFT, n - RIGHT) if lo[i] <= min(lo[i - LEFT:i]) and lo[i] < min(lo[i + 1:i + RIGHT + 1])]
+    hit = [b + RIGHT for a, b in zip(P, P[1:]) if GAP[0] <= b - a <= GAP[1] and lo[b] > lo[a] and rsi[b] < rsi[a] and trend[b + RIGHT]]
+    return [(seq[i][0], c[i]) for i in hit if seq[i][0].date() == today]
+
+
+def first(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float | None, str, int, str | None]:
+    """إشارةُ اليوم: (وقتُها، الجهة، سعرُ SPY، ‏cvd أو ‏div، لونُ الأسبوع، سببُ التعذّر) — وبلا وقتٍ تبقى الجهةُ لونَ اليوم الذي لم يُشترَ."""
+    at, side, c, err = look(bars, now)
+    w = 0 if err else week(bars, now)
+    if err or (side < 0 and w < 0):
+        return at, side, c, "cvd", w, err
+    got = [(at, c, "cvd")] if side > 0 else []
+    if w > 0:
+        got += [(t, x, "div") for t, x in hidden(bars, now) if FROM <= t.hour * 60 + t.minute <= DIV_TO]
+    if not got:
+        return None, side, None, "", w, None
+    t, x, by = min(got, key=lambda g: g[0])                           # واللونُ أوّلاً متى اجتمعا
+    return t, 1, x, by, w, None
 
 
 # ══ الثمن ══
@@ -293,12 +333,12 @@ async def step(now: datetime | None = None) -> None:
     clock, day = T.us_clock(now), RG._today(now)
     if not BM.enabled(HU._own()) or not clock or clock[1] - clock[0] < timedelta(hours=6):   # نصفُ الجلسة لم يُقس
         return
-    if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(x["date"] == day for x in load()["days"]):
+    if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=DIV_TO - 570 + 15) or any(x["date"] == day for x in load()["days"]):
         return
     bars = await asyncio.wait_for(M.get_bars(FL.SYM, "5m"), 40) or []
-    at, side, c, err = look(bars, now)
-    over = now >= clock[0] + timedelta(minutes=TO - 570 + 6)
-    x = {"date": day, "side": side, "at": at.isoformat() if at else None, "c": c}
+    at, side, c, by, wk, err = first(bars, now)
+    over = now >= clock[0] + timedelta(minutes=(DIV_TO if wk > 0 or err else TO) - 570 + 6)   # الدايفرجنسُ لا يُنتظر إلا في أسبوعٍ صاعد
+    x = {"date": day, "side": side, "at": at.isoformat() if at else None, "c": c, "by": by}
 
     async def said(why: str | None, done: bool = True, **new) -> None:
         async with _BUSY:
@@ -312,11 +352,10 @@ async def step(now: datetime | None = None) -> None:
                 d[k].append(r)
             save(d)                                               # في الدفتر أوّلاً ثمّ إلى الوسيط
     if at is None:
-        return await said(f"{err}." if err else "لم يكتمل لون اليوم، فلا شراء." if over else None, over) if err or over else None
+        none = "شموع SPY ناقصة." if not wk else "اللون أحمر والأسبوع صاعد، فلا شراء." if side < 0 else "لم تكتمل إشارة اليوم، فلا شراء."
+        return await said(f"{err}." if err else none, over) if err or over else None
     if (now - at).total_seconds() > LATE_S:                       # كانت الخدمةُ متوقّفة
         return await said("فات سعر إشارة اليوم، فلا شراء.")
-    if side < 0 and (w := week(bars, now)) >= 0:
-        return await said("اللون أحمر والأسبوع صاعد، فلا شراء." if w else "شموع SPY ناقصة.")
     q, today = await asyncio.wait_for(must_quotes([FL.SYM, RG.IDX, RG.VOL]), 15) or {}, now.astimezone(NY).date()
 
     def seen(s: str, age: float) -> float | None:
@@ -332,7 +371,7 @@ async def step(now: datetime | None = None) -> None:
         d = load()
         if (g := choose(px, vol, hours, d["cash"])) is None:
             return await said("لا يكفي الرصيد لأمر اليوم.")
-        await said(None, pairs={**base, **g, "n": d["n"], "id": f"{day}-g", "exp": day, "end": clock[1].isoformat(), "right": "P", "spx": round(px, 2), "state": "retry", "ref": BM.ref("cvd", f"{day}-g", "in")})
+        await said(None, pairs={**base, **g, "by": by, "n": d["n"], "id": f"{day}-g", "exp": day, "end": clock[1].isoformat(), "right": "P", "spx": round(px, 2), "state": "retry", "ref": BM.ref("cvd", f"{day}-g", "in")})
     else:
         K = float(round(S * (1 - RED)))
         est = round(_opt(S, K, FL.span(vol, hours), False) * 1.01 + .005, 2)

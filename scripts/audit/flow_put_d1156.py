@@ -5,7 +5,7 @@
 
   ١ الأسئلةُ السبعة كما في القياس شمعةً شمعة: أوّلُ اتّفاقٍ على الهبوط بين 10:00 و14:00 هو نفسُه في الاثنين
   ٢ ثمنُ العقد المحسوب هو ثمنُ القياس
-  ٣ عقدٌ واحدٌ في اليوم دون السعر بـ0.3٪، وهدفُه أربعةُ أمثاله وبيعُه قبل الإغلاق مودَعان في الدورة نفسِها، ولا وقف
+  ٣ عقدٌ واحدٌ في اليوم دون السعر بـ0.3٪، وبيعُه 15:55 مودَعٌ في الدورة نفسِها، بلا هدفٍ ولا وقف (‏D1163)
   ٤ يومُ الصعود واليومُ المختلط ونصفُ الجلسة: لا شراء — ولا كولَ في القاعدة
   ٥ الشموعُ الناقصةُ أو المتأخرة لا يُقرَّر عليها، وما فات سعرُه يُسجَّل بلا أمر
   ٦ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمر، والمعلَّقُ يُلغى
@@ -106,7 +106,7 @@ for seed in range(60):
 check(same == 60 and 15 <= said <= 55, "١ أوّلُ اتّفاقٍ على الهبوط هو نفسُه في القياس والخادم", f"{same} من 60 يوماً، اتّفقت في {said}" + (f" — {diff[:2]}" if diff else ""))
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 fg = src("scripts/research/saqr_paths/flow_agree.py")
-check((FG.FAR, FG.TAKE, FG.SLOW, FG.HOURS, FG.DAYS, FG.BACK) == (FL.FAR, FL.TAKE, FL.SLOW, FL.HOURS, FL.DAYS, FL.BACK) and "range(5, 54)" in fg and (FL.FROM, FL.TO) == (570 + 30, 570 + 54 * 5), "١ب وثوابتُها واحدة")
+check((FG.FAR, FG.SLOW, FG.HOURS, FG.DAYS, FG.BACK) == (FL.FAR, FL.SLOW, FL.HOURS, FL.DAYS, FL.BACK) and "range(5, 54)" in fg and (FL.FROM, FL.TO) == (570 + 30, 570 + 54 * 5), "١ب وثوابتُها واحدة")
 
 # ٢ الثمن
 bad = []
@@ -199,10 +199,10 @@ r, buys = rows[0], [o for o in A.log if o["side"] == "BUY"]
 exits = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("lmt"), o.get("gat"), o["tif"]) for o in A.log if o["side"] == "SELL"]
 check(len(rows) == len(buys) == 1 and r["type"] == "put" and r["at"] == t0.isoformat() and r["strike"] == round(r["S"] * .997) and buys[0]["ref"] == "saqr:flow:2026-12-29-SPY:in" and buys[0]["right"] == "P" and buys[0]["qty"] == 1
       and buys[0]["expiry"] == "20261229" and r["est"] < buys[0]["lmt"] <= r["est"] * 1.25 + .031, "٣ أوّلُ اتّفاقٍ يُشترى به عقدٌ واحدٌ ليومه", (r["at"][11:16], r["strike"], r["est"], buys[0]["lmt"]))
-check(exits == [("tp", "LMT", 3.6, None, "GTC"), ("tx", "MKT", None, "20261229 15:45:00 US/Eastern", "GTC")] and r["bk"]["filled"][:16] == r["opened"][:16], "٣ب وهدفُه أربعةُ أمثاله وبيعُه قبل الإغلاق عند IBKR في الدقيقة نفسِها", exits)
+check(exits == [("tx", "MKT", None, "20261229 15:55:00 US/Eastern", "GTC")] and "C[i, 76], sg[i, 76]" in src("scripts/research/saqr_paths/both_old.py") and r["bk"]["filled"][:16] == r["opened"][:16], "٣ب وبيعُه 15:55 عند IBKR في الدقيقة نفسِها، بلا هدف", exits)
 A.bid = .05
 rows = run(A, down, st=st, start="12:01", stop="15:40", fresh=False)
-check(rows[0]["bk"]["state"] == "exits" and len(A.log) == 3, "٣ج ولا وقف: ما هبط ثمنُه يبقى حتى آخر اليوم")
+check(rows[0]["bk"]["state"] == "exits" and len(A.log) == 2, "٣ج ولا وقف: ما هبط ثمنُه يبقى حتى آخر اليوم")
 A.bid = .4
 rows = run(A, down, st=st, start="15:41", fresh=False)
 b = rows[0]["bk"]
@@ -210,8 +210,16 @@ check(b["state"] == "closed" and b["exit_px"] == .4 and b["pl"] == round((.4 - .
 A2 = Account(ask=.9)
 run(A2, down, stop="12:00")
 A2.bid = 3.7
-rows = run(A2, down, start="12:01", stop="13:00", fresh=False)
-check(rows[0]["bk"]["state"] == "closed" and rows[0]["bk"]["exit_px"] >= 3.6 and A2.own == 0, "٣هـ وبلوغُ الهدف يُغلقه بربحه", rows[0]["bk"]["pl"])
+rows = run(A2, down, start="12:01", stop="15:50", fresh=False)
+kept = (rows[0]["bk"]["state"], len(A2.log))
+A2.orders.clear()                                                 # أسقط الوسيطُ البيعَ المودَع
+for hm in ("15:55", "15:56", "15:57", "15:58"):
+    A2.now = at("2026-12-29", hm)
+    A2.trade()
+    asyncio.run(FL.tick(A2.now))
+b = FL.load()["rows"][0]["bk"]
+check(kept == ("exits", 2) and b["state"] == "closed" and b["exit_px"] == 3.7 and A2.own == 0, "٣هـ وأربعةُ أمثال ثمنه لا تُخرجه، وبيعٌ أُسقط يُعاد كلَّ دقيقةٍ قبل الإغلاق", (kept, b["pl"]))
+check("FL.tick()" in src("backend/app/scheduler/scheduler.py").split("async def job_saqr_auction")[1].split("async def job_saqr_levels")[0], "٣ز ودقائقُ الإغلاق موصولةٌ به")
 check({k: v for k, v in st.items() if k != "bk_meta"} == frozen and not (st.get("bk_meta") or {}).get("errors") and not HU.load()["rows"], "٣و ولا يمسّ محفظةَ صقر ولا دفترَ الصيد")
 
 # ٤ لا شراء

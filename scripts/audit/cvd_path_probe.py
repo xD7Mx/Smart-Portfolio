@@ -25,12 +25,13 @@ async def main():
     ds = sorted(D)
     print(f"شموع SPY: {len(ds)} جلسة، منها كاملةٌ {sum(len(D[d]) >= CV.FULL for d in ds)} · من {ds[0]} إلى {ds[-1]}")
     for d in ds[-14:]:
-        at = dt.datetime(d.year, d.month, d.day, 12, 5, tzinfo=NY)
+        at = dt.datetime(d.year, d.month, d.day, 14, 1, tzinfo=NY)
         if at > now:
             continue
-        t, s, c, err = CV.look([b for b in bars if str(b["date"])[:10] <= d.isoformat()], at)
+        t, s, c, by, _, err = CV.first([b for b in bars if str(b["date"])[:10] <= d.isoformat()], at)
         end = D[d][max(D[d])][3]
-        print(f"  {d} ({len(D[d])} شمعة): {err or SIDE[s]}" + (f" عند {t.astimezone(NY):%H:%M} · SPY {c:.2f} ثمّ الإغلاق {end:.2f} ({100 * (end / c - 1):+.2f}٪)" if t else "") + f" · الأسبوع {WEEK[CV.week(bars, at)]}")
+        what = err or SIDE[s] + (" بلا شراء" if s and not t else " بالدايفرجنس" if by == "div" else "")
+        print(f"  {d} ({len(D[d])} شمعة): {what}" + (f" عند {t.astimezone(NY):%H:%M} · SPY {c:.2f} ثمّ الإغلاق {end:.2f} ({100 * (end / c - 1):+.2f}٪)" if t else "") + f" · الأسبوع {WEEK[CV.week(bars, at)]}")
     q = await must_quotes([FL.SYM, RG.IDX, RG.VOL]) or {}
     x, v = ((q.get(k) or {}).get("regularMarketPrice") for k in (RG.IDX, RG.VOL))
     print(f"المؤشّر {x} · خوفُ اليوم الواحد {v}")

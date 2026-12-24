@@ -6,7 +6,7 @@
 وثمنُ العقد فيها محسوبٌ لا منفَّذ — ومتى زاد 19٪ ذهب الربح. فهذا يشتريه حقّاً ويُسجّل بجانب ثمنه ما حُسب له (‏est).
 
 - الأسئلةُ السبعة عند إغلاق كلّ شمعة خمس دقائق من 10:00 إلى 14:00: محورُ اليوم · متوسّطُ اليوم بالحجم · الافتتاح · متوسّطا 200 و240 شمعة · إغلاقُ أمس من متوسّط عشرين يوماً · السعرُ قبل نصف ساعة.
-- أوّلُ اتّفاقٍ في اليوم وحدَه: بوتٌ دون السعر بـ0.3٪. الهدفُ أربعةُ أمثال ثمنه مودَعٌ عند IBKR، ولا وقف، ويُباع ما بقي قبل الإغلاق بربع ساعة. والكولُ لا يُشترى: خسر في كلّ السنوات.
+- أوّلُ اتّفاقٍ في اليوم وحدَه: بوتٌ دون السعر بـ0.3٪. بلا هدفٍ ولا وقف، وبيعُه 15:55 مودَعٌ عند IBKR (‏D1163: كان يُباع عند أربعة أمثال ثمنه أو 15:45، وتركُه أربح في العهدين — ‏H175). والكولُ لا يُشترى: خسر في كلّ السنوات.
 - الطريقُ طريقُ الصيد نفسُه (‏broker_hunt.follow) وبدفترٍ وحدَه: لا يدخل محفظةَ صقر ولا الخطّةَ السريعة. وللتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
 """
 from __future__ import annotations
@@ -20,7 +20,8 @@ from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
 
-SYM, FAR, TAKE, VOL = "SPY", 0.003, 4.0, "^VIX1D"
+SYM, FAR, VOL = "SPY", 0.003, "^VIX1D"
+SELL_AT, LAST = "15:55", 4                                             # عقدُ الصندوق يُسلَّم أسهماً فلا يبقى إلى الإغلاق · والدقائقُ الأخيرةُ التي يُعاد فيها إن لم يُبَع
 FROM, TO = 600, 840                                                    # أوّلُ إغلاق شمعةٍ يُسأل عنده وآخرُه، بدقائق اليوم في نيويورك
 SLOW, HOURS, DAYS, BACK = 200, 240, 20, 6
 LATE_S = 11 * 60                                                       # اتّفاقٌ أقدمُ من هذا فات سعرُه — كانت الخدمةُ متوقّفة
@@ -127,6 +128,12 @@ def price(S: float, K: float, vol: float, hours: float) -> float:
     return K * n(s - d) - S * n(-d) + .015
 
 
+async def tick(now: datetime | None = None) -> None:
+    """دقائقُ الإغلاق: بيعٌ أُسقط يُعاد كلَّ دقيقةٍ قبله — فلا يُسلَّم العقدُ أسهماً."""
+    from app.services import saqr_trader as T
+    await HU.follow(load, save, _BUSY, now or T._now())
+
+
 async def step(now: datetime | None = None) -> None:
     """بعد إغلاق كلّ شمعة: يُتابَع ما اشتُري، ثمّ يُسأل عن اليوم مرّةً حتى يتّفق."""
     from app.services import saqr_trader as T
@@ -151,7 +158,7 @@ async def step(now: datetime | None = None) -> None:
     K = float(round((S if not late else c) * (1 - FAR)))
     est = None if late else round(price(S, K, vol, (now - clock[0]).total_seconds() / 3600), 2)
     row = {"id": f"{day}-{SYM}", "date": day, "at": at.isoformat(), "contract": f"{SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": SYM, "type": "put", "strike": K, "expiry": day, "t": None,
-           "S": c if late else S, "vol": vol, "est": est, "qty": 1, "ask": None if late else round(est * (1 + OVER) + .02, 2), "take_x": TAKE, "stop_x": 0.0, "opened": now.isoformat(),
+           "S": c if late else S, "vol": vol, "est": est, "qty": 1, "ask": None if late else round(est * (1 + OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "opened": now.isoformat(),
            "bk": {"sleeve": "flow", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "flow", "state": "new"}}
     async with _BUSY:
         d = load()

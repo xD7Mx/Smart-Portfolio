@@ -311,7 +311,7 @@ RG.read, RG.close_of = KEEP
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 sch, body = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_fast.py")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
-check(job.index("BD.tick()") < job.index("BX.tick()") < job.index("FA.tick()") < job.index('_saqr_lab("auction")') and job.count("try:") == 5 and '"fast": FA.view()' in src("backend/app/services/saqr_trader.py")
+check(job.index("BD.tick()") < job.index("BX.tick()") < job.index("FA.tick()") < job.index('_saqr_lab("auction")') and job.count("try:") == 6 and job.index("CV.tick()") < job.index("FL.tick()") < job.index("BX.tick()") and '"fast": FA.view()' in src("backend/app/services/saqr_trader.py")
       and "*FA.halted()" in src("backend/app/services/broker_mirror.py") and "T.save" not in body and "BM.fault" not in body, "٩ بعد صقر والامتحان في محاولةٍ مستقلّة، وزرُّ الإيقاف يشمله، ولا يكتب في محفظة صقر")
 scr = src("frontend/src/components/saqr/SaqrBroker.tsx")
 check('data-role="sqb-fast"' in scr and "sl?.fast &&" in scr and re.search(r"fast\?: FastView", src("frontend/src/components/saqr/saqr.ts")) is not None, "٩ب وتعرضه شاشةُ الوسيط")

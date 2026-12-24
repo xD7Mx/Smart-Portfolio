@@ -171,7 +171,7 @@ function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (
           {d.rows.map(r => (
             <li key={`${r.date}-${r.side}`} className="bk-row flat" data-state={r.state}>
               <span><b><i className={`sqb-hue ${r.side}`} aria-hidden />{r.side === "green" ? <><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</> : <>بوت <Num v="SPY" /> عند <Num v={r.k.toLocaleString("en-US")} /></>}</b>
-                <small>{dayMonth(r.date)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+                <small>{dayMonth(r.date)}{r.by === "div" && <> · تباعد <Num v="RSI" /></>}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{!r.paid ? "لم يدفع" : r.side === "green" ? <>دفع <Num v={usd(r.paid)} /></> : <>بِيع بـ<Num v={usd(r.paid)} /></>}</small></> : <small>{(r.side === "green" ? NIGHT : HUNT)[r.state]}</small>}</span>
             </li>
           ))}
@@ -182,7 +182,7 @@ function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (
           <ul className="bk-rows">{d.past.map(p => <li key={p.n} className="bk-row flat"><span><b>الدورة <Num v={`${p.n}`} /></b><small>{ENDED[p.how]} · {dayMonth(p.end)}</small></span><span className="e">{p.value == null ? <NA /> : <b className={tone(p.value - d.start)}><Num v={usd(p.value)} /></b>}</span></li>)}</ul>
         </Fold>
       )}
-      <p className="su-exit">{d.why || "لون المؤشر بين العاشرة والثانية عشرة بتوقيت نيويورك يختار الجهة. الأخضر عقدان على S&P 500 حتى الإغلاق، والأحمر عقد بوت واحد متى كان الأسبوع هابطاً، ونتيجته منفصلة عن الرصيد."}</p>
+      <p className="su-exit">{d.why || "الأخضر لون المؤشر قبل الظهر بتوقيت نيويورك، أو تباعد RSI مع الترند في أسبوع صاعد حتى الثانية، ويشتري عقدين على S&P 500 حتى الإغلاق. والأحمر عقد بوت واحد في أسبوع هابط، ونتيجته منفصلة عن الرصيد."}</p>
     </section>
   );
 }
@@ -363,7 +363,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
       )}
       {sl?.cvd && <Cvd d={sl.cvd} usd={usd} susd={susd} />}
       {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
-      {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع عند أربعة أضعاف ثمنه أو قبل الإغلاق.</Hunt>}
+      {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}
       {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</Hunt>}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}

@@ -12,6 +12,7 @@
   ٧ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمر، والمعلَّقُ يُلغى
   ٨ عقداه المنتهيان اليومَ لا يُربكان الامتحانَ ولا الخطّةَ السريعة ولا محفظةَ صقر
   ٩ وظيفةٌ مستقلّة، ودفترٌ وحدَه، وتعرضه شاشةُ الوسيط، والصيدُ والتدفّقُ على حالهما
+  ١١ (‏D1162) والدايفرجنسُ الخفيُّ مع الترند يشتري كالأخضر: شموعُه هي نفسُها في القياس والخادم، في أسبوعٍ صاعدٍ وحدَه وحتى 13:55، وأوّلُ إشارةٍ وحدَها
   ١٠ (‏D1161) والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابط: لونُ الأسبوع هو نفسُه في القياس والخادم، والأخضرُ على حاله
 
     python3 scripts/audit/cvd_d1160.py
@@ -372,12 +373,57 @@ for g in (-.004, .004):
     got.append((len(run(A, walk(3, tail=SHAPE[0], drift=g), stop="13:00")["pairs"]), len(A.log)))
 check(got == [(1, 1), (1, 1)] and CV.week(up[-78 * 30:], at(DAY, "11:00")) == 0, "١٠ج والأخضرُ يُشترى في الأسبوعين، وتاريخٌ أقصرُ من ثمانية أسابيع لا يُقرأ منه لون", got)
 
+# ١١ الدايفرجنس الخفيّ مع الترند
+import rsi_trend as RT                               # noqa: E402
+import inspect                                       # noqa: E402
+Kof = lambda t: (t.astimezone(NY).hour * 60 + t.astimezone(NY).minute - 575) // 5   # noqa: E731
+same, hits, pick, seen = 0, 0, {}, []
+for seed in range(36):
+    d_ = (.002, -.002)[seed % 4 == 3]
+    b = walk(seed, drift=d_)
+    X = np.array([[x["open"], x["high"], x["low"], x["close"], x["volume"]] for x in b])
+    F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], 200)), L=3, keep=1)
+    want, end = [k for k in range(78) if F["DH2"][-78:][k] > 0], at(DAY, "16:00")
+    got = CV.hidden(b, end)
+    ok = [Kof(t) for t, _ in got] == want and all(abs(c - X[-78 + k, 3]) < 1e-9 for (_, c), k in zip(got, want))
+    same, hits = same + ok, hits + len(want)
+    seen += [] if ok else [(seed, want, [Kof(t) for t, _ in got])]
+    if not want or len(pick) == 3:
+        continue
+    (t_, s_, _, _), w_, in_ = CV.look(b, end), CV.week(b, end), [k for k in want if W.LO <= k < 53]
+    kind = "بعد الظهر" if in_ and in_[0] > 31 and not s_ and w_ > 0 else "بعد أحمر" if in_ and s_ < 0 and w_ > 0 and in_[0] > Kof(t_) else "فات" if not in_ and max(want) >= 53 and not s_ and w_ > 0 else None
+    if kind and kind not in pick:
+        pick[kind] = (b, in_[0] if in_ else None)
+check(same == 36 and hits >= 15, "١١ شموعُ الدايفرجنس هي نفسُها في القياس والخادم", f"{same} من 36 يوماً، فيها {hits}" + (f" — {seen[:2]}" if seen else ""))
+sg_, rs_ = inspect.signature(RT.read).parameters, src("scripts/research/saqr_paths/cvd_pair.py")
+rs_ = rs_[rs_.index("def path()"):rs_.index("def main()")]
+check((CV.RSI, CV.RIGHT, CV.GAP) == (sg_["p"].default, sg_["R"].default, sg_["gap"].default) and "RT.ema(X[:, 3], 200)), L=3, keep=1)" in rs_ and (CV.TREND, CV.LEFT) == (200, 3) and "dv[:, 53:] = False" in rs_ and CV.DIV_TO == 570 + 5 * 53
+      and not CV.hidden(walk(1)[:150], at(DAY, "16:00")), "١١ب وثوابتُه واحدة، وتاريخٌ قصيرٌ لا يُقرأ منه")
+got = {}
+for kind in ("بعد الظهر", "بعد أحمر", "فات"):
+    b, k = pick.get(kind, (None, None))
+    if b is None:
+        got[kind] = None
+        continue
+    A = Account()
+    d = run(A, b, stop="14:30")
+    p = d["pairs"][0] if d["pairs"] else {}
+    got[kind] = (len(A.log), p.get("by"), None if not p else Kof(dt.datetime.fromisoformat(p["at"])) - k, len(d["days"]), d["why"])
+    if kind == "بعد الظهر":
+        got["الشاشة"], keep_w = CV.view()["rows"][0]["by"], CV.week
+        CV.week = lambda bars, now: -1                            # الشموعُ نفسُها والأسبوعُ هابط
+        A = Account()
+        d = run(A, b, stop="12:12")
+        got["هابط"], CV.week = (len(A.log), len(d["pairs"]), len(d["days"]), d["why"]), keep_w
+check(got["بعد الظهر"] == (1, "div", 0, 1, None) and got["بعد أحمر"] == (1, "div", 0, 1, None) and got["الشاشة"] == "div", "١١ج ويشتري أمراً واحداً ولو بعد الظهر أو بعد أحمرِ أسبوعٍ صاعد", {k: got[k] for k in ("بعد الظهر", "بعد أحمر")})
+check(got["هابط"][:3] == (0, 0, 1) and got["فات"] and got["فات"][:2] == (0, None) and got["فات"][3] == 1, "١١د ولا شراءَ به في أسبوعٍ هابطٍ ولا بعد 13:55، ولا يُنتظر في الهابط", {k: got[k] for k in ("هابط", "فات")})
+
 # ٩ الوصل
 sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx")
 job = sch[sch.index("async def job_cvd_day"):sch.index("async def _saqr_lab")]
 check("CV.step()" in job and "except Exception" in job and 'second=20, timezone="America/New_York"), id="cvd_day"' in sch and '"cvd": CV.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body and 'data-role="sqb-cvd"' in scr
       and "cvd?: CvdView" in src("frontend/src/components/saqr/saqr.ts"), "٩ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
-check(BM.gat_of("2026-12-29") == "20261229 15:45:00 US/Eastern" and 'r.get("last_min", LAST_MIN)' in src("backend/app/services/broker_hunt.py") and HU.LAST_MIN == 15 and '"take_x": TAKE' in src("backend/app/services/broker_flow.py"), "٩ب والصيدُ والتدفّقُ بهدفهما ووقت بيعهما كما كانا")
+check(BM.gat_of("2026-12-29") == "20261229 15:45:00 US/Eastern" and 'r.get("last_min", LAST_MIN)' in src("backend/app/services/broker_hunt.py") and HU.LAST_MIN == 15 and '"take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST' in src("backend/app/services/broker_flow.py"), "٩ب والصيدُ والتدفّقُ بهدفهما ووقت بيعهما كما كانا")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))
 check(any(h["id"] == "H178" and "D1160" in str(h) for h in rows), "٩ج وفرضيّتُه في السجلّ")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
