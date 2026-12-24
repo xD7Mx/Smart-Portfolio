@@ -467,6 +467,13 @@ jobs:
                   | sed -E 's#/root/Jts/[^ :]*#…#g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/…/g; s/\b[DU][A-Z]{0,3}[0-9]{4,}\b/…/g' | cut -c1-160 | tail -40
                 exit 0
               fi
+              # ‏D1166: ‏order-log — لماذا أسقط الوسيطُ أمراً؟ أخطاءُ الأوامر كما قالتها IBKR (الرمزُ ونصُّه) بلا رقم حسابٍ ولا مستخدم؛ للتجريبيّ وحده
+              if [ "$P" = order-log ]; then
+                docker exec sp_ibgw sh -c '[ "$IBKR_MODE" = paper ]' || { echo "✘ للحساب التجريبيّ وحده"; exit 2; }
+                docker logs --timestamps --since 40h sp_ibgw 2>&1 | grep -E 'Error (10[0-9]|110|20[0-9]|3[0-9][0-9]|4[0-9][0-9]|103[0-9][0-9])[, ]|رفضت IBKR' \
+                  | sed -E 's#/root/[^ :]*#…#g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/…/g; s/\b[DU][A-Z]{0,3}[0-9]{4,}\b/…/g' | cut -c1-420 | tail -40
+                exit 0
+              fi
               # ‏H075: ‏iv — التقلّبُ الضمنيُّ اليوميُّ لكبرى الشركات (قراءةٌ وحدها)، يُحفظ بجانب أرشيف العقود ويُجمع معه بـ‏ibkr_archive pack
               if [ "$P" = iv ] || [ "$P" = iv-b ]; then
                 mkdir -p "$HOME/ibkr_opt"
