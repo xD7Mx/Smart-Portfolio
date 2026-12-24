@@ -1,0 +1,64 @@
+"""‏D1169 — خططُ الحساب التجريبيّ جنباً إلى جنب: كلٌّ من 250$ نحو 1,000$.
+
+المالك 2026-12-24: «احببت فكرة الحساب التجريبي وهو فاتح اكثر من خطة لرفع 250 الى 1000 ليرى ماهو مناسب له»، ثمّ «أضف لوحة المقارنة».
+
+قراءةٌ فقط من دفاتر الخطط الأربع — لا تكتب فيها ولا تغيّر ما تشتريه:
+- الخطّةُ السريعة وأخضرُ ‏CVD لهما رصيدٌ في دفتريهما: يُؤخذ كما هو، ومعه ما ربحته أو خسرته دوراتُه السابقة، فلا تُخفي دورةٌ جديدةٌ خسارةَ التي قبلها.
+- وبوتُ التدفق وصيدُ الرادار وأحمرُ ‏CVD يشترون عقداً واحداً بلا رصيدٍ يحدّهم، ومجموعُ أرباحهم ليس ما يصنعه 250$: ثلاثةُ عقودٍ في اليوم قد تفوقه. فيُعاد
+  دفترُهم بأوقاته وأسعاره المنفَّذة من 250$، وما لا يكفيه الرصيدُ ساعتَها لا يدخل ويُعدّ (‏short).
+- المفتوحُ بكلفته لا بربحٍ لم يتحقّق، وما لم تصل نتيجتُه يُعدّ وحدَه (‏unknown) ولا يُقدَّر.
+- الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً.
+"""
+from __future__ import annotations
+
+from app.services import broker_cvd as CV
+from app.services import broker_fast as FA
+from app.services import broker_flow as FL
+from app.services import broker_hunt as HU
+from app.services import broker_ibkr as BK
+
+
+def purse(rows: list[dict], start: float) -> dict:
+    """دفترُ عقودٍ مفردةٍ لو كان مالُه 250$: بترتيب ما نُفّذ، والبيعُ قبل الشراء إن اتّفقا وقتاً."""
+    ev, lost = [], 0
+    for i, r in enumerate(rows):
+        b = r["bk"]
+        if not b.get("fill_px"):
+            continue
+        if b["state"] == "error":
+            lost += 1
+            continue
+        ev.append((b.get("filled") or r.get("opened") or r["date"], 1, i))
+        if b["state"] == "closed":
+            ev.append((b["closed"], 0, i))
+    cash, held, done, short = start, {}, [], 0
+    for _, buy, i in sorted(ev):
+        b = rows[i]["bk"]
+        if not buy:
+            if i in held:
+                cash += held.pop(i) + b["pl"]
+                done.append(b["pl"])
+            continue
+        cost = 100 * float(b["fill_px"]) * int(b.get("fill_qty") or 1) + float(b.get("fee_in") or 0)
+        if cost > cash:
+            short += 1
+        else:
+            cash, held[i] = cash - cost, cost
+    value = round(cash + sum(held.values()), 2)
+    return {"value": value, "pl": round(value - start, 2), "n": len(done), "wins": sum(x > 0 for x in done), "open": len(held), "cycle": 1, "hit": 0, "short": short, "unknown": lost}
+
+
+def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
+    """دفترٌ له رصيدٌ ودورات: رصيدُ دورته الآن، وربحُه منذ أوّل دورة."""
+    done, past = [r["pl"] for r in rows if r["state"] == "done"], [p["value"] for p in d["past"]]
+    return {"value": v["value"], "pl": round(v["value"] - start + sum(x - start for x in past if x is not None), 2), "n": len(done), "wins": sum(x > 0 for x in done),
+            "open": sum(r["state"] == "held" for r in rows), "cycle": d["n"], "hit": sum(p["how"] == "goal" for p in d["past"]), "short": 0, "unknown": sum(x is None for x in past)}
+
+
+def view() -> dict | None:
+    if not BK.configured() or BK.live():
+        return None
+    p, fd, cd = FA.plan(), FA.load(), CV.load()
+    rows = [{"key": "fast", **_cycles(FA.view(), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.view(), cd, cd["pairs"], CV.START)},
+            *({"key": k, **purse(d["rows"], p["start"])} for k, d in (("red", cd), ("flow", FL.load()), ("hunt", HU.load())))]
+    return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (not r["n"], -r["pl"]))}

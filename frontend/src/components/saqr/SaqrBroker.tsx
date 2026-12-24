@@ -4,14 +4,14 @@
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Bot, Link2, Link2Off, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Bot, Link2, Link2Off, Radar, RefreshCw } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import IbkrMark from "../common/IbkrMark";
 import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type CvdView, type DrillIdx, type FastView, type HuntView, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type CvdView, type DrillIdx, type FastView, type HuntView, type PlansView, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -229,6 +229,36 @@ function Fast({ d, usd, susd }: { d: FastView; usd: (v: number) => string; susd:
   );
 }
 
+/* ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ — الأربحُ أوّلاً، والشريطُ رصيدُها من هدفها وعلامتُه بدايتُها */
+const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
+  fast: { name: "الخطة السريعة", ic: <Idx /> },
+  green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
+  red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
+  flow: { name: "بوت التدفق المؤكد", ic: <CompanyLogo symbol="SPY" size={38} /> },
+  hunt: { name: "صيد العقود الرخيصة", ic: <span className="bk-ic" data-side="in" aria-hidden><Radar size={18} /></span> },
+};
+function Plans({ d, usd, susd }: { d: PlansView; usd: (v: number) => string; susd: (v: number) => string }) {
+  return (
+    <section className="bk-panel" data-role="sqb-plans">
+      <header className="su-h"><h3>مقارنة الخطط</h3><span className="bk-of">من <Num v={usd(d.start)} /> إلى <Num v={usd(d.goal)} /></span></header>
+      <ul className="bk-rows">
+        {d.rows.map(r => (
+          <li key={r.key} className="bk-row bk-plan" data-key={r.key}>
+            {PLAN[r.key].ic}
+            <span><b>{PLAN[r.key].name}</b>
+              <small>{r.n ? <>رابحة <Num v={`${r.wins}`} /> من <Num v={`${r.n}`} /></> : r.open ? "أول صفقة مفتوحة" : "بانتظار أول صفقة"}{r.cycle > 1 && <> · الدورة <Num v={`${r.cycle}`} /></>}{(r.hit > 0 || r.value >= d.goal) && " · بلغت الهدف"}</small>
+              {r.short > 0 && <small data-role="sqb-short">صفقات لم يكفِها الرصيد: <Num v={`${r.short}`} /></small>}
+              {r.unknown > 0 && <small>صفقات نتيجتها غير متوفّرة: <Num v={`${r.unknown}`} /></small>}</span>
+            <span className="e"><b><Num v={usd(r.value)} /></b>{(r.n > 0 || r.pl !== 0) && <small>{r.cycle > 1 && "منذ البداية "}<Num v={susd(r.pl)} className={tone(r.pl)} /></small>}</span>
+            <div className="bk-run" data-t={tone(r.value - d.start)} role="img" aria-label={`الرصيد ${usd(r.value)} من هدف ${usd(d.goal)}`}>
+              <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, r.value / d.goal))})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /* ‏D1122 (المالك 2026-12-23: «ضع خيارَ أمانٍ سويتش لفكّ الربط عندما أدخل بنفسي أو سويتش لوقف الأوامر ذاتية القيادة للحساب»): مفتاحا الأمان في شاشة
    الحساب نفسِه — الربطُ (جلسةُ صقر في IBKR)، والأوامرُ الآليّة وسببُ إيقافها. (وكان مفتاحُ الأوامر في «الإعدادات» منذ ‏D1091 والحسابُ تبويباً في صقر) */
 function Safety({ held, onLink }: { held: string | null; onLink: () => void }) {
@@ -377,6 +407,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
+      {sl?.plans && <Plans d={sl.plans} usd={usd} susd={susd} />}
       {sl?.cvd && <Cvd d={sl.cvd} usd={usd} susd={susd} />}
       {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
       {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}

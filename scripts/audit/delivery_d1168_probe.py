@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""كاشفُ تسليم ‏D1168 على الخادم — قراءةٌ فقط: هل وصلت البطاقةُ الثابتةُ وشعارُ الوسيط إلى الواجهة المنشورة، وهل يردّ الخادمُ شعاراتِ أصول محفظة صقر؟
-لا يقرأ الحسابَ ولا يطبع منه رقماً."""
+"""كاشفُ تسليم ‏D1168 · ‏D1169 على الخادم — قراءةٌ فقط: هل وصلت البطاقةُ الثابتةُ وشعارُ الوسيط إلى الواجهة المنشورة، وهل يردّ الخادمُ شعاراتِ أصول محفظة صقر؟
+ومقارنةُ الخطط من دفاتر الحساب التجريبيّ وحدَه (لا تُقرأ والأساسيُّ مربوط). لا يطبع رصيدَ الحساب."""
 import re
+import sys
 import urllib.request
+
+sys.path.insert(0, "/app")
 
 bad = 0
 
@@ -38,7 +41,16 @@ if base:
     say("ibkr-mark" in text and "--ibkr-red" in text, "شعارُ الوسيط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("bkPulse" not in text and "--glass" in text, "لا نقاطَ تجري في البطاقة، والأيقونتان على زجاج زرّ «تحديث»")
     say("su-fic" in text and "su-co" in text, "محفظةُ صقر بشعاراتها وأيقوناتها")
+    say("sqb-plans" in text, "لوحةُ «مقارنة الخطط» في الواجهة المنشورة")
     for s in ("%5EGSPC", "QQQ", "SPY", "TQQQ", "UPRO", "COIN", "NVDA"):
         st, body, kind = req(f"{base}/api/v1/market/logo/{s}")
         say(st == 200 and kind.startswith("image/") and len(body) > 100, f"شعار {s.replace('%5E', '^')}", f"{st} · {kind} · {len(body)} بايت")
+try:
+    from app.services import broker_plans as PL
+    v = PL.view()
+    say(v is None or len(v["rows"]) == 5, "مقارنةُ الخطط على الخادم", "الحسابُ الأساسيُّ مربوط فلا تُعرض" if v is None else f"من {v['start']} إلى {v['goal']}")
+    for x in (v or {"rows": []})["rows"]:
+        print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · الدورة {x['cycle']} · لم يكفِها الرصيد {x['short']} · بلا نتيجة {x['unknown']}")
+except Exception as e:                                           # noqa: BLE001
+    say(False, "مقارنةُ الخطط على الخادم", f"{type(e).__name__}: {str(e)[:160]}")
 print("النتيجة:", "سليم" if not bad else f"{bad} لم يجتز")

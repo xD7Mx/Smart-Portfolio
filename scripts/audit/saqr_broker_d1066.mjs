@@ -15,6 +15,7 @@
 //     ينبض وهو قائمٌ وينقطع وهو مفصول، وقسمةُ النقد والمراكز متى كان للمراكز نصيب، وتبويباتُه الثلاثةُ كسائر المحافظ
 //   ١١ ‏D1168 (المالك 2026-12-24: «البطاقة البنفسجية كل شوي تتغير وتتحرك صلحها والخلفيه السوداء لا تواكب التصميم غيرها وضع ايقونة الوسيط IBKR الاصلية»):
 //     القراءةُ الدوريةُ لا تحرّك في البطاقة شيئاً ولا تبهت زرَّها، والفائتةُ لا تقلبها قبل دقيقتين ونصف، ولا حركةَ دائمةً فيها ولا خلفيّةَ سوداء، وشعارُ الوسيط بأحمره وأسوده
+//   ١٢ ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ برصيدها وربحها وصفقاتها، والشريطُ بقدره
 //    SHOTS=dir node scripts/audit/saqr_broker_d1066.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -70,9 +71,15 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
     cvd: { n: 2, start: 250, value: 289.6, green: { n: 1, wins: 1, pl: 39.6 }, red: { n: 1, wins: 0, pl: -81.3 }, why: null, past: [{ n: 1, end: "2026-12-28", value: 14.6, how: "out" }],
       rows: [{ date: "2026-12-31", side: "green", by: "div", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
         { date: "2026-12-29", side: "green", k: 7340, state: "done", px: 1.58, qty: 1, paid: 200, pl: 39.6 }] },
+    plans: { start: 250, goal: 1000, rows: PLANS.v },
     /* ‏D1130 */
     drill_idx: { clean: 12, need: 30, nights: 2, need_nights: 5, done: false, why: null, cmp: { sent: 14, filled: 12, refused: 1, unfilled: 1, settled: 12, theory: 61.4, actual: 44.18, fee: 28.4, live: 0, late: 14, dev: { mean: 1.75, p50: 2, p90: 3.6 }, by: [{ date: "2026-12-24", sent: 6, filled: 5, done: false, theory: 0, actual: 0, dev: 2 }, { date: "2026-12-23", sent: 8, filled: 7, done: true, theory: 61.4, actual: 44.18, dev: 1.5 }] }, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", est: 0.84, px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", est: 0.78, px: 0.8, paid: null, pl: null },
       { k: 7250, exp: "2026-12-24", state: "done", est: 0.77, px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "refused", est: 0.71, px: null, paid: null, pl: null }, { k: 7230, exp: "2026-12-24", state: "done", est: 0.8, px: 0.83, paid: 0, pl: -83.18 }] } } : null });
+/* ‏D1169: خططٌ جرت لها صفقات · ثمّ أوّلُ ليلةٍ لا صفقةَ محسومةً فيها إلا للرادار */
+const plan = (key, value, pl, n = 0, wins = 0, o = {}) => ({ key, value, pl, n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
+const PLANS0 = [plan("hunt", 259.63, 9.63, 2, 1), plan("fast", 250, 0), plan("green", 250, 0, 0, 0, { open: 1 }), plan("red", 250, 0), plan("flow", 250, 0)];
+const PLANS1 = [plan("flow", 1028.7, 778.7, 3, 3), plan("hunt", 271.4, 21.4, 2, 1, { open: 1, short: 3, unknown: 1 }), plan("fast", 418.4, -55.2, 2, 1, { open: 1, cycle: 2 }), plan("red", 168.7, -81.3, 1), plan("green", 289.6, -195.8, 1, 1, { open: 1, cycle: 2 })];
+const PLANS = { v: PLANS1 };
 const HELD = { v: null };                                          // ‏D1122: الربطُ مفصولٌ بأمر المالك
 const SLEEVE_ON = { v: true };
 const OPT = { sym: "SPY", sec: "OPT", right: "P", strike: 676, expiry: ymd(now), mult: 100, conId: 1, local: "SPY   261216P00676000", ccy: "USD" };
@@ -105,6 +112,16 @@ const VIEWS = {
 };
 
 const browser = await chromium.launch({ executablePath: CHROME });
+/* ‏D1169 */
+const readPlans = page => page.evaluate(() => { const c = document.querySelector('[data-role="sqb-plans"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
+  const li = [...c.querySelectorAll("li")], box = (e, q) => e.querySelector(q).getBoundingClientRect(), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
+  const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), px = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+  const lum = s => { const f = px(s).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, bg = lum(getComputedStyle(c).backgroundColor);
+  const col = z.map(e => getComputedStyle(e).color), k = col.map(x => { const a = lum(x); return (Math.max(a, bg) + .05) / (Math.min(a, bg) + .05); }), small = [...c.querySelectorAll(".e small bdi")].map(e => getComputedStyle(e).color);
+  return { head: t(c.querySelector("header")), rows: li.map(t), fill: li.map(x => Math.round(box(x, ".bk-run i").width / box(x, ".bk-run").width * 100)), mark: li.map(x => Math.round((box(x, ".bk-run").right - box(x, ".bk-run em").right) / box(x, ".bk-run").width * 100)),
+    hue: li.map(x => { const [r, g, b] = px(getComputedStyle(x.querySelector(".bk-run i")).backgroundColor); return g > r && g > b ? "ربح" : r > g && r > b ? "خسارة" : "بداية"; }).join(),
+    right: li.every(x => Math.abs(box(x, ".bk-run i").right - box(x, ".bk-run").right) <= 1), icons: li.filter(x => x.firstElementChild.matches(".co-logo, .bk-ic")).length, two: new Set(small).size === 2, low: Math.min(...k), over: c.scrollWidth - c.clientWidth,
+    font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign, first: !!(c.compareDocumentPosition(document.querySelector('[data-role="sqb-cvd"]')) & 4) }; });
 for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1366, height: 900 }, "light"], ["الجوال · داكن", { width: 390, height: 844 }, "dark"]]) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -249,6 +266,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(hu && /^صيد العقود الرخيصة\s*\+\$21\.40 · رابحة 1 من 2$/.test(hu.head) && hu.rows.length === 4 && /AMD/.test(hu.rows[0]) && /الثمن \$132\.00\s*مفتوح$/.test(hu.rows[0]) && /MSTR/.test(hu.rows[1]) && /فات وقته$/.test(hu.rows[1])
       && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /^حتى ثلاثة عقود في اليوم.*بمليون دولار فأكثر.*2%.*متى ربح العقد 50% يُباع عند أول انعكاس/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
     `${label}: ٦هـ ‏D1131 «صيد العقود الرخيصة»: حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله`, JSON.stringify(hu));
+  /* ‏D1169: مقارنةُ الخطط — سطرٌ لكلّ خطّةٍ بترتيب الخادم، والشريطُ بقدر رصيدها من الهدف وعلامتُه عند البداية */
+  await page.waitForTimeout(800);
+  const pc = await readPlans(page);
+  if (SHOTS) await page.locator('[data-role="sqb-plans"]').screenshot({ path: `${SHOTS}/sqb-plans-${theme}.png` }).catch(() => {});
+  say(pc && /^مقارنة الخطط\s*من \$250\.00 إلى \$1,000\.00$/.test(pc.head) && pc.rows.length === 5 && /^بوت التدفق المؤكد\s*رابحة 3 من 3 · بلغت الهدف\s*\$1,028\.70\s*\+\$778\.70$/.test(pc.rows[0])
+      && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*صفقات لم يكفِها الرصيد: 3\s*صفقات نتيجتها غير متوفّرة: 1\s*\$271\.40\s*\+\$21\.40$/.test(pc.rows[1]) && /^الخطة السريعة\s*رابحة 1 من 2 · الدورة 2\s*\$418\.40\s*منذ البداية -\$55\.20$/.test(pc.rows[2])
+      && /^CVD D7M\s*الأحمر\s*رابحة 0 من 1\s*\$168\.70\s*-\$81\.30$/.test(pc.rows[3]) && /^CVD D7M\s*الأخضر\s*رابحة 1 من 1 · الدورة 2/.test(pc.rows[4]) && pc.fill.join() === "100,27,42,17,29" && pc.hue === "ربح,ربح,ربح,خسارة,ربح" && pc.mark.every(m => m === 25) && pc.right && pc.icons === 5 && pc.two
+      && pc.over <= 1 && pc.font >= 9.5 && pc.align === "right" && pc.first && pc.low >= 4.5, `${label}: ١٢ ‏D1169 «مقارنة الخطط»: لكلّ خطّةٍ رصيدُها وربحُها وصفقاتُها، والشريطُ بقدره من 1,000$`, JSON.stringify(pc));
   /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه */
   const cv = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cvd"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim()), hue = [...c.querySelectorAll('[data-role="sqb-cvds"] .sqb-hue')].map(e => getComputedStyle(e).backgroundColor);
@@ -317,7 +342,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
 
   /* ‏D1168: البطاقةُ ثابتة — ساعةٌ يُقدّمها الفاحصُ فتقع القراءاتُ الدوريةُ (كلَّ ثلاثين ثانية) أمامه: أثناءَ القراءة، وبعدها بأرقامٍ أخرى، وبعد قراءةٍ فاتت، وبعد ثلاث دقائق */
   {
-    mode = "steady";
+    mode = "steady"; PLANS.v = PLANS0;
     const p2 = await ctx.newPage(); p2.setDefaultTimeout(6000);
     await p2.addInitScript(() => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_saqr_tab", "dash"); localStorage.setItem("sp_saqr_market", "us"); localStorage.setItem("sp_saqr_book", "broker"); } catch { /* */ } });
     await p2.route("**/api/v1/**", wire); await p2.clock.install({ time: new Date(now) });
@@ -346,7 +371,11 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       `${label}: ١١ج شعارُ الوسيط بأحمره وأسوده مرسوماً في التطبيق بحدٍّ أبيض، وأرضيّةُ الأيقونتين أرضيّةُ زرّ «تحديث» نفسُها، ولا خلفيّةَ سوداءَ في البطاقة، ولونا الربح والخسارة ≥ 4.5 عليها`, JSON.stringify(mk));
     const lg = await page.evaluate(() => ["pos", "nights", "hunts", "cvds", "fasts"].map(k => { const li = [...document.querySelectorAll(`[data-role="sqb-${k}"] > li`)]; return `${k}:${li.length && li.every(x => x.querySelector(".co-logo")) ? li.length : "ناقص"}`; }).join(" "));
     say(!/ناقص/.test(lg), `${label}: ١١د كلُّ سطرٍ في قوائم الحساب بشعار أصله`, lg);
-    await p2.close();
+    const c0 = await readPlans(p2);
+    if (SHOTS) await p2.locator('[data-role="sqb-plans"]').screenshot({ path: `${SHOTS}/sqb-plans0-${theme}.png` }).catch(() => {});
+    say(c0 && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*\$259\.63\s*\+\$9\.63$/.test(c0.rows[0]) && /^الخطة السريعة\s*بانتظار أول صفقة\s*\$250\.00$/.test(c0.rows[1]) && /^CVD D7M\s*الأخضر\s*أول صفقة مفتوحة\s*\$250\.00$/.test(c0.rows[2]) && c0.hue === "ربح,بداية,بداية,بداية,بداية" && c0.over <= 1,
+      `${label}: ١٢ب وما لم تُحسم له صفقةٌ يقول حالَه برصيد بدايته، بلا ربحٍ ولا خسارة`, JSON.stringify(c0 && c0.rows));
+    await p2.close(); PLANS.v = PLANS1;
   }
 
   /* ‏D1101: الحسابُ الأساسيّ */
