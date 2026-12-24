@@ -38,7 +38,16 @@ async def main():
         for name, s in (("ليلة قوّة", True), ("غيرها", False)):
             print(f"  لو كان القرار الآن ({x['seen']:.2f} · VIX1D {x['vol']:.2f}) — {name}:", FA.pick(21, s, 250.0, 250.0, x["seen"], x["vol"]))
     else:
-        print("  القراءة:", err or "بلا VIX1D الآن")
+        # قبل الافتتاح «سعرُ الآن» عند المزوّد إغلاقُ أمس و«الإغلاقُ السابق» ما قبله — فالاختلافُ منه لا من التاريخ
+        from app.services.live_quote import must_quotes
+        q = await must_quotes([RG.IDX, RG.VOL]) or {}
+        r, z = q.get(RG.IDX) or {}, q.get(RG.VOL) or {}
+        px, at, vol = r.get("regularMarketPrice"), r.get("regularMarketTime"), z.get("regularMarketPrice")
+        print("  القراءة:", err or "بلا VIX1D الآن", "· السعر", px, dt.datetime.fromtimestamp(at, NY) if at else "—", "· السابق", r.get("regularMarketPreviousClose"),
+              "· التاريخ", [(str(x["date"])[:10], x["close"]) for x in (await M.get_bars(RG.IDX, "1d") or [])[-3:]], "· VIX1D", vol)
+        if px and vol:
+            for name, y in (("ليلة قوّة", True), ("غيرها", False)):
+                print(f"  لو كان القرار بإغلاق أمس — {name}:", FA.pick(21, y, 250.0, 250.0, px, vol))
     for r in BX.load()["rows"][-16:]:
         if r.get("px") and r.get("spx") and r.get("vol"):
             print(f"  امتحان {r['date']} {r['k']}: المحسوب {RP.ask(r['spx'] / 10, r['k'], r['vol'], 'C', 1):.2f} · نُفّذ {r['px']:.2f} · العرض {r.get('bid')}–{r.get('ask')} · {r['state']}")
