@@ -268,7 +268,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
         </section>
       )}
     </>,
-    trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} statement={!!owner && <SaqrStatement s={main} />} /></Main>}{!snap ? !main && none : <>
+    trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} /></Main>}{!snap ? !main && none : <>
         <section className="bk-panel" data-role="sqb-pending">
           <header className="su-h"><h3>الأوامر المعلّقة</h3></header>
           {snap.orders.length > 0 ? (
@@ -325,7 +325,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
     </>}</>,
     rules: () => <>
       <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
-      {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean /></div></Main>}
+      {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean />{!!owner && <SaqrStatement s={main} />}</div></Main>}
       <Facts v={v} snap={snap} />
     </>,
   };

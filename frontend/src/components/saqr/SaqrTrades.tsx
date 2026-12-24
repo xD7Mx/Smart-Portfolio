@@ -134,7 +134,7 @@ function ClosedRow({ c, s }: { c: SClosed; s: SaqrState }) {
   );
 }
 
-export default function SaqrTrades({ s, owner, ses, statement }: { s: SaqrState; owner: boolean; ses?: Session; statement?: ReactNode }) {
+export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boolean; ses?: Session }) {
   const nav = useNavigate(), susd = smoney(s.ccy);
   const onChart = (c: string) => { try { localStorage.setItem("sp_room_symbol", c); } catch { /* */ } nav("/watchlist"); };
   const [all, setAll] = useState(false);
@@ -172,7 +172,6 @@ export default function SaqrTrades({ s, owner, ses, statement }: { s: SaqrState;
         </> : <p className="su-empty" data-role="su-closed-empty">لا توجد صفقات مغلقة حالياً.</p>}
       </section>
       <SaqrAlerts s={s} />
-      {statement}
       <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
         {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}
       </Fold>

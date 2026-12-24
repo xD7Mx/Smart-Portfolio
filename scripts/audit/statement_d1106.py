@@ -195,10 +195,11 @@ async def post(body, market="us"):
 check([asyncio.run(post(*q_)) for q_ in (({"from": "2026-13-40"},), ({"from": "2026-12-10", "to": "2026-12-01"},), ({}, "sa"))] == [422, 422, 422], "٧ج وتاريخٌ لا يُفهم أو معكوسٌ أو صقرُ السعوديّ يُرفض بسببه")
 
 F = lambda *p_: open(os.path.join(ROOT, "frontend", "src", *p_), encoding="utf-8").read()                # noqa: E731
-ui, api = F("components", "saqr", "SaqrStatement.tsx"), F("services", "api.ts")
+ui, api, us_ = F("components", "saqr", "SaqrStatement.tsx"), F("services", "api.ts"), F("components", "saqr", "SaqrUs.tsx")
 check('<Fold title="كشف الحساب"' in ui and 'role="su-stmt">' in ui and all(x_ in ui for x_ in ("كامل", "هذا الشهر", "الشهر الماضي", "فترة محددة"))
-      and "statement={owner && <SaqrStatement" in F("components", "saqr", "SaqrUs.tsx") and "statement={!!owner && <SaqrStatement" in F("components", "saqr", "SaqrBroker.tsx") and api.count("/market/saqr/statements") == 3,
-      "٨ وقسمُه في «الصفقات» مطويٌّ لكلّ محفظة، بأربع فترات")
+      and "const stmt = owner && <SaqrStatement" in us_ and us_.count("value, stmt") == 1 and "value, paths, stmt" in us_ and "lean />{!!owner && <SaqrStatement s={main} />}" in F("components", "saqr", "SaqrBroker.tsx")
+      and "tatement" not in F("components", "saqr", "SaqrTrades.tsx") and api.count("/market/saqr/statements") == 3,
+      "٨ وقسمُه في «الإعدادات» مطويٌّ لكلّ محفظة، بأربع فترات، ولا يزاحم «الصفقات» (‏D1155)")
 
 print("النتيجة: " + ("فشل ✘" if fail else "نظيف ✔"))
 sys.exit(1 if fail else 0)

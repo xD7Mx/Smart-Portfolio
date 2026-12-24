@@ -63,20 +63,20 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const works = ready && !s.stopped && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
   const pane: Record<UsTab, () => ReactNode> = {
     dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
-    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} statement={owner && <SaqrStatement key={book} s={s!} />} />,
+    trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
     /* والأساسيُّ لا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {
       const paths = <SaqrPaths key="paths" s={s!} owner={owner} only="live" />, value = <Settings key="value" s={s!} market="us" owner={owner} lean onStarted={() => setBook("broker")} />;
-      return <div className="su-set">{s!.stopped ? [value, paths]
-        : [paths, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+      /* ‏D1155 (المالك 2026-12-24: «كشف حساب خليه في الإعدادات ولا يزاحم الصفحة») */
+      const stmt = owner && <SaqrStatement key={`stmt-${book}`} s={s!} />;
+      return <div className="su-set">{s!.stopped ? [value, paths, stmt]
+        : [paths, value, stmt, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
-  /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — والحالُ وقراءةُ السوق في زاويتي قلب صقر */
-  const corners = ready && !s.replay && <>
-    <span className={"sq-pill su-c-s " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
-    {owner && <button type="button" className="su-ib su-c-e" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
-      <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
-  </>;
+  /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — وقراءةُ السوق في زاوية قلب صقر، والحالُ تحت وقت القرار (‏D1155) */
+  const state = ready && !s.replay && <span className={"sq-pill " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>;
+  const corners = ready && !s.replay && owner && <button type="button" className="su-ib su-c-e" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
+      <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>;
   const at = tabs.indexOf(tab);
   /* ‏D1127 (المالك 2026-12-23: «رتّبها كالبقية بثلاث تبويبات: المحفظة والصفقات والإعدادات»): الصفُّ نفسُه لكلّ محفظةٍ ولحساب الوسيط */
   const nav = (
@@ -99,7 +99,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       </div>}
       <div className="su-body">
         {nav}
-        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} corners={corners} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
+        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} corners={corners} state={state} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
         <div key={`${book}-${tab}`} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
         </div>

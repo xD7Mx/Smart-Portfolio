@@ -5,7 +5,9 @@
 إغلاقُ أمس من متوسّط عشرين يوماً · سعرُ ما قبل نصف ساعة. وثمنُ العقد من مؤشّر الخوف
 لحظتَها (إغلاقُ أمس يرتفع خمسةً لكلّ واحدٍ يهبطه السوق)، معايَراً لكلّ ساعةٍ ونصفِ مدّةٍ ليزيد 5٪ على ما تحقّق في كلّ الأيّام؛ ثمّ يُعاد بعقدٍ أغلى.
 
-    python3 scripts/research/saqr_paths/flow_agree.py [غلاءُ العقد في أيّام الاتّفاق ٪، مثلاً 19]      # الشموعُ في data/ibkr/{SPY,QQQ}.csv.gz
+    python3 scripts/research/saqr_paths/flow_agree.py [غلاءُ العقد في أيّام الاتّفاق ٪، مثلاً 19] [call] [أقلُّ اتّفاق 7]
+‏call (‏H160): الجهةُ الأخرى — كولٌ متى اتّفقت الأطرُ على الصعود. و5 يعني ستّةً معه وواحداً ضدّه.
+      # الشموعُ في data/ibkr/{SPY,QQQ}.csv.gz
 """
 import csv
 import datetime as dt
@@ -21,6 +23,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SYMS, FAR, TAKE = ("SPY", "QQQ"), 0.003, 4.0                  # الحدُّ تحت السعر · الهدفُ من ثمن الشراء (ولا وقف)
 SLOW, HOURS, DAYS, BACK = 200, 240, 20, 6                        # متوسّطا الخمس دقائق (240 شمعةً = عشرون ساعة) · أيّامُ المتوسّط · نصفُ ساعة
+CALL, NEED = "call" in sys.argv, int(sys.argv[3]) if len(sys.argv) > 3 else 7
+D = 1 if CALL else -1
 NY, LEVEL, BETA, PREM = ZoneInfo("America/New_York"), {"SPY": 735.0, "QQQ": 675.0}, 5.0, 1.05
 cdf = lambda x: .5 * (1 + math.erf(x / 2 ** .5))                        # noqa: E731
 
@@ -53,8 +57,10 @@ def ema(x, n):
 
 def put(S, K, s):
     if s <= 0:
-        return max(K - S, 0)
+        return max(D * (S - K), 0)
     d = math.log(S / K) / s + s / 2
+    if CALL:
+        return S * cdf(d) - K * cdf(d - s)
     return K * cdf(s - d) - S * cdf(-d)
 
 
@@ -77,7 +83,7 @@ def main():
     for sym in SYMS:
         ds, A = load(sym)
         n, C, m = len(ds), A[:, :, 3], agree(A)
-        tot, pc, rem, late = m.sum(2), np.r_[np.nan, C[:-1, 77]], np.log(C[:, 77:] / C), np.array([d.year >= 2022 for d in ds])
+        tot, pc, rem, late = -D * m.sum(2), np.r_[np.nan, C[:-1, 77]], np.log(C[:, 77:] / C), np.array([d.year >= 2022 for d in ds])
         base = np.array([np.nan] + [vix.get(ds[i - 1], np.nan) for i in range(1, n)])[:, None] * np.exp(-BETA * np.log(C / pc[:, None])) / 100 / math.sqrt(252)
         sg = np.full((n, 78), np.nan)
         for k in range(5, 54):
@@ -86,23 +92,23 @@ def main():
                 g[:60] = False
                 sg[g, k] = base[g, k] * np.abs(rem[g, k]).mean() / (base[g, k].mean() * math.sqrt(2 / math.pi)) * PREM
         out = []
-        for need in (-7, -99):                                          # المعيارُ · وبلا معيارٍ عند 10:10
+        for need in (-NEED, -99):                                          # المعيارُ · وبلا معيارٍ عند 10:10
             z = []
             for i in range(60, n):
-                k = next((k for k in range(5, 54) if tot[i, k] <= need), None) if need == -7 else 7
+                k = next((k for k in range(5, 54) if tot[i, k] <= need), None) if need == -NEED else 7
                 if k is None or np.isnan(sg[i, k]):
                     continue
-                g, s = LEVEL[sym] / C[i, k], sg[i, k] * (dear if need == -7 else 1)
-                K = float(round(LEVEL[sym] * (1 - FAR)))
+                g, s = LEVEL[sym] / C[i, k], sg[i, k] * (dear if need == -NEED else 1)
+                K = float(round(LEVEL[sym] * (1 + D * FAR)))
                 p = put(LEVEL[sym], K, s) + .015
-                hit = any(put(g * A[i, j, 2], K, s * math.sqrt((77.5 - j) / (77.5 - k))) >= TAKE * p for j in range(k + 1, 77))
+                hit = any(put(g * A[i, j, 1 if CALL else 2], K, s * math.sqrt((77.5 - j) / (77.5 - k))) >= TAKE * p for j in range(k + 1, 77))
                 v = TAKE * p if hit else max(put(g * C[i, 76], K, s * math.sqrt(1.5 / (77.5 - k))) - .015, 0)
                 z.append((ds[i].year, 100 * p + .65, 100 * v - (.65 if v else 0)))
             z = np.array(z)
             x = z[:, 2] / z[:, 1] - 1
             out.append(f"{len(x)} يوماً، نجح {100 * np.mean(x > 0):.0f}٪، الثمن {np.median(z[:, 1]):.0f}$، المتوسط {100 * x.mean():+.0f}٪ (t {x.mean() / x.std() * len(x) ** .5:+.1f})"
-                       + ("" if need != -7 else "، بالسنة " + " ".join(f"{int(y)}:{100 * x[z[:, 0] == y].mean():+.0f}٪" for y in np.unique(z[:, 0]))))
-        print(f"══ {sym} {ds[0]} → {ds[-1]}\n  السبعةُ هابطة: {out[0]}\n  بلا معيار: {out[1]}")
+                       + ("" if need != -NEED else "، بالسنة " + " ".join(f"{int(y)}:{100 * x[z[:, 0] == y].mean():+.0f}٪" for y in np.unique(z[:, 0]))))
+        print(f"══ {sym} {ds[0]} → {ds[-1]}\n  {'صاعدة' if CALL else 'هابطة'} بـ{NEED} فأكثر: {out[0]}\n  بلا معيار: {out[1]}")
         print("  ديسمبر عند 10:10 (‎−7 = اتّفقت):", {ds[i].isoformat()[5:]: int(tot[i, 7]) for i in range(n - 6, n)})
 
 
@@ -117,16 +123,16 @@ def recent(dear):
             hours.setdefault(z.date(), {})[z.hour + .5] = x
     for sym, mult in (("SPY", 1.0), ("QQQ", 1.32)):
         ds, A = load(sym)
-        tot, C, S, got = agree(A).sum(2), A[:, :, 3], LEVEL[sym], {}
+        tot, C, S, got = -D * agree(A).sum(2), A[:, :, 3], LEVEL[sym], {}
         for i in range(60, len(ds)):
-            h, k = hours.get(ds[i]) or {}, next((k for k in range(5, 54) if tot[i, k] <= -7), None)
+            h, k = hours.get(ds[i]) or {}, next((k for k in range(5, 54) if tot[i, k] <= -NEED), None)
             if len(h) < 4 or k is None:
                 continue
             at = (k + 1) / 12
             s = np.interp(9.5 + at, sorted(h), [h[x] for x in sorted(h)]) / 100 / math.sqrt(252) * mult * dear * np.interp(at, [.25, .5, 1, 1.5, 2, 3, 4, 5], [.87, .83, .745, .655, .58, .46, .34, .25])
-            g, K = S / C[i, k], round(S * (1 - FAR))
+            g, K = S / C[i, k], round(S * (1 + D * FAR))
             p = put(S, K, s) + .015
-            hit = any(put(g * A[i, j, 2], K, s * math.sqrt((77.5 - j) / (77.5 - k))) >= TAKE * p for j in range(k + 1, 77))
+            hit = any(put(g * A[i, j, 1 if CALL else 2], K, s * math.sqrt((77.5 - j) / (77.5 - k))) >= TAKE * p for j in range(k + 1, 77))
             got[ds[i]] = (100 * p + .65, 100 * (TAKE * p if hit else max(put(g * C[i, 76], K, s * math.sqrt(1.5 / (77.5 - k))) - .015, 0)) - .65)
         x = np.array([(d.year * 10 + (d.month - 1) // 3 + 1, b / a - 1, b - a) for d, (a, b) in got.items()])
         print(f"  منذ مارس 2024 {sym}: {len(x)} صفقة، نجح {100 * np.mean(x[:, 1] > 0):.0f}٪، المتوسط {100 * x[:, 1].mean():+.0f}٪ (t {x[:, 1].mean() / x[:, 1].std() * len(x) ** .5:+.1f})، صافي عقدٍ واحد بالربع "

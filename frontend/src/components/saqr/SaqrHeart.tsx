@@ -95,7 +95,7 @@ const dayOf = (d?: string) => {
 };
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
-export default function SaqrHeart({ s, ses, compact, corners }: { s: SaqrState; ses: Session | undefined; compact?: boolean; corners?: ReactNode }) {
+export default function SaqrHeart({ s, ses, compact, corners, state }: { s: SaqrState; ses: Session | undefined; compact?: boolean; corners?: ReactNode; state?: ReactNode }) {
   const open = ses?.state === "open" && !s.replay, dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, toClose = useToClose(ses), left = s.replay ? null : toClose;
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
@@ -138,7 +138,7 @@ export default function SaqrHeart({ s, ses, compact, corners }: { s: SaqrState; 
           <div className="su-base" data-role="su-base">
             {pos ? <>
               {pos.rng ? bound("C", "الحد الأدنى") : side("متوسّط الشراء", pos.entry_px.toFixed(2))}
-              <span className="su-mid"><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small><b className={tone(pos.pl)} data-role="su-pl"><Num v={spct(pos.pl_pct)} /></b></span>
+              <span className="su-midw"><span className="su-mid"><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small><b className={tone(pos.pl)} data-role="su-pl"><Num v={spct(pos.pl_pct)} /></b></span>{state}</span>
               {pos.rng ? bound("P", "الحد الأعلى") : side("السعر الآن", pos.bid == null ? "—" : pos.bid.toFixed(2))}
             </> : past ? <>
               {side("رأس المال", usd(s.capital))}
@@ -146,8 +146,9 @@ export default function SaqrHeart({ s, ses, compact, corners }: { s: SaqrState; 
               {side("القيمة الآن", usd(s.equity))}
             </> : <>
               {leg(legs[0])}
-              <span className="su-mid" data-role="su-when">{p.mode === "order" ? <><small>الأمر</small><b>قيد التنفيذ</b></> : deciding ? <><small>القرار</small><b>الآن</b></>
-                : mins != null && mins > 0 ? <><small>يقرر بعد</small><b><Num v={hm(mins)} /></b></> : <><small>{dayOf(lv?.day || rl?.day)}</small><b><Num v={at || "—"} /></b></>}</span>
+              {/* ‏D1155 (المالك 2026-12-24: «حالةُ ينتظر الجلسة خلّيها تحت الوقت») */}
+              <span className="su-midw"><span className="su-mid" data-role="su-when">{p.mode === "order" ? <><small>الأمر</small><b>قيد التنفيذ</b></> : deciding ? <><small>القرار</small><b>الآن</b></>
+                : mins != null && mins > 0 ? <><small>يقرر بعد</small><b><Num v={hm(mins)} /></b></> : <><small>{dayOf(lv?.day || rl?.day)}</small><b><Num v={at || "—"} /></b></>}</span>{state}</span>
               {leg(legs[1])}
             </>}
           </div>

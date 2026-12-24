@@ -9,7 +9,7 @@
 //  ٦ أحوالُ القلب: ينتظر · اقترب · أمرٌ قيد التنفيذ · يحتفظ (بربحه أو خسارته) · متوقف · تعذّرت القراءة — ونبضُه يسرع ويسكن معها
 //  ٧ مركزُ النطاق بربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه
 //  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
-//  ٩ ‏D1106 «كشف الحساب»: مطويٌّ في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
+//  ٩ ‏D1106 · ‏D1155 «كشف الحساب»: مطويٌّ في «الإعدادات» لا في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
 //    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
 import { existsSync } from "node:fs";
@@ -151,7 +151,10 @@ const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !
 async function main([label, vp, theme]) {
   await scene({ vp, theme }, async ({ page, T, go, shot, posts, errs }) => {
     const nav = await page.evaluate(() => [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(b => b.dataset.view + (b.getAttribute("aria-selected") === "true" ? "*" : "")).join());
-    say(nav === "dash*,trade,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')),
+    /* ‏D1155 (المالك 2026-12-24): «حالة ينتظر الجلسة خليها تحت الوقت وليس بالأعلى» — في وسطه وفوق عنوان الحالة */
+    const under = await page.evaluate(() => { const b = s => document.querySelector(s)?.getBoundingClientRect(), w = b('[data-role="su-when"]'), p = b('[data-role="sq-state"]'), t = b('[data-role="su-title"]');
+      return !!w && !!p && !!t && p.top >= w.bottom && p.bottom <= t.top && Math.abs(p.left + p.width / 2 - w.left - w.width / 2) < 2; });
+    say(nav === "dash*,trade,rules" && await page.locator('[data-role="sq-nav-sub"], [data-role="sq-hub"], [data-role="sj"]').count() === 0 && /ينتظر الجلسة/.test(await T('[data-role="sq-state"]')) && under,
       `${label}: ١ صفُّ تبويباتٍ واحد يُفتح على «المحفظة»، بلا صفٍّ ثانٍ ولا القرصِ القديم ولا سطورِ المسارات`, nav);
     const h = await heart(page), f1 = (1 - (1 - 665.58 / 731.23) * 10) * 100, f2 = (1 - (7405.98 / 7349.16 - 1) * 10) * 100;
     say(h && h.mode === "wait" && h.words === 0 && h.legs.join() === "dip:SPY:9.0%,rng:S&P 500:0.8%" && Math.abs(h.fill[0] - f1) < 0.1 && Math.abs(h.fill[1] - f2) < 0.1 && h.title === "ينتظر سعر الشراء" && h.sub === "يشتري إن أُغلق S&P 500 عند 7,405.98 فأعلى" && /23:50/.test(h.when) && h.wing !== "none",
@@ -259,11 +262,12 @@ await pool(3, [
   }),
   /* ‏D1106 (المالك 2026-12-22): «كشفُ حسابٍ للصفقات… محدّدَ التاريخ أو كاملاً» */
   ...[[PHONE, "dark"], [SMALL, "light"], [DESK, "light"]].map(([vp, theme]) => () => scene({ vp, theme, stmt: [4, 3, 2, 1].map(i => ({ no: `SQ-2026-000${i}`, from: "2026-11-01", to: "2026-11-30", full: i === 4, issued: `2026-12-0${i}T18:00:00+00:00`, name: i === 4 ? "الاسم المحفوظ" : "", n: i - 1, net: 12.5 * i })) }, async ({ page, T, go, shot, posts, errs }) => {
-    await go("trade");
+    /* ‏D1155 (المالك 2026-12-24): «كشف حساب خليه في الإعدادات ولا يزاحم الصفحة» */
+    await go("trade"); const crowd = await page.locator('[data-role="su-stmt"]').count(); await go("rules");
     const q = s => page.locator(`[data-role="${s}"]`), shut = await q("su-stmt").getAttribute("data-open");
     await q("su-stmt-open").click(); await sleep(600);
     const a = await page.evaluate(() => ({ spans: [...document.querySelectorAll('[data-role="su-stmt"] [data-span]')].map(b => b.textContent + (b.getAttribute("aria-checked") === "true" ? "*" : "")).join(), rows: document.querySelectorAll('[data-role="su-stmt-row"]').length, d: Math.round(document.querySelector(".su-st-d").getBoundingClientRect().height), name: document.querySelector('[data-role="su-stmt-name"]').value }));
-    say(shut === "0" && a.spans === "كامل*,هذا الشهر,الشهر الماضي,فترة محددة" && a.rows === 3 && a.d < 3 && a.name === "الاسم المحفوظ" && /SQ-2026-0004\s*كامل حتى 30\/11\/2026\s*\+\$50\.00\s*الصفقات 3/.test(await T('[data-role="su-stmt-row"]')), `٩ كشفُ الحساب مطويٌّ في «الصفقات» (${vp.width} · ${theme}): أربعُ فترات، وآخرُ ثلاثة كشوفٍ بأرقامها، والاسمُ كما كُتب آخرَ مرّة`, JSON.stringify({ shut, ...a, r: await T('[data-role="su-stmt-row"]') }));
+    say(!crowd && shut === "0" && a.spans === "كامل*,هذا الشهر,الشهر الماضي,فترة محددة" && a.rows === 3 && a.d < 3 && a.name === "الاسم المحفوظ" && /SQ-2026-0004\s*كامل حتى 30\/11\/2026\s*\+\$50\.00\s*الصفقات 3/.test(await T('[data-role="su-stmt-row"]')), `٩ كشفُ الحساب مطويٌّ في «الصفقات» (${vp.width} · ${theme}): أربعُ فترات، وآخرُ ثلاثة كشوفٍ بأرقامها، والاسمُ كما كُتب آخرَ مرّة`, JSON.stringify({ shut, ...a, r: await T('[data-role="su-stmt-row"]') }));
     await page.locator('[data-span="pick"]').click(); await sleep(500);
     await q("su-stmt-from").fill("2026-12-18"); await q("su-stmt-to").fill("2026-12-17"); await sleep(120);
     const wrong = await q("su-stmt-go").isDisabled();
