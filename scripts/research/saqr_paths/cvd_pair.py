@@ -432,6 +432,41 @@ def points():
             print(f"   {tag}: {len(f)} يوماً {100 * (f[:, 10] > 0).mean():.0f}٪ {100 * f[:, 10].mean():+.1f}٪ ({t(f[:, 10]):+.1f}) · الأوزان " + " ".join(f"{a} {100 * b:+.0f}" for a, b in zip(nm, w[1:])))
 
 
+def deploy():
+    """كما يعمل المسارُ على الخادم: أوّلُ إشارةٍ في اليوم وحدَها (أحمرُ CVD يُنهي اليوم)، والمحفظةُ من 250$ بأمرٍ واحد. هل يزيدها الدايفرجنس؟ وإلى أيّ ساعة؟"""
+    import rsi_trend as RT
+    V = O.vix()
+    keys = sorted(V)
+    for name in ("SPY-old", "QQQ-old", "SPY", "QQQ", "IWM"):
+        if not os.path.exists(os.path.join(O.BARS, name + ".csv.gz")):
+            continue
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        X, last = M.bars(A, 1)
+        F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], 200)), L=3, keep=1)
+        dv, up = (F["DH2"][last] > 0) & (wk > 0)[:, None], (wk > 0)[:, None]
+        print(f"══ {name}")
+        for nm, g, hi in (("الحالُ الآن", sig > 0, 30), ("ومعه الدايفرجنس", (sig > 0) | dv, 30), ("ومعه الدايفرجنس إلى 13:55", (sig > 0) | dv, 53), ("CVD وحدَه إلى 13:55", sig > 0, 53), ("الدايفرجنس وحدَه إلى 13:55", dv, 53)):
+            e = np.where(g, 1, np.where(sig < 0, -1, 0)) if nm[:4] != "الدا" else g.astype(int)
+            e[:, :LO] = e[:, hi:] = 0
+            i = np.where((e != 0).any(1) & (np.arange(n) >= 200))[0]
+            j = (e[i] != 0).argmax(1)
+            u = e[i, j] > 0
+            i, j = i[u], j[u]
+            c, p = pair(A, C, sg, i, j, px, 2, dear=.97)
+            x = "".join("x" if v < 0 else " " for v in p).split()
+            print(f"  {nm}: {len(i) / (n - 200) * 252:.0f}/سنة · نجح {100 * (p > 0).mean():.0f}٪ {p.mean():+.1f}$ للأمر (t {t(p / c):+.1f}) · أطولُ خسائر {max(map(len, x), default=0)} · {scale(n, i, c, p)}")
+            if nm.startswith("ومعه الدايفرجنس إلى"):                              # الحصّةُ بقوّة الإشارة: نقطةٌ واحدة، ونقطتان متى اجتمع اللونُ والدايفرجنس في آخر نصف ساعة
+                z = np.array([(sig[a, max(0, b - 6):b + 1] > 0).any() and dv[a, max(0, b - 6):b + 1].any() for a, b in zip(i, j)])
+                c1, p1 = pair(A, C, sg, i, j, px, 1, dear=.97)
+                print(f"     معاً {z.sum()}: نجح {100 * (p[z] > 0).mean():.0f}٪ {p[z].mean():+.1f}$ (t {t(p[z] / c[z]):+.1f}) · إحداهما {(~z).sum()}: {100 * (p[~z] > 0).mean():.0f}٪ {p[~z].mean():+.1f}$ (t {t(p[~z] / c[~z]):+.1f})")
+                print(f"     بنقطةٍ واحدة: {p1.mean():+.1f}$ · {scale(n, i, c1, p1)}")
+                print(f"     نقطةٌ، ونقطتان متى اجتمعتا: {np.where(z, p, p1).mean():+.1f}$ · {scale(n, i, np.where(z, c, c1), np.where(z, p, p1))}")
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -469,4 +504,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden, "mix": mix}.get(os.environ.get("PART"), points)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden, "mix": mix, "points": points, "deploy": deploy}.get(os.environ.get("PART"), lambda: (points(), deploy()))()
