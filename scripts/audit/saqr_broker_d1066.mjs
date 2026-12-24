@@ -59,6 +59,11 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
     hunt: { n: 2, wins: 1, pl: 21.4, rows: [{ date: "2026-12-29", sym: "AMD", type: "put", strike: 210, expiry: "2026-12-31", state: "exits", px: 1.32, out: null, pl: null },
       { date: "2026-12-28", sym: "MSTR", type: "call", strike: 162.5, expiry: "2026-12-31", state: "skipped", px: null, out: null, pl: null },
       { date: "2026-12-24", sym: "COIN", type: "call", strike: 245, expiry: "2026-12-26", state: "closed", px: 0.85, out: 0.42, pl: -44.3 }, { date: "2026-12-23", sym: "QCOM", type: "call", strike: 170, expiry: "2026-12-26", state: "closed", px: 1.34, out: 2.01, pl: 65.7 }] },
+    /* ‏D1154 · ‏D1156 */
+    fast: { n: 2, value: 418.4, start: 250, goal: 1000, days: 21, left: 17, on: true, why: null, done: 1, won: 0, past: [{ n: 1, end: "2026-12-22", value: 26.4, how: "out" }],
+      rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7480, w: 1, qty: 1, state: "held", px: 0.66, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7450, w: 1, qty: 4, state: "done", px: 0.18, paid: 400, pl: 318.4 },
+        { date: "2026-12-24", exp: "2026-12-28", k: 7240, w: 1, qty: 1, state: "done", px: 0.7, paid: 0, pl: -72.4 }] },
+    flow_put: { n: 1, wins: 1, pl: 278.7, rows: [{ date: "2026-12-29", sym: "SPY", type: "put", strike: 696, expiry: "2026-12-29", state: "closed", px: 0.9, out: 3.7, pl: 278.7 }] },
     /* ‏D1130 */
     drill_idx: { clean: 2, need: 10, done: false, why: null, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", px: 0.8, paid: null, pl: null },
       { k: 7250, exp: "2026-12-24", state: "done", px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "done", px: 0.83, paid: 0, pl: -83.18 }] } } : null });
@@ -222,6 +227,18 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(hu && /^صيد العقود الرخيصة\s*\+\$21\.40 · رابحة 1 من 2$/.test(hu.head) && hu.rows.length === 4 && /AMD/.test(hu.rows[0]) && /الثمن \$132\.00\s*مفتوح$/.test(hu.rows[0]) && /MSTR/.test(hu.rows[1]) && /فات وقته$/.test(hu.rows[1])
       && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /بمليوني دولار فأكثر/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
     `${label}: ٦هـ ‏D1131 «صيد العقود الرخيصة»: حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله`, JSON.stringify(hu));
+  /* ‏D1154 · ‏D1156: الخطّةُ السريعة — مالُها من هدفها بشريطٍ بقدره وعلامةِ بدايتها، وأوامرُها، ودوراتُها؛ وبوتُ التدفّق المؤكَّد بلوحة الصيد نفسِها */
+  await page.waitForTimeout(800);
+  const fa = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-fast"]'), f = document.querySelector('[data-role="sqb-flow"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c || !f) return null;
+    const bar = c.querySelector(".bk-run"), r = bar.getBoundingClientRect(), i = bar.querySelector("i").getBoundingClientRect(), m = bar.querySelector("em").getBoundingClientRect(), li = q => [...c.querySelectorAll(`[data-role="${q}"] li`)].map(t);
+    const z = [...c.querySelectorAll("*"), ...f.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim()), pl = [...c.querySelectorAll('[data-role="sqb-fasts"] .e b')].map(e => getComputedStyle(e).color);
+    return { head: t(c.querySelector("header")), fill: Math.round(i.width / r.width * 100), from: Math.round(Math.abs(i.right - r.right)), mark: Math.round((r.right - m.right) / r.width * 100), rows: li("sqb-fasts"), rounds: li("sqb-rounds"), last: t(c.querySelector(".su-exit")),
+      flow: t(f), two: pl.length === 2 && pl[0] !== pl[1], over: Math.max(c.scrollWidth - c.clientWidth, f.scrollWidth - f.clientWidth), font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign, first: !!(c.compareDocumentPosition(f) & 4) }; });
+  if (SHOTS) for (const k of ["fast", "flow"]) await page.locator(`[data-role="sqb-${k}"]`).screenshot({ path: `${SHOTS}/sqb-${k}-${theme}.png` }).catch(() => {});
+  say(fa && /^الخطة السريعة\s*\$418\.40 من \$1,000\.00$/.test(fa.head) && fa.fill === 42 && fa.from <= 1 && fa.mark === 25 && fa.rows.length === 3 && /7,480 فأعلى.*جلسة 30 ديسمبر · الكلفة \$66\.00\s*بانتظار الحسم$/.test(fa.rows[0]) && /الكلفة \$72\.00\s*\+\$318\.40\s*دفع \$400\.00$/.test(fa.rows[1])
+      && /-\$72\.40\s*لم يدفع$/.test(fa.rows[2]) && /^الدورة 1\s*نفد رصيدها · 22 ديسمبر\s*\$26\.40$/.test(fa.rounds[0]) && /^الدورة 2: بقيت 17 من 21 جلسة لبلوغ الهدف/.test(fa.last) && fa.two && fa.over <= 1 && fa.font >= 9.5 && fa.align === "right",
+    `${label}: ٦و ‏D1154 «الخطة السريعة»: رصيدُها من هدفها بشريطٍ بقدره، وأوامرُها، وما قبلها من دورات`, JSON.stringify(fa));
+  say(fa && /^بوت التدفق المؤكد\s*\+\$278\.70 · رابحة 1 من 1.*الثمن \$90\.00\s*\+\$278\.70\s*بِيع بـ\s*\$370\.00.*يتفق المحور والأطر الزمنية كلها على الهبوط/.test(fa.flow) && fa.first, `${label}: ٦ز ‏D1156 «بوت التدفق المؤكد»: ثمنُه وما بِيع به وقاعدتُه`, fa && fa.flow);
   /* ‏D1122: مفتاحا الأمان في شاشة الحساب نفسِه — الربطُ والأوامرُ الآليّة */
   await to("rules");
   const sw = await page.evaluate(() => ({ link: document.querySelector('[data-role="sqb-link-toggle"] [role="switch"]')?.getAttribute("aria-checked") || "", on: document.querySelector('[data-role="su-broker"] [data-role="sqb-switch"] [data-role="sqb-on"]')?.getAttribute("data-on") || "",

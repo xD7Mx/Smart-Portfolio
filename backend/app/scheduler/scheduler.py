@@ -507,6 +507,15 @@ async def _hunt(step: str):
         logger.error(f"صيدُ العقود ({step}): {type(e).__name__} {e}")
 
 
+async def job_flow_put():
+    """‏D1156: بوتُ التدفّق المؤكَّد على الحساب التجريبيّ — كلَّ خمس دقائق بعد إغلاق الشمعة، وفي وظيفةٍ وحدَها فلا ينتظر دورةَ صقر."""
+    try:
+        from app.services import broker_flow as FL
+        await FL.step()
+    except Exception as e:
+        logger.error(f"بوتُ التدفّق المؤكَّد: {type(e).__name__} {e}")
+
+
 async def _saqr_lab(step: str):
     """‏D1107: محفظةُ التجارب بعد الحساب في العمل نفسِه — في محاولةٍ مستقلّة: خطأُ أحدهما لا يمسّ الآخر."""
     try:
@@ -533,6 +542,11 @@ async def job_saqr_auction():
         await BX.tick()
     except Exception as e:
         logger.error(f"امتحانُ العقد اليوميّ: {e}")
+    try:                                                          # ‏D1154: ثمّ الخطّةُ السريعة بدفترها — بعدهما، فلا يلتقي قراران
+        from app.services import broker_fast as FA
+        await FA.tick()
+    except Exception as e:
+        logger.error(f"الخطّةُ السريعة: {type(e).__name__} {e}")
     await _saqr_lab("auction")
     await job_saqr_levels()
 
@@ -1154,6 +1168,7 @@ def start_scheduler():
     # ‏D763: صقر — وكيلُ التداول الآليّ: كلَّ خمس دقائق في نافذة الجلسة الأمريكية من الاثنين إلى الجمعة
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
+    _scheduler.add_job(job_flow_put, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", timezone="America/New_York"), id="flow_put", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1156
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017

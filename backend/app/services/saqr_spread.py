@@ -139,6 +139,37 @@ def held(snap: dict, exp: str) -> dict:
             and str(x.get("expiry"))[:8] == e and x.get("strike") and x.get("qty")}
 
 
+def others(me: str, exp: str) -> list[tuple]:
+    """‏D1154: ما لغير هذا الدفتر من عقدَي XSP لجلسةٍ واحدةٍ في الحساب التجريبيّ نفسِه: (الحدّ، العرض، العدد). ‏main محفظةُ صقر · ‏test الامتحان · ‏fast الخطّةُ السريعة."""
+    from app.services import broker_drill_idx as BX
+    from app.services import broker_fast as FA
+    from app.services import broker_ibkr as BK
+    from app.services import saqr_trader as T
+    if BK.live():                                                 # وليس في الأساسيّ غيرُ دفتره
+        return []
+    out = [] if me == "test" else [(r["k"], WIDE, 1) for r in BX.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
+    out += [] if me == "fast" else [(r["k"], r["w"], r["qty"]) for r in FA.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
+    out += [] if me == "main" else [(s["k"], s["w"], int(p["qty"])) for p in RG.mine(T.load()) if p.get("bk") and p["expiry"] == exp for s in p["sides"] if s.get("w")]
+    return out
+
+
+def without(snap: dict, exp: str, pairs: list[tuple]) -> dict:
+    """‏D1154: اللقطةُ كأنّ هذه العقودَ ليست فيها — فالمشترى في دفترٍ والمبيعُ في آخرَ عند الدرجة نفسِها يتقاصّان عند IBKR، ولا يُعرف من المركز لمن هو."""
+    if not pairs:
+        return snap
+    more: dict = {}
+    for k, w, n in pairs:
+        more[float(k)] = more.get(float(k), 0.0) + n
+        more[float(k - w)] = more.get(float(k - w), 0.0) - n
+    e, pos = exp.replace("-", ""), []
+    for x in snap.get("positions") or []:
+        if x.get("sym") == SYM and x.get("sec") == "OPT" and x.get("right") == "P" and str(x.get("expiry"))[:8] == e and x.get("strike"):
+            x = {**x, "qty": float(x.get("qty") or 0) + more.pop(float(x["strike"]), 0.0)}
+        if x.get("qty"):
+            pos.append(x)
+    return {**snap, "positions": pos + [{"sym": SYM, "sec": "OPT", "right": "P", "expiry": e, "strike": k, "qty": n} for k, n in more.items() if n]}
+
+
 def inside(snap: dict, exp: str, ks: list) -> set:
     """أيُّ هذه الأوامر عقداه في الحساب؟ المشترى في أمرٍ هو المبيعُ في جاره الأدنى فيتقاصّان عند IBKR ولا يبقى منهما شيء — فيُحسب من أعلى الحدود نزولاً. وما لا يستقيم فلا شيء."""
     got, on = held(snap, exp), {}

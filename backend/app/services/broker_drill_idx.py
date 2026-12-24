@@ -116,7 +116,7 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
     elif today:
         got = {r["id"]: x for r in rows if (x := SS.filled(snap, r["ref"], r["k"]))}
     else:                                                         # انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — والعقودُ في الحساب، ولا يُعرف سعرُها
-        there = SS.inside(snap, q["exp"], [r["k"] for r in rows])
+        there = SS.inside(SS.without(snap, q["exp"], SS.others("test", q["exp"])), q["exp"], [r["k"] for r in rows])
         got = {r["id"]: (1, None, None) for r in rows if r["k"] in there}
     for r in rows:
         if (x := got.get(r["id"])) and (x[2] or not today or late >= FEE_S):
@@ -200,7 +200,7 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
     for r in d["rows"]:
         if r["state"] == "held" and r["exp"] >= today:
             due.setdefault(r["exp"], []).append(r)
-    gone = [r for exp, rs in due.items() for there in [SS.inside(snap, exp, [r["k"] for r in rs])] for r in rs if r["k"] not in there]
+    gone = [r for exp, rs in due.items() for there in [SS.inside(SS.without(snap, exp, SS.others("test", exp)), exp, [r["k"] for r in rs])] for r in rs if r["k"] not in there]
     if gone and now < clock[1] + timedelta(minutes=RG.TO_M - 1):  # قد لا تكون المراكزُ حُمّلت بعد إعادة الاتّصال — نظرةٌ أخرى
         return
     x, err = await RG.read(now, clock[1])

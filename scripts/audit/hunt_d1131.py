@@ -315,7 +315,7 @@ src = (ROOT / "backend/app/services").joinpath("broker_mirror.py").read_text(enc
 states = set(re.findall(r'state(?:"\])?\s*=\s*"([a-z-]+)"|"state": "([a-z-]+)"', src))
 states = {a or b for a, b in states} - {"closed", "held"}
 said = set(re.findall(r'"?([a-z-]+)"?: "', re.search(r"const HUNT[^{]*\{(.*?)\};", ui, re.S).group(1)))
-check(sl and sl["hunt"] == HU.view() and 'data-role="sqb-hunt"' in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
+check(sl and sl["hunt"] == HU.view() and 'role="sqb-hunt"' in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
 hyp = [h for h in json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"] if h.get("lab") == "hunt"]
 check(len(hyp) == 1 and hyp[0]["status"] == "lab" and hyp[0]["recorded"] == "2026-12-23" and "392" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها")
 print("نظيف ✔" if not fail else "✘ أخفق")

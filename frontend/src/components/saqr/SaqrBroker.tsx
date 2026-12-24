@@ -10,7 +10,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type HuntView, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type FastView, type HuntView, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -54,11 +54,12 @@ const got = (c: { sec: string }, v: number) => c.sec === "BAG" && v < 0;
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
 /* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان · صيد — وما بلا علامةٍ أمرٌ للمالك نفسه */
+const TAGS: Record<string, string> = { main: "صقر", test: "امتحان", hunt: "صيد", flow: "التدفق", fast: "الخطة السريعة" };
 const tag = (ref: string | null) => {
   const r = String(ref || "");
   if (!r.startsWith("saqr:")) return null;
   const k = r.split(":")[1] || "";
-  return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{k === "main" ? "صقر" : k === "test" ? "امتحان" : k === "hunt" ? "صيد" : "المختبر"}</span>;
+  return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{TAGS[k] ?? "المختبر"}</span>;
 };
 
 /* ‏D1071 · ‏D1072: الحصص — نتائجُها من تنفيذات IBKR (حصّةُ صقر بجانب محفظته المقيسة، وحصصُ المختبر بقاعدتها) */
@@ -96,13 +97,13 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
 
 /* ‏D1131 (المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… يقتنص عقوداً وتنجح بكلّ ثقة»): صيدُ رادارنا على الحساب التجريبيّ — عقدٌ كلَّ يومٍ على شركة، بثمنه وما بِيع به */
 const HUNT: Record<string, string> = { new: "قيد الإرسال", sent: "قيد الشراء", open: "مفتوح", exits: "مفتوح", "open-noexit": "مفتوح", closing: "قيد البيع", unfilled: "لم يُشترَ", skipped: "فات وقته", error: "لم يكتمل" };
-function Hunt({ d, usd, susd }: { d: HuntView; usd: (v: number) => string; susd: (v: number) => string }) {
+function Hunt({ d, usd, susd, role, name, children }: { d: HuntView; usd: (v: number) => string; susd: (v: number) => string; role: string; name: string; children: ReactNode }) {
   return (
-    <section className="bk-panel" data-role="sqb-hunt">
-      <header className="su-h"><h3>صيد العقود الرخيصة</h3>
+    <section className="bk-panel" data-role={role}>
+      <header className="su-h"><h3>{name}</h3>
         {d.n > 0 && <span className="bk-of"><b className={tone(d.pl)}><Num v={susd(d.pl)} /></b> · رابحة <Num v={`${d.wins}`} /> من <Num v={`${d.n}`} /></span>}</header>
       {d.rows.length > 0 && (
-        <ul className="bk-rows" data-role="sqb-hunts">
+        <ul className="bk-rows" data-role={`${role}s`}>
           {d.rows.map(r => (
             <li key={r.date} className="bk-row flat" data-state={r.state}>
               <span><b>{optionTitle({ root: r.sym, strike: r.strike, type: r.type === "put" ? "put" : "call", expiry: r.expiry })}</b>
@@ -112,7 +113,42 @@ function Hunt({ d, usd, susd }: { d: HuntView; usd: (v: number) => string; susd:
           ))}
         </ul>
       )}
-      <p className="su-exit">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</p>
+      <p className="su-exit">{children}</p>
+    </section>
+  );
+}
+
+/* ‏D1154 (المالك 2026-12-24: «شغّل الخطة السريعة على الحساب التجريبي»): مالُ الدورة بين بدايتها وهدفها، وجلساتُها الباقية، وآخرُ أوامرها ونتائجُ ما قبلها */
+const ENDED: Record<string, string> = { goal: "بلغت الهدف", out: "نفد رصيدها", time: "انتهت جلساتها", lost: "انقطع الاتصال" };
+function Fast({ d, usd, susd }: { d: FastView; usd: (v: number) => string; susd: (v: number) => string }) {
+  const at = Math.max(0, Math.min(1, d.value / d.goal));
+  return (
+    <section className="bk-panel" data-role="sqb-fast">
+      <header className="su-h"><h3>الخطة السريعة</h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.goal)} /></span></header>
+      <div className="bk-run" role="img" aria-label={`رصيد الخطة ${usd(d.value)} من هدف ${usd(d.goal)}`}>
+        <i style={{ transform: `scaleX(${at})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
+      {d.rows.length > 0 && (
+        <ul className="bk-rows" data-role="sqb-fasts">
+          {d.rows.map(r => (
+            <li key={r.date} className="bk-row flat" data-state={r.state}>
+              <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
+                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.past.length > 0 && (
+        <ul className="bk-rows" data-role="sqb-rounds">
+          {d.past.map(r => (
+            <li key={r.n} className="bk-row flat">
+              <span><b>الدورة <Num v={`${r.n}`} /></b><small>{ENDED[r.how]} · {dayMonth(r.end)}</small></span>
+              <span className="e">{r.value == null ? <NA /> : <b className={tone(r.value - d.start)}><Num v={usd(r.value)} /></b>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="su-exit">{d.why || (d.on ? <>الدورة <Num v={`${d.n}`} />: بقيت <Num v={`${d.left}`} /> من <Num v={`${d.days}`} /> جلسة لبلوغ الهدف.</> : <>تبدأ الدورة <Num v={`${d.n}`} /> برصيد <Num v={usd(d.start)} /> قبيل إغلاق الجلسة القادمة.</>)}</p>
     </section>
   );
 }
@@ -256,7 +292,9 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
-      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} />}
+      {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
+      {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع عند أربعة أضعاف ثمنه أو قبل الإغلاق.</Hunt>}
+      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">عقدٌ واحد كل يوم من أول صفقة غير معتادة على شركة بمليوني دولار فأكثر. يُباع عند ربح <Num v="50%" /> أو عند نصف ثمنه.</Hunt>}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (

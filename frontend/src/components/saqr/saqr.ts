@@ -154,13 +154,17 @@ export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed
 export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; held?: string | null; main: SleeveAgg;
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null;   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
-  drill_idx?: DrillIdx | null; hunt?: HuntView | null };
+  drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null };
 /* ‏D1130: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه للدولار الواحد، وما دفعه */
 export type DrillIdx = { clean: number; need: number; done: boolean; why: string | null;
   rows: { k: number; exp: string; state: string; px: number | null; paid: number | null; pl: number | null }[] };
 /* ‏D1131: صيدُ العقود الرخيصة بالرادار — ما أُغلق وما ربح منه وبكم، وآخرُ العقود: ثمنُها وما بِيعت به للسهم الواحد */
 export type HuntView = { n: number; wins: number; pl: number;
   rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; pl: number | null }[] };
+/* ‏D1154: الخطّةُ السريعة — مالُ الدورة وهدفُها وجلساتُها الباقية، وآخرُ أوامرها (العقدان معاً، والثمنُ للعقدين الواحدين)، ونتائجُ ما قبلها */
+export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
+  past: { n: number; end: string; value: number | null; how: string }[];
+  rows: { date: string; exp: string; k: number; w: number; qty: number; state: string; px: number | null; paid: number | null; pl: number | null }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {

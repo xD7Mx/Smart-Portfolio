@@ -299,7 +299,7 @@ async def _lab_rule(st: dict, row: dict, now: datetime, lab: tuple, c: dict, r_t
 
 
 def _sl(s: str) -> str:
-    return "حصّة صقر" if s == "main" else f"المختبر · {LABS.get(s, (s,))[0]}"
+    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
 
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══
@@ -571,9 +571,11 @@ async def halt(st: dict) -> list[str]:
         return []
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
+    from app.services import broker_fast as FA
+    from app.services import broker_flow as FL
     from app.services import broker_hunt as HU
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test", *HU.halted()]                            # ‏D1131: وشراءُ الصيد المعلَّق — والبيعُ لما اشتُري باقٍ
+    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted()]   # ‏D1131 · ‏D1156 · ‏D1154: وشراءُ الصيد والتدفّق والخطّة السريعة المعلَّق — والبيعُ لما اشتُري باقٍ
     if q.get("ref") and q["side"] == "BUY":
         refs.append(q["ref"])
         q["halted"] = True

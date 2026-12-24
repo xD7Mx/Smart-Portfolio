@@ -48,7 +48,7 @@ def _live_rows(d: dict) -> list[dict]:
     return [r for r in d["rows"] if r["bk"]["state"] not in BM.TERMINAL]
 
 
-def view() -> dict | None:
+def view(load=load) -> dict | None:
     """لشاشة الوسيط: كم صفقةً أُغلقت وربحت وبكم، وآخرُ العقود."""
     if not BK.configured() or BK.live():
         return None
@@ -66,7 +66,7 @@ def _own() -> dict:
     return {"market": "us", "acct": st.get("acct"), "settings": st.get("settings") or {}, "bk_meta": {"held": BM.meta(st).get("held")}, "positions": [], "log": []}
 
 
-def halted() -> list[str]:
+def halted(load=load) -> list[str]:
     """أوقف المالكُ الأوامر أو فكّ الربط ⇐ علاماتُ المشتريات المعلّقة لتُلغى معه."""
     return [r["bk"]["ref"] for r in _live_rows(load()) if r["bk"]["state"] == "sent"]
 
@@ -135,7 +135,11 @@ async def seek(now: datetime | None = None) -> None:
 
 
 async def tick(now: datetime | None = None) -> None:
-    """في كلّ دورةٍ والسوقُ مفتوح: ما أُرسل يُتابَع حتى يخرج. والشراءُ يُنفَّذ في ثوانٍ، فيُودَع هدفُه في الدورة نفسِها."""
+    await follow(load, save, _BUSY, now)
+
+
+async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None) -> None:
+    """في كلّ دورةٍ والسوقُ مفتوح: ما أُرسل يُتابَع حتى يخرج. والشراءُ يُنفَّذ في ثوانٍ، فيُودَع هدفُه في الدورة نفسِها. و‏D1156: لدفتر الصيد ودفتر التدفّق — كلٌّ بعلامته وهدفه ووقفه."""
     from app.services import saqr_trader as T
     if not BK.configured() or BK.live():
         return
@@ -143,7 +147,7 @@ async def tick(now: datetime | None = None) -> None:
     clock = T.us_clock(now)
     if not clock or not clock[0] <= now < clock[1]:
         return
-    async with _BUSY:
+    async with busy:
         d, own = load(), _own()
         for _ in range(3):
             if not _live_rows(d) or (snap := (await BK.snapshot())[0]) is None:
@@ -178,7 +182,7 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
         return
     last, fp = r["expiry"] == _today(now) and now >= clock[1] - timedelta(minutes=LAST_MIN), float(b["fill_px"])
     bid = await BM._bid(r, own)
-    if last or (bid and (bid <= fp * STOP or (b["state"] == "open-noexit" and bid >= fp * TAKE))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
+    if last or (bid and (bid <= fp * r.get("stop_x", STOP) or (b["state"] == "open-noexit" and bid >= fp * r["take_x"]))):   # وما لم تقبل IBKR هدفَه يُباع عنده من هنا
         await _sell(r, bid, now)
 
 
@@ -187,8 +191,8 @@ async def _sell(r: dict, bid: float | None, now: datetime) -> None:
     from app.services.market_session import NY
     b, outs = r["bk"], r["bk"].setdefault("outs", [])
     for k in ("tp", "tx"):
-        await BK.cancel(BM.ref("hunt", r["id"], k))
-    outs.append(BM.ref("hunt", f"{r['id']}-x{len(outs) + 1}", "out"))
+        await BK.cancel(BM.ref(b["sleeve"], r["id"], k))
+    outs.append(BM.ref(b["sleeve"], f"{r['id']}-x{len(outs) + 1}", "out"))
     at = (now + timedelta(minutes=1)).astimezone(NY).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"
     res, err = await BK.place({**BM.contract_of(r), "ref": outs[-1], "side": "SELL", "qty": int(b["fill_qty"]), "kind": "MKT", "gat": at})
     b.update(state="closing", trig=bid, sent_x=now.isoformat(), err=None if res is not None else err)
@@ -197,7 +201,7 @@ async def _sell(r: dict, bid: float | None, now: datetime) -> None:
 async def _again(r: dict, F: dict, there: set, now: datetime) -> None:
     """بيعٌ أُرسل: يُسجَّل متى نُفّذ — أيَّ أوامر الخروج نُفّذ — ولا يُعاد إلا إن لم يعد عند IBKR (رُفض أو انقضى يومُه)."""
     b = r["bk"]
-    for k in [*b["outs"], *(BM.ref("hunt", r["id"], x) for x in ("tp", "tx"))]:
+    for k in [*b["outs"], *(BM.ref(b["sleeve"], r["id"], x) for x in ("tp", "tx"))]:
         f = F.get(k)
         if f and f["qty"] >= int(b["fill_qty"]):
             pl = round((f["px"] - float(b["fill_px"])) * 100 * int(b["fill_qty"]) - float(b.get("fee_in") or 0) - f["fee"], 2)

@@ -514,7 +514,7 @@ def filled(snap: dict, q: dict, today: bool) -> dict:
     out, F = {}, BM._fills(snap)
     for g in q["legs"]:
         if g.get("w"):                                            # ‏D1139: من العقدين معاً
-            if x := _pair().filled(snap, g["ref"], g["k"], g["w"]) if today or F.get(g["ref"]) else _pair().owned(snap, q["exp"], g):
+            if x := _pair().filled(snap, g["ref"], g["k"], g["w"]) if today or F.get(g["ref"]) else _pair().owned(_pair().without(snap, q["exp"], _pair().others("main", q["exp"])), q["exp"], g):
                 out[g["id"]] = x
             continue
         f = F.get(g["ref"])
