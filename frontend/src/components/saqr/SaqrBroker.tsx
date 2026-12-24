@@ -4,18 +4,19 @@
    والغائبُ «غير متوفّر» لا رقمٌ مقدَّر. وهي للمالك وحده (‏/market/saqr/broker). */
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Bot, Link2, Link2Off, Radar, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Bot, Link2, Link2Off, RefreshCw } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import IbkrMark from "../common/IbkrMark";
 import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type CvdView, type DrillIdx, type FastView, type HuntView, type PlansView, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
 import SaqrTrades from "./SaqrTrades";
+import { Idx, NIGHT, PlanBooks, Plans } from "./SaqrPlans";
 import SaqrStatement from "./SaqrStatement";
 import SaqrPaths from "./SaqrPaths";
 import Settings from "./SaqrSettings";
@@ -24,7 +25,6 @@ import type { Session } from "../chart/LiveQuote";
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
 const NEAR = 150_000;   // ‏D1168: خمسُ قراءاتٍ دوريةٍ فائتةٍ قبل أن يُقال الانقطاع
-const Idx = () => <CompanyLogo symbol="^GSPC" size={38} />;
 
 const isoDay = (e: string | null) => (e && /^\d{8}$/.test(e) ? `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}` : null);
 /* ‏D1105: عقدُ النطاق (‏XSPBW) بما يعنيه لا برمزه: ‏C يدفع عند درجته فأعلى و‏P دونها — ودرجتُه عُشرُ نقاط المؤشّر */
@@ -76,7 +76,6 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
 }
 
 /* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من الثلاثين وفي كم ليلة (‏D1158)، وآخرُ العقود بثمنها وما دفعت، والنظريُّ في مقابل الفعليّ مطويّاً */
-const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
 function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <Fold title="الربح النظري والفعلي" note={<b className={tone(c.actual)}><Num v={susd(c.actual)} /></b>} role="sqb-cmp">
@@ -133,128 +132,6 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
       )}
       {d.cmp && <Compare c={d.cmp} usd={usd} susd={susd} />}
       <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
-    </section>
-  );
-}
-
-/* ‏D1131 (المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… يقتنص عقوداً وتنجح بكلّ ثقة»): صيدُ رادارنا على الحساب التجريبيّ — عقدٌ كلَّ يومٍ على شركة، بثمنه وما بِيع به */
-const HUNT: Record<string, string> = { new: "قيد الإرسال", sent: "قيد الشراء", open: "مفتوح", exits: "مفتوح", "open-noexit": "مفتوح", closing: "قيد البيع", unfilled: "لم يُشترَ", skipped: "فات وقته", error: "لم يكتمل" };
-function Hunt({ d, usd, susd, role, name, children }: { d: HuntView; usd: (v: number) => string; susd: (v: number) => string; role: string; name: string; children: ReactNode }) {
-  return (
-    <section className="bk-panel" data-role={role}>
-      <header className="su-h"><h3>{name}</h3>
-        {d.n > 0 && <span className="bk-of"><b className={tone(d.pl)}><Num v={susd(d.pl)} /></b> · رابحة <Num v={`${d.wins}`} /> من <Num v={`${d.n}`} /></span>}</header>
-      {d.rows.length > 0 && (
-        <ul className="bk-rows" data-role={`${role}s`}>
-          {d.rows.map(r => (
-            <li key={`${r.date}-${r.sym}`} className="bk-row" data-state={r.state}>
-              <CompanyLogo symbol={r.sym} size={38} />
-              <span><b>{optionTitle({ root: r.sym, strike: r.strike, type: r.type === "put" ? "put" : "call", expiry: r.expiry })}</b>
-                <small>{dayMonth(r.date)}{r.px != null && <> · الثمن <Num v={usd(r.px * 100)} /></>}</small></span>
-              <span className="e">{r.pl != null && r.out != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>بِيع بـ<Num v={usd(r.out * 100)} /></small></> : <small>{HUNT[r.state]}</small>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="su-exit">{children}</p>
-    </section>
-  );
-}
-
-/* ‏D1160 (المالك 2026-12-24: «لو كان أخضر يقدّم الكول على البوت أو العكس… ابنِ مسار CVD D7M»): رصيدُ الأخضر من 250$، ونتيجةُ الأحمر وحدَها، وآخرُ الأيّام بلونها */
-function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (v: number) => string }) {
-  const sum = (s: CvdView["green"]) => s.n ? <><span className={tone(s.pl)}><Num v={susd(s.pl)} /></span><small>رابحة <Num v={`${s.wins}`} /> من <Num v={`${s.n}`} /></small></> : <small>لا صفقات بعد</small>;
-  return (
-    <section className="bk-panel" data-role="sqb-cvd">
-      <header className="su-h"><h3>مسار <Num v="CVD D7M" /></h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></span></header>
-      <dl className="su-facts sqb-cvd2" data-role="sqb-cvd-sum">
-        <div><dt><i className="sqb-hue green" aria-hidden />الأخضر</dt><dd>{sum(d.green)}</dd></div>
-        <div><dt><i className="sqb-hue red" aria-hidden />الأحمر</dt><dd>{sum(d.red)}</dd></div>
-      </dl>
-      {d.rows.length > 0 && (
-        <ul className="bk-rows" data-role="sqb-cvds">
-          {d.rows.map(r => (
-            <li key={`${r.date}-${r.side}`} className="bk-row" data-state={r.state}>
-              {r.side === "green" ? <Idx /> : <CompanyLogo symbol="SPY" size={38} />}
-              <span><b><i className={`sqb-hue ${r.side}`} aria-hidden />{r.side === "green" ? <><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</> : <>بوت <Num v="SPY" /> عند <Num v={r.k.toLocaleString("en-US")} /></>}</b>
-                <small>{dayMonth(r.date)}{r.by === "div" && <> · تباعد <Num v="RSI" /></>}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
-              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{!r.paid ? "لم يدفع" : r.side === "green" ? <>دفع <Num v={usd(r.paid)} /></> : <>بِيع بـ<Num v={usd(r.paid)} /></>}</small></> : <small>{(r.side === "green" ? NIGHT : HUNT)[r.state]}</small>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {d.past.length > 0 && (
-        <Fold title="الدورات السابقة" note={<Num v={`${d.past.length}`} />} role="sqb-cvd-past">
-          <ul className="bk-rows">{d.past.map(p => <li key={p.n} className="bk-row flat"><span><b>الدورة <Num v={`${p.n}`} /></b><small>{ENDED[p.how]} · {dayMonth(p.end)}</small></span><span className="e">{p.value == null ? <NA /> : <b className={tone(p.value - d.start)}><Num v={usd(p.value)} /></b>}</span></li>)}</ul>
-        </Fold>
-      )}
-      <p className="su-exit">{d.why || "الأخضر لون المؤشر قبل الظهر بتوقيت نيويورك، أو تباعد RSI مع الترند في أسبوع صاعد حتى الثانية، ويشتري عقدين على S&P 500 حتى الإغلاق. والأحمر عقد بوت واحد في أسبوع هابط، ونتيجته منفصلة عن الرصيد."}</p>
-    </section>
-  );
-}
-
-/* ‏D1154 (المالك 2026-12-24: «شغّل الخطة السريعة على الحساب التجريبي»): مالُ الدورة بين بدايتها وهدفها، وجلساتُها الباقية، وآخرُ أوامرها ونتائجُ ما قبلها */
-const ENDED: Record<string, string> = { goal: "بلغت الهدف", out: "نفد رصيدها", time: "انتهت جلساتها", lost: "انقطع الاتصال" };
-function Fast({ d, usd, susd }: { d: FastView; usd: (v: number) => string; susd: (v: number) => string }) {
-  const at = Math.max(0, Math.min(1, d.value / d.goal));
-  return (
-    <section className="bk-panel" data-role="sqb-fast">
-      <header className="su-h"><h3>الخطة السريعة</h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.goal)} /></span></header>
-      <div className="bk-run" role="img" aria-label={`رصيد الخطة ${usd(d.value)} من هدف ${usd(d.goal)}`}>
-        <i style={{ transform: `scaleX(${at})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
-      {d.rows.length > 0 && (
-        <ul className="bk-rows" data-role="sqb-fasts">
-          {d.rows.map(r => (
-            <li key={r.date} className="bk-row" data-state={r.state}>
-              <Idx />
-              <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · الكلفة <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
-              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {d.past.length > 0 && (
-        <ul className="bk-rows" data-role="sqb-rounds">
-          {d.past.map(r => (
-            <li key={r.n} className="bk-row flat">
-              <span><b>الدورة <Num v={`${r.n}`} /></b><small>{ENDED[r.how]} · {dayMonth(r.end)}</small></span>
-              <span className="e">{r.value == null ? <NA /> : <b className={tone(r.value - d.start)}><Num v={usd(r.value)} /></b>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="su-exit">{d.why || (d.on ? <>الدورة <Num v={`${d.n}`} />: بقيت <Num v={`${d.left}`} /> من <Num v={`${d.days}`} /> جلسة لبلوغ الهدف.</> : <>تبدأ الدورة <Num v={`${d.n}`} /> برصيد <Num v={usd(d.start)} /> قبيل إغلاق الجلسة القادمة.</>)}</p>
-    </section>
-  );
-}
-
-/* ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ — الأربحُ أوّلاً، والشريطُ رصيدُها من هدفها وعلامتُه بدايتُها */
-const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
-  fast: { name: "الخطة السريعة", ic: <Idx /> },
-  green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
-  red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
-  flow: { name: "بوت التدفق المؤكد", ic: <CompanyLogo symbol="SPY" size={38} /> },
-  hunt: { name: "صيد العقود الرخيصة", ic: <span className="bk-ic" data-side="in" aria-hidden><Radar size={18} /></span> },
-};
-function Plans({ d, usd, susd }: { d: PlansView; usd: (v: number) => string; susd: (v: number) => string }) {
-  return (
-    <section className="bk-panel" data-role="sqb-plans">
-      <header className="su-h"><h3>مقارنة الخطط</h3><span className="bk-of">من <Num v={usd(d.start)} /> إلى <Num v={usd(d.goal)} /></span></header>
-      <ul className="bk-rows">
-        {d.rows.map(r => (
-          <li key={r.key} className="bk-row bk-plan" data-key={r.key}>
-            {PLAN[r.key].ic}
-            <span><b>{PLAN[r.key].name}</b>
-              <small>{r.n ? <>رابحة <Num v={`${r.wins}`} /> من <Num v={`${r.n}`} /></> : r.open ? "أول صفقة مفتوحة" : "بانتظار أول صفقة"}{r.cycle > 1 && <> · الدورة <Num v={`${r.cycle}`} /></>}{(r.hit > 0 || r.value >= d.goal) && " · بلغت الهدف"}</small>
-              {r.short > 0 && <small data-role="sqb-short">صفقات لم يكفِها الرصيد: <Num v={`${r.short}`} /></small>}
-              {r.unknown > 0 && <small>صفقات نتيجتها غير متوفّرة: <Num v={`${r.unknown}`} /></small>}</span>
-            <span className="e"><b><Num v={usd(r.value)} /></b>{(r.n > 0 || r.pl !== 0) && <small>{r.cycle > 1 && "منذ البداية "}<Num v={susd(r.pl)} className={tone(r.pl)} /></small>}</span>
-            <div className="bk-run" data-t={tone(r.value - d.start)} role="img" aria-label={`الرصيد ${usd(r.value)} من هدف ${usd(d.goal)}`}>
-              <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, r.value / d.goal))})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
@@ -408,10 +285,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
         </section>
       )}
       {sl?.plans && <Plans d={sl.plans} usd={usd} susd={susd} />}
-      {sl?.cvd && <Cvd d={sl.cvd} usd={usd} susd={susd} />}
-      {sl?.fast && <Fast d={sl.fast} usd={usd} susd={susd} />}
-      {sl?.flow_put && <Hunt d={sl.flow_put} usd={usd} susd={susd} role="sqb-flow" name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}
-      {sl?.hunt && <Hunt d={sl.hunt} usd={usd} susd={susd} role="sqb-hunt" name="صيد العقود الرخيصة">حتى ثلاثة عقود في اليوم من الصفقات غير المعتادة على الشركات بمليون دولار فأكثر، إذا تحرك السهم <Num v="2%" /> في جهتها. متى ربح العقد <Num v="50%" /> يُباع عند أول انعكاس لشموع سهمه، وإلا بِيع يوم انتهائه.</Hunt>}
+      {sl && <PlanBooks d={sl} id="sqb" usd={usd} susd={susd} />}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (

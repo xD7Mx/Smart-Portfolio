@@ -36,15 +36,15 @@ def _path() -> str:
     return os.path.join(d, "broker_flow.json")
 
 
-def load() -> dict:
+def load(path: str | None = None) -> dict:
     from app.core.state_file import load_json
-    return {"rows": [], **load_json(_path())}
+    return {"rows": [], **load_json(path or _path())}
 
 
-def save(d: dict) -> None:
+def save(d: dict, path: str | None = None) -> None:
     from app.core.state_file import save_json
     d["rows"] = d["rows"][-250:]
-    save_json(_path(), d)
+    save_json(path or _path(), d)
 
 
 def view() -> dict | None:
@@ -134,37 +134,43 @@ async def tick(now: datetime | None = None) -> None:
     await HU.follow(load, save, _BUSY, now or T._now())
 
 
-async def step(now: datetime | None = None) -> None:
-    """بعد إغلاق كلّ شمعة: يُتابَع ما اشتُري، ثمّ يُسأل عن اليوم مرّةً حتى يتّفق."""
-    from app.services import saqr_trader as T
-    from app.services.saqr_range import _today
-    now = now or T._now()
-    await HU.follow(load, save, _BUSY, now)
-    clock, day, own = T.us_clock(now), _today(now), HU._own()
-    if not BM.enabled(own) or not clock or not clock[0] + timedelta(minutes=30) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(r["date"] == day for r in load()["rows"]):
-        return
-    if clock[1] - clock[0] < timedelta(hours=6):                  # نصفُ الجلسة لم يُقس
-        return
+async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> dict | None:
+    """صفُّ اليوم متى اتّفقت القراءاتُ السبع — أو None: لم يحن وقتُه، أو كُتب في هذا الدفتر، أو لم يصل السعرُ بعد. ‏D1170: لحساب الوسيط ولمحفظة صقر."""
     from app.services.live_quote import must_quotes
     from app.services.market_data import market_service as M
+    from app.services.saqr_range import _today
+    day = _today(now)
+    if not clock or not clock[0] + timedelta(minutes=30) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(r["date"] == day for r in d["rows"]):
+        return None
+    if clock[1] - clock[0] < timedelta(hours=6):                  # نصفُ الجلسة لم يُقس
+        return None
     at, c, err = first(await asyncio.wait_for(M.get_bars(SYM, "5m"), 40) or [], now)
     if at is None:
-        return
+        return None
     q = await asyncio.wait_for(must_quotes([SYM, VOL]), 15) or {}
     S, vol = ((q.get(s) or {}).get("regularMarketPrice") for s in (SYM, VOL))
     late = (now - at).total_seconds() > LATE_S
     if not late and not (isinstance(S, (int, float)) and isinstance(vol, (int, float)) and S > 0 and vol > 0):
-        return                                                    # السعرُ لم يصل — فالدقائقُ الخمسُ التالية، حتى يفوت
-    K = HU.free(SYM, day, float(round((S if not late else c) * (1 - FAR))))
+        return None                                               # السعرُ لم يصل — فالدقائقُ الخمسُ التالية، حتى يفوت
+    K = free(SYM, day, float(round((S if not late else c) * (1 - FAR))))
     est = None if late else round(price(S, K, vol, (now - clock[0]).total_seconds() / 3600), 2)
-    row = {"id": f"{day}-{SYM}", "date": day, "at": at.isoformat(), "contract": f"{SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": SYM, "type": "put", "strike": K, "expiry": day, "t": None,
-           "S": c if late else S, "vol": vol, "est": est, "qty": 1, "ask": None if late else round(est * (1 + OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "opened": now.isoformat(),
-           "bk": {"sleeve": "flow", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "flow", "state": "new"}}
+    return {"id": f"{day}-{SYM}", "date": day, "at": at.isoformat(), "contract": f"{SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": SYM, "type": "put", "strike": K, "expiry": day, "t": None,
+            "S": c if late else S, "vol": vol, "est": est, "qty": 1, "ask": None if late else round(est * (1 + OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "opened": now.isoformat(),
+            "bk": {"sleeve": "flow", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "flow", "state": "new"}}
+
+
+async def step(now: datetime | None = None) -> None:
+    """بعد إغلاق كلّ شمعة: يُتابَع ما اشتُري، ثمّ يُسأل عن اليوم مرّةً حتى يتّفق."""
+    from app.services import saqr_trader as T
+    now = now or T._now()
+    await HU.follow(load, save, _BUSY, now)
+    if not BM.enabled(HU._own()) or (row := await decide(load(), now, T.us_clock(now))) is None:
+        return
     async with _BUSY:
         d = load()
-        if any(r["date"] == day for r in d["rows"]):
+        if any(r["date"] == row["date"] for r in d["rows"]):
             return
         d["rows"].append(row)
         save(d)
-    if not late:
+    if row["bk"]["state"] == "new":
         await HU.follow(load, save, _BUSY, now)

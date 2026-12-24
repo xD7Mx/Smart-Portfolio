@@ -1,4 +1,4 @@
-"""‏D1169 — خططُ الحساب التجريبيّ جنباً إلى جنب: كلٌّ من 250$ نحو 1,000$.
+"""‏D1169 — الخططُ جنباً إلى جنب: كلٌّ من 250$ نحو 1,000$. و‏D1170: لحساب الوسيط ولمحفظة صقر (‏saqr_plans) بالحساب نفسِه من دفتر كلٍّ منهما.
 
 المالك 2026-12-24: «احببت فكرة الحساب التجريبي وهو فاتح اكثر من خطة لرفع 250 الى 1000 ليرى ماهو مناسب له»، ثمّ «أضف لوحة المقارنة».
 
@@ -6,6 +6,7 @@
 - الخطّةُ السريعة وأخضرُ ‏CVD لهما رصيدٌ في دفتريهما: يُؤخذ كما هو، ومعه ما ربحته أو خسرته دوراتُه السابقة، فلا تُخفي دورةٌ جديدةٌ خسارةَ التي قبلها.
 - وبوتُ التدفق وصيدُ الرادار وأحمرُ ‏CVD يشترون عقداً واحداً بلا رصيدٍ يحدّهم، ومجموعُ أرباحهم ليس ما يصنعه 250$: ثلاثةُ عقودٍ في اليوم قد تفوقه. فيُعاد
   دفترُهم بأوقاته وأسعاره المنفَّذة من 250$، وما لا يكفيه الرصيدُ ساعتَها لا يدخل ويُعدّ (‏short).
+- ومتى نفد رصيدُه بدأ دورةً جديدةً من 250$ كغيره (‏D1170)، وخسارةُ ما قبلها باقيةٌ في ربحه.
 - المفتوحُ بكلفته لا بربحٍ لم يتحقّق، وما لم تصل نتيجتُه يُعدّ وحدَه (‏unknown) ولا يُقدَّر.
 - الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً.
 """
@@ -31,13 +32,15 @@ def purse(rows: list[dict], start: float) -> dict:
         ev.append((b.get("filled") or r.get("opened") or r["date"], 1, i))
         if b["state"] == "closed":
             ev.append((b["closed"], 0, i))
-    cash, held, done, short = start, {}, [], 0
+    cash, held, done, short, n = start, {}, [], 0, 1
     for _, buy, i in sorted(ev):
         b = rows[i]["bk"]
         if not buy:
             if i in held:
                 cash += held.pop(i) + b["pl"]
                 done.append(b["pl"])
+                if not held and cash < FA.LOW:                    # نفد — فدورةٌ جديدة
+                    cash, n = start, n + 1
             continue
         cost = 100 * float(b["fill_px"]) * int(b.get("fill_qty") or 1) + float(b.get("fee_in") or 0)
         if cost > cash:
@@ -45,7 +48,7 @@ def purse(rows: list[dict], start: float) -> dict:
         else:
             cash, held[i] = cash - cost, cost
     value = round(cash + sum(held.values()), 2)
-    return {"value": value, "pl": round(value - start, 2), "n": len(done), "wins": sum(x > 0 for x in done), "open": len(held), "cycle": 1, "hit": 0, "short": short, "unknown": lost}
+    return {"value": value, "pl": round(sum(done), 2), "n": len(done), "wins": sum(x > 0 for x in done), "open": len(held), "cycle": n, "hit": 0, "short": short, "unknown": lost}
 
 
 def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
@@ -58,7 +61,11 @@ def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
 def view() -> dict | None:
     if not BK.configured() or BK.live():
         return None
-    p, fd, cd = FA.plan(), FA.load(), CV.load()
-    rows = [{"key": "fast", **_cycles(FA.view(), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.view(), cd, cd["pairs"], CV.START)},
-            *({"key": k, **purse(d["rows"], p["start"])} for k, d in (("red", cd), ("flow", FL.load()), ("hunt", HU.load())))]
+    return board(FA.load(), CV.load(), FL.load(), HU.load())
+
+
+def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:
+    p = FA.plan()
+    rows = [*more, {"key": "fast", **_cycles(FA.board(fd), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.board(cd), cd, cd["pairs"], CV.START)},
+            *({"key": k, **purse(d["rows"], p["start"])} for k, d in (("red", cd), ("flow", fl), ("hunt", hu)))]
     return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (not r["n"], -r["pl"]))}

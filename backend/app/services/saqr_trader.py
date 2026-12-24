@@ -2769,6 +2769,15 @@ def _sleeves(st: dict) -> dict | None:
         return None
 
 
+def _plans(st: dict) -> dict | None:
+    """‏D1170: خططُ محفظة صقر — لدفترها وحده، لا للحساب الأساسيّ ولا لمحفظة التجارب ولا للسعوديّ."""
+    try:
+        from app.services import saqr_plans as SP
+        return SP.view(st)
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
 def _book_view(st: dict) -> dict:
     """‏D1107: أيُّ حسابٍ هذا الدفتر، وهل للتجارب محفظة ولمحفظة صقر ملفُّها (‏D1133)، وسببُ منع الأوامر وخطوةُ حلّه متى خالف الدفترُ الحسابَ المربوط."""
     if not is_us(st):
@@ -2809,6 +2818,7 @@ def view(market: str = "us") -> dict:
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
         "record": path_record(st),                                 # ‏D1055
         "sleeves": _sleeves(st),                                   # ‏D1071 · ‏D1072: حصّةُ صقر وحصصُ المختبر في IBKR
+        "plans": _plans(st),                                       # ‏D1170
         "path_caps": path_caps(st),                                # ‏D1079: أفضلُ بدايةٍ لكلّ مسار
         "closed": [({**c, "reason_ar": REASON_AR["take"]} if c.get("reason") == "take" else c) for c in closed[:60]], "n_closed": len(closed), "wins": len(wins), "losses": len(closed) - len(wins),
         "win_rate": round(len(wins) / len(closed) * 100, 1) if closed else None,

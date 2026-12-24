@@ -46,17 +46,17 @@ def _path() -> str:
     return os.path.join(d, "broker_cvd.json")
 
 
-def load() -> dict:
+def load(path: str | None = None) -> dict:
     """‏pairs أوامرُ الأخضر · ‏rows بوتاتُ الأحمر بصيغة الصيد · ‏days ما قاله المؤشّرُ كلَّ يوم."""
     from app.core.state_file import load_json
-    return {"n": 1, "cash": START, "pairs": [], "rows": [], "days": [], "past": [], "why": None, **load_json(_path())}
+    return {"n": 1, "cash": START, "pairs": [], "rows": [], "days": [], "past": [], "why": None, **load_json(path or _path())}
 
 
-def save(d: dict) -> None:
+def save(d: dict, path: str | None = None) -> None:
     from app.core.state_file import save_json
     for k in ("pairs", "rows", "days"):
         d[k] = d[k][-300:]
-    save_json(_path(), d)
+    save_json(path or _path(), d)
 
 
 def _of(d: dict, *states: str) -> list[dict]:
@@ -69,10 +69,11 @@ def _cost(r: dict) -> float:
 
 def view() -> dict | None:
     """لشاشة الوسيط: رصيدُ الأخضر ودورتُه وما ربح، ونتيجةُ الأحمر وحدَها، وآخرُ الأيّام بلونها."""
-    if not BK.configured() or BK.live():
-        return None
-    d, red = load(), HU.view(load)
-    done = _of(d, "done")
+    return board(load()) if BK.configured() and not BK.live() else None
+
+
+def board(d: dict) -> dict:
+    red, done = HU.board(d), _of(d, "done")
     rows = [{"date": r["date"], "side": "green", "by": r.get("by"), "k": r["k"] * 10, "state": r["state"], "px": r.get("px"), "qty": r["qty"], "paid": r.get("paid"), "pl": r.get("pl")} for r in d["pairs"][-6:]]
     rows += [{"date": r["date"], "side": "red", "k": r["strike"], "state": r["state"], "px": r["px"], "qty": 1, "paid": None if r["out"] is None else round(100 * r["out"], 2), "pl": r["pl"]} for r in red["rows"]]
     return {"n": d["n"], "start": START, "value": round(d["cash"] + sum(_cost(r) for r in _of(d, "held")), 2), "green": {"n": len(done), "wins": sum(r["pl"] > 0 for r in done), "pl": round(sum(r["pl"] for r in done), 2)},
@@ -287,7 +288,7 @@ def _close(d: dict, day: str, how: str) -> None:
     d.update({"n": d["n"] + 1, "cash": START, "why": None})
 
 
-async def _settle(d: dict, now: datetime) -> None:
+async def _settle(d: dict, now: datetime, save=save) -> None:
     """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ."""
     for r in _of(d, "held"):
         end = datetime.fromisoformat(r["end"])
@@ -325,37 +326,49 @@ async def tick(now: datetime | None = None) -> None:
 async def step(now: datetime | None = None) -> None:
     """بعد إغلاق كلّ شمعة: يُتابَع ما اشتُري، ثمّ يُسأل عن لون اليوم حتى يكتمل أو ينقضي وقتُه."""
     from app.services import saqr_trader as T
+    now = now or T._now()
+    await tick(now)
+    if not BM.enabled(HU._own()) or (got := await decide(load(), now, T.us_clock(now))) is None:
+        return
+    async with _BUSY:
+        d = load()
+        new = note(d, *got)
+        save(d)                                                   # في الدفتر أوّلاً ثمّ إلى الوسيط
+    if new:
+        await tick(now)
+
+
+def note(d: dict, why: str | None, day: dict | None, new: dict) -> bool:
+    """يُكتب ما قيل عن اليوم وصفُّه إن اشتُري — ويعود بـTrue إن كُتب صفّ."""
+    if day and any(y["date"] == day["date"] for y in d["days"]):
+        return False
+    d["why"] = why
+    if day:
+        d["days"].append({**day, "why": why})
+    for k, r in new.items():
+        d[k].append(r)
+    return bool(new)
+
+
+async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> tuple | None:
+    """(ما يُقال، قرارُ اليوم إن انتهى، {pairs أو rows: صفُّه}) بمال هذا الدفتر — وNone: لا جديد. ‏D1170: لحساب الوسيط ولمحفظة صقر."""
     from app.services.live_quote import must_quotes
     from app.services.market_data import market_service as M
     from app.services.market_session import NY
-    now = now or T._now()
-    await tick(now)
-    clock, day = T.us_clock(now), RG._today(now)
-    if not BM.enabled(HU._own()) or not clock or clock[1] - clock[0] < timedelta(hours=6):   # نصفُ الجلسة لم يُقس
-        return
-    if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=DIV_TO - 570 + 15) or any(x["date"] == day for x in load()["days"]):
-        return
+    day = RG._today(now)
+    if not clock or clock[1] - clock[0] < timedelta(hours=6):     # نصفُ الجلسة لم يُقس
+        return None
+    if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=DIV_TO - 570 + 15) or any(x["date"] == day for x in d["days"]):
+        return None
     bars = await asyncio.wait_for(M.get_bars(FL.SYM, "5m"), 40) or []
     at, side, c, by, wk, err = first(bars, now)
     over = now >= clock[0] + timedelta(minutes=(DIV_TO if wk > 0 or err else TO) - 570 + 6)   # الدايفرجنسُ لا يُنتظر إلا في أسبوعٍ صاعد
     x = {"date": day, "side": side, "at": at.isoformat() if at else None, "c": c, "by": by}
-
-    async def said(why: str | None, done: bool = True, **new) -> None:
-        async with _BUSY:
-            d = load()
-            if any(y["date"] == day for y in d["days"]):
-                return
-            d["why"] = why
-            if done:
-                d["days"].append({**x, "why": why})
-            for k, r in new.items():
-                d[k].append(r)
-            save(d)                                               # في الدفتر أوّلاً ثمّ إلى الوسيط
     if at is None:
         none = "شموع SPY ناقصة." if not wk else "اللون أحمر والأسبوع صاعد، فلا شراء." if side < 0 else "لم تكتمل إشارة اليوم، فلا شراء."
-        return await said(f"{err}." if err else none, over) if err or over else None
+        return (f"{err}." if err else none, x if over else None, {}) if err or over else None
     if (now - at).total_seconds() > LATE_S:                       # كانت الخدمةُ متوقّفة
-        return await said("فات سعر إشارة اليوم، فلا شراء.")
+        return "فات سعر إشارة اليوم، فلا شراء.", x, {}
     q, today = await asyncio.wait_for(must_quotes([FL.SYM, RG.IDX, RG.VOL]), 15) or {}, now.astimezone(NY).date()
 
     def seen(s: str, age: float) -> float | None:
@@ -364,17 +377,14 @@ async def step(now: datetime | None = None) -> None:
         return float(p) if isinstance(p, (int, float)) and p > 0 and isinstance(t, (int, float)) and now.timestamp() - t <= age and datetime.fromtimestamp(t, NY).date() == today else None
     vol, S, px = seen(RG.VOL, 40 * 60), seen(FL.SYM, RG.FRESH_S), seen(RG.IDX, RG.FRESH_S)
     if vol is None or (px if side > 0 else S) is None:
-        return await said("لم يصل سعر السوق بعد.", False)       # فالدقائقُ الخمسُ التالية، حتى يفوت
+        return "لم يصل سعر السوق بعد.", None, {}                 # فالدقائقُ الخمسُ التالية، حتى يفوت
     hours = (now - clock[0]).total_seconds() / 3600
     base = {"date": day, "at": at.isoformat(), "opened": now.isoformat(), "vol": round(vol, 2)}
     if side > 0:
-        d = load()
         if (g := choose(px, vol, hours, d["cash"])) is None:
-            return await said("لا يكفي الرصيد لأمر اليوم.")
-        await said(None, pairs={**base, **g, "by": by, "n": d["n"], "id": f"{day}-g", "exp": day, "end": clock[1].isoformat(), "right": "P", "spx": round(px, 2), "state": "retry", "ref": BM.ref("cvd", f"{day}-g", "in")})
-    else:
-        K = HU.free(FL.SYM, day, float(round(S * (1 - RED))))
-        est = round(_opt(S, K, FL.span(vol, hours), False) * 1.01 + .005, 2)
-        await said(None, rows={**base, "id": f"{day}-r", "contract": f"{FL.SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": FL.SYM, "type": "put", "strike": K, "expiry": day, "t": None, "S": S, "est": est, "qty": 1,
-                               "ask": round(est * (1 + FL.OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "bk": {"sleeve": "cvd", "state": "new"}})
-    await tick(now)
+            return "لا يكفي الرصيد لأمر اليوم.", x, {}
+        return None, x, {"pairs": {**base, **g, "by": by, "n": d["n"], "id": f"{day}-g", "exp": day, "end": clock[1].isoformat(), "right": "P", "spx": round(px, 2), "state": "retry", "ref": BM.ref("cvd", f"{day}-g", "in")}}
+    K = free(FL.SYM, day, float(round(S * (1 - RED))))
+    est = round(_opt(S, K, FL.span(vol, hours), False) * 1.01 + .005, 2)
+    return None, x, {"rows": {**base, "id": f"{day}-r", "contract": f"{FL.SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": FL.SYM, "type": "put", "strike": K, "expiry": day, "t": None, "S": S, "est": est, "qty": 1,
+                               "ask": round(est * (1 + FL.OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "bk": {"sleeve": "cvd", "state": "new"}}}

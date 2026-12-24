@@ -10,6 +10,7 @@
 //  ٧ مركزُ النطاق بربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه
 //  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
 //  ٩ ‏D1106 · ‏D1155 «كشف الحساب»: مطويٌّ في «الإعدادات» لا في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
+//  ١١ ‏D1170 (المالك 2026-12-24: «اعطِ محفظة صقر نفس الحركة، لوحة مقارنة وخطط متعددة»): اللوحةُ في «المحفظة» وتفصيلُها المطويُّ في «الصفقات»
 //  ١٠ ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر ايقونات مثل محفظة الوسيط لاعطاء هوية بصرية اجمل»): شعارُ الأصل لكلّ سطرٍ يُرصد أو أُغلق، وأيقونةٌ لكلّ رقمٍ ومسار
 //    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
@@ -66,11 +67,19 @@ const ST = (m, mode, set) => {
     orders: [], day: null, session: null, last_cycle: iso(now - 3e5), last_check: iso(now - 3e5), health: {}, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
     rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], tiers: [[500, 0.5, 2]] }, path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" }, fwd: { full: 800, mode: "scale" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "gate" }, trend: { full: 6000, mode: "gate" } } };
   if (m === "sa") return { ...base, positions: [], closed: [], n_closed: 0, settings: { hi52: true }, path_caps: { hi52: { full: 10000, mode: "scale" } } };
-  return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null } },
+  return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null }, plans: EXEC }, plans: PLANS,
     weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: -13.33, pl: -133.3 }, { from: "2026-12-21", to: "2026-12-25", pct: many ? 59.9 : 0, pl: 0, now: true }],
     goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(59.9, 50, 100), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
       : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 6, { left: 52 }), month: goal(-13.33, 0, 8, { left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
 };
+/* ‏D1170: خططُ محفظة صقر بسعر السوق، ورصيدُها عند الوسيط متى تداول بها */
+const plan = (key, value, n = 0, wins = 0, o = {}) => ({ key, value, pl: +(value - 250).toFixed(2), n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
+const PLANS = { plans: { start: 250, goal: 1000, rows: [plan("fast", 310.6, 1, 1, { open: 1 }), plan("hunt", 259.63, 2, 1, { short: 1 }), plan("own", 250), plan("green", 250), plan("flow", 184.7, 1, 0), plan("red", 250)] },
+  fast: { n: 1, value: 310.6, start: 250, goal: 1000, days: 21, left: 19, on: true, why: null, done: 1, won: 1, past: [], rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7440, w: 1, qty: 1, state: "held", px: 0.71, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7430, w: 3, qty: 1, state: "done", px: 2.37, paid: 300, pl: 60.6 }] },
+  cvd: { n: 1, start: 250, value: 250, green: { n: 0, wins: 0, pl: 0 }, red: { n: 0, wins: 0, pl: 0 }, why: null, past: [], rows: [] },
+  flow_put: { n: 1, wins: 0, pl: -65.3, rows: [{ date: "2026-12-28", sym: "SPY", type: "put", strike: 739, expiry: "2026-12-28", state: "closed", px: 0.64, out: 0, end: true, pl: -65.3 }] },
+  hunt: { n: 2, wins: 1, pl: 9.63, rows: [{ date: "2026-12-29", sym: "ANT", type: "call", strike: 160, expiry: "2026-12-31", state: "closed", px: 1.35, out: 2.03, end: false, pl: 66.63 }, { date: "2026-12-28", sym: "NVDA", type: "put", strike: 180, expiry: "2026-12-31", state: "closed", px: 1.8, out: 1.24, end: false, pl: -57 }] } };
+const EXEC = { start: 250, goal: 1000, rows: [plan("fast", 304.2, 1, 1), plan("hunt", 250), plan("green", 250), plan("red", 250), plan("flow", 250)] };
 const BK = { linked: true, connected: true, stale: null, err: null, health: { readonly: false, live: false }, snapshot: { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 4e4), summary: { NetLiquidation: 1015842.87, TotalCashValue: 1014179.79, BuyingPower: 4056719.15, UnrealizedPnL: 0, RealizedPnL: 0 },
   pnl: { daily: 0, unreal: 0, real: 0 }, positions: [{ sym: "XSPBW", sec: "OPT", right: "C", strike: 737, expiry: "20261223", mult: 100, conId: 1, local: "x", ccy: "USD", qty: 1, avg: 80.18, px: 0.86, mv: 86, upnl: 5.82, rpnl: 0 }], orders: [], fills: [], history: [] } };
 
@@ -172,6 +181,13 @@ async function main([label, vp, theme]) {
     /* ‏D1168 */
     const ic = { legs: await page.locator('[data-role="su-base"] [data-role="su-leg"] .co-logo').count(), facts: await page.locator('[data-role="su-facts"] > div > .bk-ic svg').count() };
     if (SHOTS) await page.locator('[data-role="su-facts"]').screenshot({ path: `${SHOTS}/us-facts-${vp.width}-${theme}.png` }).catch(() => {});
+    /* ‏D1170 */
+    const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-plans"] .bk-plan')].map(r => ({ k: r.dataset.key, t: r.textContent.replace(/\s+/g, " ").trim(), ic: !!r.firstElementChild?.querySelector("svg, img, canvas, span") || r.firstElementChild?.classList.contains("co-logo"),
+      bar: +(100 * new DOMMatrixReadOnly(getComputedStyle(r.querySelector(".bk-run i")).transform).a).toFixed(0), tone: r.querySelector(".bk-run").dataset.t, x: r.querySelector('[data-role="su-exec"]')?.textContent.replace(/\s+/g, " ").trim() })));
+    const by = Object.fromEntries(pl.map(r => [r.k, r]));
+    say(pl.map(r => r.k).join() === "fast,hunt,own,green,flow,red" && pl.every(r => r.ic) && by.fast.bar === 31 && by.fast.tone === "pos" && by.flow.tone === "neg" && by.own.bar === 25 && /\$310\.60/.test(by.fast.t) && /محفظة صقر/.test(by.own.t) && by.fast.x === "في حساب الوسيط $304.20" && !by.hunt.x && !by.own.x && /لم يكفِها الرصيد: 1/.test(by.hunt.t),
+      `${label}: ١١ ‏D1170 مقارنةُ الخطط في «المحفظة»: ستّةُ أسطرٍ بشريطها، وتحت ما تداول به الوسيطُ رصيدُه عنده`, JSON.stringify(pl));
+    if (SHOTS) await page.locator('[data-role="su-plans"]').screenshot({ path: `${SHOTS}/us-plans-${vp.width}-${theme}.png` }).catch(() => {});
     await go("trade");
     const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
     const desk = vp.width > 900;
@@ -186,6 +202,14 @@ async function main([label, vp, theme]) {
       `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
     fits.push(await fit(page));
     await shot("trade");
+    const dl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-deals"] .su-fold')].map(f => f.dataset.role + f.dataset.open + ":" + f.querySelector(".su-note")?.textContent.replace(/\s+/g, " ").trim()));
+    for (const k of ["fast", "flow", "hunt"]) await page.locator(`[data-role="sup-${k}-open"]`).click().catch(() => {});
+    await sleep(600);
+    const dt = await page.evaluate(() => Object.fromEntries(["fast", "flow", "hunt"].map(k => { const f = document.querySelector(`[data-role="sup-${k}"]`); return [k, { o: f?.dataset.open, h: Math.round(f?.querySelector(".su-fold-b").getBoundingClientRect().height || 0), t: (f?.querySelector(".su-fold-b")?.textContent || "").replace(/\s+/g, " ").trim() }]; })));
+    say(dl.map(x => x.split(":")[0]).join() === "sup-cvd0,sup-fast0,sup-flow0,sup-hunt0" && /\$310\.60 من \$1,000/.test(dl[1]) && /-\$65\.30/.test(dl[2]) && Object.values(dt).every(x => x.o === "1" && x.h > 80) && /الكلفة المحسوبة \$71\.00/.test(dt.fast.t) && /دفع \$300\.00/.test(dt.fast.t) && /انتهى بقيمة \$0\.00/.test(dt.flow.t) && /بِيع بـ\$203\.00/.test(dt.hunt.t),
+      `${label}: ١١ب وفي «الصفقات» خططُها الأربعُ مطويّةٌ على رصيدها، وتُفتح على صفقاتها`, JSON.stringify({ dl, dt }).slice(0, 900));
+    fits.push(await fit(page));
+    if (SHOTS) await page.locator('[data-role="su-deals"]').screenshot({ path: `${SHOTS}/us-deals-${vp.width}-${theme}.png` }).catch(() => {});
     Object.assign(ic, await page.evaluate(() => { const all = q => { const e = [...document.querySelectorAll(q)]; return e.length ? e.filter(x => { const l = x.querySelector(".su-co > .co-logo"); if (!l) return false; const a = l.getBoundingClientRect(), b = l.nextElementSibling.getBoundingClientRect(); return a.width >= 24 && a.left >= b.right; }).length + "/" + e.length : "لا سطور"; };
       return { watch: all('[data-role="su-watch-row"]'), closed: all('[data-role="su-closed-row"]') }; }));
     await page.locator('[data-role="su-books"] [data-book="broker"]').click().catch(() => {}); await sleep(650); await go("dash");   // ‏D1127: مراكزُه في «المحفظة»

@@ -354,6 +354,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
       return { place: [Math.round(o.width), Math.round(o.height), ...['[data-role="sqb-name"]', '[data-role="sqb-at"]', '[data-role="sqb-refresh"]', '[data-k="net"] b', '[data-k="day"]', '[data-k="day"] b', '[data-role="sqb-wire"]', '[data-role="sqb-state"]', '.bk-node:first-child', '.bk-node:last-child'].map(at)].join(" "),
         btn: `${b.disabled ? "معطّل" : "حيّ"} ${getComputedStyle(b).opacity} ${b.querySelector(".spin") ? "يدور" : "ساكن"}`, state: document.querySelector('[data-role="sqb"]').dataset.state, day: c.querySelector('[data-role="sqb-pnl"]').textContent.trim(), ro: c.querySelector('[data-role="sqb-ro"]') ? 1 : 0 }; });
     const beat = async ms => { const g = gets.n; await p2.clock.runFor(ms); for (let i = 0; i < 30 && gets.n === g; i++) await p2.waitForTimeout(50); await p2.waitForTimeout(250); await p2.clock.runFor(700); };
+    /* موضعُ البداية بعد اكتمال الظهور: حركةُ CSS بالزمن الحقيقيّ لا بساعة الصفحة المصنوعة — فقراءةٌ في وسطها ترى «متّصل» أدنى ببكسلين */
+    for (let i = 0; i < 60 && await p2.evaluate(() => (document.querySelector('[data-role="sqb-card"]')?.getAnimations({ subtree: true }) || []).some(a => a.playState === "running" && a.effect.getTiming().iterations !== Infinity)); i++) await p2.waitForTimeout(50);
     const s0 = await see(); let free; hold.p = new Promise(z => { free = z; }); mode = "swing";
     await beat(30000); const s1 = await see(); free(); hold.p = null; await p2.waitForTimeout(300); await p2.clock.runFor(700); const s2 = await see();
     mode = "miss"; await beat(30000); const s3 = await see(); for (let i = 0; i < 6; i++) await beat(30000); const s4 = await see();

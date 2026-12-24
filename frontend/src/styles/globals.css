@@ -6144,6 +6144,9 @@ html.light .bk-ic svg { color: inherit; }
 .su-facts.sqb-cvd2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px 0 10px; } .sqb-cvd2 dd small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); }
 .sqb-hue { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 7px; background: var(--pos-fill); } .sqb-hue.red { background: var(--neg-fill); }
 .bk-rows { list-style: none; margin: 0; padding: 0; }
+/* ‏D1170: خططُ محفظة صقر — اللوحةُ نفسُها بلا إطار، وتفصيلُ كلّ خطّةٍ مطويٌّ على رصيدها */
+.su-plans { text-align: right; } .su-plans .pos { color: var(--pos-ink); } .su-plans .neg { color: var(--neg-ink); } .su-plans .bk-plan small .pos { color: var(--pos-fill); } .su-plans .bk-of { font-size: 13px; }
+.su-plan { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; } .su-deals .su-fold-h .su-note b { font-weight: 800; color: var(--ink); } .su-deals .su-fold-h .su-note b.pos { color: var(--pos-ink); } .su-deals .su-fold-h .su-note b.neg { color: var(--neg-ink); }
 .bk-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 62px; padding: 9px 0; color: var(--ink); } .bk-row + .bk-row { border-top: 1px solid var(--hairline); }
 .bk-row.flat { grid-template-columns: minmax(0, 1fr) auto; } .bk-res { padding-block: 6px; }
 .bk-row > span { min-width: 0; } .bk-row b { font-size: 15px; font-weight: 800; line-height: 1.45; } .bk-row small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .bk-row .e { text-align: end; } .bk-row .e b { font-weight: 900; } .bk-row .e .bk-st { font-size: 13.5px; } .bk-st:not(.pos) { color: var(--ink-muted); }

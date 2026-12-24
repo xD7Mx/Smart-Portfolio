@@ -54,6 +54,10 @@ check(only["short"] == 1 and only["n"] == 0 and only["value"] == 250.0, "١ وع
 edge = PL.purse([row(2.5, 10.0, fee=0)], 250.0), PL.purse([row(2.5, 10.0, fee=.65)], 250.0)
 check(edge[0]["n"] == 1 and edge[1]["short"] == 1, "١ والعمولةُ من الكلفة: عقدٌ بـ250$ يدخل بلا عمولةٍ ولا يدخل بها")
 
+lost = [row(2.45, -240.0), row(1.0, 20.0, "12:00", "13:00", "2026-12-29")]
+g = PL.purse(lost, 250.0)
+check((g["cycle"], g["value"], g["pl"], g["short"]) == (2, 270.0, -220.0, 0), "١ ومتى نفد رصيدُه بدأ دورةً جديدةً من 250$، وخسارةُ ما قبلها باقيةٌ في ربحه", g)
+
 # ٢ · الثاني يُشترى بعد بيع الأوّل بماله، ولو كُتب قبله في الدفتر
 a, b = row(2.4, 50.0, "10:20", "11:00"), row(2.8, 20.0, "11:00", "12:00")
 check(PL.purse([b, a], 250.0)["n"] == 2 and PL.purse([a, b], 250.0)["value"] == 320.0, "٢ بيعٌ سبق شراءً أو وافقه وقتاً يُحرّر مالَه له، أيّاً كان ترتيبُ الصفوف")
@@ -92,7 +96,7 @@ check(len(files) == 3 and sig() == was and not re.search(r"\bsave\(|\.place\(|\.
 BK.live = lambda: True
 check(PL.view() is None, "٧ ولا تظهر على الحساب الأساسيّ")
 tr = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-ui = (ROOT / "frontend/src/components/saqr/SaqrBroker.tsx").read_text(encoding="utf-8")
+ui = "".join((ROOT / f"frontend/src/components/saqr/{f}.tsx").read_text(encoding="utf-8") for f in ("SaqrBroker", "SaqrPlans"))
 names = ui[ui.index("const PLAN:"):ui.index("function Plans(")]
 check('"plans": PL.view()' in tr and "sl?.plans && <Plans" in ui and all(re.search(rf"^  {r['key']}: \{{ name:", names, re.M) for r in v["rows"]), "٧ وتصل شاشةَ الوسيط، ولكلّ مفتاحٍ اسمُه وأيقونتُه")
 

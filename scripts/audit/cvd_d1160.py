@@ -271,7 +271,7 @@ got.append(HU.free("SPY", "2026-12-29", r["strike"]))
 FL.save(kept)
 CV.save(keep)
 K = r["strike"]
-check(got == [(K - 1, K), (K - 1, K), (K, K), (K, K), K - 2] and "HU.free(FL.SYM, day, " in Path(CV.__file__).read_text(encoding="utf-8") and "HU.free(SYM, day, " in Path(FL.__file__).read_text(encoding="utf-8"),
+check(got == [(K - 1, K), (K - 1, K), (K, K), (K, K), K - 2] and "free=HU.free)" in Path(CV.__file__).read_text(encoding="utf-8") and "free=HU.free)" in Path(FL.__file__).read_text(encoding="utf-8"),
       "٤أ وما اختاره بوتُ التدفّق وبيعُه مودَعٌ لا يُشترى ثانيةً: لا يقبل الوسيطُ أمرين على جهتي عقدٍ واحد — فالدرجةُ التي تليه", got)
 A.bid = 2.4
 d = run(A, down, start="15:51", fresh=False)
@@ -433,9 +433,9 @@ check(got["بعد الظهر"] == (1, "div", 0, 1, None) and got["بعد أحم�
 check(got["هابط"][:3] == (0, 0, 1) and got["فات"] and got["فات"][:2] == (0, None) and got["فات"][3] == 1, "١١د ولا شراءَ به في أسبوعٍ هابطٍ ولا بعد 13:55، ولا يُنتظر في الهابط", {k: got[k] for k in ("هابط", "فات")})
 
 # ٩ الوصل
-sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx")
+sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx") + src("frontend/src/components/saqr/SaqrPlans.tsx")
 job = sch[sch.index("async def job_cvd_day"):sch.index("async def _saqr_lab")]
-check("CV.step()" in job and "except Exception" in job and 'second=20, timezone="America/New_York"), id="cvd_day"' in sch and '"cvd": CV.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body and 'data-role="sqb-cvd"' in scr
+check("CV.step()" in job and "except Exception" in job and 'second=20, timezone="America/New_York"), id="cvd_day"' in sch and '"cvd": CV.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body and 'role={`${id}-cvd`}' in scr and '<PlanBooks d={sl} id="sqb"' in scr
       and "cvd?: CvdView" in src("frontend/src/components/saqr/saqr.ts"), "٩ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
 check(BM.gat_of("2026-12-29") == "20261229 15:45:00 US/Eastern" and 'r.get("last_min", LAST_MIN)' in src("backend/app/services/broker_hunt.py") and HU.LAST_MIN == 15 and '"take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST' in src("backend/app/services/broker_flow.py"), "٩ب والصيدُ والتدفّقُ بهدفهما ووقت بيعهما كما كانا")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))

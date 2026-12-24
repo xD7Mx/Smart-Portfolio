@@ -43,15 +43,15 @@ def _path() -> str:
     return os.path.join(d, "broker_fast.json")
 
 
-def load() -> dict:
+def load(path: str | None = None) -> dict:
     from app.core.state_file import load_json
-    return {"n": 1, "from": None, "cash": plan()["start"], "rows": [], "past": [], "day": None, "why": None, **load_json(_path())}
+    return {"n": 1, "from": None, "cash": plan()["start"], "rows": [], "past": [], "day": None, "why": None, **load_json(path or _path())}
 
 
-def save(d: dict) -> None:
+def save(d: dict, path: str | None = None) -> None:
     from app.core.state_file import save_json
     d["rows"] = d["rows"][-120:]
-    save_json(_path(), d)
+    save_json(path or _path(), d)
 
 
 def _of(d: dict, *states: str) -> list[dict]:
@@ -73,10 +73,12 @@ def left(d: dict, today: str) -> int:
 
 def view() -> dict | None:
     """لشاشة الوسيط: مالُ الدورة وأين هي من هدفها وجلساتها، وآخرُ عقودها، ونتائجُ ما قبلها."""
-    if not BK.configured() or BK.live():
-        return None
+    return board(load()) if BK.configured() and not BK.live() else None
+
+
+def board(d: dict) -> dict:
     from app.services import saqr_trader as T
-    d, p = load(), plan()
+    p = plan()
     return {"n": d["n"], "value": round(d["cash"] + sum(_cost(r) for r in _of(d, "held")), 2), "start": p["start"], "goal": p["goal"], "days": p["days"], "left": left(d, RG._today(T._now())), "on": bool(d["from"]),
             "why": d["why"], "past": [{k: x[k] for k in ("n", "end", "value", "how")} for x in d["past"][-4:]][::-1], "won": sum(x["how"] == "goal" for x in d["past"]), "done": len(d["past"]),
             "rows": [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in d["rows"][:-6:-1]]}
@@ -182,7 +184,7 @@ def _close(d: dict, day: str, how: str) -> None:
     d.update({"n": d["n"] + 1, "from": None, "cash": plan()["start"], "why": None})
 
 
-async def _settle(d: dict, now: datetime) -> None:
+async def _settle(d: dict, now: datetime, save=save) -> None:
     """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ. ثمّ يُنظر: أانتهت الدورة؟"""
     for r in _of(d, "held"):
         end = datetime.fromisoformat(r["end"])
@@ -206,7 +208,6 @@ async def _settle(d: dict, now: datetime) -> None:
 async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
     from app.services import broker_drill_idx as BX
     from app.services import saqr_trader as T
-    from app.services.saqr_rebound import _next_day
     today, st = RG._today(now), T.load()
     if BM.channel(st, "SELL", {"bk": True}) != "broker":          # أوقف المالكُ الأوامر أو فكّ الربط، أو المربوطُ ليس حسابَ هذا الدفتر
         return
@@ -228,22 +229,33 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         return wait(f"ينتظر الاتصال بالوسيط ({err}).")
     if snap.get("paper") is not True or not str(snap.get("account") or "").startswith("DU"):
         return
-    x, err = await RG.read(now, clock[1])
-    if x is None or x["px"] is None or x["vol"] is None:
-        return wait(err or ("لم يصل سعر S&P 500 الآن." if x["px"] is None else "لم تصل قراءة VIX1D بعد."))
-    nxt, h = _next_day(datetime.fromisoformat(today).date(), 1), left(d, today)
-    worth = d["cash"] + sum(100 * SS.paid(r["k"], x["px"], r["w"]) * r["qty"] for r in _of(d, "held"))
-    if h < 1 or worth >= DONE * plan()["goal"]:
-        return wait("اكتملت الدورة، وتُحسم بإغلاق الليلة.", True)
-    if RG.far(today, nxt.isoformat()):
-        return wait("لا شراء الليلة: عطلة طويلة قبل الجلسة القادمة.", True)
-    strong = RG.strong(x["closes"], x["px"])
-    g = pick(h, strong, worth, d["cash"], x["px"], x["vol"])
-    if g is None:
-        return wait("لا شراء الليلة: لا عقد يناسب رصيد الخطة.", True)
-    r = {**g, "n": d["n"], "date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "right": "P", "state": "retry", "strong": strong, "h": h, "worth": round(worth, 2),
-         "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(), "spx": round(x["px"], 2), "vol": round(x["vol"], 2), "ref": BM.ref("fast", today, "in")}
+    why, done, r = await decide(d, now, clock)
+    if r is None:
+        return wait(why, done)
+    r.update(state="retry", ref=BM.ref("fast", today, "in"))
     d["rows"].append(r)
     d.update({"day": today, "from": d["from"] or today, "why": None})
     save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
     await _send(d, r)
+
+
+async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
+    """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة) بمال هذا الدفتر. ‏D1170: لحساب الوسيط ولمحفظة صقر — القرارُ واحدٌ ولكلٍّ دفترُه."""
+    from app.services import saqr_trader as T
+    from app.services.saqr_rebound import _next_day
+    today = RG._today(now)
+    x, err = await RG.read(now, clock[1])
+    if x is None or x["px"] is None or x["vol"] is None:
+        return err or ("لم يصل سعر S&P 500 الآن." if x["px"] is None else "لم تصل قراءة VIX1D بعد."), False, None
+    nxt, h = _next_day(datetime.fromisoformat(today).date(), 1), left(d, today)
+    worth = d["cash"] + sum(100 * SS.paid(r["k"], x["px"], r["w"]) * r["qty"] for r in _of(d, "held"))
+    if h < 1 or worth >= DONE * plan()["goal"]:
+        return "اكتملت الدورة، وتُحسم بإغلاق الليلة.", True, None
+    if RG.far(today, nxt.isoformat()):
+        return "لا شراء الليلة: عطلة طويلة قبل الجلسة القادمة.", True, None
+    strong = RG.strong(x["closes"], x["px"])
+    g = pick(h, strong, worth, d["cash"], x["px"], x["vol"])
+    if g is None:
+        return "لا شراء الليلة: لا عقد يناسب رصيد الخطة.", True, None
+    return None, True, {**g, "n": d["n"], "date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "right": "P", "strong": strong, "h": h, "worth": round(worth, 2),
+         "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(), "spx": round(x["px"], 2), "vol": round(x["vol"], 2)}

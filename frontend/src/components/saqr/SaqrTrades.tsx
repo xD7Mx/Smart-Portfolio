@@ -14,6 +14,7 @@ import { Position, PendingOrders } from "./SaqrPortfolio";
 import { legOf, nyDay } from "./SaqrHeart";
 import SaqrLog from "./SaqrLog";
 import SaqrAlerts from "./SaqrAlerts";
+import { SaqrBooks } from "./SaqrPlans";
 import Fold from "./SaqrFold";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -174,6 +175,7 @@ export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boo
           {s.closed.length > 8 && <button type="button" className="su-more" onClick={() => setAll(v => !v)} data-role="su-closed-all">{all ? "عرض الأحدث" : <>عرض الكل (<Num v={`${s.closed.length}`} />)</>}</button>}
         </> : <p className="su-empty" data-role="su-closed-empty">لا توجد صفقات مغلقة حالياً.</p>}
       </section>
+      <SaqrBooks s={s} />
       <SaqrAlerts s={s} />
       <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
         {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}

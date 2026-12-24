@@ -261,10 +261,10 @@ check(not any(off.values()) and hang == ["saqr:flow:2026-12-29-SPY:in"] and not 
 # ٧ الوصل
 sch = src("backend/app/scheduler/scheduler.py")
 job = sch[sch.index("async def job_flow_put"):sch.index("async def _saqr_lab")]
-scr = src("frontend/src/components/saqr/SaqrBroker.tsx")
+scr = src("frontend/src/components/saqr/SaqrBroker.tsx") + src("frontend/src/components/saqr/SaqrPlans.tsx")
 hu = src("backend/app/services/broker_hunt.py")
 check("FL.step()" in job and "except Exception" in job and 'minute="1-59/5", timezone="America/New_York"), id="flow_put"' in sch and '"flow_put": FL.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body
-      and 'role="sqb-flow"' in scr and re.search(r"flow_put\?: HuntView", src("frontend/src/components/saqr/saqr.ts")) is not None, "٧ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
+      and 'role={`${id}-flow`}' in scr and '<PlanBooks d={sl} id="sqb"' in scr and re.search(r"flow_put\?: HuntView", src("frontend/src/components/saqr/saqr.ts")) is not None, "٧ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
 check(hu.count('BM.ref("hunt"') == 0 and '"take_x": 0, "stop_x": 0.0, "run_x": RUN' in hu and 'r.get("stop_x", STOP)' in hu and (HU.RUN, HU.STOP) == (1.5, .5), "٧ب والصيدُ بخروجه هو كما قيس")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))
 check(any(h["id"] == "H160" and "D1156" in str(h) for h in rows), "٧ج وفرضيّتُه في السجلّ")

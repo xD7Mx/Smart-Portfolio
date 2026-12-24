@@ -495,7 +495,17 @@ async def job_saqr_cycle():
     except Exception as e:
         logger.error(f"صقر: {type(e).__name__} {e}")
     await _hunt("tick")
+    await _saqr_plans("tick")
     await _saqr_lab("cycle")
+
+
+async def _saqr_plans(step: str):
+    """‏D1170: خططُ محفظة صقر — قرارُ حساب الوسيط نفسُه في دفترها، بعده في العمل نفسِه فالقراءاتُ في الذاكرة؛ وفي محاولةٍ مستقلّة."""
+    try:
+        from app.services import saqr_plans as SP
+        await getattr(SP, step)()
+    except Exception as e:
+        logger.error(f"خططُ محفظة صقر ({step}): {type(e).__name__} {e}")
 
 
 async def _hunt(step: str):
@@ -514,6 +524,7 @@ async def job_flow_put():
         await FL.step()
     except Exception as e:
         logger.error(f"بوتُ التدفّق المؤكَّد: {type(e).__name__} {e}")
+    await _saqr_plans("flow")
 
 
 async def job_cvd_day():
@@ -523,6 +534,7 @@ async def job_cvd_day():
         await CV.step()
     except Exception as e:
         logger.error(f"مسارُ CVD: {type(e).__name__} {e}")
+    await _saqr_plans("cvd")
 
 
 async def _saqr_lab(step: str):
@@ -566,6 +578,7 @@ async def job_saqr_auction():
         await FA.tick()
     except Exception as e:
         logger.error(f"الخطّةُ السريعة: {type(e).__name__} {e}")
+    await _saqr_plans("night")
     await _saqr_lab("auction")
     await job_saqr_levels()
 
@@ -591,6 +604,7 @@ async def job_uoa():
     except Exception as e:
         logger.error(f"الصفقاتُ غيرُ الاعتيادية: {e}")
     await _hunt("seek")
+    await _saqr_plans("seek")
 
 
 async def job_uoa_wide():
@@ -604,6 +618,7 @@ async def job_uoa_wide():
     except Exception as e:
         logger.error(f"الصفقاتُ غيرُ الاعتيادية (المسحُ الواسع): {e}")
     await _hunt("seek")
+    await _saqr_plans("seek")
 
 
 async def job_presession():

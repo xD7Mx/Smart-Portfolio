@@ -415,12 +415,12 @@ for j in (SC.job_uoa, SC.job_uoa_wide, SC.job_saqr_cycle):
 T.cycle, T.beside, U.run, HU.seek, HU.tick, LQ.sessions = keep
 check(ran == ["ses", "scan", "seek", "ses", "scan", "seek", "cycle", "tick", "lab"], "٩ بعد مسحَي الرادار وبعد دورة صقر، وعطلُ أحدها لا يمسّ ما بعده", ran)
 sl = T._sleeves(ledger())
-ui = (ROOT / "frontend/src/components/saqr/SaqrBroker.tsx").read_text(encoding="utf-8")
+ui = "".join((ROOT / f"frontend/src/components/saqr/{f}.tsx").read_text(encoding="utf-8") for f in ("SaqrBroker", "SaqrPlans"))
 src = (ROOT / "backend/app/services").joinpath("broker_mirror.py").read_text(encoding="utf-8") + (ROOT / "backend/app/services/broker_hunt.py").read_text(encoding="utf-8")
 states = set(re.findall(r'state(?:"\])?\s*=\s*"([a-z-]+)"|"state": "([a-z-]+)"', src))
 states = {a or b for a, b in states} - {"closed", "held"}
 said = set(re.findall(r'"?([a-z-]+)"?: "', re.search(r"const HUNT[^{]*\{(.*?)\};", ui, re.S).group(1)))
-check(sl and sl["hunt"] == HU.view() and 'role="sqb-hunt"' in ui and "`${r.date}-${r.sym}`" in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
+check(sl and sl["hunt"] == HU.view() and 'role={`${id}-hunt`}' in ui and '<PlanBooks d={sl} id="sqb"' in ui and "`${r.date}-${r.sym}`" in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
 hyp = [h for h in json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"] if h.get("lab") == "hunt"]
 check(len(hyp) == 1 and hyp[0]["status"] == "lab" and hyp[0]["id"] == "H187" and hyp[0]["recorded"] == "2026-12-24" and "صيغة" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها")
 print("نظيف ✔" if not fail else "✘ أخفق")

@@ -36,15 +36,15 @@ def _path() -> str:
     return os.path.join(d, "broker_hunt.json")
 
 
-def load() -> dict:
+def load(path: str | None = None) -> dict:
     from app.core.state_file import load_json
-    return {"rows": [], **load_json(_path())}
+    return {"rows": [], **load_json(path or _path())}
 
 
-def save(d: dict) -> None:
+def save(d: dict, path: str | None = None) -> None:
     from app.core.state_file import save_json
     d["rows"] = d["rows"][-1000:]
-    save_json(_path(), d)
+    save_json(path or _path(), d)
 
 
 def _live_rows(d: dict) -> list[dict]:
@@ -53,13 +53,14 @@ def _live_rows(d: dict) -> list[dict]:
 
 def view(load=load) -> dict | None:
     """لشاشة الوسيط: كم صفقةً أُغلقت وربحت وبكم، وآخرُ العقود — ومعها كلُّ ما لم يُغلق."""
-    if not BK.configured() or BK.live():
-        return None
-    d = load()
+    return board(load()) if BK.configured() and not BK.live() else None
+
+
+def board(d: dict) -> dict:
     done = [r["bk"] for r in d["rows"] if r["bk"]["state"] == "closed"]
     return {"n": len(done), "wins": sum(b["pl"] > 0 for b in done), "pl": round(sum(b["pl"] for b in done), 2),
             "rows": [{"date": r["date"], "sym": r["symbol"], "type": r["type"], "strike": r["strike"], "expiry": r["expiry"], "state": r["bk"]["state"],
-                      "px": r["bk"].get("fill_px"), "out": r["bk"].get("exit_px"), "pl": r["bk"].get("pl")} for i, r in reversed(list(enumerate(d["rows"]))) if i >= len(d["rows"]) - 5 or r["bk"]["state"] not in BM.TERMINAL]}
+                      "px": r["bk"].get("fill_px"), "out": r["bk"].get("exit_px"), "end": bool(r["bk"].get("ended")), "pl": r["bk"].get("pl")} for i, r in reversed(list(enumerate(d["rows"]))) if i >= len(d["rows"]) - 5 or r["bk"]["state"] not in BM.TERMINAL]}
 
 
 def _own() -> dict:
@@ -130,32 +131,43 @@ async def _prev(syms: list[str], day: str) -> dict:
     return out
 
 
+async def wanted(d: dict, day: str) -> list[dict]:
+    """تنبيهاتُ اليوم التي تستوفي الصيغةَ ولم يأخذها هذا الدفتر بعد. ‏D1170: لحساب الوسيط ولمحفظة صقر — القرارُ واحدٌ ولكلٍّ دفترُه."""
+    from app.services import uoa as U
+    had, left = _today_rows(d, day)
+    alerts = [a for a in U.load().get("alerts") or [] if a["symbol"] not in had and fits(a, day)] if left > 0 else []
+    return picks(alerts, await _prev(sorted({x["symbol"] for x in alerts}), day), day) if alerts else []
+
+
+def enter(d: dict, ok: list[dict], day: str, now: datetime) -> bool:
+    """تُكتب صفوفُها في الدفتر — ويعود بـTrue إن كان فيها ما لم يفت سعرُه."""
+    fresh = False
+    for a in ok:
+        had, left = _today_rows(d, day)
+        if left <= 0:
+            break
+        if a["symbol"] in had:
+            continue
+        late = (now - _at(a)).total_seconds() > FRESH_S
+        fresh |= not late
+        d["rows"].append({"id": f"{day}-{a['symbol']}", "date": day, "at": a["at"], "contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": float(a["strike"]),
+                          "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": 0, "stop_x": 0.0, "run_x": RUN,
+                          "opened": now.isoformat(), "bk": {"sleeve": "hunt", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "hunt", "state": "new"}})
+    return fresh
+
+
 async def seek(now: datetime | None = None) -> None:
     """بعد كلّ مسحٍ للرادار: ما يستوفي الصيغةَ يُشترى منه عقدٌ واحد — حتى ثلاث شركاتٍ في اليوم."""
     from app.services import saqr_trader as T
-    from app.services import uoa as U
     from app.services.saqr_range import _today
     now = now or T._now()
-    clock, day, own = T.us_clock(now), _today(now), _own()
-    had, left = _today_rows(load(), day)
-    if not BM.enabled(own) or not clock or not clock[0] <= now < clock[1] or left <= 0:
+    clock, day = T.us_clock(now), _today(now)
+    if not BM.enabled(_own()) or not clock or not clock[0] <= now < clock[1]:
         return
-    alerts = [a for a in U.load().get("alerts") or [] if a["symbol"] not in had and fits(a, day)]
-    ok = picks(alerts, await _prev(sorted({x["symbol"] for x in alerts}), day), day) if alerts else []
-    fresh = False
+    ok = await wanted(load(), day)
     async with _BUSY:
         d = load()
-        for a in ok:
-            had, left = _today_rows(d, day)
-            if left <= 0:
-                break
-            if a["symbol"] in had:
-                continue
-            late = (now - _at(a)).total_seconds() > FRESH_S
-            fresh |= not late
-            d["rows"].append({"id": f"{day}-{a['symbol']}", "date": day, "at": a["at"], "contract": a["contract"], "symbol": a["symbol"], "type": a["type"], "strike": float(a["strike"]),
-                              "expiry": a["expiry"], "t": a.get("t"), "prem": a["prem"], "S": a["S"], "alert": a["entry"], "qty": 1, "ask": a["entry"] * (1 + OVER), "take_x": 0, "stop_x": 0.0, "run_x": RUN,
-                              "opened": now.isoformat(), "bk": {"sleeve": "hunt", "state": "skipped", "why": "فات وقته"} if late else {"sleeve": "hunt", "state": "new"}})
+        fresh = enter(d, ok, day, now)
         if ok:
             save(d)
     if fresh:

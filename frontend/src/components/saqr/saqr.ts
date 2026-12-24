@@ -105,6 +105,7 @@ export type SaqrState = {
   last_cycle: string | null; last_check: string | null;
   health: { news?: boolean; events?: boolean; quotes?: string | null };
   broker: { linked: boolean; name: string }; sleeves?: Sleeves | null;
+  plans?: { plans: PlansView; fast: FastView; cvd: CvdView; flow_put: HuntView; hunt: HuntView } | null;   // ‏D1170: خططُ محفظة صقر بسعر السوق — قرارُ حساب الوسيط نفسُه في دفترها
   path_caps?: Record<string, { full: number; mode: "scale" | "gate"; wait?: boolean }>;   // ‏D1079: أفضلُ بدايةٍ لكلّ مسار · ‏D1133: ‏wait ينتظر امتحانَه
   runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
   running: { on: boolean; msg: string; at: string | null };
@@ -164,7 +165,7 @@ export type DrillIdx = { clean: number; need: number; nights: number; need_night
   rows: { k: number; exp: string; state: string; est: number; px: number | null; paid: number | null; pl: number | null }[] };
 /* ‏D1131: صيدُ العقود الرخيصة بالرادار — ما أُغلق وما ربح منه وبكم، وآخرُ العقود: ثمنُها وما بِيعت به للسهم الواحد */
 export type HuntView = { n: number; wins: number; pl: number;
-  rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; pl: number | null }[] };
+  rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; end?: boolean; pl: number | null }[] };
 /* ‏D1154: الخطّةُ السريعة — مالُ الدورة وهدفُها وجلساتُها الباقية، وآخرُ أوامرها (العقدان معاً، والثمنُ للعقدين الواحدين)، ونتائجُ ما قبلها */
 export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
   past: { n: number; end: string; value: number | null; how: string }[];
@@ -175,7 +176,7 @@ export type CvdView = { n: number; start: number; value: number; green: { n: num
   rows: { date: string; side: "green" | "red"; by?: string | null; k: number; state: string; px: number | null; qty: number; paid: number | null; pl: number | null }[] };
 /* ‏D1169: الخططُ جنباً إلى جنب — رصيدُ كلٍّ من البداية نفسِها، وربحُه منذ أوّل دورة، و‏short ما لم يكفِه رصيدُه، و‏unknown ما لم تصل نتيجتُه */
 export type PlansView = { start: number; goal: number;
-  rows: { key: "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number }[] };
+  rows: { key: "own" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {
