@@ -29,12 +29,43 @@ async def safe(coro, sec=20):
         return []
 
 
+async def forecast(ib, today: str) -> None:
+    """عقدُ ‏ForecastEx على S&P 500 (‏FES): يدفع دولاراً إن سُوّي E-mini فوق الحدّ — آجالُه القريبة وأسعارُ «نعم» و«لا» حول السعر.  ‏H154"""
+    ds = []
+    for m in (today[:6], ""):
+        ds = ds or await safe(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="FES", exchange="FORECASTX", currency="USD", lastTradeDateOrContractMonth=m)), 40)
+    print(f"══ ‏FES@FORECASTX ⇐ {len(ds)} عقداً {errs[:2]}")
+    if not ds:
+        return
+    c0 = ds[0]
+    cs = [d.contract for d in ds if d.contract.lastTradeDateOrContractMonth >= today]
+    ex = sorted({c.lastTradeDateOrContractMonth for c in cs})
+    print(f"  {c0.longName} · صنف {c0.contract.tradingClass} · مضاعف {c0.contract.multiplier} · أصغرُ حركة {c0.minTick} · الآجال {[(e, sum(c.lastTradeDateOrContractMonth == e for c in cs)) for e in ex[:8]]} · أوامر {c0.orderTypes[:120]}")
+    print(f"  ساعاتُه: {(c0.tradingHours or '')[:160]}")
+    for e in ex[:3]:
+        ks = sorted({c.strike for c in cs if c.lastTradeDateOrContractMonth == e})
+        near = [c for c in cs if c.lastTradeDateOrContractMonth == e]
+        ts = []
+        for i in range(0, min(len(ks), 40)):
+            k = ks[max(0, len(ks) // 2 - 20) + i] if len(ks) > 40 else ks[i]
+            ts += [(c, ib.reqMktData(c, "", False, False)) for c in near if c.strike == k]
+        await asyncio.sleep(9)
+        print(f"  ── أجل {e} · الحدود {ks[0]:g}…{ks[-1]:g} ({len(ks)})")
+        for c, t in sorted(ts, key=lambda x: (x[0].strike, x[0].right)):
+            if any(f(v) for v in (t.bid, t.ask, t.last, t.close)):
+                print(f"       {c.strike:g} {c.right} · طلب {f(t.bid)} ×{f(t.bidSize)} · عرض {f(t.ask)} ×{f(t.askSize)} · آخر {f(t.last)} · إغلاق {f(t.close)} · حجم {f(t.volume)}")
+            ib.cancelMktData(c)
+        print(f"     أخطاء {sorted({x[0] for x in errs})} {errs[:1]}")
+        errs.clear()
+
+
 async def main():
     ib = IB()
     ib.errorEvent += note
     await ib.connectAsync("127.0.0.1", 4002, clientId=94, timeout=20, readonly=True)
     ib.reqMarketDataType(3)
     today = dt.datetime.now(NY).strftime("%Y%m%d")
+    await forecast(ib, today)
     print("══ الأسماء")
     und: dict = {}
     for q in ("KXINX", "KXNASDAQ", "KXBTCD", "KXINXU", "Event Contracts on", "Event Contracts on Gold", "Event Contracts on Bitcoin", "Bitcoin Price", "S&P 500 Index close", "Nasdaq-100 close", "Gold price", "ES", "NQ", "RTY"):
