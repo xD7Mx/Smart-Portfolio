@@ -18,13 +18,13 @@ import quick as Q                               # noqa: E402
 FEE, LO, HI = 2.29, 7, 30
 
 
-def signal(A, tot, need=5, times=1.5):
+def signal(A, tot, need=5, times=1.5, back=250, start=130):
     n = len(A)
     X, last = M.bars(A, 6)
     c30, d1 = M.color(X)[0][last], M.cvd(A.reshape(-1, 5), 78).reshape(n, 78)
     z, med = d1 / np.maximum(np.cumsum(A[:, :, 4], 1), 1), np.full((n, 78), np.nan)
-    for i in range(130, n):
-        med[i] = np.median(np.abs(z[max(0, i - 250):i]), 0)
+    for i in range(start, n):
+        med[i] = np.median(np.abs(z[max(0, i - back):i]), 0)
     s = np.sign(c30)
     return np.where((np.sign(d1) == s) & (s * tot >= need) & (np.abs(z) >= times * med), s, 0)
 
@@ -82,9 +82,10 @@ def main():
         yr = np.array([d.year for d in ds])
         mid = np.median(yr[130:])
         print(f"══ {name} · {ds[130]} ← {ds[-1]}")
-        for nm, m in (("أخضر", sig > 0), ("كلُّ يوم", np.ones((n, 78), bool)), ("أحمر", sig < 0)):
+        s40 = signal(A, tot, back=40)                            # ‏D1160: ما يراه الخادم — مزوّدُ الشموع يعطي ستّين يوماً
+        for nm, m in (("أخضر", sig > 0), ("أخضر بوسيط 40 يوماً", s40 > 0), ("كلُّ يوم", np.ones((n, 78), bool)), ("أحمر", sig < 0), ("أحمر بوسيط 40 يوماً", s40 < 0)):
             i, k = first(m)
-            h, s = yr[i] < mid, -1 if nm == "أحمر" else 1
+            h, s = yr[i] < mid, -1 if nm[:4] == "أحمر" else 1
             r = s * (C[i, 77] / A[i, k + 1, 0] - 1)
             print(f"  {nm}: {len(i)} يوماً ({len(i) / (n - 130) * 252:.0f} في السنة) · الصندوقُ إلى الإغلاق {100 * r.mean():+.3f}٪ (t {t(r):+.1f}) النصفان {100 * r[h].mean():+.3f} {100 * r[~h].mean():+.3f}")
             if s > 0:
@@ -93,11 +94,14 @@ def main():
                     q = p / c
                     c2, p2 = pair(A, C, sg, i, k, px, wd, dear=.85)
                     print(f"     العقدان بعرض {wd}: {np.median(c):.0f}$ نجح {100 * (p > 0).mean():.0f}٪ {p.mean():+.1f}$ {100 * q.mean():+.1f}٪ (t {t(q):+.1f}) النصفان {100 * q[h].mean():+.1f} {100 * q[~h].mean():+.1f} · ولو كان التقلّبُ المسعَّرُ أدنى 15٪: نجح {100 * (p2 > 0).mean():.0f}٪ {p2.mean():+.1f}$ {100 * (p2 / c2).mean():+.1f}٪")
-                    if nm == "أخضر":
+                    if nm[:4] == "أخضر":
                         print("         " + scale(n, i, c, p))
             else:
                 g, K = px / A[i, k + 1, 0], round(px * .9975)
                 c = 100 * (opt(np.full(len(i), px), np.full(len(i), float(K)), sg[i, k], False) * 1.01 + .005) + FEE
+                e55 = 100 * np.maximum(opt(g * C[i, 76], np.full(len(i), float(K)), sg[i, 76], False) * .99 - .005, 0)
+                q = (e55 - np.where(e55 > FEE, FEE, 0)) / c - 1
+                print(f"     بوت يُباع 15:55: نجح {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.0f}٪ (t {t(q):+.1f}) النصفان {100 * q[h].mean():+.0f} {100 * q[~h].mean():+.0f}")
                 v = 100 * np.maximum(K - g * C[i, 77], 0)
                 q = (v - np.where(v > 0, FEE, 0)) / c - 1
                 print(f"     بوت: {np.median(c):.0f}$ نجح {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.0f}٪ (t {t(q):+.1f}) النصفان {100 * q[h].mean():+.0f} {100 * q[~h].mean():+.0f}")
