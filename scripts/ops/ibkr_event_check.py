@@ -29,14 +29,14 @@ async def safe(coro, sec=20):
         return []
 
 
-async def forecast(ib, today: str) -> None:
+async def forecast(ib, today: str) -> bool:
     """عقدُ ‏ForecastEx على S&P 500 (‏FES): يدفع دولاراً إن سُوّي E-mini فوق الحدّ — آجالُه القريبة وأسعارُ «نعم» و«لا» حول السعر.  ‏H154"""
     ds = []
     for m in (today[:6], ""):
         ds = ds or await safe(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="FES", exchange="FORECASTX", currency="USD", lastTradeDateOrContractMonth=m)), 40)
     print(f"══ ‏FES@FORECASTX ⇐ {len(ds)} عقداً {errs[:2]}")
     if not ds:
-        return
+        return False
     c0 = ds[0]
     cs = [d.contract for d in ds if d.contract.lastTradeDateOrContractMonth >= today]
     ex = sorted({c.lastTradeDateOrContractMonth for c in cs})
@@ -57,6 +57,7 @@ async def forecast(ib, today: str) -> None:
             ib.cancelMktData(c)
         print(f"     أخطاء {sorted({x[0] for x in errs})} {errs[:1]}")
         errs.clear()
+    return True
 
 
 async def main():
@@ -65,7 +66,9 @@ async def main():
     await ib.connectAsync("127.0.0.1", 4002, clientId=94, timeout=20, readonly=True)
     ib.reqMarketDataType(3)
     today = dt.datetime.now(NY).strftime("%Y%m%d")
-    await forecast(ib, today)
+    if await forecast(ib, today):                                # سائرُ البورصات تأخذ دقائق — فلا تُسأل متى أجاب العقدُ المطلوب
+        ib.disconnect()
+        return
     print("══ الأسماء")
     und: dict = {}
     for q in ("KXINX", "KXNASDAQ", "KXBTCD", "KXINXU", "Event Contracts on", "Event Contracts on Gold", "Event Contracts on Bitcoin", "Bitcoin Price", "S&P 500 Index close", "Nasdaq-100 close", "Gold price", "ES", "NQ", "RTY"):
@@ -116,4 +119,4 @@ async def main():
     ib.disconnect()
 
 
-asyncio.run(main())
+asyncio.run(asyncio.wait_for(main(), 420))
