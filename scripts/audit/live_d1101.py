@@ -459,12 +459,16 @@ def ask(fee, reject=None, ccy="USD"):
         async def connectAsync(self, *a, **k): ...
 
         async def accountSummaryAsync(self, acct=""):
-            return [NS(account=ME, tag="SettledCash", value="200.55", currency=ccy), NS(account=ME, tag="NetLiquidation", value="200.55", currency=ccy)]
+            return [] if ccy is None else [NS(account=ME, tag="SettledCash", value="200.55", currency=ccy), NS(account=ME, tag="NetLiquidation", value="200.55", currency=ccy)]
 
         async def reqContractDetailsAsync(self, c):
             if getattr(c, "secType", "") == "OPT":                # ‏D1139: سلّمُ بوت XSP لأجلٍ واحد غيرُ مرتَّب، وفيه درجةٌ بلا جارتها
                 ASKED.append(c.lastTradeDateOrContractMonth)
-                return [NS(contract=NS(**{**vars(c), "strike": k, "conId": int(k)})) for k in (727.0, 720.0, 726.0, 728.0)] if c.lastTradeDateOrContractMonth == EXP and c.right == "P" else []
+                if c.lastTradeDateOrContractMonth != EXP or c.right != "P":
+                    for f in self.errorEvent:                     # ‏D1152: كما يردّ IBKR على يومٍ بلا عقود
+                        f(1, 200, "No security definition has been found for the request")
+                    return []
+                return [NS(contract=NS(**{**vars(c), "strike": k, "conId": int(k)})) for k in (727.0, 720.0, 726.0, 728.0)]
             return [NS(contract=c)]
 
         async def reqHistoricalDataAsync(self, c, *a):
@@ -491,6 +495,7 @@ def ask(fee, reject=None, ccy="USD"):
 t, asked_ = ask(2.29), list(ASKED)
 twice = ask(4.58)                                                  # ‏D1143: ولو حُسبت لكلّ عقدٍ من العقدين لوقف الفتحُ
 cheap, f_, n, x_, sar, mute = ask(0.35), ask(4.7), ask(2.29, "UPRO"), ask(2.29, "XSP"), ask(2.29, ccy="SAR"), ask(None)
+bare = ask(2.29, ccy=None)
 from app.services import saqr_range as RG, saqr_spread as SS_  # noqa: E402
 
 check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقدان" in x_[1] and twice[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in twice[1] and "permission" in x_[1]
@@ -499,6 +504,8 @@ check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" n
       "٧ قبل أوّل إشارة: هل العملةُ الدولار، وهل يقبل الحسابُ العقدين معاً، وهل عمولتُهما كما حُسبت (‏D1133 · ‏D1139) — بلا أمرٍ ولا رقمٍ من الحساب", x_[1].replace("\n", " ⏎ "))
 check(n[0] == 0 and "• UPRO: لا يقبله" in n[1] and "✔ TQQQ" in n[1] and asked_[:2] == [(TODAY + LC.dt.timedelta(days=1)).strftime("%Y%m%d"), EXP] and asked_[2] == ("XSP", "BAG", [(727, "BUY"), (728, "SELL")], True, "BUY", 1, "LMT", "DAY") and [(y[0], y[6]) for y in asked_[3:]] == [("TQQQ", "LOC"), ("UPRO", "LOC")],
       "٧ب والمسؤولُ عنه بوتا XSP المتجاوران لأقرب جلسةٍ بعد اليوم (يُباع الأعلى)، ونقصُ صلاحية صندوقٍ يُقال ولا يمنع البداية — الارتدادُ لا يعمل قبل 400$", asked_[2])
+check("No security definition" not in x_[1] and "permission" in x_[1] and bare[0] == 1 and "لم يذكر الحسابُ عملةَ نقده" in bare[1] and "ليست الدولار" not in bare[1],
+      "٧ج سببُ الرفض المطبوع ردُّ الحساب نفسِه لا أيّامُ البحث بلا عقود، وحسابٌ لم يذكر عملتَه لا يُقال إنّها غيرُ الدولار (‏D1152)", bare[1].splitlines()[0])
 
 # ٨ التطبيق
 from app.core.config import settings          # noqa: E402

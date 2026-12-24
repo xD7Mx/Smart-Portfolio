@@ -32,8 +32,10 @@ async def main() -> int:
     await ib.connectAsync("127.0.0.1", 4002, clientId=94, timeout=20)
     # صقرٌ يشتري من النقد المسوّى بالدولار وحده — وحسابٌ عملتُه الأساسيّةُ غيرُه لا يُشترى فيه شيء
     summ = await asyncio.wait_for(ib.accountSummaryAsync(), 20)
-    usd = {v.currency for v in summ if v.tag == "SettledCash"} == {"USD"}
-    print("✔ عملةُ الحساب الدولار" if usd else "✘ عملةُ الحساب الأساسيّةُ ليست الدولار — تُغيَّر من إعدادات الحساب قبل الأمر الأوّل")
+    ccy = {v.currency for v in summ if v.tag == "SettledCash" and v.currency}
+    usd = ccy == {"USD"}
+    # ‏D1152: حسابٌ لم يُموَّل قد لا يذكر نقداً ولا عملة — وغيابُها ليس عملةً أخرى
+    print("✔ عملةُ الحساب الدولار" if usd else "✘ عملةُ الحساب الأساسيّةُ ليست الدولار — تُغيَّر من إعدادات الحساب قبل الأمر الأوّل" if ccy else "✘ لم يذكر الحسابُ عملةَ نقده — يُسأل من جديدٍ بعد تمويله")
 
     async def day():
         """العقدان معاً كما يرسلهما الوسيط: بوتا XSP لأقرب أجلٍ بعد اليوم من وسط سلّمه، بينهما نقطة — يُباع الأعلى ويُشترى الأدنى."""
@@ -65,7 +67,9 @@ async def main() -> int:
         errs.clear()
         s = None
         try:
-            s = await asyncio.wait_for(ib.whatIfOrderAsync(*await ask), 20)
+            order = await ask
+            errs.clear()                                          # ‏D1152: ردودُ البحث عن الأجل (أيّامٌ بلا عقود) ليست رفضَ الحساب — كانت تُطبع مكانَه
+            s = await asyncio.wait_for(ib.whatIfOrderAsync(*order), 20)
         except Exception as e:                                    # noqa: BLE001
             errs.append((type(e).__name__, ""))
         if not getattr(s, "status", None):
