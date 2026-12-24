@@ -1105,12 +1105,9 @@ DAY_MOVE = 0.003
 async def day_dir() -> tuple[str | None, float | None]:
     """(جهةُ العقد باتّجاه اليوم، متوسّطُ حركة SPY وQQQ عن إغلاق أمس) — وما لم يصل السعران معاً فلا جهة."""
     try:
-        from app.services.live_quote import yahoo_quotes
+        from app.services.live_quote import prev_close, yahoo_quotes
         q = await asyncio.wait_for(yahoo_quotes(["SPY", "QQQ"]), 15)
-        ch = []
-        for s in ("SPY", "QQQ"):
-            px, prev = ((q.get(s) or {}).get(k) for k in ("regularMarketPrice", "regularMarketPreviousClose"))
-            ch.append(px / prev - 1)
+        ch = [q[s]["regularMarketPrice"] / prev_close(q[s]) - 1 for s in ("SPY", "QQQ")]
         m = sum(ch) / 2
         return ("put" if m <= -DAY_MOVE else "call" if m >= DAY_MOVE else None), m
     except Exception:                                             # noqa: BLE001
@@ -1237,7 +1234,8 @@ GAP_WINDOW = (9 * 60 + 35, 10 * 60)            # بعد الافتتاح بخم�
 
 def gap_of(q: dict) -> float | None:
     """فجوةُ الافتتاح: سعرُ افتتاح اليوم إلى إغلاق الأمس — أو None إن غاب أحدُهما."""
-    o, pc = q.get("regularMarketOpen"), q.get("regularMarketPreviousClose")
+    from app.services.live_quote import prev_close
+    o, pc = q.get("regularMarketOpen"), prev_close(q)
     if not isinstance(o, (int, float)) or not isinstance(pc, (int, float)) or o <= 0 or pc <= 0:
         return None
     return o / pc - 1

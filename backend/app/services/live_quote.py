@@ -38,6 +38,23 @@ def _num(v):
     return float(v) if isinstance(v, (int, float)) else None
 
 
+def prev_close(q: dict) -> float | None:
+    """‏D1157: إغلاقُ ما قبل السعر — السعرُ ناقصُ تغيّره. فحقلُ «الإغلاق السابق» في ياهو تأخّر جلسةً لمؤشّر S&P 500 وVIX1D (قيس على الخادم
+    2026-12-24: السعر 7,378.44 وتغيّرُه ‎+60.37، والحقلُ 7,349.16 إغلاقُ ما قبله بيومين)، والتغيّرُ صحيحٌ في الرموز التسعة المقيسة كلِّها."""
+    px, ch, f = (_num(q.get(k)) for k in ("regularMarketPrice", "regularMarketChange", "regularMarketPreviousClose"))
+    if px is None or ch is None or px - ch <= 0:
+        return f
+    return f if f and abs((px - ch) / f - 1) < 1e-4 else round(px - ch, 4)
+
+
+def close_before(q: dict, today, last) -> float | None:
+    """إغلاقُ آخر جلسةٍ قبل اليوم (‏last) كما يقوله السعرُ الحيّ: قبل الافتتاح هو السعرُ نفسُه، وبعده إغلاقُ ما قبله — وسعرٌ أقدمُ منهما لا يقول شيئاً."""
+    from app.services.market_session import NY
+    at = _num(q.get("regularMarketTime"))
+    d = datetime.fromtimestamp(at, NY).date() if at else today
+    return prev_close(q) if d >= today else _num(q.get("regularMarketPrice")) if d == last else None
+
+
 # ‏D1110: قلبُ صقر يقرأ ثلاثةَ رموزٍ كلَّ ثانيتين — وقيس بالشيفرة نفسِها: شاشةٌ واحدةٌ من الافتتاح تستنفد حصّةَ اليوم (15,000) عند 21:50،
 # فلا يصل سعرٌ إلى قرار 23:50. فنداءٌ واحدٌ يخدم الثلاثة، ولا يمنع عدّادُ الشاشات قرارَ صقر ولا تسجيلَه (عشراتُ النداءات في اليوم)
 HEART, _HEART_LOCK = ("QQQ", "SPY", "^GSPC"), asyncio.Lock()
@@ -121,7 +138,7 @@ def from_yahoo(q: dict) -> dict:
         ext = {"kind": "post", "price": _num(q.get("postMarketPrice")), "change": _num(q.get("postMarketChange")), "change_pct": _num(q.get("postMarketChangePercent"))}
     t = q.get("regularMarketTime")
     return {"price": _num(q.get("regularMarketPrice")), "change": _num(q.get("regularMarketChange")), "change_pct": _num(q.get("regularMarketChangePercent")),
-            "prev_close": _num(q.get("regularMarketPreviousClose")), "open": _num(q.get("regularMarketOpen")), "high": _num(q.get("regularMarketDayHigh")),
+            "prev_close": prev_close(q), "open": _num(q.get("regularMarketOpen")), "high": _num(q.get("regularMarketDayHigh")),
             "low": _num(q.get("regularMarketDayLow")), "volume": _num(q.get("regularMarketVolume")),
             "time": datetime.fromtimestamp(t, tz=timezone.utc).isoformat(timespec="seconds") if isinstance(t, (int, float)) else None,
             "ext": ext, "name": q.get("shortName") or q.get("longName"), "currency": q.get("currency"),

@@ -62,7 +62,9 @@ def _num(v):
 
 def ext_gap(q: dict) -> tuple[float | None, str]:
     """فجوةُ ما قبل الجلسة: الليليةُ إن حملها المصدر، وإلا ما قبل الافتتاح — مقابل إغلاق أمس."""
-    prev = _num(q.get("regularMarketPreviousClose")) or _num(q.get("regularMarketPrice"))
+    from app.services.live_quote import prev_close
+    px = _num(q.get("regularMarketPrice"))                        # ‏D1157: خارج الجلسة «سعرُها» هو إغلاقُ أمس، و«السابقُ» ما قبله — فكانت الفجوةُ تحمل حركةَ أمس معها
+    prev = px if px and q.get("marketState") not in (None, "REGULAR") else prev_close(q) or px
     for k, lbl in (("overnightMarketPrice", "الجلسة الليلية"), ("preMarketPrice", "ما قبل الافتتاح")):
         px = _num(q.get(k))
         if px and prev:

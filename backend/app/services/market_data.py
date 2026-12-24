@@ -1914,12 +1914,13 @@ class MarketDataService:
             logger.debug(f"أسعارُ المجموعة دفعةً: {type(e).__name__}")
             return out
         num = lambda v: float(v) if isinstance(v, (int, float)) else None   # noqa: E731
+        from app.services.live_quote import prev_close
         for s in need:
             q = qs.get(str(s).upper()) or {}
             px = num(q.get("regularMarketPrice"))
             if px is None:
                 continue
-            prev = num(q.get("regularMarketPreviousClose"))
+            prev = prev_close(q)
             chg = num(q.get("regularMarketChange"))
             pd = PriceData(s, px, chg if chg is not None else (px - prev if prev else 0.0), num(q.get("regularMarketChangePercent")) or 0.0,
                            volume=num(q.get("regularMarketVolume")) or 0, day_low=num(q.get("regularMarketDayLow")),

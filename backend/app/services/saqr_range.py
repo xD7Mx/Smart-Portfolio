@@ -289,6 +289,7 @@ def in_order(st: dict, now: datetime) -> bool:
 
 async def read(now: datetime, end: datetime | None = None) -> tuple[dict | None, str]:
     """إغلاقاتُ S&P 500 قبل اليوم وسعرُه الآن وVIX1D — أو سببُ التعذّر. ومتى مُرّر وقتُ الإغلاق (‏end) فهو للقرار: سعرٌ من آخر ثلاث دقائق."""
+    from app.services.live_quote import close_before, prev_close
     from app.services.live_quote import must_quotes as yahoo_quotes
     from app.services.market_data import market_service as M
     from app.services.market_session import NY
@@ -303,7 +304,7 @@ async def read(now: datetime, end: datetime | None = None) -> tuple[dict | None,
     need = [_next_day(today, -1)]
     while len(need) < 5:
         need.append(_next_day(need[-1], -1))
-    prev, px, at = row.get("regularMarketPreviousClose"), row.get("regularMarketPrice"), row.get("regularMarketTime")
+    prev, px, at = close_before(row, today, need[0]), row.get("regularMarketPrice"), row.get("regularMarketTime")
     if need[0].isoformat() not in hist and isinstance(prev, (int, float)):
         hist[need[0].isoformat()] = float(prev)
     if len(hist) < SMA_N + 50 or any(x.isoformat() not in hist for x in need):
@@ -317,7 +318,7 @@ async def read(now: datetime, end: datetime | None = None) -> tuple[dict | None,
     # ‏VIX1D يصل متأخّراً ربعَ ساعة — وانحرافُه 10–20٪ لا يغيّر النتيجةَ المقيسة، فيُقبل ما قيل في آخر أربعين دقيقةً من الجلسة
     seen = lambda x, t: isinstance(x, (int, float)) and isinstance(t, (int, float)) and (end is None or t >= end.timestamp() - 40 * 60)   # noqa: E731
     vok, f = seen(v, vat), (q or {}).get(FEAR) or {}
-    x, x0, xat = f.get("regularMarketPrice"), f.get("regularMarketPreviousClose"), f.get("regularMarketTime")
+    x, x0, xat = f.get("regularMarketPrice"), prev_close(f), f.get("regularMarketTime")
     fear = x / x0 - 1 if seen(x, xat) and isinstance(x0, (int, float)) and x0 > 0 and datetime.fromtimestamp(xat, NY).date() == today else None
     return {"closes": [hist[x] for x in sorted(hist)], "px": float(px) if fresh else None, "seen": px, "vol": float(v) if vok else None, "fear": fear}, ""
 

@@ -186,6 +186,7 @@ def waits(st: dict, now: datetime, clock: tuple[datetime, datetime] | None) -> b
 async def read(now: datetime) -> tuple[dict | None, str]:
     """لكلّ مؤشّرٍ إغلاقاتُه المكتملة وسعرُه الآن وسعرُ صندوقه — أو سببُ التعذّر. ولا قرارَ على تاريخٍ ينقصه يومٌ من آخر خمس جلسات، أو يخالف فيه
     إغلاقُ أمس ما يقوله السعرُ الحيُّ عنه بأكثرَ من 1٪."""
+    from app.services.live_quote import close_before, prev_close
     from app.services.live_quote import must_quotes as yahoo_quotes
     from app.services.market_data import market_service as M
     from app.services.market_session import NY, _us_day
@@ -204,7 +205,7 @@ async def read(now: datetime) -> tuple[dict | None, str]:
     for (idx, fund), bars in zip(PAIRS, daily):
         hist = {str(b["date"])[:10]: float(b["close"]) for b in bars or [] if str(b.get("date"))[:10] < today.isoformat() and isinstance(b.get("close"), (int, float))}
         row, frow = (q or {}).get(idx) or {}, (q or {}).get(fund) or {}
-        prev = row.get("regularMarketPreviousClose")
+        prev = close_before(row, today, date.fromisoformat(need[0]))
         if need[0] not in hist and isinstance(prev, (int, float)):
             hist[need[0]] = float(prev)                           # لم يصل إغلاقُ أمس في التاريخ بعد — فمن السعر الحيّ
         dates = sorted(hist)
@@ -220,7 +221,7 @@ async def read(now: datetime) -> tuple[dict | None, str]:
         if not isinstance(fat, (int, float)) or now.timestamp() - fat > 150:
             bid = ask = None                                      # سعرُ الصندوق قديم — لا شراءَ ولا بيعَ به
         out[idx] = {"dates": dates, "closes": [hist[x] for x in dates], "px": float(px) if live else None, "seen": px, "fund": fund, "bid": bid, "ask": ask, "last": last,
-                    "fund_prev": frow.get("regularMarketPreviousClose")}
+                    "fund_prev": prev_close(frow)}
     return out, ""
 
 
