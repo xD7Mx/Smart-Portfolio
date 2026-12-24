@@ -57,7 +57,7 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
     drill: { clean: 3, need: 10, done: false, why: null },
     /* ‏D1131 */
     hunt: { n: 2, wins: 1, pl: 21.4, rows: [{ date: "2026-12-29", sym: "AMD", type: "put", strike: 210, expiry: "2026-12-31", state: "exits", px: 1.32, out: null, pl: null },
-      { date: "2026-12-28", sym: "MSTR", type: "call", strike: 162.5, expiry: "2026-12-31", state: "skipped", px: null, out: null, pl: null },
+      { date: "2026-12-29", sym: "MSTR", type: "call", strike: 162.5, expiry: "2026-12-31", state: "skipped", px: null, out: null, pl: null },
       { date: "2026-12-24", sym: "COIN", type: "call", strike: 245, expiry: "2026-12-26", state: "closed", px: 0.85, out: 0.42, pl: -44.3 }, { date: "2026-12-23", sym: "QCOM", type: "call", strike: 170, expiry: "2026-12-26", state: "closed", px: 1.34, out: 2.01, pl: 65.7 }] },
     /* ‏D1154 · ‏D1156 */
     fast: { n: 2, value: 418.4, start: 250, goal: 1000, days: 21, left: 17, on: true, why: null, done: 1, won: 0, past: [{ n: 1, end: "2026-12-22", value: 26.4, how: "out" }],
@@ -232,14 +232,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(nx && nx.shut === "0" && nx.cmpH === 0 && cm.open === "1" && cm.h > 60 && cm.over <= 1 && cm.cells.join("|") === "النظري+$61.40|الفعلي+$44.18|الفرق-$17.22|نُفّذ12 من 14|لم يُشترَ1|رُفض1|العمولات$28.40|الليالي المستقلة2|العرض والطلبمتأخران ربع ساعة|المتوسط+$1.75|الوسيط+$2.00|المئين 90+$3.60"
       && cm.by.join("|") === "24 ديسمبرنُفّذ 5 من 6 · متوسط الانحراف +$2.00بانتظار الحسم|23 ديسمبرنُفّذ 7 من 8 · متوسط الانحراف +$1.50+$44.18النظري +$61.40",
     `${label}: ٦هـ ‏D1158 «الربح النظري والفعلي» مطويٌّ ويُفتح: الربحان وفرقُهما، وما لم يُشترَ وما رُفض، والعمولات، ومتوسّطُ الانحراف ووسيطُه ومئينُه التسعون، وكلُّ ليلةٍ وحدها`, JSON.stringify(cm));
-  /* ‏D1131: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله */
+  /* ‏D1131 · ‏D1164: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله، وعقدان في يومٍ واحد، وقاعدتُه الحاضرة */
   const hu = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-hunt"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-hunts"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
     return { head: t(c.querySelector("header")), rows: li.map(t), last: t(c.querySelector(".su-exit")), two: pl.length === 2 && getComputedStyle(pl[0]).color !== getComputedStyle(pl[1]).color,
       over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-hunt"]').screenshot({ path: `${SHOTS}/sqb-hunt-${theme}.png` }).catch(() => {});
   say(hu && /^صيد العقود الرخيصة\s*\+\$21\.40 · رابحة 1 من 2$/.test(hu.head) && hu.rows.length === 4 && /AMD/.test(hu.rows[0]) && /الثمن \$132\.00\s*مفتوح$/.test(hu.rows[0]) && /MSTR/.test(hu.rows[1]) && /فات وقته$/.test(hu.rows[1])
-      && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /بمليوني دولار فأكثر/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
+      && /-\$44\.30\s*بِيع بـ\s*\$42\.00$/.test(hu.rows[2]) && /\+\$65\.70\s*بِيع بـ\s*\$201\.00$/.test(hu.rows[3]) && hu.two && /^حتى ثلاثة عقود في اليوم.*بمليون دولار فأكثر.*2%.*عند ضعف ثمنه/.test(hu.last) && hu.over <= 1 && hu.font >= 9.5 && hu.align === "right",
     `${label}: ٦هـ ‏D1131 «صيد العقود الرخيصة»: حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله`, JSON.stringify(hu));
   /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه */
   const cv = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cvd"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
