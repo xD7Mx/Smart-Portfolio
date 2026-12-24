@@ -121,6 +121,18 @@ def main() -> None:
     a, b = market(1.0), market(.8)
     ok("‏D1146 ٦ سعرُ الزوج من عقود السوق يطابق حسابنا حين يُسعَّر به", len(a) >= 4 and all(abs(r["mid"] - r["ours"]) < .004 and abs(r["pay"] - r["mid"] - .01) < 1e-6 for r in a), str(a[:2]))
     ok("‏D1146 ٧ وسوقٌ يدفع أقلَّ للبائع يظهر أغلى علينا", all(r["mid"] - r["ours"] > .02 for r in b if r["x"] > -.8), str(b[:2]))
+    # ‏D1153: عقدا الصباح (أجلُ اليوم نفسِه) — سوقٌ سُعّر بحسابنا لا فرقَ فيه، والأرخصُ يظهر، وأجلُ اليوم لا يدخل مقارنةَ آخر الجلسة
+    t11, sm = str(int(datetime(2026, 12, 22, 11, 0, tzinfo=P.NY).timestamp())), v / 100 / math.sqrt(252) * .655
+
+    def dawn(thin: float, at: str) -> dict:
+        q = []
+        for k in range(724, 745):
+            p = P._put(f, k, sm * max(.3, 1 + P.SKEW * max(-2.5, min(2.5, math.log(k / f) / sm)))) * thin
+            q += [["SPY", "20261222", str(k), r, "BID_ASK", at, f"{z - .005}", "0", "0", f"{z + .005}"] for r, z in (("P", p), ("C", p + f - k))]
+        return P.read(q, "2026-12-22")
+    c, e = (P.morning(dawn(x, t11)["11:00"]["20261222"], v, "11:00") for x in (1.0, .8))
+    ok("‏D1153 ٩ وعقدا الصباح يُقابلان بحسابنا عند البُعدين، ولا يختلط أجلُ اليوم بأجل الغد", [r["z"] for r in c] == [-.5, -.8] and all(abs(r["mid"] - r["ours"]) < .004 and abs(r["mid"] - r["pay"] - .01) < 1e-6 for r in c)
+       and all(r["ours"] - r["mid"] > .02 for r in e) and dawn(1.0, t) == {}, str(c)[:200])
     ops = open(os.path.join(ROOT, ".github/workflows/ops.yml"), encoding="utf-8").read()
     ok("‏D1146 ٨ والمهمّةُ تقبل ‏check وتقرأ وحدَها", "list|pack|check) bash scripts/ops/ibkr_opt_archive.sh" in ops and not re.search(r"(?<!url)open\(|save_json|os\.(remove|replace)", open(os.path.join(ROOT, "scripts/ops/pair_price_check.py"), encoding="utf-8").read()))
 
