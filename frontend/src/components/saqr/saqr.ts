@@ -36,7 +36,7 @@ export type DipMeta = { date?: string; at?: string; next_at?: string; err?: stri
   order?: { side: "BUY" | "SELL"; qty: number; fund: string; lmt: number } | null };
 /* ‏D1105: ما ينتظره النطاقُ اليوميّ — إغلاقُ S&P 500 ومستوى شرائه، وما فعله قرارُ الليلة، وأمرُه، ومستوى الجلسة القادمة */
 export type RngMeta = { date?: string; at?: string; err?: string | null; why?: string; done?: boolean;
-  do?: "none" | "busy" | "small" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
+  do?: "none" | "busy" | "small" | "tired" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
   next?: { from: string; date: string; at: string; px: number; line: number; avg: number; top: number } | null;
   last?: { date: string; px: number; in: boolean; pl: number; name: string } | null;
   order?: { qty: number; name: string; exp: string; cost: number } | null };

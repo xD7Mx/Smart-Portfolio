@@ -22,6 +22,7 @@ from app.services import saqr_spread as SS
 IDX, FUNDS = RG.IDX, [x for p in RB.PAIRS for x in p]
 SYMS = [IDX, RG.VOL, RG.FEAR, *FUNDS]
 CURVE, SLOPE, HALF = 0.90, -0.10, 0.01              # نسبةُ التقلّب إلى VIX1D وميلُه، ونصفُ الفارق لكلّ دولار
+LAST = 60                                           # ‏D1147: كم أمراً أخيراً يُحكم بها على ليلة القوّة — ومن 45 إلى 80 النتيجةُ نفسُها
 BACK_D = 800                                        # أبعدُ بدايةٍ تُقبل، بالأيّام
 AFTER = timedelta(minutes=30)                       # ‏D1125: ما بعد الإغلاق حتى تثبت الإغلاقاتُ الرسميّة
 
@@ -73,6 +74,39 @@ async def load(start: str, now: datetime) -> dict:
     return data
 
 
+def lately(data: dict, day: str, n: int = 0) -> dict:
+    """‏D1147 · ‏H142: مجموعُ ربح آخر ستّين أمراً لليلة القوّة حُسمت قبل ‏day — بقاعدة صقر نفسِها وثمنها المحسوب وعمولتها، عرضَ نقطةٍ وعقداً واحداً.
+
+    في 2003–2007 خسر الأمرُ وسطاً، ونزلت 61٪ من المحافظ البادئة بـ250$ دون 95$. وبهذا الحدّ لم ينزل منها شيء، وبقي ما بعد 2013 كما هو."""
+    n, days = n or LAST, sorted(x for x in data[IDX] if x < day)
+    px, out = [data[IDX][x] for x in days], []
+    for i in range(len(days) - 2, RG.SMA_N - 1, -1):              # نتيجتُه في الجلسة التالية، وهي قبل ‏day
+        vol, a, b = data[RG.VOL].get(days[i]), data[RG.FEAR].get(days[i]), data[RG.FEAR].get(days[i - 1])
+        if vol is None or not RG.strong(px[i - RG.SMA_N:i], px[i]):
+            continue
+        o = RG.one(px[i], vol, down=SS.HOT_DOWN if a and b and RG.hot(a / b - 1) else SS.DOWN)
+        if o:
+            out.append(100 * (max(0.0, min(1.0, px[i + 1] / 10 - o["k"] + 1)) - ask(px[i] / 10, o["k"], vol, "C", 1)) - SS.FEE)
+        if len(out) == n:
+            break
+    return {"n": len(out), "sum": round(sum(out), 2), "won": sum(x > 0 for x in out), "to": day}
+
+
+def tired(run: dict | None) -> bool:
+    """أخسرت آخرُ ستّين أمراً؟ وما دونها عدداً لا يُحكم به."""
+    return bool(run) and run["n"] >= LAST and run["sum"] <= 0
+
+
+async def past(now: datetime) -> dict | None:
+    """‏D1147: نتيجةُ آخر ستّين أمراً قبل اليوم من التاريخ اليوميّ — وNone ما تعذّر أحدُ المؤشّرات الثلاثة."""
+    from app.services.market_data import market_service as M
+    got = await asyncio.gather(*(asyncio.wait_for(M.get_bars(s, "1d"), 40) for s in (IDX, RG.VOL, RG.FEAR)), return_exceptions=True)
+    data = {s: {} if isinstance(b, BaseException) else {str(x["date"])[:10]: float(x["close"]) for x in b or [] if isinstance(x.get("close"), (int, float))}
+            for s, b in zip((IDX, RG.VOL, RG.FEAR), got)}
+    run = lately(data, RG._today(now)) if all(data.values()) else None
+    return run if run and run["n"] >= LAST else None
+
+
 def _clock(d: date) -> datetime:
     from app.services import saqr_trader as T
     from app.services.market_session import NY
@@ -116,7 +150,7 @@ def _dip(st: dict, T, data: dict, day: str, end: datetime) -> bool:
 def _calls(st: dict, T, data: dict, day: str, nxt: str, end: datetime) -> None:
     """قرارُ عقد الغد قبل إغلاق اليوم — بسعر المؤشّر عند إغلاقه وخوفِ يومه."""
     closes, px, vol = [data[IDX][x] for x in sorted(data[IDX]) if x < day], data[IDX][day], data[RG.VOL].get(day)
-    if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)):
+    if vol is None or not RG.strong(closes, px) or not (k := RG.plan(px, vol)) or RG.PAIR and tired(lately(data, day)):
         return
     was = [x for x in sorted(data[RG.FEAR]) if x < day][-1]
     best = RG.hot(data[RG.FEAR][day] / data[RG.FEAR][was] - 1)

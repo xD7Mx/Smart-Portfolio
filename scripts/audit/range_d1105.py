@@ -680,6 +680,13 @@ check(all(isinstance(x, str) and "محفظة صقر الأمريكية وحده�
 # ١٥ الحسابُ الأساسيّ (‏D1133 — المالك 2026-12-23: «عمولة أمر التنفيذ أو الإلغاء 2.29 لكل أمر» ثمّ «نعم أقبل»): أمرٌ واحدٌ بعقدَي XSP في الليلة من النقد المسوّى (‏D1139). ونقدُ الحساب يزيد
 # بما حُصِّل يومَ الشراء، والخسارةُ تُخصم بعد مقاصّة الليل — ولا يُحسب شيءٌ منهما سحباً ولا إيداعاً
 RG.PAIR = True
+
+
+async def _past(_now):                                             # ‏D1147: آخرُ ستّين أمراً رابحة — وحكمُها في ‏tired_d1147.py
+    return {"n": 60, "sum": 257.0, "won": 50, "to": "2026-12-22"}
+
+from app.services import saqr_replay as RP  # noqa: E402
+RP.past = _past
 MODE, ORDERS = settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS
 settings.IBKR_MODE, settings.IBKR_LIVE_ORDERS = "live", "yes"
 BR.live, T._live = (lambda: True), (lambda: BK_LIVE())

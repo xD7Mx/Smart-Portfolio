@@ -356,6 +356,20 @@ def _meta(st: dict, now: datetime) -> dict:
     return st["rng_meta"]
 
 
+async def _run(st: dict, now: datetime) -> dict | None:
+    """‏D1147: نتيجةُ آخر ستّين أمراً — تُقرأ كلَّ قرار، وما تعذّرت فآخرُ ما قُرئ ما لم يجاوز شهراً: ستّون أمراً لا ينقلب مجموعُها في ليالٍ."""
+    from app.services import saqr_replay as RP
+    try:
+        run = await RP.past(now)
+    except Exception:                                             # noqa: BLE001 — المحفوظُ يكفي
+        run = None
+    if run:
+        st["rng_run"] = run
+        return run
+    old = st.get("rng_run")
+    return old if old and old["to"] >= (now - timedelta(days=30)).date().isoformat() else None
+
+
 async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
     from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
@@ -389,6 +403,19 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     if not k:
         meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا نطاق للغد.")
         return
+    if PAIR:                                                      # ‏D1147 · ‏H142: لا شراءَ متى خسرت آخرُ ستّين أمراً لهذه الليلة
+        from app.services import saqr_replay as RP
+        run = await _run(st, now)
+        if run is None:
+            meta["why"] = "لم تصل نتيجة آخر أوامر ليلة القوة: لا شراء قبل قراءتها."
+            if last:
+                meta.update(done=True, do="failed")
+                T.log(st, "error", f"{NAME}: لا قرار اليوم — {meta['why']}")
+            return
+        if RP.tired(run):
+            meta.update(done=True, do="tired", why=f"خسرت آخر {run['n']} أمراً محسوباً لليلة القوة {abs(run['sum']):,.0f}$: لا شراء حتى تعود رابحة.")
+            T.log(st, "alert", f"{NAME}: {meta['why']}")
+            return
     eq, best, cash = T.equity(st), hot(d.get("fear")), st["cash"]
     if real(st) and not BM.mismatch(st):                          # ‏D1133: ومن النقد المسوّى في الحساب كما يقوله الوسيط، لا من الدفتر وحده
         cash = await BM.spendable(st)

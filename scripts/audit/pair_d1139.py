@@ -120,7 +120,10 @@ async def official(_day, _end, _now):
     return BOX.get("px")
 
 
-RG.read, RG.close_of = rd, official
+async def _past(_now):                                             # ‏D1147: آخرُ ستّين أمراً رابحة — وحكمُها في ‏tired_d1147.py
+    return {"n": 60, "sum": 257.0, "won": 50, "to": "2026-12-22"}
+
+RG.read, RG.close_of, RP.past = rd, official, _past
 
 
 def at(day, hh, mm, ss=0):

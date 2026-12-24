@@ -748,6 +748,7 @@ python3 scripts/audit/range_d1105.py || _note "$LINENO"   # ‏D1105 · D1116 ·
 python3 scripts/audit/drill_d1130.py || _note "$LINENO"   # ‏D1130: امتحانُ ليلة القوّة على الحساب التجريبيّ — خمسةُ أوامرَ كلَّ ليلة
 python3 scripts/audit/spread_d1137.py || _note "$LINENO"   # ‏D1137: عقدا XSP في أمرٍ واحد — ما يقبله الوسيطُ وما يرسله، وقراءةُ الكلفة والمركز والحسم
 python3 scripts/audit/pair_d1139.py || _note "$LINENO"   # ‏D1139: مسارُ ليلة القوّة بعقدَي XSP معاً — حجمُه وأمرُه ومركزُه وحسمُه، وبلا وسيطٍ وعلى تاريخ السوق
+python3 scripts/audit/tired_d1147.py || _note "$LINENO"   # ‏D1147: ليلةُ القوّة تتوقّف متى خسرت آخرُ ستّين أمراً حُسمت، ولا شراءَ قبل قراءتها
 python3 scripts/audit/statement_d1106.py || _note "$LINENO"   # ‏D1106: كشفُ الحساب — أرقامُه من الدفتر ورقمُه لا يُعاد ولا يتغيّر بعد صدوره، وللمالك وحده برابطٍ موقَّع
 python3 scripts/audit/hunt_d1131.py || _note "$LINENO"   # ‏D1131: صيدُ العقود الرخيصة على الحساب التجريبيّ — صيغةُ الرادار المجمَّدة بعقدٍ واحدٍ في اليوم، وهدفُه ووقفُه ومفاتيحُ المالك
 python3 scripts/audit/live_quota_d1110.py || _note "$LINENO"   # ‏D1110: شاشةُ صقر المفتوحة لا تستنفد حصّةَ السعر قبل قرار 23:50، والوسيطُ لا يُعدّ متّصلاً قبل تحميل أوامره

@@ -683,6 +683,13 @@ real_us, day_ = raw(), {}                                          # ‏D1133: �
 put({**wipe_us, "acct": "live", "settings": {"dip": False, "rng": True}})
 link("live", cash=500.0)
 RG.PAIR = True                                                     # ‏D1139: وأمرُه بعقديه
+
+
+async def _past(_now):                                             # ‏D1147: آخرُ ستّين أمراً رابحة — وحكمُها في ‏tired_d1147.py
+    return {"n": 60, "sum": 257.0, "won": 50, "to": "2026-12-22"}
+
+from app.services import saqr_replay as RP  # noqa: E402
+RP.past = _past
 BOX.update(rng={"closes": list(CL), "px": 7310.0, "seen": 7310.0, "vol": 12.0})
 for step_ in ("قبل", "بعد"):
     ran.clear()
