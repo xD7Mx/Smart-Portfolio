@@ -95,7 +95,7 @@ const dayOf = (d?: string) => {
 };
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
-export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Session | undefined; compact?: boolean }) {
+export default function SaqrHeart({ s, ses, compact, corners }: { s: SaqrState; ses: Session | undefined; compact?: boolean; corners?: ReactNode }) {
   const open = ses?.state === "open" && !s.replay, dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, toClose = useToClose(ses), left = s.replay ? null : toClose;
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
@@ -121,6 +121,7 @@ export default function SaqrHeart({ s, ses, compact }: { s: SaqrState; ses: Sess
     <div className="su-hw" data-role="su-hw" data-compact={compact ? "1" : "0"}>
       <div className="su-hw-f"><div>
         <figure className="su-heart" data-role="su-heart" {...mark}>
+          {corners}
           <div className="su-dial">
             {s.acct === "sim" && <span className="su-stamp" data-role="su-stamp">{s.replay ? "على تاريخ السوق" : "محاكاة"}</span>}
             <svg viewBox="0 0 320 320" role="img" data-role="su-arcs"

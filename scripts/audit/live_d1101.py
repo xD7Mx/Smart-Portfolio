@@ -277,8 +277,8 @@ def start(**kw):
 
 
 runs = [start(), start(IBKR_READONLY="no"), start(IBKR_MODE="live", IBKR_READONLY="no"), start(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes"), start(IBKR_MODE="live", IBKR_ACCT=FP),
-        start(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes", IBKR_ACCT=FP), start(IBKR_MODE="both")]
-check(runs == ["paper yes", "paper no", "live yes", "live yes", "live yes", "live no", 64] and "TradingMode=${MODE}" in st and '--mode="$MODE"' in st and "ReadOnlyApi=${RO}" in st
+        start(IBKR_MODE="live", IBKR_LIVE_ORDERS="yes", IBKR_ACCT=FP), start(IBKR_MODE="both"), start(IBKR_MODE="live", IBKR_LIVE_ORDERS="ask"), start(IBKR_LIVE_ORDERS="ask")]
+check(runs == ["paper yes", "paper no", "live yes", "live yes", "live yes", "live no", 64, "live no", "paper yes"] and "TradingMode=${MODE}" in st and '--mode="$MODE"' in st and "ReadOnlyApi=${RO}" in st
       and st.index("bridge.py; echo") < st.index('if [ "$MODE" = live ]; then python3 /opt/bridge/bridge.py login-gate; fi') < st.index("exec /opt/ibc/scripts/ibcstart.sh"),
       "٤ البوّابةُ نفسُها تقوم للقراءة في الأساسيّ حتى يجتمع القرارُ والبصمة، ووضعٌ مجهولٌ لا يقوم", runs)
 
@@ -414,8 +414,8 @@ check(r0 == (1, "✘ امتحانُ العقد اليوميّ 4 من 10") and r1
 # ٦ مهامُّ الخادم
 ops = rd(".github/workflows/ops.yml")
 sec = re.findall(r"^\s*(IBKR_LIVE_\w+):\s*\$\{\{\s*(.+?)\s*\}\}\s*$", ops, re.M)
-check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && inputs.probe_name == 'live' && secrets.{k} || ''" == v for k, v in sec) and ops.count("secrets.IBKR_LIVE_") == 2,
-      "٦ سرّا الأساسيّ لا يصلان إلا خطوةَ ربطه وحدها", [k for k, _ in sec])
+check(len(sec) == 2 and all(f"inputs.task == 'ibkr_setup' && (inputs.probe_name == 'live' || inputs.probe_name == 'live-ask') && secrets.{k} || ''" == v for k, v in sec) and ops.count("secrets.IBKR_LIVE_") == 2,
+      "٦ سرّا الأساسيّ لا يصلان إلا خطوةَ ربطه وسؤالِه (‏D1151) وحدهما", [k for k, _ in sec])
 i = ops.index('          # ‏D1101: ومتى رُبط الحسابُ الأساسيّ لا يخرج')
 blk = re.sub(r"^ {10}", "", ops[i:ops.index("          set -u\n", i)], flags=re.M)
 (W / "job.sh").write_text(blk + "\necho 'النقد 867.42$ · مراكز 2 · +4.3% · 2026-12-22 16:01 · رأسُ المال 1000'\nexit 3\n")

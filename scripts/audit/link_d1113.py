@@ -136,7 +136,7 @@ def run(mode, sec=None, **kw):
     for n in ("argv", "ups", "looks"):
         (S / n).write_text("")
     r = subprocess.run(["bash", "scripts/ops/ibkr_setup.sh", mode], cwd=W, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120, start_new_session=True,
-                       env={"PATH": f"{BIN}:{os.environ['PATH']}", "SIM": str(S), "HOME": str(S), "IBGW_WAIT_S": "0", **({**PAPER, **(LIVE if mode == "live" else {})} if sec is None else sec)})   # كما في ops.yml: سرّا الأساسيّ لـlive وحدها
+                       env={"PATH": f"{BIN}:{os.environ['PATH']}", "SIM": str(S), "HOME": str(S), "IBGW_WAIT_S": "0", **({**PAPER, **(LIVE if mode in ("live", "live-ask") else {})} if sec is None else sec)})   # كما في ops.yml: سرّا الأساسيّ لـlive وحدها
     o = r.stdout.decode("utf-8", "replace")
     said.append(o)
     argv.append((S / "argv").read_text())
@@ -221,6 +221,25 @@ for kw, why in (({"check": 1}, "حتى يُصلَح ما سبق"), ({"live": "ap
 check(all(ok3), "٣ أوامرُ التطبيق لا تُفتح إلا بعد الدخول واجتياز الفحص — وما فات منهما أو انقطع يبقى قراءةً بلا موافقةٍ أخرى", ok3)
 home = run("link")
 check(home[0] == 0 and paper() and env_()["IBKR_LIVE_ORDERS"] == "no", "٣ب والعودةُ إلى التجريبيّ بأمرٍ واحد")
+
+# ٣ج ‏D1151: ‏live-ask يسأل الأساسيَّ بلا أمر — الوسيطُ والتطبيقُ مغلقان، ويعود التجريبيُّ وحده: قُبل السؤالُ أو رُفض أو لم يكتمل الدخول أو انقطع
+ask = {}
+for name, kw, want in (("قُبل", {}, "✔ يقبل الحسابُ"), ("رُفض", {"check": 1}, "✘ في الحساب الأساسيّ ما يمنع"), ("بلا موافقة", {"live": "approve"}, "لم تصل الموافقة"), ("دخولٌ مرفوض", {"live": "refused"}, "رفضت IBKR")):
+    reset()
+    rc, o = run("live-ask", **kw)
+    ask[name] = (rc == 0) == (not kw) and want in o and ("CHECK" in o) == ("live" not in kw) and "✔ فُتحت" not in o and paper() and env_().get("IBKR_LIVE_ORDERS", "no") == "no" and "IBKR_ACCT" not in env_() \
+        and (S / "ups").read_text().split() == ["live", "paper"]
+reset()
+rc, _ = run("live-ask", die="انتظار الموافقة")
+ask["انقطع"] = rc < 0 and not web() and env_()["IBKR_LIVE_ORDERS"] == "no" and json.loads((S / "gw.json").read_text())["IBKR_LIVE_ORDERS"] == "ask" and run("link")[0] == 0 and paper()
+reset(); run("live")
+rc, o = run("live-ask")
+ask["والأساسيُّ مربوط"] = rc == 1 and "لم يتغيّر شيء" in o and not (S / "ups").read_text()
+bridge = {}
+for v in ("no", "ask", "yes"):
+    exec(BRIDGE[BRIDGE.index("def orders_on()"):BRIDGE.index("def awake(")], ns := {"os": type("O", (), {"environ": {"IBKR_LIVE_ORDERS": v, "IBKR_ACCT": "f"}}), "live": lambda: True})
+    bridge[v] = ns["orders_on"]()
+check(all(ask.values()) and bridge == {"no": False, "ask": False, "yes": True}, "٣ج سؤالُ الأساسيّ بلا أمر: يُجاب ويعود التجريبيُّ وحده في كلّ حال، والوسيطُ لا يقبل فيه أمراً", [ask, bridge])
 
 # ٤ الانقطاع
 cut = {}

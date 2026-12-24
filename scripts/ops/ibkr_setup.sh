@@ -15,10 +15,13 @@
 #   وأوّلُ دخولٍ لم يكتمل (كلمةُ مرورٍ خاطئةٌ أو موافقةٌ فاتت) يُعيد كلَّ شيءٍ إلى التجريبيّ كما كان — فلا تتكرّر محاولةُ دخولٍ فاشلةٍ على حساب المالك.
 # ‏D1113 (المالك 2026-12-22: «لو أعجبتني نتيجةُ اليوم سندخل بالحساب الأساسيّ غداً بدلاً من التجريبيّ»): ‏word يسجّل كلمتَه ليومٍ واحدٍ فيُربط قبل اكتمال
 #   عشر الصفقات — ولا يُسقط غيرَ عددها. وسببُ التوقّف يُقال باسمه، والتطبيقُ لا تُفتح أوامرُه إلا بعد الدخول واجتياز الفحص — فما فات أو انقطع يبقى قراءة.
+# ‏D1151 (المالك 2026-12-24: «ما الذي يمنع الأساسيَّ ويجعلك متردّداً»): ‏live-ask يسأل الأساسيَّ نفسَه بلا أمر — هل يقبل عقدَي XSP معاً وكم عمولتُهما — ثمّ يعود
+#   إلى التجريبيّ وحده، أجاب أو لم يُجب. والوسيطُ والتطبيقُ مغلقان عن الأوامر طوال ذلك. بموافقةٍ على الجوال، وبإذنٍ من المالك لكلّ مرّة.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 MODE="${1:-link}"
-case "$MODE" in smoke|link|word|live|live-orders|live-readonly) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link أو word أو live أو live-orders أو live-readonly"; exit 2 ;; esac
+case "$MODE" in smoke|link|word|live|live-ask|live-orders|live-readonly) ;; *) echo "✘ وضعٌ غيرُ مقبول: [$MODE] — smoke أو link أو word أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
+ASK=no; [ "$MODE" = live-ask ] && { ASK=ask; MODE=live; }
 if [ "$MODE" = word ]; then docker exec sp_backend python /app/scripts/ops/ibkr_ready.py word; exit $?; fi
 
 # ‏D1065 (قِيس 2026-12-16): IBC يُسمّي نوافذَ البوّابة باسم الحساب («‏<المعرّف> Trader Workstation Configuration») — والمستودعُ عامّ
@@ -55,6 +58,9 @@ case "$MODE" in
 esac
 if [ "$MODE" = live ] && { [ -z "${IBKR_LIVE_USER:-}" ] || [ -z "${IBKR_LIVE_PASS:-}" ]; }; then
   echo "✘ سرّا الحساب الأساسيّ غائبان في GitHub (IBKR_LIVE_USER · IBKR_LIVE_PASS) — لم يتغيّر شيء"; exit 1
+fi
+if [ "$ASK" = ask ] && [ "$NOW" != paper ]; then
+  echo "✘ الحسابُ الأساسيُّ مربوطٌ الآن — وlive-orders يسأله قبل أن يفتح أوامرَه. لم يتغيّر شيء"; exit 1
 fi
 if { [ "$MODE" = live-orders ] || [ "$MODE" = live-readonly ]; } && [ "$NOW" != live ]; then
   echo "✘ الحسابُ الأساسيُّ غيرُ مربوط — لم يتغيّر شيء"; exit 1
@@ -144,14 +150,15 @@ os.chmod(".env", 0o600)
 print("• كُتبت في .env: COMPOSE_PROFILES · IBKR_BRIDGE_TOKEN (الرمزُ لا يُطبع)", *[f"· {k}" for k in keys if k.startswith("IBKR_") and k != "IBKR_BRIDGE_TOKEN"])
 PY
 }
-write_env "IBKR_MODE=$TO" "IBKR_LIVE_ORDERS=$([ "$MODE" = live-orders ] && echo yes || echo no)" || { echo "✘ تعذّرت الكتابة — .env كما كان"; cp -p "$BK" .env; exit 1; }
+write_env "IBKR_MODE=$TO" "IBKR_LIVE_ORDERS=$([ "$MODE" = live-orders ] && echo yes || echo "$ASK")" || { echo "✘ تعذّرت الكتابة — .env كما كان"; cp -p "$BK" .env; exit 1; }
 echo "• نسخةُ .env قبل التعديل: $BK"
 [ "$TO" = live ] && echo "• افتح تطبيق IBKR على جوالك الآن ووافق على الدخول — تنتظر البوّابةُ عشر دقائق"
 
 app_up() { docker compose up -d --no-deps --force-recreate backend 2>&1 | tail -1; docker exec sp_nginx nginx -s reload >/dev/null 2>&1 || true; }
 docker compose up -d --no-deps --force-recreate ibgw 2>&1 | tail -2
 # ‏D1113: بابُ الأوامر يُفتح في البوّابة أوّلاً، وفي التطبيق بعد الدخول والفحص وحدهما — فما فات أو انقطع قبلهما يبقى قراءة
-if [ "$MODE" = live-orders ]; then write_env "IBKR_LIVE_ORDERS=no" >/dev/null || { echo "✘ تعذّرت الكتابة في .env"; exit 1; }; else app_up; fi
+if [ "$MODE" = live-orders ] || [ "$ASK" = ask ]; then write_env "IBKR_LIVE_ORDERS=no" >/dev/null || { echo "✘ تعذّرت الكتابة في .env"; exit 1; }; fi
+[ "$MODE" = live-orders ] || app_up
 ok=0 WHY=""
 for _ in $(seq 1 "$([ "$TO" = live ] && echo 60 || echo 36)"); do
   h="$(docker exec sp_ibgw sh -c 'curl -fsS -m 5 -H "X-Bridge-Token: $IBKR_BRIDGE_TOKEN" http://127.0.0.1:4010/health' 2>/dev/null)"
@@ -170,13 +177,16 @@ done
 if [ "$TO" = live ]; then echo "• حالُ الوسيط: $([ "$ok" = 1 ] && echo متّصل || echo 'غيرُ متّصل')"; else echo "• حالُ الوسيط: ${h:-لا ردّ}"; fi
 echo "• خادمُ التطبيق يصل إلى الوسيط: $(docker exec sp_backend curl -fsS -m 5 http://ibgw:4010/ping 2>&1)"
 docker logs sp_ibgw 2>&1 | ibc_log | tail -20
-if [ "$ok" != 1 ] && [ "$MODE" = live ] && [ "$NOW" = paper ]; then
+paper_back() {
   cp -p "$BK" .env
   # ‏D1113: من سرَّي التجريبيّ نفسِهما — فقد يكون في الملفّ كلمةُ الأساسيّ من تبديلٍ سابقٍ انقطع
   if [ -n "$IBKR_PAPER_USER" ] && [ -n "$IBKR_PAPER_PASS" ]; then ( umask 077; printf 'IBKR_USER=%s\nIBKR_PASS=%s\n' "$IBKR_PAPER_USER" "$IBKR_PAPER_PASS" > .ibkr/creds )
   elif [ -n "$OLD" ]; then ( umask 077; printf '%s\n' "$OLD" > .ibkr/creds ); else rm -f .ibkr/creds; fi
   docker compose up -d --no-deps --force-recreate ibgw 2>&1 | tail -2
   app_up
+}
+if [ "$ok" != 1 ] && [ "$MODE" = live ] && [ "$NOW" = paper ]; then
+  paper_back
   echo "✘ لم يكتمل الدخولُ إلى الحساب الأساسيّ: ${WHY:-لم تصل الموافقةُ من تطبيق IBKR على الجوال خلال عشر دقائق} — عادت البوّابةُ إلى الحساب التجريبيّ كما كانت"
   exit 1
 fi
@@ -188,6 +198,14 @@ fi
 if [ "$ok" != 1 ]; then
   echo "✘ لم تتّصل البوّابة بعد 6 دقائق — تُراجَع بياناتُ الدخول (اسمُ مستخدم الحساب التجريبيّ وكلمتُه) أو السجلّ أعلاه"
   exit 1
+fi
+if [ "$ASK" = ask ]; then
+  echo "• سؤالُ الحساب الأساسيّ — لا أمرَ يُرسَل:"
+  docker exec -i sp_ibgw python3 - < scripts/ops/ibkr_live_check.py; rc=$?
+  paper_back
+  [ "$rc" = 0 ] && echo "✔ يقبل الحسابُ الأساسيُّ أوامرَ صقر" || echo "✘ في الحساب الأساسيّ ما يمنع أوامرَ صقر — سببُه أعلاه"
+  echo "• عادت البوّابةُ إلى الحساب التجريبيّ كما كانت"
+  exit "$rc"
 fi
 if [ "$TO" = live ]; then
   # أوّلُ دخول: بصمةُ الحساب تُحفظ فلا يُقبل بعدها غيرُه — ولا يُطبع منه رقمٌ ولا بصمة

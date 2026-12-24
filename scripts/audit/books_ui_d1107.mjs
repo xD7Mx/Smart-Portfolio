@@ -107,11 +107,11 @@ async function scene({ vp = PHONE, theme = "light", mode, still = false, saved =
   await page.evaluate(x => { const el = document.documentElement; el.classList.toggle("light", x === "light"); el.classList.toggle("dark", x === "dark"); }, theme);
   await sleep(1200);
   const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(600); };
-  const book = async b => { await page.locator(`[data-book="${b}"][role="tab"]`).click().catch(() => {}); await sleep(800); };
-  const see = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), on = document.querySelector('[data-role="su-books"] .on')?.getBoundingClientRect(), i = document.querySelector(".su-books-i")?.getBoundingClientRect();
+  const book = async b => { await page.locator(`[data-role="su-books"] [data-book="${b}"]`).click().catch(() => {}); await sleep(800); };
+  const see = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = document.querySelector('[data-role="su-books"]'), on = w?.querySelector('[aria-checked="true"]'), a = on?.getBoundingClientRect(), b = w?.querySelector(".duo-i")?.getBoundingClientRect(), k = a && b && Math.abs(a.left + a.width / 2 - b.left - b.width / 2) <= 3;
     return { book: document.querySelector('[data-role="sq"]')?.dataset.book, sw: t('[data-role="su-books"]'), stamp: t('[data-role="su-stamp"]'), stop: t('[data-role="su-stop"] p'), tabs: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(x => x.dataset.view).join(),
       paths: [...document.querySelectorAll('[data-role="su-pane"] [data-role="sqx-path"]')].filter(x => !x.closest('[data-role="su-extra"]')).map(x => x.dataset.path).join(), extra: document.querySelectorAll('[data-role="su-extra"]').length, eq: t('[data-role="su-equity"]'),
-      ink: on && i ? Math.round(Math.abs(on.left + on.width / 2 - i.left - i.width / 2)) : null }; });
+      at: on ? on.dataset.book + (k ? "" : " والصبغةُ ليست عليه") : "" }; });
   const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/books-${n}-${vp.width}-${theme}.png` }).catch(() => {}); };
   try { await fn({ page, go, book, see, shot, posts, errs }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).split("\n")[0].slice(0, 200)); }
   await ctx.close();
@@ -121,12 +121,12 @@ const flip = async (page, k) => { await page.locator(`[data-role="sqx-path"][dat
 await scene({ mode: "none" }, async ({ see, errs }) => { const a = await see(); say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !a.stamp && a.tabs === "dash,trade,rules" && !errs.length, "١ محفظةُ صقر وحسابُ الوسيط", JSON.stringify(a)); });
 const both = async (vp, theme, l) => scene({ mode: "both", vp, theme, saved: "lab" }, async ({ page, go, book, see, shot, posts, errs }) => {
   const a = await see(), lab = await page.evaluate(() => document.querySelectorAll('[data-book="lab"], [data-role="su-sim"]').length + (/تجارب/.test(document.querySelector('[data-role="sq"]')?.textContent || "") ? 1 : 0)); await shot("saqr");
-  say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !lab && !a.stamp && a.eq === "$866.70" && a.ink <= 4 && a.tabs === "dash,trade,rules", `${l}: ٢ محفظتان لا غير، ومن كانت التجاربُ آخرَ ما عرض يُفتح على محفظة صقر`, JSON.stringify([a, lab]));
+  say(a.book === "us" && a.sw === "محفظة صقرحساب الوسيط" && !lab && !a.stamp && a.eq === "$866.70" && a.at === "us" && a.tabs === "dash,trade,rules", `${l}: ٢ محفظتان لا غير، ومن كانت التجاربُ آخرَ ما عرض يُفتح على محفظة صقر`, JSON.stringify([a, lab]));
   const fits = [await fit(page)];
   await go("rules"); const d = await see(); await flip(page, "rng"); fits.push(await fit(page));
   say(d.paths === "dip,rng" && posts.length === 1 && posts[0].market === "us" && posts[0].rng === false, `${l}: ٣ وأمرُ محفظة صقر إلى دفترها`, JSON.stringify([d.paths, posts]));
   await book("broker"); const k = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { card: !!document.querySelector('[data-role="su-broker"] [data-role="sqb"]'), name: t('[data-role="sqb-name"]'), figs: t('[data-role="sqb"]'), heart: !!document.querySelector('[data-role="su-heart"]'), nav: [...document.querySelectorAll('[data-role="sq-nav-main"] [data-view]')].map(x => x.dataset.view).join() }; }), ks = await see(); fits.push(await fit(page)); await shot("broker");
-  say(k.card && /^حساب IBKR/.test(k.name) && /213\.48/.test(k.figs) && !/866/.test(k.figs) && !k.heart && k.nav === "dash,trade,rules" && ks.book === "broker" && ks.ink <= 4, `${l}: ٩ حسابُ الوسيط بشاشته ورصيده وحده — لا قيمةَ محفظة صقر ولا قلبَها فيها، وبالتبويبات الثلاثة نفسِها (‏D1127)`, JSON.stringify([k, ks.ink]));
+  say(k.card && /^حساب IBKR/.test(k.name) && /213\.48/.test(k.figs) && !/866/.test(k.figs) && !k.heart && k.nav === "dash,trade,rules" && ks.book === "broker" && ks.at === "broker", `${l}: ٩ حسابُ الوسيط بشاشته ورصيده وحده — لا قيمةَ محفظة صقر ولا قلبَها فيها، وبالتبويبات الثلاثة نفسِها (‏D1127)`, JSON.stringify([k, ks.at]));
   await book("us"); await go("dash"); const u = await see(), inside = await page.locator('[data-role="sqb"]').count(); say(u.eq === "$866.70" && !inside && u.tabs === "dash,trade,rules", `${l}: ٩ب ومحفظةُ صقر بقيمتها ونتائجها، ولا بطاقةَ وسيطٍ داخلها`, JSON.stringify([u.eq, inside, u.tabs]));
   await book("broker"); const kept = await page.evaluate(() => localStorage.getItem("sp_saqr_book"));
   say(kept === "broker" && !errs.length, `${l}: ٣ب ويُحفظ ما عُرض آخرَ مرّة (ويُفتح عليه: ١٠)`, errs[0] || String(kept));
@@ -146,13 +146,13 @@ await board(PHONE, "dark", "الجوال · داكن");
 const late = (vp, theme, l) => {
   let st = "hang"; const held = [], ans = r => (st === "ok" ? r.fulfill(body(BK("both"))) : r.fulfill({ status: 504, contentType: "application/json", body: '{"detail":"-"}' }));
   return scene({ mode: "both", vp, theme, saved: "broker", broker: r => (st === "hang" ? new Promise(ok => held.push(() => ok(ans(r).catch(() => {})))) : ans(r)) }, async ({ page, go, book, see, shot, errs }) => {
-    const look = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = document.querySelector('[data-role="sqb-wait"]'), f = document.querySelector('[data-role="su-books"]')?.getBoundingClientRect(), i = document.querySelector(".su-books-i")?.getBoundingClientRect();
+    const look = () => page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = document.querySelector('[data-role="sqb-wait"]'), f = document.querySelector('[data-role="su-books"]')?.getBoundingClientRect(), i = document.querySelector('[data-role="su-books"] .duo-i')?.getBoundingClientRect();
       return { st: w?.dataset.state || (document.querySelector('[data-role="sqb"]') ? "card" : "none"), sk: w ? w.querySelectorAll(".skeleton").length : 0, h: Math.round(document.querySelector('[data-role="su-broker"]')?.getBoundingClientRect().height || 0), msg: t('[data-role="sqb-wait"] [role="alert"]'), in: !!(f && i && i.left >= f.left - 1 && i.right <= f.right + 1) }; });
     const a = await see(), A = await look(), f1 = await fit(page); await shot("late"); await go("trade"); const a2 = await see(); await go("dash");
     st = "lost"; held.splice(0).forEach(x => x()); await sleep(900); const b = await see(), B = await look(), f2 = await fit(page); await shot("lost");
     st = "ok"; await page.locator('[data-role="sqb-again"]').click().catch(() => {}); await sleep(900); const c = await see(), C = await look(); await book("us"); const d = await see();
-    say(a.book === "broker" && /حساب الوسيط$/.test(a.sw) && a.ink <= 4 && A.in && A.st === "wait" && A.sk > 0 && A.h > 300 && a.tabs === "dash,trade,rules" && a2.book === "broker" && okFit(f1), `${l}: ١٠ وقبل جواب الوسيط: اسمُه في الصفّ ومؤشّرُه عليه، والتبويباتُ في مكانها وتحتها انتظار`, JSON.stringify([a.sw, a.ink, A, a.tabs, f1]));
-    say(b.book === "broker" && b.ink <= 4 && B.in && B.st === "lost" && /تعذّر الوصول إلى حساب الوسيط/.test(B.msg) && okFit(f2) && c.book === "broker" && C.st === "card" && d.book === "us" && d.eq === "$866.70" && !errs.length, `${l}: ١٠ب وإن تعذّر جوابُه قيل ذلك ومعه الإعادة، وتعود الشاشةُ متى وصل`, JSON.stringify([b.sw, b.ink, B, f2, C, d.eq, errs[0] || ""]));
+    say(a.book === "broker" && /حساب الوسيط$/.test(a.sw) && a.at === "broker" && A.in && A.st === "wait" && A.sk > 0 && A.h > 300 && a.tabs === "dash,trade,rules" && a2.book === "broker" && okFit(f1), `${l}: ١٠ وقبل جواب الوسيط: اسمُه في الصفّ ومؤشّرُه عليه، والتبويباتُ في مكانها وتحتها انتظار`, JSON.stringify([a.sw, a.at, A, a.tabs, f1]));
+    say(b.book === "broker" && b.at === "broker" && B.in && B.st === "lost" && /تعذّر الوصول إلى حساب الوسيط/.test(B.msg) && okFit(f2) && c.book === "broker" && C.st === "card" && d.book === "us" && d.eq === "$866.70" && !errs.length, `${l}: ١٠ب وإن تعذّر جوابُه قيل ذلك ومعه الإعادة، وتعود الشاشةُ متى وصل`, JSON.stringify([b.sw, b.at, B, f2, C, d.eq, errs[0] || ""]));
   });
 };
 await Promise.all([late({ width: 414, height: 896 }, "dark", "الجوال ٤١٤ · داكن"), late(PHONE, "light", "الجوال · فاتح")]);
@@ -165,7 +165,7 @@ const main = (vp, theme, l, mode = "live") => scene({ mode, vp, theme }, async (
   await book("broker"); const b = await rd(), s1 = await see(), f1 = await fit(page); await shot(mode); await go("trade"); const c = await rd(), f2 = await fit(page); await shot(mode + "-trade");
   await go("rules"); const d = await rd(), f3 = await fit(page); await shot(mode + "-rules"); await flip(page, "rng"); const n1 = posts.length; await flip(page, "dip");
   await book("us"); await go("rules"); await flip(page, "rng"); const w = posts.map(x => `${x.market}:${Object.keys(x).filter(k => !["p", "market"].includes(k)).map(k => k + "=" + x[k])}`).join();
-  if (mode === "live") say(a.sw === "محفظة صقرحساب الوسيط" && a.book === "us" && a.eq === "$866.70" && a2.paths === "dip,rng" && a2.extra === 1 && s1.book === "broker" && s1.ink <= 4 && okFit(f0), `${l}: ٥ ‏D1133 ومتى بدأ الأساسيُّ بقيت محفظةُ صقر في مكانها بقيمتها ومساراتها كلِّها، والاسمان كما هما`, JSON.stringify([a.sw, a.eq, a2.paths, a2.extra, s1.ink, f0]));
+  if (mode === "live") say(a.sw === "محفظة صقرحساب الوسيط" && a.book === "us" && a.eq === "$866.70" && a2.paths === "dip,rng" && a2.extra === 1 && s1.book === "broker" && s1.at === "broker" && okFit(f0), `${l}: ٥ ‏D1133 ومتى بدأ الأساسيُّ بقيت محفظةُ صقر في مكانها بقيمتها ومساراتها كلِّها، والاسمان كما هما`, JSON.stringify([a.sw, a.eq, a2.paths, a2.extra, s1.at, f0]));
   say(b.n === 1 && b.full <= 1 && b.line && /يحتفظ بعقدين على S&P 500/.test(b.strip) && /عقدان معاً/.test(c.pos) && /\+9\.4%/.test(b.strip) && /213\.48/.test(b.big) && c.trades && /عند 7,270 فأعلى/.test(c.pos) && !/866/.test(b.strip + c.pos) && okFit(f1) && okFit(f2),
     `${l}: ٥ب ودفترُ الأساسيّ في «حساب الوسيط»: نبضُه شريطٌ بمركزه وربحه الآن فوق أموال الحساب، وصفقتُه في «الصفقات»`, JSON.stringify([b, c.pos.slice(0, 90), f1, f2]));
   say(d.paths === "rng,dip" && d.sw === "true,false/مقفل" && d.caps === (mode === "big" ? "·ينتظر اكتمال امتحان الأسهم" : "·يبدأ عند $400") && (mode === "big" ? /640\.00/ : /207\.71/).test(d.v) && d.inp === 0 && d.extra === 0 && n1 === 1 && w === "us:rng=false,own:rng=false" && okFit(f3) && !errs.length,
@@ -182,8 +182,14 @@ await Promise.all([
     say(a.stop === STOP && /213\.47/.test(cash) && n0 === 0 && mid === 0 && z.p === "capital" && z.amount === 213.47 && z.market === "us" && z.confirm === true && !b.stop && b.book === "broker" && at === 1 && okFit(f) && !errs.length, "٤ دفترُ التجريبيّ والأساسيُّ مربوط: السببُ وخطوةُ حلّه، والبدءُ بنقد الحساب بعد تأكيد — ثمّ يُفتح «حساب الوسيط» وفيه ما بدأ", JSON.stringify([a.stop, cash, z, b.stop, b.book, at, f, errs[0]]));
   }),
   scene({ mode: "both", still: true }, async ({ page, book }) => {
-    const q = () => page.evaluate(() => getComputedStyle(document.querySelector(".su-books-i")).transitionDuration); const s0 = await q(); await page.emulateMedia({ reducedMotion: "no-preference" }); await book("broker"); const s1 = await q();
-    say(/^0s/.test(s0) && !/^0s/.test(s1), "٦ب المؤشّرُ ينزلق بانسياب، ويسكن مع تقليل الحركة", `${s0} · ${s1}`);
+    const q = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-role="su-books"] .duo-i')).transitionDuration); const s0 = await q(); await page.emulateMedia({ reducedMotion: "no-preference" }); await book("broker"); const s1 = await q();
+    say(/^0s/.test(s0) && !/^0s/.test(s1), "٦ب صبغةُ المختار تنزلق بانسياب، ويسكن مع تقليل الحركة", `${s0} · ${s1}`);
+    /* ‏D1150: وبمبدّل الحوكمة نفسِه — صنفُه وصبغتُه وحبرُه وتساوي جهتيه (‏GovernancePage ‏.seg) */
+    const look = await page.evaluate(() => { const w = document.querySelector('[data-role="su-books"]'), [a, b] = [...w.querySelectorAll(".seg-btn")], g = document.createElement("div"); g.className = "seg inline-flex w-fit"; g.innerHTML = '<button class="seg-btn on">محفظتي</button><button class="seg-btn">السوق</button>'; w.parentElement.appendChild(g);
+      const c = (e, k) => getComputedStyle(e)[k], on = w.querySelector(".on"), off = on === a ? b : a, r = [w.classList.contains("seg"), Math.abs(a.offsetWidth - b.offsetWidth) <= 1, c(w.querySelector(".duo-i"), "backgroundColor") === c(g.children[0], "backgroundColor"), c(on, "color") === c(g.children[0], "color"), c(off, "color") === c(g.children[1], "color"), c(on, "fontWeight") === c(g.children[0], "fontWeight")]; g.remove(); return r; });
+    const row = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('[data-role="sq-market"]'), b = r('[data-role="su-books"]'), t = r('[data-role="su-top"]'); return [Math.abs(a.top + a.height / 2 - b.top - b.height / 2) <= 1, Math.abs(t.right - a.right) <= 1, Math.abs(b.left - t.left) <= 1, a.left - b.right >= 0, document.querySelector('[data-role="su-top"]').children.length === 2]; });
+    say(row.every(Boolean), "٦د صفٌّ واحد: السوقُ في يمينه والمحفظةُ في يساره، ولا شيءَ بينهما", row.join());
+    say(look.every(Boolean), "٦ج والمبدّلُ بشكل مبدّل الحوكمة: صبغتُه وحبرُه وتساوي جهتيه", look.join());
   }),
 ]);
 await browser.close(); stop();

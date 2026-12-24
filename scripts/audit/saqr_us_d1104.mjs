@@ -110,7 +110,7 @@ async function scene({ vp, theme, mode = "now", open = false, linked = true, tab
   const T = async s => ((await page.locator(s).first().textContent({ timeout: 1500 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
   const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(650); };
   const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/us-${n}-${vp.width}-${theme}.png`, fullPage: false }).catch(() => {}); };
-  try { await fn({ page, T, go, shot, posts, errs }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).split("\n")[0].slice(0, 200)); }
+  try { await fn({ page, T, go, shot, posts, errs }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }   // بسجلّ النقرة: أيُّ زرٍّ وما الذي حال دونه
   await ctx.close();
 }
 const heart = page => page.evaluate(() => { const h = document.querySelector('[data-role="su-heart"]'), t = s => (h?.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim();
@@ -196,7 +196,11 @@ async function main([label, vp, theme]) {
       `${label}: ٥ «الإعدادات»: العاملان بمفتاحيهما (إيقافُ النطاق يرسل ‏{rng: false})، والأربعةُ داخل «خيارات إضافية» المطويّة`, JSON.stringify({ st0, posts, sw }));
     await shot("rules");
     say(fits.every(okFit), `${label}: ٨ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، في كلّ تبويب`, JSON.stringify(fits));
+    /* ‏D1150: وتبديلُ السوق يبدّل اللوحةَ كلَّها، فتبدأ الصبغةُ في اللوحة الجديدة من حيث كانت وتنزلق — لا تقفز */
+    await page.evaluate(() => { window.__k = []; const t0 = performance.now(), f = () => { const w = document.querySelector('[data-role="sq-market"]'), k = w?.querySelector(".duo-i"); if (w?.dataset.value === "sa" && k) window.__k.push(Math.round(-100 * new DOMMatrixReadOnly(getComputedStyle(k).transform).m41 / k.offsetWidth)); if (performance.now() - t0 < 4000) requestAnimationFrame(f); }; f(); });
     await page.locator('[data-role="sq-market"] [data-market="sa"]').click().catch(() => {}); await sleep(900);
+    const slide = await page.evaluate(() => window.__k);
+    say(slide[0] <= 5 && slide.at(-1) === 100 && slide.some(x => x > 5 && x < 95), `${label}: ٨ج صبغةُ السوق تنزلق إلى الجهة المختارة وإن تبدّلت اللوحة`, [...new Set(slide)].join());
     const sa = await page.evaluate(() => ({ hub: document.querySelectorAll('[data-role="sq-hub"]').length, us: document.querySelectorAll('[data-design="us"]').length }));
     say(sa.hub === 1 && sa.us === 0 && !errs.length, `${label}: ٨ب والسعوديُّ على لوحته — ولا خطأ في الصفحة`, JSON.stringify({ sa, e: errs[0] }));
   });
@@ -268,12 +272,14 @@ await pool(3, [
     const [w] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await w.waitForURL(/view\?no=SQ-2026-0005/, { timeout: 6000 }).catch(() => {}); await sleep(300);
     const p1 = posts.at(-1), first = await T('[data-role="su-stmt-row"]'), u1 = w.url();
     say(wrong && okFit(ft) && p1.bk === "us" && p1.from === "2026-12-18" && p1.to === nyDay && p1.name === "الاسم المحفوظ" && /no=SQ-2026-0005/.test(u1) && first.startsWith("SQ-2026-0005"), "٩ب فترةٌ محددة تفتح حقلَيها، والمعكوسةُ لا تُصدَر، والكشفُ يُفتح ويسبق غيرَه في القائمة", JSON.stringify({ wrong, ft, p1, u1, first }));
-    await page.locator('[data-span="last"]').click(); await sleep(450);
-    const [w2] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await w2.waitForURL(/view\?no=/, { timeout: 6000 }).catch(() => {});
+    /* قِيس 2026-12-24: ونافذةُ الكشف مفتوحةٌ فوق الصفحة قد يقف التمريرُ الناعم (‏.app-main) فيبقى الزرُّ خارج الشاشة ثمانيَ ثوانٍ (‏1 من 20)، والمباشرُ يعمل — فيُمرَّر إليه ثمّ يُضغط */
+    const hit = async l => { await l.evaluate(e => e.scrollIntoView({ block: "center", behavior: "instant" })); return l.click(); };
+    await hit(page.locator('[data-span="last"]')); await sleep(450);
+    const [w2] = await Promise.all([page.context().waitForEvent("page"), hit(q("su-stmt-go"))]); await w2.waitForURL(/view\?no=/, { timeout: 6000 }).catch(() => {});
     const p2 = posts.at(-1), end = new Date(Date.UTC(+nyDay.slice(0, 4), +nyDay.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
-    const [w3] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-row").nth(1).click()]); await w3.waitForURL(/view\?no=SQ-2026-0005/, { timeout: 6000 }).catch(() => {});
-    await q("su-stmt-name").fill("خطأ"); await page.locator('[data-span="all"]').click();
-    const [w4] = await Promise.all([page.context().waitForEvent("page"), q("su-stmt-go").click()]); await sleep(700);
+    const [w3] = await Promise.all([page.context().waitForEvent("page"), hit(q("su-stmt-row").nth(1))]); await w3.waitForURL(/view\?no=SQ-2026-0005/, { timeout: 6000 }).catch(() => {});
+    await q("su-stmt-name").fill("خطأ"); await hit(page.locator('[data-span="all"]'));
+    const [w4] = await Promise.all([page.context().waitForEvent("page"), hit(q("su-stmt-go"))]); await sleep(700);
     say(p2.from === end.slice(0, 8) + "01" && p2.to === end && /no=SQ-2026-0005/.test(w3.url()) && w4.isClosed() && await T('[data-role="su-stmt-err"]') === "تعذّرت طباعةُ الكشف" && !posts.at(-1).from && !errs.length, "٩ج الشهرُ الماضي بيومَيه، وصفُّ الكشف يفتحه، وما تعذّر يُقال بسببه وتُغلق صفحتُه", JSON.stringify({ p2, end, u3: w3.url(), shut: w4.isClosed(), e: await T('[data-role="su-stmt-err"]'), last: posts.at(-1), err: errs[0] }));
   })),
   () => scene({ vp: PHONE, theme: "dark", still: true }, async ({ page, go }) => {

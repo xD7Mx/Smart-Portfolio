@@ -4115,7 +4115,6 @@ html.light .sqe-aura { background: radial-gradient(closest-side, color-mix(in sr
   .sqe-tilt { transition: none; transform: none; }
 }
 .sp-side[data-side="stock"] { color: var(--info-ink); background: color-mix(in srgb, var(--info-ink) 12%, transparent); }
-.sq-mkt .seg-btn { min-height: 34px; }
 
 /* ══ ‏D765: نتائجُ البحث فوق الصفحة — فوق القائمة الجانبية والشريط العلويّ ودون النوافذ ══ */
 .search-pop { z-index: 65; animation: fadeUp .18s ease-out both; }
@@ -5867,20 +5866,20 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su .pos { color: var(--pos-ink); } .su .neg { color: var(--neg-ink); }
 .su h3, .su h4, .su p, .su dl, .su dd, .su ol, .su ul { margin: 0; }
 .su-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.su-top-e { display: inline-flex; align-items: center; gap: 8px; }
 .su-ib { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--hairline); background: transparent; color: var(--ink-muted);
   transition: color var(--dur-1, 160ms) var(--ease-out), border-color var(--dur-1, 160ms) var(--ease-out); }
 .su-ib:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-muted); }
 .su-ib:focus-visible, .su-nav button:focus-visible, .su-fold-h:focus-visible, .su-openrow:focus-visible, .su-more:focus-visible, .su button.su-tr:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .su-body { display: flex; flex-direction: column; min-width: 0; }
-/* ‏D1107: محفظتا الأمريكيّ — الحسابُ الأساسيّ والتجارب: مؤشّرٌ ينزلق بين الاسمين، و«محاكاة» ختمٌ على اسم التجارب وعلى قلبها */
-.su-books { position: relative; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); width: min(100%, calc(var(--n, 2) * 230px)); padding: 4px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface); animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
-.su-books-i { position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc((100% - 8px) / var(--n, 2)); transform: translateX(calc(var(--i, 0) * -100%)); border-radius: 10px; border: 1px solid color-mix(in srgb, var(--brand-ink) 45%, transparent); background: var(--bg); transition: transform .38s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
-.su-books button { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; min-width: 0; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--ink-muted); cursor: pointer; transition: color var(--dur-1, 160ms) var(--ease-out); }
-.su-books button:hover, .su-books button.on { color: var(--ink); } .su-books button.on { font-weight: 900; }
-.su-books button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+/* ‏D1107: «محاكاة» ختمٌ على اسم التجارب وعلى قلبها */
+/* ‏D1150: مبدّلُ التطبيق بين جهتين كما في الحوكمة: السوقُ يمينَ الصفّ والمحفظةُ يسارَه، وصبغةُ المختار تنزلق */
+.duo { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 204px; max-width: 100%; min-width: 0; }
+.duo[data-role="sq-market"] { width: 142px; }
+.duo-i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 50%; border-radius: 10px; background: color-mix(in srgb, var(--brand) 12%, transparent); transform: translateX(calc(var(--i, 0) * -100%)); transition: transform .34s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.duo .seg-btn, .duo .seg-btn.on { position: relative; min-height: 34px; padding: 6px 2px; font-size: 12.5px; white-space: nowrap; background: transparent; }
+.duo .seg-btn:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .su-stamp { border: 1.5px dashed var(--brand-ink); color: var(--brand-ink); font-weight: 900; line-height: 1.5; }
-.su-stamp { position: absolute; z-index: 1; top: 6px; inset-inline-start: 0; padding: 2px 11px; border-radius: 9px; font-size: 14px; transform: rotate(-7deg); animation: suStamp .42s cubic-bezier(.2,.8,.2,1) .25s both; }
+.su-stamp { position: absolute; z-index: 1; top: 26px; inset-inline-start: 0; padding: 2px 11px; border-radius: 9px; font-size: 14px; transform: rotate(-7deg); animation: suStamp .42s cubic-bezier(.2,.8,.2,1) .25s both; }
 @keyframes suStamp { from { opacity: 0; transform: rotate(-7deg) scale(1.7); } to { opacity: 1; transform: rotate(-7deg); } }
 /* وسببُ توقّف الأوامر متى خالفت المحفظةُ الحسابَ المربوط، ومعه خطوةُ حلّه */
 .su-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--warn-ink) 55%, transparent); border-radius: 14px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
@@ -5895,7 +5894,8 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su-hw-f > div, .su-hw-s > div { min-height: 0; min-width: 0; overflow: hidden; }
 .su-hw[data-compact="1"] .su-hw-f, .su-hw[data-compact="0"] .su-hw-s { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 .su-wait { width: min(100%, 300px); aspect-ratio: 1; margin: 20px auto; border-radius: 50%; }
-.su-heart { margin: 0; padding: 12px 0 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.su-c-s, .su-c-e { position: absolute; z-index: 1; top: 3px; } .su-c-s { inset-inline-start: 0; } .su-c-e { inset-inline-end: 0; }
+.su-heart { position: relative; margin: 0; padding: 12px 0 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .su-dial { position: relative; width: min(100%, 344px); aspect-ratio: 1; }
 .su-dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* (المالك 2026-12-22: «اجعل فونيكس صقر داخل الدائرة لأنّ ذراعيه متداخلةٌ مع الدائرة») — مقيسٌ على بكسلات الصورة في كلّ زوايا الرفرفة: أبعدُ طرفٍ
@@ -6077,9 +6077,9 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   .su-heart { padding-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .su-books, .su-stamp, .su-stop, .su-waves circle, .su-tip .halo, .su-say, .su-core::before, .su-mini i, .su-strip-t, .su-pane, .su-curve-b svg, .su-curve .end, .su-weeks .bar i, .su-dot, .su-pos,
+  .su-stamp, .su-stop, .su-waves circle, .su-tip .halo, .su-say, .su-core::before, .su-mini i, .su-strip-t, .su-pane, .su-curve-b svg, .su-curve .end, .su-weeks .bar i, .su-dot, .su-pos,
   .su-heart .sqe.rich.live .sqe-heart, .su-heart .sqe.rich.live .sqe-aura, .su-heart .sqe.rich.live[data-beat] .sqe-heart { animation: none; }
-  .su-books-i, .su-books button, .su-fill, .su-tip, .su-gem, .su-core, .su-hw-f, .su-hw-s, .su-ink, .su-fold-i, .su-row-i, .su-fold-b, .su-det, .su-away > i > i, .su-goal-b > i, .su-rungs li > i > i, .su-nav button, .su-ib, .su-openrow .su-go { transition: none; }
+  .duo-i, .su-fill, .su-tip, .su-gem, .su-core, .su-hw-f, .su-hw-s, .su-ink, .su-fold-i, .su-row-i, .su-fold-b, .su-det, .su-away > i > i, .su-goal-b > i, .su-rungs li > i > i, .su-nav button, .su-ib, .su-openrow .su-go { transition: none; }
 }
 
 /* ══ ‏D1127 حسابُ الوسيط ══ (المالك 2026-12-23: «شاشة الوسيط غير جميلة، أعد تصميمها بشكل احترافي وجميل»)

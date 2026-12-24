@@ -50,8 +50,8 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const own = !!acc.data?.has_own;                                       // ‏D1133
   const book = own ? "own" : "us";
   const atBroker = want === "broker" && !!owner && (linked || !bq.data), view: SaqrView = atBroker ? "broker" : "us";
-  /* ‏D1129 (صورةُ المالك 2026-12-23): فُتحت على حساب الوسيط قبل جوابه، فغاب اسمُه من الصفّ وخرج مؤشّرُه من الشاشة — وما هو مفتوحٌ يبقى في الصفّ */
-  const views = (["us", "broker"] as SaqrView[]).filter(b => b === "us" || linked || atBroker);
+  /* ‏D1129 (صورةُ المالك 2026-12-23): فُتحت على حساب الوسيط قبل جوابه، فغاب اسمُه من الصفّ وخرج مؤشّرُه من الشاشة — فما هو مفتوحٌ يبقى اسمُه في المبدّل */
+  const two = linked || atBroker;
   const q = useSaqr(book), s = q.data, ses = useSessions().data?.us, open = ses?.state === "open";
   const [tab0, setTab] = useState<UsTab>(readTab);
   const tabs = ["dash", "trade", "rules"] as UsTab[];
@@ -71,6 +71,12 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
         : [paths, value, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
+  /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — والحالُ وقراءةُ السوق في زاويتي قلب صقر */
+  const corners = ready && !s.replay && <>
+    <span className={"sq-pill su-c-s " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
+    {owner && <button type="button" className="su-ib su-c-e" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
+      <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
+  </>;
   const at = tabs.indexOf(tab);
   /* ‏D1127 (المالك 2026-12-23: «رتّبها كالبقية بثلاث تبويبات: المحفظة والصفقات والإعدادات»): الصفُّ نفسُه لكلّ محفظةٍ ولحساب الوسيط */
   const nav = (
@@ -84,13 +90,8 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
     <div className="sq su" data-role="sq" data-market="us" data-design="us" data-book={view}>
       <div className="su-top" data-role="su-top">
         <MarketSwitch value="us" onChange={setMarket} />
-        {ready && !atBroker && !s.replay && <span className="su-top-e">
-          <span className={"sq-pill " + (works ? (open ? "s-open" : "s-pre") : "s-closed")} data-role="sq-state">{works ? (open ? "يعمل الآن" : "ينتظر الجلسة") : "موقوف"}</span>
-          {owner && <button type="button" className="su-ib" onClick={() => run.mutate()} disabled={busy} data-role="sq-run" aria-label="قراءة السوق الآن" title={busy ? s.running?.msg || "يقرأ السوق" : "قراءة السوق الآن"}>
-            <RefreshCw size={16} className={busy ? "rl-spin" : ""} aria-hidden /></button>}
-        </span>}
+        {two && acc.data && <BookSwitch value={view} acct={own ? "sim" : acc.data.acct} onChange={setBook} />}
       </div>
-      {views.length > 1 && acc.data && <BookSwitch value={view} views={views} acct={own ? "sim" : acc.data.acct} onChange={setBook} />}
       {atBroker ? <div className="bk-in" data-role="su-broker" key="broker"><SaqrBroker tab={tab} nav={nav} ses={ses} /></div> : <>
       {ready && s.stopped && <div className="su-stop" role="alert" data-role="su-stop" key={book}>
         <p>{s.stopped}</p>
@@ -98,7 +99,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       </div>}
       <div className="su-body">
         {nav}
-        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
+        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} corners={corners} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
         <div key={`${book}-${tab}`} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
         </div>

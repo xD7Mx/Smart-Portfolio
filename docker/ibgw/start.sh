@@ -7,7 +7,8 @@ set -u
 MODE="${IBKR_MODE:-paper}"
 case "$MODE" in
   paper) RO="${IBKR_READONLY:-yes}" ;;
-  live)  RO=yes; [ "${IBKR_LIVE_ORDERS:-no}" = yes ] && [ -n "${IBKR_ACCT:-}" ] && RO=no ;;
+  # ‏D1151: ‏ask — سؤالُ «ماذا لو» لا تجيبه بوّابةُ قراءة، فتُفتح له البوّابةُ دقائقَ والوسيطُ مغلق: لا يقبل أمراً إلا بـyes (‏bridge.py ‏orders_on)
+  live)  RO=yes; case "${IBKR_LIVE_ORDERS:-no}" in yes) [ -n "${IBKR_ACCT:-}" ] && RO=no ;; ask) RO=no ;; esac ;;
   *) echo "✘ وضعٌ غيرُ معروف — IBKR_MODE=$MODE مرفوض"; exit 64 ;;
 esac
 case "$RO" in yes|no) ;; *) RO=yes ;; esac

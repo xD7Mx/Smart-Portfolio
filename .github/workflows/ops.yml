@@ -175,8 +175,8 @@ jobs:
           IBKR_PAPER_USER: ${{ inputs.task == 'ibkr_setup' && secrets.IBKR_PAPER_USER || '' }}
           IBKR_PAPER_PASS: ${{ inputs.task == 'ibkr_setup' && secrets.IBKR_PAPER_PASS || '' }}
           # ‏D1101: وسرّا الحساب الأساسيّ لا يصلان إلا خطوةَ ربطه وحدها (‏live في probe_name)
-          IBKR_LIVE_USER: ${{ inputs.task == 'ibkr_setup' && inputs.probe_name == 'live' && secrets.IBKR_LIVE_USER || '' }}
-          IBKR_LIVE_PASS: ${{ inputs.task == 'ibkr_setup' && inputs.probe_name == 'live' && secrets.IBKR_LIVE_PASS || '' }}
+          IBKR_LIVE_USER: ${{ inputs.task == 'ibkr_setup' && (inputs.probe_name == 'live' || inputs.probe_name == 'live-ask') && secrets.IBKR_LIVE_USER || '' }}
+          IBKR_LIVE_PASS: ${{ inputs.task == 'ibkr_setup' && (inputs.probe_name == 'live' || inputs.probe_name == 'live-ask') && secrets.IBKR_LIVE_PASS || '' }}
         run: |
           cd ~/Smart-Portfolio
           # ‏D1101: ومتى رُبط الحسابُ الأساسيّ لا يخرج من أيّ مهمّةٍ مبلغ — سجلُّ المهمّة يراه كلُّ أحد. ومهامُّ أسعار السوق لا تقرأ الحساب
@@ -449,7 +449,8 @@ jobs:
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               # ‏D1101: ‏live الحسابُ الأساسيُّ قراءةً · live-orders أوامرُه · live-readonly إيقافُها — وكلُّ خطوةٍ بقرارٍ من المالك
               # ‏D1113: ‏word كلمةُ المالك ليومٍ واحد — يُربط قبل اكتمال عشر صفقات الامتحان
-              case "$P" in ""|link|smoke|word|live|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو word أو live أو live-orders أو live-readonly"; exit 2 ;; esac
+              # ‏D1151: ‏live-ask يسأل الأساسيَّ بلا أمرٍ ويعود إلى التجريبيّ وحده
+              case "$P" in ""|link|smoke|word|live|live-ask|live-orders|live-readonly) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — link أو smoke أو word أو live أو live-ask أو live-orders أو live-readonly"; exit 2 ;; esac
               bash scripts/ops/ibkr_setup.sh "${P:-link}" ;;
             ibkr_order_test)
               # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)
