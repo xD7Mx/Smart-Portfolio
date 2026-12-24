@@ -155,7 +155,7 @@ async def step(now: datetime | None = None) -> None:
     late = (now - at).total_seconds() > LATE_S
     if not late and not (isinstance(S, (int, float)) and isinstance(vol, (int, float)) and S > 0 and vol > 0):
         return                                                    # السعرُ لم يصل — فالدقائقُ الخمسُ التالية، حتى يفوت
-    K = float(round((S if not late else c) * (1 - FAR)))
+    K = HU.free(SYM, day, float(round((S if not late else c) * (1 - FAR))))
     est = None if late else round(price(S, K, vol, (now - clock[0]).total_seconds() / 3600), 2)
     row = {"id": f"{day}-{SYM}", "date": day, "at": at.isoformat(), "contract": f"{SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": SYM, "type": "put", "strike": K, "expiry": day, "t": None,
            "S": c if late else S, "vol": vol, "est": est, "qty": 1, "ask": None if late else round(est * (1 + OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "opened": now.isoformat(),

@@ -259,6 +259,20 @@ r = d["rows"][0]
 sells = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("gat")) for o in A.log if o["side"] == "SELL"]
 check(len(d["rows"]) == 1 and not d["pairs"] and r["type"] == "put" and r["strike"] == round(r["S"] * .9975) and r["at"] == tr.isoformat() and sells == [("tx", "MKT", "20261229 15:55:00 US/Eastern")] and r["bk"]["state"] == "exits" and d["cash"] == 250,
       "٤ بوتٌ واحدٌ على SPY بلا هدفٍ ولا وقف، وبيعُه 15:55 مودَعٌ عند IBKR", (r["strike"], r["est"], r["ask"], sells))
+keep, kept = CV.load(), FL.load()                                 # ‏D1167: وبوتُ التدفّق على العقد نفسِه وبيعُه مودَع ⇐ الدرجةُ التي تليه، ومتى خرج فالعقدُ نفسُه
+flow = {"symbol": "SPY", "expiry": "2026-12-29", "strike": r["strike"], "date": "2026-12-29", "type": "put", "id": "x"}
+got = []
+for state in ("exits", "sent", "closed", "skipped"):
+    FL.save({**kept, "rows": [{**flow, "bk": {"sleeve": "flow", "state": state}}]})
+    CV.save({**keep, "rows": []})
+    got.append((HU.free("SPY", "2026-12-29", r["strike"]), HU.free("SPY", "2026-12-30", r["strike"])))
+FL.save({**kept, "rows": [{**flow, "bk": {"sleeve": "flow", "state": "exits"}}, {**flow, "strike": r["strike"] - 1, "bk": {"sleeve": "flow", "state": "open"}}]})
+got.append(HU.free("SPY", "2026-12-29", r["strike"]))
+FL.save(kept)
+CV.save(keep)
+K = r["strike"]
+check(got == [(K - 1, K), (K - 1, K), (K, K), (K, K), K - 2] and "HU.free(FL.SYM, day, " in Path(CV.__file__).read_text(encoding="utf-8") and "HU.free(SYM, day, " in Path(FL.__file__).read_text(encoding="utf-8"),
+      "٤أ وما اختاره بوتُ التدفّق وبيعُه مودَعٌ لا يُشترى ثانيةً: لا يقبل الوسيطُ أمرين على جهتي عقدٍ واحد — فالدرجةُ التي تليه", got)
 A.bid = 2.4
 d = run(A, down, start="15:51", fresh=False)
 b = d["rows"][0]["bk"]

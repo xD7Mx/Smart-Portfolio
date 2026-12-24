@@ -69,6 +69,17 @@ def _own() -> dict:
     return {"market": "us", "acct": st.get("acct"), "settings": st.get("settings") or {}, "bk_meta": {"held": BM.meta(st).get("held")}, "positions": [], "log": []}
 
 
+def free(sym: str, day: str, K: float, step: int = -1) -> float:
+    """‏D1167: مسارا البوت على SPY قد يختاران العقدَ نفسَه، وبيعُ الأوّل مودَعٌ عند IBKR إلى 15:55 — فترفض شراءَ الثاني (الرمز 201: لا أمران على جهتي عقدٍ واحد). فيأخذ الثاني
+    الدرجةَ التي تليه."""
+    from app.services import broker_cvd as CV
+    from app.services import broker_flow as FL
+    held = {r["strike"] for d in (CV.load(), FL.load()) for r in d["rows"] if r["symbol"] == sym and r["expiry"] == day and r["bk"]["state"] not in BM.TERMINAL}
+    while K in held:
+        K += step
+    return K
+
+
 def halted(load=load) -> list[str]:
     """أوقف المالكُ الأوامر أو فكّ الربط ⇐ علاماتُ المشتريات المعلّقة لتُلغى معه."""
     return [r["bk"]["ref"] for r in _live_rows(load()) if r["bk"]["state"] == "sent"]

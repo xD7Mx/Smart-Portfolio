@@ -373,7 +373,7 @@ async def step(now: datetime | None = None) -> None:
             return await said("لا يكفي الرصيد لأمر اليوم.")
         await said(None, pairs={**base, **g, "by": by, "n": d["n"], "id": f"{day}-g", "exp": day, "end": clock[1].isoformat(), "right": "P", "spx": round(px, 2), "state": "retry", "ref": BM.ref("cvd", f"{day}-g", "in")})
     else:
-        K = float(round(S * (1 - RED)))
+        K = HU.free(FL.SYM, day, float(round(S * (1 - RED))))
         est = round(_opt(S, K, FL.span(vol, hours), False) * 1.01 + .005, 2)
         await said(None, rows={**base, "id": f"{day}-r", "contract": f"{FL.SYM}{day[2:].replace('-', '')}P{int(K * 1000):08d}", "symbol": FL.SYM, "type": "put", "strike": K, "expiry": day, "t": None, "S": S, "est": est, "qty": 1,
                                "ask": round(est * (1 + FL.OVER) + .02, 2), "take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST, "bk": {"sleeve": "cvd", "state": "new"}})
