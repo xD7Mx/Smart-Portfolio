@@ -239,6 +239,30 @@ def trend():
         print("  " + " · ".join(k) + ": " + v)
 
 
+def flow():
+    """والشرطُ الأسبوعيُّ على مسار التدفّق المؤكَّد (‏D1156): السبعةُ كلُّها على الهبوط بين 10:00 و14:00 ⇐ بوت."""
+    V = O.vix()
+    keys = sorted(V)
+    for name in ("SPY-old", "QQQ-old", "SPY", "QQQ", "IWM", "DIA"):
+        if not os.path.exists(os.path.join(O.BARS, name + ".csv.gz")):
+            continue
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, n, F = {"QQQ": 670.0, "IWM": 266.0, "DIA": 480.0}.get(name[:3], 738.0), len(ds), chart(ds, A, C, pv)
+        m = tot <= -7
+        m[:, :5] = m[:, 54:] = False
+        i = np.where(m.any(1) & (np.arange(n) >= 200))[0]
+        k = m[i].argmax(1)
+        for nm in ("هايكن آشي الأسبوع", "خطُّ 200", "خطُّ 50", "هايكن آشي اليوم"):
+            out = []
+            for w, lb in ((-1, "هابط"), (1, "صاعد")):
+                u = F[nm][i] == w
+                q, q1 = put(A, C, sg, i[u], k[u], px)[1], put(A, C, sg, i[u], k[u], px, 1.1)[1]
+                out.append(f"{lb} {u.sum()}ي {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.0f}٪ (t {t(q):+.1f}) أغلى بـ10٪ {100 * q1.mean():+.0f}٪")
+            print(f"  التدفّق · {name} · {nm}: " + " | ".join(out))
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -276,4 +300,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines}.get(os.environ.get("PART"), trend)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend}.get(os.environ.get("PART"), flow)()
