@@ -110,6 +110,31 @@ def main():
                 if nm.startswith("اتّفاقُ الهبوط") and dear == 1:
                     print("    بالسنة " + " ".join(f"{y}:{100 * r[yr[i] == y].mean():+.0f}({(yr[i] == y).sum()})" for y in np.unique(yr[i])))
 
+        put_exit(A, C, sg, np.where((tot <= -7)[:, 5:54].any(1), (tot <= -7)[:, 5:54].argmax(1) + 5, -1), yr, px)
+
+
+def put_exit(A, C, sg, f, yr, px):
+    """بوتُ التدفق وحده (دون السعر 0.3٪): خروجُه المعمولُ به (أربعةُ أمثال الثمن أو 15:45) أمام إمساكه إلى الإغلاق."""
+    f[:120] = -1
+    i = np.where(f >= 0)[0]
+    k = f[i]
+    g, K = px / A[i, k + 1, 0], np.full(len(i), round(px * .997))
+    sm = lambda s: s * (1 - .08 * np.clip(np.log(K / px) / s, -2.5, 2.5))                    # noqa: E731
+    p = opt(px, K, sm(sg[i, k]), False)
+    c, out = 100 * (p + np.maximum(.01, .01 * p)), np.full(len(i), np.nan)
+    for j in range(7, 75):                                                                     # من الشمعة التالية إلى 15:45
+        on = np.isnan(out) & (j > k)
+        s = sg[i, j]
+        v = 100 * opt(g * C[i, j], K, s * (1 - .08 * np.clip(np.log(K / (g * C[i, j])) / s, -2.5, 2.5)), False)
+        out = np.where(on & (v >= 4 * c), 4 * c, out)
+        if j == 74:
+            out = np.where(np.isnan(out), np.maximum(v - np.maximum(1, .01 * v), 0), out)
+    for nm, v in (("هدفٌ أربعةُ أمثال أو 15:45 (المعمولُ به)", out), ("إلى الإغلاق بلا هدف", 100 * np.maximum(K - g * C[i, 77], 0))):
+        r = (v - c - 2.29 - np.where(v > 0, 2.29, 0)) / c
+        half = np.median(yr[i])
+        print(f"  بوتُ التدفق وحده · {nm}: {len(r)}، ثمن {np.median(c):.0f}$، نجح {100 * (r > 0).mean():.0f}٪، {100 * r.mean():+.1f}٪ (t {r.mean() / r.std() * len(r) ** .5:+.1f})، "
+              f"بلا أفضل 3٪ {100 * np.sort(r)[:-max(3, int(.03 * len(r)))].mean():+.0f} · النصفان {100 * r[yr[i] <= half].mean():+.0f} و{100 * r[yr[i] > half].mean():+.0f}")
+
 
 if __name__ == "__main__":
     main()
