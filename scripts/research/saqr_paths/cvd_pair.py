@@ -212,18 +212,25 @@ def trend():
         every = np.ones((n, 78), bool)
         for sd, W in ((1, "صعود"), (-1, "هبوط")):
             c = np.where(sig == sd, True, False)
-            for nm, ks in (("200", ("200",)), ("50", ("50",)), ("أسبوع", ("أسبوع",)), ("50+أسبوع", ("50", "أسبوع")), ("200+50+أسبوع", ("200", "50", "أسبوع")), ("50+أسبوع+يوم", ("50", "أسبوع", "يوم")), ("20+50+أسبوع+يوم", ("20", "50", "أسبوع", "يوم"))):
-                m = np.logical_and.reduce([f[x] == sd for x in ks])
-                for ent, b in (("كلَّ يوم", every), ("بلونه", c), ("ما لم يعاكسه لون", every & ~((sig == -sd).any(1))[:, None])):
-                    if ent == "ما لم يعاكسه لون" and nm != "50+أسبوع":
-                        continue
+            late = np.zeros((n, 78), bool)
+            late[:, HI - 1] = ~(sig[:, LO:HI] == -sd).any(1)                # 12:00، وما ظهر عكسُه حتى حينها — لا بقيّةَ اليوم
+            for nm, ks in (("50+أسبوع", ("50", "أسبوع")), ("50+أسبوع+يوم", ("50", "أسبوع", "يوم")), ("بلا شرط", ())):
+                m = np.logical_and.reduce([f[x] == sd for x in ks]) if ks else np.ones(n, bool)
+                for ent, b, out in (("كلَّ يوم", every, 0), ("كلَّ يوم، ويُغلق متى انقلب اللون", every, 1), ("12:00 ما لم يعاكسه لون", late, 0), ("بلونه", c, 0), ("بلونه، ويُغلق متى انقلب", c, 1)):
                     i, k = first(b)
                     u = m[i] & (i >= 200)
                     i, k = i[u], k[u]
-                    cc, p = (pair(A, C, sg, i, k, px, 2, dear=.93) if sd > 0 else bear(A, C, sg, i, k, px, 2, dear=1.0))
+                    cc, p = (pair(A, C, sg, i, k, px, 2, dear=.93) if sd > 0 else bear(A, C, sg, i, k, px, 2))
                     cc, p = cc + 3, p - 3
+                    if out:                                                  # أوّلُ شمعةٍ بعد الدخول يصير فيها اللونُ عكسَه حتى 15:50: يُباع بافتتاح التالية، بخمسة سنتاتٍ دون السعر وعمولة
+                        x = np.array([next((j for j in range(q + 1, 76) if sig[d, j] == -sd), 0) for d, q in zip(i, k)])
+                        w0, g = np.maximum(sg[i, k], 1e-5) * (.93 if sd > 0 else 1), px / A[i, k + 1, 0]
+                        K, w = np.round(px * np.exp(-sd * .5 * w0)), np.maximum(sg[i, x], 1e-5)
+                        S = g * A[i, np.minimum(x + 1, 77), 0]
+                        v = opt(S, K - 2, w, True) - opt(S, K, w, True) if sd > 0 else opt(S, K + 2, w, False) - opt(S, K, w, False)
+                        p = np.where(x > 0, 100 * np.clip(v - .05, 0, 2) - FEE - cc, p)
                     R.setdefault((W, nm, ent), {})[name] = (p / cc, len(i) / (n - 200) * 252, p)
-                    if sd > 0 and nm in ("50+أسبوع", "أسبوع") and ent != "بلونه":
+                    if sd > 0 and nm != "بلا شرط":
                         G[nm, ent, name] = scale(n, i, cc, p)
     print("══ عقدان في جهة الشارت · بسعرٍ متحفّظ · الأعمدة: " + " | ".join(names))
     for k, v in R.items():
