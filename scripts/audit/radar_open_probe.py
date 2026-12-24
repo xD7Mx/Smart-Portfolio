@@ -112,5 +112,40 @@ async def main():
         if a["symbol"] == "COIN" and a["type"] == "call" and a["strike"] in (100, 101) and a["expiry"] == "2026-12-31":
             print(f"  {when(a).astimezone(NY):%m-%d %H:%M} كول {a['strike']:g} بـ{a['entry']} · مالٌ {a['prem'] / 1e6:.2f} مليون · السهم {a['mv']:+.1f}٪ · أجلٌ {a['d']} · أعلاه {max(x for _, x in a['ticks']) / a['entry']:.2f} آخرُه {a['ticks'][-1][1] / a['entry']:.2f}")
 
+    print("══ ٦ · خفضُ حدّ المال مع حركة السهم — ×2 بلا وقف")
+    for pm in (2.5e5, 5e5, 7.5e5, 1e6, 2e6):
+        for mv in (2, 3, 4):
+            print(f"  مالٌ {pm / 1e6:g} مليون وحركةُ {mv}٪: " + " || ".join(f"{k} في اليوم: {say(rule(prem=pm, mv=mv, k=k), 2.0)}" for k in (3, 5, 99)))
+
+    def exit_at(a, tp):
+        """(وقتُ البيع، ثمنُه): الهدفُ أو آخرُ سعرٍ مسجَّل — وما لم يخرج بعدُ يُقوَّم به."""
+        last = (None, None)
+        for t, px in a["ticks"]:
+            if when(a).strftime("%Y-%m-%dT%H:%M") < t <= a["expiry"] + "T20:45":
+                last = (t, px)
+                if px >= a["entry"] * tp:
+                    return t, a["entry"] * tp
+        return last
+    print("══ ٧ · حسابٌ من 250$: يشتري ما يكفيه مالُه بترتيب التنبيه، وحصّةُ كلّ عقدٍ من المال الحاضر")
+    for pm, tp, share, ask in ((1e6, 2.0, 1.0, 3.5), (1e6, 2.0, .5, 3.5), (2e6, 2.0, 1.0, 3.5), (2e6, 2.0, .5, 3.5), (1e6, 1.5, 1.0, 3.5), (1e6, 3.0, 1.0, 3.5), (1e6, 2.0, 1.0, 2.4), (1e6, 2.0, .34, 3.5)):
+        cash, held, log = 250.0, [], []
+        for a in [a for _, v in sorted(rule(prem=pm, ask=ask).items()) for a in v]:
+            now = when(a).strftime("%Y-%m-%dT%H:%M")
+            for h in [h for h in held if h[0] <= now]:
+                held.remove(h)
+                cash += h[1]
+            one = a["entry"] * (1 + COST) * 100
+            t, px = exit_at(a, tp)
+            eq = cash + sum(h[2] for h in held)
+            n = int((min(cash, max(eq * share, one if one + ORDER <= cash else 0)) - ORDER) // one)
+            if n < 1 or t is None:
+                log.append(f"{a['symbol']}×0")
+                continue
+            cash -= n * one + ORDER
+            got = max(0.0, n * px * (1 - COST) * 100 - ORDER) if px * 100 * n > ORDER else 0.0
+            held.append((t, got, n * one))
+            log.append(f"{a['symbol']}×{n}={got - n * one - ORDER:+.0f}")
+        print(f"  مالٌ {pm / 1e6:g}م هدف ×{tp:g} حصّة {share:.0%} سعرٌ إلى {ask}: 250 ← {cash + sum(h[1] for h in held):.0f}$ · " + " ".join(log))
+
 
 asyncio.run(main())
