@@ -18,5 +18,8 @@ async def main():
     m = (st.get("rng_meta") or {}).get("next") or {}
     print("القرارُ يقرؤها:", "tired" in __import__("inspect").getsource(RG.decide), "· المسارُ مفعَّل:", RG.on(st), "· صقر يعمل:", bool(st.get("on")), "· الجلسةُ القادمة:", m.get("date"), m.get("at"), "عند", m.get("line"))
 
+    print("D1148 ليلةُ 24 ديسمبر عطلةٌ طويلة:", RG.far("2026-12-24", "2026-12-28"), "· وليلةُ 28:", RG.far("2026-12-28", "2026-12-29"))
+    src = __import__("inspect").getsource(RG.decide)
+    print("D1149 يُقرأ ما لم يُسوَّ من أسهم الارتداد:", "unsettled(" in src, "· منه الليلة:", RG.unsettled(st, now.date().isoformat()))
 
 asyncio.run(main())
