@@ -383,6 +383,55 @@ def mix():
         print(f"  {k}: " + " | ".join(v))
 
 
+def points():
+    """«خلطة موزونة»: لكلّ شمعةٍ من 10:10 إلى 14:00 عددُ القراءات الخضراء من ثمانٍ معروفةٍ في الرسم؛ كم ينجح عقدا الصعود عند كلّ عدد؟ والأوزانُ تُتعلَّم من نصف السنين وتُمتحن على النصف الآخر."""
+    import rsi_trend as RT
+    V = O.vix()
+    keys = sorted(V)
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    nm = ["لونُ CVD", "دايفرجنس خفيّ", "الأسبوع", "RSI فوق 50", "RSI فوق متوسّطه", "فوق خطّ 200", "فوق المحور", "فوق إغلاق أمس"]
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        wk = chart(ds, A, C, pv)["هايكن آشي الأسبوع"]
+        X, last = M.bars(A, 1)
+        tr = np.sign(X[:, 3] - RT.ema(X[:, 3], 200))
+        F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], tr, L=3, keep=3)
+        y = np.r_[np.nan, C[:-1, 77]][:, None]
+        Z = np.stack([sig > 0, F["DH2"][last] > 0, np.repeat((wk > 0)[:, None], 78, 1), F["R50"][last] > 0, F["RT"][last] > 0, tr[last] > 0, C[:, :78] > np.asarray(pv)[:, None], C[:, :78] > y], 2).astype(float)
+        day = np.where(np.arange(n) >= 200)[0]
+        S = Z.sum(2)
+        o = []
+        for k in range(3, 9):
+            b = S[day] >= k
+            b[:, :LO] = b[:, 53:] = False
+            g = b.any(1)
+            i = day[g]
+            if len(i) < 25:
+                continue
+            cc, p = pair(A, C, sg, i, b[g].argmax(1), px, 2, dear=.97)
+            q = (p - 3) / (cc + 3)
+            o.append(f"≥{k}: {len(i) / len(day) * 252:.0f}/سنة {100 * (q > 0).mean():.0f}٪ {100 * q.mean():+.1f}٪ ({t(q):+.1f})")
+        print(f"══ {name} · عددُ القراءات الخضراء من 8: " + " · ".join(o))
+        rows = []                                                             # نقطةٌ كلَّ نصف ساعة ⇐ انحدارٌ على النصف الأوّل ثمّ الثاني
+        for j in range(LO, 53, 6):
+            cc, p = pair(A, C, sg, day, np.full(len(day), j), px, 2, dear=.97)
+            rows.append(np.c_[day, np.full(len(day), j), Z[day, j], (p - 3) / (cc + 3)])
+        R = np.vstack(rows)
+        half = np.median(day)
+        for tag, tr_, te in (("يتعلّم من الأولى ويُمتحن على الثانية", R[:, 0] < half, R[:, 0] >= half), ("والعكس", R[:, 0] >= half, R[:, 0] < half)):
+            G = np.c_[np.ones(len(R)), R[:, 2:10]]
+            w = np.linalg.solve(G[tr_].T @ G[tr_] + 50 * np.diag([0] + [1] * 8), G[tr_].T @ R[tr_, 10])
+            z = G @ w
+            cut = np.quantile(z[tr_], .85)
+            T = R[te & (z >= cut)]
+            T = T[np.lexsort((T[:, 1], T[:, 0]))]
+            f = T[np.unique(T[:, 0], return_index=True)[1]]
+            print(f"   {tag}: {len(f)} يوماً {100 * (f[:, 10] > 0).mean():.0f}٪ {100 * f[:, 10].mean():+.1f}٪ ({t(f[:, 10]):+.1f}) · الأوزان " + " ".join(f"{a} {100 * b:+.0f}" for a, b in zip(nm, w[1:])))
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -420,4 +469,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden}.get(os.environ.get("PART"), mix)()
+    {"weekly": weekly, "main": main, "lines": lines, "trend": trend, "flow": flow, "rsis": rsis, "hidden": hidden, "mix": mix}.get(os.environ.get("PART"), points)()
