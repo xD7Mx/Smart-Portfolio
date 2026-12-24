@@ -147,5 +147,27 @@ async def main():
             log.append(f"{a['symbol']}×{n}={got - n * one - ORDER:+.0f}")
         print(f"  مالٌ {pm / 1e6:g}م هدف ×{tp:g} حصّة {share:.0%} سعرٌ إلى {ask}: 250 ← {cash + sum(h[1] for h in held):.0f}$ · " + " ".join(log))
 
+    print("══ ٨ · طلبٌ تحت السعر كالمنافس (سعرُ العقد 0.80$ وطلبُه 0.70$ ووقفُه 0.40$): يُنفَّذ متى نزل إليه في يومه")
+    pool = [a for _, v in sorted(rule(prem=1e6).items()) for a in v]
+    for name, group in (("عقودُ القاعدة", pool), ("كلُّ ما فوق مليونٍ إلى 3.5$", [a for a in al if a["prem"] >= 1e6 and a["entry"] <= 3.5 and a["d"] <= 14 and 615 <= a["ny"] <= 900]), ("ليومه نفسِه، من 100 ألف", [a for a in al if a["d"] == 0 and a["entry"] <= 3.5 and a["prem"] >= 1e5 and 615 <= a["ny"] <= 900])):
+        for f in (1.03, .95, .9, .875, .8, .7, .6):
+            for tp, sl in ((2.0, None), (2.0, .57), (1.5, None)):
+                res = []
+                for a in group:
+                    t0, lim = when(a).strftime("%Y-%m-%dT%H:%M"), a["entry"] * f
+                    x = [(t, p) for t, p in a["ticks"] if t0 < t <= a["expiry"] + "T20:45"]
+                    i = 0 if f > 1 else next((i for i, (t, p) in enumerate(x) if t[:10] == t0[:10] and p <= lim), None)
+                    x = x if f > 1 else [] if i is None else x[i + 1:] or x[i:]
+                    if not x:
+                        continue
+                    last = x[-1][1]
+                    for _, p in x:
+                        if (sl and p <= lim * sl) or p >= lim * tp:
+                            last = min(p, lim * tp)
+                            break
+                    res.append(100 * ((last * (1 - COST) - 2 * ORDER / 100) / lim - 1))
+                if res:
+                    print(f"  {name} · طلبٌ ×{f:g} هدف ×{tp:g}{' ووقف' if sl else ''}: نُفّذ {len(res)} من {len(group)} · نجح {100 * sum(r > 0 for r in res) / len(res):.0f}٪ · {sum(res) / len(res):+.0f}٪ للمنفَّذ")
+
 
 asyncio.run(main())
