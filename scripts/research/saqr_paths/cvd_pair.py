@@ -187,6 +187,51 @@ def weekly():
                 print(f"     وعقدا الصعود: نجح {100 * (x > 0).mean():.0f}٪ {100 * x.mean():+.1f}٪ (t {t(x):+.1f})")
 
 
+def bear(A, C, sg, i, k, px, wd, off=.5, dear=1.0):
+    """عقدا الهبوط — صورةُ عقدَي الصعود: يربحان ما لم يصعد المؤشّرُ نصفَ حركته. ‏(الكلفة، الصافي) بالدولار."""
+    w = np.maximum(sg[i, k], 1e-5) * dear
+    K = np.round(px * np.exp(off * w))
+    S, e = np.full(len(i), px), px / A[i, k + 1, 0] * C[i, 77]
+    buy = 100 * (opt(S, K + wd, w, False) - opt(S, K, w, False) + .02) + FEE
+    return buy, 100 * np.clip(K + wd - e, 0, wd) - buy
+
+
+def trend():
+    """دخولٌ كلَّ يومٍ في جهة الشارت وحدَه عند 10:10: فوق الخطّ عقدا الصعود، وتحته عقدا الهبوط — والسعرُ متحفّظ (عقدا البيع أرخصُ بـ7٪ في الأسبوع الصاعد، وخمسةُ سنتاتٍ فوق السعر)."""
+    V = O.vix()
+    keys, R = sorted(V), {}
+    names = [x for x in ("SPY", "QQQ", "SPY-old", "QQQ-old", "IWM", "DIA") if os.path.exists(os.path.join(O.BARS, x + ".csv.gz"))]
+    G = {}
+    for name in names:
+        ds, A, C, tot, sg, pv = Q.model(name, V, keys)
+        if len(ds) < 400:
+            continue
+        px, sig, n = {"QQQ": 670.0, "IWM": 266.0, "DIA": 480.0}.get(name[:3], 738.0), signal(A, tot, back=40), len(ds)
+        F, yr = chart(ds, A, C, pv), np.array([d.year for d in ds])
+        f = {"200": F["خطُّ 200"], "50": F["خطُّ 50"], "20": F["خطُّ 20"], "أسبوع": F["هايكن آشي الأسبوع"], "يوم": F["هايكن آشي اليوم"]}
+        every = np.ones((n, 78), bool)
+        for sd, W in ((1, "صعود"), (-1, "هبوط")):
+            c = np.where(sig == sd, True, False)
+            for nm, ks in (("200", ("200",)), ("50", ("50",)), ("أسبوع", ("أسبوع",)), ("50+أسبوع", ("50", "أسبوع")), ("200+50+أسبوع", ("200", "50", "أسبوع")), ("50+أسبوع+يوم", ("50", "أسبوع", "يوم")), ("20+50+أسبوع+يوم", ("20", "50", "أسبوع", "يوم"))):
+                m = np.logical_and.reduce([f[x] == sd for x in ks])
+                for ent, b in (("كلَّ يوم", every), ("بلونه", c), ("ما لم يعاكسه لون", every & ~((sig == -sd).any(1))[:, None])):
+                    if ent == "ما لم يعاكسه لون" and nm != "50+أسبوع":
+                        continue
+                    i, k = first(b)
+                    u = m[i] & (i >= 200)
+                    i, k = i[u], k[u]
+                    cc, p = (pair(A, C, sg, i, k, px, 2, dear=.93) if sd > 0 else bear(A, C, sg, i, k, px, 2, dear=1.0))
+                    cc, p = cc + 3, p - 3
+                    R.setdefault((W, nm, ent), {})[name] = (p / cc, len(i) / (n - 200) * 252, p)
+                    if sd > 0 and nm in ("50+أسبوع", "أسبوع") and ent != "بلونه":
+                        G[nm, ent, name] = scale(n, i, cc, p)
+    print("══ عقدان في جهة الشارت · بسعرٍ متحفّظ · الأعمدة: " + " | ".join(names))
+    for k, v in R.items():
+        print(f"  {' · '.join(k)}: " + " | ".join(f"{v[x][1]:.0f}/سنة {100 * (v[x][0] > 0).mean():.0f}٪ {v[x][2].mean():+.1f}$ {100 * v[x][0].mean():+.1f}٪ (t {t(v[x][0]):+.1f})" if x in v and len(v[x][0]) > 24 else "—" for x in names))
+    for k, v in G.items():
+        print("  " + " · ".join(k) + ": " + v)
+
+
 def main():
     V = O.vix()
     keys = sorted(V)
@@ -224,4 +269,4 @@ def main():
 
 
 if __name__ == "__main__":
-    {"weekly": weekly, "main": main}.get(os.environ.get("PART"), lines)()
+    {"weekly": weekly, "main": main, "lines": lines}.get(os.environ.get("PART"), trend)()
