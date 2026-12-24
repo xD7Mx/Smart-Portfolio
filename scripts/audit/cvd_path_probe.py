@@ -15,6 +15,7 @@ from app.services.market_data import market_service as M            # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 SIDE = {1: "أخضر", -1: "أحمر", 0: "بلا لون"}
+WEEK = {1: "صاعد", -1: "هابط", 0: "لا يُعرف"}                        # ‏D1161
 
 
 async def main():
@@ -29,7 +30,7 @@ async def main():
             continue
         t, s, c, err = CV.look([b for b in bars if str(b["date"])[:10] <= d.isoformat()], at)
         end = D[d][max(D[d])][3]
-        print(f"  {d} ({len(D[d])} شمعة): {err or SIDE[s]}" + (f" عند {t.astimezone(NY):%H:%M} · SPY {c:.2f} ثمّ الإغلاق {end:.2f} ({100 * (end / c - 1):+.2f}٪)" if t else ""))
+        print(f"  {d} ({len(D[d])} شمعة): {err or SIDE[s]}" + (f" عند {t.astimezone(NY):%H:%M} · SPY {c:.2f} ثمّ الإغلاق {end:.2f} ({100 * (end / c - 1):+.2f}٪)" if t else "") + f" · الأسبوع {WEEK[CV.week(bars, at)]}")
     q = await must_quotes([FL.SYM, RG.IDX, RG.VOL]) or {}
     x, v = ((q.get(k) or {}).get("regularMarketPrice") for k in (RG.IDX, RG.VOL))
     print(f"المؤشّر {x} · خوفُ اليوم الواحد {v}")
