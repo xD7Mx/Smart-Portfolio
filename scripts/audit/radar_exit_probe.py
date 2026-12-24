@@ -120,5 +120,49 @@ async def main():
                 tn = lambda a: turn(ha[a["symbol"] if who == "السهم" else "QQQ", m], when(a).strftime("%Y-%m-%dT%H:%M"), a["sg"], n)   # noqa: E731,B023
                 print(f"  {who} {n} شموع {m}د: " + " || ".join(f"{lab} {say(g, lambda a: play(a, tp, tn(a), c))}" for lab, tp, c in (("×2 ويقطع الخاسر", 2.0, "خاسر"), ("×2 ويخرج عند كلّ انعكاس", 2.0, "كلّ"), ("بلا هدفٍ ويبيع الرابح", None, "رابح"))))   # noqa: B023
 
+    print("══ هل ترْكُ الرابح حقيقيٌّ أم صنعه عقدٌ واحد؟ (بعد بلوغ العتبة يُباع عند أوّل انعكاس، ولا هدفَ ثابتاً)")
+
+    def run(a, tn, arm, floor):
+        """arm: مضاعفٌ يُسلّح الخروج متى بلغه السعرُ مرّةً · floor: مضاعفٌ لا ينزل تحته بعد التسلّح."""
+        t0, buy, last, on = when(a).strftime("%Y-%m-%dT%H:%M"), a["entry"] * (1 + COST), None, False
+        turns, i = list(tn), 0
+        for t, px in a["ticks"]:
+            if t <= t0 or t > a["expiry"] + "T20:45":
+                continue
+            last, hit, was = px, False, on
+            while i < len(turns) and turns[i] <= t:
+                hit, i = True, i + 1
+            on = on or px >= a["entry"] * arm
+            if was and (hit or (floor and px <= a["entry"] * floor)):
+                break
+        return None if last is None else 100 * ((last * (1 - COST) - 2 * ORDER / 100) / buy - 1)
+
+    def line(group, f):
+        w = [(a["date"], r, play(a, 2.0, [], "كلّ")) for a in group if (r := f(a)) is not None]
+        v, by = sorted(r for _, r, _ in w), defaultdict(float)
+        for d, r, _ in w:
+            by[d] += r
+        n, best = len(v), max(by, key=by.get)
+        rest = [r for d, r, _ in w if d != best]
+        df = [r - b for _, r, b in w]
+        m = sum(df) / n
+        sd = (sum((x - m) ** 2 for x in df) / max(1, n - 1)) ** .5
+        late = [r for d, r, _ in w if d > "2026-12-18"]
+        return (f"نجح{100 * sum(r > 0 for r in v) / n:.0f} {sum(v) / n:+.0f}٪ وسيطُه {v[n // 2]:+.0f} · بلا أعلى عقد {sum(v[:-1]) / (n - 1):+.0f} وبلا أعلى اثنين {sum(v[:-2]) / (n - 2):+.0f} وبلا أحسن يوم {sum(rest) / max(1, len(rest)):+.0f}"
+                f" · أخضر{sum(x > 0 for x in by.values())}/{len(by)} · بعد18 {sum(late) / max(1, len(late)):+.0f} · الفرقُ عن ×2 {m:+.0f} (t {m / sd * n ** .5 if sd else 0:.1f}، تحسّن {sum(x > .5 for x in df)} وساء {sum(x < -.5 for x in df)}) · أعلاها {v[-1]:+.0f}")
+    for name, g in (("القاعدة", rule), ("الأوسع", once)):
+        print(f"  {name} · ×2: " + line(g, lambda a: play(a, 2.0, [], "كلّ")))
+        for tp in (1.5, 3.0, 4.0):
+            print(f"  {name} · هدف ×{tp:g}: " + line(g, lambda a: play(a, tp, [], "كلّ")))   # noqa: B023
+        for m, n in ((5, 6), (15, 1), (15, 2), (30, 1)):
+            for arm, floor in ((1.5, None), (1.5, 1.25), (2.0, None), (2.0, 1.6)):
+                print(f"  {name} · {n}×{m}د بعد ×{arm:g}{f' وأرضيّة ×{floor:g}' if floor else ''}: " + line(g, lambda a: run(a, turn(ha[a["symbol"], m], when(a).strftime("%Y-%m-%dT%H:%M"), a["sg"], n), arm, floor)))   # noqa: B023
+    print("══ عقودُ القاعدة واحداً واحداً (×2 ← ثمّ 15د بعد ×2)")
+    for a in rule:
+        t0 = when(a).strftime("%Y-%m-%dT%H:%M")
+        x = [(t, p) for t, p in a["ticks"] if t0 < t <= a["expiry"] + "T20:45"]
+        if x:
+            print(f"  {a['date'][5:]} {a['symbol']} {a['type']} {a['strike']:g} لأجل {a['expiry'][5:]} بـ{a['entry']:.2f} · قراءاتُه {len(x)} · أعلاه ×{max(p for _, p in x) / a['entry']:.1f} · آخرُه ×{x[-1][1] / a['entry']:.2f} ({x[-1][0][5:16]}) · ×2 {play(a, 2.0, [], 'كلّ'):+.0f} ← {run(a, turn(ha[a['symbol'], 15], t0, a['sg'], 1), 2.0, None):+.0f}")
+
 
 asyncio.run(main())
