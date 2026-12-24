@@ -14,14 +14,19 @@
 - وأمرٌ لم يصل، أو عقدٌ نُفّذ وليس في الحساب، أو بقي فيه بعد انتهائه، خطأٌ يُعيد العدَّ من الصفر. وما طلب السوقُ فيه أكثرَ من الحدّ ليس خطأً ولا عملية.
 - ينتظر قرارَ صقر أوّلاً، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
 - ‏D1158 (المالك 2026-12-24: «اعتمد رفع امتحان التنفيذ من 10 إلى 30 عملية تجريبية مكتملة، موزعة على خمس ليالٍ مختلفة على الأقل»): وينتهي وحده عند الثلاثين في خمس ليالٍ. ويُحفظ لكلّ أمرٍ
-  السعرُ المحسوب (‏est) ووقتُ الإرسال (‏sent_at) والعرضُ والطلبُ لحظتَه (‏ask · bid) وحدُّه وثمنُه ووقتُ تنفيذه (‏filled_at) وعمولتُه وتسويتُه ونتيجتُه — وما رُفض (‏log · miss) وما لم يُنفَّذ يبقى في
+  السعرُ المحسوب (‏est) ووقتُ الإرسال (‏sent_at) والعرضُ والطلبُ عنده (‏quote) وحدُّه وثمنُه ووقتُ تنفيذه (‏filled_at) وعمولتُه وتسويتُه ونتيجتُه — وما رُفض (‏log · miss) وما لم يُنفَّذ يبقى في
   الدفتر ويُحسم نظريّاً (‏would) فيدخل التقييم. والكشفُ في ‏broker_exam. ولا يفتح اكتمالُه الحسابَ الأساسيّ: مراجعةٌ مستقلّة ثمّ كلمةُ المالك (‏scripts/ops/ibkr_ready.py).
+- ‏D1159 (المالك 2026-12-24: «سجّل Bid وAsk اللحظيين عند إرسال الأمر، وليس بعد 15 دقيقة. إذا كانت البيانات متأخرة، اكتب ذلك بوضوح ولا تعتبرها أسعار لحظة التنفيذ»): ‏quote تُقرأ مع الإرسال
+  في الثواني نفسِها ولا تؤخّره (فتأخيرُ الأمر يغيّر ما يُقاس)، ومعها وقتُها وأهي لحظيّةٌ (‏live) أم متأخّرةٌ ربعَ ساعة — والمتأخّرةُ لا تدخل حساباً. و‏after ما قاله البيانُ المتأخّرُ عن تلك الدقيقة حين وصل، للاطّلاع وحده. والعقدان بسعرهما الصافي معاً، وسعرُ كلّ
+  عقدٍ محفوظٌ لإثباته (‏legs). و‏events سجلٌّ لا يُقصّ: كلُّ تصفيرٍ للعدّاد بسببه وما بلغه، وكلُّ ليلةٍ مرّت بلا أمرٍ وسببُها.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import datetime, timedelta
 
+from app.core.config import settings
 from app.services import broker_exam as EX
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
@@ -29,12 +34,12 @@ from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
 NEED, NIGHTS = 30, 5                            # ‏D1158: عملياتٌ متتاليةٌ بلا خطأ تنفيذ، في خمس ليالٍ مختلفةٍ على الأقلّ
-KEEP = 600                                      # فلا يسقط من الدفتر أمرٌ قبل التقييم
 WAYS = (("a", 0), ("b", -1), ("c", 1), ("d", -2), ("e", 2), ("f", 3))   # أوامرُ الليلة: حدُّ أقوى الليالي ثمّ ما حوله بدرجات XSP
 NIGHT = 5                                       # وسادسُها يعوّض ما لم يُشترَ في الليلة السابقة وحده
 LIMIT = 0.95                                    # أعلى كلفةٍ يقبلها أمرُ الامتحان من الدولار الذي يدفعه
 FEE_S = 180                                     # أقصى انتظارٍ لخبر العمولة بعد الإغلاق
-LAG_M, SEE_M = 15, 4                            # بيانُ العقود يصل متأخّراً ربعَ ساعة — فيُقرأ بعد الإرسال بربع ساعةٍ ليقول ما كان لحظتَه، وتُعاد القراءةُ أربعَ دقائق
+LAG_M, SEE_M = 15, 4                            # البيانُ بلا اشتراكٍ متأخّرٌ ربعَ ساعة — فما قاله عن دقيقة الإرسال يصل بعدها بربع ساعة، وتُعاد قراءتُه أربعَ دقائق
+QUOTE_WAIT = 20.0                               # أقصى ما تُنتظر قراءةُ العرض والطلب بعد الإرسال، بالثواني — ثمّ يُقال «غير متوفّر»
 
 
 def _path() -> str:
@@ -45,12 +50,16 @@ def _path() -> str:
 
 def load() -> dict:
     from app.core.state_file import load_json
-    return {"clean": 0, "nights": [], "rows": [], "day": None, "done": None, "why": None, **load_json(_path())}
+    return {"clean": 0, "nights": [], "rows": [], "events": [], "day": None, "done": None, "why": None, **load_json(_path())}
 
 
 def save(d: dict) -> None:
+    """‏D1159: وما أوقفه المالكُ والامتحانُ في منتصف إرسالٍ أو قراءةٍ لا تمحو علامتَه نسخةٌ أقدم."""
     from app.core.state_file import save_json
-    d["rows"] = d["rows"][-KEEP:]
+    off = {r.get("ref") for r in load()["rows"] if r.get("halted")}
+    for r in d["rows"]:
+        if r.get("ref") in off:
+            r["halted"] = True
     save_json(_path(), d)
 
 
@@ -77,7 +86,17 @@ def halted() -> None:
 
 
 def _fault(d: dict, text: str) -> None:
+    _event(d, "reset", text, clean=d["clean"], nights=len(d["nights"]))
     d.update(clean=0, nights=[], why=f"{text}، فبدأ العدّ من جديد.")
+
+
+def _event(d: dict, kind: str, text: str, **kw) -> None:
+    """‏D1159: ما جرى خارج صفوف الأوامر يبقى كلُّه — والسببُ نفسُه في الليلة نفسِها مرّةً واحدة."""
+    from app.services import saqr_trader as T
+    now = T._now()
+    e = {"date": RG._today(now), "kind": kind, "text": text}
+    if not any({k: x.get(k) for k in e} == e for x in d["events"]):
+        d["events"].append({**e, "at": now.isoformat(timespec="seconds"), **kw})
 
 
 def _name(r: dict) -> str:
@@ -94,9 +113,13 @@ async def tick(now: datetime | None = None) -> None:
     for day in sorted({r["date"] for r in _open(d)}):
         await _night(d, [r for r in _open(d) if r["date"] == day], now)
     await _settle(d, now)
-    await _quotes(d, now)
+    await _fees(d, now)
+    await _after(d, now)
     if clock and not d["done"] and d["day"] != RG._today(now) and RG._time(now, clock):
         await _buy(d, now, clock)
+    if clock and not d["done"] and d["day"] != (day := RG._today(now)) and clock[1] <= now < clock[1] + timedelta(hours=1) and not any(e["date"] == day and e["kind"] == "none" for e in d["events"]):
+        _event(d, "none", "مرّت دقائقُ الشراء بلا أمر")            # أوقف المالكُ الأوامر، أو لم يقرّر صقر، أو لم تصل قراءة — وسببُ الانتظار قبله في السجلّ نفسِه
+        save(d)
 
 
 async def _send(d: dict, r: dict) -> None:
@@ -115,10 +138,8 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
     """أوامرُ الليلة حتى تُنفَّذ أو يُغلق السوق — ثمّ يُلغى ما بقي ويُسجَّل ما نُفّذ وحده."""
     q, today = rows[0], RG._today(now) == rows[0]["date"]
     late = (now - datetime.fromisoformat(q["close"])).total_seconds()
-    if late < RG.TO_M * 60:
-        for r in rows:
-            if r["state"] == "retry" and not r.get("halted"):
-                await _send(d, r)
+    if late < RG.TO_M * 60 and (again := [r for r in rows if r["state"] == "retry" and not r.get("halted")]):
+        await _go(d, again)
     over = now >= datetime.fromisoformat(q["end"])                # انتهى العقدُ والبوّابةُ منقطعة — فلا مركزَ يدلّ على ما نُفّذ
     snap, _ = await BK.snapshot()
     if snap is None and not over:
@@ -132,7 +153,7 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
         got = {r["id"]: (1, None, None) for r in rows if r["k"] in there}
     for r in rows:
         if (x := got.get(r["id"])) and (x[2] or not today or late >= FEE_S):
-            r.update(state="held", px=x[1], fee=x[2] or (SS.FEE if today else None), filled_at=_when(snap, r["ref"]) if today else None)
+            r.update(state="held", px=x[1], fee=x[2] or (SS.FEE if today else None), filled_at=_when(snap, r["ref"]) if today else None, legs=_legs(snap, r) if today else None)
             if today and not x[2]:                                # لم يصل خبرُ العمولة — فهي المفروضةُ لا المقروءة، ويُقال ذلك
                 r["fee_est"] = True
     left = [r for r in rows if r["id"] not in got]
@@ -171,6 +192,25 @@ def _when(snap: dict, ref: str) -> str | None:
     return max(ts, key=lambda t: datetime.fromisoformat(t)) if ts else None
 
 
+def _legs(snap: dict, r: dict) -> list | None:
+    """ثمنا العقدين كما نُفّذا: [المبيع، المشترى] — إثباتٌ للسعر الصافي لا سعرٌ يُحكم به."""
+    px = {f.get("strike"): f.get("px") for f in snap.get("fills") or [] if f.get("ref") == r["ref"] and f.get("sec") == "OPT"}
+    two = [px.get(float(r["k"])), px.get(float(r["k"] - SS.WIDE))]
+    return two if all(x is not None for x in two) else None
+
+
+async def _fees(d: dict, now: datetime) -> None:
+    """‏D1159: عمولةٌ لم يصل خبرُها في دقائق الإغلاق فسُجّلت المفروضةُ مكانها — تُقرأ متى وصلت."""
+    rows = [r for r in d["rows"] if r.get("fee_est") and r["state"] == "held" and r["date"] == RG._today(now)]
+    if not rows or (snap := (await BK.snapshot())[0]) is None:
+        return
+    for r in rows:
+        if (x := SS.filled(snap, r["ref"], r["k"])) and x[2]:
+            r["fee"] = x[2]
+            r.pop("fee_est")
+            save(d)
+
+
 async def _settle(d: dict, now: datetime) -> None:
     """يُحسم الأمرُ بعقديه بإغلاق جلسته الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ. ‏D1158: وما لم يُنفَّذ يُحفظ له ما كان سيدفعه (‏would) بلا أن يُعدّ عملية."""
     px: dict = {}
@@ -195,21 +235,52 @@ async def _settle(d: dict, now: datetime) -> None:
         save(d)
 
 
-async def _quotes(d: dict, now: datetime) -> None:
-    """كلفةُ العقدين فوراً وبالانتظار (‏ask · bid) لحظةَ إرسال كلّ أمر — نُفّذ أو رُفض أو لم يُنفَّذ (‏D1158). وتعذّرُها يبقيها غيرَ متوفّرةٍ ولا يغيّر شيئاً."""
-    age = lambda r: (now - datetime.fromisoformat(r["sent_at"])).total_seconds() / 60 if r.get("sent_at") else -1      # noqa: E731
-    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and "ask" not in r and LAG_M - .5 <= age(r) < LAG_M + SEE_M]
-    if not rows:
-        return
+async def _net(rows: list[dict]) -> dict:
+    """العرضُ والطلبُ الصافيان لعقدَي كلّ أمرٍ معاً (علامتُه ⇐ قراءتُه): ‏ask كلفةُ الشراء فوراً — يُباع الأعلى بطلبه ويُشترى الأدنى بعرضه — و‏bid عكسُها. و‏live: ألحظيّان هما؟"""
+    from app.services import saqr_trader as T
     ks, q = sorted({float(k) for r in rows for k in (r["k"], r["k"] - SS.WIDE)}), {}
     for i in range(0, len(ks), 6):                                # والوسيطُ يقرأ ستّةَ عقودٍ في المرّة
         part = ks[i:i + 6]
         got, _ = await BK.quotes([{"sym": SS.SYM, "expiry": rows[0]["exp"].replace("-", ""), "strike": k, "right": "P"} for k in part])
-        q |= {k: x for k, x in zip(part, got or []) if x.get("type") in (3, 4) and x.get("bid") and x.get("ask")}
+        at = T._now().isoformat(timespec="seconds")
+        q |= {k: {**x, "at": at} for k, x in zip(part, got or []) if x.get("type") in (1, 3, 4) and x.get("bid") and x.get("ask")}
+    out = {}
     for r in rows:
         if (hi := q.get(float(r["k"]))) and (lo := q.get(float(r["k"] - SS.WIDE))):
-            r.update(ask=round(SS.WIDE - hi["bid"] + lo["ask"], 2), bid=round(SS.WIDE - hi["ask"] + lo["bid"], 2), quote_at=(now - timedelta(minutes=LAG_M)).isoformat(timespec="seconds"))
-    if q:
+            out[r["ref"]] = {"live": settings.IBKR_LIVE_QUOTES == "yes" and hi["type"] == lo["type"] == 1, "type": [hi["type"], lo["type"]], "bid": round(SS.WIDE - hi["ask"] + lo["bid"], 2), "ask": round(SS.WIDE - hi["bid"] + lo["ask"], 2),
+                             "at": min(hi["at"], lo["at"]), "legs": [[hi["bid"], hi["ask"]], [lo["bid"], lo["ask"]]]}
+    return out
+
+
+async def _go(d: dict, rows: list[dict]) -> None:
+    """‏D1159: تُطلب قراءةُ العرض والطلب ثمّ تُرسل الأوامرُ معها بلا انتظارها — فالأمرُ يخرج لحظةَ قراره كما يخرج أمرُ صقر. وما تعذّر يبقى غيرَ متوفّر."""
+    read = asyncio.create_task(_net(rows))
+    await asyncio.sleep(0)                                        # فتسبق القراءةُ أوّلَ أمر
+    for r in rows:
+        if not r.get("halted"):                                   # أوقفها المالكُ وهي تُرسل — فلا يخرج ما بعدها
+            await _send(d, r)
+    try:
+        got = await asyncio.wait_for(read, QUOTE_WAIT)
+    except Exception:                                             # noqa: BLE001 — قياسٌ لا يُسقط أمراً
+        got = {}
+    for r in rows:
+        r["quote"] = got.get(r["ref"])
+        if r["state"] == "retry" and r.get("log"):                # ومحاولتُه المرفوضةُ تحفظ قراءتَها، فما بعدها غيرُها
+            r["log"][-1]["quote"] = r["quote"]
+    save(d)
+
+
+async def _after(d: dict, now: datetime) -> None:
+    """ما قاله البيانُ المتأخّرُ عن دقيقة الإرسال حين وصل بعدها بربع ساعة — للاطّلاع وحده: متأخّرٌ باسمه، ولا يدخل حساباً، ولا يُقرأ متى كانت القراءةُ عند الإرسال لحظيّة."""
+    age = lambda r: (now - datetime.fromisoformat(r["sent_at"])).total_seconds() / 60 if r.get("sent_at") else -1      # noqa: E731
+    rows = [r for r in d["rows"] if r["date"] == RG._today(now) and "after" not in r and not (r.get("quote") or {}).get("live") and LAG_M - .5 <= age(r) < LAG_M + SEE_M]
+    if not rows:
+        return
+    got = await _net(rows)
+    for r in rows:
+        if x := got.get(r["ref"]):
+            r["after"] = {**x, "live": False}
+    if got:
         save(d)
 
 
@@ -225,6 +296,7 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
 
     def wait(text: str) -> None:
         d["why"] = text
+        _event(d, "wait", text)
         save(d)
     snap, err = await BK.snapshot()
     if snap is None:
@@ -264,8 +336,9 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         new[-1]["est"] = EX.est(new[-1])
     if o is None:
         d["why"] = f"قراءة VIX1D ({x['vol']:.2f}) خارج المدى المقيس: لا عقد للجلسة القادمة."
+        _event(d, "none", d["why"])
     d["rows"] += new
     d["day"] = today
     save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
-    for r in new:
-        await _send(d, r)
+    if new:
+        await _go(d, new)

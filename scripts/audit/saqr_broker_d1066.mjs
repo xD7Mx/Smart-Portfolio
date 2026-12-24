@@ -65,7 +65,7 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
         { date: "2026-12-24", exp: "2026-12-28", k: 7240, w: 1, qty: 1, state: "done", px: 0.7, paid: 0, pl: -72.4 }] },
     flow_put: { n: 1, wins: 1, pl: 278.7, rows: [{ date: "2026-12-29", sym: "SPY", type: "put", strike: 696, expiry: "2026-12-29", state: "closed", px: 0.9, out: 3.7, pl: 278.7 }] },
     /* ‏D1130 */
-    drill_idx: { clean: 12, need: 30, nights: 2, need_nights: 5, done: false, why: null, cmp: { sent: 14, filled: 12, refused: 1, unfilled: 1, settled: 12, theory: 61.4, actual: 44.18, dev: { min: -2, p25: 1, p50: 2, p75: 3, max: 4 } }, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", est: 0.84, px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", est: 0.78, px: 0.8, paid: null, pl: null },
+    drill_idx: { clean: 12, need: 30, nights: 2, need_nights: 5, done: false, why: null, cmp: { sent: 14, filled: 12, refused: 1, unfilled: 1, settled: 12, theory: 61.4, actual: 44.18, fee: 28.4, live: 0, late: 14, dev: { mean: 1.75, p50: 2, p90: 3.6 }, by: [{ date: "2026-12-24", sent: 6, filled: 5, done: false, theory: 0, actual: 0, dev: 2 }, { date: "2026-12-23", sent: 8, filled: 7, done: true, theory: 61.4, actual: 44.18, dev: 1.5 }] }, rows: [{ k: 7270, exp: "2026-12-28", state: "missed", est: 0.84, px: null, paid: null, pl: null }, { k: 7260, exp: "2026-12-28", state: "held", est: 0.78, px: 0.8, paid: null, pl: null },
       { k: 7250, exp: "2026-12-24", state: "done", est: 0.77, px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "refused", est: 0.71, px: null, paid: null, pl: null }, { k: 7230, exp: "2026-12-24", state: "done", est: 0.8, px: 0.83, paid: 0, pl: -83.18 }] } } : null });
 const HELD = { v: null };                                          // ‏D1122: الربطُ مفصولٌ بأمر المالك
 const SLEEVE_ON = { v: true };
@@ -222,11 +222,12 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   /* ‏D1158: النظريُّ في مقابل الفعليّ مطويٌّ، ويُفتح: الأرقامُ الثلاثةُ وما لم يُنفَّذ وما رُفض وتوزيعُ الانحراف */
   await page.locator('[data-role="sqb-cmp-open"]').click(); await page.waitForTimeout(450);
   const cm = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cmp"]'), t = e => e.textContent.replace(/\s+/g, " ").trim();
-    return { open: c.dataset.open, h: c.querySelector(".su-fold-b").offsetHeight, cells: [...c.querySelectorAll("dl > div")].map(t), over: c.scrollWidth - c.clientWidth }; });
+    return { open: c.dataset.open, h: c.querySelector(".su-fold-b").offsetHeight, cells: [...c.querySelectorAll("dl > div")].map(t), by: [...c.querySelectorAll('[data-role="sqb-by"] li')].map(t), over: c.scrollWidth - c.clientWidth }; });
   if (SHOTS) await page.locator('[data-role="sqb-drill-idx"]').screenshot({ path: `${SHOTS}/sqb-cmp-${theme}.png` }).catch(() => {});
   await page.locator('[data-role="sqb-cmp-open"]').click(); await page.waitForTimeout(400);
-  say(nx && nx.shut === "0" && nx.cmpH === 0 && cm.open === "1" && cm.h > 60 && cm.over <= 1 && cm.cells.join("|") === "النظري+$61.40|الفعلي+$44.18|الفرق-$17.22|نُفّذ12 من 14|لم يُشترَ1|رُفض1|الأدنى-$2.00|الوسيط+$2.00|الأعلى+$4.00",
-    `${label}: ٦هـ ‏D1158 «الربح النظري والفعلي» مطويٌّ ويُفتح: الربحان وفرقُهما، وما لم يُشترَ وما رُفض، وانحرافُ الثمن`, JSON.stringify(cm));
+  say(nx && nx.shut === "0" && nx.cmpH === 0 && cm.open === "1" && cm.h > 60 && cm.over <= 1 && cm.cells.join("|") === "النظري+$61.40|الفعلي+$44.18|الفرق-$17.22|نُفّذ12 من 14|لم يُشترَ1|رُفض1|العمولات$28.40|الليالي المستقلة2|العرض والطلبمتأخران ربع ساعة|المتوسط+$1.75|الوسيط+$2.00|المئين 90+$3.60"
+      && cm.by.join("|") === "24 ديسمبرنُفّذ 5 من 6 · متوسط الانحراف +$2.00بانتظار الحسم|23 ديسمبرنُفّذ 7 من 8 · متوسط الانحراف +$1.50+$44.18النظري +$61.40",
+    `${label}: ٦هـ ‏D1158 «الربح النظري والفعلي» مطويٌّ ويُفتح: الربحان وفرقُهما، وما لم يُشترَ وما رُفض، والعمولات، ومتوسّطُ الانحراف ووسيطُه ومئينُه التسعون، وكلُّ ليلةٍ وحدها`, JSON.stringify(cm));
   /* ‏D1131: صيدُ العقود الرخيصة — حصيلتُه، وكلُّ عقدٍ باسمه وثمنه وما بِيع به أو حاله */
   const hu = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-hunt"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
     const li = [...c.querySelectorAll('[data-role="sqb-hunts"] li')], pl = li.map(x => x.querySelector(".e b")).filter(Boolean), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());

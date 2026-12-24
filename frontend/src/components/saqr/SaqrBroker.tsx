@@ -74,7 +74,7 @@ function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: numbe
 
 /* ‏D1130 (المالك 2026-12-23: «لا تتردّد الآن»): العقدُ اليوميُّ على الحساب التجريبيّ — كم عمليةً متتاليةً نظيفةً من الثلاثين وفي كم ليلة (‏D1158)، وآخرُ العقود بثمنها وما دفعت، والنظريُّ في مقابل الفعليّ مطويّاً */
 const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
-function Compare({ c, susd }: { c: NonNullable<DrillIdx["cmp"]>; susd: (v: number) => string }) {
+function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <Fold title="الربح النظري والفعلي" note={<b className={tone(c.actual)}><Num v={susd(c.actual)} /></b>} role="sqb-cmp">
       <dl className="su-facts sqb-cmp">
@@ -84,17 +84,29 @@ function Compare({ c, susd }: { c: NonNullable<DrillIdx["cmp"]>; susd: (v: numbe
         <div><dt>نُفّذ</dt><dd><Num v={`${c.filled}`} /> من <Num v={`${c.sent}`} /></dd></div>
         <div><dt>لم يُشترَ</dt><dd><Num v={`${c.unfilled}`} /></dd></div>
         <div><dt>رُفض</dt><dd><Num v={`${c.refused}`} /></dd></div>
+        <div><dt>العمولات</dt><dd><Num v={usd(c.fee)} /></dd></div>
+        <div><dt>الليالي المستقلة</dt><dd><Num v={`${c.by.length}`} /></dd></div>
+        <div><dt>العرض والطلب</dt><dd>{c.live ? <>لحظيان في <Num v={`${c.live}`} /> من <Num v={`${c.sent}`} /></> : c.late ? "متأخران ربع ساعة" : "غير متوفرين"}</dd></div>
       </dl>
       {c.dev && (
         <>
           <p className="su-note sqb-dev">انحراف الثمن عن المحسوب لكل أمر</p>
           <dl className="su-facts sqb-cmp">
-            <div><dt>الأدنى</dt><dd><Num v={susd(c.dev.min)} /></dd></div>
+            <div><dt>المتوسط</dt><dd><Num v={susd(c.dev.mean)} /></dd></div>
             <div><dt>الوسيط</dt><dd><Num v={susd(c.dev.p50)} /></dd></div>
-            <div><dt>الأعلى</dt><dd><Num v={susd(c.dev.max)} /></dd></div>
+            <div><dt>المئين 90</dt><dd><Num v={susd(c.dev.p90)} /></dd></div>
           </dl>
         </>
       )}
+      <p className="su-note sqb-dev">نتيجة كل ليلة وحدها</p>
+      <ul className="bk-rows" data-role="sqb-by">
+        {c.by.map(b => (
+          <li key={b.date} className="bk-row flat">
+            <span><b>{dayMonth(b.date)}</b><small>نُفّذ <Num v={`${b.filled}`} /> من <Num v={`${b.sent}`} />{b.dev != null && <> · متوسط الانحراف <Num v={susd(b.dev)} /></>}</small></span>
+            <span className="e">{b.done ? <><b className={tone(b.actual)}><Num v={susd(b.actual)} /></b><small>النظري <Num v={susd(b.theory)} /></small></> : <small>بانتظار الحسم</small>}</span>
+          </li>
+        ))}
+      </ul>
     </Fold>
   );
 }
@@ -115,7 +127,7 @@ function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; su
           ))}
         </ul>
       )}
-      {d.cmp && <Compare c={d.cmp} susd={susd} />}
+      {d.cmp && <Compare c={d.cmp} usd={usd} susd={susd} />}
       <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
     </section>
   );

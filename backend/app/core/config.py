@@ -122,6 +122,7 @@ class Settings(BaseSettings):
     IBKR_BRIDGE_URL: str = "http://ibgw:4010"
     IBKR_BRIDGE_TOKEN: Optional[str] = None
     IBKR_MODE: str = "paper"                    # ‏D1101: ‏live متى رُبط الحسابُ الأساسيّ (تكتبه المهمّةُ نفسُها)
+    IBKR_LIVE_QUOTES: str = "no"                # ‏D1159: ‏yes متى وُجد اشتراكُ أسعار العقود اللحظيّة على الحساب — وبلاه لا تُعدّ قراءةٌ لحظيّةً ولو قالها النوعُ (قيمتُه الأولى في المكتبة 1)
     IBKR_LIVE_ORDERS: str = "no"                # ‏D1101: ‏yes متى فتح المالكُ أوامرَه عليه — وإلا فهو للقراءة
     COMPOSE_PROFILES: Optional[str] = None   # ‏D1064: يُقرأ من .env نفسِه (‏ibkr) — مفتاحٌ معروفٌ لا زائد
 

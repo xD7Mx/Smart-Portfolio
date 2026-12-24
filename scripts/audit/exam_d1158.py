@@ -5,6 +5,8 @@
   ٢ لكلّ أمرٍ: السعرُ المحسوب، والعرضُ والطلبُ لحظةَ إرساله، وحدُّه، وثمنُه، ووقتُ تنفيذه، وعمولتُه، وتسويتُه، ونتيجتُه
   ٣ المرفوضُ وما لم يُنفَّذ وما أسقطه الوسيطُ بعد قبوله: يبقى بسببه ووقته، ويُحسم نظريّاً، ويدخل التقييم — وما أوقفه المالكُ ليس منه
   ٤ الفرقُ بين النظريّ والفعليّ = السعر + العمولة + ما لم يُنفَّذ، والتوزيعُ كاملٌ لا متوسّطٌ وحده، وما لا يُعرف لا يُقدَّر
+  ٢د ‏D1159: العرضُ والطلبُ يُقرآن في ثواني الإرسال ولا يؤخّرانه؛ والمتأخّرُ موسومٌ باسمه ولا يدخل حساباً ولو قال نوعُه غيرَ ذلك بلا اشتراك، ولا لحظيٌّ قُرئ بعيداً عن الإرسال؛ وتعذّرُ القراءة لا يمنع الأمر
+  ٣د وكلُّ تصفيرٍ وكلُّ ليلةٍ بلا أمرٍ في سجلٍّ لا يُقصّ · ٤و والليلةُ هي العيّنةُ المستقلّة، وكلُّ سعرٍ صافٍ لعقدين معاً
   ٥ البوّابة: ‏live وorders لا تُفتحان إلا بالامتحان والمراجعة وكلمة المالك معاً — ومراجعةُ امتحانٍ لا تصلح لغيره، ولا شيءَ في التطبيق يكتبها
 
     python3 scripts/audit/exam_d1158.py
@@ -60,13 +62,16 @@ def check(ok, label, detail=""):
 class Account:
     """حسابٌ تجريبيٌّ وهميّ: ينفّذ العقدين معاً بعد ثوانٍ من قبول الأمر، ويحفظ وقتَ التنفيذ وعمولتَه، وتمرّ أوامرُه وقراءاتُه بحدود الوسيط الحقيقيّة."""
 
-    def __init__(self, ask=0.8, refuse=(), drop=(), first=0):
-        self.ask, self.refuse, self.drop, self.first = ask, refuse, drop, first
+    def __init__(self, ask=0.8, refuse=(), drop=(), first=0, kind=3, fee=1.15, hang=False):
+        self.ask, self.refuse, self.drop, self.first, self.kind, self.fee, self.hang = ask, refuse, drop, first, kind, fee, hang
         self.own, self.orders, self.fills, self.history, self.log, self.reads = {}, [], [], [], [], []
+        self.busy, self.early = False, 0
 
     async def place(self, o):
         q, err = BR.check_order(o)
         self.log.append(o)
+        self.early += not self.busy                            # أمرٌ خرج والقراءةُ لم تُطلب بعد أو قد انتُظرت
+        await asyncio.sleep(0)
         if err:
             return None, err
         if o["strike"] in self.refuse:
@@ -89,7 +94,7 @@ class Account:
             at = (T._now() + dt.timedelta(seconds=7)).isoformat()
             for k, side, n, px in ((o["low"], "BOT", 1, 0.2), (o["strike"], "SLD", -1, round(1.2 - ask, 2))):
                 self.own[o["expiry"], k] = self.own.get((o["expiry"], k), 0) + n
-                self.fills.append({"sym": "XSP", "expiry": o["expiry"], "ref": o["ref"], "qty": 1.0, "sec": "OPT", "right": "P", "strike": k, "side": side, "px": px, "fee": 1.15, "t": at})
+                self.fills.append({"sym": "XSP", "expiry": o["expiry"], "ref": o["ref"], "qty": 1.0, "sec": "OPT", "right": "P", "strike": k, "side": side, "px": px, "fee": self.fee, "t": at})
             self.own = {k: v for k, v in self.own.items() if v}
 
     async def cancel(self, prefix):
@@ -98,8 +103,13 @@ class Account:
 
     async def quotes(self, legs):
         g, err = BR.check_quotes({"legs": legs})
-        self.reads.append(len(legs))
-        return (None, err) if err else ([{**x, "bid": round((x["strike"] - 700) / 5 + 0.05, 2), "ask": round((x["strike"] - 700) / 5 + 0.09, 2), "ask_size": 9, "type": 3} for x in g], None)
+        self.reads.append((T._now().isoformat(timespec="seconds"), len(legs), len(self.log)))
+        self.busy = True
+        try:
+            await asyncio.sleep(60 if self.hang else 0.01)
+        finally:
+            self.busy = False
+        return (None, err) if err else ([{**x, "bid": round((x["strike"] - 700) / 5 + 0.05, 2), "ask": round((x["strike"] - 700) / 5 + 0.09, 2), "ask_size": 9, "type": self.kind} for x in g], None)
 
     async def snapshot(self, wait=30.0):
         pos = [{"sec": "OPT", "sym": "XSP", "expiry": e, "right": "P", "strike": k, "qty": float(n), "avg": 30.0, "px": 0.3} for (e, k), n in self.own.items()]
@@ -175,17 +185,51 @@ A.ask = 0.8
 d = run(DAYS[1:3], A)
 rows = d["rows"]
 got = [r for r in rows if r["state"] == "done"]                  # وعقدا 7,270 بين حدّيهما ينتظران الرقمَ النهائيّ
-gap = [abs((dt.datetime.fromisoformat(r["quote_at"]) - dt.datetime.fromisoformat(r["sent_at"])).total_seconds()) for r in rows if "quote_at" in r]
-need = ("est", "sent_at", "ask", "bid", "cap", "px", "filled_at", "fee", "official", "paid", "pl", "strong")
+gap = [(dt.datetime.fromisoformat(r["sent_at"]) - dt.datetime.fromisoformat(r["quote"]["at"])).total_seconds() for r in rows if r["quote"]]
+need = ("est", "sent_at", "quote", "after", "legs", "cap", "px", "filled_at", "fee", "official", "paid", "pl", "strong")
 hole = [(r["k"], k) for r in got for k in need if r.get(k) is None]
 six = [r for r in rows if r["date"] == "2026-12-24"]
-check(len(got) == 9 and not hole and max(gap) <= 60 and len(gap) == len(rows) and len(six) == 6 and A.reads.count(6) >= 1 and max(A.reads) <= 6 and all(r["est"] == RP.ask(731.0, r["k"], 12.0, "C", 1) for r in rows)
-      and all(EX._secs(r) == 67 for r in got) and all(r["ask"] == 0.84 and r["bid"] == 0.76 and r["fee"] == 2.3 for r in got), "٢ لكلّ أمرٍ منفَّذٍ حقولُه كلُّها — والعرضُ والطلبُ يخصّان دقيقةَ إرساله، ولستّة أوامر", [hole, max(gap), A.reads])
+check(len(got) == 9 and not hole and gap == [0.0] * len(rows) and len(six) == 6 and max(x[1] for x in A.reads) <= 6 and all(r["est"] == RP.ask(731.0, r["k"], 12.0, "C", 1) for r in rows)
+      and all(EX._secs(r) == 67 for r in got) and all((r["quote"]["ask"], r["quote"]["bid"], r["fee"]) == (0.84, 0.76, 2.3) and not r["quote"]["live"] for r in got),
+      "٢ لكلّ أمرٍ منفَّذٍ حقولُه كلُّها — والعرضُ والطلبُ مقروءان عند إرساله لا بعده، ولستّة أوامر", [hole, gap, len(A.reads)])
 one = rows[1]
-check(one["state"] == "missed" and one["miss"] == "price" and one["ask"] == 0.84 and one["official"] == 7310.0 and one["would"] == 100.0 and one["est"] and "pl" not in one and all(r["strong"] for r in rows),
-      "٢ب وما لم يُنفَّذ بمثلها: سعرُه المحسوبُ والعرضُ لحظتَه وما كان سيدفعه — ولا نتيجةَ له", {k: one.get(k) for k in ("miss", "ask", "would")})
+check(one["state"] == "missed" and one["miss"] == "price" and one["quote"]["ask"] == 0.84 and one["official"] == 7310.0 and one["would"] == 100.0 and one["est"] and "pl" not in one and all(r["strong"] for r in rows),
+      "٢ب وما لم يُنفَّذ بمثلها: سعرُه المحسوبُ والعرضُ لحظتَه وما كان سيدفعه — ولا نتيجةَ له", {k: one.get(k) for k in ("miss", "quote", "would")})
 weak = run(DAYS[:1], Account(), {}, closes=[7400.0] * 260)["rows"]
 check(weak and not any(r["strong"] for r in weak), "٢ج وليلةٌ ليست ليلةَ قوّةٍ تُعرف من غيرها")
+
+# ٢د اللحظيُّ والمتأخّر
+late = EX.report(rows)
+leg = got[0]["quote"]["legs"]
+net = all(r["quote"]["ask"] == round(1 - r["quote"]["legs"][0][0] + r["quote"]["legs"][1][1], 2) and r["quote"]["bid"] == round(1 - r["quote"]["legs"][0][1] + r["quote"]["legs"][1][0], 2) and r["px"] == round(1 - r["legs"][0] + r["legs"][1], 2) for r in got)
+check(late["live"] == 0 and late["late"] == len(rows) and late["mid"] is None and late["wide"] is None and late["gaps"]["العرض والطلب اللحظيان عند الإرسال"] == len(rows) and net and all(r["after"]["live"] is False for r in rows),
+      "٢د المتأخّرُ موسومٌ ولا يُقاس به شيء، ويُعدّ اللحظيُّ ناقصاً — وكلُّ سعرٍ صافٍ لعقدين معاً، وثمنُ كلٍّ منهما إثباتٌ محفوظ", [late["live"], late["late"], leg])
+A = Account(kind=1)
+lie = EX.report(run(DAYS[:1], A, {})["rows"])
+settings.IBKR_LIVE_QUOTES = "yes"
+A = Account(kind=1)
+d = run(DAYS[:1], A, {})
+true = EX.report(d["rows"])
+settings.IBKR_LIVE_QUOTES = "no"
+check(lie["live"] == 0 and lie["mid"] is None and true["live"] == 5 and true["mid"]["p50"] == 0.0 and true["wide"]["p50"] == 8.0 and not any("after" in r for r in d["rows"]) and all(x[2] == 0 for x in A.reads) and A.early == 0,
+      "٢هـ ونوعٌ يقول «لحظيّ» بلا اشتراكٍ معلَنٍ لا يُصدَّق، وباشتراكٍ يُقاس به ويُطلب قبل أوّل أمرٍ ولا يُقرأ بعده", [lie["live"], true["live"], A.reads])
+far = [{**r, "quote": {**r["quote"], "at": (dt.datetime.fromisoformat(r["sent_at"]) + dt.timedelta(seconds=s)).isoformat()}} for r, s in zip(d["rows"], (5, 6, -5, -6, 900))]
+check([EX.live(r) is not None for r in far] == [True, False, True, False, False], "٢هـ٢ ولحظيٌّ قُرئ أبعدَ من خمس ثوانٍ عن الإرسال ليس سعرَ لحظته")
+BX.QUOTE_WAIT, keep_wait = 0.05, BX.QUOTE_WAIT
+A = Account(hang=True)
+real_after, BX._after = BX._after, (lambda d, now: asyncio.sleep(0))
+d = run(DAYS[:1], A, {})
+BX.QUOTE_WAIT, BX._after = keep_wait, real_after
+check(keep_wait == 20.0 and A.early == 0 and [r["state"] for r in d["rows"]] == ["held"] * 5 and all(r["quote"] is None for r in d["rows"]) and EX.report(d["rows"])["late"] == 0, "٢و وقراءةٌ لم تكتمل لا تؤخّر أمراً ولا تمنعه — ويبقى حقلُها غيرَ متوفّر", A.early)
+A = Account(fee=None)
+
+
+def slow(i, m):
+    if m == 8:
+        for f in A.fills:
+            f["fee"] = 1.2
+d = run(DAYS[:1], A, {}, slow)
+check(all(r["fee"] == 2.4 and "fee_est" not in r for r in d["rows"]) and EX.report(d["rows"])["fee"] == 12.0, "٢ز وعمولةٌ تأخّر خبرُها تُقرأ متى وصلت بدل المفروضة", [(r["fee"], r.get("fee_est")) for r in d["rows"]])
 
 # ٣ المرفوض وما أسقطه الوسيط
 A = Account(refuse=(728,), drop=(725,))
@@ -202,11 +246,53 @@ d = run(DAYS[:1], A, {})
 r = d["rows"][0]
 check(r["state"] == "held" and len(r["log"]) == 1 and dt.datetime.fromisoformat(r["sent_at"]) - dt.datetime.fromisoformat(r["log"][0]["at"]) == dt.timedelta(minutes=1), "٣ج ورفضٌ قُبل الأمرُ بعده يبقى مسجَّلاً، ووقتُ الإرسال وقتُ القبول", [r["log"], r["sent_at"]])
 
+A = Account()
+send, look = A.place, A.quotes
+
+
+async def stop(o):
+    x = await send(o)
+    if len(A.log) == 3:                                           # ضغط المالكُ الإيقافَ بعد ثالثها
+        BX.halted()
+        A.orders.clear()
+    return x
+
+
+async def press(legs):
+    x = await look(legs)
+    if len(legs) > 1 and len(B.log) == 5 and not any(r.get("halted") for r in BX.load()["rows"]):
+        BX.halted()                                               # أو وقراءةُ العرض والطلب لم تصل بعد
+        B.orders.clear()
+    return x
+A.place = stop
+d = run(DAYS[:1], A, {"clean": 12, "nights": ["a"], "day": "2026-12-22"})
+B = Account()
+look, B.quotes = B.quotes, press
+d2 = run(DAYS[:1], B, {"clean": 12, "nights": ["a"], "day": "2026-12-22"})
+check(len(A.log) == 3 and all(r["halted"] and r["state"] == "missed" for r in d["rows"] + d2["rows"]) and len(d["rows"]) == len(d2["rows"]) == 5 and d["clean"] == d2["clean"] == 12 and not d["events"] and EX.report(d["rows"])["halted"] == 5,
+      "٣و وزرُّ الإيقاف في منتصف الإرسال أو القراءة: لا يخرج أمرٌ بعده، ولا تُمحى علامتُه، ولا يُعدّ خطأ", [len(A.log), [(r["state"], r.get("halted")) for r in d["rows"]], [(r["state"], r.get("halted")) for r in d2["rows"]]])
+
+A = Account(refuse=tuple(range(700, 741)))
+d = run(DAYS[:1], A, {"clean": 12, "nights": ["a", "b"], "day": "2026-12-22"})
+ev = d["events"]
+A = Account()
+
+
+async def deaf(wait=30.0):
+    return None, "البوّابةُ غيرُ متّصلة"
+A.snapshot = deaf
+d2 = run(DAYS[1:3], A)
+check(d["clean"] == 0 and d["nights"] == [] and len(d["rows"]) == 5 and [e["kind"] for e in ev] == ["reset"] * 5 and ev[0]["clean"] == 12 and ev[0]["nights"] == 2 and "201" in ev[0]["text"] and all(len(r["log"]) == 4 and all("quote" in x for x in r["log"]) for r in d["rows"])
+      and [r["ref"] for r in d2["rows"]] == [r["ref"] for r in d["rows"]] and [(e["date"], e["kind"]) for e in d2["events"][5:]] == [("2026-12-24", "wait"), ("2026-12-24", "none"), ("2026-12-28", "wait"), ("2026-12-28", "none")],
+      "٣د عدّادٌ عاد إلى الصفر لا يمحو أمراً ولا محاولة: كلُّ تصفيرٍ بسببه وما بلغه، وكلُّ ليلةٍ مرّت بلا أمرٍ وسببُها", [(e["date"], e["kind"], e["text"][:40]) for e in d2["events"][4:]])
+BX.save({**BX.load(), "rows": [{**d["rows"][0], "ref": str(i)} for i in range(1500)], "events": [{"date": str(i), "kind": "wait", "text": "x"} for i in range(1500)]})
+check(len(BX.load()["rows"]) == len(BX.load()["events"]) == 1500, "٣هـ ولا حدَّ يُقصّ عنده السجلّ")
+
 # ٤ الكشف
 base = {"date": "2026-12-23", "exp": "2026-12-24", "end": "x", "spx": 7310.0, "vol": 12.0, "k": 727, "cap": 0.95, "rule": 0.85, "sent_at": "2026-12-23T20:55:00+00:00", "strong": True}
-mk = lambda est, px, fee, paid, **kw: {**base, "state": "done", "est": est, "px": px, "fee": fee, "paid": paid, "official": 7310.0, "ask": px + .03, "bid": px - .05, "filled_at": "2026-12-23T20:55:04+00:00", "pl": round(paid - 100 * px - fee, 2), **kw}   # noqa: E731
+mk = lambda est, px, fee, paid, **kw: {**base, "state": "done", "est": est, "px": px, "fee": fee, "paid": paid, "official": 7310.0, "quote": {"live": True, "at": "2026-12-23T20:55:01+00:00", "ask": px + .03, "bid": px - .05}, "filled_at": "2026-12-23T20:55:04+00:00", "pl": round(paid - 100 * px - fee, 2), **kw}   # noqa: E731
 rs = [mk(.80, .82, 2.4, 100.0), mk(.80, .79, 2.29, 100.0), mk(.70, .76, 2.4, 0.0, strong=False, date="2026-12-28"), mk(.90, .90, 2.4, 100.0, fee_est=True),
-      {**base, "state": "missed", "miss": "price", "est": .85, "would": 100.0, "official": 7310.0, "ask": .97, "bid": .9}, {**base, "state": "missed", "miss": "refused", "est": .6, "would": 0.0, "official": 7200.0, "log": [{}, {}]},
+      {**base, "state": "missed", "miss": "price", "est": .85, "would": 100.0, "official": 7310.0, "quote": {"live": True, "at": "2026-12-23T20:55:01+00:00", "ask": .97, "bid": .9}}, {**base, "state": "missed", "miss": "refused", "est": .6, "would": 0.0, "official": 7200.0, "log": [{}, {}]},
       {**base, "state": "missed", "miss": "unknown", "est": .8, "would": 100.0, "official": 7310.0}, {**base, "state": "missed", "halted": True, "est": .8}, {**mk(.8, .8, 2.4, 100.0), "px": None, "pl": None, "fee": None},
       {**base, "state": "lost", "est": .8, "px": .8, "fee": 2.4, "would": 100.0}, {**base, "state": "held", "est": .8, "px": .83, "fee": 2.4}]
 x = EX.report(rs)
@@ -217,8 +303,12 @@ check(abs(x["all"]["theory"] - th) < .01 and abs(x["all"]["actual"] - ac) < .01 
       "٤ النظريُّ + السعر + العمولة + ما لم يُنفَّذ = الفعليّ، وما لا يُعرف خارج المقابلة ويُقال عددُه", [x["all"], g, x["dark"]])
 check(x["dev"] == {"min": -1.0, "p10": -.5, "p25": 0.0, "p50": 1.0, "p75": 2.75, "p90": 4.5, "max": 6.0, "mean": 1.67, "n": 6} and x["mid"]["p50"] == 1.0 and x["wide"]["p50"] == 8.0 and x["secs"]["max"] == 4.0 and x["fees"]["n"] == 5 and x["over"] == 3,
       "٤ب والتوزيعُ كلُّه: أدناه وأعشارُه وأرباعُه ووسيطُه وأعلاه — لا المتوسّطُ وحده", x["dev"])
-check((x["sent"], x["filled"], x["price"], x["refused"], x["unknown"], x["lost"], x["halted"], x["tries"]) == (10, 7, 1, 1, 1, 1, 1, 2) and x["strong"]["n"] == 5 and [b["date"] for b in x["by"]] == ["2026-12-23", "2026-12-28"]
+check((x["sent"], x["filled"], x["price"], x["refused"], x["unknown"], x["lost"], x["halted"], x["tries"]) == (10, 7, 1, 1, 1, 1, 1, 2) and x["strong"]["n"] == 5 and [b["date"] for b in x["by"]] == ["2026-12-23", "2026-12-28"] and [(b["sent"], b["took"], b["price"], b["refused"], b["unknown"], b["n"]) for b in x["by"]] == [(9, 6, 1, 1, 1, 5), (1, 1, 0, 0, 0, 1)]
+      and x["nightly"]["n"] == 2 and x["nightly"]["won"] == 1 and x["nightly"]["actual"]["n"] == 2 and x["nightly"]["dev"]["max"] == 6.0
       and x["gaps"]["العمولة"] == 2 and x["gaps"]["السعر المنفّذ"] == 1 and x["gaps"]["النتيجة الصافية"] == 1, "٤ج وكلُّ أمرٍ معدودٌ في بابه، وليالي القوّة وحدها، وكلُّ ليلة، وما نقص من السجلّ", [x["gaps"], x["strong"]])
+b = EX.brief(rs)
+check(b["dev"] == {"mean": 1.67, "p50": 1.0, "p90": 4.5} and (b["refused"], b["unfilled"], b["fee"]) == (2, 1, 11.89) and [y["date"] for y in b["by"]] == ["2026-12-28", "2026-12-23"] and b["by"][0]["actual"] == -78.4 and b["live"] == 6,
+      "٤و وللشاشة: المتوسّطُ والوسيطُ والمئينُ التسعون، والرفضُ وعدمُ التنفيذ والعمولات، وكلُّ ليلةٍ وحدها", b)
 check(EX.brief([base | {"state": "held", "est": .8, "px": .8, "fee": 2.4}]) is None and EX.report([])["dev"] is None, "٤د ولا مقارنةَ قبل أن تُحسم ليلة")
 old = {k: v for k, v in base.items() if k not in ("sent_at", "strong")} | {"state": "held", "px": .85, "fee": 2.4}
 check(EX.est(old) == RP.ask(731.0, 727, 12.0, "C", 1) and EX.report([old])["gaps"].get("وقت التنفيذ") == 1, "٤هـ وأوامرُ ما قبل هذا السجلّ: سعرُها المحسوبُ من قراءتيها المحفوظتين، وما لم يُحفظ يُقال غائباً", EX.est(old))
@@ -252,6 +342,6 @@ i = sh.index("ibkr_ready.py orders")
 check(hits == ["scripts/ops/ibkr_ready.py"] and i < sh.index("write_env ") and re.search(r'WHAT="\$TO"; \[ "\$ASK" = ask \] && WHAT=ask', sh) and subprocess.run(["bash", "-n", str(ROOT / "scripts/ops/ibkr_setup.sh")]).returncode == 0
       and "|word|review|live|" in (ROOT / ".github/workflows/ops.yml").read_text(encoding="utf-8"), "٥د ولا يكتبها شيءٌ في التطبيق — وفحصُ الأوامر قبل أن يتغيّر شيء", hits)
 ui = (ROOT / "frontend/src/components/saqr/SaqrBroker.tsx").read_text(encoding="utf-8")
-check('role="sqb-cmp"' in ui and "لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك" in ui and "d.need_nights" in ui, "٥هـ وتقوله الشاشة: اكتمالُ الامتحان تليه مراجعة، ولا انتقالَ إلا بموافقته")
+check('role="sqb-cmp"' in ui and "لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك" in ui and "d.need_nights" in ui and all(w in ui for w in ("المتوسط", "الوسيط", "المئين 90", "نتيجة كل ليلة وحدها", "الليالي المستقلة", "متأخران ربع ساعة", "لحظيان")), "٥هـ وتقوله الشاشة: اكتمالُ الامتحان تليه مراجعة، ولا انتقالَ إلا بموافقته")
 print("نظيف ✔" if not fail else "✘ أخفق")
 sys.exit(fail)

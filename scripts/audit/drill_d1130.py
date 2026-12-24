@@ -170,8 +170,8 @@ check(d["clean"] == 10 and d["done"] and len(rows) == 10 and all(r["state"] == "
       and rows[5]["date"] == "2026-12-24" and rows[5]["exp"] == "2026-12-28" and by["2026-12-24"] == {k: 19.8 for k in (727, 726, 728, 725, 729)} and by["2026-12-28"] == {727: -30.2, 726: 19.8, 728: -80.2, 725: 19.8, 729: -80.2}
       and not A.own and not A.orders and all("out" in r and r["out"] for r in rows[:5]),
       "١ خمسةُ أوامرَ كلَّ ليلةٍ حتى عشر عملياتٍ نظيفةٍ في ليلتين ثمّ ينتهي وحده — والربحُ والخسارةُ بما نُفّذ وعمولتِه وبالإغلاق الرسميّ، وما بين الحدّين بقدره", [d["clean"], by])
-check([r["k"] for r in rows[:5]] == [727, 726, 728, 725, 729] and all(r["ask"] == 0.81 and r["bid"] == 0.79 and r["fee"] == 2.2 and r["px"] == 0.78 for r in rows) and v["clean"] == 10 and v["done"] and len(v["rows"]) == 5
-      and v["rows"][0]["exp"] == rows[-1]["exp"] and v["rows"][0]["k"] == rows[-1]["k"] * 10, "١ب وخمسةُ حدودٍ متجاورة، وكلفةُ السوق وقتَ الشراء محفوظة، والأحدثُ أوّلاً في الشاشة", [(r["k"], r.get("ask"), r.get("bid"), r["fee"]) for r in rows[:5]])
+check([r["k"] for r in rows[:5]] == [727, 726, 728, 725, 729] and all(r["quote"]["ask"] == 0.81 and r["quote"]["bid"] == 0.79 and r["quote"]["live"] is False and r["fee"] == 2.2 and r["px"] == 0.78 for r in rows) and v["clean"] == 10 and v["done"] and len(v["rows"]) == 5
+      and v["rows"][0]["exp"] == rows[-1]["exp"] and v["rows"][0]["k"] == rows[-1]["k"] * 10, "١ب وخمسةُ حدودٍ متجاورة، وكلفةُ السوق وقتَ الشراء محفوظة، والأحدثُ أوّلاً في الشاشة", [(r["k"], r.get("quote"), r["fee"]) for r in rows[:5]])
 
 # ٢ الطريقُ نفسُه
 o, r = A.log[0], rows[0]
@@ -201,7 +201,7 @@ d = run(DAYS[:1], A)
 A.ask = 0.78
 d = run(DAYS[1:9], A, fresh=False)
 six = [r for r in d["rows"] if r["date"] == "2026-12-24"]
-check(d["clean"] == 10 and d["done"] and len(d["rows"]) == 11 and [r["k"] for r in six] == [727, 726, 728, 725, 729, 730] and all(r["state"] == "done" for r in six) and all("ask" in r for r in six)
+check(d["clean"] == 10 and d["done"] and len(d["rows"]) == 11 and [r["k"] for r in six] == [727, 726, 728, 725, 729, 730] and all(r["state"] == "done" for r in six) and all(r["quote"] for r in six)
       and len(BX.view()["rows"]) == 6 and len({r["date"] for r in d["rows"]}) == 2, "٣د وما لم يُشترَ في ليلةٍ يُعوَّض بسادسٍ في التالية — فتكتمل العشرُ في ليلتين", [d["clean"], [(r["date"], r["k"], r["state"]) for r in d["rows"]]])
 
 
