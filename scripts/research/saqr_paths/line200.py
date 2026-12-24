@@ -106,6 +106,7 @@ def main():
         where q.a between .5 and 2.4 and q.b>=.95*q.a and q.ee-q.dd between 8 and 60 and (q.k/sp.u-1)*(case when q.c then 1 else -1 end) between -.02 and .08) where rn=1""")
     WITH = os.environ.get("RSI")                                       # ‏RSI=1: كلُّ شكلٍ فيه قراءةٌ واحدةٌ على الأقلّ من RSI
     NAMES.update(RT.NAMES if WITH else {})
+    OPP = -1 if os.environ.get("OPP") else 1                           # ‏OPP=1: السهمُ على عكس الجهة (كولٌ على سهمٍ أحمر) والسوقُ معها — كما ظهر في تنبيهات الرادار
     keys, best = list(NAMES), []
     subs = [x for r in (1, 2, 3) for x in itertools.combinations(keys, r) if not WITH or set(x) & set(RT.NAMES)]
     tested, T = 0, {}
@@ -117,7 +118,7 @@ def main():
             for call in (True, False):
                 v = t[(t.cl == cl) & (t.c == call)]
                 sd = 1 if call else -1
-                F, r, dd = {k: (v[k].to_numpy() == sd) for k in keys}, v.r.to_numpy(), v.dd.to_numpy()
+                F, r, dd = {k: (v[k].to_numpy() == (sd * OPP if k[0] != "M" else sd)) for k in keys}, v.r.to_numpy(), v.dd.to_numpy()
                 new = v.new.to_numpy(bool)
                 a, b = ~new & (dd < CUT), ~new & (dd >= CUT)
                 T[h, cl, call] = (F, r, dd, a, b, new)

@@ -182,7 +182,7 @@ function Cvd({ d, usd, susd }: { d: CvdView; usd: (v: number) => string; susd: (
           <ul className="bk-rows">{d.past.map(p => <li key={p.n} className="bk-row flat"><span><b>الدورة <Num v={`${p.n}`} /></b><small>{ENDED[p.how]} · {dayMonth(p.end)}</small></span><span className="e">{p.value == null ? <NA /> : <b className={tone(p.value - d.start)}><Num v={usd(p.value)} /></b>}</span></li>)}</ul>
         </Fold>
       )}
-      <p className="su-exit">{d.why || "لون المؤشر بين العاشرة والثانية عشرة بتوقيت نيويورك يختار الجهة. الأخضر عقدان على S&P 500 حتى الإغلاق، والأحمر عقد بوت واحد ونتيجته منفصلة عن الرصيد."}</p>
+      <p className="su-exit">{d.why || "لون المؤشر بين العاشرة والثانية عشرة بتوقيت نيويورك يختار الجهة. الأخضر عقدان على S&P 500 حتى الإغلاق، والأحمر عقد بوت واحد متى كان الأسبوع هابطاً، ونتيجته منفصلة عن الرصيد."}</p>
     </section>
   );
 }

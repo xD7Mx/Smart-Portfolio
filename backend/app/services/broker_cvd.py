@@ -6,6 +6,7 @@
 ونصفُ وسيطها في الوقت نفسِه من آخر أربعين يوماً، وخمسٌ على الأقلّ من القراءات السبع (المحور والأطر). وأوّلُ لونٍ في اليوم وحدَه.
 - أخضر ⇐ عقدا XSP معاً لليوم نفسِه، تحت السعر بنصف ما بقي من حركة اليوم، إلى الإغلاق الرسميّ بلا أمر بيع: يربح ما لم يهبط المؤشّرُ دون الحدّ. عرضُه نقطتان ما كفى الرصيد، ثمّ نقطة.
 - أحمر ⇐ بوتٌ واحدٌ على SPY ليومه دون السعر 0.25٪، بلا هدفٍ ولا وقف، ويُباع قبل الإغلاق بخمس دقائق (وعقدُ الصندوق يُسلَّم أسهماً، فلا يبقى إلى الانتهاء).
+- والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابطٌ بهايكن آشي حتى إغلاق أمس (‏D1161 — شرطُ المالك «الاطار الاسبوعي… وتحته نستهدف البوت»، ‏H183): في الأسبوع الصاعد خسر البوتُ في أربعٍ من خمس عيّنات، ومتوسّطُه ‏−10٪.
 - ورصيدُ الـ250$ للأخضر، ونتيجةُ الأحمر تُعدّ وحدَها: ثمنُ البوت من مال الأخضر استنزف 250$ في ستٍّ من كلّ عشر بداياتٍ بدل اثنتين ونصف. ومتى نفد الرصيدُ سُجّلت الدورةُ وبدأت التالية من 250$.
 - هامشُ الأخضر ضيّق، وثمنُه في القياس محسوب: فما زاد فوقه على ربحه المقيس في السنوات التي لم تُرَ (‏OVER) لا يُدفع، ويُسجَّل المحسوبُ بجانب المنفَّذ.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط. وعقداه لليوم نفسِه قد يقاصّان عقودَ الامتحان المنتهيةَ اليوم — فيُنقصهما كلُّ دفترٍ قبل أن يقرأ مراكزَه (‏SS.others).
@@ -31,6 +32,7 @@ BACK, LEAST, FULL = 40, 20, 77                                         # أيّ�
 START, WIDTHS, FAR, OVER = 250.0, (2, 1), .5, .025                     # بدايةُ الرصيد · عرضُ العقدين · بُعدُ الحدّ بما بقي من حركة اليوم · الزيادةُ على المحسوب لكلّ نقطة
 LOW = 90.0                                                             # دون هذا لا يكفي لأصغر أمر
 RED, SELL_AT, LAST = .0025, "15:55", 4                                 # البوت: بُعدُه، ووقتُ بيعه، والدقائقُ الأخيرةُ التي يُعاد فيها إن لم يُبَع
+WEEKS = 8                                                              # أقلُّ ما يُقرأ به لونُ الأسبوع، وعنده يذوب أثرُ أوّل شمعة
 LATE_S, SEND_S, FEE_S = 11 * 60, 5 * 60, 180                           # إشارةٌ فات سعرُها · أمرٌ لم يصل · أقصى انتظارٍ لخبر العمولة
 _BUSY = asyncio.Lock()
 
@@ -120,6 +122,25 @@ def _colors(D: dict) -> list[tuple]:
         op, hc = (was if op is None else (op + hc) / 2), (was + cum) / 2
         out.append((end, (hc > op) - (hc < op)))
     return out
+
+
+def week(bars: list[dict], now: datetime) -> int:
+    """لونُ هايكن آشي لشمعة الأسبوع كما تُرى في الشارت عند إغلاق أمس: 1 صاعد و‎−1 هابط، و0 لا يُعرف."""
+    from app.services.market_session import NY
+    D, today, W = FL.days(bars, now), now.astimezone(NY).date(), {}
+    for d in sorted(D):
+        if d < today and len(D[d]) >= FULL:
+            x = [D[d][t] for t in sorted(D[d])]
+            o, h, lo, c = x[0][0], max(b[1] for b in x), min(b[2] for b in x), x[-1][3]
+            g = W.get(k := (d.toordinal() - 1) // 7)
+            W[k] = (o, h, lo, c) if g is None else (g[0], max(g[1], h), min(g[2], lo), c)
+    if len(W) < WEEKS:
+        return 0
+    g, *rest = (W[k] for k in sorted(W))
+    ho, hc = (g[0] + g[3]) / 2, sum(g) / 4
+    for g in rest:
+        ho, hc = (ho + hc) / 2, sum(g) / 4
+    return (hc > ho) - (hc < ho)
 
 
 def look(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float | None, str | None]:
@@ -274,7 +295,8 @@ async def step(now: datetime | None = None) -> None:
         return
     if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(x["date"] == day for x in load()["days"]):
         return
-    at, side, c, err = look(await asyncio.wait_for(M.get_bars(FL.SYM, "5m"), 40) or [], now)
+    bars = await asyncio.wait_for(M.get_bars(FL.SYM, "5m"), 40) or []
+    at, side, c, err = look(bars, now)
     over = now >= clock[0] + timedelta(minutes=TO - 570 + 6)
     x = {"date": day, "side": side, "at": at.isoformat() if at else None, "c": c}
 
@@ -293,6 +315,8 @@ async def step(now: datetime | None = None) -> None:
         return await said(f"{err}." if err else "لم يكتمل لون اليوم، فلا شراء." if over else None, over) if err or over else None
     if (now - at).total_seconds() > LATE_S:                       # كانت الخدمةُ متوقّفة
         return await said("فات سعر إشارة اليوم، فلا شراء.")
+    if side < 0 and (w := week(bars, now)) >= 0:
+        return await said("اللون أحمر والأسبوع صاعد، فلا شراء." if w else "شموع SPY ناقصة.")
     q, today = await asyncio.wait_for(must_quotes([FL.SYM, RG.IDX, RG.VOL]), 15) or {}, now.astimezone(NY).date()
 
     def seen(s: str, age: float) -> float | None:

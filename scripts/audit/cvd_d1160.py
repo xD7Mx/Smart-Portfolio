@@ -12,6 +12,7 @@
   ٧ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمر، والمعلَّقُ يُلغى
   ٨ عقداه المنتهيان اليومَ لا يُربكان الامتحانَ ولا الخطّةَ السريعة ولا محفظةَ صقر
   ٩ وظيفةٌ مستقلّة، ودفترٌ وحدَه، وتعرضه شاشةُ الوسيط، والصيدُ والتدفّقُ على حالهما
+  ١٠ (‏D1161) والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابط: لونُ الأسبوع هو نفسُه في القياس والخادم، والأخضرُ على حاله
 
     python3 scripts/audit/cvd_d1160.py
 """
@@ -77,11 +78,11 @@ def at(day, hm):
     return dt.datetime(*map(int, str(day).split("-")), h, m, 20, tzinfo=NY).astimezone(UTC)
 
 
-def walk(seed, last=DAY, n=62, tail=None):
+def walk(seed, last=DAY, n=62, tail=None, drift=0.0):
     """شموعُ خمس دقائق لـ‏n جلسةً كاملة — و‏tail مسارُ اليوم الأخير."""
     r, px, out = random.Random(seed), 690.0, []
     for d in days_to(last, n):
-        px *= 1 + r.gauss(0, .003)
+        px *= 1 + drift + r.gauss(0, .003)
         for k in range(78):
             o = px
             px *= 1 + (tail(k) + r.gauss(0, .0002) if tail and str(d) == last else r.gauss(0, .0006))
@@ -226,7 +227,7 @@ def run(A, bars, day=DAY, start="09:31", stop="16:00", st=None, before=None, fre
     return CV.load()
 
 
-up, down, flat = walk(3, tail=SHAPE[0]), walk(3, tail=SHAPE[1]), walk(3, tail=lambda k: .0006 if k % 2 else -.0006)
+up, down, flat = walk(3, tail=SHAPE[0]), walk(3, tail=SHAPE[1], drift=-.0008), walk(3, tail=lambda k: .0006 if k % 2 else -.0006)
 tg, sg, cg, _ = CV.look(up, at(DAY, "16:00"))
 tr, sr, cr, _ = CV.look(down, at(DAY, "16:00"))
 check((sg, sr) == (1, -1), "٣ يومُ صعودٍ أخضر ويومُ هبوطٍ أحمر", (tg.astimezone(NY).strftime("%H:%M"), tr.astimezone(NY).strftime("%H:%M")))
@@ -352,6 +353,24 @@ for off_ in (-1, 0, 1, 2):                                        # الامتح
     got[off_] = (sorted(SS.inside(SS.without(snap, DAY, SS.others("test", DAY)), DAY, [k])) == [float(k)], (r["k"], 2, 1) in SS.others("fast", DAY), (r["k"], 2, 1) in SS.others("main", DAY))
 check(all(all(v) for v in got.values()) and "CV.tick()" in src("backend/app/scheduler/scheduler.py").split("job_saqr_auction")[1].split("BX.tick()")[0], "٨ وعقداه لا يُخفيان عقودَ الامتحان ولا الخطّة ولا محفظة صقر، ويُعرفان قبل أن يقرأ الامتحانُ مراكزَه", got)
 os.remove(BX._path()) if os.path.exists(BX._path()) else None
+
+# ١٠ الأسبوع
+same, told = 0, {1: 0, -1: 0, 0: 0}
+for seed in range(60):
+    b = walk(seed, n=62 + seed % 5, last=str(days_to(DAY, 5)[seed % 5]), drift=(-.003, 0, .003)[seed % 3])
+    ds, A = sorted({x["date"][:10] for x in b}), np.array([[x["open"], x["high"], x["low"], x["close"], x["volume"]] for x in b]).reshape(-1, 78, 5)
+    want = W.chart([dt.date.fromisoformat(d) for d in ds], A, A[:, :, 3], np.full(len(A), .01))["هايكن آشي الأسبوع"][-1]
+    got = CV.week(b, at(ds[-1], "11:00"))
+    same, told[got] = same + (got == want), told[got] + 1
+check(same == 60 and min(told[1], told[-1]) >= 15, "١٠ لونُ الأسبوع حتى إغلاق أمس هو نفسُه في القياس والخادم، في كلّ أيّام الأسبوع", f"{same} من 60 · {told}")
+A, rise = Account(ask=.8, bid=.02), walk(3, tail=SHAPE[1], drift=.004)
+d = run(A, rise)
+check(CV.look(rise, at(DAY, "16:00"))[1] == -1 and CV.week(rise, at(DAY, "11:00")) == 1 and CV.week(down, at(DAY, "11:00")) == -1 and not A.log and not d["rows"] and len(d["days"]) == 1 and d["why"] == "اللون أحمر والأسبوع صاعد، فلا شراء.", "١٠ب والأحمرُ في أسبوعٍ صاعدٍ لا يُشترى، ويُقال سببُه مرّة", d["why"])
+got = []
+for g in (-.004, .004):
+    A = Account()
+    got.append((len(run(A, walk(3, tail=SHAPE[0], drift=g), stop="13:00")["pairs"]), len(A.log)))
+check(got == [(1, 1), (1, 1)] and CV.week(up[-78 * 30:], at(DAY, "11:00")) == 0, "١٠ج والأخضرُ يُشترى في الأسبوعين، وتاريخٌ أقصرُ من ثمانية أسابيع لا يُقرأ منه لون", got)
 
 # ٩ الوصل
 sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx")
