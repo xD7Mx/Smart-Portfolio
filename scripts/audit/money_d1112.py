@@ -143,7 +143,7 @@ class IBKR:
         return self.positions()
 
     def portfolio(self, acct):
-        return [NS(contract=fake.Stock(s, "SMART", "USD"), position=q, averageCost=50.0, marketPrice=50.0, marketValue=q * 50.0, unrealizedPNL=0.0, realizedPNL=0.0) for s, q in self.own.items() if q]
+        return [NS(contract=NS(**{**vars(fake.Stock(s, "SMART", "USD")), "conId": IDS[s]}), position=q, averageCost=50.0, marketPrice=50.0, marketValue=q * 50.0, unrealizedPNL=0.0, realizedPNL=0.0) for s, q in self.own.items() if q]
 
     def fill(self, n, px, t=None, last=True, fee=0.35):
         t = t or self.real[-1]

@@ -164,6 +164,8 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
         await _send(d, r, me)
     over = now >= datetime.fromisoformat(r["end"])                # انتهى العقدان والبوّابةُ منقطعة — فلا مركزَ يدلّ على ما نُفّذ
     snap, _ = await BK.snapshot()
+    if not today and BK.partial(snap):                            # ‏D1181: تُنتظر القائمةُ حتى تكتمل
+        snap = None
     if snap is None and not over:
         return
     if today and snap is not None:

@@ -134,7 +134,9 @@ class Account:
             return None, "البوّابةُ غيرُ متّصلة"
         pos = [{"sec": "OPT", "sym": "XSPBW", "expiry": e, "right": r, "strike": k, "qty": float(h["qty"]), "avg": h["val"] / h["qty"], "px": self.ask[r]} for (e, r, k), h in self.own.items()]
         pos += [{"sec": "OPT", "sym": "XSP", "expiry": e, "right": "P", "strike": k, "qty": float(q), "avg": 0.0, "px": p} for (e, hi, lo), n in self.two.items() for k, q, p in ((hi, -n, 1.0), (lo, n, self.ask["C"] or 0.0))]
-        return {"paper": True, "account": "DU•••67", "positions": pos, "orders": [dict(o) for o in self.orders], "fills": [dict(f) for f in self.fills], "history": [], "summary": {}}, None
+        return {"paper": True, "account": "DU•••67", "positions": [] if self.hide else pos, "full": not self.hide, "orders": [dict(o) for o in self.orders], "fills": [dict(f) for f in self.fills], "history": [], "summary": {}}, None
+
+    hide = False                                                 # ‏D1181: القائمةُ لم تكتمل ويقول الجسرُ ذلك
 
 
 def at(day, hh, mm, ss=0, month=12):
@@ -311,6 +313,10 @@ tick(st, hh=16, mm=0)
 pend = bool(st.get("rng_q"))
 A2.down, A2.fee_late = False, False
 A2.night()
+A2.hide = True
+tick(st, day=23, hh=9, mm=33)
+pend = pend and bool(st.get("rng_q")) and not st["positions"]     # ‏D1181: وقائمةٌ ناقصةٌ تُنتظر
+A2.hide = False
 tick(st, day=23, hh=9, mm=35)
 p = st["positions"][0] if st["positions"] else {}
 check(pend and p and p["cost"] == 150.36 and p["entry_px"] == round(.80178 + .70178, 4) and not st.get("rng_q"), "٦ج انقطعت البوّابةُ حتى الغد ⇐ يُعرف ما نُفّذ من مراكز الحساب وكلفتها، وعمولتُه فيها", p.get("cost"))

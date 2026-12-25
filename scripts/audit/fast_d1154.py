@@ -77,7 +77,7 @@ class Account:
     def __init__(self, extra=0.0, part=None):
         self.extra, self.part, self.now = extra, part, None
         self.pos, self.orders, self.fills, self.log, self.paid, self.cash = {}, [], [], [], [], 0.0
-        self.down = self.deaf = False
+        self.down = self.deaf = self.hide = False
         self.vol, self.px = 11.0, 7400.0
 
     def hold(self, exp, k, n):
@@ -118,8 +118,8 @@ class Account:
         if self.down:
             return None, "البوّابةُ غيرُ متّصلة"
         day = self.now.astimezone(NY).date().isoformat()
-        return {"paper": True, "account": "DU•••67", "orders": [], "history": [], "summary": {}, "fills": [f for f in self.fills if f["day"] == day],
-                "positions": [{"sec": "OPT", "sym": "XSP", "right": "P", "expiry": e.replace("-", ""), "strike": k, "qty": q, "avg": a, "px": None} for (e, k), (q, a) in self.pos.items() if q]}, None
+        return {"paper": True, "account": "DU•••67", "orders": [], "history": [], "summary": {}, "full": not self.hide, "fills": [f for f in self.fills if f["day"] == day],
+                "positions": [{"sec": "OPT", "sym": "XSP", "right": "P", "expiry": e.replace("-", ""), "strike": k, "qty": q, "avg": a, "px": None} for (e, k), (q, a) in self.pos.items() if q and not self.hide]}, None
 
     def expire(self, day, px):
         """ما يدفعه الحسابُ فعلاً: كلُّ بوتٍ بقيمته عند الإغلاق الرسميّ."""
@@ -255,6 +255,20 @@ def cut(day, hm):
 d = run(A, D0, [7400, 7390], before=cut)
 r = d["rows"][0]
 check(r["state"] == "done" and r["qty"] == 3 and abs(r["px"] - A.paid[0]) < .001 and r["fee"] == 0, "٦ انقطعت ليلتَها فعُرف ما اشتُري من مركزه بكلفته", (r["px"], r["qty"]))
+A = Account()
+
+
+def late(day, hm):                                               # ‏D1181: وعادت في اليوم التالي وقائمةُ مراكزها فارغةٌ دقائق
+    cut(day, hm)
+    A.hide = day != D0 and hm < "15:58"
+    if A.hide:
+        SEEN.append(FA.load()["rows"][0]["state"])
+
+
+SEEN: list = []
+d = run(A, D0, [7400, 7390], before=late)
+r = d["rows"][0]
+check(set(SEEN) == {"sent"} and r["state"] == "done" and r["qty"] == 3 and abs(r["px"] - A.paid[0]) < .001, "٦أ ‏D1181 وقائمةٌ ناقصةٌ بعد العودة لا تقول «لم يُنفَّذ»: يُنتظر حتى تكتمل", (sorted(set(SEEN)), r["state"], r["qty"]))
 A = Account()
 
 

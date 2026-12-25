@@ -62,6 +62,7 @@ class Account:
         self.ask, self.own, self.orders, self.fills, self.log, self.cancelled = ask, {}, [], [], [], []
         self.down = self.fee_late = self.keep = False
         self.lose, self.refuse, self.name, self.paper = 0, False, "DU•••67", True
+        self.full = None                                          # ‏D1181: أقائمةُ المراكز كاملة؟ (‏None لم يُقل)
 
     async def place(self, o):
         self.log.append(o)
@@ -109,7 +110,7 @@ class Account:
         if self.down:
             return None, "البوّابةُ غيرُ متّصلة"
         pos = [{"sec": "OPT", "sym": "XSP", "expiry": e, "right": "P", "strike": k, "qty": float(n), "avg": 30.0, "px": 0.3} for (e, k), n in self.own.items()]
-        return {"paper": self.paper, "account": self.name, "positions": pos, "orders": [dict(o) for o in self.orders], "fills": [dict(f) for f in self.fills], "history": [], "summary": {}}, None
+        return {"paper": self.paper, "account": self.name, "positions": pos, "orders": [dict(o) for o in self.orders], "fills": [dict(f) for f in self.fills], "history": [], "summary": {}, **({} if self.full is None else {"full": self.full})}, None
 
     def night(self, day):
         self.fills, self.orders = [], []
@@ -224,6 +225,11 @@ A = broken()
 A.own = {("20261228", 729.0): -1, ("20261228", 728.0): 1, ("20261228", 727.0): -1, ("20261228", 724.0): 1}   # غاب عقدا 7,280 وحدهما
 d = run(DAYS[2:3], A, fresh=False)
 b4 = d["why"], [(r["k"], r["state"]) for r in d["rows"][5:10]]
+A = broken()                                                     # ‏D1181: ليلةُ 25 ديسمبر — القائمةُ «مراكز 0» والعقودُ في الحساب، ويقول الجسرُ إنّها ناقصة
+A.own, A.full = {}, False
+d = run(DAYS[2:3], A, fresh=False)
+e4 = [r["state"] for r in d["rows"][:10]], d["clean"], d["why"], sum("out" in r for r in d["rows"][:10])
+check(e4 == (["done"] * 10, 10, None, 0), "٤ب ‏D1181 وقائمةٌ ناقصةٌ لا يُحكم بها على عقدٍ أنّه غاب ولا أنّه خرج: لا يبدأ العدُّ من جديدٍ ويُحسم بالإغلاق الرسميّ", e4)
 A = Account()
 A.keep = True
 d = run(DAYS[:3], A)

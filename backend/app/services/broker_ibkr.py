@@ -85,6 +85,11 @@ async def snapshot(wait: float = 30.0) -> tuple[dict | None, str | None]:
     return d, None
 
 
+def partial(snap: dict | None) -> bool:
+    """‏D1181: قائمةُ المراكز في اللقطة ناقصةٌ عمّا في الحساب (كما تقول البوّابة) — فلا يُستدلّ بغياب عقدٍ منها على شيء."""
+    return snap is not None and snap.get("full") is False
+
+
 async def _post(path: str, payload: dict, timeout: float = 30.0):
     """‏D1070: طلبٌ يكتب إلى الوسيط (أمرٌ أو إلغاء) — والوسيطُ نفسُه يحرس حدودَه ويرفض غيرَ التجريبيّ."""
     if not configured():

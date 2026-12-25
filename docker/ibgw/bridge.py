@@ -83,6 +83,7 @@ SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يك
 LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
 CLIMB_S, CLIMB_MAX = int(os.environ.get("IBKR_CLIMB_S", "15")), 240      # ‏D1178: سعرُ العقدين المتدرّج: ثوانٍ بين كلّ خطوةٍ وأختها، وأطولُ ما يدوم
 SHUT = ("Filled", "Cancelled", "ApiCancelled", "PendingCancel", "Inactive")      # أمرٌ انتهى أو في طريقه إلى الإلغاء — لا يُعدَّل
+TELL_S = 60                                              # ‏D1181: بين طلبين لملخّص المراكز
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
 LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
@@ -365,6 +366,8 @@ class Link:
         self.pnl = None
         self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
         self.one = asyncio.Lock()                      # ‏D1112: أمرٌ بعد أمر — فلا يسبق طلبٌ ثانٍ تسجيلَ الأوّل
+        self.ask = asyncio.Lock()                      # ‏D1181: سؤالُ المراكز واحدٌ بعد واحد — فالثاني في ‏ib_async يُضيع جوابَ الأوّل
+        self.told = 0.0                                # ‏D1181: متى طُلب ملخّصُ المراكز من جديد
         self.climbs: list = []                         # ‏D1178: ما يتدرّج سعرُه الآن
         self.moved: dict = {}                          # ‏D1178: ما عُدّل سعرُه من الأوامر، وما طُلب إلغاؤه
         self.cut: set = set()
@@ -459,10 +462,10 @@ class Link:
 
     async def reserve(self) -> float:
         """‏D1139: ما يحجزه في النقد المسوّى عقدا XSP القائمان — أكثرُ ما قد يُخسر في كلّ أجل. فالعقدان يُدخلان ما حُصِّل يومَ شرائهما، ونقدُ الحساب لا يقول ما عليه."""
-        rows, by = await asyncio.wait_for(self.ib.reqPositionsAsync(), 8), {}
-        for p in rows or []:
+        by: dict = {}
+        for p in await self._now(self.accts[0]):
             c = p.contract
-            if getattr(p, "account", self.accts[0]) == self.accts[0] and getattr(c, "symbol", "") == SPR and getattr(c, "secType", "") == "OPT" and getattr(c, "right", "")[:1] == "P":
+            if getattr(c, "symbol", "") == SPR and getattr(c, "secType", "") == "OPT" and getattr(c, "right", "")[:1] == "P":
                 by.setdefault(c.lastTradeDateOrContractMonth, []).append((float(c.strike), float(p.position)))
         return sum(max(0.0, *(-100 * sum(n * max(k - s, 0.0) for k, n in x) for s in (0.0, *(k for k, _ in x)))) for x in by.values())
 
@@ -589,12 +592,34 @@ class Link:
         except Exception as e:                          # noqa: BLE001 — والتطبيقُ يرفعه إلى حدّه قبل الإغلاق
             print(f"• وقف تدرّجُ سعر الأمر {q['ref']}: {type(e).__name__}", flush=True)
 
+    async def _now(self, acct: str) -> list:
+        async with self.ask:
+            rows = await asyncio.wait_for(self.ib.reqPositionsAsync(), 8)
+        return [p for p in rows or [] if getattr(p, "account", acct) == acct]
+
+    async def _whole(self, acct: str) -> bool | None:
+        """‏D1181 (قِيس 2026-12-25): سُئلت البوّابةُ عن ملخّص المراكز لحظةَ دخولها قبل أن تُحمّلها فأجابت بلا شيء، ولا يصل بعدها إلا ما تغيّر سعرُه — فبقيت «مراكز 0» يومَ العطلة وفي الحساب سبعة.
+        فتُقابَل القائمةُ بما في الحساب الآن، وما نقص منها يُطلب من جديد: يُوقف الطلبُ ثمّ يُعاد (وإعادتُه بلا إيقافٍ لا تُجاب). ويعود بـTrue إن اكتملت، وNone ما لم تُجب البوّابة."""
+        def have() -> dict:
+            return {p.contract.conId: float(p.position) for p in self.ib.portfolio(acct) if p.position}
+        try:
+            want = {p.contract.conId: float(p.position) for p in await self._now(acct) if p.position}
+        except asyncio.TimeoutError:
+            return None
+        if have() != want and time.time() - self.told >= TELL_S:
+            self.told = time.time()
+            self.ib.client.reqAccountUpdates(False, acct)
+            try:
+                await asyncio.wait_for(self.ib.reqAccountUpdatesAsync(acct), 10)
+            except asyncio.TimeoutError:
+                pass
+        return have() == want
+
     async def _held(self, acct: str, con: int) -> float:
         """‏D1138: ما يملكه الحسابُ من العقد كما تقوله IBKR لحظةَ البيع — لا من القائمة المحفوظة: طلبُها عند الاتّصال إن لم يُجَب بقيت فارغةً بلا خبر، فيُرفض كلُّ بيعٍ (قِيس 2026-12-23: خمسٌ وعشرون
         محاولةً لبيع عقدٍ في الحساب). وما لم تُجب فمن مراكز الملخّص، وهي اشتراكٌ آخر."""
         try:
-            rows = await asyncio.wait_for(self.ib.reqPositionsAsync(), 8)
-            rows = [p for p in rows or [] if getattr(p, "account", acct) == acct]
+            rows = await self._now(acct)
         except asyncio.TimeoutError:
             rows = self.ib.portfolio(acct)
         return sum(float(p.position) for p in rows if p.contract.conId == con)
@@ -689,6 +714,7 @@ class Link:
             if v.tag in WANT and v.account == acct:
                 summary[v.tag] = num(v.value)
                 ccy = ccy or v.currency
+        full = await self._whole(acct)
         positions = [{**_contract(p.contract), "qty": num(p.position), "avg": num(p.averageCost),
                       "px": num(p.marketPrice), "mv": num(p.marketValue), "upnl": num(p.unrealizedPNL),
                       "rpnl": num(p.realizedPNL)} for p in ib.portfolio(acct)]
@@ -737,7 +763,7 @@ class Link:
                          "ref": o.orderRef or None, "t": last.isoformat() if last else None})
         hist.sort(key=lambda h: h["t"] or "", reverse=True)
         return {"account": mask(acct), "paper": not live(), "ccy": ccy, "at": dt.datetime.now(dt.timezone.utc).isoformat(),
-                "summary": summary, "pnl": pnl, "positions": positions, "orders": orders, "fills": fl, "history": hist[:20]}
+                "summary": summary, "pnl": pnl, "positions": positions, "full": full, "orders": orders, "fills": fl, "history": hist[:20]}
 
 
 FREED = "الحسابُ مفصولٌ بطلبك — أعِد الربطَ أوّلاً"

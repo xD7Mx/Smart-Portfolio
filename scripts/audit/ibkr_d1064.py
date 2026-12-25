@@ -132,6 +132,9 @@ class FakeIB:
     async def reqOpenOrdersAsync(self):                           # ‏D1112: يُسأل عنها قبل كلّ أمرٍ جديد
         return self.openTrades()
 
+    async def reqPositionsAsync(self):                            # ‏D1181: تُقابَل بها قائمةُ المراكز في كلّ لقطة
+        return [NS(account=self.accts[0], contract=p.contract, position=p.position) for p in self.portfolio(self.accts[0])]
+
     async def reqExecutionsAsync(self):
         return []
 
@@ -375,6 +378,51 @@ check(Q["cancel_bad"] == 422 and Q["cancel"][0] == 200 and "manual-owner" not in
 check(Q["day"] == 429, "١٠ز سقفُ أوامر اليوم", str(Q["day"]))
 check([Q["held"][k][::2] for k in ("قالتها", "سكتت")] == [(200, 1)] * 2 and all(Q["held"][k][0] == 422 and Q["held"][k][2] == 0 and "(يملك 0 ويُباع 0)" in Q["held"][k][1] for k in ("لحسابٍ آخر", "سكتت ولا شيء", "بِيع"))
       and "ib.positions(" not in src, "١٠ح ‏D1138 ما يملكه الحسابُ يُسأل عنه لحظةَ البيع — فقائمةٌ لم تصل عند الاتّصال لا تمنع بيعَ ما فيه، وما بِيع أو كان لحسابٍ آخر لا يُباع", str(Q["held"]))
+
+
+# ‏D1181 (2026-12-25): سُئلت البوّابةُ عن الملخّص لحظةَ دخولها فأجابت بلا شيء، وفي الحساب عقودُ الامتحان الثلاثة
+class Early(FakeIB):
+    """كما قِيس: الملخّصُ فارغٌ منذ الاتّصال، وإعادةُ طلبه بلا إيقافٍ لا تُجاب، وبعد إيقافه تصل المراكزُ كلُّها."""
+    def __init__(self, have, mute=False, deaf=False, got=()):
+        super().__init__(["DU1234567"])
+        self.have, self.mute, self.deaf, self.asked, self.on, self.got = have, mute, deaf, [], True, dict(got)
+        self.client = NS(reqAccountUpdates=self._sub)
+
+    def _sub(self, on, acct):
+        self.asked.append((on, acct)); self.on = on
+
+    def _row(self, k, n):
+        c = NS(symbol="XSP", secType="OPT", right="P", strike=float(k), lastTradeDateOrContractMonth="20261228", multiplier="100", conId=k, localSymbol=str(k), currency="USD")
+        return NS(account="DU1234567", contract=c, position=float(n), averageCost=40.0, marketPrice=0.4, marketValue=40.0 * n, unrealizedPNL=0.0, realizedPNL=0.0)
+
+    async def reqAccountUpdatesAsync(self, acct):
+        if self.on or self.mute:
+            raise BR.asyncio.TimeoutError
+        self.on, self.got = True, dict(self.have)
+
+    async def reqPositionsAsync(self):
+        if self.deaf:
+            raise BR.asyncio.TimeoutError
+        return [self._row(k, n) for k, n in self.have.items()] + [self._row(700, 0), NS(account="DU7654321", contract=NS(conId=5), position=3.0)]
+
+    def portfolio(self, acct=""):
+        return [self._row(k, n) for k, n in self.got.items() if n]
+
+
+async def early():
+    out = {}
+    six = {741: -1, 740: 1, 739: -1, 738: 1, 737: -1, 736: 1}
+    for name, ib in (("فارغة", Early(six)), ("ناقصة", Early(six, got={741: -1, 740: 1})), ("كاملة", Early(six, got=six)), ("سكتت", Early(six, mute=True)), ("لا جواب", Early(six, deaf=True)), ("لا شيء", Early({}))):
+        lk = BR.Link(ib); await lk.connect_once()
+        a, b = await lk.snapshot(), await lk.snapshot()
+        out[name] = (len(a["positions"]), a["full"], len(b["positions"]), b["full"], ib.asked)
+    return out
+
+
+EA = asyncio.run(early())
+again = [(False, "DU1234567")]
+check(EA == {"فارغة": (6, True, 6, True, again), "ناقصة": (6, True, 6, True, again), "كاملة": (6, True, 6, True, []), "سكتت": (0, False, 0, False, again), "لا جواب": (0, None, 0, None, []), "لا شيء": (0, True, 0, True, [])},
+      "١٠ط ‏D1181 قائمةُ المراكز تُقابَل بما في الحساب الآن: ما نقص منها يُوقف طلبُه ثمّ يُعاد فتكتمل، ولا يُعاد فوق مرّةٍ في الدقيقة، وما لم يكتمل يُقال إنّه ناقص", json.dumps(EA, ensure_ascii=False))
 
 # ٥ عميلُ خادم التطبيق
 from app.core.config import settings     # noqa: E402

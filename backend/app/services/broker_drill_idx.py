@@ -145,6 +145,8 @@ async def _night(d: dict, rows: list[dict], now: datetime) -> None:
         await _go(d, again)
     over = now >= datetime.fromisoformat(q["end"])                # انتهى العقدُ والبوّابةُ منقطعة — فلا مركزَ يدلّ على ما نُفّذ
     snap, _ = await BK.snapshot()
+    if not today and BK.partial(snap):                            # ‏D1181: تُنتظر القائمةُ حتى تكتمل
+        snap = None
     if snap is None and not over:
         return
     if snap is None:
@@ -340,14 +342,15 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
     gone = [r for exp, rs in due.items() for there in [SS.inside(SS.without(snap, exp, SS.others("test", exp)), exp, [r["k"] for r in rs])] for r in rs if r["k"] not in there]
     if gone and now < clock[1] + timedelta(minutes=RG.TO_M - 1):  # قد لا تكون المراكزُ حُمّلت بعد إعادة الاتّصال — نظرةٌ أخرى
         return
+    known = not BK.partial(snap)                                  # ‏D1181: قائمةٌ ناقصةٌ لا يُحكم بها على عقدٍ أنّه غاب ولا أنّه خرج — ويُحسم بالإغلاق الرسميّ
     x, err = await RG.read(now, clock[1])
     if x is None or x["px"] is None or x["vol"] is None:
         return wait(err or ("لم يصل سعر S&P 500 الآن." if x["px"] is None else "لم تصل قراءة VIX1D بعد."))
     d["why"] = None
-    for r in gone:
+    for r in gone if known else ():
         r["state"] = "lost"
         _fault(d, f"{_name(r)} نُفّذ وليس في الحساب")
-    for r in [y for y in d["rows"] if y["state"] == "done" and y["exp"] < today and "out" not in y]:
+    for r in [y for y in d["rows"] if known and y["state"] == "done" and y["exp"] < today and "out" not in y]:
         r["out"] = not SS.held(snap, r["exp"])
         if not r["out"]:
             _fault(d, f"{_name(r)} باقٍ في الحساب بعد انتهائه")

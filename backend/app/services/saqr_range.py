@@ -540,6 +540,8 @@ async def follow(st: dict, now: datetime) -> None:
         await _send(st, meta, q)
     gone = now >= datetime.fromisoformat(q["end"])                # انتهى العقدُ والبوّابةُ منقطعة — فلا مركزَ يدلّ على ما نُفّذ
     snap, _ = await BK.snapshot()
+    if not today and BK.partial(snap):                            # ‏D1181: تُنتظر قائمةُ المراكز حتى تكتمل
+        snap = None
     if snap is None and not gone:
         return
     got = {} if snap is None else filled(snap, q, today)
