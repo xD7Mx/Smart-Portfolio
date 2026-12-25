@@ -15,6 +15,7 @@ import asyncio
 import os
 from datetime import datetime, timedelta
 
+from app.services import broker_big as BG
 from app.services import broker_cvd as CV
 from app.services import broker_fast as FA
 from app.services import broker_flow as FL
@@ -26,7 +27,7 @@ from app.services import broker_plans as PL
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
-OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO}
+OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO, "big": BG}
 LEAD = 5                                                               # بيعُ 15:55 لعقد الصندوق — كما يُودَع عند الوسيط
 _BUSY = asyncio.Lock()
 
@@ -55,10 +56,10 @@ def view(st: dict) -> dict | None:
     if st.get("market", "us") != "us" or BM.acct_of(st) != "paper":
         return None
     from app.services import saqr_trader as T
-    f, c, fl, h, g = (load(k) for k in OWNER)
+    f, c, fl, h, g, b = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g)), "fast": FA.board(f), "goal": GO.board(g), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.board(h)}
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b)), "fast": FA.board(f), "goal": GO.board(g), "big": BG.board(b), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.told(HU.board(h))}
 
 
 # ══ العقدُ المفرد ══
@@ -155,7 +156,7 @@ async def tick(now: datetime | None = None) -> None:
 async def seek(now: datetime | None = None) -> None:
     """بعد كلّ مسحٍ للرادار: تنبيهاتُ الصيد نفسُها."""
     now, clock = _now_clock(now)
-    if not clock or not clock[0] <= now < clock[1] or not _on():
+    if HU.OFF or not clock or not clock[0] <= now < clock[1] or not _on():
         return
     async with _BUSY:
         d, day = load("hunt"), RG._today(now)
@@ -199,17 +200,17 @@ def _buy(d: dict, r: dict, cost) -> None:
 
 
 async def night(now: datetime | None = None) -> None:
-    """دقائقُ الإغلاق وما بعدها: يُباع ما يُباع ويُحسم ما انتهى، ثمّ قرارُ الخطّة السريعة وخطّة الأهداف لجلسة الغد."""
+    """دقائقُ الإغلاق وما بعدها: يُباع ما يُباع ويُحسم ما انتهى، ثمّ قرارُ الخطّة السريعة وخطّة الأهداف والقاعدة الأكبر لجلسة الغد."""
     now, clock = _now_clock(now)
     async with _BUSY:
         for k in ("flow", "cvd", *(("hunt",) if clock and now >= clock[1] else ())):   # والصيدُ في دورته كلَّ خمس دقائق، وبعد الإغلاق لحسم ما انتهى
             await _follow(k, now, clock)
-        for k in ("cvd", "fast", "goal"):
+        for k in ("cvd", "fast", "goal", "big"):
             await OWNER[k]._settle(load(k), now, lambda d, k=k: save(k, d))
         if not clock or not RG._time(now, clock) or not _on():
             return
         today = RG._today(now)
-        for k in ("fast", "goal"):
+        for k in ("fast", "goal", "big"):
             d, me = load(k), OWNER[k]
             if d["day"] == today:
                 continue

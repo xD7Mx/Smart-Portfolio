@@ -105,7 +105,7 @@ export type SaqrState = {
   last_cycle: string | null; last_check: string | null;
   health: { news?: boolean; events?: boolean; quotes?: string | null };
   broker: { linked: boolean; name: string }; sleeves?: Sleeves | null;
-  plans?: { plans: PlansView; fast: FastView; goal?: GoalView | null; cvd: CvdView; flow_put: HuntView; hunt: HuntView } | null;   // ‏D1170: خططُ محفظة صقر بسعر السوق — قرارُ حساب الوسيط نفسُه في دفترها
+  plans?: { plans: PlansView; fast: FastView; goal?: GoalView | null; big?: BigView | null; cvd: CvdView; flow_put: HuntView; hunt: HuntView } | null;   // ‏D1170: خططُ محفظة صقر بسعر السوق — قرارُ حساب الوسيط نفسُه في دفترها
   path_caps?: Record<string, { full: number; mode: "scale" | "gate"; wait?: boolean }>;   // ‏D1079: أفضلُ بدايةٍ لكلّ مسار · ‏D1133: ‏wait ينتظر امتحانَه
   runs: { started: string; ended: string; capital: number; equity: number; trades: number }[];
   running: { on: boolean; msg: string; at: string | null };
@@ -164,7 +164,7 @@ export type DrillIdx = { clean: number; need: number; nights: number; need_night
     dev: { mean: number; p50: number; p90: number } | null; by: { date: string; sent: number; filled: number; done: boolean; theory: number; actual: number; dev: number | null }[] } | null;
   rows: { k: number; exp: string; state: string; est: number; px: number | null; paid: number | null; pl: number | null }[] };
 /* ‏D1131: صيدُ العقود الرخيصة بالرادار — ما أُغلق وما ربح منه وبكم، وآخرُ العقود: ثمنُها وما بِيعت به للسهم الواحد */
-export type HuntView = { n: number; wins: number; pl: number;
+export type HuntView = { n: number; wins: number; pl: number; off?: string | null;   // ‏D1175: يومَ أُوقف شراؤه
   rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; end?: boolean; pl: number | null }[] };
 /* ‏D1154: الخطّةُ السريعة — مالُ الدورة وهدفُها وجلساتُها الباقية، وآخرُ أوامرها (العقدان معاً، والثمنُ للعقدين الواحدين)، ونتائجُ ما قبلها */
 export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
@@ -179,9 +179,9 @@ export type CvdView = { n: number; start: number; value: number; green: { n: num
 export type GoalView = { n: number; value: number; start: number; goal: number; on: boolean; why: string | null; rows: FastView["rows"]; past: FastView["past"];
   month: { base: number; aim: number; pct: number; left: number; hit: boolean }; months: { m: string; pct: number; hit: boolean }[] };
 /* ‏D1174: القاعدةُ الأكبر — ثلاثةُ أرباع الرصيد ليلةَ الإشارة؛ نموُّ الأسبوع ونموُّ الدورة، والأسابيعُ السابقةُ بيوم اثنينها */
-export type BigView = { n: number; value: number; start: number; goal: number; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
+export type BigView = { n: number; value: number; start: number; goal: number; share?: number; rate?: [number, number]; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
 export type PlansView = { start: number; goal: number;
-  rows: { key: "own" | "goal" | "big" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number }[] };
+  rows: { key: "own" | "goal" | "big" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number; off?: boolean }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {

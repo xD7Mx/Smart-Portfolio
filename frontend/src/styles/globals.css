@@ -6140,6 +6140,16 @@ html.light .bk-ic svg { color: inherit; }
 .bk-plan .bk-run { grid-column: 2 / -1; height: 6px; margin-top: -4px; margin-bottom: 4px; } .bk .bk-plan small .pos { color: var(--pos-fill); } .bk-of span.pos { color: var(--pos-fill); }
 .bk-plan .bk-run i { background: var(--brand-ink); transition: transform .7s cubic-bezier(.22,.8,.3,1), background-color .3s ease; } .bk-plan .bk-run[data-t="pos"] i { background: var(--pos-ink); } .bk-plan .bk-run[data-t="neg"] i { background: var(--neg-ink); }
 @media (prefers-reduced-motion: reduce) { .bk-plan .bk-run i { transition: none; } }
+/* ‏D1176: خطواتُ الخطّة المعتمدة بترتيبها — ما تمّ بعلامته، والحاليّةُ مملوءة، والخطُّ بينها يمتلئ معها */
+.sqb-tag { display: inline-block; vertical-align: middle; padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--brand-ink) 45%, transparent); font-style: normal; font-size: 12px; font-weight: 800; line-height: 1.6; color: var(--brand-ink); }
+.sqb-way { list-style: none; margin: 0; padding: 0; display: grid; } .sqb-way li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; } .sqb-way li:last-child { padding-bottom: 0; }
+.sqb-way li > i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--hairline); background: var(--surface); font-style: normal; font-size: 14px; font-weight: 900; color: var(--ink-muted); transition: background-color .4s ease, border-color .4s ease, color .4s ease; }
+.sqb-way li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 14px; top: 34px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--track); transition: background-color .4s ease; }
+.sqb-way li[data-on="done"] > i { border-color: var(--brand-ink); color: var(--brand-ink); } .sqb-way li[data-on="done"]::after { background: var(--brand-ink); } .sqb-way li[data-on="now"] > i { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--surface); }
+.sqb-way li > span { min-width: 0; padding-top: 2px; } .sqb-way b { font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--ink); } .sqb-way small { display: block; font-size: 13px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .sqb-way li[data-on="now"] small { color: var(--ink); }
+.su-facts.sqb-cvd2[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 2px; }
+@media (min-width: 768px) { .sqb-way { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .sqb-way li { padding-bottom: 0; } .sqb-way li:not(:last-child)::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sqb-way li > i, .sqb-way li::after { transition: none; } }
 /* ‏D1160: لونُ المؤشّر نقطةٌ بجانب اسمه، وحصيلةُ اللونين جنباً إلى جنب */
 .su-facts.sqb-cvd2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px 0 10px; } .sqb-cvd2 dd small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); }
 .sqb-hue { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 7px; background: var(--pos-fill); } .sqb-hue.red { background: var(--neg-fill); }

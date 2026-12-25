@@ -3,7 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { Banknote, Check, PieChart, ChevronLeft, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
-import { Plans } from "./SaqrPlans";
+import { Lead, Plans } from "./SaqrPlans";
 import { money, smoney, spct, dday, tone, sharesOf, SPX, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -115,6 +115,7 @@ export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () =
           <b className={"su-end " + tone(p.pl)}><Num v={susd(p.pl)} /> <Num v={spct(p.pl_pct)} className="su-sub" /></b><ChevronLeft size={16} aria-hidden className="su-go" />
         </button>
       ))}
+      {s.plans?.big && <Lead d={s.plans.big} m={s.rng} id="su" home usd={usd} susd={susd} />}
       {s.plans && <Plans d={s.plans.plans} by={s.sleeves?.plans ?? null} usd={usd} susd={susd} role="su-plans" />}
       <Weeks rows={s.weeks || []} />
       <dl className="su-facts su-fic" data-role="su-facts">

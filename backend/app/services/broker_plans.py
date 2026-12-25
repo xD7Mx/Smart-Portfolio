@@ -8,7 +8,7 @@
   دفترُهم بأوقاته وأسعاره المنفَّذة من 250$، وما لا يكفيه الرصيدُ ساعتَها لا يدخل ويُعدّ (‏short).
 - ومتى نفد رصيدُه بدأ دورةً جديدةً من 250$ كغيره (‏D1170)، وخسارةُ ما قبلها باقيةٌ في ربحه.
 - المفتوحُ بكلفته لا بربحٍ لم يتحقّق، وما لم تصل نتيجتُه يُعدّ وحدَه (‏unknown) ولا يُقدَّر.
-- الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً.
+- الأربحُ أوّلاً، ثمّ ما لم تُحسم له صفقةٌ وأوّلُه المعتمدة، وما أُوقف شراؤه آخراً (‏D1175).
 """
 from __future__ import annotations
 
@@ -72,12 +72,12 @@ def goal(d: dict) -> dict:
 
 
 def big(d: dict) -> dict:
-    """‏D1174: القاعدةُ الأكبر — للحساب التجريبيّ وحدَه."""
+    """‏D1174: القاعدةُ الأكبر — وهي الخطّةُ المعتمدةُ في الموضعين (‏D1176)."""
     return {"key": BG.KEY, **_cycles(BG.board(d), d, d["rows"], BG.START)}
 
 
 def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:
     p = FA.plan()
     rows = [*more, {"key": "fast", **_cycles(FA.board(fd), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.board(cd), cd, cd["pairs"], CV.START)},
-            *({"key": k, **purse(d["rows"], p["start"])} for k, d in (("red", cd), ("flow", fl), ("hunt", hu)))]
-    return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (not r["n"], -r["pl"]))}
+            *({"key": k, **purse(d["rows"], p["start"]), "off": k == "hunt" and bool(HU.OFF)} for k, d in (("red", cd), ("flow", fl), ("hunt", hu)))]
+    return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (bool(r.get("off")), not r["n"], -r["pl"], r["key"] != BG.KEY))}

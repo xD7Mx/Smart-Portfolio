@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""حارسُ D1174 — القاعدةُ الأكبر على الحساب التجريبيّ (المالك 2026-12-25: «شغّل القاعدة الأكبر على الحساب التجريبي»).
+"""حارسُ D1174 · D1176 — القاعدةُ الأكبر، الخطّةُ المعتمدة (المالك 2026-12-25: «شغّل القاعدة الأكبر على الحساب التجريبي»، ثمّ «طبّق الخطة التي وصلت إليها أعلى نسبة»).
 
 حسابُ الوسيط الوهميّ هو حسابُ حارس الخطّة السريعة نفسُه (‏fast_d1154) بحدود البوّابة الحقيقيّة:
 
-  ١ العقدُ والعددُ هما المقيسان: حدُّ ‎−0.75 وثلاثةُ أرباع الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد
+  ١ العقدُ والعددُ هما المقيسان: حدُّ ‎−0.75 و85٪ من الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد
   ٢ مالُ الليلة محجوزٌ إلى إغلاق الغد: ليلتا إشارةٍ متتابعتان تشتري الثانيةُ بما بقي، ومالُ الدفتر يساوي ما يقوله الحساب
   ٣ بعد الخسارة يصغر الأمرُ ولا يكبر، ونفادُ الرصيد يبدأ دورةً من 250$، والخسارةُ باقيةٌ في نموّ أسبوعها وفي سطر المقارنة
   ٤ لا أمرَ بلا إشارة ولا قبل عطلةٍ طويلة ولا وقد أوقفه المالك ولا في الأساسيّ، وما لم يُنفَّذ لا يُنقص المال
   ٥ مع سائر الدفاتر في حسابٍ واحد وعقودُها متقاصّة: لكلّ دفترٍ ماله، ومجموعُها ما في الحساب، وزرُّ الإيقاف يشملها
-  ٦ للحساب التجريبيّ وحدَه كما أذن المالك: ليست في محفظة صقر ولا تكتب فيها، ولها لوحتُها وسطرُها في المقارنة
+  ٦ على الحساب التجريبيّ وفي محفظة صقر بالقرار نفسِه ولكلٍّ دفترُه من 250$: لا تمسّ نقدَ صقر ولا صفقاتِه، ولوحتُها بخطواتها فوق المقارنة
   ٧ والرقمُ المسجَّل هو المصحَّح لا الأوّل
 
     python3 scripts/audit/big_d1174.py
@@ -118,7 +118,7 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                 for w in (3, 2, 1):
                     c = RP.ask(px / 10, k, vol, "C", w)
                     top = min(w - .01, round(c + .05 * w, 2))
-                    fits = [q for q in range(1, 7) if q * (100 * (c + .02 * w) + 2.4) <= .75 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500]
+                    fits = [q for q in range(1, 7) if q * (100 * (c + .02 * w) + 2.4) <= .85 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500]
                     if 100 * (w - c) > 2.4 and (fits or (w == 1 and 100 * top + 2.4 <= cash)):
                         want = (k, w, max(fits, default=1))
                         break
@@ -129,9 +129,9 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                     if err or not g["est"] <= g["cap"] < g["w"]:
                         bad.append(("رُدّ", g, err))
 g = BG.pick(250, 250, 7400.0, 11.0)
-check(not bad and (g["w"], g["qty"]) == (2, 1) and .6 <= (100 * g["est"] + 2.4) / 250 <= .75, f"١ {n} حالةً: أعرضُ عقدين بثلاثة أرباع الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد — ومن 250$ أمرٌ بعرض نقطتين", bad[:2] or g)
+check(not bad and (g["w"], g["qty"]) == (2, 1) and .6 <= (100 * g["est"] + 2.4) / 250 <= .85, f"١ {n} حالةً: أعرضُ عقدين بـ85٪ من الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد — ومن 250$ أمرٌ بعرض نقطتين", bad[:2] or g)
 rs = src("scripts/research/saqr_paths/big_rule.py")
-check((BG.START, BG.SHARE, BG.DOWN) == (250, .75, .75) and '("القاعدةُ الأكبر: ‎−0.75 وثلاثةُ أرباع", -.75, .75)' in rs and "q = min(int(f * worth / one + 1e-9), int(free / ((100 * cap if server else ck) + SS.FEE) + 1e-9), 6)" in rs
+check((BG.START, BG.SHARE, BG.DOWN) == (250, .85, .75) and '("القاعدةُ الأكبر: ‎−0.75 و85٪", -.75, .85)' in rs and "q = min(int(f * worth / one + 1e-9), int(free / ((100 * cap if server else ck) + SS.FEE) + 1e-9), 6)" in rs
       and "cap = min(w - .01, round(e + SS.REACH * w, 2))" in rs and f"100 * (e + {BG.OVER:.2f} * w)".replace("0.02", ".02") in rs, "١ والقاعدةُ هي المقيسةُ في ملفّها بحجمها وحدّ أمرها")
 
 # ٢ عشرُ ليالٍ صاعدةٍ متتابعة
@@ -214,19 +214,50 @@ snap = {"orders": [{"ref": "saqr:big:x:in"}]}
 check(all((735, 2, 1) in SS.others(x, D0) for x in ("fast", "goal", "main", "test")) and not SS.others("big", D0) and SS.clash(snap, D0, 733, 1, "saqr:goal:x:in") and not SS.clash(snap, D0, 735, 2, "saqr:goal:x:in"), "٥ ويعرف كلُّ دفترٍ ما لها، ولا يتقابل أمران على العقد نفسه")
 
 # ٦
-check("big" not in SP.OWNER and not os.path.exists(os.path.join(_SB, "saqr", "plan_big.json")) and not set(re.findall(r"T\.save|BM\.|saqr_plans|telegram|notify", src("backend/app/services/broker_big.py"))), "٦ للحساب التجريبيّ وحدَه: ليست في محفظة صقر ولا تكتب فيها")
-check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and BG.view()["start"] == 250, "٦ وتظهر بلوحتها وسطرها في المقارنة")
+code = re.sub(r'""".*?"""', "", src("backend/app/services/broker_big.py"), flags=re.S)
+check(SP.OWNER["big"] is BG and not re.findall(r"T\.save|BM\.|saqr_plans|telegram|notify", code), "٦ والقرارُ واحدٌ للموضعين، ولا يكتب في محفظة صقر ولا يُشعِر")
+own0 = {"us": {**ledger(), "market": "us", "on": True}}                  # noqa: F821
+T.load, T.has_own, CONF, BK.configured = lambda market="us": own0["us"], lambda: False, BK.configured, lambda: False
+if os.path.exists(SP._path("big")):
+    os.remove(SP._path("big"))
+SP.save("fast", {**SP.load("fast"), "day": "9"})
+W, seen_cash = [7400 * 1.004 ** i for i in range(3)], []
+days = {D0: W[0], after(D0): W[1], after(D0, 2): W[2]}                   # noqa: F821
+for i, px in enumerate(W):
+    day = after(D0, i) if i else D0                                      # noqa: F821
+
+    async def read(now, end=None, px=px):
+        return {"closes": STRONG, "px": px, "seen": px, "vol": 11.0, "fear": None}, ""
+
+    async def close_of(d, end, now):
+        return days.get(d)
+    RG.read, RG.close_of = read, close_of
+    clock = T.us_clock(at(day, "12:00"))                                 # noqa: F821
+    for m in (-4, -2, -1, 58):
+        now = clock[1] + dt.timedelta(minutes=m)
+        T._now = lambda now=now: now
+        asyncio.run(SP.night(now))
+    seen_cash.append(SP.load("big")["cash"])
+pb = SP.load("big")
+a, b = pb["rows"][0], BG.pick(250, 250, W[0], 11.0)
+got = round(250 + sum((r.get("paid") or 0) - FA._cost(r) for r in pb["rows"]), 2)
+check((a["k"], a["w"], a["qty"], a["px"]) == (b["k"], b["w"], b["qty"], b["est"]) and a["state"] == "done" and a["pl"] > 0 and abs(pb["cash"] - got) < .01 and len({r["date"] for r in pb["rows"]}) == len(pb["rows"]), "٦ وفي محفظة صقر تشتري ما يشتريه الوسيطُ بسعره المحسوب من 250$، ويُحسم بالإغلاق الرسميّ", (a["k"], a["w"], a["qty"], a["pl"], seen_cash))
+BK.configured = CONF
+BG.save({**BG.load(), "rows": []})
+check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and (BG.view()["start"], BG.view()["share"], BG.view()["rate"]) == (250, .85, [1.7, 4.8]), "٦ وتظهر بلوحتها وسطرها في المقارنة، ومعها حصّتُها ونموُّها المقيس")
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
 one = sch[sch.index("async def _big_plan"):sch.index("async def _goal_plan")]
 check(job.index("await _goal_plan()") < job.index("await _big_plan()") < job.index('_saqr_plans("night")') and "BG.tick()" in one and one.count("try:") == 1 and '"big": BG.view()' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
-check('big: { name: "القاعدة الأكبر"' in ui and "d.big && <Big" in ui and "big?: BigView" in ts, "٦ واسمُها واحدٌ في الموضعين")
+check('big: { name: "القاعدة الأكبر"' in ui and "d.big && bare && <Big" in ui and "big?: BigView" in ts and ui.count("القاعدة الأكبر <Tag />") == 2, "٦ واسمُها واحدٌ في الموضعين")
+home, brk = src("frontend/src/components/saqr/SaqrHome.tsx"), src("frontend/src/components/saqr/SaqrBroker.tsx")
+check(0 < home.index("<Lead ") < home.index("<Plans ") and 0 < brk.index("<Lead ") < brk.index("<Plans ") < brk.index("<PlanBooks ") and "rngLevels(m)" in ui, "٦ ولوحتُها بخطواتها فوق المقارنة في الموضعين، ومستوى إشارتها مستوى صقر نفسُه")
 
 # ٧
 hy = json.loads(src("docs/saqr_hypotheses.json"))
 h = next(x for v in hy.values() if isinstance(v, list) for x in v if x["id"] == "H199")
 ar = src("docs/SAQR_ARCHIVE.md")
-check("D1174" in str(h["ref"]) and h["status"] == "adopted" and h["path"].endswith("big_rule.py") and "محجوز" in h["evidence"] and "big_rule.py" in ar and "+3.4٪ منذ نوفمبر 2022" in src("backend/app/services/broker_big.py"), "٧ والسجلُّ بالرقم المصحَّح وسببِ التصحيح")
+check("D1174" in str(h["ref"]) and h["status"] == "adopted" and h["path"].endswith("big_rule.py") and "محجوز" in h["evidence"] and "big_rule.py" in ar and "‎+4.8٪ منذ نوفمبر 2022" in src("backend/app/services/broker_big.py") and "85٪" in h["evidence"], "٧ والسجلُّ بالرقم المصحَّح وسببِ التصحيح")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)

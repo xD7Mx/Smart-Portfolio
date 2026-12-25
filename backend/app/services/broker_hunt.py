@@ -10,6 +10,7 @@
   يخرج بها.
 - والرابحُ يُترك (‏D1165 — من صور المالك 2026-12-24: باع المنافسُ COIN بـ‎+111٪ وMSTR بـ‎+126٪، «مؤشّراته عكست»): متى ربح العقدُ نصفَ ثمنه بِيع عند أوّل نصف ساعةٍ
   تُغلق فيها شمعةُ هايكن آشي على سهمه ضدَّه. قِيس على عقود القاعدة نفسِها فرفع متوسّطَها من ‎+36 إلى ‎+70٪ (‏radar_exit_probe)، وقطعُ الخاسر بالانعكاس أضرّها فلا يُعمل به (‏H188).
+- ‏D1175: وأُوقف الشراءُ به في 2026-12-25 بإذن المالك (‏OFF) — امتُحنت القاعدةُ على 33 يوماً لم تُختَر عليها فخسرت 35٪ من ثمن العقد (‏H205). والرصدُ يبقى، وما اشتُري يُتابَع حتى بيعه.
 - الطريقُ طريقُ حصص المختبر (‏broker_mirror._step) — وسجلُّه وحدَه: لا يدخل محفظةَ صقر ولا نتائجَه، وخطؤه لا يوقف أوامرَ صقر.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط.
 """
@@ -27,6 +28,7 @@ OVER, RUN, STOP = 0.03, 1.5, 0.5                                       # فوق 
 FRAME = 30                                                             # دقائقُ شمعة هايكن آشي التي يُباع الرابحُ بانعكاسها
 FRESH_S = 10 * 60                                                      # تنبيهٌ أقدمُ من هذا فات سعرُه
 LAST_MIN = 15                                                          # ومن يوم الانتهاء: يخرج قبل الإغلاق بهذا — والجلسةُ قد تكون نصفَ يوم
+OFF: str | None = "2026-12-25"                                         # ‏D1175: يومَ أُوقف الشراء — وNone يعمل
 _BUSY = asyncio.Lock()                                                 # مسحُ الرادار ودورةُ صقر عملان مستقلّان — فلا يكتب أحدُهما فوق صفٍّ أضافه الآخر
 
 
@@ -61,6 +63,11 @@ def board(d: dict) -> dict:
     return {"n": len(done), "wins": sum(b["pl"] > 0 for b in done), "pl": round(sum(b["pl"] for b in done), 2),
             "rows": [{"date": r["date"], "sym": r["symbol"], "type": r["type"], "strike": r["strike"], "expiry": r["expiry"], "state": r["bk"]["state"],
                       "px": r["bk"].get("fill_px"), "out": r["bk"].get("exit_px"), "end": bool(r["bk"].get("ended")), "pl": r["bk"].get("pl")} for i, r in reversed(list(enumerate(d["rows"]))) if i >= len(d["rows"]) - 5 or r["bk"]["state"] not in BM.TERMINAL]}
+
+
+def told(v: dict | None) -> dict | None:
+    """‏D1175: لوحةُ الصيد ومعها يومُ إيقافه — و‏board تشاركه فيه لوحاتٌ أخرى تعمل."""
+    return v and {**v, "off": OFF}
 
 
 def _own() -> dict:
@@ -160,6 +167,8 @@ async def seek(now: datetime | None = None) -> None:
     """بعد كلّ مسحٍ للرادار: ما يستوفي الصيغةَ يُشترى منه عقدٌ واحد — حتى ثلاث شركاتٍ في اليوم."""
     from app.services import saqr_trader as T
     from app.services.saqr_range import _today
+    if OFF:
+        return
     now = now or T._now()
     clock, day = T.us_clock(now), _today(now)
     if not BM.enabled(_own()) or not clock or not clock[0] <= now < clock[1]:

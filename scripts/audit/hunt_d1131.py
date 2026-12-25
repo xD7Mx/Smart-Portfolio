@@ -123,6 +123,7 @@ class Account:
 
 
 KEEP = T.load, T._now, U.load, HU._prev, BM._bid
+OFF0, HU.OFF = HU.OFF, None                                             # ‏D1175: ما يلي يمتحن الطريقَ نفسَه وهو يعمل، وإيقافُه في ٩ د
 
 
 def ledger(**kw):
@@ -397,6 +398,27 @@ T.load, T._now, U.load, HU._prev, BM._bid = KEEP
 from app.scheduler import scheduler as SC           # noqa: E402
 from app.services import live_quote as LQ            # noqa: E402
 ran = []
+# ‏D1175: أوقف المالكُ الشراءَ به 2026-12-25 — لا قراءةَ ولا أمرَ في الموضعين، وما اشتُري قبله يُتابَع حتى بيعه، والراصدُ يعمل
+from app.services import saqr_plans as SP           # noqa: E402
+SHIPPED, asked = OFF0, []
+
+
+async def ask_(d, day):
+    asked.append(day)
+    return []
+keep_w, HU.wanted = HU.wanted, ask_
+noon = at("2026-12-29", "11:07")
+T.load, T._now, HU.OFF = lambda market="us": ledger(), lambda: noon, SHIPPED
+asyncio.run(HU.seek(noon))
+asyncio.run(SP.seek(noon))
+n_off = len(asked)
+HU.OFF = None
+asyncio.run(HU.seek(noon))
+asyncio.run(SP.seek(noon))
+HU.wanted = keep_w
+T.load, T._now = KEEP[:2]
+body = re.search(r"async def follow\(.*?(?=\nasync def )", (ROOT / "backend/app/services/broker_hunt.py").read_text(encoding="utf-8"), re.S).group(0)
+check(SHIPPED == "2026-12-25" and n_off == 0 and len(asked) == 2 and "OFF" not in body and HU.told({"n": 1})["off"] is None and HU.told(None) is None, "٩ د أُوقف الشراءُ بإذن المالك في الحساب التجريبيّ ومحفظة صقر، والمتابعةُ لا يوقفها", (SHIPPED, asked))
 
 
 def fake(name, bad=False):
@@ -420,8 +442,8 @@ src = (ROOT / "backend/app/services").joinpath("broker_mirror.py").read_text(enc
 states = set(re.findall(r'state(?:"\])?\s*=\s*"([a-z-]+)"|"state": "([a-z-]+)"', src))
 states = {a or b for a, b in states} - {"closed", "held"}
 said = set(re.findall(r'"?([a-z-]+)"?: "', re.search(r"const HUNT[^{]*\{(.*?)\};", ui, re.S).group(1)))
-check(sl and sl["hunt"] == HU.view() and 'role={`${id}-hunt`}' in ui and '<PlanBooks d={sl} id="sqb"' in ui and "`${r.date}-${r.sym}`" in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
+check(sl and sl["hunt"] == {**HU.view(), "off": HU.OFF} and 'role={`${id}-hunt`}' in ui and '<PlanBooks d={sl} id="sqb"' in ui and "`${r.date}-${r.sym}`" in ui and states <= said, "٩ب وتقرؤه شاشةُ الوسيط بحال كلّ عقد", sorted(states - said))
 hyp = [h for h in json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"] if h.get("lab") == "hunt"]
-check(len(hyp) == 1 and hyp[0]["status"] == "lab" and hyp[0]["id"] == "H187" and hyp[0]["recorded"] == "2026-12-24" and "صيغة" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها")
+check(len(hyp) == 1 and hyp[0]["status"] == "rejected" and hyp[0]["id"] == "H187" and hyp[0]["recorded"] == "2026-12-24" and "صيغة" in hyp[0]["evidence"] and "H205" in hyp[0]["evidence"], "٩ج وفرضيّتُه في السجلّ بيوم تجميدها وعدد ما جُرّب معها، وبما رفضها")
 print("نظيف ✔" if not fail else "✘ أخفق")
 sys.exit(fail)

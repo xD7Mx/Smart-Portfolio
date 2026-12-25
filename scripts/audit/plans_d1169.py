@@ -85,7 +85,7 @@ check(R["fast"]["value"] == 400.0 and R["fast"]["pl"] == round(150 - 230, 2) and
 check(R["green"]["value"] == 310.0 and R["green"]["pl"] == 820.0 and R["green"]["hit"] == 1 and R["red"]["pl"] == -80.7 and R["red"]["value"] == 169.3,
       "٤ وأخضرُ CVD بدورته التي بلغت الهدف، وأحمرُه سطرٌ وحدَه بخسارته", (R["green"]["pl"], R["red"]["pl"]))
 check(R["hunt"]["pl"] == HU.view()["pl"] == 9.63 and R["hunt"]["value"] == 259.63 and R["hunt"]["short"] == 0 and (R["hunt"]["wins"], R["hunt"]["n"]) == (1, 2), "٥ ربحُ السطر ربحُ لوحته متى كفى الرصيد", R["hunt"])
-check([r["key"] for r in v["rows"]] == ["green", "hunt", "fast", "red", "goal", "big", "flow"], "٦ الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً ولو خسر غيرُه", [(r["key"], r["pl"]) for r in v["rows"]])
+check([r["key"] for r in v["rows"]] == ["green", "fast", "red", "big", "goal", "flow", "hunt"] and [r["key"] for r in v["rows"] if r.get("off")] == ["hunt"], "٦ الأربحُ أوّلاً، ثمّ ما لم تُحسم له صفقةٌ ولو خسر غيرُه، وما أُوقف شراؤه آخراً", [(r["key"], r["pl"]) for r in v["rows"]])
 
 # ٧
 files = sorted(Path(_SB).rglob("broker_*.json"))

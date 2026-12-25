@@ -16,7 +16,7 @@ import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
 import SaqrTrades from "./SaqrTrades";
-import { Idx, NIGHT, PlanBooks, Plans } from "./SaqrPlans";
+import { Idx, Lead, NIGHT, PlanBooks, Plans } from "./SaqrPlans";
 import SaqrStatement from "./SaqrStatement";
 import SaqrPaths from "./SaqrPaths";
 import Settings from "./SaqrSettings";
@@ -284,8 +284,15 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
           ) : <p className="su-empty">لا توجد مراكز مفتوحة حالياً.</p>}
         </section>
       )}
+      {/* ‏D1176: المعتمدةُ وخطواتُها أوّلاً، ثمّ مقارنتُها بغيرها، ثمّ تفصيلُ كلّ خطّةٍ مطويّاً */}
+      {sl?.big && <Lead d={sl.big} m={sq?.rng} id="sqb" usd={usd} susd={susd} />}
       {sl?.plans && <Plans d={sl.plans} usd={usd} susd={susd} />}
-      {sl && <PlanBooks d={sl} id="sqb" usd={usd} susd={susd} />}
+      {sl?.plans && (
+        <section className="bk-panel" data-role="sqb-deals">
+          <header className="su-h"><h3>صفقات الخطط</h3></header>
+          <div className="su-deals"><PlanBooks d={sl} id="sqb" usd={usd} susd={susd} /></div>
+        </section>
+      )}
       {sl?.drill_idx && <Nightly d={sl.drill_idx} usd={usd} susd={susd} />}
       {/* ‏D1100 (المالك: «هيا أنجز العمل لننتقل للحساب الأساسيّ»): كم صفقةً متتاليةً نُفّذت بلا خطأ من العشر اللازمة */}
       {sl?.drill && (
