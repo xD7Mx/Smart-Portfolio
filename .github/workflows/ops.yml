@@ -483,6 +483,14 @@ jobs:
                 if [ -s "$HOME/ibkr_opt/$N.tmp" ]; then mv "$HOME/ibkr_opt/$N.tmp" "$HOME/ibkr_opt/$N.csv.gz"; ls -la "$HOME/ibkr_opt/$N.csv.gz"; else rm -f "$HOME/ibkr_opt/$N.tmp"; echo "لا بيانات"; exit 1; fi
                 exit 0
               fi
+              # ‏H206: ‏radar — عقودُ الشركات بربع الساعة منذ نوفمبر (صفقاتُها وعرضُها وطلبُها، قراءةٌ وحدها)؛ يبقى الملفُّ على الخادم ويُقاس هناك بـ‏ibkr_measure radar_hist.py
+              if [ "$P" = radar ] || [ "$P" = radar-test ]; then
+                mkdir -p "$HOME/ibkr_bars"
+                set --; [ "$P" = radar-test ] && set -- test
+                docker exec -i sp_ibgw python - "$@" < scripts/ops/ibkr_radar_hist.py > "$HOME/ibkr_bars/$P.tmp" || exit 1
+                if [ -s "$HOME/ibkr_bars/$P.tmp" ]; then mv "$HOME/ibkr_bars/$P.tmp" "$HOME/ibkr_bars/$P.csv.gz"; ls -la "$HOME/ibkr_bars/$P.csv.gz"; else rm -f "$HOME/ibkr_bars/$P.tmp"; echo "لا بيانات"; exit 1; fi
+                exit 0
+              fi
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
               # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
               # ‏H066: ‏spreads — معايرةُ فارق البيع على XSP بأسعار العقود القائمة (قراءةٌ وحدها، ويطبع الخلاصة)
@@ -500,7 +508,7 @@ jobs:
             ibkr_measure)
               # ‏D1098: القياسُ حيث البيانات — حاويةٌ عابرةٌ من صورة البوّابة نفسِها تقرأ الشموعَ المحفوظة للقراءة وحدها وتطبع النتيجةَ لا البيانات
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
+              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py|radar_hist.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
               bash scripts/ops/mem_gate.sh 300 "القياس $P" 60 || exit 1
               docker run --rm -i --network none -m 400m --entrypoint python -v "$HOME/ibkr_bars":/d:ro -v "$PWD/scripts/research/saqr_paths":/r:ro -w /r sp_ibgw:local - < "scripts/research/saqr_paths/$P" ;;
             ibkr_archive)
