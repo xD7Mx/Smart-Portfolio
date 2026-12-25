@@ -21,11 +21,16 @@ B0 = float(B0)
 assert list(P.D.d) == list(R.D.d)
 
 
-def life(z, f, s, H, share, first):
-    """‏share: نصيبُ الارتداد من النقد (صفرٌ بلا ارتداد) · ‏first: ليلةَ الإشارة يُخصم للعقدين قبل الارتداد."""
+def life(z, f, s, H, share, first, ix=None):
+    """‏ix: جلساتٌ مخلوطةٌ بدل المتتابعة (‏joint_boot.py) — وعند كلّ انتقالٍ بين مقطعين يُباع ما بقي من الأسهم بسعره. ‏share: نصيبُ الارتداد من النقد (صفرٌ بلا ارتداد) · ‏first: ليلةَ الإشارة يُخصم للعقدين قبل الارتداد."""
     c, v = B.LEG[z]
-    cash, back, pos, p, spr, reb = B0, 0.0, None, [B0], [], []
-    for i in range(s, s + H):
+    cash, back, pos, p, spr, reb, was = B0, 0.0, None, [B0], [], [], None
+    for i in (range(s, s + H) if ix is None else ix):
+        if pos and i != was + 1:
+            net = pos["v"] * .9998 - fee(pos["q"])
+            reb.append(net - pos["cost"])
+            cash, pos = cash + net, None
+        was = i
         if pos:                                                               # حركةُ اليوم على الأسهم
             pos["v"] *= 1 + U[pos["k"]]["g"][i]
             pos["age"] += 1
