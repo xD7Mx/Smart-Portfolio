@@ -30,6 +30,9 @@ MAX_COST = 1500.0                               # حدُّ الوسيط للأم
 MAIN_FEE = RG.MAIN_FEE                          # الحسابُ الأساسيّ (المالك 2026-12-23): «للأمر الواحد تنفيذ شراء 2.29، وأمرُ البيع مثلُه» — والعقدان أمرُ شراءٍ واحدٌ يُحسم بلا بيع. ويتحقّق منها الوسيطُ قبل فتح الأوامر (‏ibkr_live_check)
 FEE = 2.4                                       # عمولةُ الأمر بعقديه: قالت IBKR بين 2.00 و2.39$ — لِما تأخّر خبرُ عمولته
 EDGE = 0.01
+# ‏D1172: كم يزيد السوقُ على السعر المحسوب لكلّ نقطة عرض. على 368 ليلة قوّةٍ بالعرض والطلب الحقيقيّين (‏order_limit.py): حدُّ المسار نفّذ 37 إلى 78٪ من الأوامر، وهذا 79 إلى 96٪،
+# وربحُ الليلة لعرض نقطةٍ 4.2 بدل 2.6 و3.3$. وفي الامتحان نُفّذت سبعةُ أوامرَ كلُّها فوق حدّ المسار، وأبعدُها 4 سنتاتٍ فوق المحسوب
+REACH = 0.05
 LOOK_S, LOOKS = 3.0, 5                          # ‏D1166: كم يُنتظر الأمرُ المجاورُ حتى يُنفَّذ — وقد نُفّذت أوامرُ الليالي في 3 إلى 7 ثوانٍ
 BUSY = "أمر آخر على العقد نفسه لم يُنفَّذ بعد"
 
@@ -39,6 +42,18 @@ def limit(px: float, vol: float, k: float, w: int = WIDE) -> float | None:
     s, x = RG.VOL_K * vol / 100 / math.sqrt(252), px / 10
     p = [RG.odds(RG.LOW, max(RG.LOW[0], math.log((k - i / 4) / x) / s)) for i in range(4 * w + 1)]
     return None if None in p else math.floor((w * sum(p) / len(p) - FEE / 100 - EDGE * w) * 100 + 1e-9) / 100
+
+
+def market(px: float, vol: float, k: float, w: int = WIDE) -> float:
+    """‏D1172: أعلى ما يُدفع في الحساب التجريبيّ — السعرُ المحسوبُ وما يزيده السوقُ فوقه عادةً. والتنفيذُ بسعر السوق لا بالحدّ."""
+    from app.services.saqr_replay import ask
+    return min(w - EDGE, round(ask(px / 10, k, vol, "C", w) + REACH * w, 2))
+
+
+def lift(legs: list[dict], px: float, vol: float, cash: float) -> list[dict]:
+    """‏D1172: حدُّ أمر ليلة القوّة يُرفع إلى سعر السوق ما كفى النقد — العقدُ والعددُ كما اختيرا، ولا يُخفَض حدٌّ."""
+    top = lambda g: math.floor(RG.SPEND * cash / g["qty"] - FEE + 1e-9) / 100     # noqa: E731
+    return [{**g, "cap": max(g["cap"], min(market(px, vol, g["k"], g["w"]), top(g)))} for g in legs]
 
 
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
@@ -147,12 +162,13 @@ def others(me: str, exp: str) -> list[tuple]:
     from app.services import broker_cvd as CV
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
+    from app.services import broker_goal as GO
     from app.services import broker_ibkr as BK
     from app.services import saqr_trader as T
     if BK.live():                                                 # وليس في الأساسيّ غيرُ دفتره
         return []
     out = [] if me == "test" else [(r["k"], WIDE, 1) for r in BX.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
-    out += [] if me == "fast" else [(r["k"], r["w"], r["qty"]) for r in FA.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
+    out += [(r["k"], r["w"], r["qty"]) for b in (FA, GO) if me != b.KEY for r in b.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out += [(r["k"], r["w"], r["qty"]) for r in CV.load()["pairs"] if r["exp"] == exp and r["state"] == "held"]
     out += [] if me == "main" else [(s["k"], s["w"], int(p["qty"])) for p in RG.mine(T.load()) if p.get("bk") and p["expiry"] == exp for s in p["sides"] if s.get("w")]
     return out
@@ -190,8 +206,9 @@ def _marks(exp: str) -> tuple[dict, set]:
     from app.services import broker_cvd as CV
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
+    from app.services import broker_goal as GO
     from app.services import saqr_trader as T
-    out = {r["ref"]: (r["k"], r.get("w", WIDE)) for d in (BX.load()["rows"], FA.load()["rows"], CV.load()["pairs"]) for r in d if r["exp"] == exp and r.get("ref")}
+    out = {r["ref"]: (r["k"], r.get("w", WIDE)) for d in (BX.load()["rows"], FA.load()["rows"], GO.load()["rows"], CV.load()["pairs"]) for r in d if r["exp"] == exp and r.get("ref")}
     q = T.load().get("rng_q") or {}
     mine = {g["ref"]: (g["k"], g["w"]) for g in q.get("legs") or [] if g.get("w") and g.get("ref")} if q.get("exp") == exp else {}
     return {**out, **mine}, set(mine) if (q.get("bk") or {}).get("state") == "retry" else set()

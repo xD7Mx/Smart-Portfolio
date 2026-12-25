@@ -74,7 +74,8 @@ const ST = (m, mode, set) => {
 };
 /* ‏D1170: خططُ محفظة صقر بسعر السوق، ورصيدُها عند الوسيط متى تداول بها */
 const plan = (key, value, n = 0, wins = 0, o = {}) => ({ key, value, pl: +(value - 250).toFixed(2), n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
-const PLANS = { plans: { start: 250, goal: 1000, rows: [plan("fast", 310.6, 1, 1, { open: 1 }), plan("hunt", 259.63, 2, 1, { short: 1 }), plan("own", 250), plan("green", 250), plan("flow", 184.7, 1, 0), plan("red", 250)] },
+const PLANS = { plans: { start: 250, goal: 1000, rows: [plan("fast", 310.6, 1, 1, { open: 1 }), plan("hunt", 259.63, 2, 1, { short: 1 }), plan("own", 250), plan("green", 250), plan("flow", 184.7, 1, 0), plan("red", 250), plan("goal", 270.9, 2, 2)] },
+  goal: { n: 1, value: 270.9, start: 250, goal: 1000, on: true, why: "تحقق هدف الشهر، ويعود الشراء مع بداية الشهر القادم.", month: { base: 250, aim: 270, pct: 8.36, left: 0, hit: true }, months: [], past: [], rows: [{ date: "2026-12-28", exp: "2026-12-29", k: 7370, w: 1, qty: 1, state: "done", px: 0.82, paid: 100, pl: 15.6 }] },
   fast: { n: 1, value: 310.6, start: 250, goal: 1000, days: 21, left: 19, on: true, why: null, done: 1, won: 1, past: [], rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7440, w: 1, qty: 1, state: "held", px: 0.71, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7430, w: 3, qty: 1, state: "done", px: 2.37, paid: 300, pl: 60.6 }] },
   cvd: { n: 1, start: 250, value: 250, green: { n: 0, wins: 0, pl: 0 }, red: { n: 0, wins: 0, pl: 0 }, why: null, past: [], rows: [] },
   flow_put: { n: 1, wins: 0, pl: -65.3, rows: [{ date: "2026-12-28", sym: "SPY", type: "put", strike: 739, expiry: "2026-12-28", state: "closed", px: 0.64, out: 0, end: true, pl: -65.3 }] },
@@ -185,8 +186,8 @@ async function main([label, vp, theme]) {
     const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-plans"] .bk-plan')].map(r => ({ k: r.dataset.key, t: r.textContent.replace(/\s+/g, " ").trim(), ic: !!r.firstElementChild?.querySelector("svg, img, canvas, span") || r.firstElementChild?.classList.contains("co-logo"),
       bar: +(100 * new DOMMatrixReadOnly(getComputedStyle(r.querySelector(".bk-run i")).transform).a).toFixed(0), tone: r.querySelector(".bk-run").dataset.t, x: r.querySelector('[data-role="su-exec"]')?.textContent.replace(/\s+/g, " ").trim() })));
     const by = Object.fromEntries(pl.map(r => [r.k, r]));
-    say(pl.map(r => r.k).join() === "fast,hunt,own,green,flow,red" && pl.every(r => r.ic) && by.fast.bar === 31 && by.fast.tone === "pos" && by.flow.tone === "neg" && by.own.bar === 25 && /\$310\.60/.test(by.fast.t) && /محفظة صقر/.test(by.own.t) && by.fast.x === "في حساب الوسيط $304.20" && !by.hunt.x && !by.own.x && /لم يكفِها الرصيد: 1/.test(by.hunt.t),
-      `${label}: ١١ ‏D1170 مقارنةُ الخطط في «المحفظة»: ستّةُ أسطرٍ بشريطها، وتحت ما تداول به الوسيطُ رصيدُه عنده`, JSON.stringify(pl));
+    say(pl.map(r => r.k).join() === "fast,hunt,own,green,flow,red,goal" && pl.every(r => r.ic) && by.fast.bar === 31 && by.fast.tone === "pos" && by.flow.tone === "neg" && by.own.bar === 25 && by.goal.bar === 27 && /خطة الأهداف/.test(by.goal.t) && /\$310\.60/.test(by.fast.t) && /محفظة صقر/.test(by.own.t) && by.fast.x === "في حساب الوسيط $304.20" && !by.hunt.x && !by.own.x && /لم يكفِها الرصيد: 1/.test(by.hunt.t),
+      `${label}: ١١ ‏D1170 مقارنةُ الخطط في «المحفظة»: سبعةُ أسطرٍ بشريطها، وتحت ما تداول به الوسيطُ رصيدُه عنده`, JSON.stringify(pl));
     if (SHOTS) await page.locator('[data-role="su-plans"]').screenshot({ path: `${SHOTS}/us-plans-${vp.width}-${theme}.png` }).catch(() => {});
     await go("trade");
     const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
@@ -203,11 +204,11 @@ async function main([label, vp, theme]) {
     fits.push(await fit(page));
     await shot("trade");
     const dl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-deals"] .su-fold')].map(f => f.dataset.role + f.dataset.open + ":" + f.querySelector(".su-note")?.textContent.replace(/\s+/g, " ").trim()));
-    for (const k of ["fast", "flow", "hunt"]) await page.locator(`[data-role="sup-${k}-open"]`).click().catch(() => {});
+    for (const k of ["goal", "fast", "flow", "hunt"]) await page.locator(`[data-role="sup-${k}-open"]`).click().catch(() => {});
     await sleep(600);
-    const dt = await page.evaluate(() => Object.fromEntries(["fast", "flow", "hunt"].map(k => { const f = document.querySelector(`[data-role="sup-${k}"]`); return [k, { o: f?.dataset.open, h: Math.round(f?.querySelector(".su-fold-b").getBoundingClientRect().height || 0), t: (f?.querySelector(".su-fold-b")?.textContent || "").replace(/\s+/g, " ").trim() }]; })));
-    say(dl.map(x => x.split(":")[0]).join() === "sup-cvd0,sup-fast0,sup-flow0,sup-hunt0" && /\$310\.60 من \$1,000/.test(dl[1]) && /-\$65\.30/.test(dl[2]) && Object.values(dt).every(x => x.o === "1" && x.h > 80) && /الكلفة المحسوبة \$71\.00/.test(dt.fast.t) && /دفع \$300\.00/.test(dt.fast.t) && /انتهى بقيمة \$0\.00/.test(dt.flow.t) && /بِيع بـ\$203\.00/.test(dt.hunt.t),
-      `${label}: ١١ب وفي «الصفقات» خططُها الأربعُ مطويّةٌ على رصيدها، وتُفتح على صفقاتها`, JSON.stringify({ dl, dt }).slice(0, 900));
+    const dt = await page.evaluate(() => Object.fromEntries(["goal", "fast", "flow", "hunt"].map(k => { const f = document.querySelector(`[data-role="sup-${k}"]`); return [k, { o: f?.dataset.open, h: Math.round(f?.querySelector(".su-fold-b").getBoundingClientRect().height || 0), t: (f?.querySelector(".su-fold-b")?.textContent || "").replace(/\s+/g, " ").trim() }]; })));
+    say(dl.map(x => x.split(":")[0]).join() === "sup-goal0,sup-cvd0,sup-fast0,sup-flow0,sup-hunt0" && /\$270\.90 · \+8\.4% هذا الشهر/.test(dl[0]) && /الحال\s*تحقق الهدف/.test(dt.goal.t) && /\$310\.60 من \$1,000/.test(dl[2]) && /-\$65\.30/.test(dl[3]) && Object.values(dt).every(x => x.o === "1" && x.h > 80) && /الكلفة المحسوبة \$71\.00/.test(dt.fast.t) && /دفع \$300\.00/.test(dt.fast.t) && /انتهى بقيمة \$0\.00/.test(dt.flow.t) && /بِيع بـ\$203\.00/.test(dt.hunt.t),
+      `${label}: ١١ب وفي «الصفقات» خططُها الخمسُ مطويّةٌ على رصيدها، وتُفتح على صفقاتها`, JSON.stringify({ dl, dt }).slice(0, 900));
     fits.push(await fit(page));
     if (SHOTS) await page.locator('[data-role="su-deals"]').screenshot({ path: `${SHOTS}/us-deals-${vp.width}-${theme}.png` }).catch(() => {});
     Object.assign(ic, await page.evaluate(() => { const all = q => { const e = [...document.querySelectorAll(q)]; return e.length ? e.filter(x => { const l = x.querySelector(".su-co > .co-logo"); if (!l) return false; const a = l.getBoundingClientRect(), b = l.nextElementSibling.getBoundingClientRect(); return a.width >= 24 && a.left >= b.right; }).length + "/" + e.length : "لا سطور"; };

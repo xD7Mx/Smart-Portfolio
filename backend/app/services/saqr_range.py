@@ -442,7 +442,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
             return
     if PAIR:                                                      # ‏D1139
         pick = _pair().choose(eq, cash, px, d["vol"], best)
-        pick = _pair().careful(pick, px, d["vol"], cash) if real(st) else pick
+        pick = _pair().careful(pick, px, d["vol"], cash) if real(st) else _pair().lift(pick, px, d["vol"], cash)
     else:
         pick = choose(eq, cash, k, px, d["vol"], best, solo(st))
         pick = careful(pick, cash) if real(st) else pick

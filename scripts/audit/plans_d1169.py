@@ -71,8 +71,8 @@ check(g == {"value": 250.0, "pl": 0.0, "n": 0, "wins": 0, "open": 1, "cycle": 1,
 # ٤ ٥ ٦ · الدفاترُ كلُّها
 BK.configured, BK.live = lambda: True, lambda: False
 v = PL.view()
-check([r["key"] for r in v["rows"]].__len__() == 5 and all(r["value"] == 250 and r["pl"] == 0 and r["n"] == 0 for r in v["rows"]) and (v["start"], v["goal"]) == (250, 1000) and CV.START == 250,
-      "٦ دفاترُ فارغة: خمسةُ أسطرٍ كلُّها من 250 نحو 1,000", v["rows"][0])
+check([r["key"] for r in v["rows"]].__len__() == 6 and all(r["value"] == 250 and r["pl"] == 0 and r["n"] == 0 for r in v["rows"]) and (v["start"], v["goal"]) == (250, 1000) and CV.START == 250,
+      "٦ دفاترُ فارغة: ستّةُ أسطرٍ كلُّها من 250 نحو 1,000", v["rows"][0])
 pair = lambda st, pl, n=1, day="2026-12-28": {"n": n, "date": day, "exp": day, "k": 740, "w": 1, "qty": 1, "state": st, "px": .7, "fee": 2.4, "paid": None if pl is None else 72.4 + pl, "pl": pl}  # noqa: E731
 FA.save({**FA.load(), "n": 3, "from": "2026-12-28", "cash": 327.6, "rows": [pair("done", -72.4, 1), pair("lost", None, 2), pair("done", 150.0, 3), pair("missed", None, 3), pair("held", None, 3)],
          "past": [{"n": 1, "from": None, "end": "2026-12-22", "value": 20.0, "how": "out"}, {"n": 2, "from": None, "end": "2026-12-23", "value": None, "how": "lost"}]})
@@ -85,7 +85,7 @@ check(R["fast"]["value"] == 400.0 and R["fast"]["pl"] == round(150 - 230, 2) and
 check(R["green"]["value"] == 310.0 and R["green"]["pl"] == 820.0 and R["green"]["hit"] == 1 and R["red"]["pl"] == -80.7 and R["red"]["value"] == 169.3,
       "٤ وأخضرُ CVD بدورته التي بلغت الهدف، وأحمرُه سطرٌ وحدَه بخسارته", (R["green"]["pl"], R["red"]["pl"]))
 check(R["hunt"]["pl"] == HU.view()["pl"] == 9.63 and R["hunt"]["value"] == 259.63 and R["hunt"]["short"] == 0 and (R["hunt"]["wins"], R["hunt"]["n"]) == (1, 2), "٥ ربحُ السطر ربحُ لوحته متى كفى الرصيد", R["hunt"])
-check([r["key"] for r in v["rows"]] == ["green", "hunt", "fast", "red", "flow"], "٦ الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً ولو خسر غيرُه", [(r["key"], r["pl"]) for r in v["rows"]])
+check([r["key"] for r in v["rows"]] == ["green", "hunt", "fast", "red", "goal", "flow"], "٦ الأربحُ أوّلاً، وما لم تُحسم له صفقةٌ آخراً ولو خسر غيرُه", [(r["key"], r["pl"]) for r in v["rows"]])
 
 # ٧
 files = sorted(Path(_SB).rglob("broker_*.json"))

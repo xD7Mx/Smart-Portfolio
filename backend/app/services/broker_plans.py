@@ -2,8 +2,8 @@
 
 المالك 2026-12-24: «احببت فكرة الحساب التجريبي وهو فاتح اكثر من خطة لرفع 250 الى 1000 ليرى ماهو مناسب له»، ثمّ «أضف لوحة المقارنة».
 
-قراءةٌ فقط من دفاتر الخطط الأربع — لا تكتب فيها ولا تغيّر ما تشتريه:
-- الخطّةُ السريعة وأخضرُ ‏CVD لهما رصيدٌ في دفتريهما: يُؤخذ كما هو، ومعه ما ربحته أو خسرته دوراتُه السابقة، فلا تُخفي دورةٌ جديدةٌ خسارةَ التي قبلها.
+قراءةٌ فقط من دفاتر الخطط — لا تكتب فيها ولا تغيّر ما تشتريه:
+- الخطّةُ السريعة وخطّةُ الأهداف وأخضرُ ‏CVD لها رصيدٌ في دفاترها: يُؤخذ كما هو، ومعه ما ربحته أو خسرته دوراتُه السابقة، فلا تُخفي دورةٌ جديدةٌ خسارةَ التي قبلها.
 - وبوتُ التدفق وصيدُ الرادار وأحمرُ ‏CVD يشترون عقداً واحداً بلا رصيدٍ يحدّهم، ومجموعُ أرباحهم ليس ما يصنعه 250$: ثلاثةُ عقودٍ في اليوم قد تفوقه. فيُعاد
   دفترُهم بأوقاته وأسعاره المنفَّذة من 250$، وما لا يكفيه الرصيدُ ساعتَها لا يدخل ويُعدّ (‏short).
 - ومتى نفد رصيدُه بدأ دورةً جديدةً من 250$ كغيره (‏D1170)، وخسارةُ ما قبلها باقيةٌ في ربحه.
@@ -15,6 +15,7 @@ from __future__ import annotations
 from app.services import broker_cvd as CV
 from app.services import broker_fast as FA
 from app.services import broker_flow as FL
+from app.services import broker_goal as GO
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
 
@@ -61,7 +62,12 @@ def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
 def view() -> dict | None:
     if not BK.configured() or BK.live():
         return None
-    return board(FA.load(), CV.load(), FL.load(), HU.load())
+    return board(FA.load(), CV.load(), FL.load(), HU.load(), goal(GO.load()))
+
+
+def goal(d: dict) -> dict:
+    """‏D1171: خطّةُ الأهداف — رصيدٌ ودوراتٌ كالخطّة السريعة."""
+    return {"key": GO.KEY, **_cycles(GO.board(d), d, d["rows"], GO.START)}
 
 
 def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:

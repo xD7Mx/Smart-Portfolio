@@ -6,7 +6,7 @@ import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import Fold from "./SaqrFold";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { money, smoney, tone, type CvdView, type FastView, type HuntView, type PlansView, type SaqrState, type Sleeves } from "./saqr";
+import { money, smoney, spct, tone, type CvdView, type FastView, type GoalView, type HuntView, type PlansView, type SaqrState, type Sleeves } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -73,35 +73,66 @@ function Cvd({ d, usd, susd, role, bare }: Cash & { d: CvdView; role: string; ba
 
 /* ‏D1154 (المالك 2026-12-24: «شغّل الخطة السريعة على الحساب التجريبي»): مالُ الدورة بين بدايتها وهدفها، وجلساتُها الباقية، وآخرُ أوامرها ونتائجُ ما قبلها */
 const ENDED: Record<string, string> = { goal: "بلغت الهدف", out: "نفد رصيدها", time: "انتهت جلساتها", lost: "انقطع الاتصال" };
+/* أوامرُ عقدَي المؤشّر ليلةً ليلة، ونتائجُ الدورات السابقة — للخطّة السريعة وخطّة الأهداف */
+function Nights({ rows, usd, susd, role, bare }: Cash & { rows: FastView["rows"]; role: string; bare?: boolean }) {
+  return rows.length > 0 ? (
+      <ul className="bk-rows" data-role={`${role}s`}>
+        {rows.map(r => (
+          <li key={r.date} className="bk-row" data-state={r.state}>
+            <Idx />
+            <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
+              <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · {bare ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+            <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
+          </li>
+        ))}
+      </ul>
+  ) : null;
+}
+function Rounds({ d, usd }: { d: Pick<FastView, "past" | "start">; usd: Cash["usd"] }) {
+  return d.past.length > 0 ? (
+      <ul className="bk-rows" data-role="sqb-rounds">
+        {d.past.map(r => (
+          <li key={r.n} className="bk-row flat">
+            <span><b>الدورة <Num v={`${r.n}`} /></b><small>{ENDED[r.how]} · {dayMonth(r.end)}</small></span>
+            <span className="e">{r.value == null ? <NA /> : <b className={tone(r.value - d.start)}><Num v={usd(r.value)} /></b>}</span>
+          </li>
+        ))}
+      </ul>
+  ) : null;
+}
 function Fast({ d, usd, susd, role, bare }: Cash & { d: FastView; role: string; bare?: boolean }) {
   const at = Math.max(0, Math.min(1, d.value / d.goal));
   return (
     <Box role={role} name="الخطة السريعة" bare={bare} of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.goal)} /></>}>
       <div className="bk-run" role="img" aria-label={`رصيد الخطة ${usd(d.value)} من هدف ${usd(d.goal)}`}>
         <i style={{ transform: `scaleX(${at})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
-      {d.rows.length > 0 && (
-        <ul className="bk-rows" data-role={`${role}s`}>
-          {d.rows.map(r => (
-            <li key={r.date} className="bk-row" data-state={r.state}>
-              <Idx />
-              <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-                <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · {bare ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
-              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {d.past.length > 0 && (
-        <ul className="bk-rows" data-role="sqb-rounds">
-          {d.past.map(r => (
-            <li key={r.n} className="bk-row flat">
-              <span><b>الدورة <Num v={`${r.n}`} /></b><small>{ENDED[r.how]} · {dayMonth(r.end)}</small></span>
-              <span className="e">{r.value == null ? <NA /> : <b className={tone(r.value - d.start)}><Num v={usd(r.value)} /></b>}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Nights rows={d.rows} usd={usd} susd={susd} role={role} bare={bare} />
+      <Rounds d={d} usd={usd} />
       <p className="su-exit">{d.why || (d.on ? <>الدورة <Num v={`${d.n}`} />: بقيت <Num v={`${d.left}`} /> من <Num v={`${d.days}`} /> جلسة لبلوغ الهدف.</> : <>تبدأ الدورة <Num v={`${d.n}`} /> برصيد <Num v={usd(d.start)} /> قبيل إغلاق الجلسة القادمة.</>)}</p>
+    </Box>
+  );
+}
+
+/* ‏D1171 (المالك 2026-12-25: «أبغى أربح حسب بنك أهداف التطبيق»): هدفُ الشهر يقود الشراء — الشريطُ من رصيد أوّل الشهر إلى هدفه، ثمّ الأشهرُ بنتيجتها */
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const month = (m: string) => MONTHS[Number(m.slice(5, 7)) - 1];
+function Goal({ d, usd, susd, role, bare }: Cash & { d: GoalView; role: string; bare?: boolean }) {
+  const m = d.month, at = m.aim > m.base ? Math.max(0, Math.min(1, (d.value - m.base) / (m.aim - m.base))) : 0;
+  return (
+    <Box role={role} name="خطة الأهداف" bare={bare} of={<><b><Num v={usd(d.value)} /></b> · <span className={tone(m.pct)}><Num v={spct(m.pct)} /></span> هذا الشهر</>}>
+      <dl className="su-facts sqb-cvd2" data-role={`${role}-month`}>
+        <div><dt>هدف الشهر</dt><dd><Num v={usd(m.aim)} /></dd></div>
+        <div><dt>{m.hit ? "الحال" : "يبقى"}</dt><dd>{m.hit ? "تحقق الهدف" : <Num v={usd(m.left)} />}</dd></div>
+      </dl>
+      <div className="bk-run" role="img" aria-label={`الرصيد ${usd(d.value)}، وهدف الشهر ${usd(m.aim)}`}><i style={{ transform: `scaleX(${at})` }} /></div>
+      <Nights rows={d.rows} usd={usd} susd={susd} role={role} bare={bare} />
+      {d.months.length > 0 && (
+        <ul className="bk-rows" data-role={`${role}-months`}>
+          {d.months.map(x => <li key={x.m} className="bk-row flat"><span><b>{month(x.m)}</b><small>{x.hit ? "تحقق الهدف" : "لم يتحقق الهدف"}</small></span><span className="e"><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b></span></li>)}
+        </ul>
+      )}
+      <Rounds d={d} usd={usd} />
+      <p className="su-exit">{d.why || "تشتري بنصف الرصيد على الأكثر ما يكفي لهدف الشهر، ثم تتوقف عند بلوغه وتبدأ مع الشهر التالي."}</p>
     </Box>
   );
 }
@@ -109,6 +140,7 @@ function Fast({ d, usd, susd, role, bare }: Cash & { d: FastView; role: string; 
 /* ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ — الأربحُ أوّلاً، والشريطُ رصيدُها من هدفها وعلامتُه بدايتُها */
 const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   own: { name: "محفظة صقر", ic: <span className="bk-ic" aria-hidden><SaqrEmblem size={38} /></span> },
+  goal: { name: "خطة الأهداف", ic: <Idx /> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
   green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
   red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
@@ -140,9 +172,10 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
   );
 }
 
-/* تفصيلُ الخطط الأربع: القرارُ نفسُه عند الوسيط وفي محفظة صقر */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+/* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر */
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "goal" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
+    {d.goal && <Goal d={d.goal} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}
     {d.flow_put && <Hunt d={d.flow_put} {...c} role={`${id}-flow`} bare={bare} name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}

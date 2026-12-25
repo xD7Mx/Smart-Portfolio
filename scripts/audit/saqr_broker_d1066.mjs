@@ -67,6 +67,8 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
       rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7480, w: 1, qty: 1, state: "held", px: 0.66, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7450, w: 1, qty: 4, state: "done", px: 0.18, paid: 400, pl: 318.4 },
         { date: "2026-12-24", exp: "2026-12-28", k: 7240, w: 1, qty: 1, state: "done", px: 0.7, paid: 0, pl: -72.4 }] },
     flow_put: { n: 1, wins: 1, pl: 278.7, rows: [{ date: "2026-12-29", sym: "SPY", type: "put", strike: 696, expiry: "2026-12-29", state: "closed", px: 0.9, out: 3.7, pl: 278.7 }] },
+    /* ‏D1171 */
+    goal: { n: 1, value: 265.6, start: 250, goal: 1000, on: true, why: null, month: { base: 250, aim: 270, pct: 6.24, left: 4.4, hit: false }, months: [{ m: "2026-11", pct: 9.3, hit: true }, { m: "2026-10", pct: -12.4, hit: false }], past: [], rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7390, w: 2, qty: 1, state: "held", px: 1.67, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7370, w: 1, qty: 1, state: "done", px: 0.82, paid: 100, pl: 15.6 }] },
     /* ‏D1160 */
     cvd: { n: 2, start: 250, value: 289.6, green: { n: 1, wins: 1, pl: 39.6 }, red: { n: 1, wins: 0, pl: -81.3 }, why: null, past: [{ n: 1, end: "2026-12-28", value: 14.6, how: "out" }],
       rows: [{ date: "2026-12-31", side: "green", by: "div", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
@@ -77,8 +79,8 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
       { k: 7250, exp: "2026-12-24", state: "done", est: 0.77, px: 0.79, paid: 100, pl: 20.82 }, { k: 7240, exp: "2026-12-24", state: "refused", est: 0.71, px: null, paid: null, pl: null }, { k: 7230, exp: "2026-12-24", state: "done", est: 0.8, px: 0.83, paid: 0, pl: -83.18 }] } } : null });
 /* ‏D1169: خططٌ جرت لها صفقات · ثمّ أوّلُ ليلةٍ لا صفقةَ محسومةً فيها إلا للرادار */
 const plan = (key, value, pl, n = 0, wins = 0, o = {}) => ({ key, value, pl, n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
-const PLANS0 = [plan("hunt", 259.63, 9.63, 2, 1), plan("fast", 250, 0), plan("green", 250, 0, 0, 0, { open: 1 }), plan("red", 250, 0), plan("flow", 250, 0)];
-const PLANS1 = [plan("flow", 1028.7, 778.7, 3, 3), plan("hunt", 271.4, 21.4, 2, 1, { open: 1, short: 3, unknown: 1 }), plan("fast", 418.4, -55.2, 2, 1, { open: 1, cycle: 2 }), plan("red", 168.7, -81.3, 1), plan("green", 289.6, -195.8, 1, 1, { open: 1, cycle: 2 })];
+const PLANS0 = [plan("hunt", 259.63, 9.63, 2, 1), plan("fast", 250, 0), plan("green", 250, 0, 0, 0, { open: 1 }), plan("red", 250, 0), plan("goal", 250, 0), plan("flow", 250, 0)];
+const PLANS1 = [plan("flow", 1028.7, 778.7, 3, 3), plan("hunt", 271.4, 21.4, 2, 1, { open: 1, short: 3, unknown: 1 }), plan("goal", 265.6, 15.6, 1, 1, { open: 1 }), plan("fast", 418.4, -55.2, 2, 1, { open: 1, cycle: 2 }), plan("red", 168.7, -81.3, 1), plan("green", 289.6, -195.8, 1, 1, { open: 1, cycle: 2 })];
 const PLANS = { v: PLANS1 };
 const HELD = { v: null };                                          // ‏D1122: الربطُ مفصولٌ بأمر المالك
 const SLEEVE_ON = { v: true };
@@ -270,9 +272,9 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.waitForTimeout(800);
   const pc = await readPlans(page);
   if (SHOTS) await page.locator('[data-role="sqb-plans"]').screenshot({ path: `${SHOTS}/sqb-plans-${theme}.png` }).catch(() => {});
-  say(pc && /^مقارنة الخطط\s*من \$250\.00 إلى \$1,000\.00$/.test(pc.head) && pc.rows.length === 5 && /^بوت التدفق المؤكد\s*رابحة 3 من 3 · بلغت الهدف\s*\$1,028\.70\s*\+\$778\.70$/.test(pc.rows[0])
-      && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*صفقات لم يكفِها الرصيد: 3\s*صفقات نتيجتها غير متوفّرة: 1\s*\$271\.40\s*\+\$21\.40$/.test(pc.rows[1]) && /^الخطة السريعة\s*رابحة 1 من 2 · الدورة 2\s*\$418\.40\s*منذ البداية -\$55\.20$/.test(pc.rows[2])
-      && /^CVD D7M\s*الأحمر\s*رابحة 0 من 1\s*\$168\.70\s*-\$81\.30$/.test(pc.rows[3]) && /^CVD D7M\s*الأخضر\s*رابحة 1 من 1 · الدورة 2/.test(pc.rows[4]) && pc.fill.join() === "100,27,42,17,29" && pc.hue === "ربح,ربح,ربح,خسارة,ربح" && pc.mark.every(m => m === 25) && pc.right && pc.icons === 5 && pc.two
+  say(pc && /^مقارنة الخطط\s*من \$250\.00 إلى \$1,000\.00$/.test(pc.head) && pc.rows.length === 6 && /^خطة الأهداف\s*رابحة 1 من 1\s*\$265\.60\s*\+\$15\.60$/.test(pc.rows[2]) && /^بوت التدفق المؤكد\s*رابحة 3 من 3 · بلغت الهدف\s*\$1,028\.70\s*\+\$778\.70$/.test(pc.rows[0])
+      && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*صفقات لم يكفِها الرصيد: 3\s*صفقات نتيجتها غير متوفّرة: 1\s*\$271\.40\s*\+\$21\.40$/.test(pc.rows[1]) && /^الخطة السريعة\s*رابحة 1 من 2 · الدورة 2\s*\$418\.40\s*منذ البداية -\$55\.20$/.test(pc.rows[3])
+      && /^CVD D7M\s*الأحمر\s*رابحة 0 من 1\s*\$168\.70\s*-\$81\.30$/.test(pc.rows[4]) && /^CVD D7M\s*الأخضر\s*رابحة 1 من 1 · الدورة 2/.test(pc.rows[5]) && pc.fill.join() === "100,27,27,42,17,29" && pc.hue === "ربح,ربح,ربح,ربح,خسارة,ربح" && pc.mark.every(m => m === 25) && pc.right && pc.icons === 6 && pc.two
       && pc.over <= 1 && pc.font >= 9.5 && pc.align === "right" && pc.first && pc.low >= 4.5, `${label}: ١٢ ‏D1169 «مقارنة الخطط»: لكلّ خطّةٍ رصيدُها وربحُها وصفقاتُها، والشريطُ بقدره من 1,000$`, JSON.stringify(pc));
   /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه */
   const cv = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-cvd"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null;
@@ -283,6 +285,14 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(cv && /^مسار\s*CVD D7M\s*\$289\.60\s*من\s*\$250\.00$/.test(cv.head) && /\+\$39\.60\s*رابحة 1 من 1$/.test(cv.sum[0]) && /-\$81\.30\s*رابحة 0 من 1$/.test(cv.sum[1]) && cv.rows.length === 3 && /7,360/.test(cv.rows[0]) && /تباعد RSI · الكلفة \$158\.00\s*بانتظار الحسم$/.test(cv.rows[0]) && !/تباعد/.test(cv.rows[2])
       && /^بوت\s*SPY\s*عند\s*734/.test(cv.rows[1]) && /-\$81\.30\s*لم يدفع$/.test(cv.rows[1]) && /\+\$39\.60\s*دفع \$200\.00$/.test(cv.rows[2]) && cv.hue && /الدورات السابقة/.test(cv.past) && /نيويورك/.test(cv.last) && cv.over <= 1 && cv.font >= 9.5 && cv.align === "right",
     `${label}: ٦ح ‏D1160 «مسار CVD D7M»: رصيدُ الأخضر من بدايته، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه وكلفته ونتيجته`, JSON.stringify(cv));
+  /* ‏D1171: خطّةُ الأهداف — هدفُ الشهر وما بقي منه بشريطه من رصيد أوّل الشهر، وأوامرُها، والأشهرُ السابقة بنتيجتها */
+  const go = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-goal"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null; const r = c.querySelector(".bk-run").getBoundingClientRect(), i = c.querySelector(".bk-run i").getBoundingClientRect(), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
+    return { head: t(c.querySelector("header")), month: [...c.querySelectorAll('[data-role="sqb-goal-month"] > div')].map(t), fill: Math.round(i.width / r.width * 100), from: Math.round(Math.abs(i.right - r.right)), rows: [...c.querySelectorAll('[data-role="sqb-goals"] li')].map(t), months: [...c.querySelectorAll('[data-role="sqb-goal-months"] li')].map(t), last: t(c.querySelector(".su-exit")),
+      over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
+  if (SHOTS) await page.locator('[data-role="sqb-goal"]').screenshot({ path: `${SHOTS}/sqb-goal-${theme}.png` }).catch(() => {});
+  say(go && /^خطة الأهداف\s*\$265\.60 · \+6\.2% هذا الشهر$/.test(go.head) && /^هدف الشهر\s*\$270\.00$/.test(go.month[0]) && /^يبقى\s*\$4\.40$/.test(go.month[1]) && go.fill === 78 && go.from <= 1 && go.rows.length === 2 && /7,390 فأعلى.*بانتظار الحسم$/.test(go.rows[0]) && /\+\$15\.60\s*دفع \$100\.00$/.test(go.rows[1])
+      && /^نوفمبر\s*تحقق الهدف\s*\+9\.3%$/.test(go.months[0]) && /^أكتوبر\s*لم يتحقق الهدف\s*-12\.4%$/.test(go.months[1]) && /تتوقف عند بلوغه وتبدأ مع الشهر التالي/.test(go.last) && go.over <= 1 && go.font >= 9.5 && go.align === "right",
+    `${label}: ٦ط ‏D1171 «خطة الأهداف»: هدفُ الشهر وما بقي منه بشريطه، وأوامرُها، والأشهرُ السابقةُ بنتيجتها`, JSON.stringify(go));
   /* ‏D1154 · ‏D1156: الخطّةُ السريعة — مالُها من هدفها بشريطٍ بقدره وعلامةِ بدايتها، وأوامرُها، ودوراتُها؛ وبوتُ التدفّق المؤكَّد بلوحة الصيد نفسِها */
   await page.waitForTimeout(800);
   const fa = await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-fast"]'), f = document.querySelector('[data-role="sqb-flow"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c || !f) return null;
@@ -371,11 +381,11 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
         black: [c, ...c.querySelectorAll("*")].filter(e => { const b = px(getComputedStyle(e).backgroundColor); return b[3] > 200 && lum(b) < .03; }).map(e => e.className).join(), tone: Math.min(...["--pos-on", "--neg-on"].flatMap(t => ["--brand-a", "--brand-b"].map(b => k(tk(t), tk(b))))) }; });
     say(mk.red === "rgb(216, 18, 34)" && mk.ink === "rgb(16, 16, 16)" && mk.rim === "rgb(255, 255, 255)" && mk.name === "Interactive Brokers" && mk.svg === 6 && mk.web === 0 && mk.glass === 2 && mk.black === "" && mk.tone >= 4.5,
       `${label}: ١١ج شعارُ الوسيط بأحمره وأسوده مرسوماً في التطبيق بحدٍّ أبيض، وأرضيّةُ الأيقونتين أرضيّةُ زرّ «تحديث» نفسُها، ولا خلفيّةَ سوداءَ في البطاقة، ولونا الربح والخسارة ≥ 4.5 عليها`, JSON.stringify(mk));
-    const lg = await page.evaluate(() => ["pos", "nights", "hunts", "cvds", "fasts"].map(k => { const li = [...document.querySelectorAll(`[data-role="sqb-${k}"] > li`)]; return `${k}:${li.length && li.every(x => x.querySelector(".co-logo")) ? li.length : "ناقص"}`; }).join(" "));
+    const lg = await page.evaluate(() => ["pos", "nights", "hunts", "cvds", "goals", "fasts"].map(k => { const li = [...document.querySelectorAll(`[data-role="sqb-${k}"] > li`)]; return `${k}:${li.length && li.every(x => x.querySelector(".co-logo")) ? li.length : "ناقص"}`; }).join(" "));
     say(!/ناقص/.test(lg), `${label}: ١١د كلُّ سطرٍ في قوائم الحساب بشعار أصله`, lg);
     const c0 = await readPlans(p2);
     if (SHOTS) await p2.locator('[data-role="sqb-plans"]').screenshot({ path: `${SHOTS}/sqb-plans0-${theme}.png` }).catch(() => {});
-    say(c0 && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*\$259\.63\s*\+\$9\.63$/.test(c0.rows[0]) && /^الخطة السريعة\s*بانتظار أول صفقة\s*\$250\.00$/.test(c0.rows[1]) && /^CVD D7M\s*الأخضر\s*أول صفقة مفتوحة\s*\$250\.00$/.test(c0.rows[2]) && c0.hue === "ربح,بداية,بداية,بداية,بداية" && c0.over <= 1,
+    say(c0 && /^صيد العقود الرخيصة\s*رابحة 1 من 2\s*\$259\.63\s*\+\$9\.63$/.test(c0.rows[0]) && /^الخطة السريعة\s*بانتظار أول صفقة\s*\$250\.00$/.test(c0.rows[1]) && /^CVD D7M\s*الأخضر\s*أول صفقة مفتوحة\s*\$250\.00$/.test(c0.rows[2]) && c0.hue === "ربح,بداية,بداية,بداية,بداية,بداية" && c0.over <= 1,
       `${label}: ١٢ب وما لم تُحسم له صفقةٌ يقول حالَه برصيد بدايته، بلا ربحٍ ولا خسارة`, JSON.stringify(c0 && c0.rows));
     await p2.close(); PLANS.v = PLANS1;
   }

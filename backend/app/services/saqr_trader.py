@@ -2761,10 +2761,11 @@ def _sleeves(st: dict) -> dict | None:
         from app.services import broker_drill_idx as BX
         from app.services import broker_fast as FA
         from app.services import broker_flow as FL
+        from app.services import broker_goal as GO
         from app.services import broker_hunt as HU
         from app.services import broker_mirror as BM
         from app.services import broker_plans as PL
-        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.view(), "flow_put": FL.view(), "fast": FA.view(), "cvd": CV.view(), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
+        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.view(), "flow_put": FL.view(), "fast": FA.view(), "goal": GO.view(), "cvd": CV.view(), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
     except Exception:                                             # noqa: BLE001
         return None
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 from datetime import datetime, timedelta
 from functools import lru_cache
 
@@ -28,6 +29,8 @@ OVER = 0.02                                     # فوق السعر المحسو
 LOW = 30.0                                      # دون هذا لا شراءَ في الجدول كلِّه
 DONE = 0.985                                    # كما في القياس: ما بلغ هذا من الهدف فقد بلغه
 FEE_S = 180                                     # أقصى انتظارٍ لخبر العمولة بعد الإغلاق
+KEY = "fast"                                    # علامتُه في الأوامر — ‏D1171: ودفترُ الأهداف يمشي بهذه الخطوات نفسِها بدفتره وقراره (‏me)
+_ME = sys.modules[__name__]
 WAIT_M = 2                                      # وينتظر الامتحانَ حتى يبقى على الإغلاق هذا
 
 
@@ -81,16 +84,21 @@ def board(d: dict) -> dict:
     p = plan()
     return {"n": d["n"], "value": round(d["cash"] + sum(_cost(r) for r in _of(d, "held")), 2), "start": p["start"], "goal": p["goal"], "days": p["days"], "left": left(d, RG._today(T._now())), "on": bool(d["from"]),
             "why": d["why"], "past": [{k: x[k] for k in ("n", "end", "value", "how")} for x in d["past"][-4:]][::-1], "won": sum(x["how"] == "goal" for x in d["past"]), "done": len(d["past"]),
-            "rows": [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in d["rows"][:-6:-1]]}
+            "rows": told(d["rows"])}
 
 
-def halted() -> list[str]:
+def told(rows: list[dict]) -> list[dict]:
+    """آخرُ خمسة أوامرَ كما تعرضها الشاشة."""
+    return [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in rows[:-6:-1]]
+
+
+def halted(me=_ME) -> list[str]:
     """أوقف المالكُ الأوامر أو فكّ الربط ⇐ علاماتُ ما لم يُنفَّذ لتُلغى معه."""
-    d = load()
+    d = me.load()
     if rows := _of(d, "retry", "sent"):
         for r in rows:
             r["halted"] = True
-        save(d)
+        me.save(d)
     return [r["ref"] for r in rows]
 
 
@@ -115,38 +123,38 @@ def pick(h: int, strong: bool, worth: float, cash: float, px: float, vol: float)
     return None
 
 
-async def tick(now: datetime | None = None) -> None:
+async def tick(now: datetime | None = None, me=_ME) -> None:
     """في دقائق الإغلاق وما بعدها: يُتابَع أمرُ الليلة، ثمّ يُحسم ما انتهت جلستُه، ثمّ يُشترى للجلسة القادمة."""
     from app.services import saqr_trader as T
     if not BK.configured() or BK.live():                          # للتجريبيّ وحده
         return
     now = now or T._now()
-    d, clock = load(), T.us_clock(now)
+    d, clock = me.load(), T.us_clock(now)
     for r in _of(d, "retry", "sent"):
-        await _night(d, r, now)
-    await _settle(d, now)
+        await _night(d, r, now, me)
+    await me._settle(d, now)
     if clock and d["day"] != RG._today(now) and RG._time(now, clock):
-        await _buy(d, now, clock)
+        await _buy(d, now, clock, me)
 
 
-async def _send(d: dict, r: dict) -> None:
+async def _send(d: dict, r: dict, me=_ME) -> None:
     ok = await SS.clear(r["exp"], r["k"], r["w"], r["ref"])        # ‏D1166: أمرُ امتحانٍ مجاورٌ ما زال في السوق — فيُعاد في الدقيقة التالية ولا يُرفض
-    if any(x["ref"] == r["ref"] and x.get("halted") for x in load()["rows"]):      # أوقفه المالكُ وهو ينتظر
+    if any(x["ref"] == r["ref"] and x.get("halted") for x in me.load()["rows"]):      # أوقفه المالكُ وهو ينتظر
         r["halted"] = True
     if not ok or r.get("halted"):
         r.update(state="retry", err=None if ok else SS.BUSY)
-        save(d)
+        me.save(d)
         return
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
-    save(d)
+    me.save(d)
 
 
-async def _night(d: dict, r: dict, now: datetime) -> None:
+async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
     """أمرُ الليلة حتى يُنفَّذ أو يُغلق السوق — ثمّ يُلغى ما بقي منه ويُسجَّل ما نُفّذ وحده."""
     late, today = (now - datetime.fromisoformat(r["close"])).total_seconds(), RG._today(now) == r["date"]
     if r["state"] == "retry" and late < RG.TO_M * 60 and not r.get("halted"):
-        await _send(d, r)
+        await _send(d, r, me)
     over = now >= datetime.fromisoformat(r["end"])                # انتهى العقدان والبوّابةُ منقطعة — فلا مركزَ يدلّ على ما نُفّذ
     snap, _ = await BK.snapshot()
     if snap is None and not over:
@@ -158,24 +166,24 @@ async def _night(d: dict, r: dict, now: datetime) -> None:
             return
         if not whole and not r.get("cut"):
             r["cut"] = True
-            save(d)
+            me.save(d)
             await BK.cancel(r["ref"])                             # ويُقرأ ما نُفّذ قبل الإلغاء في الدقيقة التالية
             return
         if got and not got[2] and late < FEE_S:                   # العمولةُ تصل بعد التنفيذ بلحظات
             return
     else:                                                         # انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — والعقدان في الحساب بكلفتهما
-        got = None if over else SS.owned(SS.without(snap, r["exp"], SS.others("fast", r["exp"])), r["exp"], r)
+        got = None if over else SS.owned(SS.without(snap, r["exp"], SS.others(me.KEY, r["exp"])), r["exp"], r)
     if got:
         r.update(state="held", qty=got[0], px=got[1], fee=got[2] or (round(SS.FEE * got[0], 2) if today else 0.0))
         d["cash"] = round(d["cash"] - _cost(r), 2)
         d["why"] = None
     elif over and r["state"] == "sent":                           # لا يُعرف ما نُفّذ — فلا تُختلق له نتيجة، وتُطوى الدورةُ بلا رقم
         r["state"] = "lost"
-        _close(d, r["exp"], "lost")
+        me._close(d, r["exp"], "lost")
     else:
         d["why"] = ("أُوقفت الأوامر قبل التنفيذ." if r.get("halted") else f"لم يصل الأمر إلى الوسيط ({r.get('err')})." if r["state"] == "retry" else "لم يُنفَّذ آخر أمر بالسعر المحدد.")
         r["state"] = "missed"
-    save(d)
+    me.save(d)
 
 
 def _close(d: dict, day: str, how: str) -> None:
@@ -184,8 +192,8 @@ def _close(d: dict, day: str, how: str) -> None:
     d.update({"n": d["n"] + 1, "from": None, "cash": plan()["start"], "why": None})
 
 
-async def _settle(d: dict, now: datetime, save=save) -> None:
-    """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ. ثمّ يُنظر: أانتهت الدورة؟"""
+async def _mature(d: dict, now: datetime, save) -> None:
+    """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ."""
     for r in _of(d, "held"):
         end = datetime.fromisoformat(r["end"])
         if now < end + timedelta(minutes=RG.SETTLE_M):
@@ -197,6 +205,11 @@ async def _settle(d: dict, now: datetime, save=save) -> None:
         r.update(state="done", official=round(x, 2), paid=paid, pl=round(paid - _cost(r), 2))
         d["cash"] = round(d["cash"] + paid, 2)
         save(d)
+
+
+async def _settle(d: dict, now: datetime, save=save) -> None:
+    """ما انتهت جلستُه يُحسم، ثمّ يُنظر: أانتهت الدورة؟"""
+    await _mature(d, now, save)
     if d["from"] and not _of(d, "held", "retry", "sent"):
         p, today = plan(), RG._today(now)
         how = "goal" if d["cash"] >= DONE * p["goal"] else "out" if d["cash"] < LOW else "time" if left(d, today) <= (1 if d["day"] == today else 0) else None
@@ -205,7 +218,7 @@ async def _settle(d: dict, now: datetime, save=save) -> None:
             save(d)
 
 
-async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
+async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime], me=_ME) -> None:
     from app.services import broker_drill_idx as BX
     from app.services import saqr_trader as T
     today, st = RG._today(now), T.load()
@@ -221,7 +234,7 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         d["why"] = text
         if done:
             d["day"] = today
-        save(d)
+        me.save(d)
     if _of(d, "retry", "sent") or any(r["exp"] < today for r in _of(d, "held")):
         return wait("ينتظر حسم آخر أمر.")
     snap, err = await BK.snapshot()
@@ -229,26 +242,37 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         return wait(f"ينتظر الاتصال بالوسيط ({err}).")
     if snap.get("paper") is not True or not str(snap.get("account") or "").startswith("DU"):
         return
-    why, done, r = await decide(d, now, clock)
+    why, done, r = await me.decide(d, now, clock)
     if r is None:
         return wait(why, done)
-    r.update(state="retry", ref=BM.ref("fast", today, "in"))
+    r.update(state="retry", ref=BM.ref(me.KEY, today, "in"))
     d["rows"].append(r)
     d.update({"day": today, "from": d["from"] or today, "why": None})
-    save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
-    await _send(d, r)
+    me.save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
+    await _send(d, r, me)
+
+
+def row(d: dict, g: dict, x: dict, now: datetime, nxt, clock: tuple[datetime, datetime], **more) -> dict:
+    """سطرُ أمر الليلة في الدفتر: عقداه وجلستُهما وما قُرئ ساعةَ القرار."""
+    from app.services import saqr_trader as T
+    return {**g, "n": d["n"], "date": RG._today(now), "close": clock[1].isoformat(), "exp": nxt.isoformat(), "right": "P", **more,
+            "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(), "spx": round(x["px"], 2), "vol": round(x["vol"], 2)}
+
+
+def worth_of(d: dict, px: float) -> float:
+    """مالُ الدفتر بما سيُدفع الليلة لو أُغلق المؤشّرُ عند سعره الآن."""
+    return d["cash"] + sum(100 * SS.paid(r["k"], px, r["w"]) * r["qty"] for r in _of(d, "held"))
 
 
 async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
     """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة) بمال هذا الدفتر. ‏D1170: لحساب الوسيط ولمحفظة صقر — القرارُ واحدٌ ولكلٍّ دفترُه."""
-    from app.services import saqr_trader as T
     from app.services.saqr_rebound import _next_day
     today = RG._today(now)
     x, err = await RG.read(now, clock[1])
     if x is None or x["px"] is None or x["vol"] is None:
         return err or ("لم يصل سعر S&P 500 الآن." if x["px"] is None else "لم تصل قراءة VIX1D بعد."), False, None
     nxt, h = _next_day(datetime.fromisoformat(today).date(), 1), left(d, today)
-    worth = d["cash"] + sum(100 * SS.paid(r["k"], x["px"], r["w"]) * r["qty"] for r in _of(d, "held"))
+    worth = worth_of(d, x["px"])
     if h < 1 or worth >= DONE * plan()["goal"]:
         return "اكتملت الدورة، وتُحسم بإغلاق الليلة.", True, None
     if RG.far(today, nxt.isoformat()):
@@ -257,5 +281,4 @@ async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tu
     g = pick(h, strong, worth, d["cash"], x["px"], x["vol"])
     if g is None:
         return "لا شراء الليلة: لا عقد يناسب رصيد الخطة.", True, None
-    return None, True, {**g, "n": d["n"], "date": today, "close": clock[1].isoformat(), "exp": nxt.isoformat(), "right": "P", "strong": strong, "h": h, "worth": round(worth, 2),
-         "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(), "spx": round(x["px"], 2), "vol": round(x["vol"], 2)}
+    return None, True, row(d, g, x, now, nxt, clock, strong=strong, h=h, worth=round(worth, 2))

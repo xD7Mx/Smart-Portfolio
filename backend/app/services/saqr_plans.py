@@ -1,4 +1,4 @@
-"""‏D1170 — خططُ محفظة صقر: الخططُ الأربع التي على الحساب التجريبيّ نفسُها، وكلٌّ من 250$ في دفترٍ وحدَه.
+"""‏D1170 — خططُ محفظة صقر: الخططُ التي على الحساب التجريبيّ نفسُها، وكلٌّ من 250$ في دفترٍ وحدَه.
 
 المالك 2026-12-24: «اعط محفظة صقر نفس الحركة لوحة مقارنة وخطط متعددة لنحاكي الحساب التجريبي الفرق فقط ان الوسيط يوفر لنا بيانات حقيقية قبل
 التحويل للاساسي وتصبح محفظة صقر مثل الحساب التجريبي للوسيط يجب ان لا نتشتت».
@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from app.services import broker_cvd as CV
 from app.services import broker_fast as FA
 from app.services import broker_flow as FL
+from app.services import broker_goal as GO
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
@@ -25,7 +26,7 @@ from app.services import broker_plans as PL
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
-OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU}
+OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO}
 LEAD = 5                                                               # بيعُ 15:55 لعقد الصندوق — كما يُودَع عند الوسيط
 _BUSY = asyncio.Lock()
 
@@ -54,10 +55,10 @@ def view(st: dict) -> dict | None:
     if st.get("market", "us") != "us" or BM.acct_of(st) != "paper":
         return None
     from app.services import saqr_trader as T
-    f, c, fl, h = (load(k) for k in OWNER)
+    f, c, fl, h, g = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own), "fast": FA.board(f), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.board(h)}
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g)), "fast": FA.board(f), "goal": GO.board(g), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.board(h)}
 
 
 # ══ العقدُ المفرد ══
@@ -198,27 +199,31 @@ def _buy(d: dict, r: dict, cost) -> None:
 
 
 async def night(now: datetime | None = None) -> None:
-    """دقائقُ الإغلاق وما بعدها: يُباع ما يُباع ويُحسم ما انتهى، ثمّ قرارُ الخطّة السريعة لجلسة الغد."""
+    """دقائقُ الإغلاق وما بعدها: يُباع ما يُباع ويُحسم ما انتهى، ثمّ قرارُ الخطّة السريعة وخطّة الأهداف لجلسة الغد."""
     now, clock = _now_clock(now)
     async with _BUSY:
         for k in ("flow", "cvd", *(("hunt",) if clock and now >= clock[1] else ())):   # والصيدُ في دورته كلَّ خمس دقائق، وبعد الإغلاق لحسم ما انتهى
             await _follow(k, now, clock)
-        for k in ("cvd", "fast"):
+        for k in ("cvd", "fast", "goal"):
             await OWNER[k]._settle(load(k), now, lambda d, k=k: save(k, d))
-        d, today = load("fast"), RG._today(now)
-        if not clock or d["day"] == today or not RG._time(now, clock) or not _on():
+        if not clock or not RG._time(now, clock) or not _on():
             return
-        if BK.configured() and not BK.live() and FA.load()["day"] != today and now < clock[1] - timedelta(minutes=FA.WAIT_M):
-            return                                                # مع أمر الوسيط في دقيقته، فالسعرُ المحسوبُ واحد — وإن تأخّر فقبل الإغلاق بدقيقتين
-        if any(r["exp"] < today for r in FA._of(d, "held")):
-            d["why"] = "ينتظر حسم آخر أمر."
-        else:
-            why, done, r = await FA.decide(d, now, clock)
-            d["why"] = why
-            if done:
-                d["day"] = today
-            if r:
-                d["rows"].append(r)
-                d["from"] = d["from"] or today
-                _buy(d, r, FA._cost)
-        save("fast", d)
+        today = RG._today(now)
+        for k in ("fast", "goal"):
+            d, me = load(k), OWNER[k]
+            if d["day"] == today:
+                continue
+            if BK.configured() and not BK.live() and me.load()["day"] != today and now < clock[1] - timedelta(minutes=FA.WAIT_M):
+                continue                                          # مع أمر الوسيط في دقيقته، فالسعرُ المحسوبُ واحد — وإن تأخّر فقبل الإغلاق بدقيقتين
+            if any(r["exp"] < today for r in FA._of(d, "held")):
+                d["why"] = "ينتظر حسم آخر أمر."
+            else:
+                why, done, r = await me.decide(d, now, clock)
+                d["why"] = why
+                if done:
+                    d["day"] = today
+                if r:
+                    d["rows"].append(r)
+                    d["from"] = d["from"] or today
+                    _buy(d, r, FA._cost)
+            save(k, d)

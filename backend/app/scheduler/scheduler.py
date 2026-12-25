@@ -546,6 +546,15 @@ async def _saqr_lab(step: str):
         logger.error(f"صقر/محفظةُ التجارب: {e}")
 
 
+async def _goal_plan():
+    """‏D1171: خطّةُ الأهداف على الحساب التجريبيّ بدفترها — بعد غيرها، وفي محاولةٍ مستقلّة."""
+    try:
+        from app.services import broker_goal as GO
+        await GO.tick()
+    except Exception as e:
+        logger.error(f"خطّةُ الأهداف: {type(e).__name__} {e}")
+
+
 async def job_saqr_auction():
     """صقر (‏D1098): دقائقُ مزاد الإغلاق لمسار الارتداد — القرارُ قبله بعشر دقائق وتسجيلُ ما نُفّذ بعده بدقيقة؛ وما سواها يعود فوراً."""
     try:
@@ -578,6 +587,7 @@ async def job_saqr_auction():
         await FA.tick()
     except Exception as e:
         logger.error(f"الخطّةُ السريعة: {type(e).__name__} {e}")
+    await _goal_plan()
     await _saqr_plans("night")
     await _saqr_lab("auction")
     await job_saqr_levels()
