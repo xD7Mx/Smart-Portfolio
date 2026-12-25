@@ -134,7 +134,11 @@ def main() -> None:
     ok("‏D1153 ٩ وعقدا الصباح يُقابلان بحسابنا عند البُعدين، ولا يختلط أجلُ اليوم بأجل الغد", [r["z"] for r in c] == [-.5, -.8] and all(abs(r["mid"] - r["ours"]) < .004 and abs(r["mid"] - r["pay"] - .01) < 1e-6 for r in c)
        and all(r["ours"] - r["mid"] > .02 for r in e) and dawn(1.0, t) == {}, str(c)[:200])
     ops = open(os.path.join(ROOT, ".github/workflows/ops.yml"), encoding="utf-8").read()
-    ok("‏D1146 ٨ والمهمّةُ تقبل ‏check وتقرأ وحدَها", "list|pack|check) bash scripts/ops/ibkr_opt_archive.sh" in ops and not re.search(r"(?<!url)open\(|save_json|os\.(remove|replace)", open(os.path.join(ROOT, "scripts/ops/pair_price_check.py"), encoding="utf-8").read()))
+    took = next((m.group(1).split("|") for m in re.finditer(r"([a-z|]+)\) bash scripts/ops/ibkr_opt_archive\.sh", ops)), [])
+    writes = r"\bopen\(.*,\s*(?:mode=)?[\"'](?:[wax]b?\+?|r\+b?|rb\+)[\"']|save_json|json\.dump\(|write_(?:text|bytes)|os\.(?:remove|replace|rename|unlink)"
+    wrote = [f for f in ("pair_price_check.py", "pair_ladder.py") if re.search(writes, open(os.path.join(ROOT, "scripts/ops", f), encoding="utf-8").read())]
+    assert re.search(writes, 'json.dump(x, open(os.path.join(d, "a.json"), "w", encoding="utf-8"))') and not re.search(writes, 'json.load(open(os.path.join(d, r["w"]), encoding="utf-8"))')
+    ok("‏D1146 ٨ والمهمّةُ تقبل ‏check و‏ladder وتقرأ وحدَها", {"setup", "remove", "now", "list", "pack", "check", "ladder"} == set(took) and not wrote, str((took, wrote)))
 
 
 main()
