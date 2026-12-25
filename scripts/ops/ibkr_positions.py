@@ -32,6 +32,19 @@ async def main():
             print(f"سؤالُ المراكز {i + 1}: لم تُجب البوّابة")
         await asyncio.sleep(5)
     print("الملخّصُ بعدها:", len(ib.portfolio(accts[0])), "·", " | ".join(line(p) for p in ib.portfolio(accts[0])))
+    # وهل يُعيد طلبُ الملخّص ثانيةً في الاتّصال نفسِه إرسالَ المراكز كلِّها؟ (عليه يقوم إصلاحُ الجسر)
+    for how in ("كما هو", "بعد إيقافه"):
+        seen: list = []
+        ib.updatePortfolioEvent += seen.append
+        if how != "كما هو":
+            ib.client.reqAccountUpdates(False, accts[0])
+        try:
+            await asyncio.wait_for(ib.reqAccountUpdatesAsync(accts[0]), 15)
+            print(f"طلبُ الملخّص ثانيةً ({how}): وصل {len(seen)} مركزاً")
+        except asyncio.TimeoutError:
+            print(f"طلبُ الملخّص ثانيةً ({how}): لم تُجب البوّابة، ووصل {len(seen)}")
+        ib.updatePortfolioEvent -= seen.append
+        await asyncio.sleep(3)
     gross = [v.value for v in await asyncio.wait_for(ib.accountSummaryAsync(accts[0]), 15) if v.tag == "GrossPositionValue" and v.account == accts[0]]
     print("مجموعُ قيمة المراكز كما تحسبه IBKR:", gross[0] if gross else "غيرُ متوفّر")
     ib.disconnect()
