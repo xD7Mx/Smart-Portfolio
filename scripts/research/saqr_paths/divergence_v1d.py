@@ -23,7 +23,7 @@ for name in ("SPY","QQQ"):
         i=np.where(b.any(1)&(np.arange(n)>=200))[0]; j=b[i].argmax(1)
         ok=~np.isnan(v1[i,j]); i,j=i[ok],j[ok]
         o=[]
-        for lab,s in (("VIX المحسوب",sg*.97),("VIX1D الخام",v1),("VIX1D مضبوط",v1*hh)):
+        for lab,s in (("VIX المحسوب",sg*.97),("VIX1D الخام",v1),("VIX1D مضبوط",v1*hh),("وبما ظهر في OPRA ‏×0.86 (‏H196)",v1*hh*.86)):
             for wd in (1,2):
                 c,p=C.pair(A,Cl,s,i,j,px,wd)
                 o.append(f"{lab} ع{wd}: {np.median(c):.0f}$ {100*(p>0).mean():.0f}٪ {p.mean():+.1f}$ (t {C.t(p/c):+.1f})")
