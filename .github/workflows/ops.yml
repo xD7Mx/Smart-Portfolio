@@ -519,9 +519,9 @@ jobs:
               # ‏D1095: سطرٌ في جدول مستخدم الخادم يحفظ أسعارَ العقود القريبة كلَّ يومٍ قبل الإغلاق (قراءةٌ وحدها) — يُزال بـremove
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
               case "$P" in
-                setup|remove|now|list|pack|check) bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
+                setup|remove|now|list|pack|check|ladder) bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
                 contracts-setup|contracts-remove|contracts-now|contracts-list) bash scripts/ops/contracts_archive.sh "${P#contracts-}" ;;   # ‏D1128: أيّامُ عقود الشركات والصناديق من المصدر العامّ
-                *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack · check · contracts-setup · contracts-remove · contracts-now · contracts-list"; exit 2 ;;
+                *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack · check · ladder · contracts-setup · contracts-remove · contracts-now · contracts-list"; exit 2 ;;
               esac ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
