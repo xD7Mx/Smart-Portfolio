@@ -11,6 +11,7 @@ import datetime as dt
 import gzip
 import os
 import sys
+from array import array
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -18,13 +19,14 @@ import numpy as np
 NY, FEE = ZoneInfo("America/New_York"), .0229
 P = next((p for p in (sys.argv[1:] + ["/d/radar.csv.gz", "/d/radar-test.csv.gz"]) if os.path.exists(p)), None)
 S, T, Q = {}, {}, {}
-for ln in gzip.open(P, "rt").read().split("\n")[1:]:
-    k, s, e, r, x, t, *v = ln.split(",")
-    d = S if k == "S" else T if k == "T" else Q
-    d.setdefault(s if k == "S" else (s, e, r, float(x)), []).append((int(t), *map(float, v)))
+for i, ln in enumerate(gzip.open(P, "rt")):                       # سطراً سطراً في مصفوفاتٍ مضغوطة: الخادمُ صغير
+    if i:
+        k, s, e, r, x, *v = ln.rstrip("\n").split(",")
+        (S if k == "S" else T if k == "T" else Q).setdefault(s if k == "S" else (s, e, r, float(x)), array("d")).extend(map(float, v))
 for d in (S, T, Q):
     for k in d:
-        d[k] = np.array(sorted(d[k]))
+        z = np.frombuffer(d[k]).reshape(-1, 6)
+        d[k] = z[np.argsort(z[:, 0], kind="stable")]
 loc = {}
 
 

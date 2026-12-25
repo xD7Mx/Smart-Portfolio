@@ -132,8 +132,8 @@ async def main():
             d = when(x).date().isoformat()
             if d in days_of[c.symbol] and when(x).hour * 60 + when(x).minute + 15 <= TO:
                 by[d] = by.get(d, 0) + (x.volume or 0) * (x.average or x.close) * 100
-        keep("T", c, b)
         if by and max(by.values()) >= SEE:
+            keep("T", c, b)
             hot.append((max(by.values()), c))
     for i in range(0, len(want), 120):
         await asyncio.gather(*(one(c) for c in want[i:i + 120]))
