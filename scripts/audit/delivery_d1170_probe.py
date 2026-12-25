@@ -60,6 +60,8 @@ try:
     from app.services import broker_big as BG
     b = BG.view()
     say(bool(b) and b["start"] == 250 and (BG.SHARE, BG.DOWN) == (.85, .75) and "big" in by and "big" in SP.OWNER, "القاعدةُ الأكبر بـ85٪ · الوسيط ومحفظة صقر", b and f"الرصيد {b['value']:.2f} · الأسبوع {b['week']:+.2f}٪ · أوامر {len(b['rows'])} · {b['why'] or 'بلا سبب'}")
+    shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
+    say(shown == [[2.1, 3.7]] * 2, "النموُّ المعروضُ بعد تصحيحه (‏D1177) في الشاشتين", shown)
     from app.services import broker_hunt as HU
     live = [r["symbol"] for r in HU.load()["rows"] + SP.load("hunt")["rows"] if r["bk"]["state"] in ("new", "sent", "open", "exits", "open-noexit", "closing")]
     say(HU.OFF == "2026-12-25", "شراءُ عقود الرادار موقوفٌ في الموضعين", f"عقودٌ مفتوحةٌ تُتابَع: {len(live)}")
