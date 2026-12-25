@@ -179,7 +179,7 @@ export type CvdView = { n: number; start: number; value: number; green: { n: num
 export type GoalView = { n: number; value: number; start: number; goal: number; on: boolean; why: string | null; rows: FastView["rows"]; past: FastView["past"];
   month: { base: number; aim: number; pct: number; left: number; hit: boolean }; months: { m: string; pct: number; hit: boolean }[] };
 /* ‏D1174: القاعدةُ الأكبر — ثلاثةُ أرباع الرصيد ليلةَ الإشارة؛ نموُّ الأسبوع ونموُّ الدورة، والأسابيعُ السابقةُ بيوم اثنينها */
-export type BigView = { n: number; value: number; start: number; goal: number; share?: number; rate?: [number, number]; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
+export type BigView = { n: number; value: number; start: number; goal: number; share?: number; rate?: [number, number]; aim?: { value: number; left: number; was: number | null }; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
 export type PlansView = { start: number; goal: number;
   rows: { key: "own" | "goal" | "big" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number; off?: boolean }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;

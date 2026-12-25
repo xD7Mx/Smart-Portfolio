@@ -3,7 +3,7 @@
 // عناوينُ الفونيكس الدائريّة كثيرةٌ وعشوائية، أريده قلبَ صقر الحقيقيَّ النابض»؛ و«الأهداف… تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا»):
 //  ١ صفُّ تبويباتٍ واحد (المحفظة · الصفقات · الإعدادات — و‏D1121 «حساب الوسيط» في المبدّل لا فيه)، يُفتح على «المحفظة»، وما حُفظ من تبويبٍ قديمٍ يُفتح على ما يحوي محتواه
 //  ٢ القلب: جناحان يمتلئ كلٌّ بقدر ما بقي حتى نقطة شرائه، بأرقام الخادم وحدها — لا كلماتِ ولا أيقوناتِ حوله
-//  ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من أوّل درجةٍ لم تُبلغ، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام
+//  ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من أوّل درجةٍ لم تُبلغ، وهدفا الأسبوع والشهر بالدولار وعنوانُ كلٍّ في سطر، والأسابيعُ بألوانها، وستّةُ أرقام
 //  ٤ «الصفقات»: ما يرصده ونقطةُ شرائه، والمركزُ، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويّ — ولا سطورَ للمسارات الموقوفة
 //  ٥ «الإعدادات»: العاملان بمفتاحيهما، والأربعةُ الموقوفةُ داخل «خيارات إضافية» المطويّة
 //  ٦ أحوالُ القلب: ينتظر · اقترب · أمرٌ قيد التنفيذ · يحتفظ (بربحه أو خسارته) · متوقف · تعذّرت القراءة — ونبضُه يسرع ويسكن معها
@@ -69,13 +69,13 @@ const ST = (m, mode, set) => {
   if (m === "sa") return { ...base, positions: [], closed: [], n_closed: 0, settings: { hi52: true }, path_caps: { hi52: { full: 10000, mode: "scale" } } };
   return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null }, plans: EXEC }, plans: PLANS,
     weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: -13.33, pl: -133.3 }, { from: "2026-12-21", to: "2026-12-25", pct: many ? 59.9 : 0, pl: 0, now: true }],
-    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(59.9, 50, 100), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
-      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 6, { left: 52 }), month: goal(-13.33, 0, 8, { left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
+    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(30.2, 26.2, 33.8, { value: 1424.7, left: 38.7 }), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
+      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(0, 0, 6, { value: 918.7, left: 52 }), month: goal(-13.33, 0, 8, { value: 1080, left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
 };
 /* ‏D1170: خططُ محفظة صقر بسعر السوق، ورصيدُها عند الوسيط متى تداول بها */
 const plan = (key, value, n = 0, wins = 0, o = {}) => ({ key, value, pl: +(value - 250).toFixed(2), n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
 const PLANS = { plans: { start: 250, goal: 1000, rows: [plan("fast", 310.6, 1, 1, { open: 1 }), plan("own", 250), plan("green", 250), plan("flow", 184.7, 1, 0), plan("red", 250), plan("goal", 270.9, 2, 2), plan("big", 250), plan("hunt", 259.63, 2, 1, { short: 1, off: true })] },
-  big: { n: 1, value: 250, start: 250, goal: 1000, share: 0.85, rate: [1.7, 4.8], on: false, why: null, week: 0, pct: 0, weeks: [], past: [], rows: [] },
+  big: { n: 1, value: 250, start: 250, goal: 1000, share: 0.85, rate: [1.7, 4.8], aim: { value: 265, left: 15, was: null }, on: false, why: null, week: 0, pct: 0, weeks: [], past: [], rows: [] },
   goal: { n: 1, value: 270.9, start: 250, goal: 1000, on: true, why: "تحقق هدف الشهر، ويعود الشراء مع بداية الشهر القادم.", month: { base: 250, aim: 270, pct: 8.36, left: 0, hit: true }, months: [], past: [], rows: [{ date: "2026-12-28", exp: "2026-12-29", k: 7370, w: 1, qty: 1, state: "done", px: 0.82, paid: 100, pl: 15.6 }] },
   fast: { n: 1, value: 310.6, start: 250, goal: 1000, days: 21, left: 19, on: true, why: null, done: 1, won: 1, past: [], rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7440, w: 1, qty: 1, state: "held", px: 0.71, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7430, w: 3, qty: 1, state: "done", px: 2.37, paid: 300, pl: 60.6 }] },
   cvd: { n: 1, start: 250, value: 250, green: { n: 0, wins: 0, pl: 0 }, red: { n: 0, wins: 0, pl: 0 }, why: null, past: [], rows: [] },
@@ -174,14 +174,16 @@ async function main([label, vp, theme]) {
     const q = await inside(page);
     say(q.far <= 126 && q.w >= 0.62 && q.clear >= 6, `${label}: ٢أ الفونيكسُ كلُّه داخل الدائرة بمسافةٍ تسع رفرفتَه، وذيلُه فوق وقت القرار`, JSON.stringify(q));
     const home = await page.evaluate(() => ({ rungs: [...document.querySelectorAll('[data-role="su-rung"]')].map(r => r.textContent.trim() + (r.dataset.next ? "*" : "")).join(" "), left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(),
+      one: [...document.querySelectorAll('[data-role="su-goal"] > .su-lab')].every(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length === 1; }),
       goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(g => g.dataset.k + ":" + g.textContent.replace(/\s+/g, " ").trim()), wk: [...document.querySelectorAll('[data-role="su-week"]')].map(w => w.dataset.tone).join(), wn: document.querySelector('[data-role="su-weeks-n"]')?.textContent.replace(/\s+/g, " ").trim(),
       facts: document.querySelectorAll('[data-role="su-facts"] > div').length, eq: document.querySelector('[data-role="su-equity"]')?.textContent, net: document.querySelector('[data-role="su-net"] b')?.textContent.trim(), curve: document.querySelector('[data-role="su-curve"]')?.dataset.up }));
-    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "+30%* +50% +100% +200% +300% +500%" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\+6%0\.0% هذا الأسبوع\s*يبقى \$52\.00/.test(home.goals[0]) && /^month:هدف الشهر\+8%-13\.3% هذا الشهر\s*يبقى \$213\.30/.test(home.goals[1]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[2]) && home.wk === "neg,flat"
-        && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0", `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من ‎+30٪، وهدفا الأسبوع واليوم، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
+    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "+30%* +50% +100% +200% +300% +500%" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\$918\.70\s*0\.0% هذا الأسبوع\s*يبقى \$52\.00/.test(home.goals[0]) && /^month:هدف الشهر\$1,080\.00\s*-13\.3% هذا الشهر\s*يبقى \$213\.30/.test(home.goals[1]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[2]) && home.wk === "neg,flat"
+        && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0" && home.one, `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، وسلّمُ الأهداف من ‎+30٪، وهدفا الأسبوع والشهر بالدولار وعنوانُ كلٍّ في سطر، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
     const fits = [await fit(page)];
     await shot("dash");
     /* ‏D1168 */
     const ic = { legs: await page.locator('[data-role="su-base"] [data-role="su-leg"] .co-logo').count(), facts: await page.locator('[data-role="su-facts"] > div > .bk-ic svg').count() };
+    if (SHOTS) await page.locator('[data-role="su-goals"]').screenshot({ path: `${SHOTS}/us-goals-${vp.width}-${theme}.png` }).catch(() => {});
     if (SHOTS) await page.locator('[data-role="su-facts"]').screenshot({ path: `${SHOTS}/us-facts-${vp.width}-${theme}.png` }).catch(() => {});
     /* ‏D1170 */
     const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-plans"] .bk-plan')].map(r => ({ k: r.dataset.key, t: r.textContent.replace(/\s+/g, " ").trim(), ic: !!r.firstElementChild?.querySelector("svg, img, canvas, span") || r.firstElementChild?.classList.contains("co-logo"),
@@ -194,8 +196,8 @@ async function main([label, vp, theme]) {
       return { head: t(c.querySelector("header")), way: li.map(e => e.dataset.on + ":" + t(e)), facts: [...c.querySelectorAll('[data-role="su-big-week"] > div')].map(t), first: !!(c.compareDocumentPosition(document.querySelector('[data-role="su-plans"]')) & 4), row: b.every((x, i) => !i || Math.abs(x.top - b[0].top) <= 1), rtl: b.every((x, i) => !i || x.left < b[i - 1].left || x.top > b[i - 1].top), now: li.filter(e => e.getAttribute("aria-current") === "step").length,
         over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
     if (SHOTS) await page.locator('[data-role="su-big"]').screenshot({ path: `${SHOTS}/us-lead-${vp.width}-${theme}.png` }).catch(() => {});
-    say(ld && /^القاعدة الأكبر\s*المعتمدة\s*\$250\.00 من \$250\.00$/.test(ld.head) && /^now:1\s*الإشارة\s*S&P 500 عند 7,406 فأعلى$/.test(ld.way[0]) && /^next:2\s*الشراء\s*عقدان بـ\s*85% من الرصيد على الأكثر، قبيل إغلاق الجلسة$/.test(ld.way[1]) && /^next:3\s*الحسم\s*بإغلاق الجلسة التالية$/.test(ld.way[2]) && ld.facts.length === 3 && /1\.7–4\.8%$/.test(ld.facts[2])
-        && ld.first && ld.rtl && ld.now === 1 && ld.over <= 1 && ld.font >= 9.5 && ld.align === "right", `${label}: ١٢ ‏D1176 الخطّةُ المعتمدةُ فوق المقارنة بخطواتها الثلاث ومستوى إشارتها`, JSON.stringify(ld));
+    say(ld && /^القاعدة الأكبر\s*المعتمدة\s*\$250\.00 من \$250\.00$/.test(ld.head) && /^now:1\s*الإشارة\s*S&P 500 عند 7,406 فأعلى$/.test(ld.way[0]) && /^next:2\s*الشراء\s*عقدان بـ\s*85% من الرصيد على الأكثر، قبيل إغلاق الجلسة$/.test(ld.way[1]) && /^next:3\s*الحسم\s*بإغلاق الجلسة التالية$/.test(ld.way[2]) && ld.facts.length === 4 && /^هدف الأسبوع\s*\$265\.00\s*يبقى \$15\.00$/.test(ld.facts[0]) && /1\.7–4\.8%$/.test(ld.facts[3])
+        && ld.first && ld.rtl && ld.now === 1 && ld.over <= 1 && ld.font >= 9.5 && ld.align === "right", `${label}: ١٢ ‏D1176 الخطّةُ المعتمدةُ فوق المقارنة بخطواتها الثلاث ومستوى إشارتها، وهدفُ أسبوعها بالدولار (‏D1179)`, JSON.stringify(ld));
     if (SHOTS) await page.locator('[data-role="su-plans"]').screenshot({ path: `${SHOTS}/us-plans-${vp.width}-${theme}.png` }).catch(() => {});
     await go("trade");
     const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
@@ -299,7 +301,7 @@ await pool(3, [
     const g = await page.evaluate(() => ({ left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(), next: document.querySelector('[data-role="su-rung"][data-next]')?.textContent.trim(), w: +document.querySelector('[data-role="su-rung"][data-next] i i').style.width.replace("%", ""),
       goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(x => x.dataset.was).join() }));
     await shot("many");
-    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "50,8,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
+    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "+50%" && Math.abs(g.w - 43) < 0.5 && g.goals === "26.2,8,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
   }),
   /* ‏D1106 (المالك 2026-12-22): «كشفُ حسابٍ للصفقات… محدّدَ التاريخ أو كاملاً» */
   ...[[PHONE, "dark"], [SMALL, "light"], [DESK, "light"]].map(([vp, theme]) => () => scene({ vp, theme, stmt: [4, 3, 2, 1].map(i => ({ no: `SQ-2026-000${i}`, from: "2026-11-01", to: "2026-11-30", full: i === 4, issued: `2026-12-0${i}T18:00:00+00:00`, name: i === 4 ? "الاسم المحفوظ" : "", n: i - 1, net: 12.5 * i })) }, async ({ page, T, go, shot, posts, errs }) => {

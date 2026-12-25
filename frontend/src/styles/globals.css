@@ -6013,6 +6013,9 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .su-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 10px; min-width: 0; } .su-goal-t { font-size: 15px; font-weight: 900; color: var(--ink); }
 .su-goal-b { grid-column: 1 / -1; height: 6px; } .su-goal-n { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .su-goal-n b { font-weight: 800; color: var(--ink); } .su-goal-n b.pos { color: var(--pos-ink); } .su-goal-n b.neg { color: var(--neg-ink); }
 .su-hit { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; color: var(--pos-ink); }
+/* ‏D1179: ما تحقّق من هدف الأسبوع وما بقي — لا يُفصل لفظٌ عن مبلغه حين يضيق السطر */
+.sqb-cvd2 dd .sqb-aim { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.sqb-aim > span { white-space: nowrap; }
 .su-curve-b { position: relative; height: 132px; }
 .su-curve-b svg { display: block; width: 100%; height: 100%; overflow: visible; animation: suReveal 1.1s cubic-bezier(.3,.7,.2,1) both; }
 @keyframes suReveal { from { clip-path: inset(-6px 100% -6px 0); } to { clip-path: inset(-6px -6px -6px 0); } }
@@ -6148,7 +6151,7 @@ html.light .bk-ic svg { color: inherit; }
 .sqb-way li[data-on="done"] > i { border-color: var(--brand-ink); color: var(--brand-ink); } .sqb-way li[data-on="done"]::after { background: var(--brand-ink); } .sqb-way li[data-on="now"] > i { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--surface); }
 .sqb-way li > span { min-width: 0; padding-top: 2px; } .sqb-way b { font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--ink); } .sqb-way small { display: block; font-size: 13px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .sqb-way li[data-on="now"] small { color: var(--ink); }
 .su-facts.sqb-cvd2[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 2px; }
-@media (min-width: 768px) { .sqb-way { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .sqb-way li { padding-bottom: 0; } .sqb-way li:not(:last-child)::after { display: none; } }
+@media (min-width: 768px) { .su-facts.sqb-cvd2[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 2px; } .sqb-way { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .sqb-way li { padding-bottom: 0; } .sqb-way li:not(:last-child)::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sqb-way li > i, .sqb-way li::after { transition: none; } }
 /* ‏D1160: لونُ المؤشّر نقطةٌ بجانب اسمه، وحصيلةُ اللونين جنباً إلى جنب */
 .su-facts.sqb-cvd2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px 0 10px; } .sqb-cvd2 dd small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); }

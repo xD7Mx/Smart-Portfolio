@@ -137,9 +137,11 @@ function Goal({ d, usd, susd, role, bare }: Cash & { d: GoalView; role: string; 
 
 /* ‏D1174 (المالك 2026-12-25: «شغّل القاعدة الأكبر على الحساب التجريبي»): النموُّ أسبوعاً أسبوعاً — فهو المقياسُ المطلوب */
 const Tag = () => <em className="sqb-tag">المعتمدة</em>;
-function BigFacts({ d, role }: { d: BigView; role: string }) {
+function BigFacts({ d, usd, role }: { d: BigView; usd: Cash["usd"]; role: string }) {
+  const a = d.aim;                                                // ‏D1179: هدفُ الأسبوع من رصيد أوّله، ومتى تحقّق ارتفع
   return (
-    <dl className="su-facts sqb-cvd2" data-role={`${role}-week`} data-n={d.rate ? 3 : 2}>
+    <dl className="su-facts sqb-cvd2" data-role={`${role}-week`} data-n={2 + (d.rate ? 1 : 0) + (a ? 1 : 0)}>
+      {a && <div data-role={`${role}-aim`}><dt>هدف الأسبوع</dt><dd><Num v={usd(a.value)} /><small className="sqb-aim">{a.was != null && <span className="su-hit"><Check size={13} aria-hidden /> تحقّق <Num v={usd(a.was)} /></span>}{" "}<span>يبقى <Num v={usd(a.left)} /></span></small></dd></div>}
       <div><dt>هذا الأسبوع</dt><dd className={tone(d.week)}><Num v={spct(d.week)} /></dd></div>
       <div><dt>{d.n > 1 ? "هذه الدورة" : "منذ البداية"}</dt><dd className={tone(d.pct)}><Num v={spct(d.pct)} /></dd></div>
       {d.rate && <div><dt>أسبوعياً في الاختبار</dt><dd><Num v={`${d.rate[0]}–${d.rate[1]}%`} /></dd></div>}
@@ -183,7 +185,7 @@ export function Lead({ d, m, id, usd, susd, home }: Cash & { d: BigView; m?: Rng
     <section className={home ? "su-sec su-plans" : "bk-panel"} data-role={role}>
       <header className="su-h"><h3>القاعدة الأكبر <Tag /></h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></span></header>
       <Way d={d} m={m} usd={usd} role={role} />
-      <BigFacts d={d} role={role} />
+      <BigFacts d={d} usd={usd} role={role} />
       {!home && <BigLog d={d} usd={usd} susd={susd} role={role} />}
       {d.why && <p className="su-exit">{d.why}</p>}
     </section>
@@ -192,7 +194,7 @@ export function Lead({ d, m, id, usd, susd, home }: Cash & { d: BigView; m?: Rng
 function Big({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; bare?: boolean }) {
   return (
     <Box role={role} name={<>القاعدة الأكبر <Tag /></>} of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
-      <BigFacts d={d} role={role} />
+      <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
       <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقدين على <Num v="S&P 500" /> بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، ويُحسمان بإغلاق الجلسة التالية.</>}</p>
     </Box>

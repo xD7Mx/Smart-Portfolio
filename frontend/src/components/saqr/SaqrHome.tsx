@@ -46,7 +46,7 @@ export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
   const usd = money(ccy), t = g.total;
   const one = (k: "week" | "month" | "day", x: SGoal, name: string, txt: ReactNode) => (
     <div className="su-goal" data-role="su-goal" data-k={k} data-was={x.was}>
-      <span className="su-lab">{name}</span><b className="su-goal-t"><Num v={up(x.next)} /></b>
+      <span className="su-lab">{name}</span><b className="su-goal-t"><Num v={x.value != null ? usd(x.value) : up(x.next)} /></b>
       <i className="su-goal-b" aria-hidden><i style={{ width: `${filled(x)}%` }} /></i>
       <span className="su-goal-n">{txt}{x.left != null && <span>يبقى <Num v={usd(x.left)} /></span>}{x.was > 0 && <Hit v={x.was} />}</span>
     </div>

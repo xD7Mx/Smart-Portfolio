@@ -2678,7 +2678,10 @@ def weeks(st: dict, now: datetime | None = None, keep: int = 26, monthly: bool =
 
 # ‏D1144 (المالك 2026-12-23: «دعنا نضع هدف اسبوعي وهدف شهري قابل للتحقيق من 200 دولار» ثمّ «اجعلها 250 دولار»): أوّلُ درجتَي الأسبوع والشهر ممّا بُلغ في الماضي،
 # والدرجاتُ بعدهما كما هي. من 250$ (كلُّ بدايةٍ منذ 2013): ‎+6٪ (15$) في 83٪ من الأسابيع ذات الصفقة، و‎+8٪ (20$) في 82٪ من الأشهر، و‎+30٪ في 45٪ منها. وثانيةُ الأسبوع معيارُه: «لنجعل المعيار 20% اسبوعي من راس مال المحفظة المتحرك» (‏week_goal.py)
-WEEK_FIRST, MONTH_FIRST = (6, 20), (8, 15)
+MONTH_FIRST = (8, 15)
+# ‏D1179 (المالك 2026-12-25: «اعتمد 265$ هدف الأسبوع وارفعه تدريجياً كلّما تحقّق»): هدفُ الأسبوع ‎+6٪ من رصيد أوّله (‏250 ⇐ 265$)، ومتى تحقّق صار ‎+6٪ أخرى
+# فوقه (‏281 ثمّ 298$). بأسعارٍ مسجَّلة (‏week_aim.py): بُلغ 265$ في 85 و87٪ من أسابيع الشراء، و300$ (‎+20٪) في 9 و21٪ منها
+WEEK_STEP = 6
 
 
 def rungs(first: tuple = ()):
@@ -2702,6 +2705,12 @@ def rung(pct: float | None, n: int = 1, first: tuple = ()) -> tuple[int, list[in
                 return was, up
 
 
+def week_goal(pct: float | None) -> tuple[float, float]:
+    """‏D1179: (ما تحقّق، وما يليه) من نموّ الأسبوع ٪ — كلُّ درجةٍ ‎+6٪ فوق أختها."""
+    n = max(0, math.floor(math.log(max(1 + (pct or 0) / 100, 1e-9)) / math.log(1 + WEEK_STEP / 100) + 1e-3))
+    return tuple(100 * ((1 + WEEK_STEP / 100) ** x - 1) for x in (n, n + 1))
+
+
 def goals(st: dict, now: datetime | None = None) -> dict:
     """‏D1104 (المالك 2026-12-22: «أريد نسباً قويّةً تبدأ من ‎+30٪… وسقفُ النسبة يبدأ بـ30 ولا ينتهي بـ1000 بل يبقى بلا حدود»): سلّمٌ واحدٌ لنموّ المحفظة
     منذ بدايتها ولأسبوعها ولشهرها ولصفقة يومها — ما بُلغ من درجاته وما يليه، ومتى تحقّق هدفٌ ظهر الذي بعده وحده.
@@ -2710,15 +2719,19 @@ def goals(st: dict, now: datetime | None = None) -> dict:
     now = now or _now()
     eq, today, wk = equity(st), now.astimezone(NY).date(), weeks(st, now)
 
-    def line(pct: float | None, n: int = 1, first: tuple = ()) -> dict:
+    def line(pct: float | None, n: int = 1, first: tuple = (), week: bool = False) -> dict:
         was, up = rung(pct, n, first)
+        if week:
+            was, up = (x := week_goal(pct))[0], [x[1]]
         k = 1 + (pct or 0) / 100
         value = round(eq * (1 + up[0] / 100) / k, 2) if k > 0 else None
+        if week:
+            was, up = round(was, 1), [round(up[0], 1)]
         return {"pct": pct, "was": was, "next": up[0], "value": value, "left": round(value - eq, 2) if value is not None else None, **({"steps": up} if n > 1 else {})}
     done = [c for c in st.get("closed") or [] if c.get("cost") and datetime.fromisoformat(c["closed"]).astimezone(NY).date() == today]
     rows = done or [{"pl": mark_of(p) - p["cost"], "cost": p["cost"]} for p in st["positions"] if p.get("cost")]
     was, up = rung(d := round(sum(x["pl"] for x in rows) / sum(x["cost"] for x in rows) * 100, 2) if rows else None)
-    return {"total": line(twr(st) or 0.0, 6), "week": line(wk[-1]["pct"] if wk else 0.0, 1, WEEK_FIRST), "month": line(weeks(st, now, monthly=True)[0]["pct"], 1, MONTH_FIRST),
+    return {"total": line(twr(st) or 0.0, 6), "week": line(wk[-1]["pct"] if wk else 0.0, week=True), "month": line(weeks(st, now, monthly=True)[0]["pct"], 1, MONTH_FIRST),
             "day": {"pct": d, "was": was, "next": up[0], "n": len(rows), "open": bool(rows) and not done}}
 
 

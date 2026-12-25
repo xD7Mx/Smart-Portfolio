@@ -58,6 +58,15 @@ def _grown(d: dict, v: float) -> float:
     return round(100 * (x - 1), 2)
 
 
+def aim(d: dict, v: float, w: str) -> dict:
+    """‏D1179: هدفُ الأسبوع بالدولار من رصيد أوّله (أو من بداية دورةٍ بدأت فيه)، وما بقي حتى يُبلغ — مقياسٌ يُعرض، لا يُكبِّر صفقةً ولا يفتحها."""
+    from app.services import saqr_trader as T
+    base = d["base"] if d["week"] == w and d["base"] else v
+    was, up = T.week_goal(100 * (v / base - 1) if base else 0)
+    at = lambda p: round(base * (1 + p / 100), 2)                 # noqa: E731
+    return {"value": at(up), "left": round(at(up) - v, 2), "was": at(was) if was else None}
+
+
 def _note(d: dict, v: float) -> None:
     d["weeks"] = [*(x for x in d["weeks"] if x["w"] != d["week"]), {"w": d["week"], "pct": _grown(d, v)}][-52:]
 
@@ -146,5 +155,5 @@ def view() -> dict | None:
 def board(d: dict) -> dict:
     from app.services import saqr_trader as T
     v, w = total(d), _monday(RG._today(T._now()))
-    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": SHARE, "rate": list(RATE), "on": bool(d["from"]), "why": d["why"], "week": _grown(d, v) if d["week"] == w else 0.0, "pct": round(100 * (v / START - 1), 2),
+    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": SHARE, "rate": list(RATE), "on": bool(d["from"]), "why": d["why"], "week": _grown(d, v) if d["week"] == w else 0.0, "aim": aim(d, v, w), "pct": round(100 * (v / START - 1), 2),
             "weeks": [x for x in d["weeks"] if x["w"] != w][-6:][::-1], "past": [{k: x[k] for k in ("n", "end", "value", "how")} for x in d["past"][-4:]][::-1], "rows": FA.told(d["rows"])}
