@@ -488,13 +488,13 @@ jobs:
                 exit 0
               fi
               # ‏H205: ‏radar — عقودُ الشركات بربع الساعة منذ نوفمبر (صفقاتُها وعرضُها وطلبُها، قراءةٌ وحدها)؛ يبقى الملفُّ على الخادم ويُقاس هناك بـ‏ibkr_measure radar_hist.py
-              if [ "$P" = radar ] || [ "$P" = radar-test ]; then
+              case "$P" in radar-test|radar-1|radar-2|radar-3|radar-quotes)
                 mkdir -p "$HOME/ibkr_bars"
-                set --; [ "$P" = radar-test ] && set -- test
-                docker exec -i sp_ibgw python - "$@" < scripts/ops/ibkr_radar_hist.py > "$HOME/ibkr_bars/$P.tmp" || exit 1
-                if [ -s "$HOME/ibkr_bars/$P.tmp" ]; then mv "$HOME/ibkr_bars/$P.tmp" "$HOME/ibkr_bars/$P.csv.gz"; ls -la "$HOME/ibkr_bars/$P.csv.gz"; else rm -f "$HOME/ibkr_bars/$P.tmp"; echo "لا بيانات"; exit 1; fi
-                exit 0
-              fi
+                N="${P/test/try}"
+                docker exec -i sp_ibgw python - "${P#radar-}" < scripts/ops/ibkr_radar_hist.py > "$HOME/ibkr_bars/$N.tmp" || exit 1
+                if [ -s "$HOME/ibkr_bars/$N.tmp" ]; then mv "$HOME/ibkr_bars/$N.tmp" "$HOME/ibkr_bars/$N.csv.gz"; ls -la "$HOME/ibkr_bars/$N.csv.gz"; else rm -f "$HOME/ibkr_bars/$N.tmp"; echo "لا بيانات"; exit 1; fi
+                exit 0 ;;
+              esac
               # ‏D1098: ‏shares — هل يقبل الحسابُ أسهمَ TQQQ وكم عمولتُها («ماذا لو» لا يُرسَل إلى السوق)
               # ‏D1101: ‏ibc — ما تقوله وثائقُ IBC عن مهلة الموافقة على الجوال (قراءةٌ من نموذجها الموزَّع لا من ملفّ الدخول)
               # ‏H066: ‏spreads — معايرةُ فارق البيع على XSP بأسعار العقود القائمة (قراءةٌ وحدها، ويطبع الخلاصة)

@@ -3,13 +3,15 @@
 القاعدةُ اختيرت على تسعة أيّامٍ (14 إلى 24 ديسمبر) لأنّ الرادارَ بدأ فيها، وIBKR تحفظ تاريخَ العقود التي لم تنتهِ بعد — بصفقاتها وحجمها، وبعرضها وطلبها.
 فلكلّ سهمٍ تحرّك 2٪ فأكثر عن إغلاق أمسه بين 10:15 و15:00 تُقرأ عقودُه خارجَ السعر في جهته، لأقرب أجلين قائمين، ثمّ العرضُ والطلب لِما تداول عليه مالٌ كثير.
 يُشغَّل داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها:
-    docker exec -i sp_ibgw python - [test] < scripts/ops/ibkr_radar_hist.py > radar.csv.gz
+    docker exec -i sp_ibgw python - [test | 1 | 2 | 3 | quotes] < scripts/ops/ibkr_radar_hist.py > radar-1.csv.gz
+البوّابةُ تعطي نحو ستّةَ عشرَ تاريخاً في الدقيقة، فالصفقاتُ على ثلاث دفعات. والعرضُ والطلبُ أبطأُ منها بكثير، فلا يُقرآن إلا لما اختارته القاعدةُ (قائمتُه من المدخَل: ‏PICKS).
 المخرَج: النوعُ (‏S سهم · T صفقاتُ العقد · Q عرضُه وطلبُه: ‏o متوسّطُ الطلب وc متوسّطُ العرض)، والرمز، والأجل، والجهة، والحدّ، ووقتُ بداية الربع بالثواني، والأسعارُ الأربعة، والحجم.
 """
 import asyncio
 import datetime as dt
 import gzip
 import logging
+import math
 import sys
 import time
 from zoneinfo import ZoneInfo
@@ -23,6 +25,7 @@ SYMS = ("AAPL NVDA TSLA AMD META MSFT AMZN GOOGL NFLX ORCL AVGO PLTR COIN MSTR S
 MOVE, FROM, TO, START, SEE = 2.0, 615, 900, "2026-11-09", 150_000.0
 BUDGET = 44 * 60
 errs: list = []
+PICKS = ""
 logging.getLogger("ib_async").setLevel(logging.CRITICAL)            # ‏D1173: رسائلُها عن تأخّر الردّ تحمل رقمَ الحساب
 
 
@@ -39,25 +42,35 @@ def when(b):
     return b.date.astimezone(NY)
 
 
+def worth(s, k, days, v, right):
+    """ثمنٌ تقريبيٌّ يُختار به ما يقع في سعر القاعدة (3.5$ فأقلّ) — لا يدخل في النتيجة."""
+    w = v * (max(days, 1) / 365) ** .5
+    d = math.log(s / k) / w + w / 2
+    n = lambda x: .5 * (1 + math.erf(x / 2 ** .5))                        # noqa: E731
+    p = s * n(d) - k * n(d - w)
+    return p if right == "C" else p - s + k
+
+
 def round_first(ks):
     """الحدودُ المستديرة أوّلاً — فعليها يجتمع التداول."""
     return sorted(ks, key=lambda k: (-sum(abs(k / m - round(k / m)) < 1e-6 for m in (2.5, 5, 10, 25, 50, 100)), k))
 
 
 async def main():
-    t0, test = time.time(), "test" in sys.argv[1:]
+    t0, mode = time.time(), (sys.argv[1:] or ["1"])[0]
+    test = mode == "test"
     budget = 6 * 60 if test else BUDGET
     ib = IB()
     ib.errorEvent += note
-    await ib.connectAsync("127.0.0.1", 4002, clientId=95, timeout=20, readonly=True)
+    await ib.connectAsync("127.0.0.1", 4002, clientId=88, timeout=20, readonly=True)
     gate, rows, count = asyncio.Semaphore(6), ["kind,s,e,r,k,t,o,h,l,c,v"], {"ok": 0, "none": 0, "late": 0, "row": 0}
 
-    async def hist(c, what, dur="2 M"):
+    async def hist(c, what, dur="2 M", wait=45):
         async with gate:
             if time.time() - t0 > budget or count["row"] >= 18:         # ثمانيةَ عشرَ طلباً متتالياً بلا ردّ: البوّابةُ معلّقة
                 return []
             try:
-                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", dur, "15 mins", what, True, 2), 45) or []
+                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", dur, "15 mins", what, True, 2), wait) or []
                 count["row"] = 0
             except Exception as e:                                # noqa: BLE001
                 errs.append(("timeout", type(e).__name__))
@@ -69,7 +82,16 @@ async def main():
         e, r, k = (c.lastTradeDateOrContractMonth, c.right, f"{c.strike:g}") if kind != "S" else ("", "", "")
         rows.extend(f"{kind},{c.symbol},{e},{r},{k},{int(b.date.timestamp())},{b.open:g},{b.high:g},{b.low:g},{b.close:g},{int(b.volume or 0) if kind != 'Q' else 0}" for b in bars)
 
-    syms = SYMS[:4] if test else SYMS
+    if mode == "quotes":
+        want = [Option(s, e, float(k), r, "SMART", currency="USD") for s, e, r, k in (x.split("|") for x in PICKS.split())]
+        gate = asyncio.Semaphore(3)
+        for c, b in zip(want, await asyncio.gather(*(hist(c, "BID_ASK", "7 W", 150) for c in want))):
+            keep("Q", c, b)
+        log(f"✔ عرضٌ وطلبٌ لـ{len({x.split(',', 5)[1:5].__str__() for x in rows[1:]})} من {len(want)} · {time.time() - t0:.0f} ث · {count} · {errs[-2:]}")
+        ib.disconnect()
+        sys.stdout.buffer.write(gzip.compress("\n".join(rows).encode()))
+        return
+    syms = ["AAPL", "COIN", "MU"] if test else SYMS[int(mode) - 1::3]
     st = [Stock(s, "SMART", "USD") for s in syms]
     await ib.qualifyContractsAsync(*st)
     st = [c for c in st if c.conId]
@@ -110,15 +132,17 @@ async def main():
         q = next((x for x in ch if x.exchange == "SMART" and x.tradingClass == c.symbol), None) or next((x for x in ch if x.exchange == "SMART"), None)
         if not q:
             continue
-        ex = [e for e in sorted(q.expirations) if "20261226" <= e <= "20270122"]
-        ex = list(dict.fromkeys(ex[:1] + [e for e in ex if e in ("20270115",)]))[:2]
+        ex = [e for e in sorted(q.expirations) if e in ("20261231", "20270115")]
+        rt = [math.log(b.close / a.close) for a, b in zip(sb[c.symbol], sb[c.symbol][1:])]
+        vol = 1.15 * (sum(x * x for x in rt) / len(rt) * 26 * 252) ** .5
         need = set()
         for d, r, px in ev[c.symbol]:
-            lo, hi = (px, 1.12 * px) if r == "C" else (.88 * px, px)
-            ks = [k for k in q.strikes if lo <= k <= hi]
-            near = sorted(ks, key=lambda k: abs(k - px))[:1]
-            for k in list(dict.fromkeys(near + round_first(ks)[:3])):
-                need.update((e, r, k) for e in ex)
+            for e in ex:
+                left = (dt.date.fromisoformat(f"{e[:4]}-{e[4:6]}-{e[6:]}") - dt.date.fromisoformat(d)).days
+                if e == "20261231" and d < "2026-12-01":                  # المالُ يومئذٍ في الشهريّ لا في الأسبوعيّ البعيد
+                    continue
+                ks = [k for k in q.strikes if (k >= px if r == "C" else k <= px) and .75 < k / px < 1.35 and .25 <= worth(px, k, left, vol, r) <= 4.2]
+                need.update((e, r, k) for k in round_first(ks)[:2] + sorted(ks, key=lambda k: abs(k - px))[:1])
         want += [Option(c.symbol, e, k, r, "SMART", currency="USD", tradingClass=q.tradingClass) for e, r, k in sorted(need)]
     log(f"عقود {len(want)} · {time.time() - t0:.0f} ث")
     hot, days_of = [], {s: {d for d, _, _ in v} for s, v in ev.items()}
@@ -138,14 +162,9 @@ async def main():
     for i in range(0, len(want), 120):
         await asyncio.gather(*(one(c) for c in want[i:i + 120]))
         log(f"  صفقاتُ {min(i + 120, len(want))} عقداً · عليها مالٌ {len(hot)} · {time.time() - t0:.0f} ث · {count} · {errs[-1:]}")
-        if time.time() - t0 > budget * .75 or count["row"] >= 18:
+        if time.time() - t0 > budget * .97 or count["row"] >= 18:
             break
-    hot.sort(key=lambda x: -x[0])
-    for i in range(0, len(hot), 60):
-        part = [c for _, c in hot[i:i + 60]]
-        for c, b in zip(part, await asyncio.gather(*(hist(c, "BID_ASK") for c in part))):
-            keep("Q", c, b)
-    log(f"✔ عرضٌ وطلبٌ لـ{len(hot)} · {len(rows)} سطراً · {time.time() - t0:.0f} ث · {count}")
+    log(f"✔ صفقاتُ {len(hot)} عقداً عليها مال · {len(rows)} سطراً · {time.time() - t0:.0f} ث · {count}")
     ib.disconnect()
     sys.stdout.buffer.write(gzip.compress("\n".join(rows).encode()))
 
