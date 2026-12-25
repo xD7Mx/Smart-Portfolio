@@ -38,7 +38,7 @@ if base:
             body = body.decode("utf-8", "replace")
             text += body
             todo += ["/assets/" + x for x in re.findall(r"[\w\-.]+\.(?:js|css)", body) if re.search(r"-[\w\-]{8}\.(?:js|css)$", x)]
-    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
+    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
 try:
     from app.services import broker_plans as PL
@@ -57,9 +57,12 @@ try:
     for name, g in (("محفظة صقر", (v or {}).get("goal")), ("الوسيط", GO.view())):
         m = (g or {}).get("month")
         say(bool(m) and g["start"] == 250 and abs(m["aim"] - round(m["base"] * 1.08, 2)) < .011, f"خطّةُ الأهداف · {name}", m and f"الرصيد {g['value']:.2f} · هدف الشهر {m['aim']:.2f} · يبقى {m['left']:.2f} · أوامر {len(g['rows'])} · {g['why'] or 'بلا سبب'}")
+    from app.services import broker_big as BG
+    b = BG.view()
+    say(bool(b) and b["start"] == 250 and (BG.SHARE, BG.DOWN) == (.75, .75) and "big" in by and "big" not in SP.OWNER, "القاعدةُ الأكبر · الوسيط وحدَه", b and f"الرصيد {b['value']:.2f} · الأسبوع {b['week']:+.2f}٪ · أوامر {len(b['rows'])} · {b['why'] or 'بلا سبب'}")
     say(SS.REACH == .05 and SS.market(7400.0, 12.0, 736, 1) == round(RP.ask(740.0, 736, 12.0, "C", 1) + .05, 2), "وحدُّ أمر عقدَي المؤشّر يبلغ سعرَ السوق")
     from app.scheduler import scheduler as S
-    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)), "والخطواتُ في أعمال المجدول")
+    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)), "والخطواتُ في أعمال المجدول")
 except Exception as e:                                           # noqa: BLE001
     say(False, "خططُ محفظة صقر على الخادم", f"{type(e).__name__}: {str(e)[:160]}")
 print("النتيجة:", "سليم" if not bad else f"{bad} لم يجتز")

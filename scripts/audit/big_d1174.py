@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""حارسُ D1174 — القاعدةُ الأكبر على الحساب التجريبيّ (المالك 2026-12-25: «شغّل القاعدة الأكبر على الحساب التجريبي»).
+
+حسابُ الوسيط الوهميّ هو حسابُ حارس الخطّة السريعة نفسُه (‏fast_d1154) بحدود البوّابة الحقيقيّة:
+
+  ١ العقدُ والعددُ هما المقيسان: حدُّ ‎−0.75 وثلاثةُ أرباع الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد
+  ٢ مالُ الليلة محجوزٌ إلى إغلاق الغد: ليلتا إشارةٍ متتابعتان تشتري الثانيةُ بما بقي، ومالُ الدفتر يساوي ما يقوله الحساب
+  ٣ بعد الخسارة يصغر الأمرُ ولا يكبر، ونفادُ الرصيد يبدأ دورةً من 250$، والخسارةُ باقيةٌ في نموّ أسبوعها وفي سطر المقارنة
+  ٤ لا أمرَ بلا إشارة ولا قبل عطلةٍ طويلة ولا وقد أوقفه المالك ولا في الأساسيّ، وما لم يُنفَّذ لا يُنقص المال
+  ٥ مع سائر الدفاتر في حسابٍ واحد وعقودُها متقاصّة: لكلّ دفترٍ ماله، ومجموعُها ما في الحساب، وزرُّ الإيقاف يشملها
+  ٦ للحساب التجريبيّ وحدَه كما أذن المالك: ليست في محفظة صقر ولا تكتب فيها، ولها لوحتُها وسطرُها في المقارنة
+  ٧ والرقمُ المسجَّل هو المصحَّح لا الأوّل
+
+    python3 scripts/audit/big_d1174.py
+"""
+import asyncio
+import datetime as dt
+import importlib.util
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+_SB = tempfile.mkdtemp(prefix="sp_d1174_")
+os.environ["SP_STATE_DIR"] = _SB
+os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
+from app.core.config import settings                # noqa: E402
+from app.services import broker_big as BG           # noqa: E402
+from app.services import broker_drill_idx as BX     # noqa: E402
+from app.services import broker_fast as FA          # noqa: E402
+from app.services import broker_goal as GO          # noqa: E402
+from app.services import broker_ibkr as BK          # noqa: E402
+from app.services import broker_mirror as BM        # noqa: E402
+from app.services import broker_plans as PL         # noqa: E402
+from app.services import saqr_plans as SP           # noqa: E402
+from app.services import saqr_range as RG           # noqa: E402
+from app.services import saqr_rebound as RB         # noqa: E402
+from app.services import saqr_replay as RP          # noqa: E402
+from app.services import saqr_spread as SS          # noqa: E402
+from app.services import saqr_trader as T           # noqa: E402
+
+spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
+BR = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(BR)
+NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
+settings.IBKR_BRIDGE_TOKEN = "t0k"
+SS.LOOK_S = 0
+src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
+_f = src("scripts/audit/fast_d1154.py")
+exec(_f[_f.index("def at(day, hm):"):_f.index("def run(A,")])         # الحسابُ الوهميّ وتقويمُه من حارس الخطّة السريعة
+fail = 0
+STRONG = [5000 + i * .5 for i in range(320)]                          # إشارةُ الشراء قائمةٌ ولو هبط السوقُ أياماً متتابعة
+D0 = "2026-12-28"
+
+
+def check(ok, label, detail=""):
+    global fail
+    fail |= not ok
+    print(f"{'PASS' if ok else 'FAIL'} {label}{' — ' + str(detail) if detail != '' else ''}")
+
+
+def run(A, start, path, st=None, vols=None, strong=True, before=None, books=(BG,)):          # noqa: F811
+    """كلُّ ليلةٍ حول الإغلاق بترتيب المجدول، ثمّ الإغلاقُ الرسميّ. ‏path إغلاقُ كلّ جلسة."""
+    for f in ("broker_big.json", "broker_goal.json", "broker_fast.json", "broker_drill_idx.json"):
+        if os.path.exists(p := os.path.join(_SB, "saqr", f)):
+            os.remove(p)
+    if BX not in books:
+        BX.save({**BX.load(), "done": "x"})
+    st = ledger() if st is None else st                               # noqa: F821
+    T.load = lambda market="us": st
+    BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
+    day, days = start, {}
+    for i, px in enumerate(path):
+        A.px, A.vol, days[day], A.orders = px, (vols or [11.0] * len(path))[i], px, []
+        st["rng_meta"] = {"date": day, "done": True}
+
+        async def read(now, end=None, px=px):
+            return {"closes": STRONG if strong else [9000.0] * 320, "px": px, "seen": px, "vol": A.vol, "fear": None}, ""
+
+        async def close_of(d, end, now):
+            return days.get(d)
+        RG.read, RG.close_of = read, close_of
+        clock = T.us_clock(at(day, "12:00"))                          # noqa: F821
+        gone = False
+        for m in (*range(-6, 9), 20, 40, 58):
+            now = clock[1] + dt.timedelta(minutes=m)
+            A.now, T._now = now, lambda now=now: now
+            if before:
+                before(day, now.astimezone(NY).strftime("%H:%M"))
+            if not gone and m >= 5:
+                A.expire(day, px)
+                gone = True
+            for b in books:
+                asyncio.run(b.tick())
+        day = after(day)                                              # noqa: F821
+    return BG.load()
+
+
+KEEP = RG.read, RG.close_of
+Account = globals()["Account"]
+locked = lambda d: sum(100 * r["w"] * r["qty"] for r in d["rows"] if r["state"] == "held")                # noqa: E731
+
+# ١ الاختيارُ مقابل حسابٍ مستقلّ
+bad, n = [], 0
+for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
+    s = RG.VOL_K * vol / 100 / math.sqrt(252)
+    for px in (6805.0, 7400.0, 7913.7):
+        for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990, 2600):
+            for cash in (worth, worth * .6, worth * .25):
+                n += 1
+                g, k, want = BG.pick(worth, cash, px, vol), math.floor(px / 10 * math.exp(-.75 * s) + 1e-9), None
+                for w in (3, 2, 1):
+                    c = RP.ask(px / 10, k, vol, "C", w)
+                    top = min(w - .01, round(c + .05 * w, 2))
+                    fits = [q for q in range(1, 7) if q * (100 * (c + .02 * w) + 2.4) <= .75 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500]
+                    if 100 * (w - c) > 2.4 and (fits or (w == 1 and 100 * top + 2.4 <= cash)):
+                        want = (k, w, max(fits, default=1))
+                        break
+                if (g and (g["k"], g["w"], g["qty"])) != want:
+                    bad.append((vol, px, worth, cash, g, want))
+                if g:
+                    q, err = BR.check_order(SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:big:2026-12-28:in"}))
+                    if err or not g["est"] <= g["cap"] < g["w"]:
+                        bad.append(("رُدّ", g, err))
+g = BG.pick(250, 250, 7400.0, 11.0)
+check(not bad and (g["w"], g["qty"]) == (2, 1) and .6 <= (100 * g["est"] + 2.4) / 250 <= .75, f"١ {n} حالةً: أعرضُ عقدين بثلاثة أرباع الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد — ومن 250$ أمرٌ بعرض نقطتين", bad[:2] or g)
+rs = src("scripts/research/saqr_paths/big_rule.py")
+check((BG.START, BG.SHARE, BG.DOWN) == (250, .75, .75) and '("القاعدةُ الأكبر: ‎−0.75 وثلاثةُ أرباع", -.75, .75)' in rs and "q = min(int(f * worth / one + 1e-9), int(free / ((100 * cap if server else ck) + SS.FEE) + 1e-9), 6)" in rs
+      and "cap = min(w - .01, round(e + SS.REACH * w, 2))" in rs and f"100 * (e + {BG.OVER:.2f} * w)".replace("0.02", ".02") in rs, "١ والقاعدةُ هي المقيسةُ في ملفّها بحجمها وحدّ أمرها")
+
+# ٢ عشرُ ليالٍ صاعدةٍ متتابعة
+A = Account()
+d = run(A, D0, [7400 * 1.0012 ** i for i in range(24)])
+rows = [r for r in d["rows"] if r["state"] in ("done", "held")]
+two = [(a, b) for a, b in zip(rows, rows[1:]) if a["exp"] == b["date"]]
+dates = [after(D0, i) for i in range(24)]                             # noqa: F821
+seq, spent = 250.0, []
+for x in dates:
+    seq += sum(r["paid"] for r in rows if r["exp"] < x and r.get("paid") is not None and r["exp"] == dates[max(0, dates.index(x) - 1)])
+    for r in (r for r in rows if r["date"] == x):
+        spent.append(FA._cost(r) <= seq + 1e-6)
+        seq -= FA._cost(r)
+check(rows[0]["exp"] == dates[1] and FA._cost(rows[0]) > 150 and rows[1]["date"] == dates[2] and all(spent) and "2026-12-29" not in [r["date"] for r in rows], "٢ وليلةٌ بعد ليلة إشارةٍ لا تشتري إلا بما بقي في اليد — ومن 250$ لا يكفي الباقي فتُترك", [(r["date"][5:], round(FA._cost(r))) for r in rows[:4]])
+check(abs(d["cash"] - 250 - (A.cash - locked(d))) < .02 and d["cash"] > 250 and all(err is None for _, err in A.log) and len({o["ref"] for o, _ in A.log}) == len(A.log), "٢ ومالُ الدفتر يساوي ما يقوله الحساب، وكلُّ أمرٍ بعلامته مرّةً واحدة", (d["cash"], len(A.log), len(two)))
+why = {}
+A = Account()
+run(A, D0, [7400, 7410], before=lambda day, hm: why.__setitem__((day, hm), BG.load()["why"]))
+check(why[after(D0), "15:59"] == "لا شراء الليلة: الرصيد في صفقة تُحسم بعد الإغلاق.", "٢ ويقول السببَ على الشاشة", why[after(D0), "15:59"])                # noqa: F821
+
+# ٣ خسائرُ متتابعة
+A = Account()
+dn = run(A, D0, [7400 * .985 ** i for i in range(12)])
+first = [r for r in dn["rows"] if r["n"] == 1 and r["state"] == "done"]
+costs = [FA._cost(r) for r in first]
+check(dn["past"] and dn["past"][0]["how"] == "out" and dn["past"][0]["value"] < BG.LOW and all(r["pl"] < 0 for r in first) and all(b < a for a, b in zip(costs, costs[1:])) and dn["n"] >= 2, "٣ لا يكبر أمرٌ بعد خسارة، ونفادُ الرصيد يبدأ دورةً من 250$", ([round(c) for c in costs], dn["past"][:1]))
+cost = [(g["qty"] * (100 * g["est"] + 2.4) if (g := BG.pick(w, w, 7400.0, 11.0)) else 0) for w in range(80, 3000, 7)]
+check(all(a <= b for a, b in zip(cost, cost[1:])), "٣ وكلّما نقص الرصيدُ نقص الأمرُ أو بقي، من 3,000$ إلى 80$", [round(c) for c in cost[::60]])
+row = PL.big(dn)
+check(row["key"] == "big" and row["pl"] == round(sum(r["pl"] for r in dn["rows"] if r.get("pl") is not None), 2) < 0, "٣ وخسارةُ الدورة المنتهية باقيةٌ في سطر المقارنة", row)
+grew = 1.0
+for w in dn["weeks"]:
+    grew *= 1 + w["pct"] / 100
+now_w = BG._monday(RG._today(T._now()))
+grew *= 1 + (BG.board(dn)["week"] / 100 if now_w not in [w["w"] for w in dn["weeks"]] else 0)
+real = (dn["cash"] + sum(FA._cost(r) for r in FA._of(dn, "held"))) / 250
+for p in dn["past"]:
+    real *= p["value"] / 250
+check(len({w["w"] for w in dn["weeks"]}) == len(dn["weeks"]) and dn["weeks"][0]["w"] == "2026-12-28" and dn["weeks"][0]["pct"] < -50 and abs(grew - real) < .02, "٣ ونموُّ كلّ أسبوعٍ بما خسرته دورةٌ انتهت فيه: حاصلُ الأسابيع هو حاصلُ الدورات", (dn["weeks"], round(grew, 3), round(real, 3)))
+
+# ٤
+off = {}
+for name, kw, st in (("بلا إشارة", {"strong": False}, None), ("أوقف الأوامر", {}, ledger(broker=False)), ("فكّ الربط", {}, {**ledger(), "bk_meta": {"held": "x"}})):          # noqa: F821
+    A = Account()
+    run(A, D0, [7400], st=st, **kw)
+    off[name] = len(A.log)
+A, live = Account(), BK.live
+BK.live = lambda: True
+run(A, D0, [7400])
+off["الأساسي"] = len(A.log) + (BG.view() is not None) + len(SS.others("main", D0))
+BK.live = live
+A = Account()
+d = run(A, "2026-12-24", [7400])
+check(not any(off.values()) and not A.log and "عطلة" in d["why"], "٤ لا أمرَ بلا إشارةٍ ولا وقد أوقفه المالك أو فكّ الربط ولا في الأساسيّ ولا قبل عطلةٍ طويلة", off)
+A = Account(extra=.60)
+d = run(A, D0, [7400, 7400])
+check(all(r["state"] == "missed" for r in d["rows"]) and len(d["rows"]) == 2 and d["cash"] == 250 and not A.orders, "٤ وما طلب السوقُ فيه فوق الحدّ يُلغى ولا يُنقص المال", d["why"])
+
+# ٥ الدفاترُ الأربعةُ في حسابٍ واحد
+A = Account()
+run(A, D0, [7400 * x for x in (1, 1.002, 1.001, .992, .996, 1.003, .985, .99, .999, 1.004)], books=(BX, FA, GO, BG))
+bx, L = BX.load(), {b.KEY: b.load() for b in (FA, GO, BG)}
+flow = lambda d: sum((r["paid"] if r["state"] == "done" else 0) - FA._cost(r) for r in d["rows"] if r["state"] in ("done", "held"))                # noqa: E731
+mine = {k: round(flow(d), 2) for k, d in L.items()}
+drill = sum((r.get("paid") or 0) - 100 * r["px"] - (r.get("fee") or 0) for r in bx["rows"] if r["state"] in ("done", "held"))
+lock = sum(locked(d) for d in L.values()) + sum(100 for r in bx["rows"] if r["state"] == "held")
+check(L["big"]["rows"] and L["goal"]["rows"] and L["fast"]["rows"] and bx["rows"] and abs(sum(mine.values()) + drill + lock - A.cash) < .05, "٥ عقودُ الامتحان والخطط الثلاث متقاصّةٌ في حسابٍ واحد، ومجموعُ دفاترها ما في الحساب",
+      (mine, round(drill, 2), round(A.cash - lock, 2)))
+A = Account(extra=.60)
+run(A, D0, [7400], before=lambda day, hm: hm == "15:57" and (asyncio.run(BM.halt(T.load())), None)[1])
+r = BG.load()["rows"][0]
+check(r["state"] == "missed" and r.get("halted") and not A.orders, "٥ وزرُّ الإيقاف يُلغي أمرَها المعلَّق", BG.load()["why"])
+BG.save({**BG.load(), "rows": [{"n": 1, "exp": D0, "state": "held", "k": 735, "w": 2, "qty": 1, "px": 1.7, "fee": 2.4, "date": D0, "ref": "saqr:big:x:in"}]})
+FA.save({**FA.load(), "rows": []})
+GO.save({**GO.load(), "rows": []})
+st = ledger()                                                         # noqa: F821
+T.load = lambda market="us": st
+snap = {"orders": [{"ref": "saqr:big:x:in"}]}
+check(all((735, 2, 1) in SS.others(x, D0) for x in ("fast", "goal", "main", "test")) and not SS.others("big", D0) and SS.clash(snap, D0, 733, 1, "saqr:goal:x:in") and not SS.clash(snap, D0, 735, 2, "saqr:goal:x:in"), "٥ ويعرف كلُّ دفترٍ ما لها، ولا يتقابل أمران على العقد نفسه")
+
+# ٦
+check("big" not in SP.OWNER and not os.path.exists(os.path.join(_SB, "saqr", "plan_big.json")) and not set(re.findall(r"T\.save|BM\.|saqr_plans|telegram|notify", src("backend/app/services/broker_big.py"))), "٦ للحساب التجريبيّ وحدَه: ليست في محفظة صقر ولا تكتب فيها")
+check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and BG.view()["start"] == 250, "٦ وتظهر بلوحتها وسطرها في المقارنة")
+RG.read, RG.close_of = KEEP
+sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
+job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
+one = sch[sch.index("async def _big_plan"):sch.index("async def _goal_plan")]
+check(job.index("await _goal_plan()") < job.index("await _big_plan()") < job.index('_saqr_plans("night")') and "BG.tick()" in one and one.count("try:") == 1 and '"big": BG.view()' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
+check('big: { name: "القاعدة الأكبر"' in ui and "d.big && <Big" in ui and "big?: BigView" in ts, "٦ واسمُها واحدٌ في الموضعين")
+
+# ٧
+hy = json.loads(src("docs/saqr_hypotheses.json"))
+h = next(x for v in hy.values() if isinstance(v, list) for x in v if x["id"] == "H199")
+ar = src("docs/SAQR_ARCHIVE.md")
+check("D1174" in str(h["ref"]) and h["status"] == "adopted" and h["path"].endswith("big_rule.py") and "محجوز" in h["evidence"] and "big_rule.py" in ar and "+3.4٪ منذ نوفمبر 2022" in src("backend/app/services/broker_big.py"), "٧ والسجلُّ بالرقم المصحَّح وسببِ التصحيح")
+print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
+sys.exit(fail)

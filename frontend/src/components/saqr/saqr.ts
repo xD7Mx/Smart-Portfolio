@@ -155,7 +155,7 @@ export type SleeveAgg = { sent: number; filled: number; unfilled: number; closed
 export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_err: string | null; held?: string | null; main: SleeveAgg;
   labs: Record<string, SleeveAgg & { label: string; capital: number }>;
   drill?: { clean: number; need: number; done: boolean; why: string | null } | null;   // ‏D1100: امتحانُ التنفيذ قبل الحساب الأساسيّ
-  drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null; goal?: GoalView | null; cvd?: CvdView | null; plans?: PlansView | null };
+  drill_idx?: DrillIdx | null; hunt?: HuntView | null; flow_put?: HuntView | null; fast?: FastView | null; goal?: GoalView | null; big?: BigView | null; cvd?: CvdView | null; plans?: PlansView | null };
 /* ‏D1130 · ‏D1158: امتحانُ العقد اليوميّ — عملياتُه المتتاليةُ النظيفة ولياليها، وآخرُ عقوده: درجتُه بنقاط المؤشّر، وثمنُه المحسوبُ والمنفَّذُ للدولار الواحد، وما دفعه.
    و‏cmp كلُّ ما حُسم منذ البداية: الربحُ لو نُفّذ كلُّ أمرٍ بالسعر المحسوب في مقابل الفعليّ، وما لم يُنفَّذ أو رُفض، والعمولات، وتوزيعُ انحراف الثمن بالدولار لكلّ أمر، وكلُّ ليلةٍ وحدها (‏D1159: أوامرُها متجاورةٌ فهي العيّنةُ المستقلّة)،
    و‏live كم أمراً قُرئ عرضُه وطلبُه لحظيَّين عند إرساله، و‏late كم وصلا متأخّرَين — والمتأخّرُ لا يُعدّ سعرَ لحظته */
@@ -178,8 +178,10 @@ export type CvdView = { n: number; start: number; value: number; green: { n: num
 /* ‏D1171: خطّةُ الأهداف — هدفُ الشهر يقود الشراء: من رصيد أوّله إلى ‎+8٪، ومتى بُلغ وقف الشراءُ حتى الشهر القادم */
 export type GoalView = { n: number; value: number; start: number; goal: number; on: boolean; why: string | null; rows: FastView["rows"]; past: FastView["past"];
   month: { base: number; aim: number; pct: number; left: number; hit: boolean }; months: { m: string; pct: number; hit: boolean }[] };
+/* ‏D1174: القاعدةُ الأكبر — ثلاثةُ أرباع الرصيد ليلةَ الإشارة؛ نموُّ الأسبوع ونموُّ الدورة، والأسابيعُ السابقةُ بيوم اثنينها */
+export type BigView = { n: number; value: number; start: number; goal: number; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
 export type PlansView = { start: number; goal: number;
-  rows: { key: "own" | "goal" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number }[] };
+  rows: { key: "own" | "goal" | "big" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ
 export function useBroker(enabled: boolean) {
