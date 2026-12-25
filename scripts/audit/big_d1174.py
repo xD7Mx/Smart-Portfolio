@@ -244,7 +244,7 @@ got = round(250 + sum((r.get("paid") or 0) - FA._cost(r) for r in pb["rows"]), 2
 check((a["k"], a["w"], a["qty"], a["px"]) == (b["k"], b["w"], b["qty"], b["est"]) and a["state"] == "done" and a["pl"] > 0 and abs(pb["cash"] - got) < .01 and len({r["date"] for r in pb["rows"]}) == len(pb["rows"]), "٦ وفي محفظة صقر تشتري ما يشتريه الوسيطُ بسعره المحسوب من 250$، ويُحسم بالإغلاق الرسميّ", (a["k"], a["w"], a["qty"], a["pl"], seen_cash))
 BK.configured = CONF
 BG.save({**BG.load(), "rows": []})
-check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and (BG.view()["start"], BG.view()["share"], BG.view()["rate"]) == (250, .85, [1.7, 4.8]), "٦ وتظهر بلوحتها وسطرها في المقارنة، ومعها حصّتُها ونموُّها المقيس")
+check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and (BG.view()["start"], BG.view()["share"], BG.view()["rate"]) == (250, .85, [2.1, 3.7]), "٦ وتظهر بلوحتها وسطرها في المقارنة، ومعها حصّتُها ونموُّها المقيس")
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
@@ -258,6 +258,7 @@ check(0 < home.index("<Lead ") < home.index("<Plans ") and 0 < brk.index("<Lead 
 hy = json.loads(src("docs/saqr_hypotheses.json"))
 h = next(x for v in hy.values() if isinstance(v, list) for x in v if x["id"] == "H199")
 ar = src("docs/SAQR_ARCHIVE.md")
-check("D1174" in str(h["ref"]) and h["status"] == "adopted" and h["path"].endswith("big_rule.py") and "محجوز" in h["evidence"] and "big_rule.py" in ar and "‎+4.8٪ منذ نوفمبر 2022" in src("backend/app/services/broker_big.py") and "85٪" in h["evidence"], "٧ والسجلُّ بالرقم المصحَّح وسببِ التصحيح")
+check("D1174" in str(h["ref"]) and h["status"] == "adopted" and h["path"].endswith("big_rule.py") and "محجوز" in h["evidence"] and "big_rule.py" in ar and "‎+3.7٪ منذ نوفمبر 2022" in src("backend/app/services/broker_big.py") and "85٪" in h["evidence"], "٧ والسجلُّ بالرقم المصحَّح وسببِ التصحيح")
+check("rng.choice(S[:-bl]" in src("scripts/research/saqr_paths/big_boot.py") and "big_boot.py" in h["evidence"] and "big_boot.py" in ar and "‎+3.7٪" in ar, "٧ب ‏D1177 والنموُّ المعروضُ مقيسٌ على ترتيبات الليالي كلِّها لا على ترتيبٍ واحد")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)
