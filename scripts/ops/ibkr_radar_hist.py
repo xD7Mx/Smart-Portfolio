@@ -3,8 +3,9 @@
 القاعدةُ اختيرت على تسعة أيّامٍ (14 إلى 24 ديسمبر) لأنّ الرادارَ بدأ فيها، وIBKR تحفظ تاريخَ العقود التي لم تنتهِ بعد — بصفقاتها وحجمها، وبعرضها وطلبها.
 فلكلّ سهمٍ تحرّك 2٪ فأكثر عن إغلاق أمسه بين 10:15 و15:00 تُقرأ عقودُه خارجَ السعر في جهته، لأقرب أجلين قائمين، ثمّ العرضُ والطلب لِما تداول عليه مالٌ كثير.
 يُشغَّل داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها:
-    docker exec -i sp_ibgw python - [test | 1 | 2 | 3 | quotes] < scripts/ops/ibkr_radar_hist.py > radar-1.csv.gz
+    docker exec -i sp_ibgw python - [test | 1 | 2 | 3 | quotes | iv | iv-test] < scripts/ops/ibkr_radar_hist.py > radar-1.csv.gz
 البوّابةُ تعطي نحو ستّةَ عشرَ تاريخاً في الدقيقة، فالصفقاتُ على ثلاث دفعات. والعرضُ والطلبُ أبطأُ منها بكثير، فلا يُقرآن إلا لما اختارته القاعدةُ (قائمتُه من المدخَل: ‏PICKS).
+و‏iv: السهمُ وتقلّبُه المسعَّر في السوق كلَّ ساعةٍ ثلاثَ سنوات (‏I) — أيمضي السهمُ أكثرَ حين يتهافت الناسُ على عقوده؟
 المخرَج: النوعُ (‏S سهم · T صفقاتُ العقد · Q عرضُه وطلبُه: ‏o متوسّطُ الطلب وc متوسّطُ العرض)، والرمز، والأجل، والجهة، والحدّ، ووقتُ بداية الربع بالثواني، والأسعارُ الأربعة، والحجم.
 """
 import asyncio
@@ -63,14 +64,14 @@ async def main():
     ib = IB()
     ib.errorEvent += note
     await ib.connectAsync("127.0.0.1", 4002, clientId=88, timeout=20, readonly=True)
-    gate, rows, count = asyncio.Semaphore(6), ["kind,s,e,r,k,t,o,h,l,c,v"], {"ok": 0, "none": 0, "late": 0, "row": 0}
+    gate, rows, count = asyncio.Semaphore(4), ["kind,s,e,r,k,t,o,h,l,c,v"], {"ok": 0, "none": 0, "late": 0, "row": 0}
 
-    async def hist(c, what, dur="2 M", wait=45):
+    async def hist(c, what, dur="2 M", wait=90, size="15 mins", end=""):
         async with gate:
             if time.time() - t0 > budget or count["row"] >= 18:         # ثمانيةَ عشرَ طلباً متتالياً بلا ردّ: البوّابةُ معلّقة
                 return []
             try:
-                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", dur, "15 mins", what, True, 2), wait) or []
+                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, end, dur, size, what, True, 2), wait) or []
                 count["row"] = 0
             except Exception as e:                                # noqa: BLE001
                 errs.append(("timeout", type(e).__name__))
@@ -88,6 +89,26 @@ async def main():
         for c, b in zip(want, await asyncio.gather(*(hist(c, "BID_ASK", "7 W", 150) for c in want))):
             keep("Q", c, b)
         log(f"✔ عرضٌ وطلبٌ لـ{len({x.split(',', 5)[1:5].__str__() for x in rows[1:]})} من {len(want)} · {time.time() - t0:.0f} ث · {count} · {errs[-2:]}")
+        ib.disconnect()
+        sys.stdout.buffer.write(gzip.compress("\n".join(rows).encode()))
+        return
+    if mode.startswith("iv"):
+        names = SYMS[:3] if mode == "iv-test" else SYMS
+        cs = [Stock(s, "SMART", "USD") for s in names]
+        await ib.qualifyContractsAsync(*cs)
+
+        async def years(c, kind, what):
+            end = ""
+            for _ in range(1 if mode == "iv-test" else 3):
+                b = await hist(c, what, "1 Y", 120, "1 hour", end)
+                rows.extend(f"{kind},{c.symbol},,,,{int(x.date.timestamp())},{x.open:g},{x.high:g},{x.low:g},{x.close:g},0" for x in b)
+                if not b:
+                    return
+                end = b[0].date
+        for i in range(0, len(cs), 12):
+            await asyncio.gather(*(years(c, k, w) for c in cs[i:i + 12] if c.conId for k, w in (("S", "TRADES"), ("I", "OPTION_IMPLIED_VOLATILITY"))))
+            log(f"  {min(i + 12, len(cs))} سهماً · {len(rows)} سطراً · {time.time() - t0:.0f} ث · {count} · {errs[-1:]}")
+        log(f"✔ {len(rows)} سطراً · {time.time() - t0:.0f} ث")
         ib.disconnect()
         sys.stdout.buffer.write(gzip.compress("\n".join(rows).encode()))
         return
