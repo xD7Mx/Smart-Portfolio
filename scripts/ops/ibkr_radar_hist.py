@@ -46,20 +46,22 @@ def round_first(ks):
 
 async def main():
     t0, test = time.time(), "test" in sys.argv[1:]
+    budget = 6 * 60 if test else BUDGET
     ib = IB()
     ib.errorEvent += note
     await ib.connectAsync("127.0.0.1", 4002, clientId=95, timeout=20, readonly=True)
-    gate, rows, count = asyncio.Semaphore(6), ["kind,s,e,r,k,t,o,h,l,c,v"], {"ok": 0, "none": 0}
+    gate, rows, count = asyncio.Semaphore(6), ["kind,s,e,r,k,t,o,h,l,c,v"], {"ok": 0, "none": 0, "late": 0, "row": 0}
 
     async def hist(c, what, dur="2 M"):
-        if time.time() - t0 > BUDGET:
-            return []
         async with gate:
+            if time.time() - t0 > budget or count["row"] >= 18:         # ثمانيةَ عشرَ طلباً متتالياً بلا ردّ: البوّابةُ معلّقة
+                return []
             try:
-                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", dur, "15 mins", what, True, 2), 60) or []
+                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", dur, "15 mins", what, True, 2), 45) or []
+                count["row"] = 0
             except Exception as e:                                # noqa: BLE001
                 errs.append(("timeout", type(e).__name__))
-                b = []
+                count["late"], count["row"], b = count["late"] + 1, count["row"] + 1, []
             count["ok" if b else "none"] += 1
             return b
 
@@ -119,12 +121,6 @@ async def main():
                 need.update((e, r, k) for e in ex)
         want += [Option(c.symbol, e, k, r, "SMART", currency="USD", tradingClass=q.tradingClass) for e, r, k in sorted(need)]
     log(f"عقود {len(want)} · {time.time() - t0:.0f} ث")
-    for i in range(0, len(want), 60):
-        if time.time() - t0 > BUDGET * .4:
-            break
-        await ib.qualifyContractsAsync(*want[i:i + 60])
-    want = [c for c in want if c.conId]
-    log(f"قائمةٌ منها {len(want)} · {time.time() - t0:.0f} ث")
     hot, days_of = [], {s: {d for d, _, _ in v} for s, v in ev.items()}
 
     async def one(c):
@@ -142,7 +138,7 @@ async def main():
     for i in range(0, len(want), 120):
         await asyncio.gather(*(one(c) for c in want[i:i + 120]))
         log(f"  صفقاتُ {min(i + 120, len(want))} عقداً · عليها مالٌ {len(hot)} · {time.time() - t0:.0f} ث · {count} · {errs[-1:]}")
-        if time.time() - t0 > BUDGET * .75:
+        if time.time() - t0 > budget * .75 or count["row"] >= 18:
             break
     hot.sort(key=lambda x: -x[0])
     for i in range(0, len(hot), 60):
