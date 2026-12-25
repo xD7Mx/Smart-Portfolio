@@ -17,8 +17,11 @@
   spread: ‏D1137 عقدا XSP في أمرٍ واحد — أمرٌ حقيقيٌّ واحدٌ لأجل اليوم بطريق صقر (‏saqr_spread.order): أيُنفَّذ، وبكم، وكم عمولتُه، وكيف تقول IBKR تنفيذَه ومركزَه.
           ولأجل اليوم وحده فيُحسم بعد ساعات ولا يلتقي بأوامر الامتحان الليليّ. وتشغيلُه ثانيةً في اليوم نفسِه يقرأ ما جرى ولا يُرسل أمراً ثانياً.
 
+  climb : ‏D1178 أمرُ العقدين المتدرّج — بسنتٍ يرتفع إلى أربعةٍ فلا يُنفَّذ، والسوقُ مغلق: أتقبل IBKR أن يُرفع سعرُ الأمر نفسِه، ثمّ أن يُرفع إلى حدٍّ أعلى
+          بعلامته، ثمّ أن يُلغى؟ — فيُعرف الجوابُ قبل دقائق الشراء.
+
 للحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)، وكلُّ أمرٍ بعلامة ‏saqr:test. يطبع ✔ أو ✘ لكلّ خطوة.
-    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx|next|spread
+    python /app/scripts/ops/ibkr_order_test.py place|stop|exits|idx|next|spread|climb
 """
 import asyncio
 import sys
@@ -255,6 +258,46 @@ async def spread_test() -> None:
         say(max(ks) in SS.inside(s, day, [max(ks)]), "والعقدان في الحساب", str(SS.held(s, day)))
 
 
+async def climb_test() -> None:
+    from app.services import saqr_spread as SS
+    from app.services import saqr_trader as T
+    from app.services.live_quote import yahoo_quotes
+    from app.services.market_session import NY
+    from app.services.saqr_rebound import _next_day
+    s, now = await snap(), T._now()
+    c = T.us_clock(now)
+    shut = c is None or now < c[0] - timedelta(hours=1) or now > c[1] + timedelta(hours=1)
+    px = ((await yahoo_quotes(["^GSPC"])).get("^GSPC") or {}).get("regularMarketPrice")
+    say(str(s.get("account") or "").startswith("DU") and shut and bool(px), "متّصلٌ بالحساب التجريبيّ والسوقُ مغلق", f"S&P 500 {px}")
+    if fail:
+        return
+    exp, k, ref = _next_day(_next_day(now.astimezone(NY).date(), 1), 1).isoformat(), int(px / 10) - 1, f"saqr:test:climb-{int(time.time())}:test"
+    o = SS.order({"exp": exp}, {"k": k, "w": 1, "qty": 1, "cap": 0.04, "ref": ref, "climb": {"start": 0.01, "secs": 45}})
+    r, e = await BK.place(o)
+    say(r is not None, f"أمرُ العقدين {k}/{k - 1} لأجل {exp} من سنتٍ إلى أربعةٍ وصل", f"{(r or {}).get('status')} · {e or ''}")
+    if r is None:
+        return
+
+    async def seen():
+        xs = [x for x in (await snap()).get("orders") or [] if x.get("ref") == ref]
+        return [(x.get("id"), x.get("status"), round(1 + float(x["lmt"]), 2) if x.get("lmt") is not None else None) for x in xs]
+    path = []
+    for _ in range(8):
+        path += [x for x in await seen() if x not in path]
+        await asyncio.sleep(7)
+    print("  " + " · ".join(f"{st} {p}" for _, st, p in path))
+    up = [p for _, _, p in path]
+    say(len({i for i, _, _ in path}) == 1 and up[-1:] == [0.04] and up == sorted(up) and len(up) >= 3, "رُفع سعرُ الأمر نفسِه إلى حدّه عند IBKR ولا أمرَ ثانياً", str(up))
+    r2, e2 = await BK.place({**SS.order({"exp": exp}, {"k": k, "w": 1, "qty": 1, "cap": 0.05, "ref": ref})})
+    await asyncio.sleep(4)
+    last = await seen()
+    say(bool(r2 and r2.get("again")) and [p for _, _, p in last] == [0.05], "والعلامةُ نفسُها بحدٍّ أعلى ترفعه ولا تُنشئ أمراً", f"{last} · {e2 or ''}")
+    await BK.cancel(ref)
+    await asyncio.sleep(4)
+    st = await status_of(ref)
+    say(st in ("Cancelled", "ApiCancelled", None), "ثمّ أُلغي عند IBKR", str(st))
+
+
 async def exits_test() -> None:
     from app.services.market_session import NY
     ny = datetime.now(NY)
@@ -308,9 +351,9 @@ async def exits_test() -> None:
 
 
 mode = (sys.argv[1] if len(sys.argv) > 1 else "place").strip()
-TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test, "next": next_test, "spread": spread_test}
+TESTS = {"place": place_test, "stop": stop_test, "exits": exits_test, "idx": idx_test, "next": next_test, "spread": spread_test, "climb": climb_test}
 if mode not in TESTS:
-    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx أو next أو spread")
+    print("✘ وضعٌ غيرُ مقبول — place أو stop أو exits أو idx أو next أو spread أو climb")
     sys.exit(2)
 asyncio.run(TESTS[mode]())
 print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))
