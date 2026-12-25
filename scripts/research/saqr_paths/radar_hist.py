@@ -111,10 +111,10 @@ def play(al, mode, fee=2 * FEE):
     if key not in TURN:
         TURN[key] = ha_turn(S[s], sg)
     run = False
-    for x in b[1:]:
-        run = run or x[1] >= 1.5 * buy
-        if run and int(x[0]) + 900 in TURN[key]:
-            return (x[1] - fee) / buy - 1
+    for i in range(1, len(b)):
+        run = run or b[i][1] >= 1.5 * buy
+        if run and int(b[i][0]) + 900 in TURN[key]:              # الشمعةُ اكتملت بنهاية هذا الربع، فالبيعُ في الذي يليه
+            return (b[min(i + 1, len(b) - 1)][1] - fee) / buy - 1
     return (b[-1][1] - fee) / buy - 1
 
 
