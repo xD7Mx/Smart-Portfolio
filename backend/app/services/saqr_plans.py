@@ -59,7 +59,7 @@ def view(st: dict) -> dict | None:
     f, c, fl, h, g, b = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b)), "fast": FA.board(f), "goal": GO.board(g), "big": BG.board(b), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.told(HU.board(h))}
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b)), "fast": FA.board(f), "weekly": GO.board(g), "big": BG.board(b), "cvd": CV.board(c), "flow_put": HU.board(fl), "hunt": HU.told(HU.board(h))}
 
 
 # ══ العقدُ المفرد ══

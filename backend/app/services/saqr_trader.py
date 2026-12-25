@@ -2679,9 +2679,9 @@ def weeks(st: dict, now: datetime | None = None, keep: int = 26, monthly: bool =
 # ‏D1144 (المالك 2026-12-23: «دعنا نضع هدف اسبوعي وهدف شهري قابل للتحقيق من 200 دولار» ثمّ «اجعلها 250 دولار»): أوّلُ درجتَي الأسبوع والشهر ممّا بُلغ في الماضي،
 # والدرجاتُ بعدهما كما هي. من 250$ (كلُّ بدايةٍ منذ 2013): ‎+6٪ (15$) في 83٪ من الأسابيع ذات الصفقة، و‎+8٪ (20$) في 82٪ من الأشهر، و‎+30٪ في 45٪ منها. وثانيةُ الأسبوع معيارُه: «لنجعل المعيار 20% اسبوعي من راس مال المحفظة المتحرك» (‏week_goal.py)
 MONTH_FIRST = (8, 15)
-# ‏D1179 (المالك 2026-12-25: «اعتمد 265$ هدف الأسبوع وارفعه تدريجياً كلّما تحقّق»): هدفُ الأسبوع ‎+6٪ من رصيد أوّله (‏250 ⇐ 265$)، ومتى تحقّق صار ‎+6٪ أخرى
-# فوقه (‏281 ثمّ 298$). بأسعارٍ مسجَّلة (‏week_aim.py): بُلغ 265$ في 85 و87٪ من أسابيع الشراء، و300$ (‎+20٪) في 9 و21٪ منها
-WEEK_STEP = 6
+# ‏D1179 · ‏D1180 (المالك 2026-12-25: «ارفعه تدريجياً كلّما تحقّق»، ثمّ «ولنجعل النموّ الأسبوعيّ 10٪»): هدفُ الأسبوع ‎+10٪ من رصيد أوّله (‏250 ⇐ 275$)، ومتى تحقّق
+# صار ‎+10٪ أخرى فوقه (‏302.5$). وهو الذي يقود شراءَ «خطّة الأهداف» (‏broker_goal.GOAL)، والقياسُ في ‏aim10.py
+WEEK_STEP = 10
 
 
 def rungs(first: tuple = ()):
@@ -2706,7 +2706,7 @@ def rung(pct: float | None, n: int = 1, first: tuple = ()) -> tuple[int, list[in
 
 
 def week_goal(pct: float | None) -> tuple[float, float]:
-    """‏D1179: (ما تحقّق، وما يليه) من نموّ الأسبوع ٪ — كلُّ درجةٍ ‎+6٪ فوق أختها."""
+    """‏D1179: (ما تحقّق، وما يليه) من نموّ الأسبوع ٪ — كلُّ درجةٍ ‎+10٪ فوق أختها."""
     n = max(0, math.floor(math.log(max(1 + (pct or 0) / 100, 1e-9)) / math.log(1 + WEEK_STEP / 100) + 1e-3))
     return tuple(100 * ((1 + WEEK_STEP / 100) ** x - 1) for x in (n, n + 1))
 
@@ -2779,7 +2779,7 @@ def _sleeves(st: dict) -> dict | None:
         from app.services import broker_hunt as HU
         from app.services import broker_mirror as BM
         from app.services import broker_plans as PL
-        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.told(HU.view()), "flow_put": FL.view(), "fast": FA.view(), "goal": GO.view(), "big": BG.view(), "cvd": CV.view(), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
+        return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": HU.told(HU.view()), "flow_put": FL.view(), "fast": FA.view(), "weekly": GO.view(), "big": BG.view(), "cvd": CV.view(), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
     except Exception:                                             # noqa: BLE001
         return None
 

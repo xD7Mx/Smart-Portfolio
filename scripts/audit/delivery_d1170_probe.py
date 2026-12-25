@@ -54,9 +54,9 @@ try:
     from app.services import broker_goal as GO
     from app.services import saqr_replay as RP
     from app.services import saqr_spread as SS
-    for name, g in (("محفظة صقر", (v or {}).get("goal")), ("الوسيط", GO.view())):
-        m = (g or {}).get("month")
-        say(bool(m) and g["start"] == 250 and abs(m["aim"] - round(m["base"] * 1.08, 2)) < .011, f"خطّةُ الأهداف · {name}", m and f"الرصيد {g['value']:.2f} · هدف الشهر {m['aim']:.2f} · يبقى {m['left']:.2f} · أوامر {len(g['rows'])} · {g['why'] or 'بلا سبب'}")
+    for name, g in (("محفظة صقر", (v or {}).get("weekly")), ("الوسيط", GO.view())):
+        m = (g or {}).get("week")
+        say(bool(m) and g["start"] == 250 and g["share"] == .85 and abs(m["aim"] - round(m["base"] * 1.1, 2)) < .011, f"خطّةُ الأهداف · {name}", m and f"الرصيد {g['value']:.2f} · هدف الأسبوع {m['aim']:.2f} · يبقى {m['left']:.2f} · أوامر {len(g['rows'])} · {g['why'] or 'بلا سبب'}")
     from app.services import broker_big as BG
     from app.services import broker_fast as FA
     b = BG.view()
@@ -64,9 +64,9 @@ try:
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.1, 3.7]] * 2, "النموُّ المعروضُ بعد تصحيحه (‏D1177) في الشاشتين", shown)
     aims = [x and x.get("aim") for x in (b, (v or {}).get("big"))]
-    say(all(a and abs(a["value"] - x["value"] - a["left"]) < .011 and 0 < a["left"] <= x["value"] * .0601 for a, x in zip(aims, (b, (v or {}).get("big")))), "هدفُ الأسبوع بالدولار في الموضعين (‏D1179)", aims)
+    say(all(a and abs(a["value"] - x["value"] - a["left"]) < .011 and 0 < a["left"] <= x["value"] * .1001 for a, x in zip(aims, (b, (v or {}).get("big")))), "هدفُ الأسبوع بالدولار في الموضعين (‏D1179)", aims)
     wk = ((T.view("us") or {}).get("goals") or {}).get("week") or {}
-    say(bool(wk.get("value")) and T.WEEK_STEP == 6, "وهدفُ الأسبوع في «الأهداف»", {k: wk.get(k) for k in ("value", "next", "was", "left")})
+    say(bool(wk.get("value")) and T.WEEK_STEP == 10 == round(100 * GO.GOAL), "وهدفُ الأسبوع في «الأهداف»", {k: wk.get(k) for k in ("value", "next", "was", "left")})
     say(BG.climbs({}) and not FA.climbs({"strong": True}) and (SS.climb({"est": 1.7, "w": 2, "cap": 1.8}, 290) or {}).get("start") == 1.6, "وأمرُ الليلة يبدأ دون السعر المحسوب ويرتفع إلى حدّه (‏D1178)")
     from app.services import broker_hunt as HU
     live = [r["symbol"] for r in HU.load()["rows"] + SP.load("hunt")["rows"] if r["bk"]["state"] in ("new", "sent", "open", "exits", "open-noexit", "closing")]

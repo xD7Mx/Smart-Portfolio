@@ -477,7 +477,7 @@ g = T.goals(st, now.astimezone(UTC))
 st["cash"] = 1300.0
 g30 = T.goals(st, now.astimezone(UTC))
 check(g["total"]["next"] == 30 and g["total"]["was"] == 0 and abs(g["total"]["value"] - 1300) < 1 and abs(g["total"]["left"] - (g["total"]["value"] - 866.70)) < 0.02 and len(g["total"]["steps"]) == 6 and g["day"] == {"pct": None, "was": 0, "next": 30, "n": 0, "open": False}
-      and g30["total"]["was"] == 30 and g30["total"]["next"] == 50 and g30["week"]["was"] == 26.2, "١١ب من رأس المال لا من القاع: 866.70$ من 1,000$ يبقى لها حتى 1,300$ — ومتى بُلغت ظهرت التالية", g["total"])
+      and g30["total"]["was"] == 30 and g30["total"]["next"] == 50 and g30["week"]["was"] == 21, "١١ب من رأس المال لا من القاع: 866.70$ من 1,000$ يبقى لها حتى 1,300$ — ومتى بُلغت ظهرت التالية", g["total"])
 st["cash"] = 1000.0
 g0, st["cash"] = T.goals(st, now.astimezone(UTC)), 1070.0
 g7 = T.goals(st, now.astimezone(UTC))
@@ -485,22 +485,22 @@ jan = dt.datetime(2027, 1, 4, 15, 0, tzinfo=now.tzinfo).astimezone(UTC)         
 st["equity"] = [[at(23, 15, 0).astimezone(UTC).isoformat(), 1070.0]]
 st["cash"] = 1155.6
 gj = T.goals(st, jan)
-check((g0["week"]["next"], g0["month"]["next"], g0["total"]["next"]) == (6, 8, 30) and abs(g0["week"]["left"] - 60) < .02 and abs(g0["month"]["left"] - 80) < .02 and (g7["week"]["was"], g7["week"]["next"], g7["month"]["was"], g7["month"]["next"]) == (6, 12.4, 0, 8)
-      and abs(gj["month"]["pct"] - 8) < .01 and (gj["month"]["was"], gj["month"]["next"]) == (8, 15) and abs(gj["total"]["pct"] - 15.56) < .01, "١١و ‏D1144 هدفا الأسبوع والشهر ممّا يُبلغ (‎+6٪ ثمّ ‎+6٪ فوقها · ‎+8٪ ثمّ ‎+15٪)، والشهرُ يبدأ من قيمتها في آخر سابقه", [g0["week"], g7["month"], gj["month"]])
-# ‏D1179 (المالك 2026-12-25: «اعتمد 265$ هدف الأسبوع وارفعه تدريجياً كلّما تحقّق»)
+check((g0["week"]["next"], g0["month"]["next"], g0["total"]["next"]) == (10, 8, 30) and abs(g0["week"]["left"] - 100) < .02 and abs(g0["month"]["left"] - 80) < .02 and (g7["week"]["was"], g7["week"]["next"], g7["month"]["was"], g7["month"]["next"]) == (0, 10, 0, 8)
+      and abs(gj["month"]["pct"] - 8) < .01 and (gj["month"]["was"], gj["month"]["next"]) == (8, 15) and abs(gj["total"]["pct"] - 15.56) < .01, "١١و ‏D1144 هدفا الأسبوع والشهر ممّا يُبلغ (‎+10٪ ثمّ ‎+10٪ فوقها · ‎+8٪ ثمّ ‎+15٪)، والشهرُ يبدأ من قيمتها في آخر سابقه", [g0["week"], g7["month"], gj["month"]])
+# ‏D1179 · ‏D1180 (المالك 2026-12-25: «هدف الأسبوع ارفعه تدريجياً كلّما تحقّق»، ثمّ «ولنجعل النموّ الأسبوعيّ 10٪»)
 from app.services import broker_big as BG              # noqa: E402
 ups = []
-for eq in (250.0, 264.9, 265.0, 280.9, 297.76, 180.0):
+for eq in (250.0, 274.9, 275.0, 302.4, 302.51, 180.0):
     st = T.fresh(250.0, True, "us")
     st["cash"] = eq
     w = T.goals(st, now.astimezone(UTC))["week"]
     ups.append((w["value"], w["was"], w["next"]))
 mon = BG._monday(BG.RG._today(T._now()))
 book = lambda v, base=250.0, week=mon: BG.board({**BG.load("/nonexistent"), "week": week, "base": base, "cash": v})["aim"]      # noqa: E731
-aims = [book(250.0), book(276.0), book(283.3), book(180.0), book(276.0, week="2026-01-05"), book(276.0, base=276.0)]
-check([round(a, 1) for a, _, _ in ups] == [265.0, 265.0, 280.9, 297.8, 315.6, 265.0] and [b for _, b, _ in ups] == [0, 0, 6, 12.4, 19.1, 0] and ups[0][2] == 6
-      and aims == [{"value": 265.0, "left": 15.0, "was": None}, {"value": 280.9, "left": 4.9, "was": 265.0}, {"value": 297.75, "left": 14.45, "was": 280.9}, {"value": 265.0, "left": 85.0, "was": None}, {"value": 292.56, "left": 16.56, "was": None}, {"value": 292.56, "left": 16.56, "was": None}],
-      "١١ز ‏D1179 هدفُ الأسبوع 265$ من 250$، ومتى تحقّق صار 281 ثمّ 298$، وأسبوعٌ جديدٌ يبدأ من رصيده — في محفظة صقر وفي دفتر الخطّة المعتمدة", [ups, aims])
+aims = [book(250.0), book(286.0), book(303.3), book(180.0), book(286.0, week="2026-01-05"), book(286.0, base=286.0)]
+check(all(abs(a - b) < .02 for (a, _, _), b in zip(ups, (275, 275, 302.5, 302.5, 332.75, 275))) and [b for _, b, _ in ups] == [0, 0, 10, 10, 21, 0] and ups[0][2] == 10
+      and aims == [{"value": 275.0, "left": 25.0, "was": None}, {"value": 302.5, "left": 16.5, "was": 275.0}, {"value": 332.75, "left": 29.45, "was": 302.5}, {"value": 275.0, "left": 95.0, "was": None}, {"value": 314.6, "left": 28.6, "was": None}, {"value": 314.6, "left": 28.6, "was": None}],
+      "١١ز ‏D1180 هدفُ الأسبوع 275$ من 250$، ومتى تحقّق صار 302.5 ثمّ 332.75$، وأسبوعٌ جديدٌ يبدأ من رصيده — في محفظة صقر وفي دفتر الخطّة المعتمدة", [ups, aims])
 T.save = lambda s: None
 st = T.fresh(1000.0, True, "us")
 T.fund(st, -500.0)

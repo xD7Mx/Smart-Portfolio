@@ -252,7 +252,7 @@ T.save(st)
 v = SP.view(st)
 keys = [r["key"] for r in v["plans"]["rows"]]
 mine = next(r for r in v["plans"]["rows"] if r["key"] == "own")
-check(sorted(keys) == ["big", "fast", "flow", "goal", "green", "hunt", "own", "red"] and mine["value"] == T.equity(st) and mine["pl"] == round(T.equity(st) - st["capital"], 2) and set(v) == {"plans", "fast", "goal", "big", "cvd", "flow_put", "hunt"}, "٧ ثمانيةُ أسطر، وسطرُ المحفظة من دفترها", mine)
+check(sorted(keys) == ["big", "fast", "flow", "goal", "green", "hunt", "own", "red"] and mine["value"] == T.equity(st) and mine["pl"] == round(T.equity(st) - st["capital"], 2) and set(v) == {"plans", "fast", "weekly", "big", "cvd", "flow_put", "hunt"}, "٧ ثمانيةُ أسطر، وسطرُ المحفظة من دفترها", mine)
 check(SP.view({**st, "acct": "live"}) is None and SP.view({"market": "sa"}) is None and SP.view({"market": "lab"}) is None and T.view("us")["plans"]["plans"]["rows"], "٧ ولا تظهر للأساسيّ ولا السعوديّ ولا التجارب، وتصل محفظةَ صقر")
 
 # ٨

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""حارسُ D1171 و‏D1172 — خطّةُ الأهداف، وحدُّ أمر عقدَي المؤشّر (المالك 2026-12-25: «أبغى أربح حسب بنك أهداف التطبيق»).
+"""حارسُ D1171 و‏D1172 و‏D1180 — خطّةُ الأهداف، وحدُّ أمر عقدَي المؤشّر (المالك 2026-12-25: «أبغى أربح حسب بنك أهداف التطبيق»، ثمّ «أفكاراً أكثر جرأةً … ولنجعل النموّ الأسبوعيّ 10٪»).
 
 حسابُ الوسيط الوهميّ هو حسابُ حارس الخطّة السريعة نفسُه (‏fast_d1154) بحدود البوّابة الحقيقيّة:
 
-  ١ الهدفُ هدفُ الشهر في التطبيق، وبعد خسارةٍ لا يُطلب ما نقص
-  ٢ يُشترى أبعدُ حدٍّ يكفي ربحُه للهدف بنصف الرصيد على الأكثر — كما قيس حرفاً — وكلُّ أمرٍ تقبله البوّابة ويكفيه النقد
-  ٣ متى بُلغ الهدفُ وقف الشراءُ حتى الشهر القادم، ويبدأ الشهرُ الجديدُ من رصيده، ويُحفظ ما قبله بنتيجته
+  ١ الهدفُ هدفُ الأسبوع في التطبيق، وبعد خسارةٍ لا يُطلب ما نقص
+  ٢ يُشترى أبعدُ حدٍّ يكفي ربحُه للهدف بـ85٪ من الرصيد على الأكثر — كما قيس حرفاً — وكلُّ أمرٍ تقبله البوّابة ويكفيه النقد
+  ٣ متى بُلغ الهدفُ وقف الشراءُ حتى الأسبوع القادم، ويبدأ الأسبوعُ الجديدُ من رصيده، ويُحفظ ما قبله بنتيجته
   ٤ الخاسرُ بخسارته، ومالُ الدفتر يساوي ما يقوله الحساب، ونفادُه يبدأ دورةً من 250$
   ٥ لا أمرَ بلا إشارة ولا قبل عطلةٍ طويلة ولا وقد أوقفه المالك ولا في الأساسيّ، وما لم يُنفَّذ لا يُنقص المال
   ٦ دفترُها لها وحدَها: لا تفسد عدَّ غيرها ولا تمسّ محفظةَ صقر، وزرُّ الإيقاف يشملها
@@ -32,6 +32,7 @@ _SB = tempfile.mkdtemp(prefix="sp_d1171_")
 os.environ["SP_STATE_DIR"] = _SB
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.core.config import settings                # noqa: E402
+from app.services import broker_big as BG           # noqa: E402
 from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_fast as FA          # noqa: E402
 from app.services import broker_goal as GO          # noqa: E402
@@ -108,9 +109,9 @@ Account = globals()["Account"]
 D0 = "2026-12-28"
 
 # ١
-check(GO.GOAL * 100 == T.MONTH_FIRST[0] and GO.START == 250 and GO.SHARE == .5, "١ الهدفُ أوّلُ درجةٍ في هدف الشهر كما تعرضه الشاشة، والبدايةُ 250$ والحصّةُ النصف")
-check(abs(GO.need(250, 250) - 20) < 1e-9 and abs(GO.need(262, 250) - 8) < 1e-9 and abs(GO.need(190, 250) - 15.2) < 1e-9 and GO.need(271, 250) < 0,
-      "١ يُطلب ما بقي من الهدف، وبعد خسارة 60$ يُطلب 15.20$ من الليلة لا 80$")
+check(GO.GOAL * 100 == T.WEEK_STEP == 10 and round(T.week_goal(0)[1], 6) == 10 and GO.START == 250 and GO.SHARE == .85, "١ الهدفُ ‎+10٪ في الأسبوع كما تعرضه الشاشة، والبدايةُ 250$ والحصّةُ 85٪")
+check(abs(GO.need(250, 250) - 25) < 1e-9 and abs(GO.need(262, 250) - 13) < 1e-9 and abs(GO.need(190, 250) - 19) < 1e-9 and GO.need(276, 250) < 0,
+      "١ يُطلب ما بقي من الهدف، وبعد خسارة 60$ يُطلب 19$ من الليلة لا 85$")
 
 # ٢ الاختيارُ مقابل حسابٍ مستقلٍّ يُعدّد كلَّ ما يمكن
 bad, n = [], 0
@@ -118,7 +119,7 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
     s = RG.VOL_K * vol / 100 / math.sqrt(252)
     for px in (6805.0, 7400.0, 7913.7):
         for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990):
-            for gap in (3, 9, .08 * worth, 40, 90):
+            for gap in (3, 9, .1 * worth, 40, 90):
                 for cash in (worth, worth * .4):
                     n += 1
                     g, opts = GO.pick(gap, worth, cash, px, vol), []
@@ -128,9 +129,10 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                             c = RP.ask(px / 10, k, vol, "C", w)
                             top = min(w - .01, round(c + .05 * w, 2))
                             for q in range(1, 7):
-                                win = q * (100 * (w - c) - 2.4)
-                                if win > 0 and q * (100 * c + 2.4) <= worth / 2 + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500:
-                                    opts.append((win >= gap - 1e-6, z, win, q * (100 * c + 2.4), (k, w, q)))
+                                one = 100 * (c + .02 * w) + 2.4
+                                win = q * (100 * w - one)
+                                if win > 0 and q * one <= .85 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500:
+                                    opts.append((win >= gap - 1e-6, z, win, q * one, (k, w, q)))
                     good = [o for o in opts if o[0]]
                     if good:
                         far = max(o[1] for o in good)
@@ -141,7 +143,7 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                     else:
                         k = math.floor(px / 10 * math.exp(-.5 * s) + 1e-9)
                         c = RP.ask(px / 10, k, vol, "C", 1)
-                        want = {(k, 1, 1)} if 100 * min(.99, round(c + .05, 2)) + 2.4 <= cash and 100 * (1 - c) > 2.4 else {None}
+                        want = {(k, 1, 1)} if 100 * min(.99, round(c + .05, 2)) + 2.4 <= cash and 100 * (1 - c - .02) > 2.4 else {None}
                     got = g and (g["k"], g["w"], g["qty"])
                     if got not in want:
                         bad.append((vol, px, worth, gap, cash, got, want))
@@ -149,25 +151,34 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                         q, err = BR.check_order(SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:goal:2026-12-28:in"}))
                         if err or g["qty"] * (100 * g["cap"] + SS.FEE) > cash + 1e-6 or not g["est"] <= g["cap"] < g["w"]:
                             bad.append(("رُدّ", g, err))
-check(not bad, f"٢ {n} حالةً: الأبعدُ حدّاً ممّا يكفي بنصف الرصيد، ثمّ الأقلُّ كلفةً، وإلا فالأكبرُ ربحاً — وتقبله البوّابةُ ويكفيه النقد", bad[:2])
-rs = src("scripts/research/saqr_paths/goal_plan.py")
-check("Z, N = (-1.25, -1.0, -.75, -.5)" in rs and "gap = base * (1 + target) - b if b >= base else target * b" in rs and "key = (enough, -z if enough else q * win, -q * (ck + FEE))" in rs and GO.DOWN == (1.25, 1.0, .75, .5),
-      "٢ والقاعدةُ هي المقيسةُ في ملفّها: الأبعادُ وما يُطلب وترتيبُ الاختيار")
+check(not bad, f"٢ {n} حالةً: الأبعدُ حدّاً ممّا يكفي بـ85٪ من الرصيد، ثمّ الأقلُّ كلفةً، وإلا فالأكبرُ ربحاً — وتقبله البوّابةُ ويكفيه النقد", bad[:2])
+rs = src("scripts/research/saqr_paths/aim10.py")
+check("ZS = (-1.25, -1.0, -.75, -.5, -.25)" in rs and "min(need, rule[\"aim\"] * worth)" in rs and "got.append(((ok, -z if ok else q * win, -q * one), (z, w, q, cap)))" in rs and "cap, one = min(w - .01, round(e + SS.REACH * w, 2)), 100 * (e + .02 * w) + SS.FEE" in rs
+      and '{"aim": .1, "f": .85, "z": -.5}' in rs and GO.DOWN == (1.25, 1.0, .75, .5) and BG.OVER == .02, "٢ والقاعدةُ هي المقيسةُ في ملفّها: الأبعادُ والحصّةُ وما يُطلب وترتيبُ الاختيار")
 
-# ٣ ثلاثةُ أشهر صاعدة: من 28 ديسمبر إلى فبراير
+# ٣ ثمانيةُ أسابيع صاعدة من الاثنين 28 ديسمبر
 A = Account()
-path = [7400 * 1.0012 ** i for i in range(48)]
+path = [7400 * 1.0012 ** i for i in range(38)]
 d = run(A, D0, path, copy=True)
-by = {}
-for r in d["rows"]:
-    by.setdefault(r["date"][:7], []).append(r)
-jan = next(m for m in d["months"] if m["m"] == "2027-01")
-idle = [x for x in (after(D0, i) for i in range(len(path))) if x[:7] == "2027-01" and x > by["2027-01"][-1]["exp"]]          # noqa: F821
-check(jan["hit"] and jan["pct"] >= 8 and len(idle) >= 5 and not any(r["date"] in idle for r in d["rows"]), "٣ بُلغ هدفُ يناير فلا شراءَ في بقيّة جلساته", (jan, len(by["2027-01"]), len(idle)))
-check([m["m"] for m in d["months"]] == ["2026-12", "2027-01", "2027-02"][:len(d["months"])] and d["month"] == by[max(by)][0]["date"][:7] and "2027-02" in by and by["2027-02"][0]["date"][:8] == "2027-02-", "٣ ويعود مع أوّل الشهر التالي من رصيده", (d["month"], d["base"]))
+mon, days_ = lambda x: BG._monday(x), [after(D0, i) for i in range(len(path))]          # noqa: E731,F821
+seen, idle, hits = {}, [], 0
+for w in sorted({mon(x) for x in days_}):
+    got = [r for r in d["rows"] if mon(r["date"]) == w]
+    rec = next((x for x in d["weeks"] if x["w"] == w), None)
+    seen[w] = (rec and rec["pct"], len(got))
+    if rec and rec["pct"] >= 10 and got:
+        hits += 1
+        # ليلةَ بلوغه وبعدها إلى آخر الأسبوع لا أمر — إلا ما اشتُري قبل أن يُعرف
+        idle += [x for x in days_ if mon(x) == w and x >= got[-1]["exp"]]
+check(hits >= 2 and idle and not any(r["date"] in idle for r in d["rows"]), "٣ أسابيعُ بلغت ‎+10٪ فلا شراءَ في بقيّة جلساتها", (hits, len(idle), list(seen.values())))
+check(len({x["w"] for x in d["weeks"]}) == len(d["weeks"]) >= 5 and d["week"] == mon(days_[-1]) and len({mon(r["date"]) for r in d["rows"]}) >= 6, "٣ ويعود مع الأسبوع التالي من رصيده، ويُحفظ كلُّ أسبوعٍ مرّةً بنتيجته", (d["week"], d["base"], d["weeks"][:3]))
 A2 = Account()
-stop = run(A2, "2027-01-04", path[:12])
-check(stop["why"].startswith("تحقق هدف الشهر") and GO.board(stop)["month"]["hit"] and GO.board(stop)["month"]["left"] == 0, "٣ والشاشةُ تقول إنّه تحقّق", stop["why"])
+why = {}
+stop = run(A2, D0, path[:3], before=lambda day, hm: why.__setitem__((day, hm), (GO.load()["why"], GO.board(GO.load()))))
+told = why[after(D0, 2), "15:58"]                                     # noqa: F821
+check(told[0].startswith("تحقق هدف الأسبوع") and told[1]["week"]["hit"] and told[1]["week"]["left"] == 0 and told[1]["week"]["aim"] == 275 and told[1]["share"] == .85 and told[1]["odds"] == [70, 84], "٣ والشاشةُ تقول إنّه تحقّق", (told[0], told[1]["week"]))
+bk = GO.board({**GO.load(), "week": "2026-12-14", "weeks": [{"w": "2026-12-07", "pct": 10.4}, {"w": "2026-12-14", "pct": -71.0}], "rows": [{**stop["rows"][0], "date": "2026-12-15"}]})["weeks"]
+check([(x["hit"], x["bought"]) for x in bk] == [(False, True), (True, False)] or [(x["w"], x["hit"], x["bought"]) for x in bk] == [("2026-12-14", False, True), ("2026-12-07", True, False)], "٣ وكلُّ أسبوعٍ سابقٍ يقول: تحقّق، أو لم يتحقّق، أو بلا شراء", bk)
 
 # ٤
 held = sum(100 * r["w"] * r["qty"] for r in d["rows"] if r["state"] == "held")
@@ -177,7 +188,7 @@ A = Account()
 dn = run(A, D0, [7400 * .985 ** i for i in range(12)])
 first = [r for r in dn["rows"] if r["n"] == 1]
 costs = [FA._cost(r) for r in first]
-check(dn["past"] and dn["past"][0]["how"] == "out" and dn["past"][0]["value"] < GO.LOW and all(r["pl"] < 0 for r in first) and all(b <= a + 1e-6 for a, b in zip(costs, costs[1:])) and dn["n"] >= 2, "٤ خسائرُ متتابعة: لا يكبر أمرٌ بعد خسارة، ونفادُ المال يبدأ دورةً من 250$",
+check(dn["past"] and dn["past"][0]["how"] == "out" and dn["past"][0]["value"] < BG.LOW and all(r["pl"] < 0 for r in first) and all(b <= a + 1e-6 for a, b in zip(costs, costs[1:])) and dn["n"] >= 2, "٤ خسائرُ متتابعة: لا يكبر أمرٌ بعد خسارة، ونفادُ المال يبدأ دورةً من 250$",
       ([round(c) for c in costs], dn["past"][:1]))
 row = PL.goal(dn)
 check(row["key"] == "goal" and row["pl"] < 0 and row["pl"] == round(sum(r["pl"] for r in dn["rows"] if r.get("pl") is not None), 2), "٤ وخسارةُ الدورة المنتهية باقيةٌ في سطر اللوحة", row)
@@ -219,13 +230,13 @@ c = SP.load("goal")
 pair = lambda b: [(r["date"], r["k"], r["w"], r["qty"], r["state"]) for r in b["rows"]]                        # noqa: E731
 check(pair(c) and pair(c)[0] == pair(d)[0] and os.path.exists(os.path.join(_SB, "saqr", "plan_goal.json")) and SP.load("fast")["rows"], "٧ نسخةُ محفظة صقر بالقرار نفسِه في دفترها، والسريعةُ معها", (pair(c)[0], len(pair(c)), len(pair(d))))
 v = SP.view({**st, "market": "us"})
-check(v["goal"]["value"] == GO.total(c) and any(r["key"] == "goal" for r in v["plans"]["rows"]) and any(r["key"] == "goal" for r in PL.view()["rows"]) and GO.view()["rows"], "٧ وسطرُها في اللوحتين", v["goal"]["month"])
+check(v["weekly"]["value"] == GO.total(c) and any(r["key"] == "goal" for r in v["plans"]["rows"]) and any(r["key"] == "goal" for r in PL.view()["rows"]) and GO.view()["rows"], "٧ وسطرُها في اللوحتين", v["weekly"]["week"])
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
 one = sch[sch.index("async def _goal_plan"):sch.index("async def job_saqr_auction")]
-check(job.index("FA.tick()") < job.index("await _goal_plan()") < job.index('_saqr_plans("night")') and "GO.tick()" in one and one.count("try:") == 1 and '"goal": GO.view()' in src("backend/app/services/saqr_trader.py"), "٧ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
-check('goal: { name: "خطة الأهداف"' in ui and "d.goal && <Goal" in ui and "goal?: GoalView" in ts and "<Nights rows={d.rows}" in ui, "٧ ولها لوحةٌ في الموضعين")
+check(job.index("FA.tick()") < job.index("await _goal_plan()") < job.index('_saqr_plans("night")') and "GO.tick()" in one and one.count("try:") == 1 and '"weekly": GO.view()' in src("backend/app/services/saqr_trader.py"), "٧ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
+check('goal: { name: "خطة الأهداف"' in ui and "d.weekly && <Goal" in ui and ts.count("weekly?: GoalView") == 2 and "<Nights rows={d.rows}" in ui, "٧ ولها لوحةٌ في الموضعين")
 
 # ٨ حدُّ الأمر
 bad = []
@@ -247,6 +258,6 @@ rg = src("backend/app/services/saqr_range.py")
 check('_pair().careful(pick, px, d["vol"], cash) if real(st) else _pair().lift(pick, px, d["vol"], cash)' in rg, "٨ والأساسيُّ على حدّه القديم حتى تأتي كلمةُ المالك")
 hy = json.loads(src("docs/saqr_hypotheses.json"))
 rows = next(v for v in hy.values() if isinstance(v, list))
-check(any(h["id"] == "H200" and "D1171" in str(h) for h in rows) and any(h["id"] == "H201" and "D1172" in str(h) for h in rows), "٨ وفرضيّتاهما في السجلّ")
+check(any(h["id"] == "H221" and "D1180" in str(h) and h["status"] == "adopted" and h["path"].endswith("aim10.py") for h in rows) and any(h["id"] == "H200" and "D1171" in str(h) for h in rows) and any(h["id"] == "H201" and "D1172" in str(h) for h in rows), "٨ وفرضيّاتُها في السجلّ")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)

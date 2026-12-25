@@ -111,26 +111,25 @@ function Fast({ d, usd, susd, role, bare }: Cash & { d: FastView; role: string; 
   );
 }
 
-/* ‏D1171 (المالك 2026-12-25: «أبغى أربح حسب بنك أهداف التطبيق»): هدفُ الشهر يقود الشراء — الشريطُ من رصيد أوّل الشهر إلى هدفه، ثمّ الأشهرُ بنتيجتها */
-const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-const month = (m: string) => MONTHS[Number(m.slice(5, 7)) - 1];
+/* ‏D1171 · ‏D1180 (المالك 2026-12-25: «أبغى أربح حسب بنك أهداف التطبيق» ثمّ «ولنجعل النموّ الأسبوعيّ 10٪»): هدفُ الأسبوع يقود الشراء — الشريطُ من رصيد أوّل الأسبوع إلى هدفه، ثمّ الأسابيعُ بنتيجتها */
 function Goal({ d, usd, susd, role, bare }: Cash & { d: GoalView; role: string; bare?: boolean }) {
-  const m = d.month, at = m.aim > m.base ? Math.max(0, Math.min(1, (d.value - m.base) / (m.aim - m.base))) : 0;
+  const m = d.week, at = m.aim > m.base ? Math.max(0, Math.min(1, (d.value - m.base) / (m.aim - m.base))) : 0;
   return (
-    <Box role={role} name="خطة الأهداف" of={<><b><Num v={usd(d.value)} /></b> · <span className={tone(m.pct)}><Num v={spct(m.pct)} /></span> هذا الشهر</>}>
-      <dl className="su-facts sqb-cvd2" data-role={`${role}-month`}>
-        <div><dt>هدف الشهر</dt><dd><Num v={usd(m.aim)} /></dd></div>
+    <Box role={role} name="خطة الأهداف" of={<><b><Num v={usd(d.value)} /></b> · <span className={tone(m.pct)}><Num v={spct(m.pct)} /></span> هذا الأسبوع</>}>
+      <dl className="su-facts sqb-cvd2" data-role={`${role}-week`} data-n={3}>
+        <div><dt>هدف الأسبوع</dt><dd><Num v={usd(m.aim)} /></dd></div>
         <div><dt>{m.hit ? "الحال" : "يبقى"}</dt><dd>{m.hit ? "تحقق الهدف" : <Num v={usd(m.left)} />}</dd></div>
+        <div><dt>تحقق في الاختبار</dt><dd><Num v={`${d.odds[0]}–${d.odds[1]}%`} /><small>من أسابيع الشراء</small></dd></div>
       </dl>
-      <div className="bk-run" role="img" aria-label={`الرصيد ${usd(d.value)}، وهدف الشهر ${usd(m.aim)}`}><i style={{ transform: `scaleX(${at})` }} /></div>
+      <div className="bk-run" role="img" aria-label={`الرصيد ${usd(d.value)}، وهدف الأسبوع ${usd(m.aim)}`}><i style={{ transform: `scaleX(${at})` }} /></div>
       <Nights rows={d.rows} usd={usd} susd={susd} role={role} bare={bare} />
-      {d.months.length > 0 && (
-        <ul className="bk-rows" data-role={`${role}-months`}>
-          {d.months.map(x => <li key={x.m} className="bk-row flat"><span><b>{month(x.m)}</b><small>{x.hit ? "تحقق الهدف" : "لم يتحقق الهدف"}</small></span><span className="e"><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b></span></li>)}
+      {d.weeks.length > 0 && (
+        <ul className="bk-rows" data-role={`${role}-weeks`}>
+          {d.weeks.map(x => <li key={x.w} className="bk-row flat"><span><b>أسبوع {dayMonth(x.w)}</b><small>{x.hit ? "تحقق الهدف" : x.bought ? "لم يتحقق الهدف" : "بلا شراء"}</small></span><span className="e"><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b></span></li>)}
         </ul>
       )}
       <Rounds d={d} usd={usd} />
-      <p className="su-exit">{d.why || "تشتري بنصف الرصيد على الأكثر ما يكفي لهدف الشهر، ثم تتوقف عند بلوغه وتبدأ مع الشهر التالي."}</p>
+      <p className="su-exit">{d.why || <>تشتري بـ<Num v={`${Math.round(d.share * 100)}%`} /> من الرصيد على الأكثر ما يكفي لهدف الأسبوع، ثم تتوقف عند بلوغه وتبدأ مع الأسبوع التالي.</>}</p>
     </Box>
   );
 }
@@ -238,10 +237,10 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
 }
 
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "goal" | "big" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
-    {d.goal && <Goal d={d.goal} {...c} role={`${id}-goal`} bare={bare} />}
+    {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}
     {d.flow_put && <Hunt d={d.flow_put} {...c} role={`${id}-flow`} name="بوت التدفق المؤكد">عقد بوت واحد على <Num v="SPY" /> عندما يتفق المحور والأطر الزمنية كلها على الهبوط. يُباع قبل الإغلاق بخمس دقائق.</Hunt>}
