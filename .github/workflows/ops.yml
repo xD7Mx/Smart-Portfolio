@@ -179,6 +179,10 @@ jobs:
           IBKR_LIVE_PASS: ${{ inputs.task == 'ibkr_setup' && (inputs.probe_name == 'live' || inputs.probe_name == 'live-ask') && secrets.IBKR_LIVE_PASS || '' }}
         run: |
           cd ~/Smart-Portfolio
+          # ‏D1173: ورقمُ حساب الوسيط لا يخرج من أيّ مهمّة — مكتبةُ الاتّصال تكتبه في رسالة خطئها متى تأخّر الردّ، وسجلُّ المهمّة عامّ
+          if [ -z "${IDMASK:-}" ]; then
+            set +e; IDMASK=1 bash -e "$0" 2>&1 | sed -uE 's/\b(DU[A-Z]?|U)[0-9]{6,}\b/…/g'; exit "${PIPESTATUS[0]}"
+          fi
           # ‏D1101: ومتى رُبط الحسابُ الأساسيّ لا يخرج من أيّ مهمّةٍ مبلغ — سجلُّ المهمّة يراه كلُّ أحد. ومهامُّ أسعار السوق لا تقرأ الحساب
           if [ -z "${MASKED:-}" ] && grep -qE '^[[:space:]]*IBKR_MODE[[:space:]]*=[[:space:]]*live' .env 2>/dev/null; then
             case "$T" in ibkr_hist|ibkr_bars|ibkr_measure|ibkr_archive) ;; *)
@@ -483,7 +487,7 @@ jobs:
                 if [ -s "$HOME/ibkr_opt/$N.tmp" ]; then mv "$HOME/ibkr_opt/$N.tmp" "$HOME/ibkr_opt/$N.csv.gz"; ls -la "$HOME/ibkr_opt/$N.csv.gz"; else rm -f "$HOME/ibkr_opt/$N.tmp"; echo "لا بيانات"; exit 1; fi
                 exit 0
               fi
-              # ‏H206: ‏radar — عقودُ الشركات بربع الساعة منذ نوفمبر (صفقاتُها وعرضُها وطلبُها، قراءةٌ وحدها)؛ يبقى الملفُّ على الخادم ويُقاس هناك بـ‏ibkr_measure radar_hist.py
+              # ‏H205: ‏radar — عقودُ الشركات بربع الساعة منذ نوفمبر (صفقاتُها وعرضُها وطلبُها، قراءةٌ وحدها)؛ يبقى الملفُّ على الخادم ويُقاس هناك بـ‏ibkr_measure radar_hist.py
               if [ "$P" = radar ] || [ "$P" = radar-test ]; then
                 mkdir -p "$HOME/ibkr_bars"
                 set --; [ "$P" = radar-test ] && set -- test

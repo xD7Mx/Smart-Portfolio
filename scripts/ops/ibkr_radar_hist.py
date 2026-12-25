@@ -1,4 +1,4 @@
-"""‏H206 — أسعارُ عقود الشركات بربع الساعة في نوفمبر وديسمبر 2026 من IBKR، للقراءة وحدها: امتحانُ قاعدة الرادار (‏H187) على أيّامٍ لم تدخل اختيارَها.
+"""‏H205 — أسعارُ عقود الشركات بربع الساعة في نوفمبر وديسمبر 2026 من IBKR، للقراءة وحدها: امتحانُ قاعدة الرادار (‏H187) على أيّامٍ لم تدخل اختيارَها.
 
 القاعدةُ اختيرت على تسعة أيّامٍ (14 إلى 24 ديسمبر) لأنّ الرادارَ بدأ فيها، وIBKR تحفظ تاريخَ العقود التي لم تنتهِ بعد — بصفقاتها وحجمها، وبعرضها وطلبها.
 فلكلّ سهمٍ تحرّك 2٪ فأكثر عن إغلاق أمسه بين 10:15 و15:00 تُقرأ عقودُه خارجَ السعر في جهته، لأقرب أجلين قائمين، ثمّ العرضُ والطلب لِما تداول عليه مالٌ كثير.
@@ -9,6 +9,7 @@
 import asyncio
 import datetime as dt
 import gzip
+import logging
 import sys
 import time
 from zoneinfo import ZoneInfo
@@ -22,6 +23,7 @@ SYMS = ("AAPL NVDA TSLA AMD META MSFT AMZN GOOGL NFLX ORCL AVGO PLTR COIN MSTR S
 MOVE, FROM, TO, START, SEE = 2.0, 615, 900, "2026-11-09", 150_000.0
 BUDGET = 44 * 60
 errs: list = []
+logging.getLogger("ib_async").setLevel(logging.CRITICAL)            # ‏D1173: رسائلُها عن تأخّر الردّ تحمل رقمَ الحساب
 
 
 def log(*a):
@@ -69,6 +71,10 @@ async def main():
     st = [Stock(s, "SMART", "USD") for s in syms]
     await ib.qualifyContractsAsync(*st)
     st = [c for c in st if c.conId]
+    if not st or not await hist(st[0], "TRADES", "5 D"):
+        log("✘ البوّابةُ لا تعطي التاريخَ الآن", errs[:3])
+        sys.exit(1)
+    log(f"أوّلُ ردٍّ بعد {time.time() - t0:.0f} ث")
     sb = dict(zip([c.symbol for c in st], await asyncio.gather(*(hist(c, "TRADES") for c in st))))
     for c in st:
         keep("S", c, sb[c.symbol])
