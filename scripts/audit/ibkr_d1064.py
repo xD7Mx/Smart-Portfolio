@@ -221,8 +221,9 @@ check(R["ping"][0] == 200 and R["notok"][0] == 401 and R["wrong"][0] == 401 and 
       f"{R['ping'][0]}·{R['notok'][0]}·{R['wrong'][0]}·{R['ok'][0]}·{R['unset'][0]}")
 check(R["post"][0] == 405 and R["down"][0] == 503, "٤ز الوسيطُ لا يعرف إلا GET، والانقطاعُ يُقال لا يُخفى",
       f"{R['post'][0]}·{R['down'][0]}")
-check(not re.search(r"reqGlobalCancel|modifyOrder|bracketOrder|exerciseOptions", src) and src.count("placeOrder(") == 1
-      and src.count("cancelOrder(") == 1, "٤ح ‏D1070 بابٌ واحدٌ للأمر وبابٌ واحدٌ للإلغاء في الوسيط — لا إلغاءَ شاملاً ولا ممارسة")
+check(not re.search(r"reqGlobalCancel|modifyOrder|bracketOrder|exerciseOptions", src) and src.count("placeOrder(") == 2
+      and src.count("t = self.ib.placeOrder(c, od)") == 1 and "self.ib.placeOrder(t.contract, od)" in (lift := src[src.index("def _lift("):src.index("async def _climb(")]) and "if t is None or live() or not orders_on()" in lift and "if new > old" in lift
+      and src.count("cancelOrder(") == 1, "٤ح ‏D1070 بابٌ واحدٌ للأمر وبابٌ واحدٌ للإلغاء في الوسيط — لا إلغاءَ شاملاً ولا ممارسة. ‏D1178: وبابٌ ثالثٌ لا يفعل إلا رفعَ سعر أمرٍ قائمٍ على التجريبيّ")
 
 
 # ‏D1070: أوامرُ الحساب التجريبيّ — موقوفةٌ بلا IBKR_READONLY=no، وبحدودها، وبلا تكرار، وبلا بيعٍ على المكشوف، والإلغاءُ لصقر وحده

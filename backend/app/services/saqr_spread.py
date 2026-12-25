@@ -33,6 +33,9 @@ EDGE = 0.01
 # ‏D1172: كم يزيد السوقُ على السعر المحسوب لكلّ نقطة عرض. على 368 ليلة قوّةٍ بالعرض والطلب الحقيقيّين (‏order_limit.py): حدُّ المسار نفّذ 37 إلى 78٪ من الأوامر، وهذا 79 إلى 96٪،
 # وربحُ الليلة لعرض نقطةٍ 4.2 بدل 2.6 و3.3$. وفي الامتحان نُفّذت سبعةُ أوامرَ كلُّها فوق حدّ المسار، وأبعدُها 4 سنتاتٍ فوق المحسوب
 REACH = 0.05
+# ‏D1178 (المالك 2026-12-25: «جرّب الشراء بسعر أفضل على الحساب التجريبيّ»): عرضُ العقدين فوق وسطهما 2.4 إلى 3.4$ (‏pair_ladder.py، جلستان بأسعار XSP الفعليّة)، وما نُفّذ من أوامر 12/24 نُفّذ عند العرض نفسِه.
+# والوسطُ دون السعر المحسوب بـ15 سنتاً إلى 5 فوقه — فيبدأ الأمرُ دون المحسوب بـ‏REACH لكلّ نقطةٍ ويبلغ حدَّه قبل الإغلاق بـ‏FULL_S، ويبقى عليه
+FULL_S, CLIMB_MIN, CLIMB_MAX = 90, 45, 210
 LOOK_S, LOOKS = 3.0, 5                          # ‏D1166: كم يُنتظر الأمرُ المجاورُ حتى يُنفَّذ — وقد نُفّذت أوامرُ الليالي في 3 إلى 7 ثوانٍ
 BUSY = "أمر آخر على العقد نفسه لم يُنفَّذ بعد"
 
@@ -86,8 +89,14 @@ def careful(legs: list[dict], px: float, vol: float, cash: float) -> list[dict]:
     return [{**legs[0], "w": 1, "cap": c, "qty": 1}] if c >= RG.ONE_MIN and 100 * c + MAIN_FEE <= cash else []
 
 
+def climb(g: dict, left: float) -> dict | None:
+    """‏D1178: من أين يبدأ سعرُ الأمر وفي كم ثانيةً يبلغ حدَّه — وNone ما لم يبقَ من الوقت ما يكفي فيُرسل بحدّه."""
+    lo, secs = max(EDGE, round(g["est"] - REACH * g["w"], 2)), min(int(left) - FULL_S, CLIMB_MAX)
+    return {"start": lo, "secs": secs} if secs >= CLIMB_MIN and lo < g["cap"] else None
+
+
 def order(q: dict, g: dict) -> dict:
-    return {"sec": "SPR", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "low": float(g["k"] - g.get("w", WIDE)), "right": "P", "ref": g["ref"],
+    return {**(g.get("climb") or {}), "sec": "SPR", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "low": float(g["k"] - g.get("w", WIDE)), "right": "P", "ref": g["ref"],
             "side": "BUY", "qty": g["qty"], "kind": "LMT", "lmt": g["cap"]}
 
 

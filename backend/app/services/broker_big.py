@@ -92,6 +92,11 @@ def pick(worth: float, cash: float, px: float, vol: float) -> dict | None:
     return None
 
 
+def climbs(_r: dict) -> bool:
+    """‏D1178: آخرُ ما يُرسل في الليلة على الحساب التجريبيّ — فسعرُه المتدرّج لا يوقف أحداً."""
+    return True
+
+
 async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
     """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة)."""
     from app.services.saqr_rebound import _next_day

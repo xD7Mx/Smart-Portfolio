@@ -17,6 +17,7 @@
   بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
 - ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع. ‏D1133: وعلى الأساسيّ عقدُ صعودٍ واحدٌ وحده.
 - ‏D1137: وعقدا XSP العاديّان معاً في أمرٍ واحد (‏SPR) للتجريبيّ وحده — يُباع بوتُ الحدّ ويُشترى الذي تحته: ربحُه ربحُ العقد اليوميّ نفسُه، وله بائعٌ لجلسة الغد.
+- ‏D1178: ويقبل على التجريبيّ أن يبدأ سعرُهما دون حدّه (‏start) ويرتفع إليه في ‏secs ثانية: الأمرُ نفسُه يُعدَّل سعرُه، فلا أمرَ ثانياً.
 """
 from __future__ import annotations
 
@@ -80,6 +81,8 @@ BIN = os.environ.get("IBKR_BIN", "XSPBW")
 SPR = os.environ.get("IBKR_SPR", "XSP")
 SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
 LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
+CLIMB_S, CLIMB_MAX = int(os.environ.get("IBKR_CLIMB_S", "15")), 240      # ‏D1178: سعرُ العقدين المتدرّج: ثوانٍ بين كلّ خطوةٍ وأختها، وأطولُ ما يدوم
+SHUT = ("Filled", "Cancelled", "ApiCancelled", "PendingCancel", "Inactive")      # أمرٌ انتهى أو في طريقه إلى الإلغاء — لا يُعدَّل
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
 # ‏D1101: في الأساسيّ تُعاد الحاويةُ (وكلُّ إعادةٍ طلبُ موافقةٍ على جوال المالك) في ساعات يقظته وحدها، ومرّةً كلَّ ثلاث ساعاتٍ على الأكثر
 LIVE_UP_S, LIVE_DAY = 3 * 60 * 60, (120, 16 * 60 + 30)
@@ -269,8 +272,16 @@ def check_spread(o: dict) -> tuple[dict | None, str | None]:
         return None, "السعرُ المحدَّد غيرُ مقبول"
     if qty * lmt * 100 > MAX_NOTIONAL:
         return None, f"مبلغُ الأمر فوق حدّه ({MAX_NOTIONAL:,.0f}$)"
+    start, secs = o.get("start"), o.get("secs")
+    if start is not None or secs is not None:            # ‏D1178: يبدأ دون حدّه ويرتفع إليه — للتجريبيّ وحده
+        if live():
+            return None, "السعرُ المتدرّج للحساب التجريبيّ وحده"
+        start = num(start)
+        if start is None or not 0.01 <= start < lmt or not isinstance(secs, int) or isinstance(secs, bool) or not CLIMB_S <= secs <= CLIMB_MAX:
+            return None, "السعرُ المتدرّج غيرُ مقبول"
+        start = round(start, 2)
     return {"sec": "SPR", "ref": ref, "sym": SPR, "expiry": str(o["expiry"]), "strike": hi, "low": lo, "right": "P", "side": "BUY", "qty": qty, "kind": "LMT", "lmt": round(lmt, 2),
-            "gat": None, "oca": None, "tif": "DAY"}, None
+            "gat": None, "oca": None, "tif": "DAY", "start": start, "secs": secs}, None
 
 
 def check_order(o) -> tuple[dict | None, str | None]:
@@ -354,6 +365,9 @@ class Link:
         self.pnl = None
         self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
         self.one = asyncio.Lock()                      # ‏D1112: أمرٌ بعد أمر — فلا يسبق طلبٌ ثانٍ تسجيلَ الأوّل
+        self.climbs: list = []                         # ‏D1178: ما يتدرّج سعرُه الآن
+        self.moved: dict = {}                          # ‏D1178: ما عُدّل سعرُه من الأوامر، وما طُلب إلغاؤه
+        self.cut: set = set()
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
@@ -495,6 +509,8 @@ class Link:
             await asyncio.wait_for(self.ib.reqOpenOrdersAsync(), 10)
             old = self._by_ref(q["ref"])
         if old is not None:
+            if q.get("sec") == "SPR" and q["start"] is None:      # ‏D1178: العلامةُ نفسُها بحدّها الكامل — فما وقف سعرُه في الطريق يُرفع إليه
+                self._lift(old, q, q["lmt"])
             return self._said(old, q["ref"], True)
         if any((getattr(f.execution, "orderRef", "") or "") == q["ref"] for f in list(self.ib.fills())):
             return 200, {"ref": q["ref"], "id": None, "perm": None, "status": "Filled", "again": True}      # ‏D1098: نُفّذ قبل أن يُعاد الاتّصال فلا أمرَ له في الذاكرة
@@ -513,7 +529,10 @@ class Link:
                 return 422, {"error": "أحدُ العقدين غيرُ موجودٍ عند IBKR"}
             c = Contract(symbol=SPR, secType="BAG", exchange="SMART", currency="USD")
             c.comboLegs = [ComboLeg(conId=x.conId, ratio=1, action=a, exchange="SMART") for x, a in zip(two, ("BUY", "SELL"))]
-            return await self._go(c, LimitOrder("BUY", q["qty"], round(q["lmt"] - (q["strike"] - q["low"]), 2)), q, today)
+            code, said = await self._go(c, LimitOrder("BUY", q["qty"], round((q["start"] or q["lmt"]) - (q["strike"] - q["low"]), 2)), q, today)
+            if q["start"] and code == 200:
+                self.climbs = [x for x in self.climbs if not x.done()] + [asyncio.ensure_future(self._climb(q))]
+            return code, said
         c = Stock(q["sym"], "SMART", "USD", primaryExchange=q["exch"]) if stk else Option(q["sym"], q["expiry"], q["strike"], q["right"], "SMART", multiplier="100", currency="USD",
                                                                                                           **({"tradingClass": q["sym"]} if q.get("sec") == "BIN" else {}))
         got = await asyncio.wait_for(self.ib.qualifyContractsAsync(c), 15)
@@ -543,6 +562,32 @@ class Link:
         if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
             od.orderType = "LOC"
         return await self._go(c, od, q, today)
+
+    def _lift(self, t, q: dict, px: float) -> bool:
+        """‏D1178: يُرفع سعرُ أمر العقدين القائمِ نفسِه — تعديلٌ لا أمرٌ ثانٍ، فلا يُشترى مرّتين. ولا يُخفَض، ولا يُمسّ ما انتهى أو طُلب إلغاؤه، ولا الحسابُ الأساسيّ."""
+        if t is None or live() or not orders_on() or freed_at() or not self.connected():
+            return False
+        st, od, old = t.orderStatus.status, t.order, num(t.order.lmtPrice)
+        if st in SHUT or od.orderId in self.cut or getattr(t.contract, "secType", "") != "BAG" or od.action != "BUY" or old is None:
+            return False
+        new = round(px - (q["strike"] - q["low"]), 2)
+        if new > old + 1e-9 or (st == "ValidationError" and new >= old):      # وما ردّته IBKR من تعديلٍ فالأمرُ على سعره قبله — فيُعاد
+            od.lmtPrice = new
+            self.moved[od.orderId] = t
+            self.ib.placeOrder(t.contract, od)
+        return True
+
+    async def _climb(self, q: dict) -> None:
+        """‏D1178 (المالك 2026-12-25: «جرّب الشراء بسعر أفضل على الحساب التجريبيّ»): سعرُ الأمر من ‏start إلى حدّه ‏lmt بخطىً متساويةٍ في ‏secs ثانية — ويقف متى نُفّذ أو أُلغي."""
+        n = max(1, q["secs"] // CLIMB_S)
+        try:
+            for i in range(1, n + 1):
+                await asyncio.sleep(CLIMB_S)
+                async with self.one:                    # لا يُعدَّل وأمرٌ أو إلغاءٌ في طريقه — ويُبحث عنه من جديدٍ كلَّ مرّة، فقد يُعاد الاتّصالُ بينهما
+                    if not self._lift(self._by_ref(q["ref"]), q, round(q["start"] + (q["lmt"] - q["start"]) * i / n, 2)):
+                        return
+        except Exception as e:                          # noqa: BLE001 — والتطبيقُ يرفعه إلى حدّه قبل الإغلاق
+            print(f"• وقف تدرّجُ سعر الأمر {q['ref']}: {type(e).__name__}", flush=True)
 
     async def _held(self, acct: str, con: int) -> float:
         """‏D1138: ما يملكه الحسابُ من العقد كما تقوله IBKR لحظةَ البيع — لا من القائمة المحفوظة: طلبُها عند الاتّصال إن لم يُجَب بقيت فارغةً بلا خبر، فيُرفض كلُّ بيعٍ (قِيس 2026-12-23: خمسٌ وعشرون
@@ -622,9 +667,12 @@ class Link:
             return 422, {"error": "البادئةُ ليست لصقر"}
         n = 0
         async with self.one:                            # ‏D1112: بعد أمرٍ في طريقه — فلا يفوت الإيقافَ أمرٌ لم يُسجَّل بعد
-            for t in list(self.ib.openTrades()):
+            open_ = list(self.ib.openTrades())
+            lost = [t for i, t in self.moved.items() if i not in self.cut and t not in open_ and t.orderStatus.status != "Filled"]      # ‏D1178: رفضُ التعديل تعدّه المكتبةُ إلغاءً والأمرُ قائمٌ عند IBKR — فيُطلب إلغاؤه منها أيضاً
+            for t in open_ + lost:
                 ref = t.order.orderRef or ""
                 if ref.startswith(str(prefix)) and ref.startswith("saqr:"):
+                    self.cut.add(getattr(t.order, "orderId", None))
                     self.ib.cancelOrder(t.order)
                     n += 1
         await asyncio.sleep(1.0)

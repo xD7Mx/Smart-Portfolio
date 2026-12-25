@@ -137,6 +137,11 @@ async def tick(now: datetime | None = None, me=_ME) -> None:
         await _buy(d, now, clock, me)
 
 
+def climbs(r: dict) -> bool:
+    """‏D1178: في الليالي العاديّة هذه الخطّةُ وحدها تشتري فسعرُها متدرّج — وليلةَ الإشارة الدورُ للخطّة المعتمدة (‏broker_big) فلا يقف أمرٌ في طريق آخر."""
+    return not r.get("strong")
+
+
 async def _send(d: dict, r: dict, me=_ME) -> None:
     ok = await SS.clear(r["exp"], r["k"], r["w"], r["ref"])        # ‏D1166: أمرُ امتحانٍ مجاورٌ ما زال في السوق — فيُعاد في الدقيقة التالية ولا يُرفض
     if any(x["ref"] == r["ref"] and x.get("halted") for x in me.load()["rows"]):      # أوقفه المالكُ وهو ينتظر
@@ -145,6 +150,8 @@ async def _send(d: dict, r: dict, me=_ME) -> None:
         r.update(state="retry", err=None if ok else SS.BUSY)
         me.save(d)
         return
+    from app.services import saqr_trader as T
+    r["climb"] = SS.climb(r, (datetime.fromisoformat(r["close"]) - T._now()).total_seconds()) if r.get("close") and getattr(me, "climbs", lambda _: False)(r) else None
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
     me.save(d)
@@ -163,6 +170,8 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
         got = SS.filled(snap, r["ref"], r["k"], r["w"])
         whole = got is not None and got[0] >= r["qty"]
         if late < RG.CUT_S and not r.get("halted") and not (whole and got[2]):
+            if r["state"] == "sent" and r.get("climb") and not whole and late >= -SS.FULL_S:      # ‏D1178: انقطعت البوّابةُ فوقف سعرُه في الطريق — يُرفع إلى حدّه
+                await BK.place(SS.order(r, {**r, "climb": None}))
             return
         if not whole and not r.get("cut"):
             r["cut"] = True
@@ -174,7 +183,8 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
     else:                                                         # انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — والعقدان في الحساب بكلفتهما
         got = None if over else SS.owned(SS.without(snap, r["exp"], SS.others(me.KEY, r["exp"])), r["exp"], r)
     if got:
-        r.update(state="held", qty=got[0], px=got[1], fee=got[2] or (round(SS.FEE * got[0], 2) if today else 0.0))
+        from app.services.broker_drill_idx import _when
+        r.update(state="held", qty=got[0], px=got[1], fee=got[2] or (round(SS.FEE * got[0], 2) if today else 0.0), filled_at=_when(snap, r["ref"]) if today else None)
         d["cash"] = round(d["cash"] - _cost(r), 2)
         d["why"] = None
     elif over and r["state"] == "sent":                           # لا يُعرف ما نُفّذ — فلا تُختلق له نتيجة، وتُطوى الدورةُ بلا رقم
