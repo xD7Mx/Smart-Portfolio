@@ -4,8 +4,8 @@
 والشراء: افتتاحُ الدقائق الخمس التالية للتجاوز بين 10:00 و14:30، أوّلَ مرّةٍ في اليوم: يُباع بوتٌ دون السعر بنصف الحركة الباقية ويُشترى الذي تحته بدولارين، إلى الإغلاق.
 السعرُ محسوبٌ كما في ‏cvd_pair.py وعمولةُ الأمر 2.29$؛ و«الزيادة» ما فوق كلّ الأيّام في الدقيقة نفسها.
 
-    BARS=<مجلّد الشموع> python rival_day.py              المسارُ القائم ومعه النمط (وعلى الخادم بشموع 2007–2016: مهمّة ibkr_measure)
-    PART=rule BARS=<مجلّد الشموع> python rival_day.py    القاعدةُ وحدَها بكلّ حدٍّ وجهة
+    BARS=<مجلّد الشموع> python rival_day.py              وقتُ الشراء والبيع والحدُّ والعرض (وعلى الخادم بشموع 2007–2016: مهمّة ibkr_measure)
+    PART=paths …    المسارُ القائم ومعه النمط · PART=rule …    القاعدةُ وحدَها بكلّ حدٍّ وجهة
 """
 import os
 import sys
@@ -197,5 +197,60 @@ def paths():
         go("النمطُ بعد 12:00", pat, need=lambda i, k: k >= 30)
 
 
+def sale():
+    """متى يُباع؟ النمطُ من أيّ الصندوقين ومعه لونُ CVD: إلى الإغلاق، أو عند كسر حدّ الإلغاء، أو عند بلوغ أكثر الربح، أو عند انقلاب اللون — وآخرُ وقتٍ للشراء والحدُّ والعرض."""
+    V = X.O.vix()
+    keys = sorted(V)
+    for tail in ("-old", ""):
+        if not os.path.exists(os.path.join(X.O.BARS, "SPY" + tail + ".csv.gz")):
+            continue
+        ds, A, C, _, sg, _ = X.Q.model("SPY" + tail, V, keys)
+        n, ix, px, G, red = len(ds), {str(d): j for j, d in enumerate(ds)}, 738.0, [], None
+        for nm in ("SPY", "QQQ"):
+            qs, QA = (ds, A) if nm == "SPY" else X.Q.model(nm + tail, V, keys)[:2]
+            Z, la = X.M.bars(QA, 6)
+            col = np.sign(X.M.color(Z)[0][la])
+            red = col < 0 if nm == "SPY" else red
+            for a, b, end in alerts(QA, step=STEP[nm]):
+                a, b = int(a), int(b)
+                j = ix.get(str(qs[a]))
+                if j is not None and j >= 200 and LO <= b < HI and np.isfinite(sg[j, b]):
+                    G.append((j, b, end / QA[a, b, 3], col[a, b] > 0))
+        G.sort()
+        print(f"══ S&P {ds[200]} ← {ds[-1]}، والنصفان عند {ds[n // 2]}")
+
+        def go(nm, hi=30, off=0.0, wd=2, how=None, green=True, lo=LO, dear=DEAR):
+            seen, T = set(), []
+            for j, b, end, g in G:
+                if j not in seen and lo <= b < hi and (g or not green):
+                    seen.add(j)
+                    T.append((j, b, end))
+            i, k, end = (np.array(x) for x in zip(*T))
+            c, p = X.pair(A, C, sg, i, k, px, wd, off, dear)
+            c, p = c + 3, p - 3
+            if how:
+                K = np.round(px * np.exp(-off * np.maximum(sg[i, k], 1e-5) * dear))
+                done = np.zeros(len(i), bool)
+                for b in range(k.min() + 1, 76):
+                    e, z = px / A[i, k + 1, 0] * C[i, b], np.maximum(sg[i, b], 1e-5) * dear
+                    v = X.opt(e, K - wd, z, True) - X.opt(e, K, z, True) - .04
+                    hit = {"كسر": C[i, b] < end * C[i, k], "لون": red[i, b], "90٪": v >= .9 * wd, "80٪": v >= .8 * wd, "نصف": v <= .5 * c / 100}[how]
+                    u = ~done & (b > k) & hit
+                    p[u] = (100 * np.clip(v, 0, wd) - X.FEE - c)[u]
+                    done |= u
+            say = lambda u: f"{100 * (p[u] > 0).mean():.0f}٪ {p[u].mean():+.1f}$ t{X.t((p / c)[u]):+.1f}" if u.sum() > 19 else f"{u.sum()}"     # noqa: E731
+            print(f"  {nm}: {len(i) / (n - 200) * 252:.0f}/سنة بنحو {c.mean():.0f}$ · {say(i < n // 2)} | {say(i >= n // 2)} · {X.scale(n, i, c, p)}")
+        go("قبل 12:00 إلى الإغلاق")
+        for h, nm in (("كسر", "والبيعُ عند كسر حدّ الإلغاء"), ("لون", "والبيعُ عند احمرار CVD"), ("90٪", "والبيعُ عند تسعة أعشار العرض"), ("80٪", "وعند ثمانية أعشاره"), ("نصف", "والبيعُ عند نصف الثمن")):
+            go(nm, how=h)
+        for hi, nm in ((18, "الشراءُ حتى 11:00"), (24, "حتى 11:30"), (36, "حتى 12:30"), (42, "حتى 13:00")):
+            go(nm, hi=hi)
+        go("بلا لون CVD", green=False)
+        for off, wd in ((0, 1), (0, 3), (.25, 1), (.25, 2), (.25, 3), (.5, 2), (.5, 3), (-.25, 2)):
+            go(f"الحدُّ عند {off} والعرضُ {wd}", off=off, wd=wd)
+        for d in (.6, .85, 1.0):
+            go(f"والسوقُ يسعّر {d} من حركتنا", dear=d)
+
+
 if __name__ == "__main__":
-    (paths if os.environ.get("PART") != "rule" else main)()
+    {"rule": main, "paths": paths}.get(os.environ.get("PART"), sale)()
