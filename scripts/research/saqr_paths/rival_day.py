@@ -4,7 +4,8 @@
 والشراء: افتتاحُ الدقائق الخمس التالية للتجاوز بين 10:00 و14:30، أوّلَ مرّةٍ في اليوم: يُباع بوتٌ دون السعر بنصف الحركة الباقية ويُشترى الذي تحته بدولارين، إلى الإغلاق.
 السعرُ محسوبٌ كما في ‏cvd_pair.py وعمولةُ الأمر 2.29$؛ و«الزيادة» ما فوق كلّ الأيّام في الدقيقة نفسها.
 
-    BARS=<مجلّد الشموع> python rival_day.py        (وعلى الخادم بشموع 2007–2016: مهمّة ibkr_measure)
+    BARS=<مجلّد الشموع> python rival_day.py              المسارُ القائم ومعه النمط (وعلى الخادم بشموع 2007–2016: مهمّة ibkr_measure)
+    PART=rule BARS=<مجلّد الشموع> python rival_day.py    القاعدةُ وحدَها بكلّ حدٍّ وجهة
 """
 import os
 import sys
@@ -131,5 +132,70 @@ def main():
                     print("    كلُّ يومٍ في تلك الدقائق: " + " | ".join(f"{100 * np.mean(d[S[name, s, lab][1] - LO, q]):+.1f}٪" for q in (0, 1)))
 
 
+def paths():
+    """المسارُ القائم على الحساب التجريبيّ (لونُ CVD أو الدايفرجنس، ‏D1160 و‏D1162) ومعه النمط: أيُّ إشارةٍ وأيُّ حدٍّ لعقدَي S&P، بثمن السوق وثلاثة دولاراتٍ فوقه."""
+    import rsi_trend as RT
+    V = X.O.vix()
+    keys = sorted(V)
+    for tail in ("-old", ""):
+        if not os.path.exists(os.path.join(X.O.BARS, "SPY" + tail + ".csv.gz")):
+            continue
+        ds, A, C, tot, sg, pv = X.Q.model("SPY" + tail, V, keys)
+        n, ix, T = len(ds), {str(d): j for j, d in enumerate(ds)}, {}
+        F0 = X.chart(ds, A, C, pv)
+        wk, l200 = F0["هايكن آشي الأسبوع"], F0["خطُّ 200"]
+        g = X.signal(A, tot, back=40) > 0
+        B, last = X.M.bars(A, 1)
+        R, _ = RT.read(B[:, 1], B[:, 2], B[:, 3], np.sign(B[:, 3] - RT.ema(B[:, 3], 200)), L=3, keep=1)
+        dv = (R["DH2"][last] > 0) & (wk > 0)[:, None]
+        g[:, :LO + 1] = g[:, 30:] = dv[:, :LO + 1] = dv[:, 53:] = False
+        T["لون CVD"], T["دايفرجنس"] = g, dv
+        for nm in ("SPY", "QQQ"):
+            qs, QA = (ds, A) if nm == "SPY" else X.Q.model(nm + tail, V, keys)[:2]
+            Z, la = X.M.bars(QA, 6)
+            col, m = np.sign(X.M.color(Z)[0][la]), np.zeros((n, 78), bool)
+            for a, b, _ in alerts(QA, step=STEP[nm]):
+                a, b = int(a), int(b)
+                j = ix.get(str(qs[a]))
+                if j is not None and LO <= b < HI and col[a, b] > 0:
+                    m[j, b] = True
+            T["نمط " + nm] = m
+        cut, ok = n // 2, np.arange(n) >= 200
+        print(f"══ S&P {ds[200]} ← {ds[-1]}، والنصفان عند {ds[cut]}")
+
+        def go(nm, m, off=0.0, wd=2, dear=DEAR, more=3.0, need=None):
+            i = np.where(m.any(1) & ok)[0]
+            k = m[i].argmax(1)
+            z = np.isfinite(sg[i, k]) if need is None else np.isfinite(sg[i, k]) & need(i, k)
+            i, k = i[z], k[z]
+            c, p = X.pair(A, C, sg, i, k, 738.0, wd, off, dear)
+            c, p = c + more, p - more
+            say = lambda u: f"{100 * (p[u] > 0).mean():.0f}٪ {p[u].mean():+.1f}$ t{X.t((p / c)[u]):+.1f}" if u.sum() > 19 else f"{u.sum()}"     # noqa: E731
+            print(f"  {nm} · بُعد {off} عرض {wd} (‎×{dear}): {len(i) / (n - 200) * 252:.0f}/سنة بنحو {c.mean():.0f}$ · {say(i < cut)} | {say(i >= cut)} · {X.scale(n, i, c, p)}")
+        old, pat = T["لون CVD"] | T["دايفرجنس"], T["نمط SPY"] | T["نمط QQQ"]
+        for off in (.5, .25, 0.0):
+            for dear in (DEAR, .86):
+                go("القائم", old, off, dear=dear)
+        for nm in T:
+            go(nm, T[nm])
+        go("النمطُ من أيّهما", pat)
+        go("النمطُ من أيّهما", pat, wd=1)
+        go("النمطُ من أيّهما", pat, off=.25)
+        go("النمطُ من أيّهما", pat, off=.5)
+        go("النمطُ أو الدايفرجنس", pat | T["دايفرجنس"])
+        go("الكلّ", pat | old)
+        go("الكلّ", pat | old, wd=1)
+        near = {q: np.cumsum(T[q], 1) > 0 for q in T}
+        num = sum(v.astype(int) for v in near.values())
+        go("النمطُ من الصندوقين معاً", near["نمط SPY"] & near["نمط QQQ"] & (T["نمط SPY"] | T["نمط QQQ"]))
+        go("الثانيةُ من أربع إشارات", (num >= 2) & (T["نمط SPY"] | T["نمط QQQ"] | T["لون CVD"] | T["دايفرجنس"]))
+        go("النمطُ والأسبوعُ صاعد", pat, need=lambda i, k: wk[i] > 0)
+        go("النمطُ والأسبوعُ هابط", pat, need=lambda i, k: wk[i] < 0)
+        go("النمطُ فوق خطّ 200", pat, need=lambda i, k: l200[i] > 0)
+        go("النمطُ تحت خطّ 200", pat, need=lambda i, k: l200[i] < 0)
+        go("النمطُ قبل 12:00", pat, need=lambda i, k: k < 30)
+        go("النمطُ بعد 12:00", pat, need=lambda i, k: k >= 30)
+
+
 if __name__ == "__main__":
-    main()
+    (paths if os.environ.get("PART") != "rule" else main)()
