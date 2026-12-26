@@ -19,13 +19,14 @@ from datetime import datetime
 from app.services import broker_big as BG
 from app.services import broker_fast as FA
 from app.services import broker_ibkr as BK
+from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
 KEY = "goal"
 START = 250.0
 GOAL = 0.10                                     # من رصيد أوّل الأسبوع — درجةُ هدف الأسبوع على الشاشة (‏saqr_trader.WEEK_STEP)
-SHARE = 0.85                                    # أكثرُ ما يدخل الليلةَ من الرصيد
+SHARE = BG.SHARE                                # أكثرُ ما يدخل الليلةَ من الرصيد — وتقلّ بنموّه كالمعتمدة (‏BG.share · ‏D1186)
 DOWN = 1.25, 1.0, 0.75, 0.5                     # أبعادُ الحدّ عن السعر بالحركة المتوقَّعة — الأبعدُ أوّلاً
 HIT = 70, 84                                    # كم أسبوعَ شراءٍ من مئةٍ بلغ الهدف: 2016–2022 ومنذ نوفمبر 2022
 total = BG.total
@@ -62,7 +63,7 @@ def pick(gap: float, worth: float, cash: float, px: float, vol: float) -> dict |
             one = 100 * (est + BG.OVER * w) + SS.FEE
             if (win := 100 * w - one) <= 0:
                 continue
-            most = min(int(SHARE * worth / one + 1e-9), int(cash / (100 * cap + SS.FEE) + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
+            most = min(int(BG.share(worth) * worth / one + 1e-9), int(cash / (100 * cap + SS.FEE) + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
             if z == DOWN[-1] and w == SS.WIDE and cash >= 100 * cap + SS.FEE:
                 small = {"k": k, "w": w, "qty": 1, "est": est, "cap": cap}
             if most < 1:
@@ -76,6 +77,8 @@ def pick(gap: float, worth: float, cash: float, px: float, vol: float) -> dict |
 async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
     """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة) — لحساب الوسيط ولمحفظة صقر."""
     from app.services.saqr_rebound import _next_day
+    if not PG.allowed(KEY):
+        return PG.WHY, True, None
     today = RG._today(now)
     x, err = await RG.read(now, clock[1])
     if x is None or x["px"] is None or x["vol"] is None:
@@ -118,7 +121,7 @@ def board(d: dict) -> dict:
     v, w = total(d), BG._monday(RG._today(T._now()))
     base = d["base"] if d["week"] in (None, w) else v              # أسبوعٌ بدأ ولم يُقرَّر فيه بعد
     aim, bought = round(base * (1 + GOAL), 2), {BG._monday(r["date"]) for r in d["rows"] if r["state"] in ("done", "held")}
-    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": SHARE, "odds": list(HIT), "on": bool(d["from"]), "why": d["why"],
+    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": BG.share(v), "odds": list(HIT), "on": bool(d["from"]), "why": d["why"],
             "week": {"base": round(base, 2), "aim": aim, "pct": BG._grown(d, v) if d["week"] == w else 0.0, "left": round(max(0.0, aim - v), 2), "hit": v >= aim - .01},
             "weeks": [{**x, "hit": x["pct"] >= 100 * GOAL - .01, "bought": x["w"] in bought} for x in d["weeks"] if x["w"] != w][-6:][::-1],
             "past": [{k: x[k] for k in ("n", "end", "value", "how")} for x in d["past"][-4:]][::-1], "rows": FA.told(d["rows"])}

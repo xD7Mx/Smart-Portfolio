@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
+from app.services import plan_gate as PG
 
 PREM, MOVE, DTE, ASK, FROM, TO, DAY = 1_000_000, 2.0, 14, 3.5, 615, 900, 3      # المالُ · حركةُ السهم ٪ · الأجل · عرضُ العقد · دقائقُ اليوم في نيويورك · عقودُ اليوم
 OVER, RUN, STOP = 0.03, 1.5, 0.5                                       # فوق العرض · ما يبلغه العقدُ من ثمنه فيُلاحَق ربحُه · وقفُ ما اشتُري قبل ‏D1164 (صفٌّ بلا stop_x)
@@ -141,6 +142,8 @@ async def _prev(syms: list[str], day: str) -> dict:
 async def wanted(d: dict, day: str) -> list[dict]:
     """تنبيهاتُ اليوم التي تستوفي الصيغةَ ولم يأخذها هذا الدفتر بعد. ‏D1170: لحساب الوسيط ولمحفظة صقر — القرارُ واحدٌ ولكلٍّ دفترُه."""
     from app.services import uoa as U
+    if not PG.allowed("hunt"):
+        return []
     had, left = _today_rows(d, day)
     alerts = [a for a in U.load().get("alerts") or [] if a["symbol"] not in had and fits(a, day)] if left > 0 else []
     return picks(alerts, await _prev(sorted({x["symbol"] for x in alerts}), day), day) if alerts else []

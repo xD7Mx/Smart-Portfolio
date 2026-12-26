@@ -24,12 +24,17 @@ from app.services import broker_fast as FA
 from app.services import broker_flow as FL
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
+from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
 KEY = "big"
 START = 250.0
 SHARE = 0.85
+# ‏D1186 (المالك 2026-12-26: «250 ما نقدر ندخل ب5% فقط… نقلل النسبة كل ما ارتفع رأس المال، علشان نكون مستمرين في السوق»): (الرصيد، أكثرُ ما يدخل صفقةً واحدة بالدولار) وبينها خطٌّ مستقيم —
+# وهو 60٪ عند 500$ و40 و30 و20 ثمّ 10٪ عند 10,000$، ودون 350$ ‏SHARE. ومبلغاً لا حصّةً بدرجات: فالدرجاتُ تُكبّر الأمرَ بعد خسارةٍ تنزل به عن الحدّ. على خمسة عهودٍ منذ 1990 (‏share_ladder.py · ‏H236):
+# 250$ بعد ثلاثة أشهرٍ وستّةٍ لا تنقص في عهد، والعودةُ دون 500$ بعد بلوغ 1,000$ من 19–45٪ إلى 4٪ فأقلّ. وبلوغُ 5,000$ في سنةٍ يصير أندر
+AMOUNT = (500, 300), (1000, 400), (2500, 750), (5000, 1000), (10000, 1000)
 RATE = 2.8, 6.7                                 # وسيطُ نموّ الأسبوع ٪ كما قيس في 2017–2022 ومنذ نوفمبر 2022 على ترتيبات الأيّام كلِّها (‏D1177 · D1183)، والليلةُ وحدَها 2.0 و3.8
 DOWN = 0.75                                     # بُعدُ الحدّ تحت السعر بالحركة المتوقَّعة
 OVER = 0.02                                     # ما يزيده السوقُ على السعر المحسوب لكلّ نقطةٍ في الوسط (‏D1172) — للحجم، والحدُّ حدُّ ‏SS.market
@@ -38,6 +43,16 @@ QUIET = 5                                       # جلساتٌ لا ليلةَ �
 _BUSY = asyncio.Lock()
 _ME = sys.modules[__name__]
 LOW = 90.0                                      # دون هذا قد لا يُشترى أصغرُ أمر — فتبدأ دورةٌ جديدة
+
+
+def share(worth: float) -> float:
+    """أكثرُ ما يدخل صفقةً واحدةً من هذا الرصيد: ‏SHARE ما صغر، ثمّ مبلغٌ ينمو أبطأ منه — ولا يكبر بعد خسارة."""
+    if worth <= 0:
+        return SHARE
+    if worth >= AMOUNT[-1][0]:
+        return AMOUNT[-1][1] / worth
+    (x0, y0), (x1, y1) = next(((a, b) for a, b in zip(AMOUNT, AMOUNT[1:]) if worth < b[0]), (AMOUNT[0], AMOUNT[1]))
+    return min(SHARE, (y0 + (y1 - y0) * max(0.0, worth - x0) / (x1 - x0)) / worth)
 
 
 def _path() -> str:
@@ -110,7 +125,7 @@ def pick(worth: float, cash: float, px: float, vol: float) -> dict | None:
         est, cap = ask(x, k, vol, "C", w), SS.market(px, vol, k, w)
         if 100 * (w - est) <= SS.FEE:
             continue
-        q = min(int(SHARE * worth / (100 * (est + OVER * w) + SS.FEE) + 1e-9), int(cash / (100 * cap + SS.FEE) + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
+        q = min(int(share(worth) * worth / (100 * (est + OVER * w) + SS.FEE) + 1e-9), int(cash / (100 * cap + SS.FEE) + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
         if q < 1 and w == SS.WIDE and cash >= 100 * cap + SS.FEE:
             q = 1
         if q > 0:
@@ -126,6 +141,8 @@ def climbs(_r: dict) -> bool:
 async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
     """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة)."""
     from app.services.saqr_rebound import _next_day
+    if not PG.allowed(KEY):
+        return PG.WHY, True, None
     today = RG._today(now)
     x, err = await RG.read(now, clock[1])
     if x is None or x["px"] is None or x["vol"] is None:
@@ -150,7 +167,7 @@ async def lead(d: dict, now: datetime, clock: tuple | None) -> dict | None:
     """‏D1183: أمرُ النمط بمال هذا الدفتر متى اكتمل في آخر شمعة — أو None. لحساب الوسيط ولمحفظة صقر."""
     from app.services.market_data import market_service as M
     day = RG._today(now)
-    if not CV.hour(now, clock) or any(r["date"] == day for r in d["pairs"]) or d["cash"] < LOW:
+    if not PG.allowed(KEY) or not CV.hour(now, clock) or any(r["date"] == day for r in d["pairs"]) or d["cash"] < LOW:
         return None
     got = await asyncio.wait_for(asyncio.gather(M.get_bars(FL.SYM, "5m"), M.get_bars(CV.NQ, "5m"), return_exceptions=True), 40)
     D = {sym: FL.days(x if isinstance(x, list) else [], now) for sym, x in zip((FL.SYM, CV.NQ), got)}
@@ -165,7 +182,8 @@ async def lead(d: dict, now: datetime, clock: tuple | None) -> dict | None:
     vol, _, px = await CV.prices(now)
     if vol is None or px is None:                                 # فالدقائقُ الخمسُ التالية، حتى يفوت
         return None
-    room = min(d["cash"], LEAD * FA.worth_of(d, px))
+    worth = FA.worth_of(d, px)
+    room = min(d["cash"], min(LEAD, share(worth)) * worth)
     g = CV.choose(px, vol, (now - clock[0]).total_seconds() / 3600, room, SPREADS)
     if g is None:
         return None
@@ -242,5 +260,5 @@ def log(d: dict) -> list[dict]:
 def board(d: dict) -> dict:
     from app.services import saqr_trader as T
     v, w = total(d), _monday(RG._today(T._now()))
-    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": SHARE, "lead": LEAD, "rate": list(RATE), "on": bool(d["from"]), "why": d["why"], "week": _grown(d, v) if d["week"] == w else 0.0, "aim": aim(d, v, w), "pct": round(100 * (v / START - 1), 2),
+    return {"n": d["n"], "value": v, "start": START, "goal": FA.plan()["goal"], "share": share(v), "lead": min(LEAD, share(v)), "ladder": [[x, y / x] for x, y in AMOUNT], "rate": list(RATE), "on": bool(d["from"]), "why": d["why"], "week": _grown(d, v) if d["week"] == w else 0.0, "aim": aim(d, v, w), "pct": round(100 * (v / START - 1), 2),
             "weeks": [x for x in d["weeks"] if x["w"] != w][-6:][::-1], "past": [{k: x[k] for k in ("n", "end", "value", "how")} for x in d["past"][-4:]][::-1], "rows": FA.told(log(d))}

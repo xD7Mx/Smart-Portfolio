@@ -27,6 +27,7 @@ from app.services import broker_flow as FL
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
+from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
@@ -412,7 +413,7 @@ async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> t
     """(ما يُقال، قرارُ اليوم إن انتهى، {pairs أو rows: صفُّه}) بمال هذا الدفتر — وNone: لا جديد. ‏D1170: لحساب الوسيط ولمحفظة صقر."""
     from app.services.market_data import market_service as M
     day = RG._today(now)
-    if not hour(now, clock) or any(x["date"] == day for x in d["days"]):
+    if not (PG.allowed("green") or PG.allowed("red")) or not hour(now, clock) or any(x["date"] == day for x in d["days"]):
         return None
     bars, nq = await asyncio.wait_for(asyncio.gather(M.get_bars(FL.SYM, "5m"), M.get_bars(NQ, "5m"), return_exceptions=True), 40)
     at, side, c, by, wk, err = first(bars if isinstance(bars, list) else [], now, nq if isinstance(nq, list) else [])
@@ -421,6 +422,8 @@ async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> t
     if at is None:
         none = "شموع SPY ناقصة." if not wk else "اللون أحمر والأسبوع صاعد، فلا شراء." if side < 0 else "لم تكتمل إشارة اليوم، فلا شراء."
         return (f"{err}." if err else none, x if over else None, {}) if err or over else None
+    if not PG.allowed("green" if side > 0 else "red"):            # ‏D1185
+        return PG.WHY, x, {}
     if (now - at).total_seconds() > LATE_S:                       # كانت الخدمةُ متوقّفة
         return "فات سعر إشارة اليوم، فلا شراء.", x, {}
     vol, S, px = await prices(now)

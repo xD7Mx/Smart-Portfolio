@@ -44,6 +44,9 @@ from app.services import saqr_rebound as RB          # noqa: E402,F401
 from app.services import saqr_replay as RP           # noqa: E402
 from app.services import saqr_spread as SS           # noqa: E402
 from app.services import saqr_trader as T            # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)

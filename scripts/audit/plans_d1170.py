@@ -40,6 +40,9 @@ from app.services import saqr_range as RG           # noqa: E402
 from app.services import saqr_spread as SS          # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
 from app.services.market_data import market_service as M   # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 DAY, NEXT = "2026-12-28", "2026-12-29"

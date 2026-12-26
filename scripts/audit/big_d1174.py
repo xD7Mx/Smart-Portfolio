@@ -44,6 +44,9 @@ from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_replay as RP          # noqa: E402
 from app.services import saqr_spread as SS          # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)
@@ -106,19 +109,24 @@ KEEP = RG.read, RG.close_of
 Account = globals()["Account"]
 locked = lambda d: sum(100 * r["w"] * r["qty"] for r in d["rows"] if r["state"] == "held")                # noqa: E731
 
+def room(w):                                                            # ‏D1186: أكثرُ ما يدخل صفقةً من هذا الرصيد — حسابٌ مستقلٌّ بالدولار لا بالحصّة
+    pts = [(0, 300), (500, 300), (1000, 400), (2500, 750), (5000, 1000), (1e9, 1000)]
+    return min([.85 * w] + [a + (b - a) * (w - x) / (y - x) for (x, a), (y, b) in zip(pts, pts[1:]) if x <= w <= y])
+
+
 # ١ الاختيارُ مقابل حسابٍ مستقلّ
 bad, n = [], 0
 for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
     s = RG.VOL_K * vol / 100 / math.sqrt(252)
     for px in (6805.0, 7400.0, 7913.7):
-        for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990, 2600):
+        for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990, 2600, 4100, 7000, 12000):
             for cash in (worth, worth * .6, worth * .25):
                 n += 1
                 g, k, want = BG.pick(worth, cash, px, vol), math.floor(px / 10 * math.exp(-.75 * s) + 1e-9), None
                 for w in (3, 2, 1):
                     c = RP.ask(px / 10, k, vol, "C", w)
                     top = min(w - .01, round(c + .05 * w, 2))
-                    fits = [q for q in range(1, 7) if q * (100 * (c + .02 * w) + 2.4) <= .85 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500]
+                    fits = [q for q in range(1, 7) if q * (100 * (c + .02 * w) + 2.4) <= room(worth) + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500]
                     if 100 * (w - c) > 2.4 and (fits or (w == 1 and 100 * top + 2.4 <= cash)):
                         want = (k, w, max(fits, default=1))
                         break
@@ -129,7 +137,7 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                     if err or not g["est"] <= g["cap"] < g["w"]:
                         bad.append(("رُدّ", g, err))
 g = BG.pick(250, 250, 7400.0, 11.0)
-check(not bad and (g["w"], g["qty"]) == (2, 1) and .6 <= (100 * g["est"] + 2.4) / 250 <= .85, f"١ {n} حالةً: أعرضُ عقدين بـ85٪ من الرصيد، وتقبلهما البوّابةُ ويكفيهما النقد — ومن 250$ أمرٌ بعرض نقطتين", bad[:2] or g)
+check(not bad and (g["w"], g["qty"]) == (2, 1) and .6 <= (100 * g["est"] + 2.4) / 250 <= .85, f"١ {n} حالةً: أعرضُ عقدين بـ85٪ من الرصيد وبمبلغ السلّم متى كبر، وتقبلهما البوّابةُ ويكفيهما النقد — ومن 250$ أمرٌ بعرض نقطتين", bad[:2] or g)
 rs = src("scripts/research/saqr_paths/big_rule.py")
 check((BG.START, BG.SHARE, BG.DOWN) == (250, .85, .75) and '("القاعدةُ الأكبر: ‎−0.75 و85٪", -.75, .85)' in rs and "q = min(int(f * worth / one + 1e-9), int(free / ((100 * cap if server else ck) + SS.FEE) + 1e-9), 6)" in rs
       and "cap = min(w - .01, round(e + SS.REACH * w, 2))" in rs and f"100 * (e + {BG.OVER:.2f} * w)".replace("0.02", ".02") in rs, "١ والقاعدةُ هي المقيسةُ في ملفّها بحجمها وحدّ أمرها")
@@ -159,8 +167,12 @@ dn = run(A, D0, [7400 * .985 ** i for i in range(12)])
 first = [r for r in dn["rows"] if r["n"] == 1 and r["state"] == "done"]
 costs = [FA._cost(r) for r in first]
 check(dn["past"] and dn["past"][0]["how"] == "out" and dn["past"][0]["value"] < BG.LOW and all(r["pl"] < 0 for r in first) and all(b < a for a, b in zip(costs, costs[1:])) and dn["n"] >= 2, "٣ لا يكبر أمرٌ بعد خسارة، ونفادُ الرصيد يبدأ دورةً من 250$", ([round(c) for c in costs], dn["past"][:1]))
-cost = [(g["qty"] * (100 * g["est"] + 2.4) if (g := BG.pick(w, w, 7400.0, 11.0)) else 0) for w in range(80, 3000, 7)]
-check(all(a <= b for a, b in zip(cost, cost[1:])), "٣ وكلّما نقص الرصيدُ نقص الأمرُ أو بقي، من 3,000$ إلى 80$", [round(c) for c in cost[::60]])
+cost = [(g["qty"] * (100 * g["est"] + 2.4) if (g := BG.pick(w, w, 7400.0, 11.0)) else 0) for w in range(80, 12000, 7)]
+check(all(a <= b for a, b in zip(cost, cost[1:])), "٣ وكلّما نقص الرصيدُ نقص الأمرُ أو بقي، من 12,000$ إلى 80$", [round(c) for c in cost[::120]])
+check(all(abs(BG.share(w) * w - room(w)) < 1e-6 for w in range(1, 30000, 3)) and [round(BG.share(w), 2) for w in (250, 500, 1000, 2500, 5000, 10000, 20000)] == [.85, .6, .4, .3, .2, .1, .05]
+      and BG.board({**BG.load(), "cash": 5000.0, "rows": [], "pairs": []})["share"] == .2 and [round(y, 2) for _, y in BG.board(BG.load())["ladder"]] == [.6, .4, .3, .2, .1], "٣ وتقلّ الحصّةُ كلّما كبر الرصيد، والشاشةُ تقول حصّةَ الرصيد الآن (‏D1186)")
+ld = src("scripts/research/saqr_paths/share_ladder.py")
+check(str(list(BG.AMOUNT)) in ld, "٣ والسلّمُ هو المقيسُ في ملفّه", BG.AMOUNT)
 row = PL.big(dn)
 check(row["key"] == "big" and row["pl"] == round(sum(r["pl"] for r in dn["rows"] if r.get("pl") is not None), 2) < 0, "٣ وخسارةُ الدورة المنتهية باقيةٌ في سطر المقارنة", row)
 grew = 1.0

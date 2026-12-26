@@ -38,7 +38,7 @@ if base:
             body = body.decode("utf-8", "replace")
             text += body
             todo += ["/assets/" + x for x in re.findall(r"[\w\-.]+\.(?:js|css)", body) if re.search(r"-[\w\-]{8}\.(?:js|css)$", x)]
-    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text and "sqb-way" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
+    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text and "sqb-way" in text and "وتقل الحصة مع نموه" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
 try:
     from app.services import broker_plans as PL
@@ -47,20 +47,27 @@ try:
     st = T.load("own" if T.has_own() else "us")
     v = SP.view(st)
     keys = sorted(r["key"] for r in (v or {"plans": {"rows": []}})["plans"]["rows"])
-    say(keys == ["big", "fast", "flow", "goal", "green", "hunt", "own", "red"], "خططُ محفظة صقر على الخادم", "تعمل" if st.get("on") else "صقر موقوف")
+    say(keys == ["big", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
     by = {r["key"]: r for r in (PL.view() or {"rows": []})["rows"]}
     for x in (v or {"plans": {"rows": []}})["plans"]["rows"]:
         print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · عند الوسيط {by[x['key']]['value']:.2f}" if x["key"] in by else f"الرصيد {x['value']:.2f}")
+    from app.services import plan_gate as PG
+    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "rng", "dip"} and sorted(by) == ["big", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
+    from app.services import broker_cvd as CV
+    from app.services import broker_flow as FL
+    late = [f"{n}: {len(FL.load()['rows']) if n == 'flow' else len(CV.load()['rows']) + len(CV.load()['pairs'])}" for n in ("flow", "cvd")]
+    print("    أوامرُ الدفاتر الموقوفة منذ بدايتها —", " · ".join(late))
     from app.services import broker_goal as GO
     from app.services import saqr_replay as RP
     from app.services import saqr_spread as SS
     for name, g in (("محفظة صقر", (v or {}).get("weekly")), ("الوسيط", GO.view())):
         m = (g or {}).get("week")
-        say(bool(m) and g["start"] == 250 and g["share"] == .85 and abs(m["aim"] - round(m["base"] * 1.1, 2)) < .011, f"خطّةُ الأهداف · {name}", m and f"الرصيد {g['value']:.2f} · هدف الأسبوع {m['aim']:.2f} · يبقى {m['left']:.2f} · أوامر {len(g['rows'])} · {g['why'] or 'بلا سبب'}")
+        say(bool(m) and g["start"] == 250 and .05 <= g["share"] <= .85 and abs(m["aim"] - round(m["base"] * 1.1, 2)) < .011, f"خطّةُ الأهداف · {name}", m and f"الرصيد {g['value']:.2f} · هدف الأسبوع {m['aim']:.2f} · يبقى {m['left']:.2f} · أوامر {len(g['rows'])} · {g['why'] or 'بلا سبب'}")
     from app.services import broker_big as BG
     from app.services import broker_fast as FA
     b = BG.view()
     say(bool(b) and b["start"] == 250 and (BG.SHARE, BG.DOWN) == (.85, .75) and "big" in by and "big" in SP.OWNER, "القاعدةُ الأكبر بـ85٪ · الوسيط ومحفظة صقر", b and f"الرصيد {b['value']:.2f} · الأسبوع {b['week']:+.2f}٪ · أوامر {len(b['rows'])} · {b['why'] or 'بلا سبب'}")
+    say([round(BG.share(w), 2) for w in (250, 500, 1000, 5000, 10000)] == [.85, .6, .4, .2, .1] and len((b or {}).get("ladder") or []) == 5, "وتقلّ الحصّةُ كلّما كبر الرصيد (‏D1186)", b and b["share"])
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)
     aims = [x and x.get("aim") for x in (b, (v or {}).get("big"))]

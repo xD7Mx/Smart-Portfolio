@@ -20,6 +20,7 @@ from functools import lru_cache
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
+from app.services import plan_gate as PG
 
 SYM, FAR, VOL = "SPY", 0.003, "^VIX1D"
 SELL_AT, LAST = "15:55", 4                                             # عقدُ الصندوق يُسلَّم أسهماً فلا يبقى إلى الإغلاق · والدقائقُ الأخيرةُ التي يُعاد فيها إن لم يُبَع
@@ -149,7 +150,7 @@ async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> d
     from app.services.market_data import market_service as M
     from app.services.saqr_range import _today
     day = _today(now)
-    if not clock or not clock[0] + timedelta(minutes=30) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(r["date"] == day for r in d["rows"]):
+    if not PG.allowed("flow") or not clock or not clock[0] + timedelta(minutes=30) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(r["date"] == day for r in d["rows"]):
         return None
     if clock[1] - clock[0] < timedelta(hours=6):                  # نصفُ الجلسة لم يُقس
         return None

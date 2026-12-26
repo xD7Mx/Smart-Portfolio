@@ -19,6 +19,7 @@ from app.services import broker_flow as FL
 from app.services import broker_goal as GO
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
+from app.services import plan_gate as PG
 
 
 def purse(rows: list[dict], start: float) -> dict:
@@ -80,4 +81,5 @@ def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:
     p = FA.plan()
     rows = [*more, {"key": "fast", **_cycles(FA.board(fd), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.board(cd), cd, cd["pairs"], CV.START)},
             *({"key": k, **purse(d["rows"], p["start"]), "off": k == "hunt" and bool(HU.OFF)} for k, d in (("red", cd), ("flow", fl), ("hunt", hu)))]
+    rows = [r for r in rows if r["key"] == "own" or r["open"] or PG.allowed(r["key"])]      # ‏D1185: ما أُوقف لا يُعرض إلا ومركزُه مفتوح
     return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (bool(r.get("off")), not r["n"], -r["pl"], r["key"] != BG.KEY))}

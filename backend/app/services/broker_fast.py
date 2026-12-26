@@ -20,6 +20,7 @@ from functools import lru_cache
 
 from app.services import broker_ibkr as BK
 from app.services import broker_mirror as BM
+from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
@@ -279,6 +280,8 @@ def worth_of(d: dict, px: float) -> float:
 async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tuple[str | None, bool, dict | None]:
     """(سببُ الامتناع، أهو قرارُ الليلة كلِّها، أمرُ الليلة) بمال هذا الدفتر. ‏D1170: لحساب الوسيط ولمحفظة صقر — القرارُ واحدٌ ولكلٍّ دفترُه."""
     from app.services.saqr_rebound import _next_day
+    if not PG.allowed(KEY):
+        return PG.WHY, True, None
     today = RG._today(now)
     x, err = await RG.read(now, clock[1])
     if x is None or x["px"] is None or x["vol"] is None:

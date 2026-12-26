@@ -49,6 +49,9 @@ from app.services import saqr_range as RG           # noqa: E402
 from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_spread as SS          # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)
@@ -433,7 +436,7 @@ check(all(v[0] == 1 for v in why.values()) and why["لونٌ بلا نمط"][1] 
 # ٩ الوصل
 sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx") + src("frontend/src/components/saqr/SaqrPlans.tsx")
 job = sch[sch.index("async def job_cvd_day"):sch.index("async def _saqr_lab")]
-check("CV.step()" in job and "except Exception" in job and 'second=20, timezone="America/New_York"), id="cvd_day"' in sch and '"cvd": CV.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body and 'role={`${id}-cvd`}' in scr and '<PlanBooks d={sl} id="sqb"' in scr
+check("CV.step()" in job and "except Exception" in job and 'second=20, timezone="America/New_York"), id="cvd_day"' in sch and '"cvd": PG.seen(CV.view(), "green", "red")' in src("backend/app/services/saqr_trader.py") and "T.save" not in body and 'role={`${id}-cvd`}' in scr and '<PlanBooks d={sl} id="sqb"' in scr
       and "cvd?: CvdView" in src("frontend/src/components/saqr/saqr.ts"), "٩ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
 check(BM.gat_of("2026-12-29") == "20261229 15:45:00 US/Eastern" and 'r.get("last_min", LAST_MIN)' in src("backend/app/services/broker_hunt.py") and HU.LAST_MIN == 15 and '"take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST' in src("backend/app/services/broker_flow.py"), "٩ب والصيدُ والتدفّقُ بهدفهما ووقت بيعهما كما كانا")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))

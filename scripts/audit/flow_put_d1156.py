@@ -40,6 +40,9 @@ from app.services import live_quote as LQ           # noqa: E402
 from app.services import market_data as MD          # noqa: E402
 from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)
@@ -263,7 +266,7 @@ sch = src("backend/app/scheduler/scheduler.py")
 job = sch[sch.index("async def job_flow_put"):sch.index("async def _saqr_lab")]
 scr = src("frontend/src/components/saqr/SaqrBroker.tsx") + src("frontend/src/components/saqr/SaqrPlans.tsx")
 hu = src("backend/app/services/broker_hunt.py")
-check("FL.step()" in job and "except Exception" in job and 'minute="1-59/5", timezone="America/New_York"), id="flow_put"' in sch and '"flow_put": FL.view()' in src("backend/app/services/saqr_trader.py") and "T.save" not in body
+check("FL.step()" in job and "except Exception" in job and 'minute="1-59/5", timezone="America/New_York"), id="flow_put"' in sch and '"flow_put": PG.seen(FL.view(), "flow")' in src("backend/app/services/saqr_trader.py") and "T.save" not in body
       and 'role={`${id}-flow`}' in scr and '<PlanBooks d={sl} id="sqb"' in scr and re.search(r"flow_put\?: HuntView", src("frontend/src/components/saqr/saqr.ts")) is not None, "٧ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
 check(hu.count('BM.ref("hunt"') == 0 and '"take_x": 0, "stop_x": 0.0, "run_x": RUN' in hu and 'r.get("stop_x", STOP)' in hu and (HU.RUN, HU.STOP) == (1.5, .5), "٧ب والصيدُ بخروجه هو كما قيس")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))

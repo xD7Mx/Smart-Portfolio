@@ -45,6 +45,9 @@ from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_replay as RP          # noqa: E402
 from app.services import saqr_spread as SS          # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 spec = importlib.util.spec_from_file_location("sp_bridge", ROOT / "docker/ibgw/bridge.py")
 BR = importlib.util.module_from_spec(spec)
@@ -113,12 +116,17 @@ check(GO.GOAL * 100 == T.WEEK_STEP == 10 and round(T.week_goal(0)[1], 6) == 10 a
 check(abs(GO.need(250, 250) - 25) < 1e-9 and abs(GO.need(262, 250) - 13) < 1e-9 and abs(GO.need(190, 250) - 19) < 1e-9 and GO.need(276, 250) < 0,
       "١ يُطلب ما بقي من الهدف، وبعد خسارة 60$ يُطلب 19$ من الليلة لا 85$")
 
+def room(w):                                                            # ‏D1186: أكثرُ ما يدخل صفقةً من هذا الرصيد — حسابٌ مستقلٌّ بالدولار لا بالحصّة
+    pts = [(0, 300), (500, 300), (1000, 400), (2500, 750), (5000, 1000), (1e9, 1000)]
+    return min([.85 * w] + [a + (b - a) * (w - x) / (y - x) for (x, a), (y, b) in zip(pts, pts[1:]) if x <= w <= y])
+
+
 # ٢ الاختيارُ مقابل حسابٍ مستقلٍّ يُعدّد كلَّ ما يمكن
 bad, n = [], 0
 for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
     s = RG.VOL_K * vol / 100 / math.sqrt(252)
     for px in (6805.0, 7400.0, 7913.7):
-        for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990):
+        for worth in (60, 95, 130, 180, 250, 320, 480, 700, 990, 3000):
             for gap in (3, 9, .1 * worth, 40, 90):
                 for cash in (worth, worth * .4):
                     n += 1
@@ -131,7 +139,7 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                             for q in range(1, 7):
                                 one = 100 * (c + .02 * w) + 2.4
                                 win = q * (100 * w - one)
-                                if win > 0 and q * one <= .85 * worth + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500:
+                                if win > 0 and q * one <= room(worth) + 1e-6 and q * (100 * top + 2.4) <= cash + 1e-6 and q * 100 * top <= 1500:
                                     opts.append((win >= gap - 1e-6, z, win, q * one, (k, w, q)))
                     good = [o for o in opts if o[0]]
                     if good:

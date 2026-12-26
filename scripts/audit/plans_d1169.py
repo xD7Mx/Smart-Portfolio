@@ -29,6 +29,9 @@ from app.services import broker_flow as FL          # noqa: E402
 from app.services import broker_hunt as HU          # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import broker_plans as PL         # noqa: E402
+from app.services import plan_gate as PG  # noqa: E402
+
+PG.allowed = lambda key: True                                          # ‏D1185: هذا الحارسُ يمتحن طريقَ الشراء نفسَه، والبوّابةُ كما تُنشر في gate_d1185.py
 
 fail = 0
 
