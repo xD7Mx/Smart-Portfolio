@@ -37,22 +37,65 @@ async def main() -> int:
     # ‏D1152: حسابٌ لم يُموَّل قد لا يذكر نقداً ولا عملة — وغيابُها ليس عملةً أخرى
     print("✔ عملةُ الحساب الدولار" if usd else "✘ عملةُ الحساب الأساسيّةُ ليست الدولار — تُغيَّر من إعدادات الحساب قبل الأمر الأوّل" if ccy else "✘ لم يذكر الحسابُ عملةَ نقده — يُسأل من جديدٍ بعد تمويله")
 
+    near: dict = {}
+
+    async def ladder(m: str, right: str) -> dict:
+        ds = await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSP", exchange="SMART", currency="USD", lastTradeDateOrContractMonth=m, right=right, tradingClass="XSP")), 60)
+        return {d.contract.strike: d.contract for d in ds or []}
+
+    def pair(by: dict, k: float, px: float):
+        """أدنى الدرجتين يُشترى وأعلاهما يُباع — أمرٌ واحد."""
+        c = Contract(symbol="XSP", secType="BAG", exchange="SMART", currency="USD")
+        c.comboLegs = [ComboLeg(conId=by[x].conId, ratio=1, action=a, exchange="SMART") for x, a in ((k - 1, "BUY"), (k, "SELL"))]
+        o = LimitOrder("BUY", 1, px)
+        o.tif = "DAY"
+        return c, o
+
     async def day():
         """العقدان معاً كما يرسلهما الوسيط: بوتا XSP لأقرب أجلٍ بعد اليوم من وسط سلّمه، بينهما نقطة — يُباع الأعلى ويُشترى الأدنى."""
         now = dt.datetime.now(dt.timezone.utc).date()
         for n in range(1, 6):
             m = (now + dt.timedelta(days=n)).strftime("%Y%m%d")
-            ds = await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSP", exchange="SMART", currency="USD", lastTradeDateOrContractMonth=m, right="P", tradingClass="XSP")), 60)
-            by = {d.contract.strike: d.contract for d in ds or []}
+            by = await ladder(m, "P")
             two = [k for k in sorted(by) if k - 1 in by]
             if two:
                 break
         k = two[len(two) // 2]
-        c = Contract(symbol="XSP", secType="BAG", exchange="SMART", currency="USD")
-        c.comboLegs = [ComboLeg(conId=by[x].conId, ratio=1, action=a, exchange="SMART") for x, a in ((k - 1, "BUY"), (k, "SELL"))]
-        o = LimitOrder("BUY", 1, -0.1)
+        near.update(m=m, k=k, one=by[k])
+        return pair(by, k, -0.1)
+
+    async def calls():
+        """الربحُ والخسارةُ أنفسُهما بعقدَي كول: يُدفع ثمنُهما كلُّه ولا يُستلم شيء — صلاحيتُهما عند IBKR أدنى بدرجة."""
+        return pair(await ladder(near["m"], "C"), near["k"], 0.9)
+
+    async def single():
+        o = LimitOrder("BUY", 1, 0.5)
         o.tif = "DAY"
-        return c, o
+        return near["one"], o
+
+    async def ask(what):
+        """(الجواب، أسبابُ الرفض) — «ماذا لو» وحدها."""
+        errs.clear()
+        s = None
+        try:
+            order = await what
+            errs.clear()                                          # ‏D1152: ردودُ البحث عن الأجل (أيّامٌ بلا عقود) ليست رفضَ الحساب — كانت تُطبع مكانَه
+            s = await asyncio.wait_for(ib.whatIfOrderAsync(*order), 20)
+        except Exception as e:                                    # noqa: BLE001
+            errs.append((type(e).__name__, ""))
+        return (s if getattr(s, "status", None) else None), errs[:2]
+
+    async def why() -> str:
+        """‏D1187: رُفض العقدان — فأيُّ درجةٍ من الصلاحية تنقص؟ يُسأل عمّا دونهما: شراءُ عقدٍ واحد، ثمّ عقدا الكول."""
+        one, e1 = await ask(single())
+        two, e2 = await ask(calls())
+        print(f"• شراءُ عقدٍ واحد: {'يقبله الحساب' if one else f'لا يقبله — {e1}'}")
+        print(f"• عقدا الكول بالربح والخسارة أنفسِهما: {'يقبلهما الحساب' if two else f'لا يقبلهما — {e2}'}")
+        if two:
+            return "الحسابُ يقبل العقدين إذا دُفع ثمنُهما ولا يقبل بيعَهما — ينقصه الثالثُ من مستويات الخيارات عند IBKR، أو يُنفَّذ بعقدَي الكول بعد اختبارهما"
+        if one:
+            return "الحسابُ يشتري عقداً ولا يقبل معه بيعَ آخر — تُراجَع درجةُ صلاحية الخيارات ونوعُ الحساب"
+        return "الحسابُ لا يقبل أيَّ عقد — صلاحيةُ الخيارات غيرُ مفعَّلة، أو خلوُّه من الرصيد؛ والردُّ لا يفصل بينهما"
 
     async def share(sym: str):
         d = await asyncio.wait_for(ib.reqContractDetailsAsync(Stock(sym, "SMART", "USD")), 30)
@@ -62,19 +105,14 @@ async def main() -> int:
         return d[0].contract, o
 
     bad = int(not usd)
-    for name, ask, must, yes in (("العقدان على S&P 500 في أمرٍ واحد", day(), True, "يقبلهما الحسابُ معاً"),
-                                 ("TQQQ", share("TQQQ"), False, "يقبل الحسابُ شراءَه في مزاد الإغلاق"), ("UPRO", share("UPRO"), False, "يقبل الحسابُ شراءَه في مزاد الإغلاق")):
-        errs.clear()
-        s = None
-        try:
-            order = await ask
-            errs.clear()                                          # ‏D1152: ردودُ البحث عن الأجل (أيّامٌ بلا عقود) ليست رفضَ الحساب — كانت تُطبع مكانَه
-            s = await asyncio.wait_for(ib.whatIfOrderAsync(*order), 20)
-        except Exception as e:                                    # noqa: BLE001
-            errs.append((type(e).__name__, ""))
-        if not getattr(s, "status", None):
+    for name, what, must, yes in (("العقدان على S&P 500 في أمرٍ واحد", day(), True, "يقبلهما الحسابُ معاً"),
+                                  ("TQQQ", share("TQQQ"), False, "يقبل الحسابُ شراءَه في مزاد الإغلاق"), ("UPRO", share("UPRO"), False, "يقبل الحسابُ شراءَه في مزاد الإغلاق")):
+        s, no = await ask(what)
+        if not s:
             bad += must
-            print(f"{'✘' if must else '•'} {name}: لا يقبله الحسابُ — {errs[:2]}" + ("" if must else " · ولا يلزم قبل بلوغ مسار الارتداد بدايتَه"))
+            print(f"{'✘' if must else '•'} {name}: لا يقبله الحسابُ — {no}" + ("" if must else " · ولا يلزم قبل بلوغ مسار الارتداد بدايتَه"))
+            if must and near:
+                print("← " + await why())
             continue
         print(f"✔ {name}: {yes}")
         fee = fee_of(s)

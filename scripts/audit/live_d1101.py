@@ -448,7 +448,7 @@ EXP = (TODAY + LC.dt.timedelta(days=2)).strftime("%Y%m%d")         # وغداً 
 ASKED: list = []
 
 
-def ask(fee, reject=None, ccy="USD"):
+def ask(fee, reject=None, ccy="USD", but=()):
     class Ev(list):
         def __iadd__(self, f):
             self.append(f)
@@ -466,11 +466,11 @@ def ask(fee, reject=None, ccy="USD"):
         async def reqContractDetailsAsync(self, c):
             if getattr(c, "secType", "") == "OPT":                # ‏D1139: سلّمُ بوت XSP لأجلٍ واحد غيرُ مرتَّب، وفيه درجةٌ بلا جارتها
                 ASKED.append(c.lastTradeDateOrContractMonth)
-                if c.lastTradeDateOrContractMonth != EXP or c.right != "P":
+                if c.lastTradeDateOrContractMonth != EXP:
                     for f in self.errorEvent:                     # ‏D1152: كما يردّ IBKR على يومٍ بلا عقود
                         f(1, 200, "No security definition has been found for the request")
                     return []
-                return [NS(contract=NS(**{**vars(c), "strike": k, "conId": int(k)})) for k in (727.0, 720.0, 726.0, 728.0)]
+                return [NS(contract=NS(**{**vars(c), "strike": k, "conId": int(k) + 1000 * (c.right == "C")})) for k in (727.0, 720.0, 726.0, 728.0)]
             return [NS(contract=c)]
 
         async def reqHistoricalDataAsync(self, c, *a):
@@ -478,7 +478,8 @@ def ask(fee, reject=None, ccy="USD"):
 
         async def whatIfOrderAsync(self, c, o):
             ASKED.append((c.symbol, c.secType if hasattr(c, "comboLegs") else "", [(x.conId, x.action) for x in getattr(c, "comboLegs", [])], o.lmtPrice < 0, o.action, o.totalQuantity, o.orderType, o.tif))
-            if reject == c.symbol:
+            kind = "one" if not hasattr(c, "comboLegs") else "call" if c.comboLegs[0].conId > 1000 else "put"
+            if reject == c.symbol and kind not in but:
                 for f in self.errorEvent:
                     f(1, 201, "Order rejected - reason: No trading permission. Settled cash 200.55 USD")
                 return NS(status="", commission=None, minCommission=None)
@@ -508,6 +509,13 @@ check(n[0] == 0 and "• UPRO: لا يقبله" in n[1] and "✔ TQQQ" in n[1] a
       "٧ب والمسؤولُ عنه بوتا XSP المتجاوران لأقرب جلسةٍ بعد اليوم (يُباع الأعلى)، ونقصُ صلاحية صندوقٍ يُقال ولا يمنع البداية — الارتدادُ لا يعمل قبل 400$", asked_[2])
 check("No security definition" not in x_[1] and "permission" in x_[1] and bare[0] == 1 and "لم يذكر الحسابُ عملةَ نقده" in bare[1] and "ليست الدولار" not in bare[1],
       "٧ج سببُ الرفض المطبوع ردُّ الحساب نفسِه لا أيّامُ البحث بلا عقود، وحسابٌ لم يذكر عملتَه لا يُقال إنّها غيرُ الدولار (‏D1152)", bare[1].splitlines()[0])
+# ٧د ‏D1187 (المالك 2026-12-26: «لم تحاول أن تختبره بنفسك»): رُفض العقدان ⇒ يُسأل عمّا دونهما فيُعرف الناقص — ولا يُسأل شيءٌ منه وهما مقبولان
+ASKED.clear()
+lv = {n: ask(2.29, "XSP", but=b) for n, b in (("كول", ("one", "call")), ("واحد", ("one",)), ("لا شيء", ()))}
+sub = [y for y in ASKED if isinstance(y, tuple) and y[0] == "XSP"][:3]
+check(all(y[0] == 1 and "✘ العقدان" in y[1] for y in lv.values()) and "ينقصه الثالثُ من مستويات الخيارات" in lv["كول"][1] and "تُراجَع درجةُ صلاحية الخيارات" in lv["واحد"][1] and "صلاحيةُ الخيارات غيرُ مفعَّلة" in lv["لا شيء"][1]
+      and [(y[1], y[2], y[3]) for y in sub] == [("BAG", [(727, "BUY"), (728, "SELL")], True), ("", [], False), ("BAG", [(1727, "BUY"), (1728, "SELL")], False)] and "عقدا الكول" not in t[1] and not any(re.search(r"200\.55|2\.29", y[1]) for y in lv.values()),
+      "٧د رفضُ العقدين يُتبع بسؤالين يسمّيان الناقص: شراءُ عقدٍ واحد، ثمّ عقدا الكول بالربح والخسارة أنفسِهما (‏D1187)", {n: y[1].split("← ")[-1].splitlines()[0][:60] for n, y in lv.items()})
 
 # ٨ التطبيق
 from app.core.config import settings          # noqa: E402
