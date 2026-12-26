@@ -73,7 +73,7 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
     big: { n: 2, value: 312.4, start: 250, goal: 1000, share: 0.85, rate: [1.7, 4.8], aim: { value: 326.7, left: 14.3, was: 297 }, on: true, why: null, week: 15.7, pct: 25, weeks: [{ w: "2026-12-21", pct: 14.5 }, { w: "2026-12-14", pct: -70.2 }], past: [{ n: 1, end: "2026-12-16", value: 74.6, how: "out" }], rows: [{ date: "2026-12-29", exp: "2026-12-30", k: 7360, w: 2, qty: 1, state: "held", px: 1.74, paid: null, pl: null }, { date: "2026-12-28", exp: "2026-12-29", k: 7340, w: 2, qty: 1, state: "done", px: 1.72, paid: 200, pl: 25.6 }] },
     /* ‏D1160 */
     cvd: { n: 2, start: 250, value: 289.6, green: { n: 1, wins: 1, pl: 39.6 }, red: { n: 1, wins: 0, pl: -81.3 }, why: null, past: [{ n: 1, end: "2026-12-28", value: 14.6, how: "out" }],
-      rows: [{ date: "2026-12-31", side: "green", by: "div", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
+      rows: [{ date: "2026-12-31", side: "green", by: "QQQ", k: 7360, state: "held", px: 1.58, qty: 1, paid: null, pl: null }, { date: "2026-12-30", side: "red", k: 734, state: "closed", px: 0.8, qty: 1, paid: 0, pl: -81.3 },
         { date: "2026-12-29", side: "green", k: 7340, state: "done", px: 1.58, qty: 1, paid: 200, pl: 39.6 }] },
     plans: { start: 250, goal: 1000, rows: PLANS.v },
     /* ‏D1130 */
@@ -292,7 +292,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     return { head: t(c.querySelector("header, .su-fold-h")), sum: [...c.querySelectorAll('[data-role="sqb-cvd-sum"] > div')].map(t), rows: [...c.querySelectorAll('[data-role="sqb-cvds"] li')].map(t), hue: hue.length === 3 && hue[0] === hue[2] && hue[0] !== hue[1], past: t(c.querySelector('[data-role="sqb-cvd-past"]')),
       last: t(c.querySelector(".su-exit")), over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
   if (SHOTS) await page.locator('[data-role="sqb-cvd"]').screenshot({ path: `${SHOTS}/sqb-cvd-${theme}.png` }).catch(() => {});
-  say(cv && /^مسار\s*CVD D7M\s*\$289\.60\s*من\s*\$250\.00$/.test(cv.head) && /\+\$39\.60\s*رابحة 1 من 1$/.test(cv.sum[0]) && /-\$81\.30\s*رابحة 0 من 1$/.test(cv.sum[1]) && cv.rows.length === 3 && /7,360/.test(cv.rows[0]) && /تباعد RSI · الكلفة \$158\.00\s*بانتظار الحسم$/.test(cv.rows[0]) && !/تباعد/.test(cv.rows[2])
+  say(cv && /^مسار\s*CVD D7M\s*\$289\.60\s*من\s*\$250\.00$/.test(cv.head) && /\+\$39\.60\s*رابحة 1 من 1$/.test(cv.sum[0]) && /-\$81\.30\s*رابحة 0 من 1$/.test(cv.sum[1]) && cv.rows.length === 3 && /7,360/.test(cv.rows[0]) && /إشارة QQQ · الكلفة \$158\.00\s*بانتظار الحسم$/.test(cv.rows[0]) && !/إشارة/.test(cv.rows[1])
       && /^بوت\s*SPY\s*عند\s*734/.test(cv.rows[1]) && /-\$81\.30\s*لم يدفع$/.test(cv.rows[1]) && /\+\$39\.60\s*دفع \$200\.00$/.test(cv.rows[2]) && cv.hue && /الدورات السابقة/.test(cv.past) && /نيويورك/.test(cv.last) && cv.over <= 1 && cv.font >= 9.5 && cv.align === "right",
     `${label}: ٦ح ‏D1160 «مسار CVD D7M»: رصيدُ الأخضر من بدايته، ونتيجةُ الأحمر وحدَها، وكلُّ يومٍ بلونه وكلفته ونتيجته`, JSON.stringify(cv));
   /* ‏D1171: خطّةُ الأهداف — هدفُ الشهر وما بقي منه بشريطه من رصيد أوّل الشهر، وأوامرُها، والأشهرُ السابقة بنتيجتها */

@@ -53,7 +53,7 @@ function Cvd({ d, usd, susd, role, bare }: Cash & { d: CvdView; role: string; ba
             <li key={`${r.date}-${r.side}`} className="bk-row" data-state={r.state}>
               {r.side === "green" ? <Idx /> : <CompanyLogo symbol="SPY" size={38} />}
               <span><b><i className={`sqb-hue ${r.side}`} aria-hidden />{r.side === "green" ? <><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</> : <>بوت <Num v="SPY" /> عند <Num v={r.k.toLocaleString("en-US")} /></>}</b>
-                <small>{dayMonth(r.date)}{r.by === "div" && <> · تباعد <Num v="RSI" /></>}{r.px != null && <> · {bare && r.side === "green" ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+                <small>{dayMonth(r.date)}{r.side === "green" && r.by && <> · إشارة <Num v={r.by} /></>}{r.px != null && <> · {bare && r.side === "green" ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
               <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{!r.paid ? "لم يدفع" : r.side === "green" ? <>دفع <Num v={usd(r.paid)} /></> : <>بِيع بـ<Num v={usd(r.paid)} /></>}</small></> : <small>{(r.side === "green" ? NIGHT : HUNT)[r.state]}</small>}</span>
             </li>
           ))}
@@ -64,7 +64,7 @@ function Cvd({ d, usd, susd, role, bare }: Cash & { d: CvdView; role: string; ba
           <ul className="bk-rows">{d.past.map(p => <li key={p.n} className="bk-row flat"><span><b>الدورة <Num v={`${p.n}`} /></b><small>{ENDED[p.how]} · {dayMonth(p.end)}</small></span><span className="e">{p.value == null ? <NA /> : <b className={tone(p.value - d.start)}><Num v={usd(p.value)} /></b>}</span></li>)}</ul>
         </Fold>
       )}
-      <p className="su-exit">{d.why || "الأخضر لون المؤشر قبل الظهر بتوقيت نيويورك، أو تباعد RSI مع الترند في أسبوع صاعد حتى الثانية، ويشتري عقدين على S&P 500 حتى الإغلاق. والأحمر عقد بوت واحد في أسبوع هابط، ونتيجته منفصلة عن الرصيد."}</p>
+      <p className="su-exit">{d.why || "الأخضر اختراق صاعد على شارت نصف الساعة في SPY أو QQQ مع لون المؤشر الأخضر، قبل الظهر بتوقيت نيويورك، ويشتري عقدين على S&P 500 عند السعر الحالي حتى الإغلاق. والأحمر عقد بوت واحد في أسبوع هابط، ونتيجته منفصلة عن الرصيد."}</p>
     </Box>
   );
 }

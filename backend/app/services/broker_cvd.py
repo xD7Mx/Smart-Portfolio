@@ -2,15 +2,15 @@
 
 المالك 2026-12-24: «لو كان اخضر يقدم الكول على البوت او العكس… والهدف هو تغليب الايام الرابحة على الخاسرة»، ثمّ «ابنِ مسار CVD D7M».
 
-القاعدةُ مجمَّدةٌ كما قيست (‏H178 — ‏scripts/research/saqr_paths/cvd_pair.py): أوّلُ شمعةٍ بين 10:10 و12:00 يجتمع فيها لونُ CVD على 30 دقيقة بهايكن آشي، ودلتا اليوم في جهته وقوّتُها مثلُ
-ونصفُ وسيطها في الوقت نفسِه من آخر أربعين يوماً، وخمسٌ على الأقلّ من القراءات السبع (المحور والأطر). وأوّلُ لونٍ في اليوم وحدَه.
-- أخضر ⇐ عقدا XSP معاً لليوم نفسِه، تحت السعر بنصف ما بقي من حركة اليوم، إلى الإغلاق الرسميّ بلا أمر بيع: يربح ما لم يهبط المؤشّرُ دون الحدّ. عرضُه نقطتان ما كفى الرصيد، ثمّ نقطة.
-- أحمر ⇐ بوتٌ واحدٌ على SPY ليومه دون السعر 0.25٪، بلا هدفٍ ولا وقف، ويُباع قبل الإغلاق بخمس دقائق (وعقدُ الصندوق يُسلَّم أسهماً، فلا يبقى إلى الانتهاء).
-- والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابطٌ بهايكن آشي حتى إغلاق أمس (‏D1161 — شرطُ المالك «الاطار الاسبوعي… وتحته نستهدف البوت»، ‏H183): في الأسبوع الصاعد خسر البوتُ في أربعٍ من خمس عيّنات، ومتوسّطُه ‏−10٪.
-- ومن الأخضر أيضاً الدايفرجنسُ الخفيُّ مع الترند (‏D1162 — المالك «ادخل مؤشر rsi المدمج مع الترند… والدايفرجنس» ثمّ «أي شي يفيد وينجح اضفه بشكل مباشر»، ‏H185): قاعان صاعدان في السعر وRSI عند
-  الثاني أدنى، والسعرُ فوق متوسّط 200 شمعة على 5 دقائق، والأسبوعُ صاعد، حتى 13:55. وأوّلُ أخضرَ من الإشارتين يشتري العقدين نفسَهما، وأحمرُ الأسبوع الصاعد لا يمنعه.
+- أخضر ⇐ نمطُ الاختراق على شارت نصف الساعة ومعه لونُ CVD (‏D1182 — المالك 2026-12-26: «نحن نكتشف نمط وبامكاننا تقويته بانفسنا سواء سعره او وقته او بيعه»، ‏H229 —
+  ‏scripts/research/saqr_paths/rival_day.py): على SPY أو QQQ بهايكن آشي يقطع متوسّطُ شمعتين متوسّطَ 42 صعوداً، ثمّ يتجاوز السعرُ قمّةَ شمعة القطع قبل كسر قاعها، ولونُ CVD على
+  30 دقيقة أخضر، بين 10:05 و12:00. وأوّلُ الصندوقين يشتري عقدَي XSP معاً لليوم نفسِه، حدُّهما عند السعر الحالي، إلى الإغلاق الرسميّ بلا أمر بيع. عرضُه نقطتان ما كفى الرصيد، ثمّ نقطة.
+- وكان الأخضرُ قبله لونَ اليوم أو الدايفرجنسَ الخفيّ بحدٍّ أبعد (‏D1160 · ‏D1162): ربح بالثمن المحسوب، وخسر بالثمن الذي يطلبه السوقُ فعلاً في الفترات الأربع كلِّها (2007–2026) — فتوقّف.
+- أحمر ⇐ أوّلُ شمعةٍ بين 10:10 و12:00 يجتمع فيها لونُ CVD على 30 دقيقة بهايكن آشي، ودلتا اليوم في جهته وقوّتُها مثلُ ونصفُ وسيطها في الوقت نفسِه من آخر أربعين يوماً، وخمسٌ على
+  الأقلّ من القراءات السبع (‏H178 — ‏cvd_pair.py): بوتٌ واحدٌ على SPY ليومه دون السعر 0.25٪، بلا هدفٍ ولا وقف، ويُباع قبل الإغلاق بخمس دقائق (وعقدُ الصندوق يُسلَّم أسهماً، فلا يبقى).
+- والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابطٌ بهايكن آشي حتى إغلاق أمس (‏D1161 — شرطُ المالك «الاطار الاسبوعي… وتحته نستهدف البوت»، ‏H183). وأوّلُ الإشارتين في اليوم وحدَها.
 - ورصيدُ الـ250$ للأخضر، ونتيجةُ الأحمر تُعدّ وحدَها: ثمنُ البوت من مال الأخضر استنزف 250$ في ستٍّ من كلّ عشر بداياتٍ بدل اثنتين ونصف. ومتى نفد الرصيدُ سُجّلت الدورةُ وبدأت التالية من 250$.
-- هامشُ الأخضر ضيّق، وثمنُه في القياس محسوب: فما زاد فوقه على ربحه المقيس في السنوات التي لم تُرَ (‏OVER) لا يُدفع، ويُسجَّل المحسوبُ بجانب المنفَّذ.
+- وثمنُه المحسوبُ يُسجَّل بجانب المنفَّذ، ولا يُدفع فوقه أكثرُ من خمسة دولاراتٍ لكلّ نقطةٍ من العرض (‏OVER): عندها يبقى الربحُ المقيسُ موجباً في الفترات الأربع.
 - للتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّه الربط. وعقداه لليوم نفسِه قد يقاصّان عقودَ الامتحان المنتهيةَ اليوم — فيُنقصهما كلُّ دفترٍ قبل أن يقرأ مراكزَه (‏SS.others).
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+from bisect import bisect_right
 from datetime import datetime, timedelta
 from statistics import median
 
@@ -31,10 +32,12 @@ from app.services import saqr_spread as SS
 FROM, TO = 610, 720                                                    # أوّلُ إغلاق شمعةٍ يُسأل عنده وآخرُه، بدقائق اليوم في نيويورك
 NEED, TIMES = 5, 1.5                                                   # صافي القراءات السبع · قوّةُ الدلتا من وسيطها
 BACK, LEAST, FULL = 40, 20, 77                                         # أيّامُ الوسيط (ومزوّدُ الشموع يعطي ستّين)، وأقلُّ ما يكفي منها، وشموعُ اليوم الكامل
-START, WIDTHS, FAR, OVER = 250.0, (2, 1), .5, .025                     # بدايةُ الرصيد · عرضُ العقدين · بُعدُ الحدّ بما بقي من حركة اليوم · الزيادةُ على المحسوب لكلّ نقطة
+START, WIDTHS, OVER = 250.0, (2, 1), .05                               # بدايةُ الرصيد · عرضُ العقدين · أقصى الزيادة على المحسوب لكلّ نقطة
 LOW = 90.0                                                             # دون هذا لا يكفي لأصغر أمر
 RED, SELL_AT, LAST = .0025, "15:55", 4                                 # البوت: بُعدُه، ووقتُ بيعه، والدقائقُ الأخيرةُ التي يُعاد فيها إن لم يُبَع
-DIV_TO, RSI, TREND, LEFT, RIGHT, GAP = 835, 14, 200, 3, 2, (5, 40)     # الدايفرجنس: آخرُ إغلاقٍ له · RSI والمتوسّط · القاعُ أدنى من ثلاثٍ قبله واثنتين بعده · ما بين القاعين
+NQ = "QQQ"
+AT, FAST, SLOW, TILL = 605, 2, 42, 120                                 # النمط: أوّلُ إغلاقٍ يُقبل (وآخرُه ‏TO) · المتوسّطان بشموع نصف الساعة · أقصى انتظار التجاوز بشموع الخمس
+STEP = {FL.SYM: .00214, NQ: .0025}                                     # حدُّ الإلغاء دون قاع شمعة القطع
 WEEKS = 8                                                              # أقلُّ ما يُقرأ به لونُ الأسبوع، وعنده يذوب أثرُ أوّل شمعة
 LATE_S, SEND_S, FEE_S = 11 * 60, 5 * 60, 180                           # إشارةٌ فات سعرُها · أمرٌ لم يصل · أقصى انتظارٍ لخبر العمولة
 _BUSY = asyncio.Lock()
@@ -110,8 +113,12 @@ def _force(day: dict, upto: int) -> list[float | None]:
     return out
 
 
-def _colors(D: dict) -> list[tuple]:
-    """لونُ CVD على 30 دقيقة بهايكن آشي عند إغلاق كلّ شمعةٍ منها: (الوقت، 1 أخضر و‎−1 أحمر)."""
+def _days(bars: list[dict] | dict, now: datetime) -> dict:
+    return bars if isinstance(bars, dict) else FL.days(bars, now)     # وما قُرئ مرّةً لا يُعاد
+
+
+def _half(D: dict) -> dict:
+    """شموعُ نصف الساعة متّصلةً عبر الأيّام: {وقتُ إغلاقها: (الافتتاح، الأعلى، الأدنى، الإغلاق، الحجم)}."""
     G: dict = {}
     for d in sorted(D):
         for t in sorted(D[d]):
@@ -120,7 +127,12 @@ def _colors(D: dict) -> list[tuple]:
             end = t.replace(hour=0, minute=0) + timedelta(minutes=600 + 30 * m)
             g = G.get(end)
             G[end] = (o, h, lo, c, v) if g is None else (g[0], max(g[1], h), min(g[2], lo), c, g[4] + v)
-    out, cum, op, hc = [], 0.0, None, 0.0
+    return G
+
+
+def _colors(D: dict) -> list[tuple]:
+    """لونُ CVD على 30 دقيقة بهايكن آشي عند إغلاق كلّ شمعةٍ منها: (الوقت، 1 أخضر و‎−1 أحمر)."""
+    G, out, cum, op, hc = _half(D), [], 0.0, None, 0.0
     for end in sorted(G):
         was, cum = cum, cum + delta(*G[end])
         op, hc = (was if op is None else (op + hc) / 2), (was + cum) / 2
@@ -131,7 +143,7 @@ def _colors(D: dict) -> list[tuple]:
 def week(bars: list[dict], now: datetime) -> int:
     """لونُ هايكن آشي لشمعة الأسبوع كما تُرى في الشارت عند إغلاق أمس: 1 صاعد و‎−1 هابط، و0 لا يُعرف."""
     from app.services.market_session import NY
-    D, today, W = FL.days(bars, now), now.astimezone(NY).date(), {}
+    D, today, W = _days(bars, now), now.astimezone(NY).date(), {}
     for d in sorted(D):
         if d < today and len(D[d]) >= FULL:
             x = [D[d][t] for t in sorted(D[d])]
@@ -149,7 +161,7 @@ def week(bars: list[dict], now: datetime) -> int:
 
 def look(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float | None, str | None]:
     """(إغلاقُ أوّل شمعةٍ اكتمل فيها لونُ اليوم، 1 أخضر و‎−1 أحمر، سعرُ SPY عندها، سببُ التعذّر)."""
-    D = FL.days(bars, now)
+    D = _days(bars, now)
     if err := FL.short(D, now):
         return None, 0, None, err
     ds, n = sorted(D), (TO - 570) // 5
@@ -170,41 +182,53 @@ def look(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float |
     return None, 0, None, None
 
 
-def hidden(bars: list[dict], now: datetime) -> list[tuple]:
-    """شموعُ اليوم التي اكتمل عندها دايفرجنسٌ خفيٌّ صاعدٌ مع الترند: (إغلاقُها، سعرُ SPY) — كما في القياس (‏rsi_trend.read)."""
+def wave(bars: list[dict], now: datetime, sym: str) -> list[tuple]:
+    """شموعُ الخمس دقائق التي اكتمل عندها النمطُ اليومَ ولونُ CVD أخضر: (إغلاقُها، سعرُ الصندوق) — كما في القياس (‏rival_day.alerts)."""
     from app.services.market_session import NY
-    D, today = FL.days(bars, now), now.astimezone(NY).date()
-    seq = [(t, *D[d][t]) for d in sorted(D) if d == today or len(D[d]) >= FULL for t in sorted(D[d])]
-    lo, c, n = [x[3] for x in seq], [x[4] for x in seq], len(seq)
-    if n <= TREND:
+    today = now.astimezone(NY).date()
+    D = {d: x for d, x in _days(bars, now).items() if d == today or len(x) >= FULL}
+    seq = [(t, *D[d][t]) for d in sorted(D) for t in sorted(D[d])]
+    G = _half(D)
+    ends = [e for e in sorted(G) if e <= seq[-1][0]] if seq else []   # المكتملةُ وحدَها
+    if len(ends) <= SLOW:
         return []
-    ema, rsi, up, dn = c[0], [50.0] * n, 0.0, 0.0
-    trend = [False] * n
-    for i in range(1, n):
-        ema += 2 / (TREND + 1) * (c[i] - ema)
-        trend[i], g = c[i] > ema, c[i] - c[i - 1]
-        a = 1 / min(i, RSI)                                           # متوسّطٌ بسيطٌ لأوّل أربع عشرة، ثمّ وايلدر
-        up, dn = up + a * (max(g, 0) - up), dn + a * (max(-g, 0) - dn)
-        if i >= RSI:
-            rsi[i] = 100 - 100 / (1 + up / dn) if dn > 0 else 100.0
-    P = [i for i in range(LEFT, n - RIGHT) if lo[i] <= min(lo[i - LEFT:i]) and lo[i] < min(lo[i + 1:i + RIGHT + 1])]
-    hit = [b + RIGHT for a, b in zip(P, P[1:]) if GAP[0] <= b - a <= GAP[1] and lo[b] > lo[a] and rsi[b] < rsi[a] and trend[b + RIGHT]]
-    return [(seq[i][0], c[i]) for i in hit if seq[i][0].date() == today]
+    col, fo, hc, e1, e2, was, out = _colors(D), 0.0, 0.0, 0.0, 0.0, True, []
+    at = [x[0] for x in seq]
+    for i, end in enumerate(ends):
+        o, h, lo, c, _ = G[end]
+        fo, hc = ((o + c) / 2 if i == 0 else (fo + hc) / 2), (o + h + lo + c) / 4
+        top, low = max(h, fo, hc), min(lo, fo, hc)
+        mid = (fo + top + low + hc) / 4
+        e1, e2 = (mid, mid) if i == 0 else (e1 + 2 / (FAST + 1) * (mid - e1), e2 + 2 / (SLOW + 1) * (mid - e2))
+        up, was = e1 > e2 and not was and i >= SLOW, e1 > e2
+        if not up:
+            continue
+        j = bisect_right(at, end)
+        for t, _, hi, dn, x, _ in seq[j:j + TILL]:
+            if dn <= low * (1 - STEP[sym]):
+                break
+            if hi > top:
+                if t.date() == today and next(s for e, s in reversed(col) if e <= t) > 0:
+                    out.append((t, x))
+                break
+    return sorted(out)
 
 
-def first(bars: list[dict], now: datetime) -> tuple[datetime | None, int, float | None, str, int, str | None]:
-    """إشارةُ اليوم: (وقتُها، الجهة، سعرُ SPY، ‏cvd أو ‏div، لونُ الأسبوع، سببُ التعذّر) — وبلا وقتٍ تبقى الجهةُ لونَ اليوم الذي لم يُشترَ."""
-    at, side, c, err = look(bars, now)
-    w = 0 if err else week(bars, now)
-    if err or (side < 0 and w < 0):
-        return at, side, c, "cvd", w, err
-    got = [(at, c, "cvd")] if side > 0 else []
-    if w > 0:
-        got += [(t, x, "div") for t, x in hidden(bars, now) if FROM <= t.hour * 60 + t.minute <= DIV_TO]
-    if not got:
-        return None, side, None, "", w, None
-    t, x, by = min(got, key=lambda g: g[0])                           # واللونُ أوّلاً متى اجتمعا
-    return t, 1, x, by, w, None
+def first(bars: list[dict], now: datetime, nq: list[dict] | None = None) -> tuple[datetime | None, int, float | None, str, int, str | None]:
+    """إشارةُ اليوم: (وقتُها، الجهة، سعرُ صندوقها، ‏SPY أو QQQ للأخضر و‏cvd للأحمر، لونُ الأسبوع، سببُ التعذّر) — وبلا وقتٍ تبقى الجهةُ لونَ اليوم الذي لم يُشترَ."""
+    D, N = _days(bars, now), _days(nq or [], now)
+    at, side, c, err = look(D, now)
+    if err:
+        return None, 0, None, "", 0, err
+    w, got = week(D, now), []
+    for sym, b in ((FL.SYM, D), (NQ, N)):
+        got += [(t, 1, x, sym) for t, x in wave(b, now, sym) if AT <= t.hour * 60 + t.minute <= TO][:1]
+    if side < 0 and w < 0:
+        got.append((at, -1, c, "cvd"))
+    if got:
+        t, s, x, by = min(got, key=lambda g: g[0])
+        return t, s, x, by, w, None
+    return None, side, None, "", w, FL.short(N, now) and "شموع QQQ ناقصة"
 
 
 # ══ الثمن ══
@@ -223,9 +247,9 @@ def pair(x: float, k: int, w: float, wide: int) -> float:
 
 
 def choose(px: float, vol: float, hours: float, cash: float) -> dict | None:
-    """الحدُّ والعرضُ والثمنُ لأمر الأخضر — أعرضُ ما يكفيه الرصيد."""
+    """الحدُّ والعرضُ والثمنُ لأمر الأخضر: الحدُّ أقربُ درجةٍ إلى السعر الحالي، والعرضُ أكبرُ ما يكفيه الرصيد."""
     x, w = px / 10, FL.span(vol, hours)
-    k = round(x * math.exp(-FAR * w))
+    k = round(x)
     for wide in WIDTHS:
         est = pair(x, k, w, wide)
         cap = min(math.floor((est + OVER * wide) * 100 + 1e-9) / 100, wide - .01)
@@ -358,11 +382,11 @@ async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> t
     day = RG._today(now)
     if not clock or clock[1] - clock[0] < timedelta(hours=6):     # نصفُ الجلسة لم يُقس
         return None
-    if not clock[0] + timedelta(minutes=FROM - 570) <= now < clock[0] + timedelta(minutes=DIV_TO - 570 + 15) or any(x["date"] == day for x in d["days"]):
+    if not clock[0] + timedelta(minutes=AT - 570) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(x["date"] == day for x in d["days"]):
         return None
-    bars = await asyncio.wait_for(M.get_bars(FL.SYM, "5m"), 40) or []
-    at, side, c, by, wk, err = first(bars, now)
-    over = now >= clock[0] + timedelta(minutes=(DIV_TO if wk > 0 or err else TO) - 570 + 6)   # الدايفرجنسُ لا يُنتظر إلا في أسبوعٍ صاعد
+    bars, nq = await asyncio.wait_for(asyncio.gather(M.get_bars(FL.SYM, "5m"), M.get_bars(NQ, "5m"), return_exceptions=True), 40)
+    at, side, c, by, wk, err = first(bars if isinstance(bars, list) else [], now, nq if isinstance(nq, list) else [])
+    over = now >= clock[0] + timedelta(minutes=TO - 570 + 6)
     x = {"date": day, "side": side, "at": at.isoformat() if at else None, "c": c, "by": by}
     if at is None:
         none = "شموع SPY ناقصة." if not wk else "اللون أحمر والأسبوع صاعد، فلا شراء." if side < 0 else "لم تكتمل إشارة اليوم، فلا شراء."

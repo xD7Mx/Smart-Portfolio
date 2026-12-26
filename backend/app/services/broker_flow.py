@@ -15,6 +15,7 @@ import asyncio
 import math
 import os
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
@@ -62,17 +63,25 @@ def _ema(x: list[float], n: int) -> list[float]:
     return y
 
 
-def days(bars: list[dict], now: datetime) -> dict:
-    """شموعُ الجلسة الرسميّة المكتملةُ وحدها: {اليوم: {إغلاقُ الشمعة: (الافتتاح، الأعلى، الأدنى، الإغلاق، الحجم)}}."""
+@lru_cache(maxsize=12000)                                              # ‏D1182: ستّون جلسةً لصندوقين تُقرأ كلَّ خمس دقائق، والوقتُ نصٌّ واحدٌ يتكرّر
+def _ny(s: str) -> datetime | None:
+    """إغلاقُ الشمعة بتوقيت نيويورك من وقتها كما يكتبه المزوّدُ بتوقيت الرياض — وNone خارجَ الجلسة الرسميّة."""
     from zoneinfo import ZoneInfo
 
     from app.services.market_session import NY
-    D: dict = {}
+    t = datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Asia/Riyadh")).astimezone(NY)
+    return t + timedelta(minutes=5) if 570 <= t.hour * 60 + t.minute < 960 else None
+
+
+def days(bars: list[dict], now: datetime) -> dict:
+    """شموعُ الجلسة الرسميّة المكتملةُ وحدها: {اليوم: {إغلاقُ الشمعة: (الافتتاح، الأعلى، الأدنى، الإغلاق، الحجم)}} — والوقتُ من المزوّد بتوقيت الرياض."""
+    from app.services.market_session import NY
+    D, now = {}, now.astimezone(NY)
     for b in bars:
-        t = datetime.strptime(str(b["date"])[:16], "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Asia/Riyadh")).astimezone(NY)
+        t = _ny(str(b["date"])[:16])
         v = [b.get(k) for k in ("open", "high", "low", "close")]
-        if 570 <= t.hour * 60 + t.minute < 960 and t + timedelta(minutes=5) <= now and all(isinstance(x, (int, float)) and x > 0 for x in v):
-            D.setdefault(t.date(), {})[t + timedelta(minutes=5)] = (*map(float, v), float(b.get("volume") or 0))
+        if t and t <= now and all(isinstance(x, (int, float)) and x > 0 for x in v):
+            D.setdefault(t.date(), {})[t] = (*map(float, v), float(b.get("volume") or 0))
     return D
 
 

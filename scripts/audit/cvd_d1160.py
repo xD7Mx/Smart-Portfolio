@@ -8,11 +8,11 @@
   ٣ الأخضر: أمرٌ واحدٌ بعقدي XSP لليوم نفسِه، ويُحسم بالإغلاق الرسميّ بلا بيع، والرصيدُ يزيد وينقص بقدره
   ٤ الأحمر: بوتٌ واحدٌ على SPY بلا هدفٍ ولا وقف، ويُباع 15:55، ولا يمسّ رصيدَ الأخضر
   ٥ ما زاد ثمنُه لا يُدفع، وما تأخّر خبرُه لا يُختلق، ومتى نفد الرصيدُ طُويت الدورة
-  ٦ لا شراءَ بلا لونٍ مكتمل ولا بعد فواته ولا في نصف الجلسة ولا بشموعٍ ناقصة ولا بسعرٍ قديم
+  ٦ لا شراءَ بلا إشارةٍ مكتملة ولا بعد فواته ولا في نصف الجلسة ولا بشموعٍ ناقصة ولا بسعرٍ قديم
   ٧ إيقافُ المالك أو فكُّ الربط أو الحسابُ الأساسيّ: لا أمر، والمعلَّقُ يُلغى
   ٨ عقداه المنتهيان اليومَ لا يُربكان الامتحانَ ولا الخطّةَ السريعة ولا محفظةَ صقر
   ٩ وظيفةٌ مستقلّة، ودفترٌ وحدَه، وتعرضه شاشةُ الوسيط، والصيدُ والتدفّقُ على حالهما
-  ١١ (‏D1162) والدايفرجنسُ الخفيُّ مع الترند يشتري كالأخضر: شموعُه هي نفسُها في القياس والخادم، في أسبوعٍ صاعدٍ وحدَه وحتى 13:55، وأوّلُ إشارةٍ وحدَها
+  ١١ (‏D1182) والأخضرُ نمطُ الاختراق على شارت نصف الساعة لـSPY أو QQQ ومعه لونُ CVD: شموعُه هي نفسُها في القياس والخادم، من 10:05 إلى 12:00، وحدُّه عند السعر الحالي؛ واللونُ وحدَه لا يشتري
   ١٠ (‏D1161) والأحمرُ لا يُشترى إلا وأسبوعُ المؤشّر هابط: لونُ الأسبوع هو نفسُه في القياس والخادم، والأخضرُ على حاله
 
     python3 scripts/audit/cvd_d1160.py
@@ -26,6 +26,7 @@ import os
 import random
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -114,7 +115,7 @@ for seed in range(60):
     else:
         diff.append((seed, want, t, s, err))
 check(same == 60 and min(said.values()) >= 8, "١ لونُ اليوم ووقتُه وسعرُه هي نفسُها في القياس والخادم", f"{same} من 60 · أخضر {said[1]} أحمر {said[-1]} بلا لون {said[0]}" + (f" — {diff[:2]}" if diff else ""))
-check((CV.NEED, CV.TIMES) == W.signal.__defaults__[:2] and (CV.FROM, CV.TO) == (570 + 5 * (W.LO + 1), 570 + 5 * W.HI) and W.pair.__defaults__[0] == CV.FAR and "round(px * .9975)" in src("scripts/research/saqr_paths/cvd_pair.py") and CV.RED == .0025,
+check((CV.NEED, CV.TIMES) == W.signal.__defaults__[:2] and (CV.FROM, CV.TO) == (570 + 5 * (W.LO + 1), 570 + 5 * W.HI) and "round(px * .9975)" in src("scripts/research/saqr_paths/cvd_pair.py") and CV.RED == .0025,
       "١ب وثوابتُها واحدة")
 b = walk(7)
 A = np.array([[x["open"], x["high"], x["low"], x["close"], x["volume"]] for x in b]).reshape(-1, 78, 5)
@@ -130,13 +131,13 @@ bad = []
 for h in (.7, 1.0, 1.7, 2.5):
     for v in (9.5, 14.0, 27.0):
         w, x = FL.span(v, h), 738.0
-        k = round(x * np.exp(-.5 * w))
+        k = round(x)
         for wd in (1, 2):
-            c, _ = W.pair(np.array([[[x] * 5] * 78]), np.full((1, 78), x), np.full((1, 78), w), np.array([0]), np.array([10]), x, wd)
+            c, _ = W.pair(np.array([[[x] * 5] * 78]), np.full((1, 78), x), np.full((1, 78), w), np.array([0]), np.array([10]), x, wd, 0)
             if abs((c[0] - W.FEE) / 100 - CV.pair(x, k, w, wd)) > 1e-9 or CV.choose(7380.0, v, h, 250.0)["k"] != k:
                 bad.append((h, v, wd))
 g2, g1, g0 = (CV.choose(7380.0, 11.0, 1.0, c) for c in (250.0, 120.0, 60.0))
-check(not bad and (g2["w"], g1["w"], g0) == (2, 1, None) and g2["cap"] <= g2["est"] + .051 and g1["cap"] <= g1["est"] + .031, "٢ والحدُّ والثمنُ ثمنُ القياس، والعرضُ بقدر الرصيد", (g2, g1))
+check(not bad and (g2["w"], g1["w"], g0) == (2, 1, None) and .09 < g2["cap"] - g2["est"] < .106 and .04 < g1["cap"] - g1["est"] < .056, "٢ والحدُّ والثمنُ ثمنُ القياس، والعرضُ بقدر الرصيد", (g2, g1))
 
 
 class Account:
@@ -195,7 +196,12 @@ def ledger(**kw):
     return st
 
 
-def run(A, bars, day=DAY, start="09:31", stop="16:00", st=None, before=None, fresh=True, vol=11.0, close=None, lag=0, old=0):
+@lru_cache(maxsize=None)
+def when(s):
+    return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=RYD).astimezone(UTC)
+
+
+def run(A, bars, day=DAY, start="09:31", stop="16:00", st=None, before=None, fresh=True, vol=11.0, close=None, lag=0, old=0, nq=None):
     """يومٌ كامل: وظيفةُ الخمس دقائق، ثمّ دقائقُ الإغلاق وما بعده بوظيفتها."""
     if fresh and os.path.exists(CV._path()):
         os.remove(CV._path())
@@ -205,8 +211,8 @@ def run(A, bars, day=DAY, start="09:31", stop="16:00", st=None, before=None, fre
     now, end = at(day, start), at(day, stop)
 
     async def get(sym, tf):
-        assert (sym, tf) == ("SPY", "5m")
-        return [b for b in bars if dt.datetime.strptime(b["date"], "%Y-%m-%d %H:%M").replace(tzinfo=RYD) <= now - dt.timedelta(minutes=lag)]
+        assert sym in ("SPY", "QQQ") and tf == "5m"
+        return [b for b in (bars if sym == "SPY" else flat if nq is None else nq) if when(b["date"]) <= now - dt.timedelta(minutes=lag)]
 
     async def quotes(syms):
         px, t = (await get("SPY", "5m"))[-1]["open"], now.timestamp() - 5 - old
@@ -228,18 +234,19 @@ def run(A, bars, day=DAY, start="09:31", stop="16:00", st=None, before=None, fre
     return CV.load()
 
 
+Kof = lambda t: (t.astimezone(NY).hour * 60 + t.astimezone(NY).minute - 575) // 5   # noqa: E731
 up, down, flat = walk(3, tail=SHAPE[0]), walk(3, tail=SHAPE[1], drift=-.0008), walk(3, tail=lambda k: .0006 if k % 2 else -.0006)
-tg, sg, cg, _ = CV.look(up, at(DAY, "16:00"))
-tr, sr, cr, _ = CV.look(down, at(DAY, "16:00"))
-check((sg, sr) == (1, -1), "٣ يومُ صعودٍ أخضر ويومُ هبوطٍ أحمر", (tg.astimezone(NY).strftime("%H:%M"), tr.astimezone(NY).strftime("%H:%M")))
+tg, sg, cg, by_, _, _ = CV.first(up, at(DAY, "16:00"), flat)
+tr, sr, cr, _, _, _ = CV.first(down, at(DAY, "16:00"), flat)
+check((sg, sr, by_) == (1, -1, "SPY"), "٣ يومُ صعودٍ أخضر ويومُ هبوطٍ أحمر", (tg.astimezone(NY).strftime("%H:%M"), tr.astimezone(NY).strftime("%H:%M")))
 
 # ٣ الأخضر
 A, st = Account(), ledger()
 frozen = copy.deepcopy({k: v for k, v in st.items() if k != "bk_meta"})
 d = run(A, up, st=st, stop="15:00")
 r, buys = d["pairs"][0], [o for o in A.log if o["side"] == "BUY"]
-check(len(A.log) == len(buys) == len(d["pairs"]) == 1 and not d["rows"] and buys[0]["sec"] == "SPR" and buys[0]["ref"] == f"saqr:cvd:{DAY}-g:in" and buys[0]["expiry"] == "20261229" and buys[0]["qty"] == 1 and buys[0]["strike"] - buys[0]["low"] == 2
-      and r["at"] == tg.isoformat() and dt.datetime.fromisoformat(r["opened"]) - tg == dt.timedelta(seconds=80) and r["state"] == "held" and d["cash"] == round(250 - 100 * r["px"] - 2.4, 2), "٣ب أمرٌ واحدٌ بعقدي XSP لليوم نفسِه، في الدقيقة التالية للّون", (r["k"], r["est"], r["cap"], r["px"], d["cash"]))
+check(len(A.log) == len(buys) == len(d["pairs"]) == 1 and not d["rows"] and buys[0]["sec"] == "SPR" and buys[0]["ref"] == f"saqr:cvd:{DAY}-g:in" and buys[0]["expiry"] == "20261229" and buys[0]["qty"] == 1 and buys[0]["strike"] - buys[0]["low"] == 2 and abs(r["k"] - r["spx"] / 10) <= .5
+      and r["at"] == tg.isoformat() and dt.datetime.fromisoformat(r["opened"]) - tg == dt.timedelta(seconds=80) and r["state"] == "held" and d["cash"] == round(250 - 100 * r["px"] - 2.4, 2), "٣ب أمرٌ واحدٌ بعقدي XSP لليوم نفسِه، في الدقيقة التالية للإشارة، والحدُّ عند السعر الحالي", (r["k"], r["est"], r["cap"], r["px"], d["cash"]))
 v = CV.view()
 check(v["value"] == 250.0 and v["green"]["n"] == 0 and v["rows"][0]["side"] == "green" and v["rows"][0]["k"] == r["k"] * 10, "٣ج ورصيدُه في الشاشة لا ينقص بما دُفع في عقدين قائمين")
 win = run(A, up, st=st, start="15:01", stop="16:50", fresh=False, close=(r["k"] + 3) * 10)
@@ -329,10 +336,10 @@ d = run(A, up, start=late, stop="13:00")
 none["فات سعرُها"] = (len(A.log), len(d["pairs"]), d["why"])
 A = Account()
 none["تاريخٌ قصير"] = (len(A.log), len(run(A, up[-78 * 18:], stop="13:00")["pairs"]))
-check(all(v[0] == 0 for v in none.values()) and none["بلا لون"][1] == 0 and none["نصفُ جلسة"][1] == 0 and "فات" in none["فات سعرُها"][2], "٦ ولا شراءَ بلا لونٍ مكتمل، ولا بعد فواته، ولا بشموعٍ أو سعرٍ قديم، ولا في نصف الجلسة", none)
+check(all(v[0] == 0 for v in none.values()) and none["بلا لون"][1] == 0 and none["نصفُ جلسة"][1] == 0 and "فات" in none["فات سعرُها"][2], "٦ ولا شراءَ بلا إشارةٍ مكتملة، ولا بعد فواته، ولا بشموعٍ أو سعرٍ قديم، ولا في نصف الجلسة", none)
 A = Account()
 d = run(A, up)
-check(len(A.log) == 1 and len(d["days"]) == 1, "٦ب وأوّلُ لونٍ في اليوم وحدَه — أمرٌ واحدٌ ولو بقي اللونُ ساعاتٍ")
+check(len(A.log) == 1 and len(d["days"]) == 1, "٦ب وأوّلُ إشارةٍ في اليوم وحدَها — أمرٌ واحدٌ ولو بقي اللونُ ساعاتٍ")
 
 # ٧ الإيقاف
 off = {}
@@ -384,53 +391,44 @@ check(CV.look(rise, at(DAY, "16:00"))[1] == -1 and CV.week(rise, at(DAY, "11:00"
 got = []
 for g in (-.004, .004):
     A = Account()
-    got.append((len(run(A, walk(3, tail=SHAPE[0], drift=g), stop="13:00")["pairs"]), len(A.log)))
-check(got == [(1, 1), (1, 1)] and CV.week(up[-78 * 30:], at(DAY, "11:00")) == 0, "١٠ج والأخضرُ يُشترى في الأسبوعين، وتاريخٌ أقصرُ من ثمانية أسابيع لا يُقرأ منه لون", got)
+    got.append((len(run(A, flat if g < 0 else walk(3, tail=SHAPE[4], drift=g), stop="13:00", nq=up)["pairs"]), len(A.log), CV.week(flat if g < 0 else walk(3, tail=SHAPE[4], drift=g), at(DAY, "11:00"))))
+check(got == [(1, 1, -1), (1, 1, 1)] and CV.week(up[-78 * 30:], at(DAY, "11:00")) == 0, "١٠ج والأخضرُ يُشترى في الأسبوعين، وتاريخٌ أقصرُ من ثمانية أسابيع لا يُقرأ منه لون", got)
 
-# ١١ الدايفرجنس الخفيّ مع الترند
-import rsi_trend as RT                               # noqa: E402
-import inspect                                       # noqa: E402
-Kof = lambda t: (t.astimezone(NY).hour * 60 + t.astimezone(NY).minute - 575) // 5   # noqa: E731
-same, hits, pick, seen = 0, 0, {}, []
-for seed in range(36):
-    d_ = (.002, -.002)[seed % 4 == 3]
-    b = walk(seed, drift=d_)
-    X = np.array([[x["open"], x["high"], x["low"], x["close"], x["volume"]] for x in b])
-    F, _ = RT.read(X[:, 1], X[:, 2], X[:, 3], np.sign(X[:, 3] - RT.ema(X[:, 3], 200)), L=3, keep=1)
-    want, end = [k for k in range(78) if F["DH2"][-78:][k] > 0], at(DAY, "16:00")
-    got = CV.hidden(b, end)
-    ok = [Kof(t) for t, _ in got] == want and all(abs(c - X[-78 + k, 3]) < 1e-9 for (_, c), k in zip(got, want))
+# ١١ (‏D1182) النمط
+import rival_day as RD                               # noqa: E402
+end = at(DAY, "16:00")
+same, hits, seen = 0, 0, []
+for seed in range(48):
+    b, sym = walk(seed, tail=SHAPE[(0, 2, 4)[seed % 3]], drift=(-.002, .002)[seed % 2]), ("SPY", "QQQ")[seed // 2 % 2]
+    A = np.array([[x["open"], x["high"], x["low"], x["close"], x["volume"]] for x in b]).reshape(-1, 78, 5)
+    Z, la = W.M.bars(A, 6)
+    col = np.sign(W.M.color(Z)[0][la])[-1]
+    want = [int(k) for d_, k, _ in RD.alerts(A, step=RD.STEP[sym]) if int(d_) == len(A) - 1 and col[int(k)] > 0]
+    got = CV.wave(b, end, sym)
+    ok = [Kof(t) for t, _ in got] == want and all(abs(c - A[-1, k, 3]) < 1e-9 for (_, c), k in zip(got, want))
     same, hits = same + ok, hits + len(want)
-    seen += [] if ok else [(seed, want, [Kof(t) for t, _ in got])]
-    if not want or len(pick) == 3:
-        continue
-    (t_, s_, _, _), w_, in_ = CV.look(b, end), CV.week(b, end), [k for k in want if W.LO <= k < 53]
-    kind = "بعد الظهر" if in_ and in_[0] > 31 and not s_ and w_ > 0 else "بعد أحمر" if in_ and s_ < 0 and w_ > 0 and in_[0] > Kof(t_) else "فات" if not in_ and max(want) >= 53 and not s_ and w_ > 0 else None
-    if kind and kind not in pick:
-        pick[kind] = (b, in_[0] if in_ else None)
-check(same == 36 and hits >= 15, "١١ شموعُ الدايفرجنس هي نفسُها في القياس والخادم", f"{same} من 36 يوماً، فيها {hits}" + (f" — {seen[:2]}" if seen else ""))
-sg_, rs_ = inspect.signature(RT.read).parameters, src("scripts/research/saqr_paths/cvd_pair.py")
-rs_ = rs_[rs_.index("def path()"):rs_.index("def main()")]
-check((CV.RSI, CV.RIGHT, CV.GAP) == (sg_["p"].default, sg_["R"].default, sg_["gap"].default) and "RT.ema(X[:, 3], 200)), L=3, keep=1)" in rs_ and (CV.TREND, CV.LEFT) == (200, 3) and "dv[:, 53:] = False" in rs_ and CV.DIV_TO == 570 + 5 * 53
-      and not CV.hidden(walk(1)[:150], at(DAY, "16:00")), "١١ب وثوابتُه واحدة، وتاريخٌ قصيرٌ لا يُقرأ منه")
-got = {}
-for kind in ("بعد الظهر", "بعد أحمر", "فات"):
-    b, k = pick.get(kind, (None, None))
-    if b is None:
-        got[kind] = None
-        continue
-    A = Account()
-    d = run(A, b, stop="14:30")
-    p = d["pairs"][0] if d["pairs"] else {}
-    got[kind] = (len(A.log), p.get("by"), None if not p else Kof(dt.datetime.fromisoformat(p["at"])) - k, len(d["days"]), d["why"])
-    if kind == "بعد الظهر":
-        got["الشاشة"], keep_w = CV.view()["rows"][0]["by"], CV.week
-        CV.week = lambda bars, now: -1                            # الشموعُ نفسُها والأسبوعُ هابط
-        A = Account()
-        d = run(A, b, stop="12:12")
-        got["هابط"], CV.week = (len(A.log), len(d["pairs"]), len(d["days"]), d["why"]), keep_w
-check(got["بعد الظهر"] == (1, "div", 0, 1, None) and got["بعد أحمر"] == (1, "div", 0, 1, None) and got["الشاشة"] == "div", "١١ج ويشتري أمراً واحداً ولو بعد الظهر أو بعد أحمرِ أسبوعٍ صاعد", {k: got[k] for k in ("بعد الظهر", "بعد أحمر")})
-check(got["هابط"][:3] == (0, 0, 1) and got["فات"] and got["فات"][:2] == (0, None) and got["فات"][3] == 1, "١١د ولا شراءَ به في أسبوعٍ هابطٍ ولا بعد 13:55، ولا يُنتظر في الهابط", {k: got[k] for k in ("هابط", "فات")})
+    seen += [] if ok else [(seed, sym, want, [Kof(t) for t, _ in got])]
+check(same == 48 and hits >= 15, "١١ شموعُ النمط هي نفسُها في القياس والخادم على الصندوقين", f"{same} من 48 يوماً، فيها {hits}" + (f" — {seen[:2]}" if seen else ""))
+a_, g_ = RD.alerts.__defaults__, src("scripts/research/saqr_paths/rival_day.py")
+check(a_[:5] == (6, 1, CV.FAST, CV.SLOW, True) and a_[6] * 6 == CV.TILL and a_[7] == 0 and {k: RD.STEP[k] for k in CV.STEP} == CV.STEP and (CV.AT, CV.TO) == (570 + 5 * (RD.LO + 1), 570 + 5 * 30) and "def go(nm, hi=30, off=0.0, wd=2" in g_
+      and CV.OVER == SS.REACH and not CV.wave(walk(1)[:300], end, "SPY") and not CV.wave([], end, "QQQ"), "١١ب وثوابتُه واحدة، وتاريخٌ قصيرٌ لا يُقرأ منه")
+cases = {                                                         # (شموع SPY، شموع QQQ) ⇐ (الأوامر، الجهة، من أشار، خانتُه)
+    "من SPY": (up, flat, (1, "pairs", "SPY", 12)), "من QQQ": (flat, up, (1, "pairs", "QQQ", 12)), "أسبقُهما": (up, walk(4, tail=SHAPE[0], drift=.002), (1, "pairs", "QQQ", 6)),
+    "لونٌ بلا نمط": (walk(3, tail=SHAPE[0], drift=.002), flat, (0, None, None, None)), "قبل 10:05": (walk(18, tail=SHAPE[0], drift=.002), flat, (0, None, None, None)),
+    "بعد 12:00": (flat, walk(3, tail=SHAPE[2], drift=-.002), (0, None, None, None)), "بعد أحمرِ أسبوعٍ صاعد": (walk(9, tail=SHAPE[2], drift=.002), flat, (1, "pairs", "SPY", 24)),
+    "بعد أحمرِ أسبوعٍ هابط": (walk(2, tail=SHAPE[2], drift=-.002), flat, (1, "rows", "red", 7)), "بلا شموع QQQ": (up, [], (1, "pairs", "SPY", 12)), "ولا إشارةَ بلا QQQ": (flat, [], (0, None, None, None))}
+told, why = {}, {}
+for name, (b, q_, want) in cases.items():
+    A = Account(ask=.8, bid=.02)
+    d = run(A, b, stop="12:12", nq=q_)
+    row = (d["pairs"] or d["rows"] or [None])[0]
+    n_ = len([o for o in A.log if o["side"] == "BUY"])
+    told[name] = (n_, "pairs" if d["pairs"] else "rows" if d["rows"] else None, None if row is None else row.get("by", "red"), None if row is None else Kof(dt.datetime.fromisoformat(row["at"])))
+    why[name] = (len(d["days"]), d["why"])
+    if name == "من QQQ":
+        told["الشاشة"] = CV.view()["rows"][0]["by"]
+check(told.pop("الشاشة") == "QQQ" and all(told[k] == v[2] for k, v in cases.items()), "١١ج أوّلُ الصندوقين يشتري أمراً واحداً، ولونٌ بلا نمطٍ أو نمطٌ خارج وقته لا يشتري", {k: v for k, v in told.items() if v != cases[k][2]} or told)
+check(all(v[0] == 1 for v in why.values()) and why["لونٌ بلا نمط"][1] == "لم تكتمل إشارة اليوم، فلا شراء." and why["ولا إشارةَ بلا QQQ"][1] == "شموع QQQ ناقصة.", "١١د واليومُ يُختم بعد 12:00 بسببه، وغيابُ شموع QQQ يُقال ولا يمنع SPY", why)
 
 # ٩ الوصل
 sch, body, scr = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/broker_cvd.py"), src("frontend/src/components/saqr/SaqrBroker.tsx") + src("frontend/src/components/saqr/SaqrPlans.tsx")
@@ -439,6 +437,6 @@ check("CV.step()" in job and "except Exception" in job and 'second=20, timezone=
       and "cvd?: CvdView" in src("frontend/src/components/saqr/saqr.ts"), "٩ وظيفةٌ مستقلّةٌ كلَّ خمس دقائق، وتعرضه شاشةُ الوسيط")
 check(BM.gat_of("2026-12-29") == "20261229 15:45:00 US/Eastern" and 'r.get("last_min", LAST_MIN)' in src("backend/app/services/broker_hunt.py") and HU.LAST_MIN == 15 and '"take_x": 0, "stop_x": 0.0, "gat": SELL_AT, "last_min": LAST' in src("backend/app/services/broker_flow.py"), "٩ب والصيدُ والتدفّقُ بهدفهما ووقت بيعهما كما كانا")
 rows = next(v for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list))
-check(any(h["id"] == "H178" and "D1160" in str(h) for h in rows), "٩ج وفرضيّتُه في السجلّ")
+check(all(any(h["id"] == i and d in str(h) for h in rows) for i, d in (("H178", "D1160"), ("H229", "D1182"))), "٩ج وفرضيّتاه في السجلّ")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)
