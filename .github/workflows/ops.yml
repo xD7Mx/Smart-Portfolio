@@ -513,7 +513,7 @@ jobs:
             ibkr_measure)
               # ‏D1098: القياسُ حيث البيانات — حاويةٌ عابرةٌ من صورة البوّابة نفسِها تقرأ الشموعَ المحفوظة للقراءة وحدها وتطبع النتيجةَ لا البيانات
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py|rival_day.py|radar_hist.py|flow_iv.py|dip_day.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
+              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py|rival_day.py|rival_mix.py|radar_hist.py|flow_iv.py|dip_day.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
               bash scripts/ops/mem_gate.sh 300 "القياس $P" 60 || exit 1
               docker run --rm -i --network none -m 400m --entrypoint python -v "$HOME/ibkr_bars":/d:ro -v "$PWD/scripts/research/saqr_paths":/r:ro -w /r sp_ibgw:local - < "scripts/research/saqr_paths/$P" ;;
             ibkr_archive)
