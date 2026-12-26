@@ -179,7 +179,7 @@ def others(me: str, exp: str) -> list[tuple]:
         return []
     out = [] if me == "test" else [(r["k"], WIDE, 1) for r in BX.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out += [(r["k"], r["w"], r["qty"]) for b in (FA, GO, BG) if me != b.KEY for r in b.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
-    out += [(r["k"], r["w"], r["qty"]) for r in CV.load()["pairs"] if r["exp"] == exp and r["state"] == "held"]
+    out += [(r["k"], r["w"], r["qty"]) for r in (*CV.load()["pairs"], *BG.load()["pairs"]) if r["exp"] == exp and r["state"] == "held"]
     out += [] if me == "main" else [(s["k"], s["w"], int(p["qty"])) for p in RG.mine(T.load()) if p.get("bk") and p["expiry"] == exp for s in p["sides"] if s.get("w")]
     return out
 
@@ -219,7 +219,7 @@ def _marks(exp: str) -> tuple[dict, set]:
     from app.services import broker_fast as FA
     from app.services import broker_goal as GO
     from app.services import saqr_trader as T
-    out = {r["ref"]: (r["k"], r.get("w", WIDE)) for d in (BX.load()["rows"], FA.load()["rows"], GO.load()["rows"], BG.load()["rows"], CV.load()["pairs"]) for r in d if r["exp"] == exp and r.get("ref")}
+    out = {r["ref"]: (r["k"], r.get("w", WIDE)) for d in (BX.load()["rows"], FA.load()["rows"], GO.load()["rows"], BG.load()["rows"], CV.load()["pairs"], BG.load()["pairs"]) for r in d if r["exp"] == exp and r.get("ref")}
     q = T.load().get("rng_q") or {}
     mine = {g["ref"]: (g["k"], g["w"]) for g in q.get("legs") or [] if g.get("w") and g.get("ref")} if q.get("exp") == exp else {}
     return {**out, **mine}, set(mine) if (q.get("bk") or {}).get("state") == "retry" else set()

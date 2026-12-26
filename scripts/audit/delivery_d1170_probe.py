@@ -62,7 +62,7 @@ try:
     b = BG.view()
     say(bool(b) and b["start"] == 250 and (BG.SHARE, BG.DOWN) == (.85, .75) and "big" in by and "big" in SP.OWNER, "القاعدةُ الأكبر بـ85٪ · الوسيط ومحفظة صقر", b and f"الرصيد {b['value']:.2f} · الأسبوع {b['week']:+.2f}٪ · أوامر {len(b['rows'])} · {b['why'] or 'بلا سبب'}")
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
-    say(shown == [[2.1, 3.7]] * 2, "النموُّ المعروضُ بعد تصحيحه (‏D1177) في الشاشتين", shown)
+    say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)
     aims = [x and x.get("aim") for x in (b, (v or {}).get("big"))]
     say(all(a and abs(a["value"] - x["value"] - a["left"]) < .011 and 0 < a["left"] <= x["value"] * .1001 for a, x in zip(aims, (b, (v or {}).get("big")))), "هدفُ الأسبوع بالدولار في الموضعين (‏D1179)", aims)
     wk = ((T.view("us") or {}).get("goals") or {}).get("week") or {}

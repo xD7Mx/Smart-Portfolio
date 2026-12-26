@@ -192,6 +192,11 @@ async def cvd(now: datetime | None = None) -> None:
                 _buy(d, r, CV._cost)
             save("cvd", d)
         await _follow("cvd", now, clock)
+        d = load("big")                                           # ‏D1183: وأمرُ النهار في الخطّة المعتمدة
+        if _on() and (r := await BG.lead(d, now, clock)):
+            BG.enter(d, r)
+            _buy(d, r, CV._cost)
+            save("big", d)
 
 
 def _buy(d: dict, r: dict, cost) -> None:

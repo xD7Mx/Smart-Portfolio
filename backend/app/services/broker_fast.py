@@ -89,7 +89,7 @@ def board(d: dict) -> dict:
 
 def told(rows: list[dict]) -> list[dict]:
     """آخرُ خمسة أوامرَ كما تعرضها الشاشة."""
-    return [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in rows[:-6:-1]]
+    return [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl"), **({"by": r["by"]} if r.get("by") else {})} for r in rows[:-6:-1]]
 
 
 def halted(me=_ME) -> list[str]:

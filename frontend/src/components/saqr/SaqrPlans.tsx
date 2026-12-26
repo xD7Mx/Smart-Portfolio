@@ -76,10 +76,10 @@ function Nights({ rows, usd, susd, role, bare }: Cash & { rows: FastView["rows"]
   return rows.length > 0 ? (
       <ul className="bk-rows" data-role={`${role}s`}>
         {rows.map(r => (
-          <li key={r.date} className="bk-row" data-state={r.state}>
+          <li key={r.date + (r.by || "")} className="bk-row" data-state={r.state}>
             <Idx />
             <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-              <small>جلسة {dayMonth(r.exp)}{r.px != null && <> · {bare ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
+              <small>جلسة {dayMonth(r.exp)}{r.by && <> · إشارة <Num v={r.by} /></>}{r.px != null && <> · {bare ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
             <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
           </li>
         ))}
@@ -164,9 +164,9 @@ function BigLog({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string;
 function Way({ d, m, usd, role }: { d: BigView; m?: RngMeta | null; usd: Cash["usd"]; role: string }) {
   const r = d.rows[0], at = r?.state === "held" ? 3 : r?.state === "sent" || r?.state === "retry" ? 2 : 1, lv = rngLevels(m), spx = <Num v="S&P 500" />;
   const steps: [string, ReactNode][] = [
-    ["الإشارة", at > 1 ? "تحققت" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="200" /> جلسة</>],
-    ["الشراء", at === 3 ? <>عقدان بـ<Num v={usd((r.px || 0) * 100 * r.qty)} /></> : at === 2 ? NIGHT[r.state] : <>عقدان بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، قبيل إغلاق {lv?.next && lv.day ? <>جلسة {dayMonth(lv.day)}</> : "الجلسة"}</>],
-    ["الحسم", at === 3 ? <>ربح كامل عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى، بإغلاق {dayMonth(r.exp)}</> : "بإغلاق الجلسة التالية"],
+    ["الإشارة", at > 1 ? "تحققت" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : <>{lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="20" /> جلسة</>}{d.lead && <>، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة</>}</>],
+    ["الشراء", at === 3 ? <>عقدان بـ<Num v={usd((r.px || 0) * 100 * r.qty)} /></> : at === 2 ? NIGHT[r.state] : <>عقدان بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، قبيل إغلاق {lv?.next && lv.day ? <>جلسة {dayMonth(lv.day)}</> : "الجلسة"}{d.lead && <>، وبـ<Num v={`${Math.round(d.lead * 100)}%`} /> نهاراً</>}</>],
+    ["الحسم", at === 3 ? <>ربح كامل عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى، بإغلاق {dayMonth(r.exp)}</> : d.lead ? "بإغلاق الجلسة التالية، والنهاري بإغلاق يومه" : "بإغلاق الجلسة التالية"],
   ];
   return (
     <ol className="sqb-way" data-role={`${role}-way`} data-at={at}>
@@ -195,7 +195,7 @@ function Big({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
     <Box role={role} name={<>القاعدة الأكبر <Tag /></>} of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
       <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
-      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقدين على <Num v="S&P 500" /> بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، ويُحسمان بإغلاق الجلسة التالية.</>}</p>
+      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقدين على <Num v="S&P 500" /> بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، ويُحسمان بإغلاق الجلسة التالية.{d.lead && <> ونهاراً تشتري عقدين لليوم نفسه بـ<Num v={`${Math.round(d.lead * 100)}%`} /> على الأكثر عند اختراق صاعد في أسبوع بلا إشارة.</>}</>}</p>
     </Box>
   );
 }

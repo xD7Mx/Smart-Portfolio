@@ -534,6 +534,11 @@ async def job_cvd_day():
         await CV.step()
     except Exception as e:
         logger.error(f"مسارُ CVD: {type(e).__name__} {e}")
+    try:                                                          # ‏D1183: ثمّ الخطّةُ المعتمدة — النمطُ نفسُه في أسبوعٍ بلا ليلة إشارة
+        from app.services import broker_big as BG
+        await BG.step()
+    except Exception as e:
+        logger.error(f"القاعدةُ الأكبر نهاراً: {type(e).__name__} {e}")
     await _saqr_plans("cvd")
 
 

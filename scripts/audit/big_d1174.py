@@ -215,7 +215,7 @@ check(all((735, 2, 1) in SS.others(x, D0) for x in ("fast", "goal", "main", "tes
 
 # ٦
 code = re.sub(r'""".*?"""', "", src("backend/app/services/broker_big.py"), flags=re.S)
-check(SP.OWNER["big"] is BG and not re.findall(r"T\.save|BM\.|saqr_plans|telegram|notify", code), "٦ والقرارُ واحدٌ للموضعين، ولا يكتب في محفظة صقر ولا يُشعِر")
+check(SP.OWNER["big"] is BG and not re.findall(r"T\.save|BM\.(?!ref\(|enabled\()|saqr_plans|telegram|notify", code), "٦ والقرارُ واحدٌ للموضعين، ولا يكتب في محفظة صقر ولا يُشعِر")
 own0 = {"us": {**ledger(), "market": "us", "on": True}}                  # noqa: F821
 T.load, T.has_own, CONF, BK.configured = lambda market="us": own0["us"], lambda: False, BK.configured, lambda: False
 if os.path.exists(SP._path("big")):
@@ -244,7 +244,7 @@ got = round(250 + sum((r.get("paid") or 0) - FA._cost(r) for r in pb["rows"]), 2
 check((a["k"], a["w"], a["qty"], a["px"]) == (b["k"], b["w"], b["qty"], b["est"]) and a["state"] == "done" and a["pl"] > 0 and abs(pb["cash"] - got) < .01 and len({r["date"] for r in pb["rows"]}) == len(pb["rows"]), "٦ وفي محفظة صقر تشتري ما يشتريه الوسيطُ بسعره المحسوب من 250$، ويُحسم بالإغلاق الرسميّ", (a["k"], a["w"], a["qty"], a["pl"], seen_cash))
 BK.configured = CONF
 BG.save({**BG.load(), "rows": []})
-check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and (BG.view()["start"], BG.view()["share"], BG.view()["rate"]) == (250, .85, [2.1, 3.7]), "٦ وتظهر بلوحتها وسطرها في المقارنة، ومعها حصّتُها ونموُّها المقيس")
+check(BG.view() and any(r["key"] == "big" for r in PL.view()["rows"]) and (BG.view()["start"], BG.view()["share"], BG.view()["rate"]) == (250, .85, [2.8, 6.7]), "٦ وتظهر بلوحتها وسطرها في المقارنة، ومعها حصّتُها ونموُّها المقيس")
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]

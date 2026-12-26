@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import sys
 from bisect import bisect_right
 from datetime import datetime, timedelta
 from statistics import median
@@ -41,6 +42,7 @@ STEP = {FL.SYM: .00214, NQ: .0025}                                     # حدُ�
 WEEKS = 8                                                              # أقلُّ ما يُقرأ به لونُ الأسبوع، وعنده يذوب أثرُ أوّل شمعة
 LATE_S, SEND_S, FEE_S = 11 * 60, 5 * 60, 180                           # إشارةٌ فات سعرُها · أمرٌ لم يصل · أقصى انتظارٍ لخبر العمولة
 _BUSY = asyncio.Lock()
+_ME = sys.modules[__name__]                                            # ‏D1183: وأمرُ النمط في الخطّة المعتمدة يمشي بهذه الخطوات نفسِها بدفترها (‏me)
 
 
 def _path() -> str:
@@ -63,7 +65,7 @@ def save(d: dict, path: str | None = None) -> None:
 
 
 def _of(d: dict, *states: str) -> list[dict]:
-    return [r for r in d["pairs"] if r["state"] in states]
+    return [r for r in d.get("pairs") or [] if r["state"] in states]
 
 
 def _cost(r: dict) -> float:
@@ -246,11 +248,11 @@ def pair(x: float, k: int, w: float, wide: int) -> float:
     return _opt(x, k - wide, w, True) - _opt(x, k, w, True) + .02
 
 
-def choose(px: float, vol: float, hours: float, cash: float) -> dict | None:
+def choose(px: float, vol: float, hours: float, cash: float, widths: tuple = WIDTHS) -> dict | None:
     """الحدُّ والعرضُ والثمنُ لأمر الأخضر: الحدُّ أقربُ درجةٍ إلى السعر الحالي، والعرضُ أكبرُ ما يكفيه الرصيد."""
     x, w = px / 10, FL.span(vol, hours)
     k = round(x)
-    for wide in WIDTHS:
+    for wide in widths:
         est = pair(x, k, w, wide)
         cap = min(math.floor((est + OVER * wide) * 100 + 1e-9) / 100, wide - .01)
         if 100 * cap + SS.FEE <= cash:
@@ -260,49 +262,52 @@ def choose(px: float, vol: float, hours: float, cash: float) -> dict | None:
 
 # ══ الأوامر ══
 
-async def _send(d: dict, r: dict) -> None:
+async def _send(d: dict, r: dict, me=_ME) -> None:
+    if not await SS.clear(r["exp"], r["k"], r["w"], r["ref"]):    # ‏D1166: ولا أمران يتقاطعان في السوق معاً
+        r["err"] = SS.BUSY
+        return me.save(d)
     res, err = await BK.place(SS.order(r, r))                     # بعلامته نفسِها في كلّ إعادة — فلا أمرَ ثانياً إن وصل الأوّلُ وضاع ردُّه
     r.update({"state": "sent", "err": None} if res is not None else {"state": "retry", "err": err or "بلا سبب"})
-    save(d)
+    me.save(d)
 
 
-async def _pair(d: dict, r: dict, now: datetime) -> bool:
+async def _pair(d: dict, r: dict, now: datetime, me=_ME) -> bool:
     """أمرُ الأخضر حتى يُنفَّذ أو يفوت سعرُه — ويعود بـTrue ما بقي ما يُنظر إليه بعد لحظات."""
     age = (now - datetime.fromisoformat(r["opened"])).total_seconds()
     if RG._today(now) != r["date"]:                               # انقطعت البوّابةُ يومَه حتى انتهى — فلا يُعرف ما نُفّذ، ولا تُختلق له نتيجة
         if r["state"] == "sent":
             r["state"] = "lost"
-            _close(d, r["date"], "lost")
+            me._close(d, r["date"], "lost")
         else:
             r["state"] = "missed"
-        save(d)
+        me.save(d)
         return False
     if r["state"] == "retry":
         if not r.get("halted") and age <= SEND_S:
-            await _send(d, r)
+            await _send(d, r, me)
             return True
         r["state"], d["why"] = "missed", "أُوقفت الأوامر قبل التنفيذ." if r.get("halted") else f"لم يصل الأمر إلى الوسيط ({r.get('err')})."
-        save(d)
+        me.save(d)
         return False
     snap, _ = await BK.snapshot()
     if snap is None:
         return False
-    if got := SS.filled(snap, r["ref"], r["k"], r["w"]):
+    if (got := SS.filled(snap, r["ref"], r["k"], r["w"])) and (got[0] >= r["qty"] or r.get("cut")):      # وما نُفّذ بعضُه يُنتظر باقيه، ثمّ يُلغى ويُسجَّل ما نُفّذ وحدَه
         if not got[2] and age < FEE_S:                            # العمولةُ تصل بعد التنفيذ بلحظات
             return True
-        r.update(state="held", px=got[1], fee=got[2] or SS.FEE, fee_est=not got[2])
+        r.update(state="held", qty=int(got[0]), px=got[1], fee=got[2] or round(SS.FEE * got[0], 2), fee_est=not got[2])
         d["cash"], d["why"] = round(d["cash"] - _cost(r), 2), None
-        save(d)
+        me.save(d)
         return False
     if not r.get("halted") and age < BM.UNFILLED_MIN * 60:
         return True
     if not r.get("cut"):
         r["cut"] = True
-        save(d)
+        me.save(d)
         await BK.cancel(r["ref"])                                 # ويُقرأ ما نُفّذ قبل الإلغاء في الدورة التالية
         return False
     r["state"], d["why"] = "missed", "أُوقفت الأوامر قبل التنفيذ." if r.get("halted") else "لم يُنفَّذ أمر اليوم: طلب السوق فوق حد السعر."
-    save(d)
+    me.save(d)
     return False
 
 
@@ -312,8 +317,9 @@ def _close(d: dict, day: str, how: str) -> None:
     d.update({"n": d["n"] + 1, "cash": START, "why": None})
 
 
-async def _settle(d: dict, now: datetime, save=save) -> None:
-    """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ."""
+async def mature(d: dict, now: datetime, save) -> str | None:
+    """يُحسم العقدان بإغلاق جلستهما الرسميّ — وبين الحدّين أو قربَهما يُنتظر الرقمُ النهائيّ. ويعود بآخر جلسةٍ حُسمت."""
+    day = None
     for r in _of(d, "held"):
         end = datetime.fromisoformat(r["end"])
         if now < end + timedelta(minutes=RG.SETTLE_M):
@@ -323,10 +329,25 @@ async def _settle(d: dict, now: datetime, save=save) -> None:
             continue
         paid = round(100 * SS.paid(r["k"], x, r["w"]) * r["qty"], 2)
         r.update(state="done", official=round(x, 2), paid=paid, pl=round(paid - _cost(r), 2))
-        d["cash"] = round(d["cash"] + paid, 2)
-        if d["cash"] < LOW:
-            _close(d, r["exp"], "out")
+        d["cash"], day = round(d["cash"] + paid, 2), r["exp"]
         save(d)
+    return day
+
+
+async def _settle(d: dict, now: datetime, save=save) -> None:
+    if (day := await mature(d, now, save)) and d["cash"] < LOW:
+        _close(d, day, "out")
+        save(d)
+
+
+async def chase(d: dict, now: datetime, me=_ME) -> None:
+    """أمرُ العقدين الذي في السوق يُنظر إليه ثلاثاً حتى يُنفَّذ أو يفوت."""
+    for i in range(3):
+        again = [await _pair(d, r, now, me) for r in _of(d, "retry", "sent")]
+        if not any(again):
+            break
+        if i < 2:
+            await asyncio.sleep(BM.LOOK_S)
 
 
 async def tick(now: datetime | None = None) -> None:
@@ -337,12 +358,7 @@ async def tick(now: datetime | None = None) -> None:
     now = now or T._now()
     async with _BUSY:
         d = load()
-        for i in range(3):
-            again = [await _pair(d, r, now) for r in _of(d, "retry", "sent")]
-            if not any(again):
-                break
-            if i < 2:
-                await asyncio.sleep(BM.LOOK_S)
+        await chase(d, now)
         await _settle(d, now)
     await HU.follow(load, save, _BUSY, now)
 
@@ -374,15 +390,29 @@ def note(d: dict, why: str | None, day: dict | None, new: dict) -> bool:
     return bool(new)
 
 
+def hour(now: datetime, clock: tuple | None) -> bool:
+    """أفي وقت النمط نحن؟ من أوّل إغلاقٍ يُقبل إلى ما بعد آخره بربع ساعة — ونصفُ الجلسة لم يُقس."""
+    return bool(clock) and clock[1] - clock[0] >= timedelta(hours=6) and clock[0] + timedelta(minutes=AT - 570) <= now < clock[0] + timedelta(minutes=TO - 570 + 15)
+
+
+async def prices(now: datetime) -> tuple[float | None, float | None, float | None]:
+    """(مؤشّرُ الخوف ليومٍ واحد، سعرُ SPY، سعرُ المؤشّر) الآن — وما قدُم أو لم يصل None."""
+    from app.services.live_quote import must_quotes
+    from app.services.market_session import NY
+    q, today = await asyncio.wait_for(must_quotes([FL.SYM, RG.IDX, RG.VOL]), 15) or {}, now.astimezone(NY).date()
+
+    def seen(s: str, age: float) -> float | None:
+        r = q.get(s) or {}
+        p, t = r.get("regularMarketPrice"), r.get("regularMarketTime")
+        return float(p) if isinstance(p, (int, float)) and p > 0 and isinstance(t, (int, float)) and now.timestamp() - t <= age and datetime.fromtimestamp(t, NY).date() == today else None
+    return seen(RG.VOL, 40 * 60), seen(FL.SYM, RG.FRESH_S), seen(RG.IDX, RG.FRESH_S)
+
+
 async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> tuple | None:
     """(ما يُقال، قرارُ اليوم إن انتهى، {pairs أو rows: صفُّه}) بمال هذا الدفتر — وNone: لا جديد. ‏D1170: لحساب الوسيط ولمحفظة صقر."""
-    from app.services.live_quote import must_quotes
     from app.services.market_data import market_service as M
-    from app.services.market_session import NY
     day = RG._today(now)
-    if not clock or clock[1] - clock[0] < timedelta(hours=6):     # نصفُ الجلسة لم يُقس
-        return None
-    if not clock[0] + timedelta(minutes=AT - 570) <= now < clock[0] + timedelta(minutes=TO - 570 + 15) or any(x["date"] == day for x in d["days"]):
+    if not hour(now, clock) or any(x["date"] == day for x in d["days"]):
         return None
     bars, nq = await asyncio.wait_for(asyncio.gather(M.get_bars(FL.SYM, "5m"), M.get_bars(NQ, "5m"), return_exceptions=True), 40)
     at, side, c, by, wk, err = first(bars if isinstance(bars, list) else [], now, nq if isinstance(nq, list) else [])
@@ -393,13 +423,7 @@ async def decide(d: dict, now: datetime, clock: tuple | None, free=HU.free) -> t
         return (f"{err}." if err else none, x if over else None, {}) if err or over else None
     if (now - at).total_seconds() > LATE_S:                       # كانت الخدمةُ متوقّفة
         return "فات سعر إشارة اليوم، فلا شراء.", x, {}
-    q, today = await asyncio.wait_for(must_quotes([FL.SYM, RG.IDX, RG.VOL]), 15) or {}, now.astimezone(NY).date()
-
-    def seen(s: str, age: float) -> float | None:
-        r = q.get(s) or {}
-        p, t = r.get("regularMarketPrice"), r.get("regularMarketTime")
-        return float(p) if isinstance(p, (int, float)) and p > 0 and isinstance(t, (int, float)) and now.timestamp() - t <= age and datetime.fromtimestamp(t, NY).date() == today else None
-    vol, S, px = seen(RG.VOL, 40 * 60), seen(FL.SYM, RG.FRESH_S), seen(RG.IDX, RG.FRESH_S)
+    vol, S, px = await prices(now)
     if vol is None or (px if side > 0 else S) is None:
         return "لم يصل سعر السوق بعد.", None, {}                 # فالدقائقُ الخمسُ التالية، حتى يفوت
     hours = (now - clock[0]).total_seconds() / 3600

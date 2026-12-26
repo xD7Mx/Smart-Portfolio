@@ -73,7 +73,7 @@ def goal(d: dict) -> dict:
 
 def big(d: dict) -> dict:
     """‏D1174: القاعدةُ الأكبر — وهي الخطّةُ المعتمدةُ في الموضعين (‏D1176)."""
-    return {"key": BG.KEY, **_cycles(BG.board(d), d, d["rows"], BG.START)}
+    return {"key": BG.KEY, **_cycles(BG.board(d), d, BG.log(d), BG.START)}
 
 
 def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:

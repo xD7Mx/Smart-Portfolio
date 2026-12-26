@@ -6,6 +6,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, "/app")
+from app.services import broker_big as BG                           # noqa: E402
 from app.services import broker_cvd as CV                           # noqa: E402
 from app.services import broker_flow as FL                          # noqa: E402
 from app.services import broker_mirror as BM                        # noqa: E402
@@ -46,6 +47,16 @@ async def main():
         for cash in (250.0, 120.0, 80.0):
             print(f"  لو جاءت الإشارةُ 10:30 والرصيدُ {cash:.0f}$: {CV.choose(float(x), float(v), 1.0, cash)}")
     print("الدفتر:", CV.view())
+    # ‏D1183: أمرُ النهار في الخطّة المعتمدة — أخلت خمسُ جلساتٍ من ليلة إشارة؟
+    idx = {str(b["date"])[:10]: float(b["close"]) for b in await M.get_bars(RG.IDX, "1d") or []}
+    k = [d for d in sorted(idx) if d < now.astimezone(NY).date().isoformat()]
+    cl = [idx[d] for d in k]
+    print("ليالي الإشارة في آخر 15 جلسة:", [k[i] for i in range(len(k) - 15, len(k)) if RG.strong(cl[:i], cl[i])], "· أيجوز شراءُ النهار في الجلسة القادمة:", BG.quiet(cl))
+    if x and v:
+        for cash in (250.0, 120.0):
+            print(f"  أمرُ النهار من {cash:.0f}$ لو جاء الآن: {CV.choose(float(x), float(v), 1.0, BG.LEAD * cash, BG.SPREADS)}")
+    b = BG.view()
+    print("القاعدة الأكبر:", {a: b.get(a) for a in ("value", "share", "lead", "rate", "why", "rows")} if b else None)
     from app.services import saqr_trader as T
     print("أوامرُ صقر مفعّلة:", BM.enabled(T.load(market="us")), "· الدقيقةُ الآن:", now.astimezone(NY).strftime("%Y-%m-%d %H:%M"), "نيويورك")
 
