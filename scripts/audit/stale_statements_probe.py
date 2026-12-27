@@ -24,6 +24,11 @@ for r in none:
 ns = [r for r in rows if not num(r.get("finance_score"))]
 print(f"بلا درجة: {len(ns)} · بالقطاع", dict(collections.Counter(str(r.get("sector")) for r in ns)))
 print("  منها بقوائمَ حديثة:", [r.get("symbol") for r in ns if num(r.get("stmt_age_days")) and r["stmt_age_days"] <= 135])
+rec = [r for r in ns if num(r.get("stmt_age_days")) and r["stmt_age_days"] <= 135]
+print("  أسبابُها:", dict(collections.Counter("خطٌّ أحمر" if r.get("red_lines") else str(r.get("quality_basis") or r.get("quality_coverage") or "بلا سبب") for r in rec)))
+print("  مثال:", [(r.get("symbol"), r.get("red_lines"), r.get("quality_basis"), r.get("quality_coverage")) for r in rec[:4]])
+cal = [r for r in rows if num(r.get("fair_value"))]
+print("معايرةُ العادل:", dict(collections.Counter(str(r.get("fair_value_calibration_note"))[:60] for r in cal).most_common(5)))
 nf = [r for r in rows if not num(r.get("fair_value"))]
 print(f"بلا سعرٍ عادل: {len(nf)}")
 for r in nf:
