@@ -208,6 +208,20 @@ const ten = ["dark", "light"].map(async theme => {
 await Promise.all([...nine, ...ten]);
 say(![[159, 245, 207], [255, 208, 208]].some(x => { const [, , l] = hsl(x); return l <= .72; }), "١٠ والقياسُ يمسك الدرجتين الباهتتين القديمتين");
 
+// ══ ١٢ لوحةُ الثروة (D1200): نصوصُها في المنتصف على الشاشة العريضة ومن اليمين على الجوال ══
+const HALF = () => { const box = document.querySelector(".wealth").getBoundingClientRect(), st = getComputedStyle(document.querySelector(".wealth")), at = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const mid = box.left + box.width / 2, right = box.right - parseFloat(st.paddingRight), top = [".wealth-lbl", ".wealth-val", ".wealth-ch"].map(q => at(document.querySelector(q)));
+  const cells = [...document.querySelectorAll(".wealth-stats > div")].map(e => ({ c: e.getBoundingClientRect(), t: [...e.children].map(at) }));
+  return { off: Math.max(...top.map(r => Math.abs((r.left + r.right) / 2 - mid))), edge: Math.max(...top.map(r => Math.abs(r.right - right))),
+    row: Math.abs((Math.min(...cells.map(x => x.c.left)) + Math.max(...cells.map(x => x.c.right))) / 2 - mid), in: Math.max(...cells.flatMap(x => x.t.map(r => Math.abs((r.left + r.right) / 2 - (x.c.left + x.c.right) / 2)))),
+    lines: new Set(cells.map(x => Math.round(x.c.top))).size, act: [...document.querySelectorAll(".wealth-act")].some(b => { const r = b.getBoundingClientRect(); return top.some(x => x.left < r.right && x.right > r.left && x.top < r.bottom && x.bottom > r.top); }) }; };
+await Promise.all([[1366, "light"], [820, "dark"], [390, "light"]].map(async ([w, theme]) => {
+  const { ctx, page } = await open("/portfolio", theme, w), h = await page.evaluate(HALF), n = x => Math.round(x * 10) / 10;
+  if (w > 700) say(h.off <= 3 && h.row <= 3 && h.in <= 3 && h.lines === 1 && !h.act, `١٢ لوحةُ الثروة: الرقمُ وتوابعُه في منتصف البطاقة (${w}px)`, `انحراف ${n(h.off)} · الصفّ ${n(h.row)} · الخانات ${n(h.in)}`);
+  else say(h.edge <= 3 && h.off > 40 && h.lines === 2 && !h.act, `١٢ وعلى الجوال من اليمين كما هي (${w}px)`, `عن الحافّة ${n(h.edge)} · صفوف ${h.lines}`);
+  await ctx.close();
+}));
+
 // ══ ٥ و٦ و٧ ══
 for (const theme of ["dark", "light"]) {
   const { ctx, page } = await open("/portfolio", theme), L = theme === "dark" ? "الداكن" : "الفاتح";
