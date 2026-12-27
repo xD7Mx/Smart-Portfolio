@@ -125,8 +125,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
         <div className={"wealth-ch" + (up ? "" : " neg")} style={hasS ? undefined : { visibility: "hidden" }}>
           {up ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
           <span dir="ltr">{(up ? "+" : "")}{fmt(u)}</span> أرباح غير محققة
-          <span style={{margin: "0 4px", opacity: .5}}>·</span>
-          <span dir="ltr">{fmtPct(mvChangePct)}</span>
+          <span className="chg" dir="ltr" data-up={up ? "1" : "0"}>{fmtPct(mvChangePct)}</span>
         </div>
       </div>
       <div className="wealth-stats">
@@ -137,7 +136,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
           {/* رقمٌ بلا نسبة: النسبة نفسها معروضةٌ أسفل الصفحة في عائد
               المحفظة، وتكرارها هنا يزحم الباند بلا معلومةٍ جديدة. */}
           <div className={"wealth-stat-val " + (netProfit != null && netProfit < 0 ? "loss" : "profit")}>
-            {netProfit == null ? "—" : <span dir="ltr">{(netProfit >= 0 ? "+" : "") + fmt(netProfit)}</span>}
+            {netProfit == null ? "—" : <span className="chg" dir="ltr" data-up={netProfit >= 0 ? "1" : "0"}>{(netProfit >= 0 ? "+" : "") + fmt(netProfit)}</span>}
           </div>
         </div>
         <div><div className="wealth-stat-lbl">السيولة المتاحة</div><div className="wealth-stat-val">{hasC ? fmt(cash) : "—"}</div></div>

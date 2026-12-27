@@ -257,10 +257,7 @@ export default function MarketTicker() {
       • **ثابتةٌ في المعنى**: أحمرُ هبوطٍ، أخضرُ صعودٍ، أبيضُ تعادل — لا
         كهرمانَ ولا رماديّ. التعادل حالةٌ محايدة، والأبيض حيادُ اللسان.
      ولا تُشتقّ من رموز الورق لأن أرضيتها ليست ورقاً.
-     ‏D1189: الأخضرُ والأحمرُ رمزا الأرضية البنفسجية (‏--pos-on · --neg-on) كما في البطاقات الرئيسية —
-     كان الأحمرُ ‎#ff5252‎ يقيس 2.2:1 عليها، وصار 5.1 فأعلى. */
-  const tabInk = (v: any) =>
-    v == null || v === 0 ? "#ffffff" : v > 0 ? "var(--pos-on)" : "var(--neg-on)";
+     ‏D1195: الرقمُ والسهمُ أبيضان، والدلالةُ أرضيةُ النسبة نفسِها (‏.chg) خضراءَ أو حمراءَ حقيقية كما في البطاقات البارزة. */
 
   const PHASES: Record<string, string> = {
     open: "السوق مفتوح", pre: "قبل الافتتاح",
@@ -360,10 +357,8 @@ export default function MarketTicker() {
                 <span className={`mk-tab-val${flash ? ` mk-flash-${flash}` : ""}`}
                   dir="ltr">{num(tasi?.price, 2)}</span>
                 {/* السهم بين الرقم ونسبته — يفصل الكمّية عن تغيّرها. */}
-                <TrendArrow dir={tasiDir as any} size={11}
-                  color={tasiDir === "fl" ? "var(--flat-arrow)"
-                       : tasiDir === "up" ? "var(--pos-on)" : "var(--neg-on)"} />
-                <span className="mk-tab-pct" dir="ltr" style={{ color: tabInk(tasiC) }}>
+                <TrendArrow dir={tasiDir as any} size={11} color="#ffffff" />
+                <span className="mk-tab-pct chg" dir="ltr" data-up={tasiC > 0 ? "1" : tasiC < 0 ? "0" : ""}>
                   {tasiC == null ? "—" : `${tasiC > 0 ? "+" : ""}${num(tasiC)}%`}
                 </span>
               </span>

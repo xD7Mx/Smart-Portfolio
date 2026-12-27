@@ -4036,6 +4036,8 @@ button.ocx-side:hover { background: color-mix(in srgb, var(--brand) 9%, transpar
   --sq-seam: #0d1116;
   /* ‏D1168: فوق البطاقة البنفسجية وهي واحدةٌ في المظهرين — الرابحُ والخاسرُ بلونٍ يُقرأ عليها، وألوانُ شعار الوسيط */
   --pos-on: #9ff5cf; --neg-on: #ffd0d0; --warn-on: #ffd08a;
+  /* ‏D1195 (المالك: «الالوان باهتة ليست حقيقية»): التغيّرُ فوق البنفسجيّ رقمٌ أبيضُ على أرضيةٍ خضراءَ أو حمراءَ حقيقية، والشريطُ والنقطةُ بلونهما الصريح */
+  --pos-chip: #188745; --neg-chip: #d23a3a; --pos-bar: #36c275; --neg-bar: #f25c5c; --warn-bar: #f0ad38;
   --ibkr-red: #d81222; --ibkr-fold: #101010; --ibkr-fold-b: #5a0a12;
   --sq-glow: #3cc8ff;
   --sq-core: #ffd166;    /* ‏D837: ضوءُ قلب صقر وأضواؤه — من لون الصورة نفسِها */
@@ -6180,7 +6182,7 @@ html.dark .dm { --fill-a: color-mix(in srgb, var(--brand-ink) 55%, var(--brand-a
 .dm .dm-hero h3, .dm-hero .dm-none { color: var(--on); } .dm-hero .dm-none { min-height: 210px; } .dm-hero .dm-wait { background: var(--glass); }
 .dm-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
 .dm-big b { font-size: clamp(36px, 11vw, 50px); font-weight: 900; line-height: 1.15; letter-spacing: -.01em; } .dm-big > span { font-size: 18px; font-weight: 700; }
-.dm-big small { font-size: 16px; font-weight: 800; color: var(--pos-on); } .dm-big small[data-up="0"] { color: var(--neg-on); }
+.dm-big small { font-size: 15px; }
 .dm-curve { flex: 1; min-height: 176px; height: 176px; }
 .dm-curve .recharts-cartesian-grid line { stroke: color-mix(in srgb, var(--on) 18%, transparent) !important; }
 .dm-curve .recharts-text.recharts-cartesian-axis-tick-value { fill: color-mix(in srgb, var(--on) 90%, transparent) !important; font-size: 11.5px; font-weight: 600; }
@@ -6393,7 +6395,7 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 
 /* نبضُ السوق */
 .hero > p { margin: 0; } .pulse-n { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; } .pulse-n > b { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero .hero-n { margin: 0; padding: 0; color: var(--on); }
-.pulse-b > div { height: 8px; border-radius: 8px; background: var(--neg-on); overflow: hidden; } .pulse-b i { display: block; height: 100%; background: var(--pos-on); box-shadow: 0 0 0 2px var(--brand-b); transition: width .5s cubic-bezier(.2,.8,.2,1); } .pulse-b p { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; } .pulse-b p b { font-weight: 900; }
+.pulse-b > div { height: 8px; border-radius: 8px; background: var(--neg-bar); overflow: hidden; } .pulse-b i { display: block; height: 100%; background: var(--pos-bar); box-shadow: 0 0 0 2px var(--brand-b); transition: width .5s cubic-bezier(.2,.8,.2,1); } .pulse-b p { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; } .pulse-b p b { font-weight: 900; }
 .pulse-s { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 700; } .pulse-s span { display: inline-flex; align-items: center; gap: 7px; }
 .pulse-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; } .pulse-two h3, .pulse-ai h3 { margin: 0 0 4px; font-size: 15px; font-weight: 900; color: var(--ink); } .pulse-two ul { margin: 0; padding: 0; list-style: none; } .pulse-two li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 9px; padding: 9px 0; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--ink); } .pulse-two li + li { border-top: 1px solid var(--hairline); } .pulse-two li > :nth-child(3) { grid-column: 2; justify-self: start; margin: 0; padding: 0; font-weight: 900; direction: ltr; } .pulse-two li > :first-child:last-child { grid-column: 1 / -1; }
 @media (min-width: 640px) { .pulse-two li { grid-template-columns: 24px minmax(0, 1fr) auto; } .pulse-two li > :nth-child(3) { grid-column: 3; } }
@@ -6451,7 +6453,7 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .tx-l { display: block; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .tx-v { display: block; width: fit-content; margin: 0; font-size: 16px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--ink); }
 
 /* باندُ الثروة بهويّة بقيّة البطاقات الرئيسية: التدرّجُ نفسُه والألوانُ المقيسةُ عليه، في المظهرين */
-.wealth, html.light .wealth { --on: var(--on-brand, white); --glass: color-mix(in srgb, var(--on) 13%, transparent); --ink: var(--on); --ink-muted: var(--on); --pos-ink: var(--pos-on); --neg-ink: var(--neg-on); position: relative; isolation: isolate; overflow: hidden;
+.wealth, html.light .wealth { --on: var(--on-brand, white); --glass: color-mix(in srgb, var(--on) 13%, transparent); --ink: var(--on); --ink-muted: var(--on); --pos-ink: var(--on); --neg-ink: var(--on); position: relative; isolation: isolate; overflow: hidden;
   background: linear-gradient(120deg, var(--brand-a), var(--brand-b)) !important; border: 0 !important; border-radius: 22px !important; color: var(--on); }
 .wealth::after { content: ""; position: absolute; z-index: -1; inset: -46% auto auto -16%; width: 62%; aspect-ratio: 1; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--on) 14%, transparent); box-shadow: 0 0 0 38px color-mix(in srgb, var(--on) 4%, transparent), 0 0 0 92px color-mix(in srgb, var(--on) 3%, transparent); pointer-events: none; }
 .wealth .wealth-act, html.light .wealth .wealth-act { border: 0 !important; background: var(--glass) !important; color: var(--on) !important; } .wealth .wealth-act:hover, html.light .wealth .wealth-act:hover { background: color-mix(in srgb, var(--on) 22%, transparent) !important; }
@@ -6466,4 +6468,8 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .scr-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; } @media (max-width: 767px) { .scr-f { grid-template-columns: auto minmax(0, 1fr) auto; } } @media (max-width: 379px) { .scr-f .seg-btn { padding-inline: 7px; } }
 .scr-fb { border: 0; background: color-mix(in srgb, var(--ink) 5%, transparent); transition: background-color .2s ease; } .scr-fb:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); } @media (max-width: 419px) { .scr-fb { width: 40px !important; padding: 0 !important; } .scr-fb > span:not([style]) { display: none; } }
 .row-l > .btn-ghost, .row-l > .flex + .flex { margin-top: 10px; }
-.hero { --st-open: var(--pos-on); --st-closed: var(--neg-on); --st-pre: var(--warn-on); --st-preclose: var(--warn-on); }
+html .hero .skeleton, html .dm-hero .skeleton { background: var(--glass); }
+.mk-tab-pct.chg { padding: 3px 6px; border-radius: 7px; } .wealth .wealth-ch .chg { margin-inline-start: 4px; } .wealth .wealth-stat-val .chg { margin-inline-start: -2px; }
+.hero { --st-open: var(--pos-bar); --st-closed: var(--neg-bar); --st-pre: var(--warn-bar); --st-preclose: var(--warn-bar); }
+.chg, .dm-big small[data-up] { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 9px; font-weight: 800; font-variant-numeric: tabular-nums; color: white; background: var(--glass, transparent); transition: background-color .25s ease; }
+.chg[data-up="1"], .dm-big small[data-up="1"] { background: var(--pos-chip); } .chg[data-up="0"], .dm-big small[data-up="0"] { background: var(--neg-chip); }

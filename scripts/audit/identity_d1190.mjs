@@ -72,7 +72,7 @@ async function open(path, theme, w = 390, hang = null) {
 
 // ══ القياسُ في الصفحة ══
 const MEASURE = () => {
-  const root = document.querySelector(".app-main") || document.body, out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, nested: [], glow: [], dim: [], small: [], ico: [], n: 0 };
+  const root = document.querySelector(".app-main") || document.body, out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, nested: [], glow: [], dim: [], small: [], ico: [], pale: [], n: 0 };
   const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
@@ -89,6 +89,8 @@ const MEASURE = () => {
     const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(" ");
     if (!own || el.closest("svg, :disabled, .mk-tk, [class*=ticker]")) continue;
     out.n++;
+    // ‏D1195 (المالك: «الالوان باهتة ليست حقيقية»): لا أخضرَ نعناعياً ولا أحمرَ وردياً فوق البنفسجيّ
+    if (el.closest(".hero, .wealth, .dm-hero")) for (const c of [rgb(s.color), rgb(s.backgroundColor)]) { const M = Math.max(...c.slice(0, 3)), m = Math.min(...c.slice(0, 3)); if (c[3] > .9 && M - m > 30 && (M + m) / 510 > .72) out.pale.push(`${own.slice(0, 16)} rgb(${c.slice(0, 3)})`); }
     if (parseFloat(s.fontSize) < 9.5) out.small.push(own.slice(0, 16) + " " + s.fontSize);
     // المختارُ في مبدّلٍ: نصُّه فوق الصبغة المنزلقة لا فوق أرضية زرّه
     const b = el.closest('button[aria-checked="true"], button[aria-pressed="true"]'), knob = b?.parentElement.querySelector(":scope > i");
@@ -97,7 +99,7 @@ const MEASURE = () => {
     if (k < (green && s.color === green ? 3.2 : 4.4)) out.dim.push(`${own.slice(0, 18)} ${k.toFixed(2)}`);
   }
   // ‏D1194: الأيقونةُ فوق البطاقة البارزة بلا نصٍّ فلا يراها قياسُ النصوص — تكون أفتحَ من أرضيّتها (الأسودُ على البنفسجيّ يبلغ 3.6 ولا يليق)
-  for (const v of root.querySelectorAll(".hero svg, .wealth svg")) {
+  for (const v of root.querySelectorAll(".hero svg, .wealth svg, .dm-hero > header svg")) {
     const s = getComputedStyle(v), r = v.getBoundingClientRect();
     if (r.width < 8 || r.width > 40 || s.visibility === "hidden" || s.stroke === "none" || v.closest('[aria-hidden="true"]:not(svg), :disabled')) continue;
     const bg = ground(v.parentElement), k = (lum(mix(rgb(s.stroke), bg)) + .05) / (lum(bg) + .05);
@@ -147,12 +149,13 @@ jobs.push(["dark", "المحفظة", "/portfolio", ["الحيازات"], 1366], 
 const visit = async ([theme, name, path, tabs, w]) => {
   const { ctx, page, errs } = await open(path, theme, w), bad = [];
   let n = 0;
+  if (tabs.length) await page.locator(".tabs:not(.tabs-sub) .tabs-b").first().waitFor({ state: "visible", timeout: 20000 }).catch(() => { });   // أوّلُ فتحٍ يبني الوحدات: يُنتظر الشريطُ نفسُه لا زمنٌ ثابت
   for (const t of tabs.length ? tabs : [null]) {
     if (t) { const b = page.locator(".tabs:not(.tabs-sub) .tabs-b", { hasText: t }).first(); if (!await b.count()) { bad.push(`لا تبويبَ «${t}»`); continue; } await b.click({ timeout: 8000 }).catch(() => bad.push(`تعذّر «${t}»`)); await page.waitForTimeout(900); }
     const m = await page.evaluate(MEASURE), at = t ? `${t}: ` : "";
     n += m.n; seenH.add(m.h1 && w === 390 ? m.h1 : "—"); if (m.tabs && w === 390) seenT.add(m.tabs);
     if (m.over > 0) bad.push(`${at}عرضٌ زائد ${m.over}`);
-    for (const [k, l] of [["nested", "بطاقةٌ داخل بطاقة"], ["glow", "هالة"], ["dim", "تباين"], ["small", "خطّ"], ["ico", "أيقونة"]]) if (m[k].length) bad.push(`${at}${l}: ${[...new Set(m[k])].slice(0, 4).join("، ")}`);
+    for (const [k, l] of [["nested", "بطاقةٌ داخل بطاقة"], ["glow", "هالة"], ["dim", "تباين"], ["small", "خطّ"], ["ico", "أيقونة"], ["pale", "لونٌ باهت"]]) if (m[k].length) bad.push(`${at}${l}: ${[...new Set(m[k])].slice(0, 4).join("، ")}`);
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${path.slice(1)}-${t ? tabs.indexOf(t) : 0}-${w}-${theme}.png`) });
   }
   say(!bad.length && !errs.length && n > 2, `${name} · ${w} ${theme === "dark" ? "الداكن" : "الفاتح"}: ٢ و٤ لا هالةَ ولا بطاقةَ داخل بطاقةٍ ولا عرضَ زائد، وكلُّ نصٍّ مقروء`, [`${n} نصّاً`, ...bad, errs[0] || ""].filter(Boolean).slice(0, 8).join(" · "));
@@ -183,6 +186,16 @@ for (const theme of ["dark", "light"]) {
   say(a.box.length === 2 && a.box[0] === a.box[1] && a.h === z.h && z.over <= 0 && Math.abs(z.ink - z.field) > 70, `٩ زرّا «نبض السوق» بمقاسٍ واحد، وفتحُ البحث لا يحرّك البطاقة وعدستُه مقروءة (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify([a, z]));
   await ctx.close();
 }
+
+// ══ ١٠ ألوانُ «نبض السوق» حقيقية (D1195) ══
+for (const theme of ["dark", "light"]) {
+  const { ctx, page } = await open("/market", theme);
+  const c = await page.evaluate(() => { const bg = q => { const e = document.querySelector(q); return e ? getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number) : null; }; return { up: bg(".pulse-n .chg"), tick: bg(".mk-tab-pct.chg"), bar: bg(".pulse-b i"), down: bg(".pulse-b > div") }; });
+  const real = (x, a, b) => { if (!x) return false; let [h, s, l] = hsl(x); if (b > 360 && h < 180) h += 360; return h >= a && h <= b && s >= .5 && l <= .68; };
+  say(real(c.up, 125, 158) && real(c.tick, 125, 158) && real(c.bar, 125, 158) && real(c.down, 350, 368), `١٠ أخضرُ «نبض السوق» وشريطِ السوق وأحمرُهما صريحان (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(c));
+  await ctx.close();
+}
+say(![[159, 245, 207], [255, 208, 208]].some(x => { const [, , l] = hsl(x); return l <= .72; }), "١٠ والقياسُ يمسك الدرجتين الباهتتين القديمتين");
 
 // ══ ٥ و٦ و٧ ══
 for (const theme of ["dark", "light"]) {

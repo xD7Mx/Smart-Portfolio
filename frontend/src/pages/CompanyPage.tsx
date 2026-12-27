@@ -918,7 +918,7 @@ export default function CompanyPage() {
         <div>
           <small>القيمة السوقية</small>
           <b className="hero-n" dir="ltr">{fmt0(holding?.market_value)}</b>
-          <p className="hero-g"><b dir="ltr" style={{ color: profit > 0 ? "var(--pos-on)" : profit < 0 ? "var(--neg-on)" : "var(--on)" }}>{(up ? "+" : "") + fmt0(profit)} ({(roi >= 0 ? "+" : "") + roi.toFixed(2)}%)</b> أرباح غير محققة</p>
+          <p className="hero-g"><b className="chg" dir="ltr" data-up={profit > 0 ? "1" : profit < 0 ? "0" : ""}>{(up ? "+" : "") + fmt0(profit)} ({(roi >= 0 ? "+" : "") + roi.toFixed(2)}%)</b> أرباح غير محققة</p>
         </div>
         <dl className="hero-s hero-s2">
           {([["المدفوع", fmt0(holding?.invested_amount)], ["متوسط التكلفة", fmt(holding?.average_cost)], ["آخر سعر", fmt(holding?.last_price)],

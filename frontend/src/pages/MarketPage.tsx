@@ -149,7 +149,6 @@ function PulseCard({ summary, tasi: tasiQ, brent, movers, onSearch }:
   const noData = tasi?.price == null && !movers?.total;
 
   /* اللونُ على تدرّج الهويّة: أخضرُ وأحمرُ فاتحان يُقرآن عليه، والمتعادلُ أبيض */
-  const on = (v: any) => v == null || v === 0 ? "var(--on)" : v > 0 ? "var(--pos-on)" : "var(--neg-on)";
   const side = (rows: any[]) => rows.slice(0, 3).map((x: any) => (
     <li key={x.symbol || x.name}><CompanyLogo symbol={x.symbol} size={24} /><span>{x.name}</span>
       {/* نسبةٌ حيّةٌ من المجرى — لا رقمُ استعلامٍ يجمد (D331) */}
@@ -178,7 +177,7 @@ function PulseCard({ summary, tasi: tasiQ, brent, movers, onSearch }:
               {/* ويومض كما تومض الأسعار: الحركةُ تُرى قبل أن تُقرأ. */}
               <FlashPrice value={tasi?.price} className="hero-n">{num(tasi?.price)}</FlashPrice>
             </div>
-            <b dir="ltr" style={{ color: on(tasi?.change_pct) }}>{pct(tasi?.change_pct) ?? ""}</b>
+            {tasi?.change_pct != null && <b className="chg" dir="ltr" data-up={tasi.change_pct > 0 ? "1" : tasi.change_pct < 0 ? "0" : ""}>{pct(tasi.change_pct)}</b>}
           </div>
 
           {/* اتساع السوق شريطاً: الصورة أسرع من الجملة */}
