@@ -791,7 +791,7 @@ _node scripts/audit/date_strip_d1199.mjs || _note "$LINENO"   # ‏D1199: سطر
 _node scripts/audit/search_names_d1198.mjs || _note "$LINENO"   # ‏D1198: من كتب الاسمَ كما يسمعه («ميدغيلف») يجد شركتَه
 _node scripts/audit/identity_d1190.mjs || _note "$LINENO"   # ‏D1189/D1190/D1191: ألوانُ الداكن طبيعيةٌ بلا وهج، وكلُّ تبويبات القائمة بهويّةٍ واحدة، والسعران في إدارة السيولة
 python3 scripts/audit/fair_value_d1191.py || _note "$LINENO"   # ‏D1191: السعرُ العادلُ في إدارة السيولة رقمُ السوق نفسُه، والغائبُ «غير متوفّر»، ولا يغيّر نصيبَ شركة
-python3 scripts/audit/goals_delete_d1204.py || _note "$LINENO"   # ‏D1204: كلُّ هدفٍ استثماريٍّ يُحذف بتأكيد، والمدمجُ يُستعاد برقمه، والمحادثةُ لا تذكر ما حُذف
+python3 scripts/audit/goals_delete_d1204.py || _note "$LINENO"   # ‏D1204: الأساسيّان اثنان، وكلُّ هدفٍ يُحذف ويُعدَّل اسمُه، والمحادثةُ تتبع اللوحة
 python3 scripts/audit/not_zero_d1193.py || _note "$LINENO"   # ‏D1192 · D1193: ما لم يُحسب أو لم يصل بعدُ «غير متوفّر» لا صفر — درجةُ الشركة المخزونة وبطاقةُ الثروة
 _node scripts/audit/ai_tabs_d931.mjs || _note "$LINENO"   # ‏D931: المستشارُ الآليّ محذوف — تحليلُ الذكاء «محفظتي» (القرارُ أوّلاً) و«الفرص»
 python3 scripts/audit/mem_trim_d932.py || _note "$LINENO"   # ‏D932: ساحتا ‏glibc، والخادمُ يقلّم ذاكرتَه كلَّ عشر دقائق — نحو نصفِ الذاكرة متاحاً

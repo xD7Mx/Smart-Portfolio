@@ -382,21 +382,24 @@ function SectorsW() {
 
 /* ── Goals / Summary ── */
 /* ‏D1204 (المالك 2026-12-27: «اجعل الأهداف الاستثمارية قابلةً للحذف»): زرٌّ واحدٌ لكلّ هدف — اللمسةُ الأولى تسأل والثانيةُ تحذف */
-function GoalDelete({ onDelete, busy, back }: { onDelete: () => void; busy?: boolean; back?: string }) {
+function GoalDelete({ onDelete, busy }: { onDelete: () => void; busy?: boolean }) {
   const [ask, setAsk] = useState(false);
   return (
     <div className="dm-del" data-role="goal-delete" data-ask={ask ? "1" : undefined}>
       <button type="button" disabled={busy} onClick={() => (ask ? onDelete() : setAsk(true))}><Trash2 size={15} aria-hidden />{ask ? "تأكيد الحذف" : "حذف الهدف"}</button>
       {ask && <button type="button" onClick={() => setAsk(false)}>تراجع</button>}
-      {ask && back && <small>{back}</small>}
     </div>
   );
 }
+function GoalName({ value, onChange, focus }: { value: string; onChange: (v: string) => void; focus?: boolean }) {
+  return <div><label className="label">اسم الهدف</label><input className="input" data-role="goal-name" maxLength={60} value={value} onChange={e => onChange(e.target.value)} autoFocus={focus} /></div>;
+}
 function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
   const qc = useQueryClient();
+  const [name, setName] = useState<string>(goal.name ?? "");
   const [current, setCurrent] = useState(String(goal.current_value ?? 0));
   const updateMut = useMutation({
-    mutationFn: () => goalsApi.update(goal.id, Number(current) || 0).then(r => r.data),
+    mutationFn: () => goalsApi.update(goal.id, Number(current) || 0, name.trim()).then(r => r.data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["goals-progress"] }); onClose(); },
   });
   const deleteMut = useMutation({
@@ -404,15 +407,16 @@ function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["goals-progress"] }); onClose(); },
   });
   return (
-    <DetailModal title={goal.name} onClose={onClose}>
+    <DetailModal title={`تعديل هدف: ${goal.name}`} onClose={onClose}>
       <div className="space-y-3">
+        <GoalName value={name} onChange={setName} />
         <div>
           <label className="label">القيمة الحالية المحققة نحو الهدف</label>
-          <NumInput value={current} onChange={setCurrent} autoFocus />
+          <NumInput value={current} onChange={setCurrent} />
         </div>
         <p className="text-[12.5px] text-[var(--ink-muted)]">الهدف: {goal.target_type === "PERCENT" ? `${fmt(goal.target_value)}%` : fmt(goal.target_value)}{goal.deadline ? ` — بحلول ${new Date(goal.deadline).toLocaleDateString("en-GB")}` : ""}</p>
         <div className="flex gap-2 pt-2">
-          <button className="btn-primary flex-1" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>حفظ التقدّم</button>
+          <button className="btn-primary flex-1" disabled={!name.trim() || updateMut.isPending} onClick={() => updateMut.mutate()}>حفظ</button>
         </div>
         <GoalDelete busy={deleteMut.isPending} onDelete={() => deleteMut.mutate()} />
       </div>
@@ -420,12 +424,18 @@ function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
   );
 }
 
-function GoalAddModal({ gone, onRestore, onClose }: { gone: { key: string; label: string }[]; onRestore: (k: string) => void; onClose: () => void }) {
+function GoalAddModal({ ready, onReady, onClose }: { ready: { key: string; label: string; target: number }[]; onReady: (k: string, name: string, target: number) => void; onClose: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [targetType, setTargetType] = useState<"AMOUNT" | "PERCENT">("AMOUNT");
   const [target, setTarget] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [pick, setPick] = useState<string | null>(null);
+  const full = !!name.trim() && Number(target) > 0;
+  const choose = (x: { key: string; label: string; target: number }) => {
+    const off = pick === x.key;
+    setPick(off ? null : x.key); setName(off ? "" : x.label); setTarget(off ? "" : String(x.target));
+  };
   const addMut = useMutation({
     mutationFn: () => goalsApi.add({
       goal_name: name, target_value: Number(target) || 0, target_type: targetType,
@@ -436,17 +446,15 @@ function GoalAddModal({ gone, onRestore, onClose }: { gone: { key: string; label
   return (
     <DetailModal title="هدف استثماري جديد" onClose={onClose}>
       <div className="space-y-3">
-        {gone.length > 0 && (
-          <div className="dm-gone" data-role="goals-gone">
-            <span className="label">أهداف محذوفة</span>
-            {gone.map(x => <button key={x.key} type="button" onClick={() => onRestore(x.key)}><b>{x.label}</b><span>استعادة</span></button>)}
+        {/* خياراتٌ جاهزةٌ تملأ النموذج: يتابعها التطبيقُ من أرقام المحفظة، فلا نوعَ لها ولا تاريخ */}
+        {ready.length > 0 && (
+          <div className="dm-ready" data-role="goals-ready">
+            <span className="label">أهداف جاهزة</span>
+            <div>{ready.map(x => <button key={x.key} type="button" aria-pressed={pick === x.key} onClick={() => choose(x)}>{x.label}</button>)}</div>
           </div>
         )}
-        <div>
-          <label className="label">اسم الهدف</label>
-          <input className="input" placeholder="مثال: تجميع مليون ريال" value={name} onChange={e => setName(e.target.value)} autoFocus />
-        </div>
-        <div>
+        <GoalName value={name} onChange={setName} focus={!ready.length} />
+        <div className="dm-fold" data-shut={pick ? "1" : undefined}><div>
           <label className="label">نوع الهدف</label>
           <div className="flex gap-2">
             <button type="button" onClick={() => setTargetType("AMOUNT")}
@@ -460,10 +468,10 @@ function GoalAddModal({ gone, onRestore, onClose }: { gone: { key: string; label
               نسبة عائد (%)
             </button>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
+        </div></div>
+        <div className="dm-tgt" data-one={pick ? "1" : undefined}>
           <div>
-            <label className="label">{targetType === "AMOUNT" ? "المبلغ المستهدف" : "نسبة العائد المستهدفة %"}</label>
+            <label className="label">{pick === "growth" ? "الهدف (٪ من إجمالي المدفوع)" : pick || targetType === "AMOUNT" ? "المبلغ المستهدف" : "نسبة العائد المستهدفة %"}</label>
             <NumInput value={target} onChange={setTarget} />
           </div>
           <div>
@@ -471,7 +479,7 @@ function GoalAddModal({ gone, onRestore, onClose }: { gone: { key: string; label
             <DateInput className="input" value={deadline} onChange={e => setDeadline(e.target.value)} />
           </div>
         </div>
-        <button className="btn-primary w-full" disabled={!name || !target || addMut.isPending} onClick={() => addMut.mutate()}>
+        <button className="btn-primary w-full" disabled={!full || addMut.isPending} onClick={() => (pick ? onReady(pick, name.trim(), Number(target)) : addMut.mutate())}>
           {addMut.isPending ? "جارٍ الإضافة…" : "إضافة الهدف"}
         </button>
       </div>
@@ -510,28 +518,33 @@ function GoalRow({ icon: Icon, label, pct, current, target, unit = " ﷼", onEdi
 
 /* تحرير هدفٍ مدمج: رقمٌ واحد لا نموذج — الهدف هو كل ما يملكه المالك هنا. */
 function BuiltinGoalEditModal({ goalKey, label, value, onSave, onDelete, onClose }:
-  { goalKey: string; label: string; value: number; onSave: (v: number) => void; onDelete: () => void; onClose: () => void }) {
+  { goalKey: string; label: string; value: number; onSave: (name: string, v: number) => void; onDelete: () => void; onClose: () => void }) {
+  const [name, setName] = useState(label);
   const [v, setV] = useState<string>(String(value ?? ""));
   const isPct = goalKey === "growth";
   return (
     <DetailModal title={`تعديل هدف: ${label}`} onClose={onClose}>
       <div className="space-y-3">
+        <GoalName value={name} onChange={setName} />
         <div>
-          <label className="text-[12.5px] text-[var(--ink-muted)] block mb-1">
+          <label className="label">
             {isPct ? "الهدف (٪ من إجمالي المدفوع)" : "الهدف (﷼)"}
           </label>
           <NumInput value={v} onChange={setV} />
         </div>
         <div className="flex gap-2">
-          <button className="btn-primary flex-1 text-[12.5px]" onClick={() => onSave(Number(v) || 0)}>حفظ</button>
+          <button className="btn-primary flex-1 text-[12.5px]" disabled={!name.trim()} onClick={() => onSave(name.trim(), Number(v) || 0)}>حفظ</button>
           <button className="btn-ghost flex-1 text-[12.5px]" onClick={onClose}>إلغاء</button>
         </div>
-        <GoalDelete onDelete={onDelete} back="تستعيده متى شئت من زرّ الإضافة." />
+        <GoalDelete onDelete={onDelete} />
       </div>
     </DetailModal>
   );
 }
 
+/* الأساسيّان اثنان (المالك 2026-12-27)، والثالثُ خيارٌ جاهزٌ حتى يُضاف */
+const GOAL_READY: [string, string, string][] = [["million", "الوصول للمليون", "million_target"], ["growth", "استرداد رأس المال", "growth_target_pct"], ["income", "هدف صافي الربح", "income_target"]];
+const GOAL_FIELD = Object.fromEntries(GOAL_READY.map(([k, , f]) => [k, f]));
 const GOAL_ICON: Record<string, any> = { million: Gem, income: TrendingUp, growth: RotateCcw };
 
 function GoalsW() {
@@ -570,9 +583,10 @@ function GoalsW() {
   const gone: string[] = cfg?.hidden ?? builtin?.config?.hidden ?? [];
   const baseOrder: string[] = (cfg?.order?.length ? cfg.order : ["million", "income", "growth"]).filter((k: string) => !gone.includes(k));
 
+  const targetOf = (k: string): number => (k === "growth" ? growthTargetPct : k === "million" ? (builtin?.million?.target ?? 1000000) : (builtin?.income?.target ?? 0));
   const bars: Record<string, { label: string; pct: number; current: number; target: number; unit?: string }> = {
     million: {
-      label: "الوصول للمليون",
+      label: cfg?.names?.million ?? "الوصول للمليون",
       pct: builtin?.million?.pct || 0,
       current: builtin?.million?.current || 0,
       target: builtin?.million?.target || 1000000,
@@ -586,14 +600,14 @@ function GoalsW() {
          بقيمها عبر الشاشات.
          والرقم هنا — كما يقول تعليقه الأصلي — **صافي الربح بالريال**
          منسوباً إلى هدفٍ بالريال، لا عائداً بالنسبة. فالاسم يتبع المقياس. */
-      label: "هدف صافي الربح",
+      label: cfg?.names?.income ?? "هدف صافي الربح",
       pct: builtin?.income?.pct || 0,
       current: builtin?.income?.current || 0,
       target: builtin?.income?.target || 0,
     },
     // استرداد رأس المال: نسبته من الهدف المحرَّر (١٠٠٪ = مضاعفة رأس المال).
     growth: {
-      label: "استرداد رأس المال",
+      label: cfg?.names?.growth ?? "استرداد رأس المال",
       // النسبة تُمرَّر كما هي ولو كانت سالبة: الشريط يقصّها عند صفر ويكتبها
       // بالأحمر، فلا تُخفى خسارةٌ خلف شريطٍ فارغ بلا تفسير.
       pct: growth != null && growthTargetPct ? growth / growthTargetPct * 100 : 0,
@@ -634,21 +648,17 @@ function GoalsW() {
         <BuiltinGoalEditModal
           goalKey={editKey}
           label={bars[editKey]?.label ?? ""}
-          value={editKey === "growth" ? growthTargetPct
-            : editKey === "million" ? (builtin?.million?.target ?? 1000000)
-            : (builtin?.income?.target ?? 0)}
-          onSave={(v: number) => {
-            const field = editKey === "growth" ? "growth_target_pct"
-              : editKey === "million" ? "million_target" : "income_target";
-            saveCfg.mutate({ [field]: v });
+          value={targetOf(editKey)}
+          onSave={(name: string, v: number) => {
+            saveCfg.mutate({ [GOAL_FIELD[editKey]]: v, names: { [editKey]: name } });
             setEditKey(null);
           }}
-          onDelete={() => { saveCfg.mutate({ hidden: [...gone, editKey] }); setEditKey(null); }}
+          onDelete={() => { saveCfg.mutate({ hidden: [...gone, editKey], names: { [editKey]: null } }); setEditKey(null); }}
           onClose={() => setEditKey(null)}
         />
       )}
-      {adding && <GoalAddModal gone={gone.map(key => ({ key, label: bars[key]?.label ?? "" })).filter(x => x.label)}
-        onRestore={k => { saveCfg.mutate({ hidden: gone.filter(x => x !== k) }); setAdding(false); }} onClose={() => setAdding(false)} />}
+      {adding && <GoalAddModal ready={GOAL_READY.filter(([k]) => gone.includes(k)).map(([key, label]) => ({ key, label, target: targetOf(key) }))}
+        onReady={(k, name, v) => { saveCfg.mutate({ hidden: gone.filter(x => x !== k), names: { [k]: name }, [GOAL_FIELD[k]]: v }); setAdding(false); }} onClose={() => setAdding(false)} />}
       {editing && <GoalEditModal goal={editing} onClose={() => setEditing(null)} />}
     </section>
   );

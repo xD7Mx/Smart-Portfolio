@@ -23,6 +23,9 @@ MILLION_TARGET = 1_000_000
 _BUILTIN_PATH = ("/app/data/goals_builtin.json" if os.path.isdir("/app/data")
                  else os.path.join(os.getcwd(), "goals_builtin.json"))
 _BUILTIN_DEFAULT_ORDER = ["million", "income", "growth"]
+# ‏D1204 (المالك 2026-12-27: «الأساسيين اثنين: هدف المليون واسترداد المال»): الثالثُ خيارٌ جاهزٌ في نافذة الإضافة حتى يُضاف
+BUILTIN_NAMES = {"million": "الوصول للمليون", "income": "هدف صافي الربح", "growth": "استرداد رأس المال"}
+_BUILTIN_HIDDEN = ["income"]
 from app.core.tenancy import user_path   # noqa: E402 — ‏D879: أهدافُ العضو في مجلّده
 
 
@@ -41,8 +44,9 @@ def _load_builtin_cfg() -> dict:
         "income_target": float(cfg["income_target"]) if cfg.get("income_target") else None,
         "growth_target_pct": float(cfg["growth_target_pct"]) if cfg.get("growth_target_pct") else None,
         "order": order,
-        # ‏D1204 (المالك 2026-12-27: «اجعل الأهداف الاستثمارية قابلةً للحذف»): الهدفُ المدمجُ المحذوف — يغيب من العرض، وهدفُه ورقمُه باقيان ليُستعاد كما كان
-        "hidden": [k for k in _BUILTIN_DEFAULT_ORDER if k in (cfg.get("hidden") or [])],
+        # ‏D1204 (المالك 2026-12-27: «اجعل الأهداف الاستثمارية قابلةً للحذف»): ما ليس في اللوحة، والاسمُ كما كتبه المالك
+        "hidden": [k for k in _BUILTIN_DEFAULT_ORDER if k in (_BUILTIN_HIDDEN if cfg.get("hidden") is None else cfg["hidden"])],
+        "names": {k: str((cfg.get("names") or {}).get(k) or "").strip()[:60] or v for k, v in BUILTIN_NAMES.items()},
     }
 
 INCOME_BASE_YEAR = 2026
@@ -200,13 +204,15 @@ async def get_goals_progress(db: AsyncSession = Depends(get_db)):
     } for g in goals])
 
 @router.patch("/{goal_id}")
-async def update_goal(goal_id: int, current_value: float, db: AsyncSession = Depends(get_db)):
+async def update_goal(goal_id: int, current_value: float, goal_name: Optional[str] = None, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Goal).where(Goal.id == goal_id))
     goal = result.scalar_one_or_none()
     if not goal:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Goal not found.")
     goal.current_value = current_value
+    if (goal_name or "").strip():                                 # ‏D1204: والاسمُ يُعدَّل، والفارغُ لا يمحوه
+        goal.goal_name = goal_name.strip()[:120]
     if goal.target_value > 0:
         goal.completion_percentage = min(current_value / float(goal.target_value) * 100, 100)
     await db.commit()
@@ -240,6 +246,7 @@ async def save_builtin_config(payload: dict, _: None = Depends(require_auth)):
         "growth_target_pct": payload.get("growth_target_pct", cur["growth_target_pct"]),
         "order": payload.get("order", cur["order"]),
         "hidden": payload.get("hidden", cur["hidden"]) or [],
+        "names": {**cur["names"], **(payload.get("names") or {})},
     }
     try:
         os.makedirs(os.path.dirname(user_path(_BUILTIN_PATH)), exist_ok=True)

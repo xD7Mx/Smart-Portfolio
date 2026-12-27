@@ -259,7 +259,7 @@ export const bonusApi = {
 export const goalsApi = {
   list:     () => api.get<APIResponse>("/goals"),
   add:      (data: any) => api.post<APIResponse>("/goals", data),
-  update:   (id: number, currentValue: number) => api.patch<APIResponse>(`/goals/${id}?current_value=${currentValue}`),
+  update:   (id: number, currentValue: number, name?: string) => api.patch<APIResponse>(`/goals/${id}`, null, { params: { current_value: currentValue, goal_name: name } }),
   remove:   (id: number) => api.delete<APIResponse>(`/goals/${id}`),
   progress: () => api.get<APIResponse>("/goals/progress"),
   builtin:  () => api.get<APIResponse>("/goals/builtin"),

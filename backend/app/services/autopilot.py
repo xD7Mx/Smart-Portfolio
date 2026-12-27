@@ -376,7 +376,7 @@ async def pack(db, mode: str = "investor") -> dict:
             wealth = float(m.get("current") or wealth)
             goals.append({"name": "الهدف", "target": float(m["target"]), **goal_eta(wealth, float(m["target"]), cagr)})
         inc = bg.get("income") or {}
-        if inc.get("target"):
+        if inc.get("target") and "income" not in ((bg.get("config") or {}).get("hidden") or []):   # ‏D1204
             goals.append({"name": f"دخل {inc.get('year')}", "target": float(inc["target"]),
                           "current": inc.get("current"), "pct": round(float(inc.get("pct") or 0), 1), "status": "سنويّ"})
     except Exception as e:                                        # noqa: BLE001

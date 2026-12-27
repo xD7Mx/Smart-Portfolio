@@ -349,13 +349,12 @@ def _goals_answer(q: str, ctx: dict):
         return None
     g = ctx.get("الأهداف") or []
     m = ctx.get("مقاييس المخاطر") or {}
-    names = {"million": "الوصول للمليون", "income": "هدف صافي الربح", "growth": "استرداد رأس المال"}
     try:
         from app.api.v1.endpoints.goals import _load_builtin_cfg
-        gone = set(_load_builtin_cfg().get("hidden") or [])                # ‏D1204: ما حذفه المالك لا يُذكر هدفاً له
+        cfg = _load_builtin_cfg()                                 # ‏D1204: بأسمائها كما كتبها المالك، وما حذفه لا يُذكر هدفاً له
+        names = {k: v for k, v in cfg["names"].items() if k not in cfg["hidden"]}
     except Exception:                                             # noqa: BLE001
-        gone = set()
-    names = {k: v for k, v in names.items() if k not in gone}
+        names = {}
     if not names and not g:
         return "لا توجد أهداف حالياً. أضِف هدفاً من «الأهداف الاستثمارية» في لوحة التحكّم."
     lines = ["أهدافك الاستثمارية في لوحة التحكّم: " + " · ".join(names.values()) + "."] if names else []
@@ -367,7 +366,8 @@ def _goals_answer(q: str, ctx: dict):
     p = ctx.get("المحفظة") or {}
     if p.get("إجمالي الثروة") is not None and "million" in names:
         w = p["إجمالي الثروة"]
-        lines.append(f"• بلوغ المليون: ثروتك {_num(w)} ريال، أي {_num(w / 1e6 * 100)}% من المليون.")
+        t = cfg["million_target"] or 1e6
+        lines.append(f"• {names['million']}: ثروتك {_num(w)} ريال، أي {_num(w / t * 100)}% من {_num(t)} ريال.")
     if g:
         lines.append("• أهداف أضفتها بنفسك: "
                      + "، ".join(str(x.get("goal_name") or x.get("name")) for x in g[:5]))

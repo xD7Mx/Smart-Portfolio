@@ -64,8 +64,9 @@ async function open(w, theme, opt = {}) {
     }
     if (opt.wait && /^\/(portfolio|goals)/.test(p)) await held;
     const G = opt.goals;   // ‏D1204: خادمُ أهدافٍ يحفظ ما يُحذف ويُستعاد
-    if (G && p === "/goals/builtin-config") { if (r.request().method() === "POST") Object.assign(G.cfg, JSON.parse(r.request().postData() || "{}")); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { ...DATA[p], ...G.cfg } }) }); }
+    if (G && p === "/goals/builtin-config") { if (r.request().method() === "POST") { const d = JSON.parse(r.request().postData() || "{}"); Object.assign(G.cfg, d, { names: { ...G.cfg.names, ...d.names } }); for (const k in G.cfg.names) if (!G.cfg.names[k]) delete G.cfg.names[k]; } return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { ...DATA[p], ...G.cfg } }) }); }
     if (G && r.request().method() === "DELETE" && /^\/goals\/\d+$/.test(p)) { G.gone.push(p); return r.fulfill({ status: 200, contentType: "application/json", body: '{"success":true}' }); }
+    if (G && r.request().method() === "PATCH") { G.names.push(u.searchParams.get("goal_name")); return r.fulfill({ status: 200, contentType: "application/json", body: '{"success":true}' }); }
     if (G && p === "/goals/progress" && G.gone.length) return r.fulfill({ status: 200, contentType: "application/json", body: '{"success":true,"data":[]}' });
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: (opt.data ?? DATA)[p] ?? [] }) });
   });
@@ -198,21 +199,28 @@ const rest = async () => {
   await c.ctx.close();
 };
 
-// ══ ٩ كلُّ هدفٍ يُحذف (D1204 — المالك: «اجعل الأهداف الاستثمارية قابلة للحذف») ══
+// ══ ٩ الأساسيّان اثنان، وكلُّ هدفٍ يُحذف ويُعدَّل اسمُه، والجاهزُ خيارٌ في نافذة الإضافة (D1204) ══
 const drop = async () => {
-  const goals = { cfg: {}, gone: [] }, { ctx, page, errs } = await open(390, "light", { goals });
+  const goals = { cfg: { hidden: ["income"] }, gone: [], names: [] }, { ctx, page, errs } = await open(390, process.env.GTHEME || "light", { goals });
   const names = () => page.locator('[data-role="dm-goal"] b').allTextContents(), row = n => page.locator('[data-role="dm-goal"]', { hasText: n }).first(), del = page.locator('[data-role="goal-delete"] button').first();
-  await row("الوصول للمليون").click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(300);
-  const asked = (await del.textContent()).trim(), still = !goals.cfg.hidden;
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "goal-delete.png") });
-  await del.click(); await page.waitForTimeout(700);
-  say(asked === "تأكيد الحذف" && still && JSON.stringify(goals.cfg.hidden) === '["million"]' && !(await names()).includes("الوصول للمليون") && (await names()).length === 3, "٩ الهدفُ المدمجُ يُحذف بعد تأكيدٍ لا من اللمسة الأولى", (await names()).join(" · "));
-  for (const n of ["صندوق الطوارئ", "هدف صافي الربح", "استرداد رأس المال"]) { await row(n).click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(120); await del.click(); await page.waitForTimeout(600); }
-  say(!(await names()).length && goals.gone.join() === "/goals/1" && await page.locator('[data-role="dm-goals"]').getByText("لا توجد أهداف حالياً.").count() === 1, "٩ وتُحذف كلُّها، وأهدافُ المالك معها، ويُقال «لا توجد أهداف حالياً.»");
-  await page.getByRole("button", { name: "إضافة هدف", exact: true }).first().click(); await page.waitForTimeout(400);
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "goal-restore.png") });
-  const back = page.locator('[data-role="goals-gone"] button'), n = await back.count(); await back.filter({ hasText: "الوصول للمليون" }).click(); await page.waitForTimeout(700);
-  say(n === 3 && (await names()).join() === "الوصول للمليون" && !errs.length, "٩ والمدمجُ يُستعاد من زرّ الإضافة كما كان", `${n} محذوفة · ${(await names()).join()}${errs[0] || ""}`);
+  const shot = n => process.env.SHOTS ? page.screenshot({ path: join(process.env.SHOTS, `goal-${n}.png`) }) : null, name = page.locator('[data-role="goal-name"]');
+  const save = page.getByRole("button", { name: "حفظ", exact: true });
+  say((await names()).sort().join() === ["استرداد رأس المال", "الوصول للمليون", "صندوق الطوارئ"].sort().join(), "٩ الأساسيّان اثنان ومعهما أهدافُ المالك", (await names()).join(" · "));
+  await row("الوصول للمليون").click(); await page.waitForTimeout(400); await name.fill("بيت العمر"); await shot("edit"); await save.click(); await page.waitForTimeout(700);
+  await row("صندوق الطوارئ").click(); await page.waitForTimeout(400); await name.fill("صندوق السفر"); await save.click(); await page.waitForTimeout(700);
+  say((await names()).includes("بيت العمر") && goals.cfg.names?.million === "بيت العمر" && goals.names.join() === "صندوق السفر", "٩ والاسمُ يُعدَّل في الأساسيّ وفي هدف المالك", [...await names(), ...goals.names].join(" · "));
+  await row("بيت العمر").click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(300);
+  const asked = (await del.textContent()).trim(), still = goals.cfg.hidden.length === 1; await shot("delete"); await del.click(); await page.waitForTimeout(700);
+  say(asked === "تأكيد الحذف" && still && goals.cfg.hidden.includes("million") && !(await names()).includes("بيت العمر"), "٩ والحذفُ بعد تأكيدٍ لا من اللمسة الأولى", (await names()).join(" · "));
+  for (const n of ["صندوق", "استرداد رأس المال"]) { await row(n).click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(120); await del.click(); await page.waitForTimeout(600); }
+  say(!(await names()).length && goals.gone.join() === "/goals/1" && await page.locator('[data-role="dm-goals"]').getByText("لا توجد أهداف حالياً.").count() === 1, "٩ وتُحذف كلُّها، ويُقال «لا توجد أهداف حالياً.»");
+  await page.getByRole("button", { name: "إضافة هدف", exact: true }).first().click(); await page.waitForTimeout(400); await shot("ready");
+  const chips = await page.locator('[data-role="goals-ready"] button').allTextContents(), back = await page.getByText(/استعادة|تستعيد|محذوفة/).count();
+  await page.locator('[data-role="goals-ready"] button', { hasText: "استرداد رأس المال" }).click(); await page.waitForTimeout(450); await shot("picked");
+  const filled = await name.inputValue(), date = await page.getByText("تاريخ مستهدف").isVisible(), kind = await page.getByText("نوع الهدف").isVisible();
+  await name.fill("عودة المال"); await page.getByRole("button", { name: "إضافة الهدف" }).click(); await page.waitForTimeout(700);
+  say(chips.join() === "الوصول للمليون,استرداد رأس المال,هدف صافي الربح" && !back && filled === "استرداد رأس المال" && !date && !kind, "٩ والجاهزةُ خياراتٌ تملأ نموذج الإضافة، بلا كلمة استعادة", chips.join(" · "));
+  say((await names()).join() === "عودة المال" && goals.cfg.hidden.sort().join() === "income,million" && goals.cfg.growth_target_pct === 100 && !errs.length, "٩ وتُضاف بالاسم الذي يكتبه المالك", `${(await names()).join()} ${errs[0] || ""}`);
   await ctx.close();
 };
 
