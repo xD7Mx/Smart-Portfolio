@@ -6482,8 +6482,8 @@ html .hero .skeleton, html .dm-hero .skeleton { background: var(--glass); }
 /* الشارةُ في موضعٍ موزون (المالك 2026-12-27): فسحةٌ بين العنوان وقيمته، والقيمُ في الصفّ على خطٍّ واحد، وشارةُ «نمو العائد» في منتصف الرقم */
 .wealth .wealth-stat-lbl { margin-bottom: 5px !important; } .wealth .wealth-stat-val { display: flex; align-items: center; min-height: 28px; } .dm-big small[data-up] { align-self: center; padding: 3px 10px; }
 /* ‏D1200 (المالك 2026-12-27: «لوحةُ الثروة: التصميمُ الجديدُ جميلٌ لكنّ الترتيبَ السابقَ للنصوص أجملُ في الكمبيوتر… مكانُه في المنتصف أفضل»):
-   على الشاشة العريضة الرقمُ وتوابعُه في منتصف البطاقة، والجوالُ كما هو من اليمين */
-@media (min-width: 768px) { .wealth .wealth-top { align-items: center; } .wealth .wealth-ch { justify-content: center; } .wealth .wealth-stats { grid-template-columns: repeat(4, minmax(0, 210px)); justify-content: center; } .wealth .wealth-stats > div { text-align: center; } .wealth .wealth-stat-val { justify-content: center; } }
+   على الشاشة العريضة الرقمُ وتوابعُه في منتصف البطاقة، والجوالُ كما هو من اليمين. وشارةُ النسبة الملوّنةُ (المالك في اليوم نفسِه) يمينَ سطرها فتوازن شارةَ «صافي الربح» التي يسارَ المنتصف */
+@media (min-width: 768px) { .wealth .wealth-top { align-items: center; } .wealth .wealth-ch { justify-content: center; } .wealth .wealth-ch .chg { order: -1; margin-inline: 0 4px; } .wealth .wealth-stats { grid-template-columns: repeat(4, minmax(0, 210px)); justify-content: center; } .wealth .wealth-stats > div { text-align: center; } .wealth .wealth-stat-val { justify-content: center; } }
 .hero { --st-open: var(--pos-bar); --st-closed: var(--neg-bar); --st-pre: var(--warn-bar); --st-preclose: var(--warn-bar); }
 .chg, .dm-big small[data-up] { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 9px; font-weight: 800; font-variant-numeric: tabular-nums; color: white; background: var(--glass, transparent); transition: background-color .25s ease; }
 .chg[data-up="1"], .dm-big small[data-up="1"] { background: var(--pos-chip); } .chg[data-up="0"], .dm-big small[data-up="0"] { background: var(--neg-chip); }
