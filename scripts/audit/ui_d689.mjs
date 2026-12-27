@@ -56,7 +56,7 @@ const switchMoves = async (path, tabText, barSel) => {
 };
 const pf = await switchMoves("/portfolio", "لوحة التحكم", "nav");   // تبويبٌ بلا حركةٍ خاصّةٍ به قبل D689
 say(pf > 0, "١ تبويباتُ المحفظة: المحتوى يطلع بحركةٍ عند التبديل — لا قفزة", `${pf} حركة`);
-const mk = await switchMoves("/market", "مفكرة السوق", "div.flex.gap-1");
+const mk = await switchMoves("/market", "مفكرة السوق", "nav");
 say(mk > 0, "٢ وتبويباتُ السوق كذلك", `${mk} حركة`);
 
 // ورقةُ السهم: تصعد عند الفتح، وتبقى لحظةَ الإغلاق بحركة خروجها ثمّ تزول

@@ -110,8 +110,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
         `${label}: ١ الأمريكيّ بسعرٍ مُعلَمٍ بالدولار (‎$200.00) ومتوسّطٍ بالدولار (‎$190.10) وقيمتُه بالريال (4,502.52)، والقديمُ معلَّمٌ، والسعوديُّ بلا دولار`,
         `${rows.usd.join(" | ")} · ${rows.leg.join(" | ")} · ${aapl.slice(0, 160)}`);
   } else {
-    const cards = await page.evaluate(() => [...document.querySelectorAll("div")].filter(d => d.offsetParent && /AAPL/.test(d.textContent || "")
-      && /\$190\.10/.test(d.textContent || "") && /آخر سعر \$ :/.test(d.textContent || "")).length);
+    const cards = await page.evaluate(() => [...document.querySelectorAll('[data-role="hold-card"]')].filter(d => d.offsetParent && /AAPL/.test(d.textContent || "")
+      && /\$190\.10/.test(d.textContent || "") && /آخر سعر \$/.test(d.textContent || "")).length);
     say(cards > 0 && rows.leg.length === 1, `${label}: ١ بطاقةُ الأمريكيّ: «آخر سعر $» ومتوسّطُ التكلفة بالدولار (‎$190.10)، والقديمُ معلَّمٌ في بطاقته`,
         `${cards} · ${rows.leg.join(" | ")}`);
   }

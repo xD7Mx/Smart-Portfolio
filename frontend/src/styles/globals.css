@@ -6380,6 +6380,7 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 /* التوزيعُ النسبيّ */
 .al-row { padding: 16px 0; border-top: 1px solid var(--hairline); } .al-row:first-child { border-top: 0; padding-top: 4px; } .al-total { padding-top: 16px; border-top: 1px solid var(--hairline); } .al-t { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 900; color: var(--ink); }
 @media (min-width: 1024px) { .al-list.lg\:grid-cols-2 > .al-row:nth-child(2) { border-top: 0; padding-top: 4px; } }
+@media (min-width: 700px) and (max-width: 1023px) { .al-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; } .al-list > .al-row:nth-child(2) { border-top: 0; padding-top: 4px; } .al-list > .al-total { grid-column: 1 / -1; } }
 .ico-b[aria-pressed="true"] { color: white; background: var(--brand-b); }
 
 .card .seg-slide > .seg-btn, .modal-box .seg-slide > .seg-btn, .seg-o.seg-slide > .seg-btn { font-size: 13px; font-weight: 700; white-space: nowrap; }

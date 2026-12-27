@@ -40,7 +40,7 @@ await page.locator("button", { hasText: "التخصيص" }).first().click({ time
 await page.waitForTimeout(400);
 
 const flip = async (label, key) => {
-  const sw = page.locator("div.panel", { hasText: label }).locator('[role="switch"]').first();
+  const sw = page.locator("div.st-row", { hasText: label }).locator('[role="switch"]').first();
   const before = await sw.getAttribute("aria-checked", { timeout: 5000 }).catch(() => null);
   const n0 = errs.length;
   await sw.click({ timeout: 5000 }).catch(() => {});

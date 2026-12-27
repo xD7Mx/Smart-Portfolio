@@ -77,7 +77,8 @@ for (const [label, vp, theme] of [["الجوال · فاتح", { width: 390, hei
     const row = (c) => c.getBoundingClientRect();
     return {
       n: cards.length, oldList: !!document.querySelector(".lg\\:hidden.divide-y"),
-      radius: cs ? parseFloat(cs.borderTopLeftRadius) : 0, logo: one ? !!one.querySelector("img, [data-logo], svg") : false,
+      // ‏D1190 (المالك 2026-12-27: «البطاقات طاغية… ولا يوحي بهويّة»): الشركاتُ صفوفٌ في لوحةٍ واحدة لا صندوقٌ لكلٍّ منها
+      boxed: cards.filter(c => { const s = getComputedStyle(c); return parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderTopLeftRadius) > 0; }).length, panels: new Set(cards.map(c => c.closest(".card"))).size, inPanel: !!one?.closest(".card"), logo: one ? !!one.querySelector("img, [data-logo], svg") : false,
       cells: one ? one.querySelectorAll('[data-role="cell"]').length : 0, minFont, minTarget: Math.min(...targets), misaligned, arabicDigits,
       markLeft: mark ? mark.getBoundingClientRect().left : null, barW: bar ? bar.getBoundingClientRect().width : 0,
       total: !!document.querySelector('[data-role="alloc-total"]'),
@@ -86,8 +87,8 @@ for (const [label, vp, theme] of [["الجوال · فاتح", { width: 390, hei
       over: sw - W,
     };
   });
-  say(m.n === ITEMS.length && !m.oldList, `${label}: بطاقةٌ لكلّ شركة (${m.n}) — لا قائمةَ سطورٍ تفصلها خطوط`);
-  say(m.radius >= 14 && m.logo && m.cells === 3 && m.total, `${label}: بنمط بطاقات التطبيق — حوافٌّ ${m.radius}px وشعارٌ وثلاثُ خانات، وبطاقةُ مجموع`);
+  say(m.n === ITEMS.length && !m.oldList, `${label}: صفٌّ كاملٌ لكلّ شركة (${m.n}) بشريط وزنه وخاناته — لا أسطرُ «سيولة · إعادة استثمار» القديمة`);
+  say(m.boxed === 0 && m.panels === 1 && m.inPanel && m.logo && m.cells === 3 && m.total, `${label}: بهويّة التطبيق (D1190) — لوحةٌ واحدةٌ بلا صندوقٍ لكلّ شركة (${m.boxed})، وشعارٌ وثلاثُ خانات، وصفُّ مجموع`);
   say(m.minFont >= 9.5 && m.minTarget >= 32, `${label}: أصغرُ خطّ ≥ 9.5px وأصغرُ هدف لمس ≥ 32px`, `${m.minFont}px · ${Math.round(m.minTarget)}px`);
   say(m.misaligned === 0 && !m.arabicDigits, `${label}: الخاناتُ يمينيّةٌ والأرقامُ لاتينية`);
   say(m.over <= 1, `${label}: لا فيضَ أفقيّ`, `${m.over}px`);

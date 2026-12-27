@@ -33,7 +33,7 @@ const DATA = {
   "sectors": [{ sector: "الطاقة" }, { sector: "البنوك" }],
 };
 let total = 0;
-for (let [name, path, opener, w] of [["السوق: الفلاتر (حاسوب)", "/market", "text=فرز السوق|text=الفلاتر"], ["السوق: الفلاتر (جوّال)", "/market", "text=فرز السوق|text=الفلاتر", 400],
+for (let [name, path, opener, w] of [["السوق: الفلاتر (حاسوب)", "/market", "text=فرز السوق|text=الفلاتر"], ["السوق: الفلاتر (جوّال)", "/market", 'text=فرز السوق|button[aria-label="الفلاتر"]', 400],
                                     ["السوق: فرز السوق", "/market", "text=فرز السوق"], ["الحاسبات", "/calculators", null], ["مختبر الأبحاث", "/stars", null], ["السوق: دليل الشركات", "/market", 'button[aria-label="دليل الشركات"]'],
                                     ["الرسم: إعدادات D7M", "/chart", 'button[aria-label="إعدادات المؤشّر"]'],
                                     ["المحفظة: إضافة شركة", "/portfolio", "button.wealth-act >> nth=-1"]]) {
