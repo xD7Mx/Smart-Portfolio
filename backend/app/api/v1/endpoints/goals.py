@@ -41,6 +41,8 @@ def _load_builtin_cfg() -> dict:
         "income_target": float(cfg["income_target"]) if cfg.get("income_target") else None,
         "growth_target_pct": float(cfg["growth_target_pct"]) if cfg.get("growth_target_pct") else None,
         "order": order,
+        # ‏D1204 (المالك 2026-12-27: «اجعل الأهداف الاستثمارية قابلةً للحذف»): الهدفُ المدمجُ المحذوف — يغيب من العرض، وهدفُه ورقمُه باقيان ليُستعاد كما كان
+        "hidden": [k for k in _BUILTIN_DEFAULT_ORDER if k in (cfg.get("hidden") or [])],
     }
 
 INCOME_BASE_YEAR = 2026
@@ -237,6 +239,7 @@ async def save_builtin_config(payload: dict, _: None = Depends(require_auth)):
         "income_target": payload.get("income_target", cur["income_target"]),
         "growth_target_pct": payload.get("growth_target_pct", cur["growth_target_pct"]),
         "order": payload.get("order", cur["order"]),
+        "hidden": payload.get("hidden", cur["hidden"]) or [],
     }
     try:
         os.makedirs(os.path.dirname(user_path(_BUILTIN_PATH)), exist_ok=True)

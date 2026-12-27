@@ -349,15 +349,23 @@ def _goals_answer(q: str, ctx: dict):
         return None
     g = ctx.get("الأهداف") or []
     m = ctx.get("مقاييس المخاطر") or {}
-    lines = ["أهدافك الاستثمارية الثلاثة المدمجة في لوحة التحكّم: "
-             "بلوغ المليون · عائد المحفظة · استرداد رأس المال."]
+    names = {"million": "الوصول للمليون", "income": "هدف صافي الربح", "growth": "استرداد رأس المال"}
+    try:
+        from app.api.v1.endpoints.goals import _load_builtin_cfg
+        gone = set(_load_builtin_cfg().get("hidden") or [])                # ‏D1204: ما حذفه المالك لا يُذكر هدفاً له
+    except Exception:                                             # noqa: BLE001
+        gone = set()
+    names = {k: v for k, v in names.items() if k not in gone}
+    if not names and not g:
+        return "لا توجد أهداف حالياً. أضِف هدفاً من «الأهداف الاستثمارية» في لوحة التحكّم."
+    lines = ["أهدافك الاستثمارية في لوحة التحكّم: " + " · ".join(names.values()) + "."] if names else []
     net, growth = m.get("net_profit"), m.get("capital_growth_pct")
-    if net is not None:
+    if net is not None and {"income", "growth"} & set(names):
         lines.append(f"• صافي ربحك الحالي {_sign(net)}{_num(net)} ريال"
                      + (f" ({_sign(growth)}{_num(growth)}%)" if growth is not None else "")
-                     + " — وهو الرقم الذي تتغذّى منه شريطا العائد والاسترداد.")
+                     + " — وهو الرقم الذي تتغذّى منه أشرطةُ هدف الربح والاسترداد.")
     p = ctx.get("المحفظة") or {}
-    if p.get("إجمالي الثروة") is not None:
+    if p.get("إجمالي الثروة") is not None and "million" in names:
         w = p["إجمالي الثروة"]
         lines.append(f"• بلوغ المليون: ثروتك {_num(w)} ريال، أي {_num(w / 1e6 * 100)}% من المليون.")
     if g:

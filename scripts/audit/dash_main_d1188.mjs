@@ -63,6 +63,10 @@ async function open(w, theme, opt = {}) {
       return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: store.layout }) });
     }
     if (opt.wait && /^\/(portfolio|goals)/.test(p)) await held;
+    const G = opt.goals;   // ‏D1204: خادمُ أهدافٍ يحفظ ما يُحذف ويُستعاد
+    if (G && p === "/goals/builtin-config") { if (r.request().method() === "POST") Object.assign(G.cfg, JSON.parse(r.request().postData() || "{}")); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { ...DATA[p], ...G.cfg } }) }); }
+    if (G && r.request().method() === "DELETE" && /^\/goals\/\d+$/.test(p)) { G.gone.push(p); return r.fulfill({ status: 200, contentType: "application/json", body: '{"success":true}' }); }
+    if (G && p === "/goals/progress" && G.gone.length) return r.fulfill({ status: 200, contentType: "application/json", body: '{"success":true,"data":[]}' });
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: (opt.data ?? DATA)[p] ?? [] }) });
   });
   await page.addInitScript(([th]) => { localStorage.setItem("sp_token", "probe"); if (!localStorage.getItem("sp-app-store")) localStorage.setItem("sp-app-store", JSON.stringify({ state: { theme: th }, version: 25 })); }, [theme]);
@@ -194,8 +198,26 @@ const rest = async () => {
   await c.ctx.close();
 };
 
+// ══ ٩ كلُّ هدفٍ يُحذف (D1204 — المالك: «اجعل الأهداف الاستثمارية قابلة للحذف») ══
+const drop = async () => {
+  const goals = { cfg: {}, gone: [] }, { ctx, page, errs } = await open(390, "light", { goals });
+  const names = () => page.locator('[data-role="dm-goal"] b').allTextContents(), row = n => page.locator('[data-role="dm-goal"]', { hasText: n }).first(), del = page.locator('[data-role="goal-delete"] button').first();
+  await row("الوصول للمليون").click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(300);
+  const asked = (await del.textContent()).trim(), still = !goals.cfg.hidden;
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "goal-delete.png") });
+  await del.click(); await page.waitForTimeout(700);
+  say(asked === "تأكيد الحذف" && still && JSON.stringify(goals.cfg.hidden) === '["million"]' && !(await names()).includes("الوصول للمليون") && (await names()).length === 3, "٩ الهدفُ المدمجُ يُحذف بعد تأكيدٍ لا من اللمسة الأولى", (await names()).join(" · "));
+  for (const n of ["صندوق الطوارئ", "هدف صافي الربح", "استرداد رأس المال"]) { await row(n).click(); await page.waitForTimeout(400); await del.click(); await page.waitForTimeout(120); await del.click(); await page.waitForTimeout(600); }
+  say(!(await names()).length && goals.gone.join() === "/goals/1" && await page.locator('[data-role="dm-goals"]').getByText("لا توجد أهداف حالياً.").count() === 1, "٩ وتُحذف كلُّها، وأهدافُ المالك معها، ويُقال «لا توجد أهداف حالياً.»");
+  await page.getByRole("button", { name: "إضافة هدف", exact: true }).first().click(); await page.waitForTimeout(400);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "goal-restore.png") });
+  const back = page.locator('[data-role="goals-gone"] button'), n = await back.count(); await back.filter({ hasText: "الوصول للمليون" }).click(); await page.waitForTimeout(700);
+  say(n === 3 && (await names()).join() === "الوصول للمليون" && !errs.length, "٩ والمدمجُ يُستعاد من زرّ الإضافة كما كان", `${n} محذوفة · ${(await names()).join()}${errs[0] || ""}`);
+  await ctx.close();
+};
+
 await Promise.all([look(360, "light"), look(390, "dark"), figures(), drag()]);
-await Promise.all([look(820, "light"), look(1366, "light"), look(1366, "dark"), rest()]);
+await Promise.all([look(820, "light"), look(1366, "light"), look(1366, "dark"), rest(), drop()]);
 await browser.close();
 console.log("\nالنتيجة:", fail ? "عطب ✖" : "نظيف ✔");
 process.exit(fail);

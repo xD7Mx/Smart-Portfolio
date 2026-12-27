@@ -381,6 +381,17 @@ function SectorsW() {
 }
 
 /* ── Goals / Summary ── */
+/* ‏D1204 (المالك 2026-12-27: «اجعل الأهداف الاستثمارية قابلةً للحذف»): زرٌّ واحدٌ لكلّ هدف — اللمسةُ الأولى تسأل والثانيةُ تحذف */
+function GoalDelete({ onDelete, busy, back }: { onDelete: () => void; busy?: boolean; back?: string }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <div className="dm-del" data-role="goal-delete" data-ask={ask ? "1" : undefined}>
+      <button type="button" disabled={busy} onClick={() => (ask ? onDelete() : setAsk(true))}><Trash2 size={15} aria-hidden />{ask ? "تأكيد الحذف" : "حذف الهدف"}</button>
+      {ask && <button type="button" onClick={() => setAsk(false)}>تراجع</button>}
+      {ask && back && <small>{back}</small>}
+    </div>
+  );
+}
 function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
   const qc = useQueryClient();
   const [current, setCurrent] = useState(String(goal.current_value ?? 0));
@@ -402,16 +413,14 @@ function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
         <p className="text-[12.5px] text-[var(--ink-muted)]">الهدف: {goal.target_type === "PERCENT" ? `${fmt(goal.target_value)}%` : fmt(goal.target_value)}{goal.deadline ? ` — بحلول ${new Date(goal.deadline).toLocaleDateString("en-GB")}` : ""}</p>
         <div className="flex gap-2 pt-2">
           <button className="btn-primary flex-1" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>حفظ التقدّم</button>
-          <button className="btn-ghost text-[var(--neg-ink)]" disabled={deleteMut.isPending} onClick={() => { if (confirm("حذف هذا الهدف؟")) deleteMut.mutate(); }}>
-            <Trash2 size={14} />
-          </button>
         </div>
+        <GoalDelete busy={deleteMut.isPending} onDelete={() => deleteMut.mutate()} />
       </div>
     </DetailModal>
   );
 }
 
-function GoalAddModal({ onClose }: { onClose: () => void }) {
+function GoalAddModal({ gone, onRestore, onClose }: { gone: { key: string; label: string }[]; onRestore: (k: string) => void; onClose: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [targetType, setTargetType] = useState<"AMOUNT" | "PERCENT">("AMOUNT");
@@ -427,6 +436,12 @@ function GoalAddModal({ onClose }: { onClose: () => void }) {
   return (
     <DetailModal title="هدف استثماري جديد" onClose={onClose}>
       <div className="space-y-3">
+        {gone.length > 0 && (
+          <div className="dm-gone" data-role="goals-gone">
+            <span className="label">أهداف محذوفة</span>
+            {gone.map(x => <button key={x.key} type="button" onClick={() => onRestore(x.key)}><b>{x.label}</b><span>استعادة</span></button>)}
+          </div>
+        )}
         <div>
           <label className="label">اسم الهدف</label>
           <input className="input" placeholder="مثال: تجميع مليون ريال" value={name} onChange={e => setName(e.target.value)} autoFocus />
@@ -494,8 +509,8 @@ function GoalRow({ icon: Icon, label, pct, current, target, unit = " ﷼", onEdi
 }
 
 /* تحرير هدفٍ مدمج: رقمٌ واحد لا نموذج — الهدف هو كل ما يملكه المالك هنا. */
-function BuiltinGoalEditModal({ goalKey, label, value, onSave, onClose }:
-  { goalKey: string; label: string; value: number; onSave: (v: number) => void; onClose: () => void }) {
+function BuiltinGoalEditModal({ goalKey, label, value, onSave, onDelete, onClose }:
+  { goalKey: string; label: string; value: number; onSave: (v: number) => void; onDelete: () => void; onClose: () => void }) {
   const [v, setV] = useState<string>(String(value ?? ""));
   const isPct = goalKey === "growth";
   return (
@@ -511,6 +526,7 @@ function BuiltinGoalEditModal({ goalKey, label, value, onSave, onClose }:
           <button className="btn-primary flex-1 text-[12.5px]" onClick={() => onSave(Number(v) || 0)}>حفظ</button>
           <button className="btn-ghost flex-1 text-[12.5px]" onClick={onClose}>إلغاء</button>
         </div>
+        <GoalDelete onDelete={onDelete} back="تستعيده متى شئت من زرّ الإضافة." />
       </div>
     </DetailModal>
   );
@@ -551,7 +567,8 @@ function GoalsW() {
   const [editKey, setEditKey] = useState<string | null>(null);
 
   const growthTargetPct: number = cfg?.growth_target_pct ?? 100;
-  const baseOrder: string[] = (cfg?.order?.length ? cfg.order : ["million", "income", "growth"]);
+  const gone: string[] = cfg?.hidden ?? builtin?.config?.hidden ?? [];
+  const baseOrder: string[] = (cfg?.order?.length ? cfg.order : ["million", "income", "growth"]).filter((k: string) => !gone.includes(k));
 
   const bars: Record<string, { label: string; pct: number; current: number; target: number; unit?: string }> = {
     million: {
@@ -612,7 +629,7 @@ function GoalsW() {
         ((b.current_value || 0) / (b.target_value || 1)) - ((a.current_value || 0) / (a.target_value || 1))
       ).map((g: any) => <GoalRow key={g.id} icon={Target} label={g.name} pct={Math.min(100, ((g.current_value || 0) / (g.target_value || 1)) * 100)}
         current={g.current_value} target={g.target_value} unit={g.target_type === "PERCENT" ? "%" : " ﷼"} onEdit={isOwner ? () => setEditing(g) : undefined} />)}
-      {!builtin && !loading && !goals.length && <p className="dm-none">لا توجد أهداف حالياً.</p>}
+      {!loading && !goals.length && (!builtin || !order.length) && <p className="dm-none">لا توجد أهداف حالياً.</p>}
       {editKey && (
         <BuiltinGoalEditModal
           goalKey={editKey}
@@ -626,10 +643,12 @@ function GoalsW() {
             saveCfg.mutate({ [field]: v });
             setEditKey(null);
           }}
+          onDelete={() => { saveCfg.mutate({ hidden: [...gone, editKey] }); setEditKey(null); }}
           onClose={() => setEditKey(null)}
         />
       )}
-      {adding && <GoalAddModal onClose={() => setAdding(false)} />}
+      {adding && <GoalAddModal gone={gone.map(key => ({ key, label: bars[key]?.label ?? "" })).filter(x => x.label)}
+        onRestore={k => { saveCfg.mutate({ hidden: gone.filter(x => x !== k) }); setAdding(false); }} onClose={() => setAdding(false)} />}
       {editing && <GoalEditModal goal={editing} onClose={() => setEditing(null)} />}
     </section>
   );
