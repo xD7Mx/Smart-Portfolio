@@ -282,7 +282,7 @@ export function SentimentGaugeCard({ movers }: { movers: any }) {
             <path d={arcPath} fill="none" stroke={arcColor} strokeWidth="12" strokeLinecap="round" />
             <circle cx={ex} cy={ey} r="6" fill="var(--panel)" stroke={arcColor} strokeWidth="3" />
             <text x={CX} y="66" textAnchor="middle" fontSize="20" fontWeight="800" className="text-[var(--ink)]" fill="currentColor">{score}</text>
-            <text x={CX} y="82" textAnchor="middle" fontSize="10" className="text-[var(--ink-muted)]" fill="currentColor">/ 100</text>
+            <text x={CX} y="82" textAnchor="middle" fontSize="10" className="text-[var(--ink-muted)]" fill="currentColor">من 100</text>
           </svg>
           <p className="text-sm font-bold mt-1" style={{ color }}>{s.label}</p>
         </div>

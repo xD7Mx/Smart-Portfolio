@@ -76,9 +76,8 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
   if (!asked) {
     return (
       <button onClick={() => setAsked(true)}
-        className="px-3 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all flex items-center gap-1.5"
-        style={{ borderColor: "rgba(139,92,246,.4)", color: "var(--chart-3)" }}>
-        <Sparkles size={13} className="ai-star" /> رأي الذكاء بهذا السهم
+        className="btn-primary flex items-center gap-2">
+        <Sparkles size={15} className="ai-star" /> رأي الذكاء بهذا السهم
       </button>
     );
   }
@@ -97,7 +96,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
     const toneOf = (t: string) => t === "+" ? { mark: "▲", c: "var(--pos-ink)" } : t === "-" ? { mark: "▼", c: "var(--neg-ink)" } : { mark: "•", c: "var(--ink-muted)" };
     return (
       <div className="space-y-3">
-        <div className="p-3.5 rounded-xl" style={{ background: mixA(sentColor, 8), border: `1px solid ${mixA(sentColor, 22)}` }}>
+        <div className="sub" style={{ background: mixA(sentColor, 9) }}>
           <p className="text-[12.5px] font-bold mb-1" style={{ color: sentColor }}>{data.sentiment_label}</p>
           <p className="text-sm font-bold leading-relaxed ai-opinion-text">{data.verdict}</p>
         </div>

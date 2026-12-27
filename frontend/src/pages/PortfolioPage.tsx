@@ -1599,7 +1599,7 @@ export function RebalanceCard() {
                         {fmt(Math.round(income.now))}
                       </span>
                     </div>
-                  ) : <span className="text-[var(--ink-muted)] text-[12.5px]">غير متوفّر</span>}
+                  ) : <div className="leading-tight"><div className="text-[12px] text-[var(--ink-muted)]">توزيعات الآن</div><span className="text-[var(--ink-muted)] text-[12.5px] font-bold">غير متوفّر</span></div>}
                 </td>
                 {/* تحت «الوزن المستهدف»: معدّلُ العائد بهذه الأوزان، ودخلُها بعد التوظيف. */}
                 <td className="td text-start">
@@ -1615,7 +1615,7 @@ export function RebalanceCard() {
                       </span>
                     </div>
                   ) : (
-                    <span className="text-[var(--ink-muted)] text-[12.5px]">غير متوفّر</span>
+                    <div className="leading-tight"><div className="text-[12px] text-[var(--ink-muted)]">عند الهدف</div><span className="text-[var(--ink-muted)] text-[12.5px] font-bold">غير متوفّر</span></div>
                   )}
                 </td>
                 <td className="td text-start">

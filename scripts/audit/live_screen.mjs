@@ -207,7 +207,7 @@ say(idx.changes >= 2 && idx.gap <= 4000,
 const pulse = await page.evaluate(() => {
   const h = [...document.querySelectorAll("h2")]
     .find(x => (x.textContent || "").includes("نبض السوق"));
-  const card = h?.closest(".card");
+  const card = h?.closest(".card, .hero");
   const el = card?.querySelector('[dir="ltr"], .tabular-nums');
   return el ? (el.textContent || "").trim() : null;
 });
@@ -222,7 +222,7 @@ say(pulse != null && /\d/.test(pulse),
 const cardTxt = await page.evaluate(() => {
   const h = [...document.querySelectorAll("h2")]
     .find(x => (x.textContent || "").includes("نبض السوق"));
-  return (h?.closest(".card")?.textContent || "").replace(/\s+/g, " ");
+  return (h?.closest(".card, .hero")?.textContent || "").replace(/\s+/g, " ");
 });
 const banned = ["جلسة مباشرة", "السوق مغلق", "بعد الإغلاق", "ما قبل الافتتاح"]
   .filter(w => cardTxt.includes(w));
@@ -295,7 +295,7 @@ const pcts = await page.evaluate(async () => {
   const read = () => {
     const h = [...document.querySelectorAll("h2, p")]
       .find(x => (x.textContent || "").includes("الأعلى ارتفاعاً"));
-    const card = h?.closest(".card");
+    const card = h?.closest(".card, .hero");
     return [...(card?.querySelectorAll("button") || [])]
       .map(b => (b.textContent || "").match(/[-+]?\d+\.\d+%/)?.[0] || "")
       .filter(Boolean);

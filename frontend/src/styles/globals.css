@@ -2055,7 +2055,7 @@ button, [role="button"] { min-height: 32px; }
      الميثاق الثانوية بمرّةٍ ونصف، وبرتقاليٌّ صريحٌ لا يلتبس بالأصفر. */
   --sharia-mixed: #e07b39;
   /* والكهرمانيُّ في الداكن أفتحُ ليُقرأ على الأرضية السوداء: 11.32:1. */
-  --amber-ink: #dba339;
+  --amber-ink: #d39a30;
 }
 
 
@@ -4807,7 +4807,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 /* في صفّ الجوال غيرِ المكبَّر: الكبسولةُ بارتفاع رقاقات الصفّ (‏36px) فلا تعلو عليها ولا تُفيضه */
 .troom-mhead .swh-pill { min-height: 36px; gap: 10px; padding-inline: 8px 14px; font-size: 14.5px; border-width: 0; }   /* ‏D1059 (المالك 2026-12-16: «أضف مسافةً منطقيةً بين أيقونة الرمز واسمه»): الحلقةُ تمتدّ ‎3px‎ حول الشعار، فالفسحةُ المرئيّةُ ‎7px‎ */   /* ‏D1035 (المالك 2026-12-15: «مربّعُ الرمز وسّعه أكثر»): فسحةٌ للرمز */
 /* والصفُّ الأمريكيُّ أطول («عقود الخيارات» ورمزٌ أعرض — قِيس: يفيض ‎43px‎ بالسعة كاملة) فكبسولتُه بسعتها السابقة */
-.troom-mhead:has(.troom-oc) .swh-pill { gap: 8px; padding-inline: 4px 3px; font-size: 13.5px; }   /* ‏D1059: والصفُّ الأمريكيُّ أضيق — ‎5px‎ مرئيّة، والحشوُ ينقص بقدر ما زادت (قِيس: ‎4px 5px‎ يُفيضه ‎2px‎) */   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
+.troom-mhead:has(.troom-oc) .swh-pill { gap: 8px; padding-inline: 4px 3px; font-size: 13px; }   /* ‏D1059: والصفُّ الأمريكيُّ أضيق — ‎5px‎ مرئيّة، والحشوُ ينقص بقدر ما زادت (قِيس: ‎4px 5px‎ يُفيضه ‎2px‎) */   /* ‏D1028: فسحةٌ للشعار عن شارة الحالة وعن الرمز */
 .troom-mhead .swh-pill-logo > :not(.swh-badge) { width: 22px; height: 22px; }   /* ‏D1040: والحلقةُ تحيط به لا تُقاس مثلَه */
 .troom-mhead .swh-dock { z-index: 12; }
 @media (prefers-reduced-motion: reduce) { .swh-info { transition: none; } }
@@ -4868,7 +4868,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead { column-gap: 1px; padding-inline: 2px; }   /* ‏D1028: ‎2px‎ للكبسولة — فسحةُ الشعار */
   .troom-mhead .troom-colink { gap: 8px; }   /* ‏D1059: كانت ‎2px‎ فتمسّ الحلقةُ الرمز */
   .troom-mhead .lq { margin-inline-start: 8px; }   /* ‏D1046 (المالك 2026-12-15: «أضف مساحةً بين الرمز والسعر — ونسبةُ التغيّر تحته ملاصقةٌ للرمز»): كان ‎0‎ */
-  .troom-mhead:has(.troom-oc) .lq { margin-inline-start: 4px; }   /* والصفُّ الأمريكيُّ أضيق («عقود الخيارات» ورمزٌ أعرض) — قِيس: ‎6px‎ يُفيضه ‎2px‎ */
+  .troom-mhead:has(.troom-oc) .lq { margin-inline-start: 3px; }   /* والصفُّ الأمريكيُّ أضيق («عقود الخيارات» ورمزٌ أعرض) — قِيس: ‎6px‎ يُفيضه ‎2px‎ */
   .troom-mhead .troom-oc { min-width: 32px; width: 32px; }
   /* ونقطةُ حالة السوق شارةٌ على زاوية الشعار (كصورة الحساب) لا خانةٌ في الصفّ — المعلومةُ باقيةٌ والمساحةُ تتّسع؛ يحوطها لونُ الصفحة فتنفصل عن الشعار */
   .troom-mhead .troom-sdot { position: absolute; inset-inline-start: 21px; top: calc(50% + 3px); z-index: 2; display: grid; place-items: center;
@@ -6223,7 +6223,7 @@ html.light .dm-ic svg { color: inherit; }
 html.light .dm-add svg { color: inherit; }
 
 /* القطاعات: شريطٌ واحدٌ بتدرّج الهويّة، والدرجةُ من الوزن */
-.dm-secs { --deep: var(--brand-b); --pale: color-mix(in srgb, var(--deep) 14%, var(--surface)); display: flex; flex-direction: column; gap: 12px; flex: 1; } html.dark .dm-secs { --deep: color-mix(in srgb, var(--chart-2) 84%, var(--brand-a)); }
+.dm-secs { --deep: var(--brand-b); --pale: color-mix(in srgb, var(--deep) 14%, var(--surface)); display: flex; flex-direction: column; gap: 12px; flex: 1; } html.dark .dm-secs { --deep: color-mix(in srgb, var(--chart-2) 74%, var(--brand-a)); }
 .dm-secs i { background: color-mix(in srgb, var(--deep) var(--p), var(--pale)); transition: opacity .3s ease, transform .3s cubic-bezier(.2,.8,.2,1); }
 .dm-secs-b { display: flex; gap: 3px; height: 54px; border-radius: 14px; overflow: hidden; animation: dmWide .8s cubic-bezier(.2,.8,.2,1) both; } @keyframes dmWide { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 .dm-secs-b i { flex: 1 1 0; min-width: 4px; display: grid; place-items: center; cursor: pointer; } .dm-secs-b b { font-style: normal; font-size: 13.5px; font-weight: 900; color: white; } html.light .dm-secs-b i[data-ink] b { color: var(--ink); }
@@ -6463,3 +6463,7 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .tx-k .idle-opt-on, html.light .tx-k .idle-opt-on { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink); } .tx-k .idle-opt-warn, html.light .tx-k .idle-opt-warn { background: color-mix(in srgb, var(--warn-ink) 14%, transparent); color: var(--warn-ink); }
 .seg-btn > svg { display: inline-block; vertical-align: -2px; margin-inline-end: 4px; }
 .st-h + .tx-k { margin-top: 10px; } .tx-k .idle-opt, html.light .tx-k .idle-opt { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-muted); }
+.scr-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; } @media (max-width: 767px) { .scr-f { grid-template-columns: auto minmax(0, 1fr) auto; } } @media (max-width: 379px) { .scr-f .seg-btn { padding-inline: 7px; } }
+.scr-fb { border: 0; background: color-mix(in srgb, var(--ink) 5%, transparent); transition: background-color .2s ease; } .scr-fb:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); } @media (max-width: 419px) { .scr-fb { width: 40px !important; padding: 0 !important; } .scr-fb > span:not([style]) { display: none; } }
+.row-l > .btn-ghost, .row-l > .flex + .flex { margin-top: 10px; }
+.hero { --st-open: var(--pos-on); --st-closed: var(--neg-on); --st-pre: var(--warn-on); --st-preclose: var(--warn-on); }

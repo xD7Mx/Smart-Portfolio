@@ -25,7 +25,8 @@ check("asyncio.gather(*(_dps(s) for s in peers))" in h and "cache.set(tk, table,
       "٣ السلامةُ المالية: توزيعاتُ الأقران متوازية، والجدولُ يعيش يوماً")
 mw = (ROOT / "frontend/src/components/market/MarketWidgets.tsx").read_text()
 check("mirror width={1}" not in mw and 'orientation="right" width={44}' in mw, "٤ محورُ برنت وتاسي في حارةٍ خارجَ الرسم")
-check('background: "var(--hairline)"' in mw and "{unch}</div>" in mw and "unch > total * 0.05" not in mw,
+# ‏D1190: شريطٌ واحدٌ بحشوٍ محايد، ورقمُ «ثابتة» في خانةٍ تحته — يُعرض ولو كان صفراً
+check('color-mix(in srgb, var(--ink) 22%, transparent)' in mw and "<dd>{unch}</dd><dt>ثابتة</dt>" in mw and "unch > total * 0.05" not in mw,
       "٥ «ثابتة» حشوٌ محايدٌ مرئيٌّ ورقمُها دائماً")
 cp = (ROOT / "frontend/src/pages/CompanyPage.tsx").read_text()
 pre = cp.split("if (!company) return", 1)[0]

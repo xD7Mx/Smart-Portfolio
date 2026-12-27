@@ -247,7 +247,7 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
                     : "text-[var(--ink)]")}>
                     {fmt(data.analyst_target)} ﷼
                     {data.analyst_target_upside_pct != null
-                      && ` (${data.analyst_target_upside_pct > 0 ? "+" : ""}${data.analyst_target_upside_pct}%)`}
+                      && <span dir="ltr"> ({data.analyst_target_upside_pct > 0 ? "+" : ""}{data.analyst_target_upside_pct}%)</span>}
                   </span>
                 </div>
               )}

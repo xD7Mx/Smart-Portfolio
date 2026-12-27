@@ -240,7 +240,7 @@ check('"source": src' in SRC2,
       "٩ج ويُحفَظ مصدرُ الرقم معه — فتقوله الشاشة")
 
 MP = (ROOT / "frontend" / "src" / "pages" / "MarketPage.tsx").read_text(encoding="utf-8")
-check('name: "صفقات خاصة"' in MP and "<SpecialDeals" in MP,
+check('label: "صفقات خاصة"' in MP and "<SpecialDeals" in MP,
       "٩د والتبويبُ مسجَّلٌ ومركَّبٌ في شاشة السوق — لا مكوّنٌ يتيم")
 SD = (ROOT / "frontend" / "src" / "components" / "market"
       / "SpecialDeals.tsx").read_text(encoding="utf-8")

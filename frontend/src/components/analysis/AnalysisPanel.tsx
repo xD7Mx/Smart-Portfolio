@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle, XCircle, TrendingUp, Activity } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { lookupCompany } from "../../data/saudiCompanies";
 import { TrendBar, SafetyBar, FairValueBar } from "../common/ValueBars";
+import LtrNums from "../common/LtrNums";
 import FairValuePanel from "./FairValuePanel";
 import HealthPanel from "./HealthPanel";
 
@@ -131,8 +132,8 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
           </div>
           {data.price != null && (
             <div className="flex items-baseline gap-2">
-              <span className="text-lg tabular-nums" style={{ fontWeight: 900, color: up ? "var(--pos-ink)" : "var(--neg-ink)" }}>{fmt(data.price)}</span>
-              <span className={up ? "tag-g" : "tag-r"}>{(up ? "+" : "") + (data.change_pct ?? 0).toFixed(2)}%</span>
+              <span className="text-[21px] tabular-nums" style={{ fontWeight: 900, color: "var(--ink)" }}>{fmt(data.price)}</span>
+              <span dir="ltr" className="text-[14px] font-extrabold tabular-nums" style={{ color: up ? "var(--pos-ink)" : "var(--neg-ink)" }}>{(up ? "+" : "") + (data.change_pct ?? 0).toFixed(2)}%</span>
             </div>
           )}
         </div>
@@ -283,7 +284,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
       <div className="grid grid-cols-1 gap-3">
         <div className="card">
           <div className="flex items-center justify-between mb-2">
-            <span className="card-title flex items-center gap-1.5"><Activity size={14} className="text-[var(--brand-ink)]" /> التحليل الفني</span>
+            <span className="card-title">التحليل الفني</span>
             {tech?.verdict && <span className="text-[12.5px] font-bold" style={{ color: verdictColor(tech.verdict) }}>{tech.verdict} · {tech.trend}</span>}
           </div>
           {tech ? (
@@ -368,16 +369,16 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {data.strengths?.length > 0 && (
           <div className="card">
-            <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--pos-ink)" }}><CheckCircle size={14} /> نقاط القوة</p>
+            <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--pos-ink)" }}>نقاط القوة</p>
             <ul className="space-y-1">{data.strengths.map((s: string, i: number) => (
-              <li key={i} className="text-[var(--ink)] text-[12.5px] flex items-start gap-1.5"><span className="text-[var(--pos-ink)] mt-0.5">✓</span>{s}</li>))}</ul>
+              <li key={i} className="text-[var(--ink)] text-[14px] font-semibold leading-7 flex items-start gap-2"><span className="text-[var(--pos-ink)]">✓</span><span><LtrNums text={s} /></span></li>))}</ul>
           </div>
         )}
         {data.weaknesses?.length > 0 && (
           <div className="card">
-            <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--warn-ink)" }}><XCircle size={14} /> نقاط المخاطرة</p>
+            <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--warn-ink)" }}>نقاط المخاطرة</p>
             <ul className="space-y-1">{data.weaknesses.map((s: string, i: number) => (
-              <li key={i} className="text-[var(--ink)] text-[12.5px] flex items-start gap-1.5"><span className="text-[var(--warn-ink)] mt-0.5">⚠</span>{s}</li>))}</ul>
+              <li key={i} className="text-[var(--ink)] text-[14px] font-semibold leading-7 flex items-start gap-2"><span className="text-[var(--warn-ink)]">⚠</span><span><LtrNums text={s} /></span></li>))}</ul>
           </div>
         )}
       </div>

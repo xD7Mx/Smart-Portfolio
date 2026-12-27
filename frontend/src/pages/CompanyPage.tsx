@@ -862,7 +862,6 @@ export default function CompanyPage() {
               <ShariaBadge status={company.sharia_status} size={15} />
               {/* عنوان الصفحة لا نافذة — يبقى بمقاسه الأكبر المستقلّ. */}
               <h1 className="co-title">{nameAr}</h1>
-              <span className="tag-b">{company.symbol}</span>
               {isOwner && (
                 <span className="relative shrink-0">
                   <button onClick={() => setWatchOpen(o => !o)} aria-expanded={watchOpen}
@@ -898,6 +897,7 @@ export default function CompanyPage() {
               )}
             </div>
             <div className="flex items-center gap-2 mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
+              <b className="shrink-0 tabular-nums text-[var(--brand-ink)]" dir="ltr">{company.symbol}</b>
               <span className="truncate" dir="ltr">{nameEn}</span>
               {company.sector && <span className="shrink-0">{company.sector}</span>}
             </div>

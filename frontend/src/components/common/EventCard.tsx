@@ -38,7 +38,7 @@ export default function EventCard({ symbol, name, tag, title, date, meta, href, 
       </div>
     </div>
   );
-  const cls = "row-l row-t w-full text-start";
+  const cls = "row-l row-t w-full text-start min-h-[32px]";
   if (href) return <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{body}</a>;
   if (onClick) return <button onClick={onClick} className={cls}>{body}</button>;
   return <div className={cls}>{body}</div>;

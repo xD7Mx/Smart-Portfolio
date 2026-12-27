@@ -786,6 +786,8 @@ _node scripts/audit/troom_touch_cvd_d929.mjs || _note "$LINENO"   # ‏D929: غ�
 python3 scripts/audit/perf_net_d930.py || _note "$LINENO"   # ‏D930: تاريخُ المحفظة يحمل صافيَ الربح لكلّ لقطة (السوقيةُ + النقد − الضخّ)
 _node scripts/audit/perf_net_ui_d930.mjs || _note "$LINENO"   # ‏D930: بطاقةُ أداء المحفظة على صافي الربح لا فارق القيمة
 _node scripts/audit/dash_main_d1188.mjs || _note "$LINENO"   # ‏D1188: لوحةُ التحكّم ▸ الرئيسي بهويّة التطبيق — الأرقامُ أرقامُ الخادم، والترتيبُ يُحفظ، والتباينُ في المظهرين
+_node scripts/audit/identity_d1190.mjs || _note "$LINENO"   # ‏D1189/D1190/D1191: ألوانُ الداكن طبيعيةٌ بلا وهج، وكلُّ تبويبات القائمة بهويّةٍ واحدة، والسعران في إدارة السيولة
+python3 scripts/audit/fair_value_d1191.py || _note "$LINENO"   # ‏D1191: السعرُ العادلُ في إدارة السيولة رقمُ السوق نفسُه، والغائبُ «غير متوفّر»، ولا يغيّر نصيبَ شركة
 _node scripts/audit/ai_tabs_d931.mjs || _note "$LINENO"   # ‏D931: المستشارُ الآليّ محذوف — تحليلُ الذكاء «محفظتي» (القرارُ أوّلاً) و«الفرص»
 python3 scripts/audit/mem_trim_d932.py || _note "$LINENO"   # ‏D932: ساحتا ‏glibc، والخادمُ يقلّم ذاكرتَه كلَّ عشر دقائق — نحو نصفِ الذاكرة متاحاً
 python3 scripts/audit/accounts_cap_d933.py || _note "$LINENO"   # ‏D933: حدُّ الحسابات الأعلى خمسة — والمحفوظُ فوقه يُقرأ خمسة بلا كتابة

@@ -1,0 +1,185 @@
+// ─────────────────────────────────────────────────────────────────────────
+// ‏D1189 · D1190 · D1191 (المالك 2026-12-27): «أريد أن يكون التطبيق احترافياً ومظهرُه يوحي بهويّة تصميمٍ موحّدة… وفي
+// المظهر الداكن الألوانُ طبيعيةٌ بألوانها الأصلية: الأخضرُ أخضرُ حقيقيّ والأحمرُ كذلك، لأنّها حالياً تُعمي العين… وأضف في
+// بطاقة إدارة السيولة السعرَ الحاليّ والسعرَ العادل». يُفتح التطبيقُ الحقيقيّ (‏vite) والخادمُ مُحاكًى:
+//   ١ (D1189) ألوانُ الداكن: صبغةُ كلّ لونٍ صبغةُ اسمه، وسطوعُه على البطاقة بين ‎4.5‎ و‎7.5‎ (المقروءُ بلا وهج)،
+//     وتشبّعُه دون النيون — وكلُّ درجةٍ كانت تُعمي العينَ تسقط في هذا القياس نفسِه (‏#34d399 · #fbbf24 · #f87171 · #22c55e)
+//   ٢ (D1189) ولا هالةَ لونيّةً مضيئةً حول نصٍّ أو بطاقةٍ في الداكن
+//   ٣ (D1190) الخطُّ العريضُ عريضٌ: كانت قاعدةٌ قديمةٌ تُنزل كلَّ عريضٍ إلى ‎300‎ فيبدو التطبيقُ صفحةً أوّليّة
+//   ٤ (D1190) كلُّ تبويبٍ في القائمة: عنوانٌ واحدُ القياس، وشريطُ تبويباتٍ واحد، ولا بطاقةَ داخل بطاقة، ولا عرضَ زائد
+//   ٥ (D1190) والبطاقةُ البارزةُ بلونَي الهويّة في المظهرين، والموجبُ والسالبُ عليها مقروءان
+//   ٦ (D1190) والصبغةُ المختارةُ تنزلق إلى التبويب المضغوط ولا تقفز
+//   ٧ (D1191) صفُّ السيولة: السعرُ الحاليُّ والعادلُ من الخادم وبُعدُه عنه، وما لا قيمةَ عادلةَ له «غير متوفّر» لا صفر
+//    node scripts/audit/identity_d1190.mjs        (‏SHOTS=مجلّد يحفظ الصور)
+// ─────────────────────────────────────────────────────────────────────────
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../.."), FRONT = join(ROOT, "frontend"), PORT = 5423;
+const CHROME = ["/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium"].find(p => existsSync(p));
+const PW = [join(FRONT, "node_modules", "playwright", "index.js"), "/opt/node22/lib/node_modules/playwright/index.js", "/usr/lib/node_modules/playwright/index.js"].find(p => existsSync(p));
+if (!PW || !CHROME) { console.log("… تعذّر الفحص: المتصفّح غيرُ متاح."); process.exit(0); }
+const _pw = await import(pathToFileURL(PW).href), chromium = _pw.chromium || _pw.default?.chromium;
+let fail = 0;
+const T0 = Date.now(), say = (ok, label, detail = "") => { if (!ok) fail = 1; console.log(`${process.env.CLOCK ? ((Date.now() - T0) / 1000).toFixed(1) + "s " : ""}${ok ? "PASS" : "FAIL"} ${label}${detail ? " — " + detail : ""}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const C = [["1120", "مصرف الراجحي", "البنوك", 96.5, 1.2, 104.2, 84], ["2222", "أرامكو السعودية", "الطاقة", 24.18, -.6, 21.1, 88], ["7010", "الاتصالات السعودية", "الاتصالات", 43.6, .8, null, 81], ["4190", "جرير للتسويق", "التجزئة", 12.1, -1.1, 13.9, 79]];
+const ago = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const HOLD = C.map(([symbol, name, sector, px, ch], i) => ({ id: i + 1, company_id: i + 1, company: { id: i + 1, symbol, name, name_ar: name, sector }, quantity: 100, average_cost: px * .9, avg_cost: px * .9, last_price: px, current_price: px, change_pct: ch, current_value: px * 100, market_value: px * 100, unrealized_profit: px * 10, unrealized_profit_pct: 11.1, unrealized_pct: 11.1, total_cost: px * 90, weight: 25 }));
+const MOVE = C.map(([symbol, name, , price, change_pct]) => ({ symbol, name, price, change_pct }));
+const SECT = [["البنوك", .62], ["الطاقة", -.6], ["التأمين", 1.9]].map(([sector, avg_change_pct]) => ({ sector, avg_change_pct, count: 5, value: 1e9, advancers: 3, decliners: 2 }));
+const NEWS = [["أرامكو السعودية توقّع اتفاقية توريد", "2222"], ["مصرف الراجحي يعلن نموّ أرباح الربع", "1120"]].map(([title, symbol], i) => ({ id: i, title, symbol, company: symbol, source: "أرقام", category: "شركات", published_at: new Date(Date.now() - i * 36e5).toISOString(), url: "#", verified: true }));
+const DATA = [
+  [/^\/(portfolio|holdings)$/, HOLD], [/^\/portfolio\/summary/, { market_value: 17600, total_cost: 15900, net_profit: 1700, unrealized_profit: 1700, unrealized_pct: 10.7, capital_growth_pct: 9.6 }],
+  [/^\/portfolio\/history/, [30, 20, 10, 0].map((d, i) => ({ date: ago(d), market_value: 17000 + i * 300, cash_balance: 3000, invested_amount: 16000, contributed: 19000, net_profit: 1000 + i * 300 }))],
+  [/^\/cash(\/balance)?$/, { available_cash: 6240 }],
+  [/^\/allocation$/, { available_cash: 6240, reinvestment_pool: 900, investable: 23840, total_market_value: 17600, target_total: 100, items: C.map(([symbol, name, sector, px, , fair], i) => ({ company_id: i + 1, symbol, name, name_ar: name, sector, last_price: px, price: px, px, fair_value: fair, market_value: px * 100, quantity: 100, current_weight: 20, target_weight: 25, weight: 20, currency: "SAR", sharia: "COMPLIANT" })) }],
+  [/^\/market\/overview/, { tasi: { symbol: "^TASI", price: 11462.37, change: 71.2, change_pct: .62, prev_close: 11391.1 } }],
+  [/^\/market\/movers/, { advancers: 148, decliners: 82, unchanged: 14, total: 244, sentiment: { label: "تفاؤل معتدل", score: 64 }, sectors: SECT, gainers: MOVE.filter(x => x.change_pct > 0), losers: MOVE.filter(x => x.change_pct < 0), histogram: [] }],
+  [/^\/market\/screener/, { rows: C.map(([symbol, name, sector, price, change_pct, fair_value, finance_score]) => ({ symbol, name, sector, price, change_pct, fair_value, finance_score, sharia: "COMPLIANT" })), state: "ready", count: 4 }],
+  [/^\/market\/(news|economic-news)/, NEWS], [/^\/news/, NEWS], [/^\/settings\/server-time/, { market_status: "open", time: "13:05", date: ago(0) }], [/^\/profile/, { name: "صقر" }],
+  [/^\/ai\/portfolio-insight/, { summary: "المحفظة في وضعٍ جيّد.", companies: C.map(c => ({ symbol: c[0], name: c[1], price: c[3], fair_value: c[5], upside_pct: 8, safety_score: c[6], safety_label: "قويّة" })) }],
+  [/^\/ai\/(evaluation|risk)/, { overall_score: 72, summary: "متوازنة.", risks: [] }],
+];
+
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+process.on("exit", () => { try { vite.kill("SIGKILL"); } catch { } });
+let up = false;
+for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { } }
+if (!up) { console.log("… لم يقلع خادمُ التطوير — لا حكم."); process.exit(0); }
+const browser = await chromium.launch({ executablePath: CHROME });
+
+async function open(path, theme, w = 390) {
+  const desk = w >= 1024, ctx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: !desk, hasTouch: !desk, timezoneId: "Asia/Riyadh" }), page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(String(e.message || e)));
+  await page.route("**/*", async r => {
+    const u = new URL(r.request().url());
+    if (u.hostname !== "localhost" || /stream/.test(u.pathname)) return r.abort();
+    if (!u.pathname.startsWith("/api/v1/")) return r.continue();
+    const p = u.pathname.replace("/api/v1", ""), hit = DATA.find(([k]) => k.test(p));
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: hit ? hit[1] : [] }) });
+  });
+  await page.addInitScript(th => { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp-app-store", JSON.stringify({ state: { theme: th }, version: 25 })); }, theme);
+  await page.goto(`http://localhost:${PORT}${path}`, { waitUntil: "load", timeout: 30000 }).catch(() => { });
+  await page.locator(".app-main").first().waitFor({ state: "visible", timeout: 15000 }).catch(() => { });
+  await page.waitForTimeout(1100);
+  return { ctx, page, errs };
+}
+
+// ══ القياسُ في الصفحة ══
+const MEASURE = () => {
+  const root = document.querySelector(".app-main") || document.body, out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, nested: [], glow: [], dim: [], small: [], n: 0 };
+  const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+  const mix = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const ground = el => { const st = []; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e), g = s.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g); if (g && s.backgroundImage.includes("gradient")) { st.push(...[rgb(g[g.length - 1])]); if (st[st.length - 1][3] === 1) break; } const c = rgb(s.backgroundColor); if (c[3] > 0) st.push(c); if (c[3] === 1) break; } let base = [255, 255, 255, 1]; if (document.documentElement.classList.contains("dark")) base = [13, 13, 13, 1]; return st.reverse().reduce((b, c) => mix(c, b), base); };
+  const g = document.createElement("i"); g.style.color = "var(--pos-ink)"; root.append(g); const green = document.documentElement.classList.contains("light") ? getComputedStyle(g).color : null; g.remove();
+  for (const c of root.querySelectorAll(".card .card")) if (c.getBoundingClientRect().width) out.nested.push(String(c.className).slice(0, 40));
+  for (const el of root.querySelectorAll("*")) {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || s.visibility === "hidden" || el.closest('[aria-hidden="true"]')) continue;
+    for (const sh of [s.textShadow, s.boxShadow, s.filter]) for (const m of (sh || "").matchAll(/((?:rgba?|color|oklab|oklch)\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/g)) {
+      const c = rgb(m[1]); if (+m[4] >= 6 && c[3] > .12 && Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) > 70) out.glow.push(`${String(el.className?.baseVal ?? el.className).slice(0, 30)} ${m[0]}`);
+    }
+    const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(" ");
+    if (!own || el.closest("svg, :disabled, .mk-tk, [class*=ticker]")) continue;
+    out.n++;
+    if (parseFloat(s.fontSize) < 9.5) out.small.push(own.slice(0, 16) + " " + s.fontSize);
+    // المختارُ في مبدّلٍ: نصُّه فوق الصبغة المنزلقة لا فوق أرضية زرّه
+    const b = el.closest('button[aria-checked="true"], button[aria-pressed="true"]'), knob = b?.parentElement.querySelector(":scope > i");
+    const bg = ground(knob && knob.offsetWidth ? knob : el), fg = mix(rgb(s.color), bg), [x, y] = [lum(fg), lum(bg)].sort((a, b) => b - a), k = (x + .05) / (y + .05);
+    // أخضرُ الفاتح ‎#16a34a‎ درجةٌ اختارها المالكُ على علمٍ بتباينها (‏globals.css: «رُفع التعتيم — بأمر المالك») — أرضيّتُه 3.2
+    if (k < (green && s.color === green ? 3.2 : 4.4)) out.dim.push(`${own.slice(0, 18)} ${k.toFixed(2)}`);
+  }
+  const h = root.querySelector("h1"), t = [...root.querySelectorAll(".tabs:not(.tabs-sub) .tabs-b")].filter(e => e.offsetWidth);
+  out.h1 = h ? getComputedStyle(h).fontSize + "/" + getComputedStyle(h).fontWeight : null;
+  out.tabs = t.length ? `${Math.round(t[0].getBoundingClientRect().height)}` : null;
+  return out;
+};
+const TOKENS = () => {
+  const cs = getComputedStyle(document.documentElement), cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const val = n => { const d = document.createElement("i"); d.style.color = `var(${n})`; document.body.append(d); const v = rgb(getComputedStyle(d).color); d.remove(); return v; };
+  const card = document.createElement("div"); card.className = "card"; document.body.append(card); const bg = rgb(getComputedStyle(card).backgroundColor); card.remove();
+  const w = {}; for (const k of ["font-medium", "font-semibold", "font-bold", "font-extrabold", "font-black"]) { const e = document.createElement("span"); e.className = k; document.body.append(e); w[k] = +getComputedStyle(e).fontWeight; e.remove(); }
+  return { bg, w, c: Object.fromEntries(["--pos-ink", "--neg-ink", "--warn-ink", "--info-ink", "--brand-ink", "--st-open", "--st-closed", "--st-pre", "--amber-ink"].map(n => [n, val(n)])) };
+};
+const lum = c => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+const con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const hsl = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; let h = 0; if (d) h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+const HUE = { "--pos-ink": [125, 158], "--st-open": [125, 158], "--neg-ink": [350, 368], "--st-closed": [350, 368], "--warn-ink": [28, 48], "--st-pre": [28, 48], "--amber-ink": [28, 48], "--info-ink": [200, 225], "--brand-ink": [225, 265] };
+/** «طبيعيّ»: صبغةُ اسمه، ومقروءٌ بلا وهج، ودون تشبّع النيون. */
+const natural = (n, c, bg) => { let [h, s] = hsl(c); const [a, b] = HUE[n]; if (b > 360 && h < 180) h += 360; const k = con(c, bg); return { ok: h >= a && h <= b && k >= 4.5 && k <= 7.5 && s <= .85, k, s, h }; };
+const hex = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+
+// ══ ١ و٣: الألوانُ والأوزان ══
+{
+  const { ctx, page } = await open("/library", "dark");
+  const t = await page.evaluate(TOKENS);
+  const bad = Object.entries(t.c).map(([n, c]) => [n, natural(n, c, t.bg)]).filter(([, r]) => !r.ok);
+  say(!bad.length, "١ ألوانُ الداكن طبيعيةٌ مقروءةٌ بلا وهج: صبغةُ الاسم، وتباينٌ بين 4.5 و7.5، ودون تشبّع النيون",
+    (bad.length ? bad : Object.entries(t.c).slice(0, 4).map(([n, c]) => [n, natural(n, c, t.bg)])).map(([n, r]) => `${n} ${r.k.toFixed(1)}:1 تشبّع ${(r.s * 100).toFixed(0)}`).join(" · "));
+  const old = { "--pos-ink": ["#34d399", "#22c55e"], "--warn-ink": ["#fbbf24"], "--neg-ink": ["#f87171", "#ff5252"] };
+  const slip = Object.entries(old).flatMap(([n, l]) => l.filter(x => natural(n, hex(x), t.bg).ok).map(x => `${n} ${x}`));
+  say(!slip.length, "١ والقياسُ يمسك الدرجاتِ التي كانت تُعمي العين", slip.join(" · ") || "5 درجاتٍ قديمةٍ كلُّها تسقط");
+  say(t.w["font-bold"] >= 700 && t.w["font-black"] >= 800 && t.w["font-extrabold"] >= 800 && t.w["font-semibold"] >= 500, "٣ الخطُّ العريضُ عريضٌ فعلاً", JSON.stringify(t.w));
+  await ctx.close();
+}
+
+// ══ ٢ و٤: كلُّ تبويبٍ من أوّل القائمة إلى آخرها (سوى «التداول الآلي») ══
+const PAGES = [["المحفظة", "/portfolio", ["الحيازات", "لوحة التحكم", "الحوكمة", "الأخبار", "المفكرة"]], ["السوق", "/market", ["الرئيسي", "فرز السوق", "أخبار السوق", "مفكرة السوق", "صفقات خاصة"]],
+  ["التقارير", "/reports", []], ["الذكاء", "/ai", []], ["المكتبة", "/library", []], ["الحاسبات", "/calculators", []], ["الإشعارات", "/notifications", []], ["الإعدادات", "/settings", []]];
+const seenH = new Set(), seenT = new Set(), jobs = [];
+for (const theme of ["dark", "light"]) for (const [name, path, tabs] of PAGES) jobs.push([theme, name, path, tabs, 390]);
+jobs.push(["dark", "المحفظة", "/portfolio", ["الحيازات"], 1366], ["light", "السوق", "/market", ["فرز السوق"], 1366]);
+const visit = async ([theme, name, path, tabs, w]) => {
+  const { ctx, page, errs } = await open(path, theme, w), bad = [];
+  let n = 0;
+  for (const t of tabs.length ? tabs : [null]) {
+    if (t) { const b = page.locator(".tabs:not(.tabs-sub) .tabs-b", { hasText: t }).first(); if (!await b.count()) { bad.push(`لا تبويبَ «${t}»`); continue; } await b.click({ timeout: 8000 }).catch(() => bad.push(`تعذّر «${t}»`)); await page.waitForTimeout(900); }
+    const m = await page.evaluate(MEASURE), at = t ? `${t}: ` : "";
+    n += m.n; seenH.add(m.h1 && w === 390 ? m.h1 : "—"); if (m.tabs && w === 390) seenT.add(m.tabs);
+    if (m.over > 0) bad.push(`${at}عرضٌ زائد ${m.over}`);
+    for (const [k, l] of [["nested", "بطاقةٌ داخل بطاقة"], ["glow", "هالة"], ["dim", "تباين"], ["small", "خطّ"]]) if (m[k].length) bad.push(`${at}${l}: ${[...new Set(m[k])].slice(0, 4).join("، ")}`);
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${path.slice(1)}-${t ? tabs.indexOf(t) : 0}-${w}-${theme}.png`) });
+  }
+  say(!bad.length && !errs.length && n > 2, `${name} · ${w} ${theme === "dark" ? "الداكن" : "الفاتح"}: ٢ و٤ لا هالةَ ولا بطاقةَ داخل بطاقةٍ ولا عرضَ زائد، وكلُّ نصٍّ مقروء`, [`${n} نصّاً`, ...bad, errs[0] || ""].filter(Boolean).slice(0, 8).join(" · "));
+  await ctx.close();
+};
+await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await visit(jobs.shift()); }));
+seenH.delete("—");
+say(seenH.size === 1, "٤ عنوانُ الصفحة بقياسٍ واحدٍ ووزنٍ واحدٍ في كلّ التبويبات", [...seenH].join(" · "));
+say(seenT.size === 1, "٤ وشريطُ التبويبات بارتفاعٍ واحد", [...seenT].join(" · "));
+
+// ══ ٥ و٦ و٧ ══
+for (const theme of ["dark", "light"]) {
+  const { ctx, page } = await open("/portfolio", theme), L = theme === "dark" ? "الداكن" : "الفاتح";
+  const h = await page.evaluate(() => { const e = document.querySelector(".wealth, .hero"); if (!e) return null; const s = getComputedStyle(e); return { g: s.backgroundImage.slice(0, 90), i: s.color }; });
+  say(!!h && /gradient/.test(h.g), `٥ البطاقةُ البارزةُ بلونَي الهويّة (${L})`, h?.g);
+  if (theme === "dark") {
+    const step = async () => page.evaluate(() => { const t = document.querySelector(".tabs:not(.tabs-sub) .seg-thumb"); return t ? new DOMMatrix(getComputedStyle(t).transform).m41 : null; });
+    const a = await step(); await page.locator(".tabs:not(.tabs-sub) .tabs-b", { hasText: "المفكرة" }).first().click(); await page.waitForTimeout(70);
+    const mid = await step(); await page.waitForTimeout(700); const z = await step();
+    say(a != null && z !== a && Math.min(a, z) < mid && mid < Math.max(a, z), "٦ الصبغةُ تنزلق بين التبويبين ولا تقفز", [a, mid, z].map(x => x == null ? "—" : x.toFixed(0)).join(" ← "));
+  }
+  await page.locator(".tabs:not(.tabs-sub) .tabs-b", { hasText: "لوحة التحكم" }).first().click(); await page.waitForTimeout(700);
+  await page.locator(".tabs-sub .tabs-b", { hasText: "السيولة" }).first().click(); await page.waitForTimeout(900);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-role="liq-now"]')].map(e => ({ now: e.textContent.trim(), dl: e.closest("dl")?.textContent.replace(/\s+/g, " ") || "" })));
+  const has = (i, ...w) => w.every(x => rows[i]?.dl.includes(x));
+  const find = s => rows.findIndex(r => r.now.includes(s));
+  const up1 = find("96.5"), dn = find("24.18"), no = find("43.6");
+  say(rows.length === 4 && has(up1, "السعر الحالي", "السعر العادل", "104.20", "+8.0%") && has(dn, "21.10", "12.7%") && has(no, "غير متوفّر") && !has(no, "0.00"),
+    `٧ إدارةُ السيولة: الحاليُّ والعادلُ من الخادم وبُعدُه، والغائبُ «غير متوفّر» (${L})`, [up1, dn, no].map(i => rows[i]?.dl).join(" ‖ "));
+  const m = await page.evaluate(MEASURE);
+  say(!m.dim.length && !m.nested.length && m.over <= 0 && !m.glow.length, `٧ وشاشتُها مقروءةٌ بلا بطاقةٍ داخل بطاقة (${L})`, [...m.dim, ...m.nested, ...m.glow].slice(0, 6).join(" · "));
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `liq-${theme}.png`), fullPage: true });
+  await ctx.close();
+}
+await browser.close();
+console.log("\nالنتيجة: " + (fail ? "عطب ✖" : "نظيف ✔"));
+vite.kill("SIGKILL");
+process.exit(fail);

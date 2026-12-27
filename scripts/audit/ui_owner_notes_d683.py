@@ -31,7 +31,7 @@ wl, i18n = rd("components/market/WatchlistTab.tsx"), rd("i18n.ts")
 named = [f for f, t in (("i18n.ts", i18n), ("WatchlistTab.tsx", wl), ("StockLookup.tsx", rd("components/market/StockLookup.tsx")),
                         ("CompanyPage.tsx", rd("pages/CompanyPage.tsx"))) if "المراقبة" in code(t)]
 wp = rd("pages/WatchlistPage.tsx")
-check('"nav.watchlist":   { ar: "غرفة التداول"' in i18n and "/> غرفة التداول" in wp and not named,
+check('"nav.watchlist":   { ar: "غرفة التداول"' in i18n and '<PageHead title="غرفة التداول"' in wp and not named,
       "١ اسمُ القسم في القائمة والعنوان وكلِّ نصٍّ يسمّيه — «غرفة التداول» منذ D687 (كان «الشاشة»)، لا «المراقبة»", ", ".join(named))
 check('const GRID = "grid grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3"' in wl and "grid-cols-4 md:" not in code(wl),
       "٢ ثلاثٌ في الصفّ على الجوال وأربعٌ على الحاسوب (‏D685) — والأربعُ على الجوال جُرّبت فقال المالك «غيرُ جميل»")
@@ -55,15 +55,15 @@ check("style={{ margin: 0 }}" in wl and "flex flex-col justify-start p-2 md:p-4"
 # ── D684 ──
 mp = rd("pages/MarketPage.tsx")
 card = mp[mp.index('data-role="scr-card"'):mp.index("{shownMobile.length < shown.length && (")]
-check(card.count("<Metric ") == 6 and 'grid grid-cols-3 gap-x-2' in card and "FairValueBar" not in card and "SafetyBar" not in card,
+check(card.count("<Metric ") == 6 and 'grid grid-cols-3 gap-x-3' in card and "FairValueBar" not in card and "SafetyBar" not in card,
       "٨ بطاقةُ الفرز صفّان بشبكةٍ واحدة من ثلاث خاناتٍ (ستُّ خاناتٍ بمكوّنٍ واحد) — بلا أشرطةٍ مبعثرة")
 metric = mp[mp.index("function Metric("):mp.index("function Chip(")]
 check('className="min-w-0"' in metric and "text-center" not in metric and '<span dir="ltr">{value' in metric,
       "٩ وكلُّ خانةٍ يمين (لا وسط)، والرقمُ في عزلٍ ‏ltr فالإشارةُ قبله والنسبةُ بعده")
 chip = mp[mp.index("function Chip("):mp.index("function FilterGroup(")]
-check("color-mix(in srgb, ${color} 10%" in chip and "}1a`" not in chip and "}33`" not in chip
+check("style={{ color }}" in chip and "}1a`" not in chip and "}33`" not in chip
       and "VerdictTag" not in card and '.replace(".SR", "")' in card,
-      "١٠ ووسمٌ بنمطٍ واحد بأرضيةٍ تُرسم فعلاً (‏color-mix لا لاحقةٌ على اسم رمز)، والرمزُ بلا «.SR»")
+      "١٠ (D1190) والوسمُ كلمةٌ ملوّنةٌ بلا مربّعٍ حولها ولا لاحقةٍ على اسم رمز، والرمزُ بلا «.SR»")
 check('<span className="mx-1 text-[var(--ink-muted)]">·</span>' in card and "whitespace-nowrap" in metric,
       "١١ وتاريخُ القوائم بجانب درجته في سطرٍ واحد يفصلهما «·»")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")

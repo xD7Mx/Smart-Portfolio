@@ -108,10 +108,12 @@ else:
     R = json.loads(line[7:])
     check(R["err"] is None and R.get("ep") is None and R.get("list") == [] and R.get("view") == 0,
           "٤ «تداول» لا يُصاب ⇒ الأحداثُ الجوهريّةُ فارغةٌ لا خطأ", R["err"] or f"نقطة {R.get('ep')} · قائمة {R.get('list')} · عرض {R.get('view')}")
-# ‏D956 (‏F-63): مربّعُ السعر بالأرضيّة ‎9.5px‎ — والنسبةُ تتّسع في ضلعه (قِيس: ‎+9.99%‎ 41 · ‎+10.0%‎ 40 من ‎42px‎)
-_pp = (F / "pages" / "PortfolioPage.tsx").read_text(encoding="utf-8")
+# ‏D956 (‏F-63) · ‏D1190: النسبةُ بجانب السعر — كانت في مربّعٍ ضيّقٍ بأرضيّة ‎9.5px‎، ثمّ خرجت من المربّع في التصميم الموحَّد
+# فصارت سطراً مقروءاً بخانتين: لا يقلّ حجمُها عن ‎12px‎ ولا يُقتطع عشريُّها لأجل ضلعٍ لم يعد موجوداً.
+_hr = (F / "components" / "portfolio" / "HoldingRow.tsx").read_text(encoding="utf-8")
 _gc = (F / "styles" / "globals.css").read_text(encoding="utf-8")
-check(".hold-price-chg { font-size: 9.5px" in _gc and "c.toFixed(Math.abs(c) >= 100 ? 0 : Math.abs(c) >= 10 ? 1 : 2)" in _pp,
-      "٥ ‏D956: نسبةُ مربّع السعر بالأرضيّة ‎9.5px‎ وتتّسع في ضلعه — ذاتُ الخانتين بعشريٍّ واحد وذاتُ الثلاث بلا عشريّ")
+_sz = [float(x) for x in re.findall(r"\.hold-price-chg \{[^}]*?font-size:\s*([\d.]+)px", _gc)]
+check(bool(_sz) and min(_sz) >= 12 and 'className="hold-price-chg" dir="ltr"' in _hr and 'c.toFixed(2) + "%"' in _hr,
+      "٥ ‏D956 · ‏D1190: نسبةُ التغيّر بجانب السعر ‎12px‎ فأكثر، بخانتين، وباتّجاهها", str(_sz))
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

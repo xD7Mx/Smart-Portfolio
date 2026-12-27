@@ -78,7 +78,9 @@ check('name="description"' not in ix and 'name="robots" content="noindex' in ix
       "٣ الصفحةُ العامّة صامتة: لا وصفَ (الصفحةُ والبيانان)، ولا فهرسةَ في محرّكات البحث")
 
 # ٤ ─────────────────────────────────────────────────────────────────────────
+# ‏D1190: قسمُ الواجهة وحده — كانت القطعةُ تمتدّ إلى آخر الملفّ فتحاسبها قواعدُ شاشاتٍ أخرى
 land = css[css.find("واجهةُ الزائر"):]
+land = land[:land.find("\n/* ══", 40)]
 check("<Logo size={88} />" in lp and ">المحفظة الذكية<" in lp and "تسجيل الدخول" in lp
       and 'className="landing-signin"' in lp and "margin-inline-end: auto" in land and "margin-inline-start: auto" not in land,
       "٤ الواجهة: الشعارُ والاسمُ وزرُّ الدخول في الزاوية اليمنى (بأمر المالك) — لا غير")

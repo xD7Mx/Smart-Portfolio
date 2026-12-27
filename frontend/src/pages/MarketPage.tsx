@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { usePaneMotion } from "../hooks/usePaneMotion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Newspaper, CalendarDays, Brain, X, ArrowUp, ArrowDown, LayoutGrid, Search, SlidersHorizontal, ChevronDown, Handshake } from "lucide-react";
+import { Newspaper, CalendarDays, X, ArrowUp, ArrowDown, LayoutGrid, Search, SlidersHorizontal, ChevronDown, Handshake } from "lucide-react";
 import { marketApi } from "../services/api";
 import { useT } from "../i18n";
 import { useAppStore } from "../store/appStore";
@@ -217,7 +217,7 @@ function PulseCard({ summary, tasi: tasiQ, brent, movers, onSearch }:
               والقاعدي احتياطٌ حين يتعذّر المزوّد، ويُعلَن المصدر في الحالتين. */}
           {summary?.summary && (
             <div className="pulse-ai">
-              <h3><Brain size={16} /> تحليل السوق {summary?.source !== "AI" && <small>(قراءة آلية)</small>}</h3>
+              <h3>تحليل السوق {summary?.source !== "AI" && <small>(قراءة آلية)</small>}</h3>
               <p>{summary.summary}</p>
             </div>
           )}
@@ -776,7 +776,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
             ثابتةٌ لا تتبع طول المحتوى، فلا يزحف عنصرٌ حين يطول اسم قطاع.
             وثلاثة أعمدةٍ متساوية تضمن أن يقف الأوسط في الوسط حقيقةً — لا
             «بين الاثنين» كما يفعل التوزيع بالمسافات. */}
-        <div className="grid grid-cols-3 items-center gap-2">
+        <div className="scr-f">
           <div className="min-w-0 justify-self-start"><FrameSeg frame={frame} setFrame={setFrame} /></div>
 
           {/* القطاعات بإطار المبدّلات نفسه — كان صندوقاً بحوافَّ أخرى
@@ -795,15 +795,14 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
               <button onClick={reset} className="text-[12.5px] text-[var(--neg-ink)] px-1">مسح</button>
             )}
             <button onClick={() => { if (window.innerWidth < 768) setSheet(true); else setDeskFilters(v => !v); }}
-              className="flex items-center gap-1.5 px-3 text-[12.5px] text-[var(--ink)]"
-              style={{ border: "1px solid transparent", borderRadius: 10, height: 34,
-                       background: "var(--bg)", fontWeight: deskFilters || activeCount ? 800 : 400,
+              className="scr-fb flex items-center gap-1.5 px-3 text-[13px] text-[var(--ink)]" aria-label="الفلاتر"
+              style={{ borderRadius: 11, height: 34, fontWeight: deskFilters || activeCount ? 800 : 700,
                        // عرضُ المبدّل فوقه — يُقاس لا يُثبَّت. والتوسيط داخله
                        // لأن العرض صار مفروضاً من الخارج لا من المحتوى.
                        width: segW ?? undefined, justifyContent: "center" }}
               aria-expanded={deskFilters}>
-              <SlidersHorizontal size={13} />
-              الفلاتر
+              <SlidersHorizontal size={15} />
+              <span>الفلاتر</span>
               {activeCount > 0 && (
                 <span className="min-w-[16px] h-[16px] px-1 rounded-full text-[12px] font-bold flex items-center justify-center"
                   style={{ background: "var(--ink)", color: "var(--bg)" }}>{activeCount}</span>

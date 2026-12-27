@@ -44,7 +44,7 @@ check(" dir=\"ltr\">{fmtCardDate" not in ec, "٧ والتاريخُ بلا قل�
 # ‏D667 (بأمر المالك: «إذا لم يوجد شعار ضع أيقونة التطبيق ليملأ فراغ الشعار حتى يكون أجمل»)
 cl = (src / "components/common/CompanyLogo.tsx").read_text(encoding="utf-8")
 lg = (src / "components/common/Logo.tsx").read_text(encoding="utf-8")
-check("<Logo size={32} flat />" in ec and "<Logo size={size} flat />" in cl and "base.slice(0, 4)" not in cl and "co-logo" in cl,
+check("<Logo size={38} flat />" in ec and "<CompanyLogo symbol={symbol} size={38} />" in ec and "<Logo size={size} flat />" in cl and "base.slice(0, 4)" not in cl and "co-logo" in cl,
       "٩ D667 لا شعار ⇒ علامةُ التطبيق: في البطاقة بلا شركة، وفي شعار الشركة الغائب — لا فراغ ولا مربّعُ رمز")
 check("flat ?" in lg, "١٠ D667 والعلامةُ داخل البطاقة بلا هالة — الهالةُ للترويسة وحدها")
 sl = (src / "components/common/SourceLogo.tsx").read_text(encoding="utf-8")
