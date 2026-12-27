@@ -28,7 +28,8 @@ export function cancelLayoutPush() {
   if (_pushTimer) { clearTimeout(_pushTimer); _pushTimer = null; }
 }
 
-export interface GridItem { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number }
+/* ‏D1188: ‏o ترتيبُ القسم في «الرئيسي» كما سحبه المالك — وغيابُه الترتيبُ المعتمد */
+export interface GridItem { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number; o?: number }
 export interface DashLayout { name: string; grid: GridItem[] }
 
 /* ── Default workspace layout (user can edit/add/reset) ────── */

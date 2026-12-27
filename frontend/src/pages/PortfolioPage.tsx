@@ -1,10 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SplitBanner } from "../components/portfolio/SplitBanner";
 import { useNavigate } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, TrendingUp, TrendingDown, ShoppingCart, X, SlidersHorizontal, Wallet, Scale, Columns3, RefreshCw, Coins, LayoutGrid, Briefcase, Newspaper, CalendarDays, GripVertical, Star, Shield, ChevronDown, AlertTriangle, Droplets, Save, RotateCcw } from "lucide-react";
-import { GridLayout, useContainerWidth, verticalCompactor } from "react-grid-layout";
-import "react-grid-layout/css/styles.css";
 import { newTxKey, companiesApi, holdingsApi, transactionsApi, cashApi, allocationApi, portfolioApi, profileApi, goalsApi, marketApi } from "../services/api";
 import { yearsToGoal, yearsLabel } from "../utils/goal";
 import { useT } from "../i18n";
@@ -16,7 +14,7 @@ import { useAppStore, GridItem } from "../store/appStore";
 import { useAuthStore } from "../store/authStore";
 import CompanyLogo from "../components/common/CompanyLogo";
 import { ShariaBadge, NumInput } from "../components/common/UI";
-import { WealthW, WIDGET_MAP } from "../widgets/Widgets";
+import { WealthW, DASH_BLOCKS } from "../widgets/Widgets";
 import FlashPrice from "../components/common/FlashPrice";
 import LivePrice, { LiveValue } from "../components/common/LivePrice";
 import LiquidityTab from "../components/portfolio/LiquidityTab";
@@ -34,50 +32,6 @@ import DateInput from "../components/common/DateInput";
 import Select from "../components/common/Select";
 import CheckBox from "../components/common/CheckBox";
 import { usePaneMotion } from "../hooks/usePaneMotion";
-
-const MOBILE_BREAKPOINT = 680;
-const TABLET_BREAKPOINT = 1024;
-const TABLET_COLS = 6;
-
-// ── لوحة التحكم (شبكة الودجزات) — منقولة من صفحة Dashboard السابقة إلى
-// تبويب داخل المحفظة، لتجميع كل ما يخص المحفظة في مكان واحد ─────────────
-// ودجزات تُخفى على الجوال فقط: المركز الثالث في الأعلى ارتفاعاً/انخفاضاً —
-// اثنان يكفيان على شاشة ضيقة (الكمبيوتر يبقى ثلاثة). تصفية عرضٍ بحتة: الحفظ
-// معطّل أصلاً على الجوال، فلا يتأثّر التخطيط المحفوظ للكمبيوتر.
-const MOBILE_HIDDEN_WIDGETS = new Set(["gainer3", "loser3"]);
-
-function mobileReflow(grid: GridItem[]): GridItem[] {
-  const items = [...grid]
-    .filter(it => !MOBILE_HIDDEN_WIDGETS.has(it.i))
-    .sort((a, b) => (a.y - b.y) || (a.x - b.x));
-  const out: GridItem[] = [];
-  let y = 0;
-  let halfOpen = false;
-  for (const it of items) {
-    const isSmall = it.h <= 1;
-    if (isSmall) {
-      if (!halfOpen) { out.push({ ...it, x: 0, y, w: 1, h: 1 }); halfOpen = true; }
-      else { out.push({ ...it, x: 1, y, w: 1, h: 1 }); halfOpen = false; y += 1; }
-    } else {
-      if (halfOpen) { y += 1; halfOpen = false; }
-      out.push({ ...it, x: 0, y, w: 2, h: it.h });
-      y += it.h;
-    }
-  }
-  return out;
-}
-
-function tabletReflow(grid: GridItem[]): GridItem[] {
-  return grid.map(it => ({
-    ...it,
-    x: Math.round(it.x / 2),
-    w: Math.max(1, Math.min(TABLET_COLS, Math.round(it.w / 2))),
-  }));
-}
-
-function mirrorRtl(grid: GridItem[], cols: number): GridItem[] {
-  return grid.map(it => ({ ...it, x: cols - it.x - it.w }));
-}
 
 // ترحيب شخصي كأنظمة التشغيل: تحية حسب الوقت + اسم المستخدم + صورته إن وُجدت.
 function Greeting({ fallback }: { fallback: string }) {
@@ -100,28 +54,57 @@ function Greeting({ fallback }: { fallback: string }) {
   );
 }
 
+/* ══ ‏D1188 لوحةُ التحكّم ▸ الرئيسي ══ (المالك 2026-12-27: «أريد إعادة تصميمها بأسلوب التطبيق وبهويته لأنها حالياً لا تعجبني»)
+   كانت شبكةً بصفوفٍ ثابتة الارتفاع: فراغاتٌ بين البطاقات، وتمريرٌ داخل بعضها. فصار كلُّ قسمٍ بارتفاع محتواه، والأقسامُ خمسةٌ مرتّبة.
+   وبقي للمالك على الكمبيوتر ترتيبُها بالسحب من مقبض كلّ قسم (أو بالأسهم)، محفوظاً مع التخطيط نفسه على الخادم (‏o)؛
+   ومواضعُ الشبكة القديمة ومقاساتُها تبقى في تخطيطه كما هي. */
 function DashboardGrid() {
   const { activeLayout, layouts, setActiveLayout, saveGrid } = useAppStore();
   const { isOwner } = useAuthStore();
-  const { width, containerRef, mounted } = useContainerWidth();
-
   const layout = layouts[activeLayout] ?? Object.values(layouts)[0];
-  // Drop any layout item whose widget no longer exists (e.g. تاسي/برنت after
-  // removal). Even if a persisted layout still lists them, they'd otherwise
-  // render as hidden divs that STILL reserve their grid cells — leaving the
-  // empty gap the user sees. Filtering here removes the reserved space
-  // regardless of whether the store migration ran.
-  const grid = (layout?.grid ?? []).filter((it: any) => WIDGET_MAP[it.i]);
+  const grid: GridItem[] = layout?.grid ?? [];
+  const rank = (ids: string[]) => Math.min(99, ...grid.filter(g => ids.includes(g.i)).map(g => g.o ?? 99));
+  const saved = DASH_BLOCKS.filter(b => grid.some(g => b.ids.includes(g.i)))
+    .map((b, i) => ({ b, at: rank(b.ids), i })).sort((a, b) => a.at - b.at || a.i - b.i).map(x => x.b.id);
 
-  const isMobile = mounted && width > 0 && width < MOBILE_BREAKPOINT;
-  const isTablet = mounted && width >= MOBILE_BREAKPOINT && width < TABLET_BREAKPOINT;
-  const reflowedGrid = isMobile ? mobileReflow(grid) : isTablet ? tabletReflow(grid) : grid;
-  const cols = isMobile ? 2 : isTablet ? TABLET_COLS : 12;
-  // Drag/resize are disabled, so GridLayout never compacts the initial layout
-  // on its own — any vertical gap left by a removed widget would persist.
-  // Compact here so rows always pull up to fill the gap.
-  const compactedGrid = verticalCompactor.compact(reflowedGrid as any, cols) as typeof reflowedGrid;
-  const renderGrid = mirrorRtl(compactedGrid, cols);
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef<Map<string, DOMRect> | null>(null);
+  const [live, setLive] = useState<string[] | null>(null);   // الترتيبُ أثناء السحب
+  const [held, setHeld] = useState<string | null>(null);
+  const calm = useRef(0);                                     // لا تبديلَ ثانياً حتى تستقرّ الأقسام
+  const order = live ?? saved;
+
+  const cells = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-block]") ?? [])];
+  const reorder = (next: string[]) => { was.current = new Map(cells().map(el => [el.dataset.block!, el.getBoundingClientRect()])); return next; };
+  const swap = (id: string, over: string) => {
+    const next = order.filter(x => x !== id);
+    next.splice(order.indexOf(over), 0, id);
+    return reorder(next);
+  };
+  const keep = (next: string[]) => saveGrid(grid.map(g => ({ ...g, o: Math.max(0, next.findIndex(id => DASH_BLOCKS.find(b => b.id === id)!.ids.includes(g.i))) })));
+
+  // كلُّ قسمٍ ينزلق من موضعه القديم إلى الجديد — لا يقفز
+  useLayoutEffect(() => {
+    const from = was.current; was.current = null;
+    if (!from || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    for (const el of cells()) {
+      const a = from.get(el.dataset.block!), z = el.getBoundingClientRect();
+      if (a && (a.left !== z.left || a.top !== z.top))
+        el.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }, [order.join()]);
+
+  const onMove = (e: React.PointerEvent, id: string) => {
+    if (held !== id || e.timeStamp < calm.current) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-block]")?.dataset.block;
+    if (over && over !== id) { calm.current = e.timeStamp + 380; setLive(swap(id, over)); }
+  };
+  const drop = () => { if (held && live) keep(live); setHeld(null); setLive(null); };
+  const onKey = (e: React.KeyboardEvent, id: string) => {
+    const step = e.key === "ArrowUp" || e.key === "ArrowRight" ? -1 : e.key === "ArrowDown" || e.key === "ArrowLeft" ? 1 : 0;
+    const over = step && order[order.indexOf(id) + step];
+    if (over) { e.preventDefault(); keep(swap(id, over)); }
+  };
 
   return (
     <>
@@ -139,56 +122,20 @@ function DashboardGrid() {
           </div>
         </div>
       )}
-      <div ref={containerRef} dir="ltr">
-        {mounted && grid.length > 0 && (
-          <GridLayout
-            width={width}
-            layout={renderGrid as any}
-            gridConfig={isMobile
-              ? { cols: 2, rowHeight: 120, margin: [10, 10], containerPadding: [0, 0] }
-              : isTablet
-              ? { cols: TABLET_COLS, rowHeight: 120, margin: [10, 10], containerPadding: [0, 0] }
-              : { cols: 12, rowHeight: 120, margin: [12, 12], containerPadding: [0, 0] }}
-            // السحب لإعادة الترتيب: للمالك وعلى الكمبيوتر فقط (لا نحفظ ترتيب
-            // إعادة التدفّق على الجوال/التابلت فوق ترتيب الكمبيوتر). المقبض
-            // grip فقط يبدأ السحب كي لا يتعارض مع أزرار الودجات.
-            dragConfig={{ enabled: isOwner && !isMobile && !isTablet, handle: ".drag-handle" }}
-            // تغيير الحجم: للمالك على الكمبيوتر — كان معطّلاً كلياً فتعذّر
-            // تصغير أي بطاقة (مثل «توزيع القطاعات») لتصير نصف صفّ.
-            resizeConfig={{ enabled: isOwner && !isMobile && !isTablet }}
-            compactor={verticalCompactor}
-            onDragStop={(newLayout: any) => {
-              if (isMobile || isTablet) return;
-              const byId = new Map(grid.map(g => [g.i, g]));
-              // نُعيد الإحداثيات من الوضع المعكوس (RTL) إلى المنطقي ثم نحفظ.
-              const logical = mirrorRtl(newLayout as any, cols)
-                .map((it: any) => ({ ...(byId.get(it.i) || {}), i: it.i, x: it.x, y: it.y, w: it.w, h: it.h }));
-              saveGrid(logical as any);
-            }}
-            onResizeStop={(newLayout: any) => {
-              if (isMobile || isTablet) return;
-              const byId = new Map(grid.map(g => [g.i, g]));
-              const logical = mirrorRtl(newLayout as any, cols)
-                .map((it: any) => ({ ...(byId.get(it.i) || {}), i: it.i, x: it.x, y: it.y, w: it.w, h: it.h }));
-              saveGrid(logical as any);
-            }}
-          >
-            {renderGrid.map(item => {
-              const def = WIDGET_MAP[item.i];
-              if (!def) return <div key={item.i} style={{display:"none"}} />;
-              const C = def.component;
-              return (
-                <div key={item.i} className="mc relative group" style={{overflow: "auto", display: "flex", flexDirection: "column"}} dir="rtl">
-                  {isOwner && !isMobile && !isTablet && (
-                    <span className="drag-handle absolute top-1 end-1 z-20 p-0.5 rounded text-[var(--hairline)] hover:text-[var(--brand-ink)] cursor-move opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="اسحب لإعادة ترتيب الشاشات"><GripVertical size={13} /></span>
-                  )}
-                  <div className="flex-1 min-h-0"><C /></div>
-                </div>
-              );
-            })}
-          </GridLayout>
-        )}
+      <div ref={box} className="dm" data-role="dash-main" data-drag={held ? "1" : undefined}>
+        {/* الترتيبُ بـ‏order لا بنقل العناصر: نقلُها يقطع السحبَ ويعيد حركةَ ظهورها */}
+        {DASH_BLOCKS.filter(b => order.includes(b.id)).map(({ id, component: C }) => {
+          return (
+            <div key={id} className="dm-b" data-block={id} data-held={held === id ? "1" : undefined} style={{ order: order.indexOf(id), "--at": order.indexOf(id) } as any}>
+              {isOwner && (
+                <button type="button" className="dm-grip" title="اسحب لترتيب الأقسام" aria-label="ترتيب القسم"
+                  onPointerDown={e => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); setHeld(id); }}
+                  onPointerMove={e => onMove(e, id)} onPointerUp={drop} onPointerCancel={drop} onKeyDown={e => onKey(e, id)}><i aria-hidden /></button>
+              )}
+              <C />
+            </div>
+          );
+        })}
       </div>
     </>
   );
@@ -2392,11 +2339,7 @@ export default function PortfolioPage() {
         </div>
       )}
 
-      {/* Grid dashboard stays mounted (just hidden) even on other tabs/sub-tabs
-          — its width-tracking ResizeObserver attaches to this node once on
-          mount and never reattaches, so unmounting/remounting it on every
-          switch left it frozen at a stale width until an actual window
-          resize forced a re-measure. */}
+      {/* تبقى مركّبةً مخفيّةً عند غيرها من التبويبات — فتعود فوراً بلا إعادة بناءٍ ولا جلب. */}
       <div style={{ display: tab === "dashboard" && dashSubTab === "grid" ? undefined : "none" }}>
         <DashboardGrid />
       </div>

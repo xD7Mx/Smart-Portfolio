@@ -4,8 +4,7 @@
  * moving/resizing any widget never affects the rest of the system.
  * Doctrine: NO fake data — if a widget has no real data it says so.
  */
-import React, { useState, useEffect } from "react";
-import { useAppStore } from "../store/appStore";
+import React, { useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import { createPortal } from "react-dom";
 import { NumInput } from "../components/common/UI";
@@ -17,13 +16,14 @@ import {
 } from "recharts";
 import {
   TrendingUp, TrendingDown, Wallet, Target, Activity, Landmark,
-  Coins, Building2, Newspaper, CalendarDays, Sparkles, Bell, ArrowUp, ArrowDown, X, Plus, Trash2, Pencil
+  Coins, Building2, Newspaper, CalendarDays, Sparkles, Bell, ArrowUp, ArrowDown, X, Plus, Trash2, Pencil, Gem, RotateCcw
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { portfolioApi, goalsApi, cashApi, marketApi, aiApi, notificationsApi, notesApi } from "../services/api";
 import SectorInfographic, { buildSectorData } from "../components/common/SectorInfographic";
 import { lookupCompany } from "../data/saudiCompanies";
 import DateInput from "../components/common/DateInput";
+import CompanyLogo from "../components/common/CompanyLogo";
 
 /* اللوحة الأساسية الأولى (ما قبل 3d96cf1) بترتيبها الأصلي، لكنْ بالرموز
    لا بقيمٍ ثابتة: القيمة الثابتة لا تعرف المظهر ولا يطالها تغييرٌ لاحق.
@@ -263,27 +263,35 @@ function ScoreTrend({ score, color }: { score: number; color: string }) {
 
 
 /* ── Charts ── */
+/* ‏D1188: انتظارُ البيانات بحجمها — لا «لا توجد» تومض قبل وصولها، ولا قفزةَ حين تصل */
+const Wait = ({ h }: { h: number }) => <div className="skeleton dm-wait" style={{ height: h }} role="status" aria-label="جارٍ التحميل" />;
+
+/* ‏D1188: مبدّلُ التطبيق بصبغةٍ تنزلق بين خياراته — على زجاج البطاقة المتدرّجة */
+function Pills({ opts, val, on, label, role }: { opts: readonly { k: string; label: string }[]; val: string; on: (k: string) => void; label: string; role: string }) {
+  const at = Math.max(0, opts.findIndex(o => o.k === val));
+  return (
+    <div className="dm-pills" role="radiogroup" aria-label={label} data-role={role} style={{ "--n": opts.length, "--i": at } as any}>
+      <i aria-hidden />
+      {opts.map(o => <button key={o.k} type="button" role="radio" aria-checked={o.k === val} onClick={() => on(o.k)}>{o.label}</button>)}
+    </div>
+  );
+}
+
 function PerfW() {
   // Real daily snapshots recorded automatically by the backend — never fabricated.
-  const { data: hist = [] } = useQuery({
+  const { data: hist = [], isPending } = useQuery({
     queryKey: ["portfolio-history"],
     queryFn: () => portfolioApi.history().then(r => Array.isArray(r.data?.data) ? r.data.data : []),
   });
   const points = hist.filter((p: any) => (p.market_value || 0) > 0 || (p.invested_amount || 0) > 0);
 
-  /* ══ الأعمدة الشهرية ══
-     شهرٌ شهراً: عمودٌ لِما دفعتَ وعمودٌ لِما تساويه — وآخرُ لقطةٍ في الشهر
-     هي حالتُه، لا متوسّطه: المتوسّط يخترع رقماً لم يقع في يومٍ قطّ.
-
-     وفوق كل شهرٍ يُكتب **الفرق** صراحةً. وهذا ليس زينة: نسبة الربح أمام
-     أصل المبلغ صغيرة، فالعمودان يبدوان متساويين للعين ولو اختلفا بعشرات
-     الآلاف. فلو تُرك المالك يقارن ارتفاعين، لَما رأى ما جاء يراه. */
+  /* ══ الأعمدة الشهرية ══ آخرُ لقطةٍ في الشهر هي حالتُه، لا متوسّطه: المتوسّط يخترع رقماً لم يقع في يومٍ قطّ. */
   const months = React.useMemo(() => {
     const by = new Map<string, any>();
     for (const p of points) by.set(String(p.date).slice(0, 7), p);  // آخر يومٍ يغلب
     /* ‏D930 (المالك 2026-12-05: «آخرُ ثلاثة أشهرٍ أحمر مع أنّ صافي الربح موجب — اجعل الأداءَ على صافي الربح لا فارق القيمة»):
-       الرقمُ واللونُ صافي الربح بالتعريف الموحّد — (السوقيةُ + النقد) − صافي الضخّ حتى ذلك الشهر — والعمودان رأسُ المال
-       والثروة، فالفرقُ بينهما هو الرقمُ نفسُه. كان «السوقيةُ − تكلفةُ المراكز» وحده: لا نقدَ ولا ربحَ محقَّقاً ولا توزيعات.
+       الرقمُ واللونُ صافي الربح بالتعريف الموحّد — (السوقيةُ + النقد) − صافي الضخّ حتى ذلك الشهر — ورأسُ المال تحته.
+       كان «السوقيةُ − تكلفةُ المراكز» وحده: لا نقدَ ولا ربحَ محقَّقاً ولا توزيعات.
        ولقطةٌ بلا سجلّ ضخٍّ تبقى على ما كانت (لا مرجعَ لصافي الربح فيها). */
     return [...by.entries()].slice(-8).map(([k, p]) => {
       const np = typeof p.net_profit === "number" ? p.net_profit : null;
@@ -297,110 +305,76 @@ function PerfW() {
       };
     });
   }, [points]);
-  // «peak» لا «top»: الأخير اسمٌ عامّ في المتصفّح، وتسميتُه هنا تلتبس.
-  const peak = Math.max(1, ...months.map(m => Math.max(m.inv, m.mv)));
+  const [pick, setPick] = useState<string | null>(null);
+  const cur = months.find(m => m.key === pick) ?? months[months.length - 1];
+
+  /* ‏D1188 (المالك 2026-12-27: «أريد إعادة تصميمها بأسلوب التطبيق وبهويته»): كان رأسُ المال والثروةُ عمودين متجاورين على
+     مقياسٍ واحد، فيبدوان متساويين والربحُ بينهما لا يُرى. فصار لكلٍّ مقياسُه: صافي الربح أعمدةً حول خطّ الصفر، ورأسُ المال
+     شريطاً تحتها — والشهرُ المختارُ يكتب رأسَ ماله وثروتَه بالرقم. */
+  const hi = Math.max(0, ...months.map(m => m.gap)), lo = Math.min(0, ...months.map(m => m.gap));
+  const span = hi - lo || 1, zero = (hi / span) * 100;
+  const cap = Math.max(1, ...months.map(m => m.inv));
 
   return (
-    <div className="h-full flex flex-col">
-      <p className="card-title mb-1">أداء المحفظة</p>
-      {months.length >= 1 ? (
-        <div className="flex-1 min-h-0 flex flex-col">
-          {/* اتّجاه الزمن من اليسار إلى اليمين — كبقية رسوم التطبيق وكخطّ
-              اتجاه التقييم. وحدةُ الاتجاه بين الرسوم أهمّ من مجاراة اتجاه
-              القراءة في رسمٍ واحد: اختلافُهما يجعل المالك يعيد ضبط عينه
-              بين بطاقةٍ وأخرى. */}
-          <div className="flex-1 min-h-0 flex items-end justify-between gap-1.5 px-0.5" dir="ltr">
-            {months.map(m => {
+    <section className="dm-panel" data-role="dm-perf">
+      <header className="dm-h">
+        <h3>أداء المحفظة</h3>
+        {cur && (
+          <dl className="dm-pair" key={cur.key} data-role="dm-perf-pick">
+            <div><dt>رأس المال</dt><dd>{fmt(cur.inv)}</dd></div>
+            <div><dt>{cur.net ? "الثروة" : "القيمة السوقية"}</dt><dd>{fmt(cur.mv)}</dd></div>
+          </dl>
+        )}
+      </header>
+      {isPending ? <Wait h={196} /> : months.length ? (
+        <>
+          {/* اتّجاه الزمن من اليسار إلى اليمين — كبقية رسوم التطبيق وكخطّ اتجاه التقييم: اختلافُهما يجعل المالك يعيد ضبط عينه بين بطاقةٍ وأخرى. */}
+          <div className="dm-months" dir="ltr" data-red={lo < 0 ? "1" : undefined} data-len={Math.min(9, Math.max(...months.map(m => fmt(Math.abs(m.gap)).length + 1)))} style={{ "--zero": zero + "%" } as any}>
+            {months.map((m, i) => {
               const pos = m.gap >= 0;
               const ink = pos ? "var(--pos-ink)" : "var(--neg-ink)";
+              const size = (Math.abs(m.gap) / span) * 100;
               return (
-                <div key={m.key} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
-                  <span className="text-[9.5px] font-bold mb-1 shrink-0" dir="ltr" style={{ color: ink }} data-role="perf-net">
-                    {pos ? "+" : "−"}{fmt(Math.abs(m.gap))}
+                <button key={m.key} type="button" className="dm-month" aria-pressed={m.key === cur?.key} onClick={() => setPick(m.key)}
+                  style={{ "--at": i } as any}
+                  aria-label={`${m.label}: صافي الربح ${pos ? "+" : "−"}${fmt(Math.abs(m.gap))}، رأس المال ${fmt(m.inv)}`}>
+                  <span className="dm-net">
+                    <i data-up={pos ? "1" : "0"} style={{ height: `${size}%`, [pos ? "bottom" : "top"]: pos ? `${100 - zero}%` : `${zero}%`, background: ink }} />
+                    <b dir="ltr" data-role="perf-net" style={{ color: pos ? "var(--pos-fill)" : "var(--neg-fill)", [pos ? "bottom" : "top"]: pos ? `calc(${100 - zero + size}% + 5px)` : `calc(${zero + size}% + 5px)` }}>
+                      {pos ? "+" : "−"}{fmt(Math.abs(m.gap))}
+                    </b>
                   </span>
-                  <div className="w-full flex items-end justify-center gap-[3px] flex-1 min-h-0">
-                    {/* المدفوع أوّلاً (يمين) ثمّ السوقية — ترتيبُ القراءة نفسه:
-                        ما دفعتَه ثمّ ما صار إليه. */}
-                    {/* ══ عمود المدفوع: تدرّج الهويّة ══ (بأمر المالك)
-                        مرّ بدرجتين قبله: `--ink-muted` بشفافية ٣٨٪ فكان
-                        يكاد يختفي، ثمّ حبرُ الصفحة بشفافية ٤٥٪ فصار
-                        رمادياً محايداً لا ينتمي إلى شيء.
-                        ثمّ التدرّج البنفسجيّ، فردَّه المالك إلى البيج.
-                        وهو الآن من درجة بيج التطبيق أعمقَ منها قليلاً كي
-                        يُرى (انظر --paid-a في globals.css)، ويبقى النصف
-                        الآخر (السوقية) دلالياً بلون الربح أو الخسارة. */}
-                    <div className="rounded-t-[3px]" title={`رأس المال ${fmt(m.inv)}`}
-                      style={{ width: "42%", height: `${(m.inv / peak) * 100}%`,
-                               background: "linear-gradient(180deg, var(--paid-a), var(--paid-b))" }} />
-                    <div className="rounded-t-[3px]" title={`${m.net ? "الثروة" : "القيمة السوقية"} ${fmt(m.mv)} · صافي الربح ${m.gap >= 0 ? "+" : "−"}${fmt(Math.abs(m.gap))}`}
-                      style={{ width: "42%", height: `${(m.mv / peak) * 100}%`, background: ink }} />
-                  </div>
-                  <span className="text-[9.5px] mt-1 shrink-0" style={{ color: "var(--ink-muted)" }}>{m.label}</span>
-                </div>
+                  {/* عمودُ رأس المال بيجٌ بأمر المالك (انظر --paid-a في globals.css) */}
+                  <span className="dm-cap"><i style={{ height: `${(m.inv / cap) * 100}%` }} /></span>
+                  <small>{m.label}</small>
+                </button>
               );
             })}
           </div>
-          <div className="flex items-center gap-3 mt-2 shrink-0" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
+          <div className="dm-legend">
             <span className="flex items-center gap-1.5">
               <i style={{ width: 11, height: 3, borderRadius: 2, background: "var(--pos-ink)" }} />صافي الربح</span>
             <span className="flex items-center gap-1.5">
               <i style={{ width: 11, height: 3, borderRadius: 2,
                           background: "linear-gradient(90deg, var(--paid-b), var(--paid-a))" }} />رأس المال</span>
           </div>
-        </div>
-      ) : points.length >= 2 ? (
-        <div className="flex-1 min-h-0" dir="ltr">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={points} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="perfMv" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} />
-              <YAxis tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={44} tickFormatter={(v: number) => fmt(v)} />
-              <Tooltip
-                contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 }}
-                labelStyle={{ color: "var(--tip-text)", fontWeight: 300, marginBottom: 4 }}
-                itemStyle={{ color: "var(--tip-text)" }}
-                formatter={(v: any, name: any) => [fmt2(v) + "", name === "market_value" ? "القيمة السوقية" : "رأس المال"]}
-                cursor={{ stroke: "rgba(255,255,255,.18)", strokeWidth: 1 }}
-              />
-              <Area
-                type="monotone" dataKey="market_value" stroke="var(--chart-1)" strokeWidth={2} fill="url(#perfMv)" name="market_value"
-                dot={(props: any) => props.index === points.length - 1
-                  ? <circle key="perf-end-dot" cx={props.cx} cy={props.cy} r={4} fill="var(--chart-1)" stroke="var(--hairline)" strokeWidth={2} />
-                  : (null as any)}
-                activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--hairline)", strokeWidth: 2 }}
-              />
-              <Area type="monotone" dataKey="invested_amount" stroke="var(--chart-4)" strokeWidth={1.5} strokeDasharray="4 3" fill="none" name="invested_amount" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      ) : points.length === 1 ? (
-        <Empty label={`سُجلت أول لقطة (${points[0].date}) — يكتمل الرسم تلقائياً مع الأيام القادمة`} />
-      ) : (
-        <Empty label="لا توجد بيانات تاريخية بعد — تُبنى تلقائياً مع مرور الأيام" />
-      )}
-    </div>
+        </>
+      ) : <p className="dm-none">لا توجد بيانات تاريخية حالياً.</p>}
+    </section>
   );
 }
 
 function SectorsW() {
-  const { data: h = [] } = useHoldings();
+  const { data: h = [], isPending } = useHoldings();
   const data = buildSectorData(h.map((x: any) => ({ sector: x.company?.sector, value: x.current_value || 0 })));
-
   return (
-    <div className="h-full flex flex-col">
-      <p className="card-title mb-4 shrink-0">توزيع القطاعات</p>
-      {data.length ? (
-        <div className="flex-1 min-h-0">
-          <SectorInfographic data={data} size={140} />
-        </div>
-      ) : <Empty />}
-    </div>
+    <section className="dm-panel" data-role="dm-sectors">
+      <header className="dm-h">
+        <h3>توزيع القطاعات</h3>
+        {data.length > 0 && <span className="dm-note"><b>{data.length}</b> {data.length === 1 ? "قطاع" : data.length === 2 ? "قطاعان" : data.length <= 10 ? "قطاعات" : "قطاعاً"}</span>}
+      </header>
+      {isPending ? <Wait h={196} /> : data.length ? <SectorInfographic data={data} /> : <p className="dm-none">لا توجد قطاعات حالياً.</p>}
+    </section>
   );
 }
 
@@ -488,56 +462,32 @@ function GoalAddModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** A gradient that mirrors how far along a goal is — hue sweeps from a
- * rose/amber start toward emerald as progress climbs to 100%, so the bar
- * itself visually communicates "far to go" vs "almost there" instead of
- * a color picked at random per goal. */
-function progressGradient(_pct: number): string {
-  /* ══ تدرّج الهويّة، لا لونٌ لكل شريط ══
-     كان أخضرَ فأزرقَ فأخضر — ثلاثةَ ألوانٍ لا علاقة لها بهويّة التطبيق،
-     فبدا الشريط قطعةً من تطبيقٍ آخر. وأمرُ المالك أن يكون التدرّج
-     البنفسجيّ **أساسَ البنية** لا زينةً في موضع: ما يمتلئ ويتقدّم في
-     التطبيق كلّه يمتلئ بلونٍ واحد. */
-  return "linear-gradient(90deg, var(--brand-a), var(--brand-b))";
-}
-
-function BuiltinGoalBar({ label, pct, current, target, unit = " ﷼", right }: { label: string; pct: number; current: number; target: number; unit?: string; right?: React.ReactNode }) {
-  const grad = progressGradient(pct);
+/* ‏D1188: صفُّ الهدف — رمزُه في إطاره، واسمُه وبيانُه، ونسبتُه، وشريطُه بتدرّج الهويّة تحته. صفٌّ واحدٌ للأهداف المدمجة وأهداف المالك. */
+function GoalRow({ icon: Icon, label, pct, current, target, unit = " ﷼", onEdit }: { icon: any; label: string; pct: number; current: number; target: number; unit?: string; onEdit?: () => void }) {
   /* **الخسارة**: نسبةٌ سالبة كانت تُنتج `width: -20%` — قيمةٌ غير صالحة يسقطها
      المتصفّح فيعود العرض إلى الافتراضي، أي **شريطاً ممتلئاً** في يوم خسارة.
      فيُقصّ العرض عند صفر (لا شريط سالب)، ويُكتب الرقم بالأحمر صريحاً. */
   const neg = pct < 0;
-  const width = Math.max(0, Math.min(100, pct));
   /* ══ هدفٌ غير موجب: لا نسبة له أصلاً ══
      قِيس في المتصفّح: هدفُ «الوصول للمليون» جاء بـ‎−1 فطُبعت النسبة
      ‎−32,846,290٪. القسمة على عددٍ سالبٍ أو صفر لا تُنتج نسبةً بأي معنى،
      وطباعةُ ناتجها تُخيف المالك برقمٍ لا وجود له. فيُقال «—» ويُترك
      الشريط فارغاً: غيابُ المرجع يُعلَن ولا يُموَّه برقم. */
   const noTarget = !(target > 0) || !Number.isFinite(pct);
+  const width = noTarget ? 0 : Math.max(0, Math.min(100, pct));
+  const red = neg && !noTarget;
+  const Row: any = onEdit ? "button" : "div";
   return (
-    <div className="mb-3.5">
-      {/* النسبة تُعرض دائماً ولو كانت التسمية أعلى الشريط: الشريط بلا رقمٍ
-          يُقرأ تقديراً بالعين، والنسبة هي المعلومة نفسها. */}
-      <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-        <span className="text-[var(--ink)] font-semibold flex items-center gap-1.5 min-w-0">{label}{right}</span>
-        {noTarget ? (
-          <span className="font-bold shrink-0 text-[var(--ink-muted)]" title="لا هدف صالح — حدّده من القلم">—</span>
-        ) : neg ? (
-          <span className="font-bold shrink-0" style={{ color: "var(--neg-ink)" }} dir="ltr">{pct.toFixed(0)}%</span>
-        ) : (
-          <span className="font-bold shrink-0" style={{ background: grad, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{pct.toFixed(0)}%</span>
-        )}
-      </div>
-      <div className="h-3 bg-[var(--surface)] rounded-full overflow-hidden shadow-inner">
-        <div className="h-full rounded-full transition-all" style={{ width: (noTarget ? 0 : width) + "%", background: grad }} />
-      </div>
-      <div className="flex justify-between text-[11px] text-[var(--ink-muted)] mt-1.5">
-        {/* بلا هدفٍ لا خسارة: الأحمر يقول «تراجعت» والمبلغ لم يتراجع، بل
-            المرجع غائب. فيبقى بحبر المتن. */}
-        <span style={(neg && !noTarget) ? { color: "var(--neg-ink)" } : undefined} dir="ltr">{fmt(current)}{unit}</span>
-        <span>{noTarget ? "لم يُحدَّد هدف" : `الهدف: ${fmt(target)}${unit}`}</span>
-      </div>
-    </div>
+    <Row className="dm-goal" data-role="dm-goal" {...(onEdit ? { type: "button", onClick: onEdit, title: "تعديل الهدف" } : {})}>
+      <span className="dm-ic" aria-hidden><Icon size={18} /></span>
+      <span className="dm-goal-n">
+        <b>{label}{onEdit && <Pencil size={12} aria-hidden />}</b>
+        {/* بلا هدفٍ لا خسارة: الأحمر يقول «تراجعت» والمبلغ لم يتراجع، بل المرجع غائب. فيبقى بحبر المتن. */}
+        <small><span className={red ? "neg" : undefined} dir="ltr">{fmt(current)}{unit}</span>{noTarget ? " · لم يُحدَّد هدف" : <> من <span dir="ltr">{fmt(target)}{unit}</span></>}</small>
+      </span>
+      <strong className={red ? "neg" : undefined} dir="ltr">{noTarget ? "—" : `${pct.toFixed(0)}%`}</strong>
+      <span className="dm-bar" aria-hidden><i data-z={width ? undefined : "1"} style={{ width: width + "%" }} /></span>
+    </Row>
   );
 }
 
@@ -564,14 +514,15 @@ function BuiltinGoalEditModal({ goalKey, label, value, onSave, onClose }:
   );
 }
 
+const GOAL_ICON: Record<string, any> = { million: Gem, income: TrendingUp, growth: RotateCcw };
+
 function GoalsW() {
   const { isOwner } = useAuthStore();
-  const [showHistory, setShowHistory] = useState(false);
   const { data: goals = [] } = useQuery({
     queryKey: ["goals-progress"],
     queryFn: () => goalsApi.progress().then(r => Array.isArray(r.data?.data) ? r.data.data : []),
   });
-  const { data: builtin } = useQuery({
+  const { data: builtin, isPending: loading } = useQuery({
     queryKey: ["goals-builtin"],
     queryFn: () => goalsApi.builtin().then(r => r.data?.data),
   });
@@ -579,11 +530,6 @@ function GoalsW() {
   const growth: number | null = sum?.capital_growth_pct ?? null;
   const netProfit: number | null = sum?.net_profit ?? null;
   const costBasis: number = sum?.total_cost ?? 0;
-  const { data: history = [] } = useQuery({
-    queryKey: ["goals-income-history"],
-    queryFn: () => goalsApi.incomeHistory().then(r => Array.isArray(r.data?.data) ? r.data.data : []),
-    enabled: showHistory,
-  });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<any>(null);
 
@@ -601,7 +547,6 @@ function GoalsW() {
     },
   });
   const [editKey, setEditKey] = useState<string | null>(null);
-  const barsRef = React.useRef<HTMLDivElement>(null);
 
   const growthTargetPct: number = cfg?.growth_target_pct ?? 100;
   const baseOrder: string[] = (cfg?.order?.length ? cfg.order : ["million", "income", "growth"]);
@@ -644,111 +589,28 @@ function GoalsW() {
   const order: string[] = [...baseOrder].sort((a, b) =>
     (bars[b]?.pct ?? 0) - (bars[a]?.pct ?? 0) || baseOrder.indexOf(a) - baseOrder.indexOf(b));
 
-  // Auto-size the panel to how many goals actually exist — one goal shouldn't
-  // sit in a box sized for six. ~64px per goal row + ~48px for the header,
-  // converted to grid row-units (rowHeight 120px + 10-12px gaps ≈ 132px/unit).
-  const { layouts, activeLayout, saveGrid } = useAppStore();
-  useEffect(() => {
-    const grid = layouts[activeLayout]?.grid;
-    const item = grid?.find(g => g.i === "goals");
-    if (!item) return;
-    const minH = item.minH ?? 2;
-    const idealPx = 48 + 140 + Math.max(goals.length, 1) * 64 + 24;
-    const idealH = Math.max(minH, Math.min(10, Math.ceil(idealPx / 132)));
-    if (item.h !== idealH) {
-      saveGrid(grid.map(g => g.i === "goals" ? { ...g, h: idealH } : g));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals.length, activeLayout]);
-
   return (
-    <div className="h-full flex flex-col overflow-auto">
-      <div className="flex items-center justify-between mb-2">
-        <p className="card-title flex items-center gap-1.5"><Target size={13} className="text-[var(--pos-ink)]" /> الأهداف الاستثمارية</p>
-        {isOwner && (
-          <button title="إضافة هدف" onClick={() => setAdding(true)}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{ color: "var(--brand)" }}
-            onMouseEnter={e => (e.currentTarget.style.background = "color-mix(in srgb, var(--brand) 12%, transparent)")}
-            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>
-            <Plus size={16} />
-          </button>
-        )}
-      </div>
+    <section className="dm-panel" data-role="dm-goals">
+      <header className="dm-h">
+        <h3>الأهداف الاستثمارية</h3>
+        {isOwner && <button type="button" className="dm-add" title="إضافة هدف" aria-label="إضافة هدف" onClick={() => setAdding(true)}><Plus size={18} /></button>}
+      </header>
 
-      {/* الأهداف الثلاثة المدمجة: بياناتها تُحرَّر من القلم، وترتيبها يُغيَّر
-          من المقبض بالسحب — ويُحفظان على الخادم فيبقيان بعد تحديث الحزمة. */}
-      {builtin && (
-        <div ref={barsRef}>
-          {order.map((key, idx) => {
-            const bar = bars[key];
-            if (!bar) return null;
-            return (
-              <div key={key} data-goal-idx={idx}>
-                <BuiltinGoalBar
-                  label={bar.label}
-                  pct={bar.pct}
-                  current={bar.current}
-                  target={bar.target}
-                  unit={bar.unit}
-                  right={isOwner ? (
-                    <>
-                      <button onClick={() => setEditKey(key)} title="تعديل الهدف"
-                        className="text-[var(--ink-muted)] hover:text-[var(--pos-ink)] transition-colors shrink-0">
-                        <Pencil size={11} />
-                      </button>
-                    </>
-                  ) : undefined}
-                />
-                {key === "income" && showHistory && (
-                  <div className="mb-3.5 -mt-2 panel rounded-lg p-2 space-y-1.5">
-                    {history.length ? history.slice().reverse().map((h: any) => (
-                      <div key={h.year} className="flex justify-between items-baseline text-[11px]">
-                        <span className="text-[var(--ink-muted)]">{h.year}</span>
-                        <span className="text-[var(--ink)] font-semibold tabular-nums" dir="ltr">
-                          {fmt(h.total)}{h.target ? ` (${h.pct.toFixed(0)}%)` : ""}
-                        </span>
-                      </div>
-                    )) : <p className="text-[11px] text-[var(--ink-muted)]">لا توجد بيانات سنوات سابقة</p>}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          <div className="border-t border-[var(--hairline)] mb-3.5" />
-        </div>
-      )}
+      {/* الأهداف الثلاثة المدمجة تُحرَّر بلمس صفّها، وتُحفظ على الخادم فتبقى بعد التحديث. */}
+      {!builtin && loading && <Wait h={196} />}
+      {builtin && order.map((key) => {
+        const bar = bars[key];
+        if (!bar) return null;
+        return <GoalRow key={key} icon={GOAL_ICON[key] ?? Target} label={bar.label} pct={bar.pct} current={bar.current} target={bar.target} unit={bar.unit}
+          onEdit={isOwner ? () => setEditKey(key) : undefined} />;
+      })}
 
       {/* أهدافك المضافة بنفس القاعدة: الأقرب إلى هدفه أوّلاً. */}
-      {goals.length ? [...goals].sort((a: any, b: any) =>
+      {[...goals].sort((a: any, b: any) =>
         ((b.current_value || 0) / (b.target_value || 1)) - ((a.current_value || 0) / (a.target_value || 1))
-      ).map((g: any) => {
-        const pct = Math.min(100, ((g.current_value || 0) / (g.target_value || 1)) * 100);
-        const unit = g.target_type === "PERCENT" ? "%" : "";
-        const grad = progressGradient(pct);
-        const Wrap: any = isOwner ? "button" : "div";
-        return (
-          <Wrap key={g.id} className="mb-3.5 text-start w-full hover:opacity-90 transition-opacity" onClick={isOwner ? () => setEditing(g) : undefined}>
-            <div className="flex justify-between items-baseline text-xs mb-1.5">
-              <span className="font-bold" style={{ background: grad, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{pct.toFixed(0)}%</span>
-              <span className="text-[var(--ink-muted)]">{fmt(g.current_value)}{unit} / {fmt(g.target_value)}{unit}</span>
-            </div>
-            <div className="h-3 bg-[var(--surface)] rounded-full overflow-hidden shadow-inner">
-              <div className="h-full rounded-full transition-all" style={{width: pct + "%", background: grad}} />
-            </div>
-            <div className="flex items-center gap-1 mt-1.5">
-              <span className="text-[var(--ink)] font-semibold text-xs">{g.name}</span>
-              {isOwner && <Pencil size={10} className="text-[var(--ink-muted)]" />}
-            </div>
-          </Wrap>
-        );
-      }) : (
-        /* زرّ الإضافة السفلي حُذف بطلب المالك — زرّ الزائد أعلى اليسار يكفي،
-           وزرّان لفعلٍ واحد في بطاقةٍ واحدة تكرار. */
-        <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-4">
-          <p className="text-[12px]" style={{ color: "var(--ink-muted)" }}>لا أهداف مضافة</p>
-        </div>
-      )}
+      ).map((g: any) => <GoalRow key={g.id} icon={Target} label={g.name} pct={Math.min(100, ((g.current_value || 0) / (g.target_value || 1)) * 100)}
+        current={g.current_value} target={g.target_value} unit={g.target_type === "PERCENT" ? "%" : " ﷼"} onEdit={isOwner ? () => setEditing(g) : undefined} />)}
+      {!builtin && !loading && !goals.length && <p className="dm-none">لا توجد أهداف حالياً.</p>}
       {editKey && (
         <BuiltinGoalEditModal
           goalKey={editKey}
@@ -767,7 +629,7 @@ function GoalsW() {
       )}
       {adding && <GoalAddModal onClose={() => setAdding(false)} />}
       {editing && <GoalEditModal goal={editing} onClose={() => setEditing(null)} />}
-    </div>
+    </section>
   );
 }
 
@@ -795,6 +657,44 @@ function MoverRankW({ dir, rank }: { dir: 1 | -1; rank: number }) {
   );
 }
 
+/* ‏D1188: الأعلى ارتفاعاً والأعلى انخفاضاً قائمتين متقابلتين بشعارات الشركات، وشريطُ كلّ شركةٍ بقدر نسبتها إلى أكبر القائمتين.
+   والرابحةُ لا تُذكر في المنخفضة ولا العكس: محفظةٌ كلُّها رابحةٌ كانت تعرض «الأعلى انخفاضاً ‎+3%». */
+const MoverList = ({ title, rows, peak, up }: { title: string; rows: any[]; peak: number; up: boolean }) => (
+  <div className="dm-movs" data-role={up ? "dm-up" : "dm-down"}>
+    <h3>{up ? <ArrowUp size={15} aria-hidden /> : <ArrowDown size={15} aria-hidden />}{title}</h3>
+    {rows.length ? (
+      <ul>
+        {rows.map((x: any) => (
+          <li key={x.id ?? x.company.symbol}>
+            <CompanyLogo symbol={x.company.symbol} logoUrl={x.company.logo_url} size={36} />
+            <span>
+              <b title={x.company.name_ar || x.company.name}>{x.company.name_ar || x.company.name}</b>
+              <small><em dir="ltr">{fmtPct(x.unrealized_profit_pct)}</em><span>{x.company.symbol}</span></small>
+            </span>
+            <i className="dm-bar" aria-hidden><i style={{ width: `${(Math.abs(x.unrealized_profit_pct) / peak) * 100}%` }} /></i>
+          </li>
+        ))}
+      </ul>
+    ) : <p className="dm-none">{up ? "لا توجد شركات مرتفعة حالياً." : "لا توجد شركات منخفضة حالياً."}</p>}
+  </div>
+);
+function MoversW() {
+  const { data: h = [], isPending } = useHoldings();
+  const all = h.filter((x: any) => x.company && Number.isFinite(x.unrealized_profit_pct));
+  const top = (dir: 1 | -1) => all.filter((x: any) => dir * x.unrealized_profit_pct > 0)
+    .sort((a: any, b: any) => dir * (b.unrealized_profit_pct - a.unrealized_profit_pct)).slice(0, 3);
+  const up = top(1), down = top(-1);
+  const peak = Math.max(0.01, ...[...up, ...down].map((x: any) => Math.abs(x.unrealized_profit_pct)));
+  return (
+    <section className="dm-panel dm-two" data-role="dm-movers">
+      {isPending ? <><Wait h={210} /><Wait h={210} /></> : <>
+        <MoverList title="الأعلى ارتفاعاً" rows={up} peak={peak} up />
+        <MoverList title="الأعلى انخفاضاً" rows={down} peak={peak} up={false} />
+      </>}
+    </section>
+  );
+}
+
 /* ── نمو العائد ──────────────────────────────────────────────
  * التصميم السابق (أزرار الفترة أسبوع/شهر/٣أشهر/منذ التأسيس + مبدّل %/ر.س)، لكن
  * الحساب من «المحصول» نفسه (توزيعات + حصيلة البيع الرابحة + قيمة أسهم المنحة)
@@ -805,11 +705,16 @@ const RG_RANGES: { k: string; label: string; days: number | null }[] = [
   { k: "90",  label: "3 أشهر",      days: 90 },
   { k: "all", label: "منذ التأسيس", days: null },
 ];
+const RG_UNITS = [{ k: "sar", label: "ر.س" }, { k: "pct", label: "%" }];
+
+const DAY = 864e5;
+const dm = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+const mon = (t: number) => new Date(t).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { month: "short", timeZone: "UTC" });
 
 export function ReturnGrowthW() {
   const [range, setRange] = useState<string>("all");
   const [unit, setUnit] = useState<"pct" | "sar">("pct");
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: ["goals-income-timeline"],
     queryFn: () => goalsApi.incomeTimeline().then(r => r.data?.data),
   });
@@ -825,91 +730,73 @@ export function ReturnGrowthW() {
   // خطّ الأساس: التراكم قبل بداية الفترة (فتُقاس الزيادة خلالها)؛ «منذ التأسيس»=صفر.
   const base = cutoff == null ? 0 : (cumAll.filter(p => p.date < cutoff).slice(-1)[0]?.cum ?? 0);
   const windowPts = cutoff == null ? cumAll : cumAll.filter(p => p.date >= cutoff);
-  const points = windowPts.map(p => ({
-    date: p.date,
-    v: unit === "pct" ? (invested > 0 ? +(((p.cum - base) / invested) * 100).toFixed(2) : 0)
-                      : Math.round(p.cum - base),
-  }));
-  // نقطة بداية صفرية عند رأس الفترة.
+  const val = (cum: number) => unit === "pct" ? (invested > 0 ? +(((cum - base) / invested) * 100).toFixed(2) : 0) : Math.round(cum - base);
+  /* ‏D1188: المحورُ زمنٌ لا ترتيب — كانت الأحداثُ متساويةَ التباعد وإن فصل بينها يومٌ أو شهران. فالمنحنى يبدأ صفراً عند رأس الفترة،
+     ويومُه الواحدُ نقطةٌ واحدة، وينتهي اليومَ بما بلغه. */
+  const byDay = new Map<number, number>();
+  for (const p of windowPts) byDay.set(Date.parse(p.date), val(p.cum));
+  const points = [...byDay].map(([t, v]) => ({ t, v }));
   if (points.length) {
-    const d0 = new Date(points[0].date); d0.setDate(d0.getDate() - 1);
-    points.unshift({ date: d0.toISOString().slice(0, 10), v: 0 });
+    const start = cutoff ? Date.parse(cutoff) : points[0].t - DAY, today = Date.parse(new Date().toISOString().slice(0, 10));
+    if (points[0].t > start) points.unshift({ t: start, v: 0 });
+    else points.unshift({ t: points[0].t - DAY, v: 0 });
+    const last = points[points.length - 1];
+    if (last.t < today) points.push({ t: today, v: last.v });
   }
-  const cur = points.length ? points[points.length - 1].v : 0;
   const curSar = windowPts.length ? Math.round(windowPts[windowPts.length - 1].cum - base) : 0;
   const curPct = invested > 0 ? +(((curSar) / invested) * 100).toFixed(2) : 0;
-  const up = cur >= 0;
-  const col = up ? "var(--pos-ink)" : "var(--neg-ink)";
+  const up = curSar >= 0;
 
-  const Seg = ({ opts, val, on }: { opts: {k:string;label:string}[]; val: string; on: (k:string)=>void }) => (
-    <div className="inline-flex panel border border-[var(--hairline)] rounded-lg p-0.5 gap-0.5">
-      {opts.map(o => (
-        <button key={o.k} onClick={() => on(o.k)}
-          className={`text-[11px] font-bold px-2 py-1 rounded-md transition ${val === o.k ? " text-[var(--brand-ink)]" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+  const t0 = points[0]?.t ?? 0, t1 = points[points.length - 1]?.t ?? 0, long = t1 - t0 > 150 * DAY;
+  const ticks = [...new Set([0, 1, 2, 3].map(i => t0 + Math.round(((t1 - t0) * i) / 3 / DAY) * DAY))];
+  const sar = <>{up ? "+" : "−"}{fmt(Math.abs(curSar))}</>;
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <p className="card-title">نمو العائد</p>
-        <Seg opts={[{k:"sar",label:"ر.س"},{k:"pct",label:"%"}]} val={unit} on={k => setUnit(k as any)} />
-      </div>
-
-      {points.length >= 2 ? (
+    <section className="dm-hero" data-role="dm-growth">
+      <header className="dm-h">
+        <h3>نمو العائد</h3>
+        <Pills opts={RG_UNITS} val={unit} on={k => setUnit(k as any)} label="وحدة العرض" role="dm-unit" />
+      </header>
+      {isPending ? <Wait h={230} /> : points.length >= 2 ? (
         <>
-          <div className="flex items-end gap-2.5 mb-0.5">
-            <span className="text-2xl font-extrabold tracking-tight" style={{ color: col }}>
-              {unit === "pct" ? fmtPct(curPct) : `${curSar >= 0 ? "+" : ""}${fmt(curSar)}`}
-              {unit === "sar" && <span className="text-xs font-semibold text-[var(--ink-muted)] ms-1">ر.س</span>}
-            </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md mb-1"
-              style={{ background: up ? "color-mix(in srgb, var(--pos-ink) 16%, transparent)" : "color-mix(in srgb, var(--neg-ink) 16%, transparent)", color: col }}>
-              <span className="chg-arrow">{up ? "▲" : "▼"}</span> {unit === "pct" ? `${fmt(curSar)} ر.س` : fmtPct(curPct)}
-            </span>
+          <div className="dm-big" key={unit + range}>
+            <b dir="ltr">{unit === "pct" ? fmtPct(curPct) : sar}</b>
+            {unit === "sar" && <span>ر.س</span>}
+            <small data-up={up ? "1" : "0"}>{unit === "pct" ? <><span dir="ltr">{sar}</span> ر.س</> : <span dir="ltr">{fmtPct(curPct)}</span>}</small>
           </div>
-          <div className="flex-1 min-h-0" dir="ltr">
+          <div className="dm-curve" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={points} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+              <AreaChart data={points} margin={{ top: 12, right: 14, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="rgFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={col} stopOpacity={0.38} />
-                    <stop offset="100%" stopColor={col} stopOpacity={0} />
+                  <linearGradient id="dmFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" className="dm-s0" />
+                    <stop offset="100%" className="dm-s1" />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={28} />
-                <YAxis tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={40}
-                  tickFormatter={(v: number) => unit === "pct" ? `${v}%` : fmt(v)} />
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} interval={0} tickLine={false} axisLine={false} tickMargin={8}
+                  tickFormatter={(t: number) => long ? mon(t) : dm(t)} />
+                <YAxis width={46} tickCount={4} tickLine={false} axisLine={false} tickFormatter={(v: number) => unit === "pct" ? `${v}%` : fmt(v)} />
                 <Tooltip
-                  contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 }}
-                  labelStyle={{ color: "var(--tip-text)", fontWeight: 300, marginBottom: 4 }}
+                  contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 12, fontSize: 12.5 }}
+                  labelStyle={{ color: "var(--tip-text)", fontWeight: 400, marginBottom: 4 }}
                   itemStyle={{ color: "var(--tip-text)" }}
+                  labelFormatter={(t: any) => new Date(Number(t)).toLocaleDateString("en-GB", { timeZone: "UTC" })}
                   formatter={(v: any) => [unit === "pct" ? `${fmtPct(Number(v))}` : `${fmt(Number(v))} ر.س`, "عائد متراكم"]}
-                  cursor={{ stroke: "rgba(255,255,255,.18)", strokeWidth: 1 }}
                 />
-                <Area type="monotone" dataKey="v" stroke={col} strokeWidth={2.4} fill="url(#rgFill)" baseValue={0}
+                <Area type="monotone" dataKey="v" className="dm-line" fill="url(#dmFill)" baseValue={0} isAnimationActive={false}
                   dot={(props: any) => props.index === points.length - 1
-                    ? <circle key="rg-end" cx={props.cx} cy={props.cy} r={4.5} fill={col} stroke="var(--hairline)" strokeWidth={2} />
+                    ? <g key="dm-end" className="dm-end"><circle cx={props.cx} cy={props.cy} r={9} /><circle cx={props.cx} cy={props.cy} r={4.5} /></g>
                     : (null as any)}
-                  activeDot={{ r: 4, fill: col, stroke: "var(--hairline)", strokeWidth: 2 }} />
+                  activeDot={{ r: 5, className: "dm-act" }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </>
-      ) : (
-        <div className="flex-1 min-h-0 flex items-center justify-center">
-          <Empty label="لا يوجد عائد مُسجّل في هذه الفترة" />
-        </div>
-      )}
+      ) : <p className="dm-none">لا يوجد عائد مسجّل في هذه الفترة.</p>}
       {/* أزرار الفترة تبقى ظاهرة دائمًا حتى في الفترة الفارغة كي لا تعلق */}
-      <div className="mt-1.5">
-        <Seg opts={RG_RANGES} val={range} on={setRange} />
-      </div>
-    </div>
+      <Pills opts={RG_RANGES} val={range} on={setRange} label="الفترة" role="dm-range" />
+    </section>
   );
 }
 
@@ -936,3 +823,12 @@ export const WIDGETS: WidgetDef[] = [
 ];
 
 export const WIDGET_MAP: Record<string, WidgetDef> = Object.fromEntries(WIDGETS.map(w => [w.id, w]));
+
+/* ‏D1188: أقسامُ «الرئيسي» بترتيبها المعتمد، وكلُّ قسمٍ بما يقابله في الشبكة المحفوظة (‏ids) — فتخطيطُ المالك القديمُ يبقى كما هو */
+export const DASH_BLOCKS: { id: string; ids: string[]; component: React.ComponentType }[] = [
+  { id: "growth",  ids: ["returngrowth"], component: ReturnGrowthW },
+  { id: "movers",  ids: ["gainer1", "gainer2", "gainer3", "loser1", "loser2", "loser3"], component: MoversW },
+  { id: "goals",   ids: ["goals"], component: GoalsW },
+  { id: "sectors", ids: ["sectors"], component: SectorsW },
+  { id: "perf",    ids: ["perf"], component: PerfW },
+];

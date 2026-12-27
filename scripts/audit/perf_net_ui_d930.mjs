@@ -66,7 +66,8 @@ async function read(vp, hist) {
 for (const [label, vp] of [["الحاسوب", { width: 1366, height: 900 }], ["الجوال", { width: 390, height: 844 }]]) {
   const { cells, errs } = await read(vp, NET);
   const signs = cells.map(c => c.t.charAt(0));
-  const inks = cells.map(c => /--pos-ink/.test(c.s) ? "+" : /--neg-ink/.test(c.s) ? "−" : "?");
+  // ‏D1188: الرقمُ بحبر النصّ من اللون نفسِه (‏--pos-fill · ‏--neg-fill) لأنّ ‏--pos-ink على الأبيض ‎3.3:1‎ لا يكفي نصّاً صغيراً
+  const inks = cells.map(c => /--pos-(ink|fill)/.test(c.s) ? "+" : /--neg-(ink|fill)/.test(c.s) ? "−" : "?");
   say(cells.length === 4 && signs.join("") === WANT.join(""),
       `${label}: ١ رقمُ كلّ شهرٍ صافي ربحه بإشارته (ثلاثةُ أشهرٍ موجبة وإن كانت السوقيةُ دون التكلفة)`, cells.map(c => c.t).join(" · ") || "—");
   say(cells.length === 4 && inks.join("") === WANT.join(""), `${label}: ٢ اللونُ من صافي الربح — الموجبُ أخضر والسالبُ أحمر`, inks.join(" "));
@@ -74,7 +75,7 @@ for (const [label, vp] of [["الحاسوب", { width: 1366, height: 900 }], ["�
 }
 {
   const { cells, errs } = await read({ width: 1366, height: 900 }, LEGACY);
-  say(cells.length === 2 && cells.every(c => c.t.startsWith("−") && /--neg-ink/.test(c.s)),
+  say(cells.length === 2 && cells.every(c => c.t.startsWith("−") && /--neg-(ink|fill)/.test(c.s)),
       "٣ لقطاتٌ بلا سجلّ ضخٍّ تبقى على فارق القيمة — لا صفرَ مختلَق", cells.map(c => c.t).join(" · ") || "—");
   say(errs.length === 0, "٣ لا خطأ في الصفحة", errs[0] || "");
 }
