@@ -39,6 +39,12 @@ def _label_for_score(score: float) -> tuple[str, str]:
     return "تحتاج مراجعة", "var(--neg-ink)"
 
 
+def stored_score(v) -> float | None:
+    """الدرجةُ المخزونةُ في صفّ الشركة، أو None إن لم تُحسب بعد. ‏D1193: العمودُ يبدأ بالصفر (default=0)، فشركةٌ أُضيفت
+    ولم تصل قوائمُها كانت تُقرأ «درجة سلامة مالية منخفضة (0/100)»: تنبيهٌ عالٍ بلا مصدر، وتقييمُ المحفظة ينزل بوزنها."""
+    return float(v) if v is not None and float(v) > 0 else None
+
+
 def _rule_governance_narrative(overall_score, label, rows, sectors, sharia_counts) -> str:
     """Deterministic positive-leaning ONE-LINE description of the portfolio's
     governance — the permanent reliability floor beneath the AI narrative.
@@ -112,8 +118,8 @@ async def get_portfolio_governance(db) -> dict:
         # Fall back to the stored score only when we simply lack live data —
         # NOT when we deliberately abstained (insufficient data): showing a
         # stale grade there would defeat the whole point.
-        if score is None and not insufficient and c.finance_score is not None:
-            score = float(c.finance_score)
+        if score is None and not insufficient:
+            score = stored_score(c.finance_score)     # ‏D1193: الصفرُ المخزونُ «لم تُحسب» لا درجة
 
         if score is not None:
             weighted_score_sum += score * value
@@ -254,8 +260,8 @@ async def get_sector_map(db) -> dict:
     # يملأ الفراغَ ولا يمسح ما وصل.
     for sym, fs in (await db.execute(_select(Company.symbol, Company.finance_score))).all():
         key = str(sym).replace(".SR", "")
-        if fs is not None and key not in score:
-            score[key] = float(fs)
+        if stored_score(fs) is not None and key not in score:
+            score[key] = stored_score(fs)
     # ══ الحكمُ العميق المحفوظ مصدرٌ ثالث ══
     # مفتاحُ كاش مسح السوق يحمل نسخةَ القواعد، فكلُّ تعديلٍ في ملفّ القواعد
     # يُبطله — وتبقى خريطةُ القطاعات فارغةً حتى يكتمل مسحٌ جديد لأربعمئة

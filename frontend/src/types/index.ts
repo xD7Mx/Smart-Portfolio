@@ -46,7 +46,7 @@ export interface Company {
   currency: string;
   status: CompanyStatus;
   sharia_status: ShariaStatus;
-  finance_score: number;
+  finance_score: number | null;
   /* تاريخُ أحدثِ قائمةٍ ماليةٍ بُنيت عليها الدرجةُ وعمرُها — يُعرضان مع
      الرقم لا حاشيةً عنه (‏D380 · D384). */
   stmt_asof?: string;
@@ -64,7 +64,7 @@ export interface Company {
   fair_value_stale?: boolean | null;
   fair_value_upside_pct?: number | null;
   stmt_age_days?: number;
-  technical_score: number;
+  technical_score: number | null;
   logo_url?: string;
   color: string;
   notes?: string;

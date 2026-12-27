@@ -121,6 +121,7 @@ async def get_portfolio_health(db: AsyncSession = Depends(get_db)):
             "companies_scored": 0, "companies_total": 0, "coverage_pct": 0,
         })
 
+    from app.services.governance import stored_score     # ‏D1193: الصفرُ الابتدائيُّ «لم تُحسب» لا درجة
     weighted_sum = 0.0
     weight_total = 0.0
     scored = 0
@@ -129,8 +130,7 @@ async def get_portfolio_health(db: AsyncSession = Depends(get_db)):
         c = h.company
         if mv <= 0 or not c:
             continue
-        fin = float(c.finance_score) if c.finance_score is not None else None
-        tech = float(c.technical_score) if c.technical_score is not None else None
+        fin, tech = stored_score(c.finance_score), stored_score(c.technical_score)
         parts = [v for v in (fin, tech) if v is not None]
         if not parts:
             continue

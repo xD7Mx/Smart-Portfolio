@@ -294,7 +294,7 @@ async def _enrich_fundamentals(rows: list[dict]) -> None:
             for sym, sharia, score in res.all():
                 db_map[str(sym).replace(".SR", "")] = {
                     "sharia": getattr(sharia, "value", sharia),
-                    "finance_score": float(score) if score is not None else None,
+                    "finance_score": float(score) if score else None,      # ‏D1193: الصفرُ الابتدائيُّ «لم تُحسب»
                 }
     except Exception as e:
         logger.warning(f"Screener: fundamentals from DB unavailable: {e}")

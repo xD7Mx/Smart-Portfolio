@@ -93,6 +93,9 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
   const mv = s?.total_current_value ?? 0, inv = s?.total_cost ?? 0;
   const u = mv - inv, up = u >= 0;
   const cash = c?.available_cash ?? c?.total_cash ?? 0;
+  /* ‏D1192: ما لم يصل بعدُ «—» لا صفرٌ. كانت الثروةُ تُعرض أثناء التحميل نقداً وحده، والقيمةُ السوقيةُ «0»،
+     وربحٌ «+0» — أرقامٌ لا مصدر لها. فلا يُجمع الإجماليُّ إلا وقد وصل طرفاه. */
+  const hasS = s != null, hasC = c != null;
 
   /* نسبة التغيّر للقيمة السوقية — تُقاس من نفس المبلغ المعروض بجانبها:
      (القيمة السوقية − المدفوع) ÷ المدفوع. كانت تأخذ رقم «عائد المحفظة» من
@@ -118,8 +121,8 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
       )}
       <div className="wealth-top">
         <div className="wealth-lbl">إجمالي الثروة</div>
-        <div className="wealth-val">{fmt(mv + cash)}</div>
-        <div className={"wealth-ch" + (up ? "" : " neg")}>
+        <div className="wealth-val">{hasS && hasC ? fmt(mv + cash) : "—"}</div>
+        <div className={"wealth-ch" + (up ? "" : " neg")} style={hasS ? undefined : { visibility: "hidden" }}>
           {up ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
           <span dir="ltr">{(up ? "+" : "")}{fmt(u)}</span> أرباح غير محققة
           <span style={{margin: "0 4px", opacity: .5}}>·</span>
@@ -127,9 +130,9 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
         </div>
       </div>
       <div className="wealth-stats">
-        <div><div className="wealth-stat-lbl">القيمة السوقية</div><div className="wealth-stat-val">{fmt(mv)}</div></div>
-        <div><div className="wealth-stat-lbl">إجمالي المدفوع</div><div className="wealth-stat-val">{fmt(inv)}</div></div>
-        <div title={`الثروة ${fmt(mv + cash)} − رأس مال المشروع ${fmt(s?.contributed_capital ?? 0)}`}>
+        <div><div className="wealth-stat-lbl">القيمة السوقية</div><div className="wealth-stat-val">{hasS ? fmt(mv) : "—"}</div></div>
+        <div><div className="wealth-stat-lbl">إجمالي المدفوع</div><div className="wealth-stat-val">{hasS ? fmt(inv) : "—"}</div></div>
+        <div title={hasS && hasC ? `الثروة ${fmt(mv + cash)} − رأس مال المشروع ${fmt(s?.contributed_capital ?? 0)}` : undefined}>
           <div className="wealth-stat-lbl">صافي الربح</div>
           {/* رقمٌ بلا نسبة: النسبة نفسها معروضةٌ أسفل الصفحة في عائد
               المحفظة، وتكرارها هنا يزحم الباند بلا معلومةٍ جديدة. */}
@@ -137,7 +140,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
             {netProfit == null ? "—" : <span dir="ltr">{(netProfit >= 0 ? "+" : "") + fmt(netProfit)}</span>}
           </div>
         </div>
-        <div><div className="wealth-stat-lbl">السيولة المتاحة</div><div className="wealth-stat-val">{fmt(cash)}</div></div>
+        <div><div className="wealth-stat-lbl">السيولة المتاحة</div><div className="wealth-stat-val">{hasC ? fmt(cash) : "—"}</div></div>
       </div>
     </div>
   );

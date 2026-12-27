@@ -30,8 +30,8 @@ def _serialize(c: Company) -> dict:
         "sharia_status": sharia,
         "purification": purif,
         "sharia_source": sharia_source,
-        "finance_score": float(c.finance_score or 0),
-        "technical_score": float(c.technical_score or 0),
+        "finance_score": float(c.finance_score) if c.finance_score else None,
+        "technical_score": float(c.technical_score) if c.technical_score else None,
         "color": c.color,
         "logo_url": c.logo_url,
     }

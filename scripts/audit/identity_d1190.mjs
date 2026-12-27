@@ -52,13 +52,14 @@ for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(
 if (!up) { console.log("… لم يقلع خادمُ التطوير — لا حكم."); process.exit(0); }
 const browser = await chromium.launch({ executablePath: CHROME });
 
-async function open(path, theme, w = 390) {
+async function open(path, theme, w = 390, hang = null) {
   const desk = w >= 1024, ctx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: !desk, hasTouch: !desk, timezoneId: "Asia/Riyadh" }), page = await ctx.newPage(), errs = [];
   page.on("pageerror", e => errs.push(String(e.message || e)));
   await page.route("**/*", async r => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost" || /stream/.test(u.pathname)) return r.abort();
     if (!u.pathname.startsWith("/api/v1/")) return r.continue();
+    if (hang?.test(u.pathname)) return;   // جوابٌ لم يصل بعد
     const p = u.pathname.replace("/api/v1", ""), hit = DATA.find(([k]) => k.test(p));
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: hit ? hit[1] : [] }) });
   });
@@ -154,6 +155,14 @@ await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await visit(jo
 seenH.delete("—");
 say(seenH.size === 1, "٤ عنوانُ الصفحة بقياسٍ واحدٍ ووزنٍ واحدٍ في كلّ التبويبات", [...seenH].join(" · "));
 say(seenT.size === 1, "٤ وشريطُ التبويبات بارتفاعٍ واحد", [...seenT].join(" · "));
+
+// ══ ٨ ما لم يصل «—» لا صفر (D1192) ══
+{
+  const { ctx, page } = await open("/portfolio", "dark", 390, /portfolio\/summary/);
+  const w = await page.evaluate(() => ({ v: document.querySelector(".wealth-val")?.textContent.trim(), s: [...document.querySelectorAll(".wealth-stat-val")].map(e => e.textContent.trim()), ch: getComputedStyle(document.querySelector(".wealth-ch") || document.body).visibility }));
+  say(w.v === "—" && w.s.slice(0, 3).every(x => x === "—") && /[1-9]/.test(w.s[3]) && w.ch === "hidden", "٨ قبل وصول القيمة: الإجماليُّ والقيمةُ «—» لا «0»، والسيولةُ الواصلةُ تظهر", JSON.stringify(w));
+  await ctx.close();
+}
 
 // ══ ٥ و٦ و٧ ══
 for (const theme of ["dark", "light"]) {

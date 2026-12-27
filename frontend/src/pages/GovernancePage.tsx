@@ -208,17 +208,17 @@ function HoldingsHeatmap({ rows }: { rows: any[] }) {
                     <span className="text-[var(--ink)] text-sm font-semibold truncate">{r.name}</span>
                     <span className="tag-b shrink-0">{r.symbol}</span>
                   </div>
-                  {r.insufficient_data ? (
+                  {r.insufficient_data || r.finance_score == null ? (
                     <div className="mt-1.5 text-[12px] text-[var(--ink-muted)]">—</div>
                   ) : (
                     <div className="h-1.5 rounded-full bg-[var(--surface)] mt-1.5">
-                      <div className="h-1.5 rounded-full" style={{ width: `${r.finance_score ?? 0}%`, background: scoreColor(r.finance_score) }} />
+                      <div className="h-1.5 rounded-full" style={{ width: `${r.finance_score}%`, background: scoreColor(r.finance_score) }} />
                     </div>
                   )}
                 </div>
               </button>
               <div className="text-end shrink-0">
-                <div className="font-bold text-sm" style={{ color: r.insufficient_data ? "var(--ink-muted)" : scoreColor(r.finance_score) }}>
+                <div className="font-bold text-sm" style={{ color: r.insufficient_data || r.finance_score == null ? "var(--ink-muted)" : scoreColor(r.finance_score) }}>
                   {r.insufficient_data ? "—" : (r.finance_score != null ? Math.round(r.finance_score) : "—")}
                 </div>
                 <div className="text-[12px] text-[var(--ink-muted)]">{r.weight_pct}% من المحفظة</div>
