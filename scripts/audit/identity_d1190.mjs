@@ -200,6 +200,8 @@ const nine = ["dark", "light"].map(async theme => {
 // ══ ١٠ ألوانُ «نبض السوق» حقيقية (D1195) ══
 const ten = ["dark", "light"].map(async theme => {
   const { ctx, page } = await open("/market", theme);
+  // تحت ضغط اللجنة تصل اللوحةُ بعد القياس: يُنتظر ظهورُها، وإن لم تظهر سقط الفحصُ كما كان
+  for (const q of [".pulse-n .chg", ".pulse-b i", ".mk-tab-pct.chg"]) await page.locator(q).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => { });
   const c = await page.evaluate(() => { const bg = q => { const e = document.querySelector(q); return e ? getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number) : null; }; return { up: bg(".pulse-n .chg"), tick: bg(".mk-tab-pct.chg"), bar: bg(".pulse-b i"), down: bg(".pulse-b > div") }; });
   const real = (x, a, b) => { if (!x) return false; let [h, s, l] = hsl(x); if (b > 360 && h < 180) h += 360; return h >= a && h <= b && s >= .5 && l <= .68; };
   say(real(c.up, 125, 158) && real(c.tick, 125, 158) && real(c.bar, 125, 158) && real(c.down, 350, 368), `١٠ أخضرُ «نبض السوق» وشريطِ السوق وأحمرُهما صريحان (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(c));

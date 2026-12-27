@@ -14,7 +14,8 @@ import sys
 import tempfile
 
 tmp = tempfile.mkdtemp()
-os.environ["LASTGOOD_PATH"], os.environ["SP_STATE_DIR"] = tmp + "/lg.json", tmp
+os.environ["LASTGOOD_PATH"] = tmp + "/lg.json"
+os.environ["SP_STATE_DIR"] = tmp
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 from app.api.v1.endpoints import goals as G  # noqa: E402
 from app.services import ai_chat_rules as R  # noqa: E402
