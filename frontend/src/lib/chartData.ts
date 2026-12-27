@@ -140,12 +140,20 @@ export function tickLabel(t: any, type: number): string {
   if (type === 2) return String(d.getUTCDate());
   return `${_two(d.getUTCHours())}:${_two(d.getUTCMinutes())}`;
 }
+/** ‏D1199: رتبةُ علامة الزمن بين شمعتين — 0 سنة · 1 شهر · 2 يوم · 3 ساعة · 4 دقيقة (كرُتب ‏`tickLabel`). */
+export function tickRank(prev: any, t: any): number {
+  if (prev === undefined) return 5;
+  const a = _date(prev), b = _date(t);
+  return a.getUTCFullYear() !== b.getUTCFullYear() ? 0 : a.getUTCMonth() !== b.getUTCMonth() ? 1 : a.getUTCDate() !== b.getUTCDate() ? 2 : a.getUTCHours() !== b.getUTCHours() ? 3 : 4;
+}
 /** وسمُ خطّ التقاطع: «12 نوفمبر 2026» أو معه الساعة. */
 export function crossLabel(t: any): string {
   const d = _date(t);
   const base = `${d.getUTCDate()} ${_mon.format(d)} ${d.getUTCFullYear()}`;
   return typeof t === "number" ? `${base}  ${_two(d.getUTCHours())}:${_two(d.getUTCMinutes())}` : base;
 }
+/** ‏D1199: وسمُ التقاطع على الرسم — يُقرأ من اليمين «28 سبتمبر 2026»؛ وكان يُكتب «28 2026 سبتمبر» لأنّ لوحةَ الرسم من اليسار. */
+export const axisLabel = (t: any): string => `\u2067${crossLabel(t)}\u2069`;
 export function fmtPrice(v: number | null | undefined): string {
   if (v == null || !isFinite(v)) return "—";
   const a = Math.abs(v);

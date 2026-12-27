@@ -25,10 +25,10 @@ import {
 import PlusMenu, { NoteEditor, LineEditor, useSymbolAlerts, type PlusAt, type AlertItem, type LineVals } from "./PlusMenu";
 import { marketApi } from "../../services/api";
 import {
-  sanitizeBars, CBar, TF_BAR, TF_PRESETS, TF_UNITS, TfUnit, parseTf, tfKey, tfShort, tfLong, tfIntraday, tickLabel, crossLabel, fmtPrice, fmtVol,
+  sanitizeBars, CBar, TF_BAR, TF_PRESETS, TF_UNITS, TfUnit, parseTf, tfKey, tfShort, tfLong, tfIntraday, tickLabel, crossLabel, axisLabel, fmtPrice, fmtVol,
   TZ_LIST, exchangeTz, tzOffsetMin, fmtOffset, displayTimes,
 } from "../../lib/chartData";
-import { ChartOverlay, BandFill, Level, Segment, Path, Note, Band, Badge, type Card } from "../../lib/chartOverlay";
+import { ChartOverlay, BandFill, TimeStrip, STRIP_H, Level, Segment, Path, Note, Band, Badge, type Card } from "../../lib/chartOverlay";
 import { cvdD7M, CVD_DEFAULTS, CvdCfg, stochRsi, STOCHRSI_DEFAULTS, StochRsiCfg, source, macd as macdCalc } from "../../lib/indicators";
 import IndSettings from "./IndSettings";
 import { tokenHex } from "../common/ColorPick";
@@ -405,6 +405,11 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const eff = useMemo(() => ({ ...ind, vol: ind.vol && volOk, cvd: ind.cvd && volOk }), [ind, volOk]);
   /* ‏D761 (المالك): «أريد الأرقام تتحرّك — حيويةً كتريدنق فيو»: السعرُ الحيُّ وحالةُ السوق كلَّ خمس ثوانٍ في الجلسة */
   const { data: live } = useLive(symbol);
+  const strip = useRef(new TimeStrip());
+  const nowBar = useRef<{ of: CBar[]; bar: CBar; fresh: boolean } | null>(null);      // الشمعةُ الجاريةُ كما هي الآن
+  const mark = (bar: CBar, fresh: boolean) => { nowBar.current = { of: bars, bar, fresh }; paint(); if (!hovering.current) fill(bars.length - 1); };
+  const hovering = useRef(false);
+  const formRef = useRef<{ k: string; o: number; h: number; l: number } | null>(null);
 
   /* ── الرسمُ اليدويّ: محفوظٌ لكلّ رمزٍ على الخادم، والنسخةُ المحلّيةُ للعرض الفوريّ ── */
   const dKey = `sp_draw_${symbol}`;
@@ -554,7 +559,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const up = fit0(st.cc.up || tok("--pc-up", "#ffffff"), tok("--pc-green", "#089981")), down = fit0(st.cc.down || tok("--pc-down", "#f23645"), tok("--pc-down", "#f23645"));
     const drawC = st.cfg.colors?.draw || tok("--brand-ink", "#5b52d3");
     const levels: Level[] = [], segments: Segment[] = [], paths: Path[] = [], notes: Note[] = [], bands: Band[] = [], cards: Card[] = [];
-    const last = b[b.length - 1];
+    const last = nowBar.current?.of === b ? nowBar.current.bar : b[b.length - 1];       // ‏D1197: وسمُ السعر على المحور يتبع السعرَ الحيّ لا آخرَ شمعةٍ جُلبت
     /* ‏D995: تنبيهاتُ الرمز القائمة — خطٌّ متقطّعٌ بلون نوعه ووسمُ سعره على المحور واسمُه أمام آخر شمعة */
     const ul: { key: string; price: number }[] = [], dg = dragRef.current;
     for (const a of alertsRef.current) {
@@ -660,9 +665,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
   const fill = (i: number) => {
     const st = S.current, b = st.bars, L = legend.current, c = st.calc;
     const set = (k: string, v: string, color?: string) => { const e = L[k]; if (e) { e.textContent = v; if (color) e.style.color = color; } };
-    const r = b[i];
+    const nb = nowBar.current?.of === b && i === b.length - 1 ? nowBar.current : null, r = nb ? nb.bar : b[i];
     if (!r) { ["o", "h", "l", "c", "chg", "vol"].forEach(k => set(k, "—")); return; }
-    const prev = b[i - 1], up = r.close >= r.open;
+    const prev = nb?.fresh ? b[i] : b[i - 1], up = r.close >= r.open;
     const col = up ? "var(--pos-ink)" : "var(--neg-ink)";
     set("o", fmtPrice(r.open), col); set("h", fmtPrice(r.high), col); set("l", fmtPrice(r.low), col); set("c", fmtPrice(r.close), col);
     if (prev) {
@@ -670,7 +675,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       const dp = Math.abs(r.close) >= 1 ? 2 : 4;
       set("chg", `${d >= 0 ? "+" : ""}${d.toFixed(dp)} (${p >= 0 ? "+" : ""}${p.toFixed(2)}%)`, d >= 0 ? "var(--pos-ink)" : "var(--neg-ink)");
     } else set("chg", "");
-    set("vol", fmtVol(r.volume));
+    set("vol", nb?.fresh ? "—" : fmtVol(r.volume));
     // ‏D739: شمعةٌ من الإغلاقات الرسمية وحدها (تاريخُ تاسي القديم) يُقال عنها ذلك — لا يُوهَم أنّ لها أعلى وأدنى رسميّين
     set("basis", (r as any).basis === "close" ? "من الإغلاقات اليومية — الأعلى والأدنى غيرُ متوفّرَين" : "");
     const f = (v: number | null | undefined, dp = 2) => (v == null || !isFinite(v) ? "—" : v.toFixed(dp));
@@ -708,6 +713,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         const D = S.current.disp;
         root.dataset.lastT = D.length ? crossLabel(D[D.length - 1]) : "";
         root.dataset.scale = String(chart.priceScale("right").options().mode);
+        root.dataset.strip = strip.current.on ? strip.current.shown.join("|") : "";   // ‏D1199
+        const vm = reg.current.get("vol")?.series[0]?.priceScale().options().scaleMargins; root.dataset.volBox = vm ? `${vm.top},${vm.bottom}` : "";
         root.dataset.paneH = chart.panes().map((_, i) => Math.round(chart.paneSize(i).height)).join(",");   // ‏D810: ارتفاعُ كلّ لوحة
         root.dataset.lines = [...reg.current].map(([k, e]) => `${k}:${e.series.map(s => (s.options().visible ? 1 : 0)).join("")}`).join(" ");   // ‏D813: الظاهرُ من خطوط كلّ مؤشّر
       }
@@ -755,7 +762,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } },
       kineticScroll: { touch: true, mouse: true },
-      localization: { locale: "en-US", timeFormatter: (t: any) => crossLabel(t) },
+      localization: { locale: "en-US", timeFormatter: (t: any) => axisLabel(t) },
     });
     chartRef.current = chart;
     const onCross = (p: MouseEventParams) => {
@@ -766,7 +773,9 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       } catch { /* لم يُرسم بعد */ }
       const st = S.current, n = st.bars.length;
       const i = p.time === undefined || p.logical == null ? n - 1 : Math.max(0, Math.min(n - 1, Math.round(p.logical as number)));
+      hovering.current = p.point != null && p.time !== undefined;
       fill(i);
+      strip.current.point(p.point && p.logical != null ? Math.round(p.logical as number) : null, p.time);
       // ‏D995: الزائدُ يلحق طرفَ خطّ المؤشّر على محور السعر — ويبقى لحظةً بعد خروج المؤشّر حتى يُضغط
       const el = plusRef.current, ptp = p.point;
       if (!el) return;
@@ -882,7 +891,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const edge = tok("--pc-black-edge", "#b2b5be"), eu = dark(cu, bgc) ? edge : cu, ed = dark(cd, bgc) ? edge : cd;
     const mainSig = `${ctype}|${theme}|${cu}|${cd}`;
     if (sigRef.current.main !== mainSig || !mainRef.current) {
-      if (mainRef.current) { try { mainRef.current.detachPrimitive(overlay.current); } catch { /* لم تُلحق */ } chart.removeSeries(mainRef.current); }
+      if (mainRef.current) { try { mainRef.current.detachPrimitive(overlay.current); mainRef.current.detachPrimitive(strip.current); } catch { /* لم تُلحق */ } chart.removeSeries(mainRef.current); }
       const common = { priceLineVisible: false, lastValueVisible: false };
       const m = ctype === "line" ? chart.addSeries(LineSeries, { ...common, color: brand, lineWidth: 2, crosshairMarkerRadius: 4 }, 0)
         : ctype === "area" ? chart.addSeries(AreaSeries, { ...common, lineColor: brand, lineWidth: 2, topColor: tokA("--brand-ink", "#5b52d3", 0.28),
@@ -891,6 +900,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         : chart.addSeries(CandlestickSeries, { ...common, upColor: ctype === "hollow" ? "rgba(0,0,0,0)" : cu, downColor: cd,
                                                borderVisible: true, borderUpColor: eu, borderDownColor: ed, wickUpColor: eu, wickDownColor: ed }, 0);
       m.attachPrimitive(overlay.current);
+      m.attachPrimitive(strip.current);
       markRef.current = createSeriesMarkers(m, []);
       mainRef.current = m;
       sigRef.current = { ...sigRef.current, main: mainSig, key: "" };
@@ -1073,7 +1083,12 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const shown = (x: ISeriesApi<any>) => soloIdx < 0 || x.getPane().paneIndex() === soloIdx;
     R.forEach((e, k) => e.series.forEach((x, i) => x.applyOptions({ visible: (e.vis?.[i] ?? true) && !(hideAll || hid[k]) && shown(x) })));
     main.applyOptions({ visible: shown(main) });
-    main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: eff.vol ? 0.2 : 0.06 } });
+    /* ‏D1199: سطرُ التاريخ في ذيل لوحة الشموع متى كان تحتها لوحةُ مؤشّر — وله مكانُه، فلا يغطّي شمعةً ولا عمودَ حجم */
+    const st = strip.current, foot = chart.panes().length > 1 && soloK == null ? Math.min(0.2, (STRIP_H + 2) / Math.max(120, mainPx)) : 0;
+    st.on = foot > 0; st.times = D as any[];
+    st.look = { font, bg: bgc, ink: pcText, line: tok("--pc-sep", "#2a2e39"), labBg: pcLab, labInk: tok("--on", "#ffffff") };
+    main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: (eff.vol ? 0.2 : 0.06) + foot } });
+    R.get("vol")?.series[0]?.priceScale().applyOptions({ scaleMargins: { top: 0.84 - foot, bottom: foot } });
     /* المشهدُ الأوّل لإطارٍ أو رمزٍ جديد: آخرُ الشموع بعرضٍ مقروء (لا الكلُّ محشوراً) — بعد أن تستقرّ السلاسلُ كلُّها على الزمن الجديد */
     if (pendRange.current != null && n) { const pr = pendRange.current; pendRange.current = null; rangeTo(pr); }
     else if (resetView) {
@@ -1381,18 +1396,35 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const main = mainRef.current, L = live, n = bars.length;
     /* ‏D844: سعرُ «تداول» (المصدرُ الرسميّ — هو نفسُه في القائمة واللسان والمحفظة) يحرّك الشمعةَ في الجلسة ويصحّح إغلاقَ اليوم بعدها */
     const official = (L as any)?.source === "تداول";
+    nowBar.current = null;
     if (!main || !L || L.price == null || (L.session?.state !== "open" && !official) || n < 2 || raw === undefined) return;
     const b = bars[n - 1];
     // زمنُ الشمعة ثوانٍ، أو يومُ جلسةٍ نصّاً (‏«2026-11-17») فيُقرأ بدايةَ يومه بالتوقيت العالميّ
     const ts = (x: string | number) => (typeof x === "number" ? x : Date.parse(`${x}T00:00:00Z`) / 1000);
     const per = Math.min(...[1, 2, 3].filter(k => n - k - 1 >= 0).map(k => ts(bars[n - k].time) - ts(bars[n - k - 1].time)).filter(x => x > 0), 86400 * 31);
     const t = L.time ? Date.parse(L.time) / 1000 : Date.now() / 1000, t0 = ts(b.time);
+    const last = disp[n - 1];
+    /* ‏D1197: بدأت شمعةٌ جديدةٌ ولم تصل بعدُ من المصدر (تصل خلال دقيقة) — كان الرسمُ يقف على إغلاق سابقتها والقائمةُ تتحرّك.
+       فتُرسم من الأسعار الحيّة نفسِها كما وصلت، ويستبدلها المصدرُ متى وصلت شمعتُه */
+    if (t >= t0 + per && t < t0 + per * 3 && tfIntraday(tf) && L.session?.state === "open" && typeof last === "number") {
+      const at = Math.floor((t - t0) / per) * per, k = `${symbol}|${tf}|${t0 + at}`, p = L.price, f = formRef.current;
+      const c = f && f.k === k ? { ...f, h: Math.max(f.h, p), l: Math.min(f.l, p) } : { k, o: p, h: p, l: p };
+      formRef.current = c;
+      if (rootRef.current) rootRef.current.dataset.form = `${at / per}|${c.l}|${c.h}|${p}`;
+      try {
+        main.update(ctype === "line" || ctype === "area" ? { time: (last + at) as any, value: p } : { time: (last + at) as any, open: c.o, high: c.h, low: c.l, close: p });
+        mark({ ...b, time: t0 + at, open: c.o, high: c.h, low: c.l, close: p, volume: 0 }, true);
+      } catch { /* سلسلةٌ تُبنى */ }
+      return;
+    }
+    if (rootRef.current?.dataset.form) delete rootRef.current.dataset.form;
     if (!(t >= t0 && t < t0 + per)) return;
     const px = L.price, hi = Math.max(b.high, px), lo = Math.min(b.low, px);
     try {
       main.update(ctype === "line" || ctype === "area" ? { time: disp[n - 1] as any, value: px } : { time: disp[n - 1] as any, open: b.open, high: hi, low: lo, close: px });
+      mark({ ...b, high: hi, low: lo, close: px }, false);
     } catch { /* سلسلةٌ تُبنى */ }
-  }, [live, bars, disp, ctype, raw]);
+  }, [live, bars, disp, ctype, raw, symbol, tf]);
   const nowS = Date.now() / 1000;
   const tzItems: [string, string, number][] = [["exchange", "توقيت البورصة", tzOffsetMin(exchangeTz(symbol), nowS)], ["UTC", "UTC", 0],
     ...TZ_LIST.map(([k, n]) => [k, n, tzOffsetMin(k, nowS)] as [string, string, number]).sort((a, b) => a[2] - b[2])];

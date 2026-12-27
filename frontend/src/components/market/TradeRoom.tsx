@@ -31,6 +31,7 @@ import PaneSplitters from "./PaneSplitters";
 import SymbolWheel, { type WheelItem } from "./SymbolWheel";
 import OptionChain from "./OptionChain";
 import EconEvents from "./EconEvents";
+import { useLiveQuote } from "../../hooks/useLivePrices";
 import LiveQuote, { SessionDot, useLive, useSessions } from "../chart/LiveQuote";
 import { isOption, optionSub, optionTitle, parseOption } from "../../lib/options";
 import { normalizeSymbol } from "../../lib/symbols";
@@ -48,6 +49,29 @@ type Row = { symbol: string; name: string; price?: number | null; change_pct?: n
 const isSaudi = (s: string) => /^\d{4}(\.SR)?$/.test(s);
 /** مؤشّرٌ أو عقدٌ آجلٌ أو عملةٌ مشفّرة — يُعرض باسمه أوّلاً ورمزُه تحته */
 const isIdx = (s: string) => /^\^|=F$|-USD$/.test(s);
+/* ‏D1197 (المالك 2026-12-27: «أسعارُ القائمة الجانبية متأخّرةٌ عن الشارت… ليست موحّدةً»): سعرُ كلّ صفٍّ من المخزن الذي يقرؤه الرسمُ والمحفظة —
+   السعوديُّ والأمريكيُّ والعقود؛ وما لم يصل بعدُ فمن القائمة نفسِها */
+function RowPx({ symbol, price, ch }: { symbol: string; price: any; ch: number | null }) {
+  const q = useLiveQuote(symbol, { now: true });
+  const p = q?.p ?? price, c = q ? q.c : ch, was = useRef<number | null>(null), [mv, setMv] = useState("");
+  useEffect(() => {
+    if (p == null) return;
+    const a = was.current, n = Number(p);
+    was.current = n;
+    if (a == null || a === n) return;
+    setMv(n > a ? " lq-flash-up" : " lq-flash-dn");
+    const t = window.setTimeout(() => setMv(""), 700);
+    return () => window.clearTimeout(t);
+  }, [p]);
+  if (p == null) return null;
+  return (
+    <span className="text-end shrink-0" data-role="troom-price">
+      <span className={"block text-[12.5px] font-bold tabular-nums text-[var(--ink)] troom-px" + mv} dir="ltr">{Number(p).toFixed(2)}</span>
+      {c != null && <span className={"block text-[10.5px] font-bold tabular-nums " + (c >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} dir="ltr">
+        {(c >= 0 ? "+" : "") + c.toFixed(2)}%</span>}
+    </span>
+  );
+}
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* وضعُ التصفّح الخاصّ */ } };
 /* ‏D783: رفعُ العنصر وإنزالُه ينزلق إلى مكانه (‏FLIP) لا يقفز — والحركةُ المخفّضةُ تُحترم */
@@ -489,13 +513,7 @@ export default function TradeRoom() {
               </span>
             </>)}
           </span>
-          {r.price != null && !edit && (
-            <span className="text-end shrink-0" data-role="troom-price">
-              <span className="block text-[12.5px] font-bold tabular-nums text-[var(--ink)]" dir="ltr">{Number(r.price).toFixed(2)}</span>
-              {ch != null && <span className={"block text-[10.5px] font-bold tabular-nums " + (ch >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} dir="ltr">
-                {(ch >= 0 ? "+" : "") + ch.toFixed(2)}%</span>}
-            </span>
-          )}
+          {!edit && <RowPx symbol={r.symbol} price={r.price} ch={ch} />}
         </button>
         {/* ‏D856 (المالك 2026-12-01: «علامةُ إكس بجانب كلّ شركة إذا بغيتُ أحذفها — بدل زرّ التعديل»): تظهر عند المرور على الكمبيوتر، ودائماً
             على اللمس — في القوائم وحدها؛ و«محفظتي» صفوفُها مراكزُ المحفظة فلا تُحذف من هنا */}

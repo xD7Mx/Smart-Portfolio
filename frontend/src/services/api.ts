@@ -326,6 +326,7 @@ export const marketApi = {
   saudiDirectory: () => api.get<APIResponse>("/market/saudi-directory"),
   /* ‏D761 السعرُ الحيُّ وحالةُ السوق (مفتوح · قبل الافتتاح · بعد الإغلاق · مغلق · عطلة) */
   live: (symbol: string) => api.get<APIResponse>(`/market/live/${encodeURIComponent(symbol)}`),
+  liveBoard: (symbols: string[]) => api.get<APIResponse>("/market/live-board", { params: { symbols: symbols.join(",") } }),   // ‏D1197
   sessions: () => api.get<APIResponse>("/market/sessions"),
   optionAdvice: (p: { symbol: string; budget?: number; expiry?: number; contract?: string; side?: string; min_dte?: number }) =>
     api.get<APIResponse>("/market/options-advice", { params: p, timeout: 120000 }),

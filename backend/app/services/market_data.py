@@ -1898,27 +1898,23 @@ class MarketDataService:
         ويُخبّأ كلُّ سعرٍ بمفتاح نداء الرمز الواحد نفسِه فيقرؤه بعدُ كلُّ من يسأل عنه."""
         import asyncio
         from app.services import cache
-        out, need = {}, []
-        for s in symbols:
-            hit = cache.get(f"price:yahoo:{s}")
-            if hit is not None:
-                out[s] = hit.to_dict() if hasattr(hit, "to_dict") else hit
-            else:
-                need.append(s)
-        if not need:
-            return out
+        # ‏D1197: الصفُّ المشتركُ مع الرسم أوّلاً (ثانيتان) لا مخبّأُ ربع الساعة — وذاك سترةٌ لما لم يُجب عنه المصدرُ وحده
+        out = {}
         try:
-            from app.services.live_quote import yahoo_quotes
-            qs = await asyncio.wait_for(yahoo_quotes(need), 8)
+            from app.services.live_quote import shared_rows
+            qs = await asyncio.wait_for(shared_rows(symbols, watch=True), 8)
         except Exception as e:                                    # noqa: BLE001
             logger.debug(f"أسعارُ المجموعة دفعةً: {type(e).__name__}")
-            return out
+            qs = {}
         num = lambda v: float(v) if isinstance(v, (int, float)) else None   # noqa: E731
         from app.services.live_quote import prev_close
-        for s in need:
+        for s in symbols:
             q = qs.get(str(s).upper()) or {}
             px = num(q.get("regularMarketPrice"))
             if px is None:
+                hit = cache.get(f"price:yahoo:{s}")
+                if hit is not None:
+                    out[s] = hit.to_dict() if hasattr(hit, "to_dict") else hit
                 continue
             prev = prev_close(q)
             chg = num(q.get("regularMarketChange"))

@@ -46,6 +46,13 @@ async def refresh_holdings_prices(db: AsyncSession, holdings) -> dict:
     fxs = await holdings_fx(db, holdings)
     syms = [yahoo_symbol(h.company.symbol) if h.company else None for h in holdings]
     sem = asyncio.Semaphore(8)
+    # ‏D1197: غيرُ السعوديّ بنداءٍ واحدٍ من الصفّ الذي يقرؤه الرسم — ثمّ يقرؤه نداءُ كلّ حيازةٍ من المخبّأ
+    away = [s for s in syms if s and not s.replace(".SR", "").isdigit()]
+    if away:
+        try:
+            await market_service.get_prices(away)
+        except Exception as e:                                             # noqa: BLE001
+            logger.debug(f"away quotes: {type(e).__name__}")
 
     async def quote(sym):
         if not sym:

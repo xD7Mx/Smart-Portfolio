@@ -33,7 +33,7 @@ MEMBER_MARKET = frozenset({
     "history", "frames", "company", "financials", "dividends", "ownership", "overview", "movers", "screener", "summary",
     "news", "events-market", "forecasts", "quarter-report", "quarter-reports", "tasi-stars", "official-names",
     "event-detail", "fair-value-models", "material-events", "corp-events", "health", "announcement-text", "directory",
-    "sectors", "drawings", "events", "economic-news", "feedstock", "results", "watchlist", "recommendations",
+    "live-board", "sectors", "drawings", "events", "economic-news", "feedstock", "results", "watchlist", "recommendations",
     "fair-value-coverage", "ipo-sectors", "ipo-value", "depth", "special-deals", "fx", "saudi-directory",
     "symbol-search", "sessions", "live", "options", "econ-events", "logo", "stream",
     # ‏D935: صقرُ العضو السعوديّ — دفترُه وحده (‏saqr_mirror)؛ وصقرُ المالك (‏saqr) مغلقٌ عليه كما كان

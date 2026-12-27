@@ -74,9 +74,10 @@ async def run1():
     return a, t1, b, time.monotonic() - t2, b0
 
 a, t1, b, t2, b0 = asyncio.run(run1())
-check(len(batch_calls) == 1 and sorted(batch_calls[0]) == sorted([s for s in SYMS if not s.isdigit()]) and all(a.get(s, {}).get("price") for s in SYMS if s != "SLOW1")
+# ‏D1197: القائمةُ صارت بسعر الرسم الحيّ لا بمخبّأ ربع الساعة — فالتالي بعد ثانيةٍ ونصفٍ نداءٌ واحدٌ للجميع على الأكثر، ولا نداءَ لرمزٍ وحده
+check(len(batch_calls) <= 2 and sorted(batch_calls[0]) == sorted([s for s in SYMS if not s.isdigit()]) and all(a.get(s, {}).get("price") for s in SYMS if s != "SLOW1")
       and a["BTC-USD"]["change_pct"] == 1.01 and one_calls == ["SLOW1"] and len(b) == 8 and b0 == 1 and t2 < 0.2,
-      "١ أسعارُ مجموعةٍ: نداءٌ واحدٌ للرموز كلِّها خارجَ «تداول» (سلعٌ وعملاتٌ مشفّرةٌ وأسهمٌ وعقد)، والتالي من المخبّأ بلا شبكة",
+      "١ أسعارُ مجموعةٍ: نداءٌ واحدٌ للرموز كلِّها خارجَ «تداول» (سلعٌ وعملاتٌ مشفّرةٌ وأسهمٌ وعقد)، والتالي بنداءٍ واحدٍ على الأكثر",
       f"دفعات {len(batch_calls)} · فرادى {one_calls} · التالي {t2 * 1000:.0f}ms")
 check(t1 < 2.5 and "SLOW1" not in a,
       "٢ والرمزُ البطيءُ لا يحبس القائمة: تُعاد بعد المهلة الكلّية بما وصل (والبطيءُ يكمل في الخلفية)", f"{t1:.2f}ث")

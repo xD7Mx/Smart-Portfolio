@@ -3,6 +3,7 @@ import { invalidateWatchlist } from "../../services/watchlistCache";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Search, Plus, X, ChevronDown, Check, Pencil, Trash2 } from "lucide-react";
 import LivePrice from "../common/LivePrice";
+import { useLiveQuote } from "../../hooks/useLivePrices";
 import { marketApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useIsMember } from "../../hooks/useMe";
@@ -158,8 +159,9 @@ function useDesk() {
 function ScreenCard({ r, x, desk, onOpen, lifted, onRemove }: {
   r: any; x: any; desk: boolean; onOpen: (s: string) => void; lifted: boolean; onRemove?: () => void;
 }) {
-  const up = (r.change_pct ?? 0) >= 0;
-  const ink = r.change_pct == null ? "var(--ink-muted)" : up ? "var(--pos-ink)" : "var(--neg-ink)";
+  const pc: number | null = useLiveQuote(r.symbol)?.c ?? r.change_pct ?? null;       // ‏D1197: النسبةُ من دفعة السعر نفسِها
+  const up = (pc ?? 0) >= 0;
+  const ink = pc == null ? "var(--ink-muted)" : up ? "var(--pos-ink)" : "var(--neg-ink)";
   const fv = typeof x.fair_value === "number" && x.fair_value > 0 ? x.fair_value : null;
   const ups = typeof x.upside_pct === "number" ? x.upside_pct : null;
   const dec = typeof x.decision === "string" ? x.decision : null;
@@ -167,9 +169,9 @@ function ScreenCard({ r, x, desk, onOpen, lifted, onRemove }: {
   const chgBadge = (
     <span data-role="chg" className="text-[12px] md:text-[12px] font-bold tabular-nums px-1 md:px-1.5 py-0.5 rounded-md whitespace-nowrap"
       style={{ color: ink, background: `color-mix(in srgb, ${ink} 10%, transparent)` }}>
-      {r.change_pct == null ? "—" : <>
+      {pc == null ? "—" : <>
         {desk && <span className="chg-arrow">{up ? "▲" : "▼"} </span>}
-        <span dir="ltr">{up ? "+" : ""}{r.change_pct.toFixed(2)}%</span></>}
+        <span dir="ltr">{up ? "+" : ""}{pc.toFixed(2)}%</span></>}
     </span>
   );
   return (

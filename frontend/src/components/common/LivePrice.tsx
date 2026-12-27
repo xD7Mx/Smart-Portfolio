@@ -82,15 +82,16 @@ export function LiveValue(
  *  وإلا بقي سهمٌ أخضرَ وقد صار سالباً. وبلا دفعٍ تُعرض نسبةُ الاستعلام.
  */
 export function LivePct(
-  { symbol, fallback, className, style, tone }: {
+  { symbol, fallback, className, style, tone, now }: {
     symbol?: string | null;
     fallback?: number | null;
     className?: string;
     style?: React.CSSProperties;
+    now?: boolean;
     tone?: (v: number | null) => string;   // لونٌ بحسب الحكم — اختياريّ
   },
 ) {
-  const live = useLiveQuote(symbol);
+  const live = useLiveQuote(symbol, now ? { now: true } : undefined);
   const v = live?.c ?? fallback ?? null;
   const color = tone ? tone(v == null ? null : Number(v)) : undefined;
   return (

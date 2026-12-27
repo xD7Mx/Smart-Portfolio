@@ -2969,6 +2969,16 @@ async def live_quote(symbol: str):
     return success_response(await live(symbol))
 
 
+@router.get("/live-board")
+async def live_board(symbols: str = ""):
+    """‏D1197: أسعارُ ما تعرضه الشاشةُ الآن من غير السعوديّ (أسهمٌ وعقودٌ ومؤشّرات) في نداءٍ واحد — الصفُّ نفسُه الذي يقرؤه الرسم."""
+    from app.services.live_quote import WATCH_MAX, board
+    syms = [s for s in dict.fromkeys(x.strip().upper() for x in (symbols or "")[:2400].split(",")) if s][:WATCH_MAX]
+    if any(not re.match(r"^[\^A-Z0-9=.\-]{1,24}$", s) for s in syms):
+        raise HTTPException(status_code=422, detail="رمزٌ غيرُ مقبول.")
+    return success_response(await board(syms) if syms else {"q": {}, "us": None})
+
+
 @router.get("/options/{symbol}")
 async def option_chain(symbol: str, date: int | None = None):
     """سلسلةُ عقود الخيارات لأجلٍ واحد (أو أقربِ أجل): الآجالُ بأيامها، وعقودُ الشراء والبيع بأسعارها —

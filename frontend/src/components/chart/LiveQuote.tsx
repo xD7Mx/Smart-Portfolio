@@ -2,10 +2,11 @@
    «علامةٌ بجانب اسم الشركة — رمزٌ للسوق مثل تريدينق فيو بالضبط: مفتوح، قبل الماركت، بعد الماركت… مغلق، عطلة — وأريد الأرقام تتحرّك،
    أريد حيوية». فالشارةُ بأيقونة تريدنق فيو ولونِها (مفتوح: نقطةٌ خضراءُ تنبض · قبل الافتتاح: شمس · بعد الإغلاق: قمر · مغلق: نقطةٌ رمادية ·
    عطلة: تقويم)، والسعرُ يُجلب كلَّ خمس ثوانٍ والسوقُ في جلسة (كلَّ دقيقةٍ وهو مغلق) ويومض بلون اتجاهه، وما قبل الافتتاح وبعده سطرٌ تحته. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Sun, Moon, Star, Timer } from "lucide-react";
 import { marketApi } from "../../services/api";
+import { useLiveQuote } from "../../hooks/useLivePrices";
 
 export type Session = { market: "us" | "sa"; state: "pre" | "open" | "post" | "closed" | "holiday" | "auction" | "preopen"; label: string;
   detail: string; next: string | null; holiday?: string; source?: string };
@@ -17,7 +18,7 @@ const ACTIVE = new Set(["pre", "open", "post", "auction", "preopen"]);
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
 export function useLive(symbol: string | null | undefined) {
-  return useQuery<Live | null>({
+  const { data: got } = useQuery<Live | null>({
     queryKey: ["live", symbol],
     queryFn: () => marketApi.live(symbol as string).then(r => r.data?.data ?? null),
     enabled: !!symbol, retry: 0, staleTime: 3_000,
@@ -28,6 +29,12 @@ export function useLive(symbol: string | null | undefined) {
     },
     refetchOnWindowFocus: true,
   });
+  /* ‏D1197: الرسمُ يقرأ السعرَ من المخزن الذي تقرؤه القائمةُ والمحفظة — رقمٌ واحدٌ في اللحظة نفسِها؛ ومن الخادم حالةُ السوق وما حولَها */
+  const s = useLiveQuote(symbol, { now: true });
+  const data = useMemo<Live | null | undefined>(() => (!got || !s || s.p === got.price ? got
+    : { ...got, price: s.p, change_pct: s.c ?? got.change_pct, change: got.prev_close != null ? s.p - got.prev_close : got.change,
+        time: new Date(s.at).toISOString(), delayed: 0 }), [got, s]);
+  return { data };
 }
 
 const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: v >= 1 ? 2 : 4, maximumFractionDigits: v >= 1 ? 2 : 4 });

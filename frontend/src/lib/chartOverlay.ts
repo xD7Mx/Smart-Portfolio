@@ -6,7 +6,7 @@
    تتحرّك مع الشموع في الإطار نفسِه. والإحداثيُّ الأفقيّ «منطقيّ» (رقمُ الشمعة وكسرُها) فيمتدّ الخطُّ يمينَ آخر شمعة. */
 import type { ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, SeriesType, Time, IChartApi, Logical } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
-import { fmtPrice } from "./chartData";
+import { axisLabel, fmtPrice, tickLabel, tickRank } from "./chartData";
 
 export type Level = {
   price: number; color: string; text?: string; width?: number; dash?: number[];
@@ -46,6 +46,79 @@ export class BandFill implements ISeriesPrimitive<Time> {
       if (a == null || b == null) return;
       c.fillStyle = this.color;
       c.fillRect(0, Math.min(a as number, b as number), mediaSize.width, Math.abs((b as number) - (a as number)));
+    }) }) }];
+  }
+}
+
+/* ══ ‏D1199: تاريخُ الشموع تحت الشموع ══ (المالك 2026-12-27: «مؤشّرُ التاريخ وجدتُه أسفلَ جميع المؤشّرات وعندما تضيق الشاشةُ لا أراه —
+   خلِّه مكرّراً بالأسفل كما هو الآن، وأضف واحداً آخر للشارت الرئيسيّ للشموع»). المكتبةُ لا تعرف إلا محورَ زمنٍ واحداً تحت اللوحات كلِّها،
+   فيُرسم هنا سطرٌ ثانٍ في ذيل لوحة الشموع بالعلامات والصيغة نفسِها، ومعه وسمُ خطّ التقاطع — ولا يظهر إلا وتحت الشموع لوحةُ مؤشّر. */
+export const STRIP_H = 20;
+const STRIP_GAP = 62;                 // أقلُّ ما بين علامتين بالبكسل
+export class TimeStrip implements ISeriesPrimitive<Time> {
+  private chart: IChartApi | null = null;
+  private req: (() => void) | null = null;
+  private ranks: { of: any[]; r: Uint8Array } = { of: [], r: new Uint8Array(0) };
+  private marks: { of: any[]; d: number; at: number[] } = { of: [], d: 0, at: [] };
+  private cross: { i: number; t: any } | null = null;
+  on = false;
+  times: any[] = [];
+  look = { font: "sans-serif", bg: "", ink: "", line: "", labBg: "", labInk: "" };
+  shown: string[] = [];               // للحارس: ما كُتب فعلاً
+  attached(p: SeriesAttachedParameter<Time>) { this.chart = p.chart as IChartApi; this.req = p.requestUpdate; }
+  detached() { this.chart = null; this.req = null; }
+  point(i: number | null, t: any) {
+    const nx = this.on && i != null && t !== undefined ? { i, t } : null;
+    if (nx?.i === this.cross?.i && nx?.t === this.cross?.t) return;
+    this.cross = nx; this.req?.();
+  }
+  /** علاماتٌ ثابتةٌ على شموعها — الأعلى رتبةً أوّلاً، ولا تقفز مع التمرير. */
+  private place(d: number): number[] {
+    const T = this.times, n = T.length;
+    if (this.ranks.of !== T) {
+      const r = new Uint8Array(n);
+      for (let i = 0; i < n; i++) r[i] = tickRank(T[i - 1], T[i]);
+      this.ranks = { of: T, r };
+    }
+    if (this.marks.of === T && this.marks.d === d) return this.marks.at;
+    const taken = new Uint8Array(n), at: number[] = [];
+    for (let k = 0; k <= 4; k++) for (let i = 0; i < n; i++) {
+      if (this.ranks.r[i] !== k || taken[i]) continue;
+      at.push(i);
+      taken.fill(1, Math.max(0, i - d + 1), Math.min(n, i + d));
+    }
+    this.marks = { of: T, d, at };
+    return at;
+  }
+  paneViews() {
+    return [{ zOrder: () => "top" as const, renderer: () => ({ draw: (t: CanvasRenderingTarget2D) => t.useMediaCoordinateSpace(({ context: c, mediaSize: { width: w, height: h } }) => {
+      this.shown = [];
+      const chart = this.chart, n = this.times.length;
+      if (!this.on || !chart || !n || h < STRIP_H * 3) return;
+      const ts = chart.timeScale(), y = h - STRIP_H, L = this.look;
+      c.save();
+      c.direction = "ltr"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = L.bg; c.fillRect(0, y, w, STRIP_H);
+      c.fillStyle = L.line; c.fillRect(0, y, w, 1);
+      c.fillStyle = L.ink;
+      for (const i of this.place(Math.max(1, Math.ceil(STRIP_GAP / Math.max(0.01, ts.options().barSpacing))))) {
+        const x = ts.logicalToCoordinate(i as any) as number | null;
+        if (x == null || x < 20 || x > w - 20) continue;
+        const k = this.ranks.r[i], s = tickLabel(this.times[i], k);
+        c.font = `${k <= 1 ? 700 : 400} 11px ${L.font}`;
+        c.fillText(s, x, y + STRIP_H / 2 + 0.5);
+        this.shown.push(s);
+      }
+      const x = this.cross ? ts.logicalToCoordinate(this.cross.i as any) as number | null : null;
+      if (this.cross && x != null) {
+        const s = axisLabel(this.cross.t);
+        c.font = `400 11px ${L.font}`;
+        const bw = c.measureText(s).width + 14, bx = Math.max(0, Math.min(w - bw, x - bw / 2));
+        c.fillStyle = L.labBg; c.fillRect(bx, y, bw, STRIP_H);
+        c.fillStyle = L.labInk; c.fillText(s, bx + bw / 2, y + STRIP_H / 2 + 0.5);
+        this.shown.push(s);
+      }
+      c.restore();
     }) }) }];
   }
 }

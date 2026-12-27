@@ -433,18 +433,56 @@ export const SAUDI_COMPANIES: SaudiCompany[] = [
    في شاشةٍ أخرى فتفترق القاعدتان بصمت. */
 export const norm = (s: string) => (s || "").toLowerCase().replace(/[أإآ]/g, "ا").trim();
 
+/* ══ ‏D1198: من كتب الاسمَ كما يسمعه يجده ══ (المالك 2026-12-27: «كتبتُ ميدغيلف فلم يظهر في البحث»)
+   الاسمُ في الدليل «ميدغلف» والرسميُّ من «تداول» «المتوسط والخليج للتأمين»، والمطابقةُ كانت حرفاً بحرف. فصار: (١) كلُّ اسمٍ عُرفت به
+   الشركةُ يبقى يُبحث به ولو حلّ محلَّه الاسمُ الرسميّ (‏PAST)، (٢) والهمزاتُ والتاءُ المربوطةُ والألفُ المقصورةُ والحركاتُ سواء،
+   (٣) فإن لم يوجد شيءٌ يُقارَن الهيكلُ بلا حروف المدّ ثمّ بفارق حرفٍ واحد — والمطابقُ أوّلاً دائماً، فلا يزاحمه المقارِب. */
+/* أسماءٌ يعرفها الناسُ ولا يحملها الدليلُ ولا جدولُ الأسماء الدارجة المولَّد — للبحث وحده */
+const TRADE: Record<string, string> = { "7020": "موبايلي", "2380": "بترورابغ", "3007": "زهرة الواحة", "4012": "ثوب الأصيل", "4240": "فواز الحكير", "8030": "ميدغلف" };
+const PAST: Record<string, string> = {};
+export const fold = (s: string) => norm(s).replace(/[\u064b-\u0652\u0640]/g, "").replace(/ة/g, "ه").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و").replace(/ء/g, "").replace(/\s+/g, " ");
+const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const noAl = (w: string) => (w.length > 4 && w.startsWith("ال") ? w.slice(2) : w);
+const frame = (w: string) => { const x = noAl(w); return x[0] + x.slice(1).replace(/[اويaeiou]/g, ""); };
+const near = (a: string, b: string): boolean => {              // حرفٌ زائدٌ أو ناقصٌ أو مبدَلٌ أو حرفان تبادلا
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+};
+const known = (c: SaudiCompany) => [c.name_ar, PAST[c.symbol] || "", TRADE[c.symbol] || "", COMPANY_ALIASES[c.symbol] || "", c.name_en].join(" · ");
+/** المقاربُ لمن لم يُطابَق: كلُّ كلمةٍ مكتوبةٍ لها كلمةٌ من أسماء الشركة على هيكلها أو على بُعد حرف. */
+function closeCompanies(q: string): SaudiCompany[] {
+  const ask = words(q).filter(w => w.length > 1);
+  if (ask.length > 1 && ask.every(w => w.length < 4)) return closeCompanies(ask.join(""));   // «ميد غلف»: كلمةٌ كُتبت كلمتين
+  if (!ask.length || !ask.some(w => w.length >= 4) || /^\d+$/.test(ask.join(""))) return [];
+  const score = (c: SaudiCompany) => {
+    const ws = words(known(c));
+    let sum = 0;
+    for (const w of ask) {
+      const f = frame(w), wn = noAl(w);
+      const s = ws.some(x => noAl(x).startsWith(wn)) ? 0 : w.length >= 4 && f.length >= 3 && ws.some(x => frame(x) === f) ? 1
+        : w.length >= 4 && ws.some(x => x.length >= 4 && near(noAl(x), wn)) ? 2 : w.length >= 5 && ws.some(x => x.length >= wn.length && near(noAl(x).slice(0, wn.length), wn)) ? 3 : 9;
+      if (s === 9) return 9;
+      sum = Math.max(sum, s);
+    }
+    return sum;
+  };
+  const got = SAUDI_COMPANIES.filter(c => !HIDDEN.has(c.symbol)).map(c => ({ c, s: score(c) })).filter(x => x.s < 9).sort((a, b) => a.s - b.s);
+  if (!got.length && ask.length > 1) return closeCompanies(ask.join(""));
+  return got.filter(x => x.s < 3 || got[0].s === 3).map(x => x.c);
+}
+
 export function searchCompanies(q: string, limit = 8): SaudiCompany[] {
   const n = norm(q);
   if (!n) return [];
   /* الاسم الدارج يبحث كما يبحث الاسم النظامي: من كتب «معادن» كان لا يجد
      شيئاً لأن اسمها المسجَّل «التعدين العربية السعودية» — و٤١ شركةً أخرى
      مثلها. الجدول مولَّد من دليل السوق في الخادم، والعرض يبقى نظامياً. */
-  const hits = SAUDI_COMPANIES.filter(c => !HIDDEN.has(c.symbol) && (
-    c.symbol.startsWith(n) ||
-    norm(c.name_ar).includes(n) ||
-    c.name_en.toLowerCase().includes(n) ||
-    norm(COMPANY_ALIASES[c.symbol] || "").includes(n))
-  ).slice(0, limit);
+  const f = fold(q);
+  const exact = SAUDI_COMPANIES.filter(c => !HIDDEN.has(c.symbol) && (c.symbol.startsWith(n) || (!!f && fold(known(c)).includes(f))));
+  const hits = (exact.length ? exact : closeCompanies(q)).slice(0, limit);
   /* ══ رمزٌ خارج الدليل يبقى قابلاً للفتح ══ (بأمر المالك)
      بحث المالك عن «صناديق البلاد للذهب والأسهم الأمريكية والتقنية» فلم
      يجدها: الدليلُ شركاتُ السوق (٣٩٦) ولا يحوي **صناديق المؤشرات
@@ -497,7 +535,7 @@ export function applyOfficialNames(names: Record<string, string> | null | undefi
   let n = 0;
   for (const c of SAUDI_COMPANIES) {
     const nm = names[c.symbol];
-    if (nm && nm !== c.name_ar) { c.name_ar = nm; n++; }
+    if (nm && nm !== c.name_ar) { if (!(PAST[c.symbol] || "").includes(c.name_ar)) PAST[c.symbol] = `${PAST[c.symbol] || ""} ${c.name_ar}`.trim(); c.name_ar = nm; n++; }
   }
   return n;
 }

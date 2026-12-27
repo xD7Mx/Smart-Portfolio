@@ -70,15 +70,65 @@ async def must_quotes(symbols: list[str]) -> dict:
         _MUST.reset(tok)
 
 
+# ══ ‏D1197 (المالك 2026-12-27: «أسعارُ القائمة الجانبية متأخّرةٌ عن الشارت… ليست مباشرةً موحّدةً في التطبيق — السعوديُّ والأمريكيُّ والعقود») ══
+# كانت القائمةُ تقرأ السهمَ الأمريكيَّ والعقدَ من مخبّأ ربع ساعة (‏price:yahoo) والرسمُ يقرؤه كلَّ ثانيتين. فصار لكلّ رمزٍ صفٌّ واحدٌ
+# يقرؤه الاثنان، ومن حدّثه حدّث معه — في النداء نفسِه — كلَّ ما تعرضه القوائمُ الآن: رقمٌ واحدٌ وبلا زيادةٍ في نداءات المصدر
+_ROWS: dict[str, tuple[float, dict]] = {}
+_WATCH: dict[str, float] = {}
+WATCH_SECONDS, WATCH_MAX = 20, 80
+_ROWS_LOCK = asyncio.Lock()
+
+
+def _keep(rows: dict) -> None:
+    now = time.monotonic()
+    for s, q in (rows or {}).items():
+        if _num((q or {}).get("regularMarketPrice")) is not None:
+            _ROWS[s] = (now, q)
+    if len(_ROWS) > 1200:                                         # عقودٌ انقضت ورموزٌ لم يعد يسأل عنها أحد
+        for s in sorted(_ROWS, key=lambda k: _ROWS[k][0])[:400]:
+            _ROWS.pop(s, None)
+
+
+async def shared_rows(symbols, max_age: float | None = None, watch: bool = False) -> dict:
+    """{رمز: صفُّ ياهو} من الصفّ المشترك: ما عمرُه ضمن ‏`max_age` يُقرأ منه، والباقي بنداءٍ واحد."""
+    syms = list(dict.fromkeys(str(s or "").upper().strip() for s in symbols if s))
+    age = max_age if max_age is not None else shared_ttl()
+    now = time.monotonic()
+    if watch:
+        _WATCH.update({s: now for s in syms})
+
+    def stale(s, limit):
+        r = _ROWS.get(s)
+        return r is None or time.monotonic() - r[0] > limit
+    if any(stale(s, age) for s in syms):
+        async with _ROWS_LOCK:                                    # من سأل معه ينتظر نداءَه ثمّ يقرأ ما جاء به
+            need = [s for s in syms if stale(s, age)]
+            if need:
+                for s in [s for s, t in _WATCH.items() if now - t > WATCH_SECONDS]:
+                    _WATCH.pop(s, None)
+                ride = [s for s in _WATCH if s not in need and stale(s, 1)]
+                _keep(await yahoo_quotes((need + ride)[:max(WATCH_MAX, len(need))]))
+    top = max(age, 60)                                            # المصدرُ لم يُجب: آخرُ رقمٍ ما دام دون الدقيقة، ثمّ الغياب
+    return {s: _ROWS[s][1] for s in syms if not stale(s, top)}
+
+
+def shared_ttl() -> float:
+    """عمرُ الصفّ المقبول: ثانيتان إلّا قليلاً، ويتّسع متى قاربت حصّةُ اليوم النفاد."""
+    from app.services.usage_tracker import remaining_fraction
+    left = remaining_fraction("yahoo_live")
+    return 1.5 if left > 1 / 3 else 4 if left > 0.1 else 20
+
+
 async def _row(sym: str) -> dict | None:
     """صفُّ ياهو لرمزٍ أمريكيّ — ورموزُ قلب صقر الثلاثةُ من نداءٍ واحدٍ لمن سأل عنها معاً."""
     from app.services import cache
     if sym not in HEART:
-        return (await yahoo_quotes([sym])).get(sym)
+        return (await shared_rows([sym])).get(sym)
     async with _HEART_LOCK:
         rows = cache.get("live:heart")
         if rows is None and (rows := await yahoo_quotes(list(HEART))):
             cache.set("live:heart", rows, 1)
+            _keep(rows)
     return rows.get(sym)
 
 
@@ -210,6 +260,14 @@ async def live(symbol: str) -> dict | None:
     out["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     cache.set(ck, out, ttl_for(sym, (out.get("session") or {}).get("state"), out.get("source")))
     return out
+
+
+async def board(symbols: list[str]) -> dict:
+    """‏D1197: أسعارُ كلّ ما تعرضه الشاشةُ من غير السعوديّ في نداءٍ واحد: {الرمز: [السعر، النسبة]} وحالةُ السوق الأمريكيّ."""
+    from app.services.market_session import us_session
+    rows = await shared_rows(symbols[:WATCH_MAX], watch=True)
+    return {"q": {s: [_num(q.get("regularMarketPrice")), _num(q.get("regularMarketChangePercent"))] for s, q in rows.items()},
+            "us": us_session().get("state")}
 
 
 def ttl_for(sym: str, state: str | None, source: str | None) -> int:

@@ -226,6 +226,7 @@ function PulseCard({ summary, tasi: tasiQ, brent, movers, onSearch }:
   );
 }
 
+const pctTone = (v: number | null) => (v == null ? "var(--ink-muted)" : v >= 0 ? "var(--pos-ink)" : "var(--neg-ink)");
 function MoversListCard({ title, rows, up }: { title: string; rows: any[]; up: boolean }) {
   // الشركة تُفتح كنافذة فوق لوحة السوق — لا إعادة تحميل للصفحة ولا فقدان مكان.
   const [sheet, setSheet] = useState<string | null>(null);
@@ -936,8 +937,8 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                     <span className="text-[var(--ink)] font-black tabular-nums text-[17px]">
                       <LivePrice symbol={r.symbol} fallback={r.price} style={{ margin: 0 }} />
                     </span>
-                    <span data-role="chg" className="text-[13px] font-bold tabular-nums whitespace-nowrap" style={{ color: chg }}>
-                      {r.change_pct == null ? "—" : <span dir="ltr">{signed(r.change_pct, 2)}</span>}
+                    <span data-role="chg" dir="ltr" className="text-[13px] font-bold tabular-nums whitespace-nowrap">
+                      <LivePct symbol={r.symbol} fallback={r.change_pct} tone={pctTone} />
                     </span>
                   </div>
                 </div>
@@ -1032,8 +1033,8 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                       {/* صفُّ الفرز يقرأ المجرى كما يقرؤه الشريط (D330) */}
                       <LivePrice symbol={r.symbol} fallback={r.price} />
                     </td>
-                    <td className="px-2 py-2 text-center font-bold" style={{ color: r.change_pct == null ? "var(--ink-muted)" : up ? "var(--pos-ink)" : "var(--neg-ink)" }}>
-                      <span dir="ltr">{r.change_pct == null ? "—" : `${up ? "+" : ""}${r.change_pct.toFixed(2)}%`}</span>
+                    <td className="px-2 py-2 text-center font-bold">
+                      <span dir="ltr"><LivePct symbol={r.symbol} fallback={r.change_pct} tone={pctTone} /></span>
                     </td>
                     <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: distColor(m.dist_sma50) }}>{m.dist_sma50 == null ? "—" : `${m.dist_sma50 >= 0 ? "+" : ""}${m.dist_sma50}%`}</td>
                     <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: distColor(m.dist_sma200) }}>{m.dist_sma200 == null ? "—" : `${m.dist_sma200 >= 0 ? "+" : ""}${m.dist_sma200}%`}</td>

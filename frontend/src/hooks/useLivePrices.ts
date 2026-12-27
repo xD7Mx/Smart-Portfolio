@@ -20,7 +20,8 @@
  * الصفحةُ مخفيّةً يُغلَق المجرى — لا بثٌّ لشاشةٍ لا يراها أحد. ومن انقطع
  * عنه رجع إلى السؤال الدوريّ: **الرقمُ نفسُه متأخّراً قليلاً، لا رقمٌ آخر**.
  */
-import { useSyncExternalStore } from "react";
+import { marketApi } from "../services/api";
+import { useCallback, useSyncExternalStore } from "react";
 
 type Quote = { p: number; c: number | null; at: number };
 
@@ -161,6 +162,54 @@ function apply(q: Record<string, [number, number | null]>): void {
   }
 }
 
+/* ══ ‏D1197: وغيرُ السعوديّ في المخزن نفسِه ══ (المالك 2026-12-27: «أسعارُ القائمة الجانبية متأخّرةٌ عن الشارت أو العكس… ليست مباشرةً
+   موحّدةً في التطبيق — السعوديُّ والأمريكيُّ والعقود»). المجرى سعوديٌّ وحدَه، فكان لكلّ شاشةٍ سؤالٌ وزمن. فكلُّ سهمٍ أو عقدٍ أو مؤشّرٍ
+   معروضٍ يُسجَّل هنا، وسائلٌ واحدٌ يطلبها جميعاً في نداءٍ واحد: ثانيتان في الجلسة، وخمسٌ قبلها وبعدها، ودقيقةٌ والسوقُ مغلق —
+   والرسمُ والقائمةُ والمحفظةُ تقرأ الرقمَ نفسَه في اللحظة نفسِها. وثلاثُ محاولاتٍ بلا جوابٍ تمحوه فترجع الشاشةُ إلى استعلامها. */
+const away = new Map<string, number>();
+const isAway = (k: string) => !/^\d{4}$/.test(k) && !k.includes("TASI") && /^[\^A-Z0-9=.-]{1,24}$/i.test(k);
+let awayT: number | null = null;
+let awayBusy = false;
+let awayUs = "";
+let awayMiss = 0;
+
+function awayArm(ms: number): void {
+  if (awayT) window.clearTimeout(awayT);
+  awayT = window.setTimeout(awayAsk, ms);
+}
+function awayNext(): number {
+  return awayUs === "open" ? 2_000 : awayUs === "pre" || awayUs === "post" ? 5_000 : 60_000;
+}
+async function awayAsk(): Promise<void> {
+  awayT = null;
+  if (!away.size || document.hidden || awayBusy) return;
+  awayBusy = true;
+  const asked = [...away.keys()].slice(0, 80);
+  try {
+    const d = (await marketApi.liveBoard(asked)).data?.data;
+    const q = Object.entries(d?.q || {}) as [string, [number | null, number | null]][];
+    awayUs = d?.us || "";
+    awayMiss = q.length ? 0 : awayMiss + 1;
+    for (const [sym, v] of q) if (v?.[0] != null && away.has(sym)) put(sym, v[0], v[1]);
+  } catch { awayMiss += 1; }
+  awayBusy = false;
+  if (awayMiss === 3) for (const k of away.keys()) if (quotes.delete(k)) emit(k);
+  if (!away.size) return;
+  const late = [...away.keys()].slice(0, 80).some(k => !asked.includes(k));     // رمزٌ سُجّل والنداءُ في الطريق — يُسأل عنه فوراً بعده
+  awayArm(late ? 80 : awayNext() * Math.min(1 + awayMiss, 8));
+}
+function awayHold(k: string): () => void {
+  away.set(k, (away.get(k) || 0) + 1);
+  if (away.get(k) === 1 && !awayBusy) awayArm(80);
+  return () => {
+    const n = (away.get(k) || 1) - 1;
+    if (n > 0) { away.set(k, n); return; }
+    away.delete(k);
+    quotes.delete(k);                // لا يُعرض لاحقاً رقمٌ لم يعد أحدٌ يجدّده
+    if (!away.size && awayT) { window.clearTimeout(awayT); awayT = null; }
+  };
+}
+
 function open(): void {
   if (es || typeof window === "undefined" || !("EventSource" in window)) return;
   try {
@@ -176,6 +225,7 @@ function open(): void {
       if (d?.q) apply(d.q);
       if (Array.isArray(d?.i) && typeof d.i[0] === "number") {
         index = [d.i[0], d.i[1] ?? null];
+        put("^TASI", index[0], index[1]);      // ‏D1197: تاسي في القائمة والرسم من هذه الدفعة نفسِها
       }
       emitAll();
     } catch { /* دفعةٌ معطوبةٌ تُتجاهل — لا تُسقط المجرى */ }
@@ -226,7 +276,7 @@ function acquire(): () => void {
 
 function onVisibility(): void {
   if (document.hidden) { drainAll(); close(); }
-  else if (refs > 0) open();
+  else if (refs > 0) { open(); if (away.size) awayArm(0); }
 }
 
 /** سعرُ رمزٍ من المجرى — أو `null` إن لم يصل بعد (فيُقرأ سعرُ الاستعلام).
@@ -237,10 +287,12 @@ export function useLiveQuote(symbol?: string | null,
                              opts?: { now?: boolean }): Quote | null {
   const key = String(symbol || "").replace(".SR", "").trim();
   const wantNow = !!opts?.now;
-  return useSyncExternalStore(
-    (cb) => {
+  /* ‏D1197: الاشتراكُ ثابتٌ ما ثبت الرمز — وكان يُفسخ ويُعاد مع كلّ رسمٍ للصفّ */
+  const sub = useCallback(
+    (cb: () => void) => {
       if (!key) return () => {};
       const release = acquire();
+      const drop = isAway(key) ? awayHold(key) : null;
       let set = listeners.get(key);
       if (!set) { set = new Set(); listeners.set(key, set); }
       set.add(cb);
@@ -252,12 +304,11 @@ export function useLiveQuote(symbol?: string | null,
           if (n > 0) priority.set(key, n);
           else priority.delete(key);
         }
+        drop?.();
         release();
       };
-    },
-    () => (key ? quotes.get(key) ?? null : null),
-    () => null,
-  );
+    }, [key, wantNow]);
+  return useSyncExternalStore(sub, () => (key ? quotes.get(key) ?? null : null), () => null);
 }
 
 /** أيُوصِل المجرى فعلاً؟ — لا «أموصولٌ هو». فالسؤالُ الدوريُّ لا يُبطأ
