@@ -80,17 +80,18 @@ export default function InlineStockSearch(
   const close = () => { setOpen(false); setQ(""); setHits([]); setRemote([]); };
 
   React.useEffect(() => {
-    if (open) { inputRef.current?.focus(); loadDirectory()?.then(() => { const t = inputRef.current?.value || ""; if (t) setHits(searchCompanies(t, 400)); }); }
+    if (open) { inputRef.current?.focus({ preventScroll: true }); loadDirectory()?.then(() => { const t = inputRef.current?.value || ""; if (t) setHits(searchCompanies(t, 400)); }); }
   }, [open]);
 
   React.useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     const place = () => {
-      const r = wrapRef.current?.getBoundingClientRect();
+      /* ‏D1196: تُقاس على الحقل المرئيّ نفسِه لا على حاويته (كانت أضيقَ منه في غرفة التداول على الجوّال فانزاحت النتائجُ يساراً) */
+      const r = wrapRef.current?.querySelector(".inline-search")?.getBoundingClientRect();
       if (!r) return;
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      const width = Math.min(300, vw - 16);
       const rtl = getComputedStyle(wrapRef.current!).direction === "rtl";
+      const width = Math.min(Math.max(300, r.width), vw - 16);
       const left = Math.max(8, Math.min(rtl ? r.right - width : r.left, vw - width - 8));
       const top = r.bottom + 6;
       setPos({ top, left, width, maxH: Math.max(160, Math.min(360, vh - top - 8)), rtl });
@@ -98,7 +99,8 @@ export default function InlineStockSearch(
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
-    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+    const w = wrapRef.current; w?.addEventListener("transitionend", place);
+    return () => { w?.removeEventListener("transitionend", place); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open, q]);
 
   /* ضغطةٌ خارج الحقل وقائمتِه تُغلقه — كالقوائم المنسدلة في التطبيق. */

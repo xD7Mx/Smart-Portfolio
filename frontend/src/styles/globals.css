@@ -6443,7 +6443,15 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .lib-daily-btn, .lib-read-btn { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity .2s ease, transform .2s ease; } .lib-daily-btn { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } .lib-read-btn { order: 1; color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 13%, transparent); } .lib-daily-btn:active, .lib-read-btn:active { transform: scale(.98); } .lib-daily-btn:disabled, .lib-read-btn:disabled { opacity: .4; }
 .stat-val.profit, html.light .stat-val.profit { color: var(--pos-ink); } .seg-btn { white-space: nowrap; }
 /* ‏D1194: زرّا البحث والدليل بمقاسٍ واحد (‏36px)، وعدسةُ البحث المفتوح بلون الحقل لا بيضاءَ على أبيض */
-.hero .inline-search { height: 36px; border-radius: 12px; } .hero .inline-search:not([data-open="1"]) { width: 36px; } .hero-h h2 { white-space: nowrap; flex: none; } .hero-a, .hero .inline-search[data-open="1"] { min-width: 0; } .hero .inline-search-btn { width: 36px; height: 34px; flex-basis: 36px; } .hero .inline-search-input { height: 34px; }
+.hero .inline-search { height: 36px; border-radius: 12px; } .hero .inline-search:not([data-open="1"]) { width: 36px; } .hero-h h2 { white-space: nowrap; flex: none; }
+/* ‏D1196 (المالك: «يكون في المنتصف في أماكن منطقية وموزونة»): البحثُ المفتوح في منتصف رأس البطاقة — بعرضها على الجوّال */
+/* والبطاقةُ لا تُمرَّر أبداً: ‏overflow:hidden يسمح للمتصفّح أن يزيح محتواها نحو الحقل وهو يتّسع */
+.hero:has(.hero-a .inline-search) { overflow: clip; }
+.hero-h { position: relative; } .hero-h h2, .hero-a > button { transition: opacity .2s ease; }
+.hero .hero-a > div:has(.inline-search[data-open="1"]) { position: absolute; inset: 0; margin: 0; z-index: 2; justify-content: center; align-items: center; pointer-events: none; }
+.hero .inline-search { pointer-events: auto; } .hero .inline-search[data-open="1"] { width: min(100%, 420px); }
+@media (max-width: 767px) { .hero-h:has(.inline-search[data-open="1"]) :is(h2, .hero-a > button) { opacity: 0; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-h h2, .hero-a > button { transition: none; } } .hero .inline-search-btn { width: 36px; height: 34px; flex-basis: 36px; } .hero .inline-search-input { height: 34px; }
 .hero .inline-search:not([data-open="1"]) .inline-search-btn { color: var(--on); } .hero .inline-search:not([data-open="1"]), .hero .hero-a button:not(.inline-search-btn) { border: 0; border-radius: 12px; background: var(--glass) !important; color: var(--on); }
 .pi-n { margin-top: 8px; } .pi-n dd { font-size: 16px; } .pi-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .pi-g small { display: block; margin-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
 
@@ -6469,7 +6477,9 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .scr-fb { border: 0; background: color-mix(in srgb, var(--ink) 5%, transparent); transition: background-color .2s ease; } .scr-fb:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); } @media (max-width: 419px) { .scr-fb { width: 40px !important; padding: 0 !important; } .scr-fb > span:not([style]) { display: none; } }
 .row-l > .btn-ghost, .row-l > .flex + .flex { margin-top: 10px; }
 html .hero .skeleton, html .dm-hero .skeleton { background: var(--glass); }
-.mk-tab-pct.chg { padding: 3px 6px; border-radius: 7px; } .wealth .wealth-ch .chg { margin-inline-start: 4px; } .wealth .wealth-stat-val .chg { margin-inline-start: -2px; }
+.mk-tab-pct.chg { padding: 3px 6px; border-radius: 7px; } .wealth .wealth-ch .chg { margin-inline-start: 4px; }
+/* الشارةُ في موضعٍ موزون (المالك 2026-12-27): فسحةٌ بين العنوان وقيمته، والقيمُ في الصفّ على خطٍّ واحد، وشارةُ «نمو العائد» في منتصف الرقم */
+.wealth .wealth-stat-lbl { margin-bottom: 5px !important; } .wealth .wealth-stat-val { display: flex; align-items: center; min-height: 28px; } .dm-big small[data-up] { align-self: center; padding: 3px 10px; }
 .hero { --st-open: var(--pos-bar); --st-closed: var(--neg-bar); --st-pre: var(--warn-bar); --st-preclose: var(--warn-bar); }
 .chg, .dm-big small[data-up] { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 9px; font-weight: 800; font-variant-numeric: tabular-nums; color: white; background: var(--glass, transparent); transition: background-color .25s ease; }
 .chg[data-up="1"], .dm-big small[data-up="1"] { background: var(--pos-chip); } .chg[data-up="0"], .dm-big small[data-up="0"] { background: var(--neg-chip); }

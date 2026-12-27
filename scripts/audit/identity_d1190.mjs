@@ -175,7 +175,7 @@ say(seenT.size === 1, "٤ وشريطُ التبويبات بارتفاعٍ وا�
 }
 
 // ══ ٩ بحثُ السوق فوق البطاقة (D1194): زرّان بمقاسٍ واحد، وفتحُه لا يحرّك البطاقة، وعدستُه مقروءة ══
-for (const theme of ["dark", "light"]) {
+const nine = ["dark", "light"].map(async theme => {
   const { ctx, page } = await open("/market", theme), at = () => page.evaluate(() => {
     const b = [...document.querySelectorAll(".hero-a > *")].map(e => (e.matches("button") ? e : e.querySelector(".inline-search") || e).getBoundingClientRect()), k = document.querySelector(".hero .inline-search-btn svg");
     const y = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (r * 3 + g * 6 + b) / 10; };
@@ -184,17 +184,28 @@ for (const theme of ["dark", "light"]) {
   });
   const a = await at(); await page.locator(".hero .inline-search-btn").click(); await page.waitForTimeout(600); const z = await at();
   say(a.box.length === 2 && a.box[0] === a.box[1] && a.h === z.h && z.over <= 0 && Math.abs(z.ink - z.field) > 70, `٩ زرّا «نبض السوق» بمقاسٍ واحد، وفتحُ البحث لا يحرّك البطاقة وعدستُه مقروءة (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify([a, z]));
+  for (const [w, path] of [[390, "/market"], [1366, "/market"], [390, "/watchlist"], [1366, "/watchlist"]]) {
+    const o = w === 390 && path === "/market" ? { ctx, page } : await open(path, theme, w), p = o.page;
+    if (p !== page) { const b = p.locator(".inline-search-btn").first(); await b.waitFor({ state: "visible", timeout: 20000 }).catch(() => { }); await b.click().catch(() => { }); await p.waitForTimeout(500); }
+    await p.keyboard.type("aapl"); await p.waitForTimeout(700);
+    const m = await p.evaluate(() => { const R = q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }; return { f: R('.inline-search[data-open="1"]'), menu: R('[data-role="search-remote"]'), hero: R(".hero"), slid: document.querySelector(".hero")?.scrollLeft || 0 }; });
+    const mid = x => (x[0] + x[1]) / 2, hero = path === "/market";
+    say(!!m.f && !m.slid && (!hero || Math.abs(mid(m.f) - mid(m.hero)) <= 2) && (!m.menu || (Math.abs(m.menu[1] - m.f[1]) <= 2 && (m.f[1] - m.f[0] < 300 || Math.abs(m.menu[0] - m.f[0]) <= 2))) && (hero || !!m.menu),
+      `٩ البحثُ المفتوح ${hero ? "في منتصف البطاقة" : "في غرفة التداول"} ونتائجُه تحته بلا ميل · ${w} (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(m));
+    if (p !== page) await o.ctx.close();
+  }
   await ctx.close();
-}
+});
 
 // ══ ١٠ ألوانُ «نبض السوق» حقيقية (D1195) ══
-for (const theme of ["dark", "light"]) {
+const ten = ["dark", "light"].map(async theme => {
   const { ctx, page } = await open("/market", theme);
   const c = await page.evaluate(() => { const bg = q => { const e = document.querySelector(q); return e ? getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number) : null; }; return { up: bg(".pulse-n .chg"), tick: bg(".mk-tab-pct.chg"), bar: bg(".pulse-b i"), down: bg(".pulse-b > div") }; });
   const real = (x, a, b) => { if (!x) return false; let [h, s, l] = hsl(x); if (b > 360 && h < 180) h += 360; return h >= a && h <= b && s >= .5 && l <= .68; };
   say(real(c.up, 125, 158) && real(c.tick, 125, 158) && real(c.bar, 125, 158) && real(c.down, 350, 368), `١٠ أخضرُ «نبض السوق» وشريطِ السوق وأحمرُهما صريحان (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(c));
   await ctx.close();
-}
+});
+await Promise.all([...nine, ...ten]);
 say(![[159, 245, 207], [255, 208, 208]].some(x => { const [, , l] = hsl(x); return l <= .72; }), "١٠ والقياسُ يمسك الدرجتين الباهتتين القديمتين");
 
 // ══ ٥ و٦ و٧ ══
@@ -209,6 +220,14 @@ for (const theme of ["dark", "light"]) {
     say(a != null && z !== a && Math.min(a, z) < mid && mid < Math.max(a, z), "٦ الصبغةُ تنزلق بين التبويبين ولا تقفز", [a, mid, z].map(x => x == null ? "—" : x.toFixed(0)).join(" ← "));
   }
   await page.locator(".tabs:not(.tabs-sub) .tabs-b", { hasText: "لوحة التحكم" }).first().click(); await page.waitForTimeout(700);
+  // ‏D1195 (المالك: «لا تكون ملاصقة للعنوان… في نمو العائد ليست في المنتصف بل بالأسفل»)
+  const fit = await page.evaluate(() => {
+    const R = e => e?.getBoundingClientRect(), ink = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    const c = R(document.querySelector(".wealth .wealth-stat-val .chg")), l = document.querySelector(".wealth .wealth-stat-val .chg")?.closest(".wealth-stat-val").previousElementSibling;
+    const row = [...document.querySelectorAll(".wealth .wealth-stat-val")].slice(-2).map(e => { const r = R(e); return Math.round(r.top + r.height / 2); });
+    return { gap: c && l ? Math.round(c.top - ink(l).bottom) : null, row };
+  });
+  say(fit.gap >= 3 && fit.row[0] === fit.row[1], `١١ شارةُ صافي الربح مفصولةٌ عن عنوانها وعلى خطّ جارتها (${L})`, JSON.stringify(fit));
   await page.locator(".tabs-sub .tabs-b", { hasText: "السيولة" }).first().click(); await page.waitForTimeout(900);
   const rows = await page.evaluate(() => [...document.querySelectorAll('[data-role="liq-now"]')].map(e => ({ now: e.textContent.trim(), dl: e.closest("dl")?.textContent.replace(/\s+/g, " ") || "" })));
   const has = (i, ...w) => w.every(x => rows[i]?.dl.includes(x));

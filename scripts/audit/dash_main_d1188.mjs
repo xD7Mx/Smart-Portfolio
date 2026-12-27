@@ -114,6 +114,8 @@ const figures = async () => {
   const T = s => page.locator(`[data-role="dash-main"] ${s}`).first().innerText().then(t => t.replace(/[\s‎‏]+/g, " ").trim()).catch(() => "—");
   const big = await T(".dm-big"), wantPct = (4200 / 60000 * 100).toFixed(2);
   say(big.includes(`+${wantPct}%`) && big.includes("+4,200"), "٢ نموُّ العائد: النسبةُ والمبلغُ من أحداث الخادم", big);
+  const at = await page.evaluate(() => { const b = document.querySelector(".dm-big b").getBoundingClientRect(), g = document.querySelector(".dm-big small[data-up]").getBoundingClientRect(); return { mid: Math.round(Math.abs(b.top + b.height / 2 - g.top - g.height / 2)), side: Math.round(b.left - g.right) }; });
+  say(at.mid <= 2 && at.side >= 6, "٢ وشارتُه في منتصف الرقم لا أسفلَه، وبينهما فسحة (D1196)", JSON.stringify(at));
   await page.locator('[data-role="dm-range"] button', { hasText: "شهر" }).first().click(); await page.waitForTimeout(500);
   const month = await T(".dm-big");
   say(month.includes("+2.00%") && month.includes("+1,200"), "٢ «شهر» يعدّ ما وقع فيه وحده", month);
