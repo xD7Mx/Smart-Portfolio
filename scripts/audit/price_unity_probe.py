@@ -18,19 +18,21 @@ async def main():
         t = time.monotonic()
         lst = await M.get_prices(SA + US)
         t1 = time.monotonic() - t
+        one = {s: (await LQ.live(s) or {}).get("price") for s in SA + US}
+        again = await M.get_prices(SA + US)          # السعرُ يتحرّك أثناء القراءة: يُقارَن الرسمُ بأقرب قراءتَي القائمة قبله وبعده
         out = []
         for s in SA + US:
-            one, a = await LQ.live(s) or {}, (lst.get(s) or {}).get("price")
-            b = one.get("price")
-            if a and b:
-                worst = max(worst, abs(a - b) / b * 100)
-            out.append(f"{s} {a}|{b}")
+            a, z, b = (lst.get(s) or {}).get("price"), (again.get(s) or {}).get("price"), one[s]
+            if b and (a or z):
+                worst = max(worst, min(abs(x - b) for x in (a, z) if x) / b * 100)
+            out.append(f"{s} {z or a}|{b}")
         print(f"{k + 1}) القائمة|الرسم · {t1:.2f}ث · عمرُ لقطة «تداول» {TM.age_seconds()}ث :: " + " · ".join(out))
         await asyncio.sleep(6)
     brd = await LQ.board(US) if hasattr(LQ, "board") else None
+    print("القائمةُ والمؤشّر: خدمةُ «تداول» لتاسي تجيب بـ", (await TM.index_quote() or {}).get("price"))
     print("لوحةُ الأسعار:", "—" if brd is None else f"{len(brd['q'])}/{len(US)} · السوق الأمريكيّ {brd['us']}")
     print(f"أكبرُ فرقٍ بين القائمة والرسم: {worst:.3f}%")
-    print("سليم ✔" if worst < 0.15 else "مختلف ✖")
+    print("سليم ✔" if worst < 0.05 else "مختلف ✖")
 
 
 asyncio.run(main())

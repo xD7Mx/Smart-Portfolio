@@ -715,6 +715,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
         root.dataset.scale = String(chart.priceScale("right").options().mode);
         root.dataset.strip = strip.current.on ? strip.current.shown.join("|") : "";   // ‏D1199
         const vm = reg.current.get("vol")?.series[0]?.priceScale().options().scaleMargins; root.dataset.volBox = vm ? `${vm.top},${vm.bottom}` : "";
+        const rs = reg.current.get("rsi")?.series[0], rh = rs?.getPane().getHeight() || 0; root.dataset.rsiBox = rs && rh ? [rh, 0].map(y => (rs.coordinateToPrice(y) ?? 0).toFixed(1)).join(",") : "";   // ‏D1201: ما يُرى من محور RSI
         root.dataset.paneH = chart.panes().map((_, i) => Math.round(chart.paneSize(i).height)).join(",");   // ‏D810: ارتفاعُ كلّ لوحة
         root.dataset.lines = [...reg.current].map(([k, e]) => `${k}:${e.series.map(s => (s.options().visible ? 1 : 0)).join("")}`).join(" ");   // ‏D813: الظاهرُ من خطوط كلّ مؤشّر
       }
@@ -943,6 +944,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const ln = (pane: number, color: string, width: 1 | 2 | 3 | 4 = 1, extra: any = {}) =>
       chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
     const fixed = (lo: number, hi: number) => ({ autoscaleInfoProvider: () => ({ priceRange: { minValue: lo, maxValue: hi } }) });
+    // ‏D1201 (المالك 2026-12-27: «مؤشّر RSI المطوّر اجعل مقاسَه الافتراضيَّ من 75-25 حتى يكون واضحاً»): المحورُ بين الحدّين، ولا يتّسع إلا لقمّةٍ أو قاعٍ ظاهرٍ خارجَهما
+    const around = (lo: number, hi: number) => ({ autoscaleInfoProvider: (orig: () => any) => { const r = orig()?.priceRange; return { priceRange: { minValue: Math.min(lo, r?.minValue ?? lo), maxValue: Math.max(hi, r?.maxValue ?? hi) } }; } });
     const guide = (s: ISeriesApi<any>, vals: number[]) => vals.forEach(v =>
       s.createPriceLine({ price: v, color: tokA("--ink-muted", "#888888", 0.5), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" }));
     const build: Record<IndKey, (pane: number) => ISeriesApi<any>[]> = {
@@ -973,7 +976,8 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
       rsi: p => {
         const st = (x: string) => (x === "dashed" ? LineStyle.Dashed : x === "dotted" ? LineStyle.Dotted : LineStyle.Solid);
         const w = Math.min(4, Math.max(1, Math.round(rsiCfg.width) || 2)) as 1 | 2 | 3 | 4;
-        const s0 = ln(p, rsiCfg.color || tok("--brand-ink", "#7e57c2"), w, { ...fixed(0, 100), lineStyle: st(rsiCfg.style) });
+        const s0 = ln(p, rsiCfg.color || tok("--brand-ink", "#7e57c2"), w, { ...around(25, 75), lineStyle: st(rsiCfg.style) });
+        s0.priceScale().applyOptions({ scaleMargins: { top: 0.04, bottom: 0.04 } });
         if (rsiCfg.bandsOn !== false) {
           const bc = tokA("--ink-muted", "#787b86", 0.9);
           [rsiCfg.upper, rsiCfg.lower].forEach(v => s0.createPriceLine({ price: v, color: bc, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" }));
