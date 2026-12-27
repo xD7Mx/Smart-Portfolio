@@ -69,8 +69,7 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
         onClick={() => setOpen(true)}
         aria-label="دليل الشركات"
         title="دليل الشركات"
-        className="shrink-0 grid place-items-center rounded-lg"
-        style={{ width: 32, height: 32, background: "var(--field)", color: "var(--ink)" }}>
+        className="ico-b">
         <BookOpen size={15} />
       </button>
 

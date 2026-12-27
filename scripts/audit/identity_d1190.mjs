@@ -72,7 +72,7 @@ async function open(path, theme, w = 390, hang = null) {
 
 // ══ القياسُ في الصفحة ══
 const MEASURE = () => {
-  const root = document.querySelector(".app-main") || document.body, out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, nested: [], glow: [], dim: [], small: [], n: 0 };
+  const root = document.querySelector(".app-main") || document.body, out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, nested: [], glow: [], dim: [], small: [], ico: [], n: 0 };
   const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
@@ -95,6 +95,13 @@ const MEASURE = () => {
     const bg = ground(knob && knob.offsetWidth ? knob : el), fg = mix(rgb(s.color), bg), [x, y] = [lum(fg), lum(bg)].sort((a, b) => b - a), k = (x + .05) / (y + .05);
     // أخضرُ الفاتح ‎#16a34a‎ درجةٌ اختارها المالكُ على علمٍ بتباينها (‏globals.css: «رُفع التعتيم — بأمر المالك») — أرضيّتُه 3.2
     if (k < (green && s.color === green ? 3.2 : 4.4)) out.dim.push(`${own.slice(0, 18)} ${k.toFixed(2)}`);
+  }
+  // ‏D1194: الأيقونةُ فوق البطاقة البارزة بلا نصٍّ فلا يراها قياسُ النصوص — تكون أفتحَ من أرضيّتها (الأسودُ على البنفسجيّ يبلغ 3.6 ولا يليق)
+  for (const v of root.querySelectorAll(".hero svg, .wealth svg")) {
+    const s = getComputedStyle(v), r = v.getBoundingClientRect();
+    if (r.width < 8 || r.width > 40 || s.visibility === "hidden" || s.stroke === "none" || v.closest('[aria-hidden="true"]:not(svg), :disabled')) continue;
+    const bg = ground(v.parentElement), k = (lum(mix(rgb(s.stroke), bg)) + .05) / (lum(bg) + .05);
+    if (k < 3) out.ico.push(`${v.closest("button")?.getAttribute("aria-label") || String(v.className.baseVal).slice(0, 30)} ${k.toFixed(2)}`);
   }
   const h = root.querySelector("h1"), t = [...root.querySelectorAll(".tabs:not(.tabs-sub) .tabs-b")].filter(e => e.offsetWidth);
   out.h1 = h ? getComputedStyle(h).fontSize + "/" + getComputedStyle(h).fontWeight : null;
@@ -145,7 +152,7 @@ const visit = async ([theme, name, path, tabs, w]) => {
     const m = await page.evaluate(MEASURE), at = t ? `${t}: ` : "";
     n += m.n; seenH.add(m.h1 && w === 390 ? m.h1 : "—"); if (m.tabs && w === 390) seenT.add(m.tabs);
     if (m.over > 0) bad.push(`${at}عرضٌ زائد ${m.over}`);
-    for (const [k, l] of [["nested", "بطاقةٌ داخل بطاقة"], ["glow", "هالة"], ["dim", "تباين"], ["small", "خطّ"]]) if (m[k].length) bad.push(`${at}${l}: ${[...new Set(m[k])].slice(0, 4).join("، ")}`);
+    for (const [k, l] of [["nested", "بطاقةٌ داخل بطاقة"], ["glow", "هالة"], ["dim", "تباين"], ["small", "خطّ"], ["ico", "أيقونة"]]) if (m[k].length) bad.push(`${at}${l}: ${[...new Set(m[k])].slice(0, 4).join("، ")}`);
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${path.slice(1)}-${t ? tabs.indexOf(t) : 0}-${w}-${theme}.png`) });
   }
   say(!bad.length && !errs.length && n > 2, `${name} · ${w} ${theme === "dark" ? "الداكن" : "الفاتح"}: ٢ و٤ لا هالةَ ولا بطاقةَ داخل بطاقةٍ ولا عرضَ زائد، وكلُّ نصٍّ مقروء`, [`${n} نصّاً`, ...bad, errs[0] || ""].filter(Boolean).slice(0, 8).join(" · "));
