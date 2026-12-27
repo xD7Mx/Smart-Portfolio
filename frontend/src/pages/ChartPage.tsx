@@ -58,7 +58,7 @@ export default function ChartPage({ embedded = false }: { embedded?: boolean }) 
     <div className="space-y-4 fade-in">
       {/* ‏D687: تبويبٌ داخل «غرفة التداول» — عنوانُها فوقه، فلا عنوانَ ثانٍ */}
       {!embedded && (
-        <h1 className="text-2xl font-medium text-[var(--ink)] flex items-center gap-2">
+        <h1 className="pg-t flex items-center gap-2">
           <CandlestickChart size={22} className="text-[var(--brand-ink)]" /> الرسم البياني
         </h1>
       )}

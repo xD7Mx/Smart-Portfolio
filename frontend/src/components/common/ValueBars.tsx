@@ -58,7 +58,7 @@ export function FairValueBar({ upside, hideLabel = false, width = 96, ctx }:
   { upside: number | null; hideLabel?: boolean; width?: number | string;
     ctx?: { price?: number | null; entry?: number | null; value?: number | null } }) {
   const tier = fairValueTier(upside, ctx);
-  if (upside == null) return <span className="text-xs text-[var(--ink-muted)]">{tier.label}</span>;
+  if (upside == null) return <span className="text-[12.5px] text-[var(--ink-muted)]">{tier.label}</span>;
   // القصّ عند ±٥٠٪: انحرافٌ أكبر يدفع العلامة خارج الشريط فتختفي، والرقم
   // المعروض نصّاً يبقى صادقاً بلا قصّ.
   const dev = Math.max(-50, Math.min(50, upside));
@@ -75,14 +75,14 @@ export function FairValueBar({ upside, hideLabel = false, width = 96, ctx }:
         </div>
       </div>
       {!hideLabel && (
-        <span className="text-[11px] font-bold whitespace-nowrap" style={{ color: tier.color }}>{tier.label}</span>
+        <span className="text-[12.5px] font-bold whitespace-nowrap" style={{ color: tier.color }}>{tier.label}</span>
       )}
     </div>
   );
 }
 
 export function SafetyBar({ score, width = 64 }: { score: number | null; width?: number | string }) {
-  if (score == null) return <span className="text-xs text-[var(--ink-muted)]">غير متاح</span>;
+  if (score == null) return <span className="text-[12.5px] text-[var(--ink-muted)]">غير متاح</span>;
   const c = safeFill(score);
   return (
     <div className="relative h-1.5 rounded-full bg-[var(--surface)]" style={{ width }}>

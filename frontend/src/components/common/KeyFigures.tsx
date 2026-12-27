@@ -43,19 +43,16 @@ export default function KeyFigures({ fundamentals }: { fundamentals: Fundamental
   const rows = keyFigureRows(fundamentals);
   if (!rows.length) {
     return (
-      <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1">
+      <p className="text-[12.5px] text-[var(--ink-muted)] flex items-center gap-1">
         <Shield size={11} /> لا توجد بيانات مالية تفصيلية حالياً
       </p>
     );
   }
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+    <dl className="card kf">
       {rows.map(([lbl, v]) => (
-        <div key={lbl} className="kpi">
-          <div className="kpi-lbl">{lbl}</div>
-          <div className="kpi-val">{v}</div>
-        </div>
+        <div key={lbl} className="kpi"><dt className="kpi-lbl">{lbl}</dt><dd className="kpi-val">{v}</dd></div>
       ))}
-    </div>
+    </dl>
   );
 }

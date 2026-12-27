@@ -8,6 +8,7 @@ import { isTasiOpen } from "../../utils/marketHours";
 import FlashPrice from "../common/FlashPrice";
 import MarketDepth from "./MarketDepth";
 import { useLiveQuote } from "../../hooks/useLivePrices";
+import Seg from "../common/Seg";
 import CompanyLogo from "../common/CompanyLogo";
 import KeyFigures from "../common/KeyFigures";
 import { ShariaBadge } from "../common/UI";
@@ -70,7 +71,7 @@ export function sectorAr(symbol: string, sector?: string | null) {
 function DayRangeRow({ low, high }: { low: number; high: number }) {
   const open = isTasiOpen();
   return (
-    <div className="flex items-center gap-2 flex-wrap text-[11px] text-[var(--ink-muted)]">
+    <div className="flex items-center gap-2 flex-wrap text-[12.5px] text-[var(--ink-muted)]">
       {open ? (
         <span className="flex items-center gap-1 font-semibold text-[var(--pos-ink)]">
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--pos-ink)] animate-pulse" /> مباشر
@@ -129,7 +130,7 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
                 ويده. والفعلُ يخصّ هذه الشركةَ فمحلُّه عندها. */}
             <div className="flex items-center gap-2 min-w-0">
               <ShariaBadge status={data?.sharia_status} size={15} />
-              <h2 className="text-lg font-bold text-[var(--ink)] truncate">{lookupCompany(symbol)?.name_ar || data?.name || symbol}</h2>
+              <h2 className="co-title">{lookupCompany(symbol)?.name_ar || data?.name || symbol}</h2>
               {onClose && (
                 <button onClick={onClose} title="إلغاء" aria-label="إلغاء"
                   className="stock-close shrink-0 p-1 rounded-lg">
@@ -138,7 +139,7 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
               )}
             </div>
             {/* صفٌّ واحد نظيف: الرمز · القطاع · الحوكمة — بلا خلفيات ولا أُطر. */}
-            <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap text-xs text-[var(--ink-muted)]">
+            <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap text-[12.5px] text-[var(--ink-muted)]">
               <span className="tabular-nums font-semibold text-[var(--ink-muted)]" dir="ltr">{symbol}</span>
               {sector && <span>{sector}</span>}
               {gov && (
@@ -159,30 +160,17 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
       </div>
 
       {/* ── التبويبات: صفٌّ واحدٌ بلا إطار — نمطُ صفحة الشركة نفسُه ── */}
-      <div className="flex items-stretch gap-0.5 sm:gap-1 border-b border-[var(--hairline)]"
-           role="tablist" aria-label="أقسام الورقة">
+      <Seg className="seg co-tabs" role="tablist" aria-label="أقسام الورقة">
         {TABS.map(tb => {
           const on = tab === tb.id;
           const isAi = Boolean((tb as any).color);
           return (
-            <button key={tb.id} onClick={() => setTab(tb.id)}
-              role="tab" aria-selected={on}
-              className={clsx(
-                "flex-1 min-w-0 flex items-center justify-center gap-1",
-                "px-0.5 sm:px-2 py-2 text-[10.5px] sm:text-xs font-bold",
-                "border-b-2 -mb-px transition-colors whitespace-nowrap",
-                on ? "border-[var(--brand)]" : "border-transparent",
-                on ? (isAi ? "" : "text-[var(--brand-ink)]")
-                   : "text-[var(--ink-muted)] hover:text-[var(--ink)]")}>
-              {isAi && <Sparkles size={11} className={on ? "ai-star" : ""} />}
-              <span className={clsx("truncate", isAi && on && "ai-opinion-text")}>
-                <span className="sm:hidden">{tb.short}</span>
-                <span className="hidden sm:inline">{tb.label}</span>
-              </span>
+            <button key={tb.id} type="button" onClick={() => setTab(tb.id)} role="tab" aria-selected={on} className={"seg-btn" + (on ? " on" : "")}>
+              <span className={isAi && on ? "ai-opinion-text" : undefined}><span className="sm:hidden">{tb.short}</span><span className="hidden sm:inline">{tb.label}</span></span>
             </button>
           );
         })}
-      </div>
+      </Seg>
 
       {tab === "overview" && (
         isLoading ? <div className="h-40 skeleton" /> : (!data || data.unavailable_reason) ? (
@@ -198,13 +186,13 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
               {data.price != null && (
                 <div className="flex items-baseline gap-3">
                   <FlashPrice value={live?.p ?? data.price}
-                              className="text-2xl font-bold text-[var(--ink)] tabular-nums">
+                              className="text-[32px] leading-none font-black text-[var(--ink)] tabular-nums">
                     {fmt(live?.p ?? data.price)} ﷼
                   </FlashPrice>
                   {data.change_pct != null && (
                     /* سهم + رقم، بلا كبسولة — الاتجاه يُقرأ من الشكل واللون معاً. */
-                    <span className={"text-sm font-bold tabular-nums " + (up ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>
-                      <span className="chg-arrow">{up ? "▲" : "▼"}</span> {(up ? "+" : "") + data.change_pct.toFixed(2)}%
+                    <span className={"text-[17px] font-extrabold tabular-nums " + (up ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>
+                      <span dir="ltr">{(up ? "+" : "") + data.change_pct.toFixed(2)}%</span>
                     </span>
                   )}
                 </div>
@@ -251,8 +239,8 @@ export default function StockView({ symbol, onClose }: { symbol: string; onClose
               {/* ══ لا تكرار (بأمر المالك · D485) ══ السعرُ العادل والجودةُ
                   المالية وتفاصيلُهما في «تقييم الأداء» وحده. */}
               {data.analyst_target != null && (
-                <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                  <span className="text-[var(--ink-muted)]">هدف المحللين</span>
+                <div className="flex items-center gap-2 flex-wrap text-[14px]">
+                  <span className="text-[var(--ink-muted)] font-semibold">هدف المحللين</span>
                   <span className={"font-bold tabular-nums " + (
                     (data.analyst_target_upside_pct ?? 0) > 0 ? "text-[var(--pos-ink)]"
                     : (data.analyst_target_upside_pct ?? 0) < 0 ? "text-[var(--neg-ink)]"

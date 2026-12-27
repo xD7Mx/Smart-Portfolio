@@ -5,9 +5,8 @@ import { Bell, Check, Trash2, CheckCheck, Eraser } from "lucide-react";
 import { useT } from "../i18n";
 import CompanyLogo from "../components/common/CompanyLogo";
 import Logo from "../components/common/Logo";
+import { PageHead } from "../components/common/Seg";
 import { useAuthStore } from "../store/authStore";
-
-const PRIORITY_COLORS: any = { CRITICAL: "text-[var(--neg-ink)]", HIGH: "text-[var(--warn-ink)]", MEDIUM: "text-[var(--brand-ink)]", LOW: "text-[var(--ink-muted)]", INFO: "text-[var(--ink-muted)]" };
 
 // Portfolio/market notifications embed the real Tadawul symbol in
 // parentheses, e.g. "مركزك في سابك (2010) رابح…" — extract it (never
@@ -39,106 +38,63 @@ export default function NotificationsPage() {
   const allRead = notifs.filter((n: any) => n.status !== "UNREAD");
   const busy = readAllMutation.isPending || delReadMutation.isPending || delAllMutation.isPending;
 
-  return (
-    <div className="space-y-5 fade-in">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-medium text-[var(--ink)]">{t("notif.title")}</h1>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={unread.length > 0 ? "tag-a" : "tag-n"}>{unread.length} {t("notif.unread")}</span>
-          {isOwner && notifs.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              {unread.length > 0 && (
-                <button onClick={() => readAllMutation.mutate()} disabled={busy}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--pos-ink)] disabled:opacity-40 transition-all">
-                  <CheckCheck size={13} /> قراءة الكل
-                </button>
-              )}
-              {allRead.length > 0 && (
-                <button onClick={() => delReadMutation.mutate()} disabled={busy}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] disabled:opacity-40 transition-all">
-                  <Eraser size={13} /> حذف المقروءة
-                </button>
-              )}
-              <button
-                onClick={() => { if (window.confirm("حذف جميع الإشعارات؟ لا يمكن التراجع.")) delAllMutation.mutate(); }}
-                disabled={busy}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--neg-ink)] disabled:opacity-40 transition-all">
-                <Trash2 size={13} /> حذف الكل
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+  /* الأولويّةُ كلمةٌ ملوّنة: تُقرأ ولا يُعتمد على اللون وحده */
+  const PRI: any = { CRITICAL: ["عاجل", "var(--neg-ink)"], HIGH: ["مهم", "var(--warn-ink)"], MEDIUM: ["متابعة", "var(--brand-ink)"], LOW: ["معلومة", "var(--info-ink)"] };
+  const when = (d: string) => d ? new Date(d).toLocaleString("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }) : "غير متوفّر";
+  const face = (n: any) => { const s = extractSymbol(n); return s ? <CompanyLogo symbol={s} size={38} /> : <Logo size={38} />; };
 
-      <div className="card">
-        <h2 className="card-title mb-4">{t("notif.unread")}</h2>
-        {unread.length === 0 ? (
-          <div className="text-center py-8 text-[var(--ink-muted)]">
-            <Bell size={28} className="mx-auto mb-2 opacity-50" />
-            <p className="text-sm">{t("notif.empty")}</p>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {unread.map((n: any) => (
-              <div key={n.id} className="notif" style={{borderColor: ({CRITICAL:"var(--neg-ink)",HIGH:"var(--warn-ink)",MEDIUM:"var(--chart-1)",LOW:"var(--chart-3)",INFO:"var(--ink-muted)"} as any)[n.priority] || "var(--chart-1)"}}>
-                {extractSymbol(n) ? <CompanyLogo symbol={extractSymbol(n)!} size={32} /> : <Logo size={32} />}
-                <div className="flex-1 min-w-0">
-                  {/* وسمُ الأولوية بلغة وسوم الأحداث نفسها (بأمر المالك:
-                      الأقسام الأربعة لغةٌ واحدة). وكانت الأولوية تُقال بلون
-                      الإطار وحده — إشارةٌ لا تُقرأ إلا لمن يحفظ الاصطلاح،
-                      ولا يراها من لا يميّز الألوان أصلاً. فصارت كلمةً. */}
-                  <p className="notif-title flex items-center gap-2 flex-wrap">
-                    <span className="min-w-0">{n.title}</span>
-                    <span className="ev-tag ms-auto shrink-0" style={{
-                      color: "var(--tag-ink)",
-                      background: ({CRITICAL:"var(--tag-split)", HIGH:"var(--tag-results)",
-                               MEDIUM:"var(--tag-rights)", LOW:"var(--tag-dividend)",
-                               INFO:"var(--tag-news)"} as any)[n.priority] || "var(--tag-news)" }}>
-                      {({CRITICAL:"عاجل", HIGH:"مهم", MEDIUM:"متابعة",
-                         LOW:"معلومة", INFO:"إشعار"} as any)[n.priority] || "إشعار"}
-                    </span>
-                  </p>
-                  <p className="notif-msg">{n.message}</p>
-                  <p className="notif-time">{n.created_at ? new Date(n.created_at).toLocaleString("en-US") : "—"}</p>
+  return (
+    <div className="space-y-4 fade-in">
+      <PageHead title={t("notif.title")}>
+        {isOwner && notifs.length > 0 && (
+          <button type="button" className="ico-b" title="حذف الكل" aria-label="حذف الكل" disabled={busy}
+            onClick={() => { if (window.confirm("حذف جميع الإشعارات؟ لا يمكن التراجع.")) delAllMutation.mutate(); }}><Trash2 size={18} /></button>
+        )}
+      </PageHead>
+
+      <section className="card">
+        <header className="card-h"><h2 className="card-title">{t("notif.unread")} {unread.length > 0 && <b className="h-n">{unread.length}</b>}</h2>
+          {isOwner && unread.length > 0 && <button type="button" className="link-b" onClick={() => readAllMutation.mutate()} disabled={busy}><CheckCheck size={16} /> قراءة الكل</button>}</header>
+        {unread.length === 0 ? <div className="empty-n"><Bell size={24} /> {t("notif.empty")}</div> : (
+          <div>
+            {unread.map((n: any) => { const [word, ink] = PRI[n.priority] || ["إشعار", "var(--ink-muted)"]; return (
+              <article key={n.id} className="row-l nt">
+                {face(n)}
+                <div>
+                  <h3>{n.title}</h3>
+                  <p>{n.message}</p>
+                  <small><b style={{ color: ink }}>{word}</b><time>{when(n.created_at)}</time></small>
                 </div>
                 {isOwner && (
-                  <div className="flex gap-1 shrink-0">
-                    <button onClick={() => readMutation.mutate(n.id)} disabled={readMutation.isPending} title="تعليم كمقروء"
-                      className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--pos-ink)] transition-all disabled:opacity-40"><Check size={14} /></button>
-                    <button onClick={() => deleteMutation.mutate(n.id)} disabled={deleteMutation.isPending} title="حذف"
-                      className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--neg-ink)] transition-all disabled:opacity-40"><Trash2 size={14} /></button>
-                  </div>
+                  <span className="row-acts">
+                    <button type="button" className="ico-b" onClick={() => readMutation.mutate(n.id)} disabled={readMutation.isPending} title="تعليم كمقروء" aria-label="تعليم كمقروء"><Check size={17} /></button>
+                    <button type="button" className="ico-b" onClick={() => deleteMutation.mutate(n.id)} disabled={deleteMutation.isPending} title="حذف" aria-label="حذف"><Trash2 size={16} /></button>
+                  </span>
                 )}
-              </div>
-            ))}
+              </article>
+            ); })}
           </div>
         )}
-      </div>
+      </section>
 
       {allRead.length > 0 && (
-        <div className="card">
-          <h2 className="card-title mb-3">{t("notif.read")}</h2>
-          <div className="space-y-1">
+        <section className="card">
+          <header className="card-h"><h2 className="card-title">{t("notif.read")}</h2>
+            {isOwner && <button type="button" className="link-b" onClick={() => delReadMutation.mutate()} disabled={busy}><Eraser size={16} /> حذف المقروءة</button>}</header>
+          <div>
             {allRead.slice(0, READ_CAP).map((n: any) => (
-              <div key={n.id} className="flex items-center gap-3 py-2 border-b border-[var(--hairline)] last:border-0 opacity-60">
-                {extractSymbol(n) ? <CompanyLogo symbol={extractSymbol(n)!} size={22} /> : <Logo size={22} />}
-                <p className="text-sm flex-1 text-[var(--ink)]">{n.title}</p>
-                <p className="text-xs text-[var(--ink-muted)]">{n.created_at ? new Date(n.created_at).toLocaleDateString("en-GB") : "—"}</p>
-                {isOwner && <button onClick={() => deleteMutation.mutate(n.id)} disabled={deleteMutation.isPending} title="حذف"
-                  className="p-1 rounded-lg text-[var(--ink-muted)] hover:text-[var(--neg-ink)] transition-all disabled:opacity-40"><Trash2 size={12} /></button>}
-              </div>
+              <article key={n.id} className="row-l nt nt-read">
+                {face(n)}
+                <div><h3>{n.title}</h3><small><time>{when(n.created_at)}</time></small></div>
+                {isOwner && <span className="row-acts"><button type="button" className="ico-b" onClick={() => deleteMutation.mutate(n.id)} disabled={deleteMutation.isPending} title="حذف" aria-label="حذف"><Trash2 size={16} /></button></span>}
+              </article>
             ))}
           </div>
-          {/* القصّ كان صامتاً: من له خمسون تنبيهاً مقروءاً يرى عشرين ويظنّ أن
-              الباقي حُذف. العدد يُذكر صراحةً. */}
+          {/* القصّ كان صامتاً: من له خمسون تنبيهاً مقروءاً يرى عشرين ويظنّ أن الباقي حُذف. العدد يُذكر صراحةً. */}
           {allRead.length > READ_CAP && (
-            <p className="text-[11px] text-[var(--ink-muted)] text-center pt-3 mt-1" style={{ borderTop: "1px solid var(--line)" }}>
-              عُرض أحدث {READ_CAP} من {allRead.length.toLocaleString("en-US")} تنبيهاً مقروءاً
-            </p>
+            <p className="m-0 pt-3 text-[13px] text-[var(--ink-muted)] text-center">عُرض أحدث {READ_CAP} من {allRead.length.toLocaleString("en-US")} تنبيهاً مقروءاً</p>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

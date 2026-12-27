@@ -4,10 +4,11 @@
  * across ALL holdings at once: is the portfolio, as a whole, safe and
  * under control? Answers that question visually, in one glance.
  */
+import Seg from "../components/common/Seg";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Shield, ShieldCheck, ShieldAlert, AlertTriangle, Layers, TrendingUp, Landmark } from "lucide-react";
+import { ShieldCheck, ShieldAlert } from "lucide-react";
 import { ResponsiveContainer, Tooltip, AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
 import { portfolioApi } from "../services/api";
 import CompanyLogo from "../components/common/CompanyLogo";
@@ -43,13 +44,13 @@ function ScoreGauge({ score, label, color }: { score: number | null; label: stri
           )}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-extrabold text-[var(--ink)] leading-none text-3xl">{score ?? "—"}</span>
-          <span className="text-[var(--ink-muted)] text-xs">/100</span>
+          <span className="font-black text-[var(--ink)] leading-none text-[38px]" dir="ltr">{score ?? "—"}</span>
+          <span className="text-[var(--ink-muted)] text-[13px]">من 100</span>
         </div>
       </div>
       <div>
-        <p className="text-xs text-[var(--ink-muted)] mb-1">الحالة العامة للمحفظة</p>
-        <p className="text-lg font-bold" style={{ color }}>{label}</p>
+        <p className="text-[12.5px] text-[var(--ink-muted)] mb-1">الحالة العامة للمحفظة</p>
+        <p className="text-[21px] font-black" style={{ color }}>{label}</p>
       </div>
     </div>
   );
@@ -65,14 +66,14 @@ function TopDividendsChart({ rows }: { rows: any[] }) {
 
   return (
     <div className="card h-full flex flex-col">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Landmark size={14} className="text-[var(--warn-ink)]" /> الأسخى بالتوزيعات</p>
+      <p className="card-title mb-3 flex items-center gap-1.5">الأسخى بالتوزيعات</p>
       {data.length === 0 ? (
         <div className="py-8 text-center text-[var(--ink-muted)] text-sm">لا توجد توزيعات مستلمة حتى الآن</div>
       ) : (
         <div className="flex items-end gap-3 flex-1 min-h-[190px]">
           {data.map((d, i) => (
             <div key={d.symbol} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
-              <span className="text-[11px] font-bold text-[var(--ink)] mb-1 truncate max-w-full">{fmt0(d.value)}</span>
+              <span className="text-[12.5px] font-bold text-[var(--ink)] mb-1 truncate max-w-full">{fmt0(d.value)}</span>
               <div
                 className="w-full rounded-t-lg relative overflow-hidden"
                 style={{
@@ -112,7 +113,7 @@ function SectorConcentration({ sectors }: { sectors: { sector: string; weight_pc
   const max = Math.max(...list.map(s => s.weight_pct), 1);
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Layers size={14} className="text-[var(--brand-ink)]" /> التركّز القطاعي</p>
+      <p className="card-title mb-3 flex items-center gap-1.5">التركّز القطاعي</p>
       {list.length === 0 ? <div className="py-8 text-center text-[var(--ink-muted)] text-sm">لا توجد بيانات حالياً</div> : (
         <div className="space-y-2.5">
           {list.map((s, i) => {
@@ -120,9 +121,9 @@ function SectorConcentration({ sectors }: { sectors: { sector: string; weight_pc
             const pct = Math.max((s.weight_pct / max) * 100, 8);
             return (
               <div key={s.sector}>
-                <p className={clsx("text-xs font-bold mb-1 truncate", s.weight_pct >= 30 ? "text-[var(--warn-ink)]" : "text-[var(--ink)]")}>{s.sector}</p>
+                <p className={clsx("text-[12.5px] font-bold mb-1 truncate", s.weight_pct >= 30 ? "text-[var(--warn-ink)]" : "text-[var(--ink)]")}>{s.sector}</p>
                 <div className="flex items-center gap-2.5">
-                  <div className="shrink-0 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-bold text-[var(--ink)]" style={{ background: "var(--track)" }}>
+                  <div className="shrink-0 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[12px] font-bold text-[var(--ink)]" style={{ background: "var(--track)" }}>
                     {i + 1}
                   </div>
                   <div className="relative flex-1 min-w-0 h-5 rounded-full" style={{ background: "var(--track)" }}>
@@ -142,7 +143,7 @@ function SectorConcentration({ sectors }: { sectors: { sector: string; weight_pc
                       فبدل ترقيع الأرضية أو تركِ الرقم غير مقروء، خرج الرقم
                       إلى أرضية البطاقة نفسها: لا سوادَ، ولا رقعةَ لون تحت
                       نصّ — ويرث تباين البطاقة العالي كأيّ رقمٍ آخر. */}
-                  <span className="shrink-0 w-[46px] text-start text-[11px] font-extrabold tabular-nums text-[var(--ink)]">
+                  <span className="shrink-0 w-[46px] text-start text-[12.5px] font-extrabold tabular-nums text-[var(--ink)]">
                     {s.weight_pct}%
                   </span>
                 </div>
@@ -158,7 +159,7 @@ function SectorConcentration({ sectors }: { sectors: { sector: string; weight_pc
 function AttentionList({ items }: { items: { severity: string; symbol: string | null; name: string | null; message: string }[] }) {
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><AlertTriangle size={14} className="text-[var(--warn-ink)]" /> يحتاج انتباهك</p>
+      <p className="card-title mb-3 flex items-center gap-1.5">يحتاج انتباهك</p>
       {(items || []).length === 0 ? (
         <div className="py-8 text-center text-[var(--pos-ink)] text-sm flex flex-col items-center gap-2">
           <ShieldCheck size={28} />
@@ -167,7 +168,7 @@ function AttentionList({ items }: { items: { severity: string; symbol: string | 
       ) : (
         <ul className="space-y-2">
           {(items || []).map((a, i) => (
-            <li key={i} className="flex items-start gap-2 text-xs p-2.5 rounded-lg"
+            <li key={i} className="flex items-start gap-2 text-[12.5px] p-2.5 rounded-lg"
               /* أرضيةُ التنبيه تُشتقّ من رمز الحالة نفسه، لا من لونٍ مكتوب
                  بيده: كانت ‎rgba(244,63,94) — أحمرَ ورديّاً من عائلةٍ أخرى
                  يجلس تحت علامةٍ لونُها `--neg-ink`، فيختلف الظرف عن مظروفه
@@ -194,7 +195,7 @@ function HoldingsHeatmap({ rows }: { rows: any[] }) {
   const nav = useNavigate();
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Shield size={14} className="text-[var(--brand-ink)]" /> سلامة كل شركة في محفظتك</p>
+      <p className="card-title mb-3 flex items-center gap-1.5">سلامة كل شركة في محفظتك</p>
       {(rows || []).length === 0 ? <div className="py-8 text-center text-[var(--ink-muted)] text-sm">لا توجد بيانات حالياً</div> : (
         <div className="space-y-2">
           {(rows || []).map((r: any) => (
@@ -208,7 +209,7 @@ function HoldingsHeatmap({ rows }: { rows: any[] }) {
                     <span className="tag-b shrink-0">{r.symbol}</span>
                   </div>
                   {r.insufficient_data ? (
-                    <div className="mt-1.5 text-[10px] text-[var(--ink-muted)]">—</div>
+                    <div className="mt-1.5 text-[12px] text-[var(--ink-muted)]">—</div>
                   ) : (
                     <div className="h-1.5 rounded-full bg-[var(--surface)] mt-1.5">
                       <div className="h-1.5 rounded-full" style={{ width: `${r.finance_score ?? 0}%`, background: scoreColor(r.finance_score) }} />
@@ -220,7 +221,7 @@ function HoldingsHeatmap({ rows }: { rows: any[] }) {
                 <div className="font-bold text-sm" style={{ color: r.insufficient_data ? "var(--ink-muted)" : scoreColor(r.finance_score) }}>
                   {r.insufficient_data ? "—" : (r.finance_score != null ? Math.round(r.finance_score) : "—")}
                 </div>
-                <div className="text-[10px] text-[var(--ink-muted)]">{r.weight_pct}% من المحفظة</div>
+                <div className="text-[12px] text-[var(--ink-muted)]">{r.weight_pct}% من المحفظة</div>
               </div>
             </div>
           ))}
@@ -238,7 +239,7 @@ function GovernanceTrend() {
   const points = hist.filter((p: any) => p.governance_score != null);
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><TrendingUp size={14} className="text-[var(--brand-ink)]" /> اتجاه درجة الجودة المالية عبر الزمن</p>
+      <p className="card-title mb-3 flex items-center gap-1.5">اتجاه درجة الجودة المالية عبر الزمن</p>
       {points.length >= 2 ? (
         <div style={{ height: 140 }} dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
@@ -250,10 +251,10 @@ function GovernanceTrend() {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={28} />
+              <XAxis dataKey="date" tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} width={28} />
               <Tooltip contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 }}
-                labelStyle={{ color: "var(--tip-text)", fontWeight: 300, marginBottom: 4 }}
+                labelStyle={{ color: "var(--tip-text)", fontWeight: 400, marginBottom: 4 }}
                 itemStyle={{ color: "var(--tip-text)" }}
                 formatter={(v: any) => [`${v}/100`, "درجة الجودة المالية"]} />
               <Area type="monotone" dataKey="governance_score" stroke="var(--chart-3)" strokeWidth={2} fill="url(#govScoreGrad)" />
@@ -293,7 +294,7 @@ function MarketOpportunities() {
     <div className="card">
       <div className="flex items-center justify-between mb-3">
         <p className="card-title">فرص السوق</p>
-        <span className="text-[11px] text-[var(--ink-muted)]">
+        <span className="text-[12.5px] text-[var(--ink-muted)]">
           {data.scored_count} من {data.scanned_count} (استُبعد {data.excluded_held_count} مملوكة فعلاً)
         </span>
       </div>
@@ -307,7 +308,7 @@ function MarketOpportunities() {
                 <ShariaBadge status={o.sharia_status} size={12} />
                 <span className="text-[var(--ink)] text-[13px] font-semibold truncate">{o.name}</span>
               </div>
-              <div className="text-[10.5px] text-[var(--ink-muted)] truncate">{o.symbol}{o.sector ? ` · ${o.sector}` : ""}</div>
+              <div className="text-[12px] text-[var(--ink-muted)] truncate">{o.symbol}{o.sector ? ` · ${o.sector}` : ""}</div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <SafetyBar score={o.finance_score == null ? null : Math.round(o.finance_score)} width={44} />
@@ -338,12 +339,11 @@ export default function GovernancePage({ embedded = false }: { embedded?: boolea
     <div className="space-y-5 fade-in">
       <div className="flex items-center justify-between flex-wrap gap-3">
         {embedded ? (
-          <p className="card-title flex items-center gap-2">
-            <Shield size={16} className="text-[var(--brand-ink)]" /> الحوكمة
+          <p className="card-title flex items-center gap-2">الحوكمة
           </p>
         ) : (
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-medium text-[var(--ink)]">الحوكمة</h1>
+            <h1 className="pg-t">الحوكمة</h1>
           </div>
         )}
         {/* ══ مبدّلٌ واحدٌ في التطبيق ══ (بأمر المالك · D202)
@@ -351,14 +351,14 @@ export default function GovernancePage({ embedded = false }: { embedded?: boolea
             بقيمةٍ مشوّهةٍ لا يقرؤها المتصفّح أصلاً
             (`transparent,rgba(...))`) — فلا تظهر إلا بالخطّ الغليظ.
             صار بلغة `.seg` نفسِها التي يحملها مبدّلُ «الأسهم · القطاعات». */}
-        <div className="seg inline-flex w-fit">
+        <Seg className="seg inline-flex w-fit">
           {([["portfolio", "محفظتي"], ["market", "السوق"]] as [any, string][]).map(([k, lbl]) => (
             <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k}
               className={"seg-btn" + (mode === k ? " on" : "")}>
               {lbl}
             </button>
           ))}
-        </div>
+        </Seg>
       </div>
 
       {mode === "market" ? <MarketOpportunities /> : isLoading ? (
@@ -375,7 +375,7 @@ export default function GovernancePage({ embedded = false }: { embedded?: boolea
           <div className="card">
             <ScoreGauge score={data.overall_score} label={data.overall_label} color={data.overall_color} />
             {data.overall_narrative && (
-              <p className="mt-4 pt-4 text-xs text-[var(--ink)] leading-relaxed" style={{ borderTop: "1px solid var(--hairline)" }}>
+              <p className="mt-4 pt-4 text-[12.5px] text-[var(--ink)] leading-relaxed" style={{ borderTop: "1px solid var(--hairline)" }}>
                 {data.overall_narrative}
               </p>
             )}

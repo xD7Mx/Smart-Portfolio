@@ -17,7 +17,7 @@ export default function CollapsibleList({ label, count, children, className = ""
         {/* العدد يظهر عند الانسدال ويختفي عند الطيّ: رأس القائمة المطويّة
             يُقرأ اسماً واحداً، والعدد معلومةٌ عن محتواها فلا معنى لعرضه
             قبل فتحها. */}
-        {count != null && open && <span className="tag-b" style={{ fontSize: 10 }}>{count}</span>}
+        {count != null && open && <span className="tag-b" style={{ fontSize: 11.5 }}>{count}</span>}
         <ChevronDown size={16} className={"text-[var(--ink-muted)] ms-auto transition-transform duration-200 " + (open ? "rotate-180" : "")} />
       </button>
       {/* انسدال سلس: انتقال ارتفاع عبر grid-rows (0fr↔1fr) + شفافية */}

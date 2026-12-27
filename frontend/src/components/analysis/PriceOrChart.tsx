@@ -1,4 +1,5 @@
 import React from "react";
+import Seg from "../common/Seg";
 import PriceChart from "./PriceChart";
 import ProChart from "../chart/ProChart";
 import { useAppStore } from "../../store/appStore";
@@ -15,16 +16,16 @@ export default function PriceOrChart({ symbol }: { symbol: string }) {
   const pick = (v: "price" | "chart") => { setView(v); try { localStorage.setItem("sp_stock_view", v); } catch {} };
   return (
     <div className="space-y-2">
-      <div className="flex justify-start gap-1.5">
+      <Seg className="seg inline-flex seg-o">
         {([["price", "حركة السعر"], ["chart", "الرسم البياني"]] as const).map(([id, lbl]) => (
-          <button key={id} onClick={() => pick(id)} aria-pressed={view === id}
-            className={"seg-btn chip" + (view === id ? " on" : "")}>
+          <button key={id} type="button" onClick={() => pick(id)} aria-pressed={view === id}
+            className={"seg-btn" + (view === id ? " on" : "")}>
             {lbl}
           </button>
         ))}
-      </div>
+      </Seg>
       {view === "price" ? <PriceChart symbol={symbol} />
-        : <div className="card p-0 overflow-visible" data-role="stock-chart"><ProChart symbol={symbol} theme={theme === "light" ? "light" : "dark"} preset="stock" /></div>}
+        : <div className="card !p-0 overflow-visible" data-role="stock-chart"><ProChart symbol={symbol} theme={theme === "light" ? "light" : "dark"} preset="stock" /></div>}
     </div>
   );
 }

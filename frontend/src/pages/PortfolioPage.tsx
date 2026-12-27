@@ -1,8 +1,9 @@
+import Seg, { Tabs } from "../components/common/Seg";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SplitBanner } from "../components/portfolio/SplitBanner";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, TrendingUp, TrendingDown, ShoppingCart, X, SlidersHorizontal, Wallet, Scale, Columns3, RefreshCw, Coins, LayoutGrid, Briefcase, Newspaper, CalendarDays, GripVertical, Star, Shield, ChevronDown, AlertTriangle, Droplets, Save, RotateCcw } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, TrendingUp, TrendingDown, ShoppingCart, X, SlidersHorizontal, Wallet, Scale, Columns3, RefreshCw, Coins, LayoutGrid, Briefcase, Newspaper, CalendarDays, Shield, AlertTriangle, Droplets, Check, Save, RotateCcw } from "lucide-react";
 import { newTxKey, companiesApi, holdingsApi, transactionsApi, cashApi, allocationApi, portfolioApi, profileApi, goalsApi, marketApi } from "../services/api";
 import { yearsToGoal, yearsLabel } from "../utils/goal";
 import { useT } from "../i18n";
@@ -17,6 +18,7 @@ import { ShariaBadge, NumInput } from "../components/common/UI";
 import { WealthW, DASH_BLOCKS } from "../widgets/Widgets";
 import FlashPrice from "../components/common/FlashPrice";
 import LivePrice, { LiveValue } from "../components/common/LivePrice";
+import HoldingRow, { RowActions, FxLegacy } from "../components/portfolio/HoldingRow";
 import LiquidityTab from "../components/portfolio/LiquidityTab";
 import FundingSplit, { useFundingSplit } from "../components/portfolio/FundingSplit";
 import { isLostReply, saveErrorText } from "../lib/saveError";
@@ -47,7 +49,7 @@ function Greeting({ fallback }: { fallback: string }) {
         </div>
       )}
       <div className="min-w-0">
-        <h1 className="text-2xl font-medium text-[var(--ink)] truncate">{name ? `${greet}، ${name}` : fallback}</h1>
+        <h1 className="pg-t truncate">{name ? `${greet}، ${name}` : fallback}</h1>
 
       </div>
     </div>
@@ -112,14 +114,14 @@ function DashboardGrid() {
         <div className="flex items-center gap-2 flex-wrap mb-3">
           <LayoutGrid size={14} className="text-[var(--ink-muted)]" />
           {/* مبدّلٌ واحدٌ في التطبيق — لغةُ `.seg` نفسُها (D202). */}
-          <div className="seg inline-flex w-fit">
+          <Seg className="seg inline-flex w-fit">
             {Object.entries(layouts).map(([id, l]) => (
               <button key={id} onClick={() => setActiveLayout(id)} aria-pressed={activeLayout === id}
                 className={"seg-btn whitespace-nowrap" + (activeLayout === id ? " on" : "")}>
                 {l.name}
               </button>
             ))}
-          </div>
+          </Seg>
         </div>
       )}
       <div ref={box} className="dm" data-role="dash-main" data-drag={held ? "1" : undefined}>
@@ -152,12 +154,6 @@ const isUsd = (c: any) => c?.currency ? String(c.currency).toUpperCase() === "US
    لا تُستبدل برموز `--pos-ink/--neg-ink`: تلك للمعنى لا للتفريق، وقد
    أفسدت شريطَي «سابك» و«جرير» حين دخلت داخل `color-mix` في التدرّج
    فبطل التدرّج ولم يُرسم الشريطان أصلاً. */
-/* اللوحة الأساسية الأولى (ما قبل 3d96cf1) بترتيبها الأصلي، لكنْ بالرموز
-   لا بقيمٍ ثابتة: القيمة الثابتة لا تعرف المظهر ولا يطالها تغييرٌ لاحق.
-   وأُخرجت منها أحبار الدلالة التي كانت مدسوسةً في مواضع ٣ و٦: الأخضر
-   والأحمر هنا يقولان «القطاع رقم ٣» وهو معنًى لا يملكانه — والقاعدة
-   نفسها هي ما جعل الأشرطة تُقرأ صارخةً. */
-const COMPO_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)", "var(--chart-7)", "var(--chart-8)", "var(--chart-9)", "var(--chart-10)"];
 
 // ── Portfolio composition — colorful proportional strip of holdings by weight ──
 function CompositionCard({ holdings }: { holdings: any[] }) {
@@ -165,35 +161,25 @@ function CompositionCard({ holdings }: { holdings: any[] }) {
   const items = holdings
     .map((h: any) => ({
       name: lookupCompany(h.company?.symbol)?.name_ar || h.company?.name_ar || h.company?.name || h.company?.symbol,
-      symbol: h.company?.symbol,
-      value: h.current_value || 0,
+      symbol: h.company?.symbol, logo: h.company?.logo_url,
       pct: total ? (h.current_value || 0) / total * 100 : 0,
     }))
-    .sort((a, b) => b.value - a.value)
-    .map((it, i) => ({ ...it, color: COMPO_COLORS[i % COMPO_COLORS.length] }));
+    .sort((a, b) => b.pct - a.pct);
+  const top = Math.max(...items.map(i => i.pct), 1);
 
   return (
-    <div className="card">
-      <p className="card-title mb-4">تكوين المحفظة</p>
-      {/* Colorful proportional bar */}
-      <div className="flex w-full rounded-full overflow-hidden" style={{ height: 34 }}>
-        {items.map((it) => (
-          <div key={it.symbol} title={`${it.name} — ${it.pct.toFixed(1)}%`}
-            style={{ width: `${it.pct}%`, background: `linear-gradient(180deg, ${it.color}, ${it.color}cc)` }}
-            className="h-full transition-all hover:brightness-110" />
+    <section className="card" data-role="port-mix">
+      <h2 className="card-title">تكوين المحفظة</h2>
+      <ul className="mix">
+        {items.map((it, i) => (
+          <li key={it.symbol} style={{ "--at": i } as React.CSSProperties}>
+            <CompanyLogo symbol={it.symbol} size={30} logoUrl={it.logo} />
+            <p><span>{it.name}</span><b dir="ltr">{it.pct.toFixed(1)}%</b></p>
+            <div className="dm-bar"><i style={{ width: `${it.pct / top * 100}%` }} /></div>
+          </li>
         ))}
-      </div>
-      {/* دليل الشركات — ظاهر مباشرةً بلا قائمة منسدلة */}
-      <div className="grid grid-cols-2 gap-x-5 gap-y-2 mt-4">
-        {items.map((it) => (
-          <div key={it.symbol} className="flex items-center gap-2 text-[12.5px] min-w-0">
-            <span className="rounded-full shrink-0" style={{ width: 9, height: 9, background: it.color }} />
-            <span className="text-[var(--ink)] truncate flex-1">{it.name}</span>
-            <span className="font-bold text-[var(--ink)] shrink-0">{it.pct.toFixed(1)}%</span>
-          </div>
-        ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
 
@@ -228,10 +214,9 @@ function PerformanceColumnChart({ data, mode }: { data: { name: string; symbol: 
                   <div className="relative w-full rounded-t-lg overflow-hidden transition-transform duration-150"
                     style={{
                       height: `${barHeightPct}%`, minHeight: v !== 0 ? 4 : 0,
-                      background: `linear-gradient(180deg, color-mix(in srgb, ${color} 100%, white 25%) 0%, ${color} 60%, color-mix(in srgb, ${color} 100%, black 20%) 100%)`,
+                      background: color,
                       transform: hover === i ? "translateY(-2px)" : undefined,
                     }}>
-                    <div className="absolute top-0 inset-x-0 h-2/5" style={{ background: "transparent, transparent)" }} />
                   </div>
                 )}
               </div>
@@ -242,10 +227,9 @@ function PerformanceColumnChart({ data, mode }: { data: { name: string; symbol: 
                     <div className="relative w-full rounded-b-lg overflow-hidden transition-transform duration-150"
                       style={{
                         height: `${barHeightPct}%`, minHeight: v !== 0 ? 4 : 0,
-                        background: `linear-gradient(0deg, color-mix(in srgb, ${color} 100%, white 25%) 0%, ${color} 60%, color-mix(in srgb, ${color} 100%, black 20%) 100%)`,
+                        background: color,
                         transform: hover === i ? "translateY(2px)" : undefined,
                       }}>
-                      <div className="absolute bottom-0 inset-x-0 h-2/5" style={{ background: "transparent, transparent)" }} />
                     </div>
                   )}
                 </div>
@@ -263,7 +247,7 @@ function PerformanceColumnChart({ data, mode }: { data: { name: string; symbol: 
         })}
       </div>
       {hover !== null && (
-        <div className="absolute z-10 rounded-xl px-3 py-2 text-xs pointer-events-none whitespace-nowrap top-1 start-1"
+        <div className="absolute z-10 rounded-xl px-3 py-2 text-[12.5px] pointer-events-none whitespace-nowrap top-1 start-1"
           style={{ background: "var(--pop)", border: "1px solid var(--line)" }}>
           <p className="font-bold mb-0.5" style={{ color: "var(--tip-text)" }}>{data[hover].name}</p>
           {mode === "profit" ? (
@@ -307,18 +291,11 @@ function PortfolioCharts({ holdings }: { holdings: any[] }) {
       <div className="card">
         <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
           <p className="card-title">مقياس أداء الشركات</p>
-          <div className="flex gap-1">
-            <button onClick={() => setMode("profit")}
-              className={"px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all " +
-                (mode === "profit" ? " text-[var(--brand-ink)] border-[var(--brand)]" : "border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink)]")}>
-              الأرباح
-            </button>
-            <button onClick={() => setMode("yield")}
-              className={"px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all " +
-                (mode === "yield" ? " text-[var(--brand-ink)] border-[var(--brand)]" : "border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink)]")}>
-              التوزيعات
-            </button>
-          </div>
+          <Seg className="seg inline-flex">
+            {([["profit", "الأرباح"], ["yield", "التوزيعات"]] as const).map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={mode === k} className={"seg-btn" + (mode === k ? " on" : "")} onClick={() => setMode(k)}>{l}</button>
+            ))}
+          </Seg>
         </div>
         <PerformanceColumnChart data={chartData} mode={mode} />
       </div>
@@ -444,7 +421,7 @@ function CompanyModal({ company, onClose }: { company?: any; onClose: () => void
                     <CompanyLogo symbol={c.symbol} size={26} />
                     <span className="tag-b shrink-0">{c.symbol}</span>
                     <span className="text-[var(--ink)] text-sm font-semibold" dir={c.us ? "ltr" : undefined}>{c.name_ar}</span>
-                    <span className="text-[var(--ink-muted)] text-xs ms-auto">
+                    <span className="text-[var(--ink-muted)] text-[12.5px] ms-auto">
                       {c.us ? `السوق الأمريكي${c.exchange ? " · " + c.exchange : ""}` : `${c.name_en} · ${c.sector}`}
                     </span>
                   </button>
@@ -466,7 +443,7 @@ function CompanyModal({ company, onClose }: { company?: any; onClose: () => void
               <div className="input flex items-center gap-1 whitespace-nowrap overflow-hidden" data-role="co-market" aria-readonly="true">
                 <span>السوق الأمريكي</span>
                 {form.market && !["تداول", "نوماد", "السوق الموازية"].includes(form.market) && (
-                  <span className="text-[11px] text-[var(--ink-muted)] truncate" dir="ltr">· {form.market}</span>
+                  <span className="text-[12.5px] text-[var(--ink-muted)] truncate" dir="ltr">· {form.market}</span>
                 )}
               </div>
             ) : (
@@ -488,7 +465,7 @@ function CompanyModal({ company, onClose }: { company?: any; onClose: () => void
           </button>
           <button className="btn-ghost" onClick={onClose}>{t("common.cancel")}</button>
         </div>
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs">{t("common.error")}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-[12.5px]">{t("common.error")}</p>}
       </div>
     </Modal>
   );
@@ -646,21 +623,21 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
               المبلغ = round(سيولة) + round(إعادة)  ·  الأسهم = ⌊المبلغ ÷ السعر⌋
             ومتوسط التكلفة بمنزلتيه كما في صفحة الحيازات (23.66 لا 24):
             تقريبُه إلى رقمٍ صحيح يُخفي فرقاً يُحسب عليه قرار الشراء. */}
-        <div className="tx-context grid grid-cols-3 gap-2 text-center">
-          <div><p className="text-[10px] text-[var(--ink-muted)]">أسهمك</p><p className="text-xs font-bold text-[var(--ink)] tabular-nums">{fmt(holdingCtx?.total_shares ?? 0)}</p></div>
+        <div className="tx-context tx-c">
+          <div><p className="tx-l">أسهمك</p><p className="tx-v">{fmt(holdingCtx?.total_shares ?? 0)}</p></div>
           <div>
-            <p className="text-[10px] text-[var(--ink-muted)]">متوسط التكلفة</p>
-            <p className="text-xs font-bold text-[var(--ink)] tabular-nums" dir="ltr">{usd ? "$" : ""}{fmt2(avgNow)}</p>
+            <p className="tx-l">متوسط التكلفة</p>
+            <p className="tx-v" dir="ltr">{usd ? "$" : ""}{fmt2(avgNow)}</p>
             {/* المتوسطُ الجديد يظهر حين تُكتب الكميةُ والسعر — ولا يُعتمد إلا بالتأكيد */}
             {type === "BUY" && addQty > 0 && Number(f.price) > 0 && (
-              <p className="text-[10px] font-bold tabular-nums mt-0.5" dir="ltr" style={{ color: "var(--brand-ink)" }}
+              <p className="tx-v fade-in" dir="ltr" style={{ color: "var(--brand-ink)", fontSize: 13 }}
                  title="المتوسط بعد هذه العملية">← {usd ? "$" : ""}{fmt2(newAvgCost)}</p>
             )}
           </div>
-          <div>
-            <p className="text-[10px] text-[var(--ink-muted)]">نصيبه من التوازن</p>
+          <div className="tx-share">
+            <p className="tx-l">نصيبه من التوازن</p>
             {!myAlloc || !Number(myAlloc.target_weight) ? (
-              <p className="text-xs font-bold text-[var(--ink-muted)]">لم يُحدَّد</p>
+              <p className="tx-v" style={{ color: "var(--ink-muted)" }}>لم يُحدَّد</p>
             ) : (() => {
               const liq = Number(myAlloc.liquidity_share) || 0;
               const rei = Number(myAlloc.reinvest_share) || 0;
@@ -673,11 +650,11 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
               const row = (label: string, take: number | undefined, base: number, color: string) => {
                 const after = take != null ? Math.max(0, base - take) : base;
                 return (
-                  <div className="flex items-center justify-start gap-2 w-full rounded-md px-1 min-h-[22px]">
-                    <span className="text-[9.5px] text-[var(--ink-muted)]">{label}</span>
-                    <span className="text-[10px] font-bold tabular-nums" dir="ltr" style={{ color }}>
+                  <div>
+                    <span className="tx-l">{label}</span>
+                    <span className="tx-v" style={{ color }}>
                       {after !== base && (
-                        <span className="line-through opacity-60 me-1">{base.toLocaleString("en-US")}</span>
+                        <span className="line-through opacity-60 me-1.5">{base.toLocaleString("en-US")}</span>
                       )}
                       {after.toLocaleString("en-US")} سهم
                     </span>
@@ -685,10 +662,10 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
                 );
               };
               return (
-                <div className="space-y-0.5">
-                  <div className="flex items-center justify-start gap-2 px-1">
-                    <span className="text-[9.5px] text-[var(--ink-muted)]">المبلغ</span>
-                    <span className="text-[10px] font-bold tabular-nums" dir="ltr">{fmt(total)}</span>
+                <div className="tx-c">
+                  <div>
+                    <span className="tx-l">المبلغ</span>
+                    <span className="tx-v">{fmt(total)}</span>
                   </div>
                   {row("سيولة", sp?.liquidity_qty, shr(liq), "var(--pos-ink)")}
                   {row("إعادة استثمار", sp?.reinvest_qty, shr(rei), "var(--brand-ink)")}
@@ -698,13 +675,10 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
           </div>
         </div>
         <Field label={tr("port.txType")}>
-      <div className="grid grid-cols-3 gap-2">
+          <div className="tx-k">
             {TX_TYPES.map(t => (
-              <button key={t.id} onClick={() => changeType(t.id)}
-                className="py-2 rounded-xl text-xs font-bold transition-all"
-                style={type === t.id
-                  ? { background: mixA(t.color, 13), color: t.color }
-                  : { background: "transparent", color: "var(--ink-muted)" }}>
+              <button key={t.id} onClick={() => changeType(t.id)} aria-pressed={type === t.id}
+                style={type === t.id ? { background: mixA(t.color, 14), color: t.color } : undefined}>
                 {t.label}
               </button>
             ))}
@@ -727,7 +701,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
                 placeholder={fxNow?.rate ? String(Number(fxNow.rate)) : "3.75"} />
             </Field>
             {fxNow?.rate && !fxIn && (
-              <p className="text-[10px] text-[var(--ink-muted)] mt-1 tabular-nums" dir="rtl">
+              <p className="text-[12px] text-[var(--ink-muted)] mt-1 tabular-nums" dir="rtl">
                 سعرُ اليوم {Number(fxNow.rate)} · {fxNow.source_ar}
               </p>
             )}
@@ -745,8 +719,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
             {/* التجزئة تضرب كل أسهمك المملوكة وقتها. ومن يقرأ كمياته من تطبيق
                 الوسيط يقرأها مُجزَّأةً أصلاً، فتُضرب مرّتين وتفسد الحيازة صامتة.
                 إقرارٌ صريح بدل تخمينٍ يُفسد البيانات. */}
-            <div className="text-[11px] leading-relaxed rounded-xl p-3"
-              style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
+            <div className="sub text-[12.5px] leading-relaxed">
               <CheckBox checked={preSplitOk} onChange={setPreSplitOk} align="start" label={<>
               <span className="text-[var(--ink)]">
                 أُقرّ بأن كميات العمليات المسجَّلة قبل هذا التاريخ هي كميات <b>ما قبل التجزئة</b>.
@@ -771,7 +744,7 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
           <div className="panel rounded-xl p-3 text-sm flex items-center justify-between gap-3">
             <span className="text-[var(--ink-muted)]">متوسط التكلفة الجديد</span>
             <span className="text-[var(--brand-ink)] font-bold tabular-nums" dir="ltr">
-              {usd ? "$" + fmt2(newAvgCost) : fmt(newAvgCost)} <span className="text-[11px] text-[var(--ink-muted)]">(الآن {usd ? "$" + fmt2(avgNow) : fmt(avgNow)})</span>
+              {usd ? "$" + fmt2(newAvgCost) : fmt(newAvgCost)} <span className="text-[12.5px] text-[var(--ink-muted)]">(الآن {usd ? "$" + fmt2(avgNow) : fmt(avgNow)})</span>
             </span>
           </div>
         )}
@@ -788,8 +761,8 @@ function TransactionModal({ company, onClose, initial }: { company: any; onClose
           </button>
           <button className="btn-ghost" onClick={onClose}>{tr("common.cancel")}</button>
         </div>
-        {blockReason && baseValid && <p className="text-[var(--warn-ink)] text-xs">{blockReason}</p>}
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs fade-in" data-role="save-error">{saveErrorText(mutation.error, tr("common.error"))}</p>}
+        {blockReason && baseValid && <p className="text-[var(--warn-ink)] text-[12.5px]">{blockReason}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-[12.5px] fade-in" data-role="save-error">{saveErrorText(mutation.error, tr("common.error"))}</p>}
       </div>
     </Modal>
   );
@@ -843,7 +816,7 @@ function StatementModal({ onClose }: { onClose: () => void }) {
               <div className="kpi"><div className="kpi-lbl">رصيد ختامي</div><div className="kpi-val tabular-nums" dir="ltr">{fmt2(st.closing)}</div></div>
             </div>
             {!st.reconciled && (
-              <p className="text-xs font-bold text-[var(--warn-ink)]">
+              <p className="text-[12.5px] font-bold text-[var(--warn-ink)]">
                 مجموع الحركات منذ البداية (<span dir="ltr">{fmt2(st.ledger_total)}</span>) لا يساوي السيولة المخزَّنة (<span dir="ltr">{fmt2(st.stored_cash)}</span>) — توجد حركةٌ غير مقيَّدة.
               </p>
             )}
@@ -856,8 +829,8 @@ function StatementModal({ onClose }: { onClose: () => void }) {
                   {rows.map(r => (
                     <tr key={r.ref}>
                       <td className="td tabular-nums" dir="ltr">{r.at.slice(0, 10)}</td>
-                      <td className="td">{r.label}{r.quantity ? <span className="text-[var(--ink-muted)] text-[11px] tabular-nums"> · <span dir="ltr">{fmt2(r.quantity)} × {fmt2(r.price)}</span></span> : null}</td>
-                      <td className="td">{r.symbol ? <span className="tag-b" style={{fontSize: 10, padding: "2px 7px"}}>{r.symbol}</span> : null} {lookupCompany(r.symbol)?.name_ar || r.company || ""}</td>
+                      <td className="td">{r.label}{r.quantity ? <span className="text-[var(--ink-muted)] text-[12.5px] tabular-nums"> · <span dir="ltr">{fmt2(r.quantity)} × {fmt2(r.price)}</span></span> : null}</td>
+                      <td className="td">{r.symbol ? <span className="tag-b" style={{fontSize: 11.5, padding: "2px 7px"}}>{r.symbol}</span> : null} {lookupCompany(r.symbol)?.name_ar || r.company || ""}</td>
                       <td className="td tabular-nums text-[var(--neg-ink)]" dir="ltr">{money(r.debit)}</td>
                       <td className="td tabular-nums text-[var(--pos-ink)]" dir="ltr">{money(r.credit)}</td>
                       <td className="td tabular-nums font-semibold" dir="ltr">{fmt2(r.balance)}</td>
@@ -935,11 +908,11 @@ function CashModal({ onClose }: { onClose: () => void }) {
 
         {isOwner && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setMode("deposit")} className="py-2 rounded-xl text-sm font-bold border"
-                style={mode === "deposit" ? {background:"transparent",color:"var(--pos-ink)",borderColor:"color-mix(in srgb, var(--pos-ink) 40%, transparent)"} : {borderColor:"var(--hairline)",color:"var(--ink-muted)"}}>إيداع (ضخ)</button>
-              <button onClick={() => setMode("withdraw")} className="py-2 rounded-xl text-sm font-bold border"
-                style={mode === "withdraw" ? {background:"transparent",color:"var(--neg-ink)",borderColor:"color-mix(in srgb, var(--neg-ink) 40%, transparent)"} : {borderColor:"var(--hairline)",color:"var(--ink-muted)"}}>سحب</button>
+            <div className="tx-k" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+              <button onClick={() => setMode("deposit")} aria-pressed={mode === "deposit"}
+                style={mode === "deposit" ? { background: mixA("var(--pos-ink)", 14), color: "var(--pos-ink)" } : undefined}>إيداع (ضخ)</button>
+              <button onClick={() => setMode("withdraw")} aria-pressed={mode === "withdraw"}
+                style={mode === "withdraw" ? { background: mixA("var(--neg-ink)", 14), color: "var(--neg-ink)" } : undefined}>سحب</button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="المبلغ"><NumInput value={amount} onChange={setAmount} placeholder="0.00" /></Field>
@@ -948,34 +921,35 @@ function CashModal({ onClose }: { onClose: () => void }) {
             <div className="flex gap-3">
               <button className="btn-primary flex-1" onClick={() => mutation.mutate()} disabled={mutation.isPending || !(Number(amount) > 0)}>تأكيد</button>
             </div>
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs fade-in" data-role="save-error">{saveErrorText(mutation.error, "حدث خطأ")}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-[12.5px] fade-in" data-role="save-error">{saveErrorText(mutation.error, "حدث خطأ")}</p>}
           </>
         )}
 
         <div className="border-t border-[var(--hairline)] pt-3">
-          <p className="text-xs font-bold text-[var(--ink-muted)] mb-2">سجل حركة السيولة</p>
+          <h3 className="card-title mb-1">سجل حركة السيولة</h3>
           {histLoading ? (
             <div className="h-20 skeleton" />
           ) : history.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-4 text-center">لا توجد حركات مسجلة بعد</p>
+            <div className="empty-n">لا توجد حركات مسجّلة حالياً.</div>
           ) : (
-            <div className="space-y-1.5 max-h-64 overflow-auto">
+            <div className="max-h-72 overflow-auto">
               {history.map((it: any) => (
-                <div key={`${it.kind}-${it.id}`} className="flex items-center justify-between gap-2 p-2 rounded-lg panel">
+                <div key={`${it.kind}-${it.id}`} className="row-t flex items-center justify-between gap-2 py-2.5">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                    <p className="text-[14px] font-bold text-[var(--ink)] truncate">
                       {it.label}{it.company ? ` — ${it.company}` : ""}
                     </p>
-                    <p className="text-[10px] text-[var(--ink-muted)]">{it.date ? new Date(it.date).toLocaleString("en-GB") : "—"}</p>
+                    <p className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{it.date ? new Date(it.date).toLocaleDateString("en-GB") : "—"}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={"text-xs font-bold tabular-nums " + (it.amount >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>
+                    <span dir="ltr" className={"text-[15px] font-extrabold tabular-nums " + (it.amount >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>
                       {it.amount >= 0 ? "+" : ""}{fmt(it.amount)}
                     </span>
                     {isOwner && (
                       <button onClick={() => removeItem(it)} disabled={deleteLedgerMut.isPending || deleteTxMut.isPending}
-                        className="p-1 rounded-lg text-[var(--ink-muted)] hover:text-[var(--neg-ink)] transition-all">
-                        <Trash2 size={12} />
+                        aria-label="حذف الحركة"
+                        className="ico-b hover:text-[var(--neg-ink)]">
+                        <Trash2 size={15} />
                       </button>
                     )}
                   </div>
@@ -983,7 +957,7 @@ function CashModal({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {deleteErr && <p className="text-[var(--neg-ink)] text-xs mt-2 fade-in" data-role="delete-error">{saveErrorText(deleteErr, "تعذّر الحذف.")}</p>}
+          {deleteErr && <p className="text-[var(--neg-ink)] text-[12.5px] mt-2 fade-in" data-role="delete-error">{saveErrorText(deleteErr, "تعذّر الحذف.")}</p>}
         </div>
         <button className="btn-ghost w-full" onClick={onClose}>إغلاق</button>
       </div>
@@ -1013,14 +987,13 @@ function HoldingModal({ holding, onClose }: { holding: any; onClose: () => void 
           <Field label={usdNative ? "متوسط التكلفة بالدولار" : "متوسط التكلفة"}><NumInput value={avg} onChange={setAvg} /></Field>
         </div>
         {Number(qty) > 0 && Number(avg) > 0 && (
-          <div className="panel rounded-xl p-3 text-sm">
-            <span className="text-[var(--ink-muted)]">إجمالي المستثمر: </span>
-            <span className="text-[var(--ink)] font-bold">{(Number(qty) * Number(avg)).toLocaleString("en-US")}</span>
+          <div className="sub flex items-center justify-between gap-3 text-[13px] font-semibold">
+            <span className="text-[var(--ink-muted)]">إجمالي المستثمر</span>
+            <span className="text-[16px] text-[var(--ink)] font-extrabold tabular-nums" dir="ltr">{(Number(qty) * Number(avg)).toLocaleString("en-US")}</span>
           </div>
         )}
         {Math.abs(Number(holding.cost_basis_adjustment || 0)) > 0.01 && (
-          <div className="rounded-xl p-3 text-[11px] leading-relaxed"
-            style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
+          <div className="sub text-[12.5px] leading-relaxed">
             <span className="text-[var(--ink-muted)]">فارق تسوية محفوظ مقابل سجل العمليات: </span>
             <span className="font-bold tabular-nums text-[var(--ink)]" dir="ltr">
               {Number(holding.cost_basis_adjustment) > 0 ? "+" : ""}
@@ -1028,14 +1001,14 @@ function HoldingModal({ holding, onClose }: { holding: any; onClose: () => void 
             </span>
           </div>
         )}
-        <p className="text-[11px] text-[var(--warn-ink)]">تصحيحٌ للمركز وحده — لا يُنشئ عمليةً ولا يمسّ السيولة.</p>
+        <p className="text-[12.5px] text-[var(--warn-ink)]">تصحيحٌ للمركز وحده — لا يُنشئ عمليةً ولا يمسّ السيولة.</p>
         <div className="flex gap-3 pt-1">
           <button className="btn-primary flex-1" onClick={() => mutation.mutate()} disabled={mutation.isPending || !qty || !avg}>
             {mutation.isPending ? tr("common.saving") : tr("common.save")}
           </button>
           <button className="btn-ghost" onClick={onClose}>{tr("common.cancel")}</button>
         </div>
-        {mutation.isError && <p className="text-[var(--neg-ink)] text-xs">{tr("common.error")}</p>}
+        {mutation.isError && <p className="text-[var(--neg-ink)] text-[12.5px]">{tr("common.error")}</p>}
       </div>
     </Modal>
   );
@@ -1113,41 +1086,23 @@ function PortfolioMetricsCard() {
 
   return (
     <div className="card">
-      <div className="flex items-center gap-2 mb-3">
-        <TrendingUp size={15} className="text-[var(--brand-ink)]" />
+      <header className="card-h">
         <h2 className="card-title">المؤشرات المالية للمحفظة</h2>
-        <span className="text-[11px] text-[var(--ink-muted)] mr-auto">{m.companies_covered} شركة</span>
-      </div>
-      {/* **عائد المحفظة** — النسبة الموحّدة نفسها (صافي الربح ÷ إجمالي
-          المدفوع) التي يعرضها باند الثروة مبلغاً والأهداف شريطاً. رقمٌ واحد في
-          ثلاثة مواضع لا ثلاثة أرقام متقاربة، ونظيفٌ بلا تفصيلٍ تحته. */}
+        <span dir="ltr">{m.companies_covered}<span dir="rtl"> شركة</span></span>
+      </header>
+      {/* **عائد المحفظة** — النسبة الموحّدة نفسها (صافي الربح ÷ إجمالي المدفوع) التي يعرضها باند الثروة مبلغاً والأهداف شريطاً. */}
       {growth != null && (
-        <div className="rounded-xl p-3 mb-2.5"
-          style={{ background: "transparent", border: "1px solid var(--hairline)" }}>
-          <div className="text-[11px] font-semibold mb-0.5" style={{ color: "var(--ink-muted)" }}>عائد المحفظة</div>
-          <div className={"text-xl font-extrabold tabular-nums " + (growth >= 0 ? "profit" : "loss")} dir="ltr"
-            style={{ textAlign: "right" }}>
-            {(growth >= 0 ? "+" : "") + growth.toFixed(2)}%
-          </div>
-        </div>
+        <div className="lead-n" data-t={growth >= 0 ? "up" : "down"}><small>عائد المحفظة</small><b dir="ltr">{(growth >= 0 ? "+" : "") + growth.toFixed(2)}%</b></div>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <dl className="nums">
         {shown.map(c => (
-          <div key={c.lbl} className="kpi">
-            <div className="kpi-lbl">{c.lbl}</div>
-            {/* الرقم بمحاذاة اليمين كالتسمية فوقه: العربية تبدأ من اليمين،
-                و`dir=ltr` للرقم وحده كي تبقى الإشارة والنسبة في موضعهما. */}
-            <div className="kpi-val tabular-nums" dir="ltr" style={{ textAlign: "right", color: c.val == null ? "var(--ink-muted)" : c.color }}>{c.val ?? "—"}</div>
-          </div>
+          <div key={c.lbl}><dt>{c.lbl}</dt><dd style={{ color: c.val == null ? "var(--ink-muted)" : c.color }}><span dir="ltr">{c.val ?? "—"}</span></dd></div>
         ))}
-      </div>
+      </dl>
       {/* ‏D609: الوصولُ إلى الهدف بالعائد المركّب نفسِه — الرقمُ الذي يحكم به المستشار */}
       {goals?.million?.target > 0 && (
-        <div className="kpi mt-2 flex items-center justify-between gap-3">
-          <div className="kpi-lbl">الوصول إلى {Number(goals.million.target).toLocaleString("en-US")} بعائدك المركّب</div>
-          <div className="kpi-val tabular-nums" style={{ color: "var(--brand-ink)" }}>
-            {yearsLabel(yearsToGoal(goals.million.current, goals.million.target, m.cagr_pct))}</div>
-        </div>
+        <p className="line-n"><span>الوصول إلى <b dir="ltr">{Number(goals.million.target).toLocaleString("en-US")}</b> بعائدك المركّب</span>
+          <strong>{yearsLabel(yearsToGoal(goals.million.current, goals.million.target, m.cagr_pct))}</strong></p>
       )}
     </div>
   );
@@ -1184,40 +1139,38 @@ function TagAudit() {
   if (!items.length) return null;
 
   return (
-    <div className="rounded-xl p-3 mb-3"
-      style={{ background: "transparent", border: "1px solid var(--hairline)" }}>
+    <div className="pb-4 mb-4" style={{ borderBottom: "1px solid var(--hairline)" }}>
       <div className="flex items-center gap-2 flex-wrap">
         <AlertTriangle size={14} className="text-[var(--warn-ink)]" />
         <span className="text-[12.5px] font-bold text-[var(--warn-ink)]">
           {items.length} وسم إعادة استثمار يتجاوز رصيد الحوض وقت التنفيذ
         </span>
-        <button className="btn-ghost text-[11px] mr-auto" onClick={() => setOpen(o => !o)}>
+        <button className="btn-ghost text-[12.5px] mr-auto" onClick={() => setOpen(o => !o)}>
           {open ? "إخفاء" : "عرض التفاصيل"}
         </button>
       </div>
-      <p className="text-[11px] text-[var(--ink-muted)] mt-1.5">
+      <p className="text-[12.5px] text-[var(--ink-muted)] mt-1.5">
         الفائض المتعذّر <b className="text-[var(--warn-ink)] tabular-nums" dir="ltr">{fmt(data.total_excess)}</b>
       </p>
 
       {open && (
         <div className="mt-2.5 space-y-1.5">
           {items.map((it: any) => (
-            <div key={it.id} className="rounded-lg p-2 flex items-center gap-2 flex-wrap"
-              style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
+            <div key={it.id} className="py-2.5 flex items-center gap-3 flex-wrap" style={{ borderTop: "1px solid var(--hairline)" }}>
               <div className="min-w-0">
                 <p className="text-[12px] text-[var(--ink)] font-semibold">{it.company}</p>
-                <p className="text-[10.5px] text-[var(--ink-muted)]" dir="ltr">{it.date}</p>
+                <p className="text-[12px] text-[var(--ink-muted)]" dir="ltr">{it.date}</p>
               </div>
-              <div className="text-[10.5px] text-[var(--ink-muted)] leading-tight">
+              <div className="text-[12px] text-[var(--ink-muted)] leading-tight">
                 <p>المبلغ <span className="tabular-nums text-[var(--ink)]" dir="ltr">{fmt(it.amount)}</span></p>
                 <p>الحوض وقتها <span className="tabular-nums text-[var(--ink)]" dir="ltr">{fmt(it.pool_at_time)}</span></p>
               </div>
-              <div className="text-[10.5px] leading-tight">
+              <div className="text-[12px] leading-tight">
                 <p className="text-[var(--ink-muted)]">فائض متعذّر</p>
                 <p className="tabular-nums font-bold text-[var(--warn-ink)]" dir="ltr">{fmt(it.excess)}</p>
               </div>
               {isOwner && (
-                <button className="btn-ghost text-[11px] mr-auto"
+                <button className="btn-ghost text-[12.5px] mr-auto"
                   onClick={() => untag.mutate([it.id])} disabled={untag.isPending}>
                   أزِل الوسم
                 </button>
@@ -1471,14 +1424,11 @@ export function RebalanceCard() {
   return (
     <div className="card">
       <TagAudit />
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <Scale size={15} className="text-[var(--brand-ink)]" />
-          <h2 className="card-title">التوزيع النسبي</h2>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={"text-xs font-bold " + (Math.abs(sumTargets - deployTarget) < 0.01 ? "text-[var(--pos-ink)]" : "text-[var(--warn-ink)]")}>المجموع: {sumTargets.toFixed(1)}%</span>
-          <span className="flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+      <div className="card-h">
+        <h2 className="card-title">التوزيع النسبي</h2>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={"text-[12.5px] font-bold " + (Math.abs(sumTargets - deployTarget) < 0.01 ? "text-[var(--pos-ink)]" : "text-[var(--warn-ink)]")}>المجموع: <span dir="ltr">{sumTargets.toFixed(1)}%</span></span>
+          <span className="flex items-center gap-1 text-[12.5px] text-[var(--ink-muted)]">
             من
             {/* يُطبَّق عند ترك الحقل أو بالإدخال — لا مع كلّ ضغطة: «70» تُكتب
                 «7» أوّلاً، فإعادةُ التوزيع على سبعةٍ تمحو الأوزان قبل أن
@@ -1498,7 +1448,7 @@ export function RebalanceCard() {
             %
           </span>
           {retainedPct > 0 && (
-            <span className="text-xs text-[var(--ink-muted)] tabular-nums" dir="rtl">
+            <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums" dir="rtl">
               يبقى نقداً {retainedPct.toFixed(0)}%
             </span>
           )}
@@ -1522,17 +1472,17 @@ export function RebalanceCard() {
               الجملة — واسمه يبقى في `title` و`aria-label` لمن يقرأ بالصوت
               أو يقف عليه، فلا يضيع المعنى بضياع النصّ. */}
           <button
-            className={showProfit ? "btn-primary" : "btn-ghost"}
+            className="ico-b" aria-pressed={showProfit}
             title="تصفية ربح" aria-label="تصفية ربح"
             onClick={() => setShowProfit(s => !s)}
           >
-            <Coins size={15} />
+            <Coins size={17} />
           </button>
           {isOwner && (
-            <button className={hasUnsaved ? "btn-primary" : "btn-ghost"}
+            <button className="ico-b" aria-pressed={hasUnsaved}
               title="حفظ الأوزان" aria-label="حفظ الأوزان"
               onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-              <Save size={15} />
+              <Save size={17} />
             </button>
           )}
         </div>
@@ -1570,7 +1520,7 @@ export function RebalanceCard() {
                     <CompanyLogo symbol={it.symbol} size={22} />
                     <span className="min-w-0">
                       <span className="text-[var(--ink)] font-semibold text-[13px]">{it.name}</span>
-                      <span className="tag-b ms-1" style={{fontSize:10,padding:"2px 6px"}}>{it.symbol}</span>
+                      <span className="tag-b ms-1" style={{fontSize: 11.5,padding:"2px 6px"}}>{it.symbol}</span>
                     </span>
                     <ShariaBadge status={it.sharia_status} size={13} />
                   </button>
@@ -1596,33 +1546,33 @@ export function RebalanceCard() {
                       ولونُ النقصان يصير أمراً مفهوماً. ونقاطُ التجاوز في
                       التلميح: المبلغُ يقول كم، والنسبةُ تقول لماذا. */}
                   {tw <= 0
-                    ? <span className="text-[var(--ink-muted)] text-xs">لم تحدد</span>
+                    ? <span className="text-[var(--ink-muted)] text-[12.5px]">لم تحدد</span>
                     : side === "sell"
-                      ? <span className="text-[var(--neg-ink)] text-xs font-bold tabular-nums" dir="ltr"
+                      ? <span className="text-[var(--neg-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr"
                           title={`الوزن الحالي يتجاوز المستهدف بـ${excessPct.toFixed(1)} نقطة`}>
                           {fmt(totalAmount)} <span className="font-normal">بيع</span>
                         </span>
                       : totalAmount == null
-                        ? <span className="text-[var(--ink-muted)] text-xs" title="الفائض دون سعر سهم واحد">متوازنة</span>
-                        : <span className="text-[var(--ink)] text-xs font-bold tabular-nums" dir="ltr">{fmt(totalAmount)}</span>}
+                        ? <span className="text-[var(--ink-muted)] text-[12.5px]" title="الفائض دون سعر سهم واحد">متوازنة</span>
+                        : <span className="text-[var(--ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">{fmt(totalAmount)}</span>}
                 </td>
                 <td className="td text-start">
                   {tw > 0
                     ? <div>
-                        <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                        <span className="text-[var(--pos-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                           {shrOf(liquidityShare, it).toLocaleString("en-US")}
                         </span>
                       </div>
-                    : <span className="text-[var(--ink-muted)] text-xs">لم تحدد</span>}
+                    : <span className="text-[var(--ink-muted)] text-[12.5px]">لم تحدد</span>}
                 </td>
                 <td className="td text-start">
                   {tw > 0
                     ? <div>
-                        <span className="text-[var(--brand-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                        <span className="text-[var(--brand-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                           {shrOf(reinvestShare, it).toLocaleString("en-US")}
                         </span>
                       </div>
-                    : <span className="text-[var(--ink-muted)] text-xs">لم تحدد</span>}
+                    : <span className="text-[var(--ink-muted)] text-[12.5px]">لم تحدد</span>}
                 </td>
               </tr>
             );})}
@@ -1630,11 +1580,11 @@ export function RebalanceCard() {
           {totals.amount > 0 && (
             <tfoot>
               <tr style={{borderTop:"2px solid var(--hairline)"}}>
-                <td className="td text-start text-[var(--ink-muted)] text-xs font-semibold">المجموع</td>
+                <td className="td text-start text-[var(--ink-muted)] text-[12.5px] font-semibold">المجموع</td>
                 <td className="td" />
                 {/* تحت «القيمة»: مجموعُ قيمة المراكز — أساسُ الدخل المحسوب بجانبه. */}
                 <td className="td text-start">
-                  <span className="text-[var(--ink)] text-xs font-bold tabular-nums" dir="ltr">
+                  <span className="text-[var(--ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                     {fmt(items.reduce((s: number, it: any) => s + (Number(it.market_value) || 0), 0))}
                   </span>
                 </td>
@@ -1644,12 +1594,12 @@ export function RebalanceCard() {
                     <div className="leading-tight"
                          title={"دخلُ توزيعاتٍ سنويٌّ متوقَّع بأسعار اليوم"
                                 + (income.unknown ? ` — ${income.unknown} شركة بلا عائد معلوم، خارج الحساب` : "")}>
-                      <div className="text-[9.5px] text-[var(--ink-muted)]">توزيعات الآن</div>
-                      <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                      <div className="text-[12px] text-[var(--ink-muted)]">توزيعات الآن</div>
+                      <span className="text-[var(--pos-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                         {fmt(Math.round(income.now))}
                       </span>
                     </div>
-                  ) : <span className="text-[var(--ink-muted)] text-xs">غير متوفّر</span>}
+                  ) : <span className="text-[var(--ink-muted)] text-[12.5px]">غير متوفّر</span>}
                 </td>
                 {/* تحت «الوزن المستهدف»: معدّلُ العائد بهذه الأوزان، ودخلُها بعد التوظيف. */}
                 <td className="td text-start">
@@ -1657,27 +1607,27 @@ export function RebalanceCard() {
                     <div className="leading-tight"
                          title={"معدّل عائد التوزيعات مرجّحاً بالوزن المستهدف، ودخلُه بعد توظيف النقد"
                                  + (dyAgg.unknown ? ` — ${dyAgg.unknown} شركة بلا عائد معلوم` : "")}>
-                      <div className="text-[9.5px] text-[var(--ink-muted)]">
+                      <div className="text-[12px] text-[var(--ink-muted)]">
                         عند الهدف · {dyWeighted.toFixed(2)}%
                       </div>
-                      <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                      <span className="text-[var(--pos-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                         {fmt(Math.round(income.after))}
                       </span>
                     </div>
                   ) : (
-                    <span className="text-[var(--ink-muted)] text-xs">غير متوفّر</span>
+                    <span className="text-[var(--ink-muted)] text-[12.5px]">غير متوفّر</span>
                   )}
                 </td>
                 <td className="td text-start">
-                  <span className="text-[var(--ink)] text-xs font-bold tabular-nums" dir="ltr">{fmt(totals.amount)}</span>
+                  <span className="text-[var(--ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">{fmt(totals.amount)}</span>
                 </td>
                 <td className="td text-start">
-                  <span className="text-[var(--pos-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                  <span className="text-[var(--pos-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                     {totals.liqShares.toLocaleString("en-US")}
                   </span>
                 </td>
                 <td className="td text-start">
-                  <span className="text-[var(--brand-ink)] text-xs font-bold tabular-nums" dir="ltr">
+                  <span className="text-[var(--brand-ink)] text-[12.5px] font-bold tabular-nums" dir="ltr">
                     {totals.reiShares.toLocaleString("en-US")}
                   </span>
                 </td>
@@ -1691,7 +1641,7 @@ export function RebalanceCard() {
             وغرفة التداول. فصارت بطاقةً بنمطها: رأسٌ بالشعار والاسم والرمز وحقلُ الهدف، ثمّ شريطُ الوزن (الحاليّ مملوءاً
             والمستهدفُ علامةً عليه — بمقياسٍ واحدٍ للبطاقات كلّها فتُقارَن بالنظر، ويتحرّك مع الكتابة قبل الحفظ)، ثمّ ثلاثُ
             خاناتٍ بمكوّنٍ واحد: المبلغ ‎· أسهمٌ من السيولة ‎· أسهمٌ من إعادة الاستثمار. وتطلع متتابعةً بحركة. */}
-        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5" data-role="alloc-cards">
+        <div className="lg:hidden al-list" data-role="alloc-cards">
           {(() => {
             const scale = Math.max(1, ...items.map((x: any) =>
               Math.max(Number(x.current_weight) || 0, Number(val(x.company_id, x.target_weight)) || 0)));
@@ -1701,27 +1651,27 @@ export function RebalanceCard() {
               const sell = side === "sell";
               const amountTone = side === "sell" ? "var(--neg-ink)" : "var(--ink)";
               return (
-                <div key={it.company_id} data-role="alloc-card" className="card-rise rounded-2xl p-3 border border-[var(--hairline)] bg-[var(--surface)]"
+                <div key={it.company_id} data-role="alloc-card" className="al-row card-rise"
                   style={{ animationDelay: `${Math.min(i, 12) * 28}ms` }}>
                   <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2">
-                    <CompanyLogo symbol={it.symbol} size={34} />
+                    <CompanyLogo symbol={it.symbol} size={38} />
                     <button type="button" onClick={() => setSheet(it.symbol)} className="min-w-0 text-start min-h-[32px]"
                       title={`اعرض ورقة ${it.name}`}>
                       <span className="flex items-center gap-1.5 min-w-0">
                         <ShariaBadge status={it.sharia_status} size={12} />
-                        <span className="text-[var(--ink)] text-[13px] font-semibold truncate">{it.name}</span>
+                        <span className="text-[var(--ink)] text-[15px] font-extrabold truncate">{it.name}</span>
                       </span>
-                      <span className="block text-[10px] text-[var(--ink-muted)] truncate mt-0.5">
-                        <span className="text-[var(--brand-ink)] tabular-nums">{it.symbol}</span>
+                      <span className="block text-[12px] text-[var(--ink-muted)] truncate mt-0.5">
+                        <span className="tabular-nums">{it.symbol}</span>
                         {it.market_value ? <> · <span className="tabular-nums" dir="ltr">{fmt(it.market_value)}</span></> : null}
                       </span>
                     </button>
                     <div className="flex flex-col items-center gap-0.5 shrink-0">
-                      <span className="text-[9.5px] text-[var(--ink-muted)]">السعر</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">السعر</span>
                       {priceField(it, 62, false)}
                     </div>
                     <label className="flex flex-col items-center gap-0.5 shrink-0">
-                      <span className="text-[9.5px] text-[var(--ink-muted)]">الهدف %</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">الهدف %</span>
                       <input data-role="alloc-target" className="input tabular-nums text-center" style={{ width: 64, padding: "5px 6px" }}
                         type="text" inputMode="decimal" lang="en" dir="ltr" aria-label={`الوزن المستهدف لـ${it.name}`}
                         value={val(it.company_id, it.target_weight)}
@@ -1736,44 +1686,44 @@ export function RebalanceCard() {
                   {/* شريطُ الوزن: الحاليُّ مملوءٌ والمستهدفُ علامة — فالفجوةُ تُرى قبل أن تُقرأ */}
                   <div className="mt-3" data-role="alloc-bar"
                     title={tw > 0 ? `الحالي ${cw}% · الهدف ${tw}%${excessPct > 0 ? ` · فائض ${excessPct.toFixed(1)} نقطة` : ""}` : `الحالي ${cw}% · لم يُحدَّد هدف`}>
-                    <div className="flex items-center justify-between text-[10px] text-[var(--ink-muted)] mb-1">
+                    <div className="flex items-center justify-between text-[12px] text-[var(--ink-muted)] mb-1">
                       <span>الحالي <b className="text-[var(--ink)] tabular-nums" dir="ltr">{cw}%</b></span>
                       <span>الهدف <b className="tabular-nums" dir="ltr" style={{ color: tw > 0 ? "var(--brand-ink)" : "var(--ink-muted)" }}>{tw > 0 ? `${tw}%` : "—"}</b></span>
                     </div>
-                    <div className="wbar relative h-2 rounded-full" style={{ background: "color-mix(in srgb, var(--ink) 8%, transparent)" }}>
+                    <div className="wbar relative h-2 rounded-full" style={{ background: "var(--track)" }}>
                       <div className="wbar-fill absolute inset-y-0 rounded-full"
                         style={{ insetInlineStart: 0, width: `${Math.min(100, cw / scale * 100)}%`,
-                                 background: side === "sell" ? "color-mix(in srgb, var(--neg-ink) 45%, transparent)"
-                                                             : "color-mix(in srgb, var(--brand) 45%, transparent)" }} />
+                                 background: side === "sell" ? "var(--neg-ink)"
+                                                             : "linear-gradient(90deg, var(--brand-a), var(--brand-b))" }} />
                       {tw > 0 && (
                         <div className="wbar-mark absolute rounded-full"
                           style={{ insetInlineStart: `calc(${Math.min(100, tw / scale * 100)}% - 1.5px)`, top: -3, bottom: -3, width: 3,
-                                   background: "var(--brand-ink)" }} />
+                                   background: "var(--ink)", boxShadow: "0 0 0 2px var(--surface)" }} />
                       )}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-x-2 mt-3 pt-3 border-t border-[var(--hairline)]">
+                  <div className="grid grid-cols-3 gap-x-2 mt-3">
                     <div data-role="cell" className="min-w-0">
-                      <div className="text-[9.5px] text-[var(--ink-muted)] truncate">{side === "sell" ? "فائضٌ · بيع" : "المبلغ"}</div>
-                      <div className="text-[12.5px] font-bold tabular-nums mt-0.5 whitespace-nowrap" style={{ color: tw > 0 && totalAmount != null ? amountTone : "var(--ink-muted)" }}>
+                      <div className="text-[12.5px] text-[var(--ink-muted)]">{side === "sell" ? "فائضٌ · بيع" : "المبلغ"}</div>
+                      <div className="text-[15px] font-extrabold tabular-nums mt-0.5 whitespace-nowrap" style={{ color: tw > 0 && totalAmount != null ? amountTone : "var(--ink-muted)" }}>
                         {tw <= 0 ? "لم تحدد" : totalAmount == null ? "متوازنة" : <span dir="ltr">{fmt(totalAmount)}</span>}
                       </div>
                     </div>
                     {/* الفائضُ يُقال بأسهمه: «أسهمٌ للبيع» مكانَ صفرين من السيولة وإعادة الاستثمار — فالأسهمُ وحدةُ القرار */}
                     <div data-role="cell" className="min-w-0">
-                      <div className="text-[9.5px] text-[var(--ink-muted)] truncate">{sell ? "أسهمٌ للبيع" : "من السيولة"}</div>
-                      <div className="text-[12.5px] font-bold tabular-nums mt-0.5 whitespace-nowrap"
+                      <div className="text-[12.5px] text-[var(--ink-muted)]">{sell ? "أسهمٌ للبيع" : "من السيولة"}</div>
+                      <div className="text-[15px] font-extrabold tabular-nums mt-0.5 whitespace-nowrap"
                         style={{ color: tw <= 0 ? "var(--ink-muted)" : sell ? "var(--neg-ink)" : "var(--pos-ink)" }}>
                         {tw <= 0 ? "—"
-                          : sell ? <><span dir="ltr">{Math.abs(Number(totalShares) || 0).toLocaleString("en-US")}</span> <span className="text-[10px] font-normal">سهم</span></>
-                          : <><span dir="ltr">{shrOf(liquidityShare, it).toLocaleString("en-US")}</span> <span className="text-[10px] font-normal">سهم</span></>}
+                          : sell ? <><span dir="ltr">{Math.abs(Number(totalShares) || 0).toLocaleString("en-US")}</span> <span className="text-[12px] font-normal">سهم</span></>
+                          : <><span dir="ltr">{shrOf(liquidityShare, it).toLocaleString("en-US")}</span> <span className="text-[12px] font-normal">سهم</span></>}
                       </div>
                     </div>
                     <div data-role="cell" className="min-w-0">
-                      <div className="text-[9.5px] text-[var(--ink-muted)] truncate">إعادة استثمار</div>
-                      <div className="text-[12.5px] font-bold tabular-nums mt-0.5 whitespace-nowrap" style={{ color: tw > 0 && !sell ? "var(--brand-ink)" : "var(--ink-muted)" }}>
-                        {tw > 0 && !sell ? <><span dir="ltr">{shrOf(reinvestShare, it).toLocaleString("en-US")}</span> <span className="text-[10px] font-normal">سهم</span></> : "—"}
+                      <div className="text-[12.5px] text-[var(--ink-muted)]">إعادة استثمار</div>
+                      <div className="text-[15px] font-extrabold tabular-nums mt-0.5 whitespace-nowrap" style={{ color: tw > 0 && !sell ? "var(--brand-ink)" : "var(--ink-muted)" }}>
+                        {tw > 0 && !sell ? <><span dir="ltr">{shrOf(reinvestShare, it).toLocaleString("en-US")}</span> <span className="text-[12px] font-normal">سهم</span></> : "—"}
                       </div>
                     </div>
                   </div>
@@ -1783,24 +1733,23 @@ export function RebalanceCard() {
           })()}
           {/* بطاقةُ المجموع بالنمط نفسِه: ما يقوله tfoot في الحاسوب بعينه */}
           {totals.amount > 0 && (
-            <div data-role="alloc-total" className="card-rise md:col-span-2 rounded-2xl p-3"
-              style={{ background: "color-mix(in srgb, var(--brand) 7%, transparent)", border: "1px solid color-mix(in srgb, var(--brand) 22%, transparent)",
-                       animationDelay: `${Math.min(items.length, 12) * 28}ms` }}>
-              <div className="text-[11px] font-bold text-[var(--brand-ink)] mb-2">المجموع</div>
+            <div data-role="alloc-total" className="al-total card-rise"
+              style={{ animationDelay: `${Math.min(items.length, 12) * 28}ms` }}>
+              <b className="al-t">المجموع</b>
               <div className="grid grid-cols-3 gap-x-2">
                 <div className="min-w-0">
-                  <div className="text-[9.5px] text-[var(--ink-muted)] truncate">المبلغ الكلي</div>
-                  <div className="text-[13px] font-bold tabular-nums mt-0.5 text-[var(--ink)]" dir="ltr" style={{ textAlign: "right" }}>{fmt(totals.amount)}</div>
+                  <div className="text-[12.5px] text-[var(--ink-muted)]">المبلغ</div>
+                  <div className="text-[16px] font-black tabular-nums mt-0.5 text-[var(--ink)]" dir="ltr" style={{ textAlign: "right" }}>{fmt(totals.amount)}</div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[9.5px] text-[var(--ink-muted)] truncate">عائد التوزيعات عند الهدف</div>
-                  <div className="text-[13px] font-bold tabular-nums mt-0.5" style={{ color: dyWeighted != null ? "var(--pos-ink)" : "var(--ink-muted)" }}>
+                  <div className="text-[12.5px] text-[var(--ink-muted)]">عائد التوزيعات</div>
+                  <div className="text-[16px] font-black tabular-nums mt-0.5" style={{ color: dyWeighted != null ? "var(--pos-ink)" : "var(--ink-muted)" }}>
                     {dyWeighted != null ? <span dir="ltr">{dyWeighted.toFixed(2)}%</span> : "غير متوفّر"}
                   </div>
                 </div>
                 <div className="min-w-0" title={income.unknown ? `${income.unknown} شركة بلا عائد معلوم، خارج الحساب` : undefined}>
-                  <div className="text-[9.5px] text-[var(--ink-muted)] truncate">دخلٌ سنويٌّ بعد التوظيف</div>
-                  <div className="text-[13px] font-bold tabular-nums mt-0.5" style={{ color: income.after > 0 ? "var(--pos-ink)" : "var(--ink-muted)" }}>
+                  <div className="text-[12.5px] text-[var(--ink-muted)]">الدخل السنوي</div>
+                  <div className="text-[16px] font-black tabular-nums mt-0.5" style={{ color: income.after > 0 ? "var(--pos-ink)" : "var(--ink-muted)" }}>
                     {income.after > 0 ? <span dir="ltr">{fmt(Math.round(income.after))}</span> : "غير متوفّر"}
                   </div>
                 </div>
@@ -1820,16 +1769,15 @@ export function RebalanceCard() {
       </div>
 
       {showProfit && (
-        <div className="mt-4 rounded-xl p-4" style={{background:"transparent", border: "1px solid var(--hairline)"}}>
+        <div className="mt-4 pt-4 fade-in" style={{ borderTop: "1px solid var(--hairline)" }}>
           <div className="flex items-center gap-2 mb-3 flex-wrap">
-            <p className="text-[var(--warn-ink)] text-xs font-bold">تصفية ربح</p>
+            <p className="card-title">تصفية ربح</p>
             {/* العتبة هي القاعدة كلّها: مركزٌ بلغ ربحه العتبة قابلٌ للتصفية،
                 وما دونها لا. رقمٌ واحد يحكم التصفية الأولى والثانية والعاشرة. */}
-            <div className="flex items-center gap-1.5 rounded-lg ps-2.5 pe-1 py-1"
-              style={{ background: "transparent", border: "1px solid var(--hairline)" }}>
-              <span className="text-[11px] text-[var(--warn-ink)] whitespace-nowrap">العتبة %</span>
-              <NumInput className="text-[13px] font-bold tabular-nums bg-transparent border-0 outline-none text-[var(--ink)] p-0"
-                style={{ width: 46, textAlign: "start" }}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[12.5px] text-[var(--ink-muted)] whitespace-nowrap">العتبة %</span>
+              <NumInput className="input tabular-nums"
+                style={{ width: 60, padding: "5px 8px" }}
                 value={thrDraft}
                 onChange={(v: string) => setThrDraft(v)} />
               {Number(thrDraft) !== (profitData?.threshold_pct ?? 20) && (
@@ -1839,7 +1787,7 @@ export function RebalanceCard() {
               )}
             </div>
             {profitData && (
-              <span className="mr-auto text-[11px] text-[var(--ink-muted)]">
+              <span className="mr-auto text-[12.5px] text-[var(--ink-muted)]">
                 قابل للتصفية الآن: <span className="font-bold text-[var(--warn-ink)]">{profitData.eligible_count ?? 0}</span>
               </span>
             )}
@@ -1852,8 +1800,8 @@ export function RebalanceCard() {
               {([["حصيلة البيع", profitData.totals.proceeds, "text-[var(--ink)]"],
                  ["ربح محقّق",   profitData.totals.realized_if_sold, "profit"],
                  ["رأس مال عائد", profitData.totals.capital_returned, "text-[var(--ink-muted)]"]] as [string,number,string][]).map(([lbl, v, col]) => (
-                <div key={lbl} className="rounded-xl px-3 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
-                  <div className="text-[10px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</div>
+                <div key={lbl}>
+                  <div className="text-[12px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</div>
                   <div className={"text-base font-extrabold tabular-nums " + col} dir="ltr">{fmt(v)}</div>
                 </div>
               ))}
@@ -1863,39 +1811,36 @@ export function RebalanceCard() {
             /* بلا هذه الحالة يبقى «جارٍ التحميل» معلّقاً إلى الأبد عند أي
                فشل، فيبدو التطبيق عالقاً بلا سبب ظاهر ولا سبيل لإعادة المحاولة. */
             <div className="flex items-center gap-2">
-              <p className="text-[var(--neg-ink)] text-xs">تعذّر حساب التصفية.</p>
-              <button className="btn-ghost text-[11px]" onClick={() => refetchProfit()}>إعادة المحاولة</button>
+              <p className="text-[var(--neg-ink)] text-[12.5px]">تعذّر حساب التصفية.</p>
+              <button className="btn-ghost text-[12.5px]" onClick={() => refetchProfit()}>إعادة المحاولة</button>
             </div>
           ) : !profitData ? (
-            <p className="text-[var(--ink-muted)] text-xs">{profitLoading ? "جارٍ الحساب…" : "—"}</p>
+            <p className="text-[var(--ink-muted)] text-[12.5px]">{profitLoading ? "جارٍ الحساب…" : "—"}</p>
           ) : profitData.rows.length === 0 ? (
-            <p className="text-[var(--ink-muted)] text-xs">لا مراكز</p>
+            <p className="text-[var(--ink-muted)] text-[12.5px]">لا مراكز</p>
           ) : (
             /* بطاقة لكل شركة بهرمية صريحة بدل صفٍّ أفقي يحشر ستة حقول
                متساوية الحجم: الرقم المطلوب هنا واحد — كم سهماً أبيع لأقبض
                الربح وحده — فيتصدّر البطاقة، ويليه حجم الربح، وتُنزَل بيانات
                السعر إلى شبكة سفلية مصطفّة الأعمدة بين كل البطاقات فتُقارَن
                الشركات بالنظر رأسياً لا بقراءة كل سطر على حدة. */
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+            <div className="al-list grid grid-cols-1 lg:grid-cols-2 lg:gap-x-10">
               {profitData.rows.map((r: any) => (
-                <div key={r.company_id} className="rounded-xl p-3"
-                  style={{ background: "var(--panel)", border: "1px solid var(--hairline)" }}>
+                <div key={r.company_id} className="al-row">
                   <div className="flex items-center gap-2 mb-2.5 min-w-0 flex-wrap">
                     <span className="text-[var(--ink)] font-bold text-[13px] truncate">{r.name}</span>
-                    <span className="tag-b shrink-0" style={{fontSize:10,padding:"2px 6px"}}>{r.symbol}</span>
+                    <span className="tag-b shrink-0" style={{fontSize: 11.5,padding:"2px 6px"}}>{r.symbol}</span>
                     {/* الحكم صريحٌ على كل مركز — لا يُخفى غير القابل، فمعرفة
                         «كم ينقصه» جزءٌ من القرار كمعرفة أنه بلغ. */}
-                    <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded" style={r.eligible
-                      ? { background: "transparent", color: "var(--pos-ink)", border: "1px solid var(--hairline)" }
-                      : { background: "transparent", color: "var(--ink-muted)", border: "1px solid var(--line)" }}>
+                    <span className="shrink-0 text-[12px] font-semibold" style={{ color: r.eligible ? "var(--pos-ink)" : "var(--ink-muted)" }}>
                       {r.eligible ? "قابل للتصفية" : `دون العتبة · يلزمه ${(r.price_needed ?? 0).toFixed(2)}`}
                     </span>
                     {(r.prior_liquidations ?? 0) > 0 && (
-                      <span className="shrink-0 text-[10px] text-[var(--ink-muted)]">صُفّي {r.prior_liquidations}×</span>
+                      <span className="shrink-0 text-[12px] text-[var(--ink-muted)]">صُفّي {r.prior_liquidations}×</span>
                     )}
                     {/* عتبة هذه الشركة — فارغةٌ تعني وراثة العتبة العامة. */}
                     <span className="mr-auto shrink-0 flex items-center gap-1">
-                      <span className="text-[10px] text-[var(--ink-muted)]">عتبتها %</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">عتبتها %</span>
                       <NumInput className="input tabular-nums"
                         style={{ width: 52, padding: "2px 6px", fontSize: 11 }}
                         value={thrRow[r.company_id] ?? String(r.threshold_pct ?? "")}
@@ -1922,31 +1867,31 @@ export function RebalanceCard() {
 
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[10px] text-[var(--ink-muted)]">المتاح للتصفية</p>
+                      <p className="text-[12px] text-[var(--ink-muted)]">المتاح للتصفية</p>
                       <p className="text-lg font-extrabold tabular-nums leading-tight" dir="ltr"
                         style={{ color: r.eligible ? "var(--warn-ink)" : "var(--ink-muted)" }}>
                         {(r.eligible ? r.sellable_shares : 0).toLocaleString("en-US", {maximumFractionDigits:2})}
                       </p>
-                      <p className="text-[10px] text-[var(--ink-muted)] tabular-nums" dir="ltr">
+                      <p className="text-[12px] text-[var(--ink-muted)] tabular-nums" dir="ltr">
                         {r.shares_held.toLocaleString("en-US")} سهم مملوك
                       </p>
                     </div>
                     {/* العدّاد يتصدّر: هو الرقم القابل للحصاد الآن. والربح منذ
                         التأسيس تحته للسياق — سبق حصاد جزءٍ منه. */}
                     <div className="text-end shrink-0">
-                      <p className="text-[10px] text-[var(--ink-muted)]">
+                      <p className="text-[12px] text-[var(--ink-muted)]">
                         {r.reference_is_last_sale ? "منذ آخر تصفية" : "ربح ورقي غير محقّق"}
                       </p>
                       <p className="text-lg font-extrabold tabular-nums leading-tight" dir="ltr"
                         style={{ color: (r.since_profit ?? 0) > 0 ? "var(--pos-ink)" : "var(--ink-muted)" }}>
                         {fmt(r.since_profit ?? 0)}
                       </p>
-                      <p className="text-[10px] tabular-nums" dir="ltr"
+                      <p className="text-[12px] tabular-nums" dir="ltr"
                         style={{ color: (r.since_pct ?? 0) > 0 ? "var(--pos-ink)" : "var(--ink-muted)" }}>
                         {(r.since_pct ?? 0).toFixed(2)}%
                       </p>
                       {r.reference_is_last_sale && (
-                        <p className="text-[10px] text-[var(--ink-muted)] tabular-nums mt-0.5" dir="ltr">
+                        <p className="text-[12px] text-[var(--ink-muted)] tabular-nums mt-0.5" dir="ltr">
                           {fmt(r.unrealized_profit)} منذ التأسيس
                         </p>
                       )}
@@ -1959,16 +1904,16 @@ export function RebalanceCard() {
                       الشقّين صريحاً يمنع قراءة الحصيلة كأنها ربح محقّق. */}
                   <div className="mt-2.5 pt-2.5 border-t border-[var(--hairline)]">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-[10px] text-[var(--ink-muted)]">حصيلة البيع نقداً</span>
-                      <span className="text-xs font-bold text-[var(--ink)] tabular-nums" dir="ltr">{fmt(r.proceeds ?? 0)}</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">حصيلة البيع نقداً</span>
+                      <span className="text-[12.5px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{fmt(r.proceeds ?? 0)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[10px] text-[var(--ink-muted)]">منها ربح محقّق</span>
-                      <span className="text-xs font-bold profit tabular-nums" dir="ltr">{fmt(r.realized_if_sold ?? 0)}</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">منها ربح محقّق</span>
+                      <span className="text-[12.5px] font-bold profit tabular-nums" dir="ltr">{fmt(r.realized_if_sold ?? 0)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-[var(--ink-muted)]">ومنها رأس مال عائد</span>
-                      <span className="text-xs font-bold text-[var(--ink-muted)] tabular-nums" dir="ltr">{fmt(r.capital_returned ?? 0)}</span>
+                      <span className="text-[12px] text-[var(--ink-muted)]">ومنها رأس مال عائد</span>
+                      <span className="text-[12.5px] font-bold text-[var(--ink-muted)] tabular-nums" dir="ltr">{fmt(r.capital_returned ?? 0)}</span>
                     </div>
                   </div>
 
@@ -1978,8 +1923,8 @@ export function RebalanceCard() {
                        ["آخر إغلاق",     (r.last_price ?? 0).toFixed(2)],
                        ["الربح للسهم",   (r.profit_per_share ?? 0).toFixed(2)]] as [string,string][]).map(([lbl, v], i) => (
                       <div key={lbl}>
-                        <p className="text-[10px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</p>
-                        <p className={"text-xs font-bold tabular-nums " + (i === 2 ? "profit" : "text-[var(--ink)]")} dir="ltr">{v}</p>
+                        <p className="text-[12px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</p>
+                        <p className={"text-[12.5px] font-bold tabular-nums " + (i === 2 ? "profit" : "text-[var(--ink)]")} dir="ltr">{v}</p>
                       </div>
                     ))}
                   </div>
@@ -1994,6 +1939,16 @@ export function RebalanceCard() {
 }
 
 // ── Main Page ─────────────────────────────────────────────────
+const PORT_TABS = [
+  { id: "holdings", label: "الحيازات", Icon: Briefcase }, { id: "dashboard", label: "لوحة التحكم", Icon: LayoutGrid },
+  { id: "governance", label: "الحوكمة", Icon: Shield }, { id: "portfolioNews", label: "الأخبار", Icon: Newspaper },
+  { id: "portfolioCalendar", label: "المفكرة", Icon: CalendarDays },
+] as const;
+const DASH_TABS = [
+  { id: "grid", label: "الرئيسي", Icon: LayoutGrid }, { id: "rebalance", label: "التوزيع النسبي", Icon: Scale },
+  { id: "liquidity", label: "إدارة السيولة", Icon: Droplets },
+] as const;
+
 export default function PortfolioPage() {
   const t = useT();
   const qc = useQueryClient();
@@ -2168,7 +2123,7 @@ export default function PortfolioPage() {
     style: dragId === cid
       ? { touchAction: "none" as const, cursor: "grabbing" as const,
           background: "transparent",
-          boxShadow: "inset 0 0 0 1px rgba(56,189,248,.45)" }
+          boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--brand-ink) 45%, transparent)" }
       : { touchAction: dragId != null ? ("none" as const) : undefined },
   });
 
@@ -2201,6 +2156,8 @@ export default function PortfolioPage() {
     if (held) navigate(`/portfolio/${held.company?.id}`);
     else setSheetSymbol(c.symbol);
   };
+
+  const actionsOf = (h: any) => ({ trade: () => setTxComp(h.company), shares: () => setEditHold(h), edit: () => setEditComp(h.company), remove: () => setDelComp(h.company) });
 
   if (isLoading) return (
     <div className="space-y-5 fade-in">
@@ -2260,9 +2217,9 @@ export default function PortfolioPage() {
                   onMouseDown={() => goToSearchResult(c)}>
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="text-[var(--ink)] text-[13px] font-semibold truncate">{c.name_ar || c.name_en}</span>
-                    {!held && <span className="text-[9.5px] text-[var(--ink-muted)] shrink-0">(غير مملوكة — عرض التحليل)</span>}
+                    {!held && <span className="text-[12px] text-[var(--ink-muted)] shrink-0">(غير مملوكة — عرض التحليل)</span>}
                   </span>
-                  <span className="tag-b shrink-0" style={{fontSize:10}}>{c.symbol}</span>
+                  <span className="tag-b shrink-0" style={{fontSize: 11.5}}>{c.symbol}</span>
                 </button>
               );
             })}
@@ -2270,74 +2227,9 @@ export default function PortfolioPage() {
         )}
       </div>
 
-      {/* Tabs — under the search box. Mobile: centered icon-top strip.
-          Desktop: icon + label side by side, each button stretching to fill
-          the row evenly for a balanced, fuller look. */}
-      <nav ref={tabsRef} className="flex gap-2 justify-stretch pb-1" style={{ scrollbarWidth: "none" }}>
-        {([
-          ["holdings", "الحيازات", Briefcase],
-          ["dashboard", "لوحة التحكم", LayoutGrid],
-          ["governance", "الحوكمة", Shield],
-          ["portfolioNews", "الأخبار", Newspaper],
-          ["portfolioCalendar", "المفكرة", CalendarDays],
-        ] as const).map(([id, label, Icon]) => (
-          <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
-            /* ══ أزرارٌ بلا إطار ══
-               كانت تحمل `--field-line` وهو إطارُ الحقول: أسودُ ‎#2f2f2f في
-               المظهر الفاتح. وهو صوابٌ لحقلٍ يُكتب فيه — الإطار يرسم حدود
-               ما يُملأ — وثِقلٌ على زرٍّ لا يُملأ شيئاً. وخمسةُ أزرارٍ
-               متجاورة بإطارٍ أسود تصنع شبكةً من الخطوط أثقل من محتواها.
-               فالإطار يسقط، ويحمل التمييزَ ما هو أهدأ منه: أرضيةٌ مصبوغة
-               للمفعَّل، وشفافيةٌ لغيره. */
-            className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 flex-1 min-w-0 px-1.5 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] md:text-sm transition-colors"
-            style={tab === id
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <Icon size={18} className="md:w-4 md:h-4 shrink-0" />
-            <span className="whitespace-nowrap">{label}</span>
-          </button>
-        ))}
-      </nav>
+      <Tabs ref={tabsRef} label="أقسام المحفظة" value={tab} onChange={setTab} items={PORT_TABS} />
 
-      {/* ثلاثة أزرارٍ في صفٍّ واحد بأعمدةٍ متساوية — من اليمين إلى اليسار،
-          يملأ السطر تماماً بلا زائدٍ ولا ناقص. وكان `grid-cols-2` على الجوّال
-          يترك الثالث وحده في سطرٍ ثانٍ بعرض النصف. */}
-      {/* ══ تبويباتٌ فرعية بلغة التطبيق ══ (بأمر المالك)
-          كانت وحدها تحمل أرضيةً للخامل (‏--surface) وإطاراً للمفعَّل —
-          لغةٌ ثالثة بين أزرار التطبيق. وأزرارُ التطبيق أهدأ: أرضيةٌ
-          مصبوغة بـ12٪ من لون الهوية للمفعَّل، وشفافيةٌ تامّة لغيره، بلا
-          إطارٍ في الحالين. فوُحِّدت هذه معها حرفياً. */}
-      {tab === "dashboard" && (
-        <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => setDashSubTab("grid")}
-            aria-pressed={dashSubTab === "grid"}
-            className={"flex-1 min-w-0 flex items-center justify-center gap-1 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs whitespace-nowrap transition-colors "
-              + (dashSubTab === "grid" ? "font-bold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]")}
-            style={dashSubTab === "grid"
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <LayoutGrid size={14} /> الرئيسي
-          </button>
-          <button onClick={() => setDashSubTab("rebalance")}
-            aria-pressed={dashSubTab === "rebalance"}
-            className={"flex-1 min-w-0 flex items-center justify-center gap-1 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs whitespace-nowrap transition-colors "
-              + (dashSubTab === "rebalance" ? "font-bold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]")}
-            style={dashSubTab === "rebalance"
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <Scale size={14} /> التوزيع النسبي
-          </button>
-          <button onClick={() => setDashSubTab("liquidity")}
-            aria-pressed={dashSubTab === "liquidity"}
-            className={"flex-1 min-w-0 flex items-center justify-center gap-1 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs whitespace-nowrap transition-colors "
-              + (dashSubTab === "liquidity" ? "font-bold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]")}
-            style={dashSubTab === "liquidity"
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <Droplets size={14} /> إدارة السيولة
-          </button>
-        </div>
-      )}
+      {tab === "dashboard" && <Tabs sub label="أقسام لوحة التحكم" value={dashSubTab} onChange={setDashSubTab} items={DASH_TABS} />}
 
       {/* تبقى مركّبةً مخفيّةً عند غيرها من التبويبات — فتعود فوراً بلا إعادة بناءٍ ولا جلب. */}
       <div style={{ display: tab === "dashboard" && dashSubTab === "grid" ? undefined : "none" }}>
@@ -2355,37 +2247,24 @@ export default function PortfolioPage() {
 
       {tab !== "holdings" ? null : (
       <>
-      {/* Table */}
-      <div className="card overflow-x-auto p-0 relative !mt-2">
-        {/* ══ زرُّ الأعمدة على سطر الشركة الأولى ══ (بأمر المالك · D533)
-            كان صفّاً وحده فوق القائمة يفتح فراغاً بين التبويبات وأوّل شركة. */}
-        <div className="absolute end-2.5 z-20 top-[36px] lg:top-2">
-          <button className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--field)] transition-all"
-            title="تخصيص الأعمدة" onClick={() => setColsOpen(o => !o)}>
-            <Columns3 size={15} />
-          </button>
+      <div className="card hold-list">
+        <header className="hold-h">
+          <h2 className="card-title">الحيازات <small dir="ltr">{filtered.length}</small></h2>
+          <button type="button" className="ico-b" title="تخصيص الأعمدة" aria-label="تخصيص الأعمدة" aria-expanded={colsOpen} onClick={() => setColsOpen(o => !o)}><Columns3 size={17} /></button>
           {colsOpen && (
-            <div className="absolute top-9 end-3 z-30 rounded-xl p-2 shadow-2xl"
-              style={{background:"var(--pop)", border:"1px solid var(--line)", minWidth: 170}}>
+            <div className="pop-menu">
               {([["sector", t("common.sector")], ["shares", t("port.shares")], ["avgCost", t("port.avgCost")],
                  ["lastPrice", "آخر سعر"], ["marketValue", t("port.marketValue")],
                  ["pnl", t("common.pnl")], ["dividends", "عائد التوزيعات"], ["actions", t("common.actions")]] as const).map(([id, label]) => (
-                <button key={id} className="w-full flex items-center justify-between gap-3 px-2 py-1.5 rounded-lg hover:bg-[var(--field)] text-xs text-[var(--ink)]"
-                  onClick={() => togglePortfolioCol(id)}>
-                  {label}
-                  {/* اللون بأسلوب صريح لا بصنف text-[var(--ink)]: القاعدة العامة
-                      html.light .text-[var(--ink)] تقلبه إلى داكن فيظهر أسود على
-                      الأزرق في المظهر الفاتح. */}
-                  <span className="w-3.5 h-3.5 rounded flex items-center justify-center text-[9.5px] font-bold"
-                    style={cols[id] ? { background: "var(--chart-1)", color: "#ffffff" } : { background: "var(--line)" }}>
-                    {cols[id] ? "✓" : ""}
-                  </span>
+                <button key={id} type="button" role="menuitemcheckbox" aria-checked={!!cols[id]} onClick={() => togglePortfolioCol(id)}>
+                  {label}<i>{cols[id] ? <Check size={13} strokeWidth={3} /> : null}</i>
                 </button>
               ))}
             </div>
           )}
-        </div>
-        <table className="w-full hidden lg:table">
+        </header>
+        <div className="hidden lg:block overflow-x-auto">
+        <table className="w-full">
           <thead>
             <tr className="border-b border-[var(--hairline)]">
               <th className="th text-start">{t("common.company")}</th>
@@ -2414,31 +2293,23 @@ export default function PortfolioPage() {
                 <tr key={h.id} className="hover:bg-[var(--field)] transition-colors group"
                   {...dragProps(h.company_id ?? h.company?.id)}>
                   <td className="td">
-                    <button onClick={() => navigate("/portfolio/" + h.company?.id)} className="text-start hover:opacity-80 transition-opacity">
+                    <button type="button" onClick={() => navigate("/portfolio/" + h.company?.id)} className="hc-co" dir="rtl">
                       {(() => {
                         const dir = lookupCompany(h.company?.symbol);
                         const ar = dir?.name_ar || h.company?.name_ar || h.company?.name;
                         const en = dir?.name_en || (h.company?.name !== ar ? h.company?.name : "");
-                        return (
-                          <div className="flex items-center gap-2.5 flex-wrap">
-                            <CompanyLogo symbol={h.company?.symbol} color={h.company?.color} size={30} logoUrl={h.company?.logo_url} />
-                            <ShariaBadge status={h.company?.sharia_status} />
-                            <span className="text-[var(--ink)] font-bold text-[13px]">{ar}</span>
-                            <span className="tag-b" style={{fontSize: 10, padding: "2px 7px"}}>{h.company?.symbol}</span>
-                            {en && <span className="text-[var(--ink-muted)] text-[11px]" dir="ltr">{en}</span>}
-                            {h.fx_legacy && (
-                              <span className="tag-a" data-role="hold-fx-legacy" style={{fontSize: 10, padding: "2px 7px"}}
-                                title="عملياتٌ بالدولار سُجّلت قبل دعم العملة بلا سعر صرف، فأرقامُها كما سُجّلت — أكمِل سعرَ صرف كلٍّ منها من «تحرير العملية» في صفحة الشركة">
-                                سعرُ الصرف ناقص
-                              </span>
-                            )}
-                          </div>
-                        );
+                        return (<>
+                          <CompanyLogo symbol={h.company?.symbol} color={h.company?.color} size={36} logoUrl={h.company?.logo_url} />
+                          <span><b>{ar}</b>
+                            <small><i dir="ltr">{h.company?.symbol}</i>{en && <> · <i dir="ltr">{en}</i></>} <ShariaBadge status={h.company?.sharia_status} size={14} /></small>
+                            {h.fx_legacy && <FxLegacy />}
+                          </span>
+                        </>);
                       })()}
                     </button>
                   </td>
                   {cols.sector && <td className="td">
-                    <span className="tag-b">{h.company?.sector || "—"}</span>
+                    <span className="text-[var(--ink-muted)]">{h.company?.sector || "—"}</span>
                   </td>}
                   {cols.shares && <td className="td text-[var(--ink)]">{h.total_shares?.toLocaleString("en-US") ?? "—"}</td>}
                   {cols.avgCost && <td className="td text-[var(--ink)]" dir={usdRow ? "ltr" : undefined}>{avgShown}</td>}
@@ -2447,7 +2318,7 @@ export default function PortfolioPage() {
                         يصل دفعٌ — مكوّنٌ واحدٌ لكلّ الشاشات (D330). */}
                     {usdRow ? (
                       <span dir="ltr" className="inline-flex items-baseline gap-0.5" data-role="hold-usd-price">
-                        <span className="text-[var(--ink-muted)] text-[11px]">$</span>
+                        <span className="text-[var(--ink-muted)] text-[12.5px]">$</span>
                         <LivePrice symbol={h.company?.symbol || h.symbol} fallback={h.last_price} />
                       </span>
                     ) : (
@@ -2469,230 +2340,33 @@ export default function PortfolioPage() {
                       متساوية العرض فتصطفّ الصفوف عمودياً، و`dir=ltr` يثبّت
                       ترتيب السهم والإشارة فلا ينقلبان في RTL. */}
                   {cols.pnl && <td className="td">
-                    <div className="leading-tight">
-                      <p className={"text-sm font-semibold tabular-nums whitespace-nowrap " + (pnl >= 0 ? "profit" : "loss")}
-                        dir="ltr">{pnl >= 0 ? "+" : ""}{fmt(pnl)}</p>
-                      <p className={"text-[11px] tabular-nums whitespace-nowrap mt-0.5 flex items-center gap-1 " + (pnl >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}
-                        dir="ltr">
-                        {pnlPct.toFixed(2)}%
-                        {pnl >= 0 ? <TrendingUp size={11} className="shrink-0" /> : <TrendingDown size={11} className="shrink-0" />}
-                      </p>
+                    <div className="td-two" data-t={pnl >= 0 ? "up" : "down"}>
+                      <b dir="ltr">{pnl >= 0 ? "+" : ""}{fmt(pnl)}</b><small dir="ltr">{pnlPct.toFixed(2)}%</small>
                     </div>
                   </td>}
                   {cols.dividends && <td className="td">
                     {h.total_dividends_received > 0
-                      ? <span className="tag-g">+{fmt(h.total_dividends_received)} · {divPct.toFixed(2)}%</span>
-                      : <span className="text-[var(--ink-muted)] text-xs">—</span>}
+                      ? <div className="td-two" data-t="up"><b dir="ltr">+{fmt(h.total_dividends_received)}</b><small dir="ltr">{divPct.toFixed(2)}%</small></div>
+                      : <span className="text-[var(--ink-muted)]">—</span>}
                   </td>}
                   {cols.actions && <td className="td">
-                    {!isOwner ? <span className="text-[var(--ink-muted)] text-xs">—</span> : <div className="flex items-center gap-1">
-                      <button onClick={() => setTxComp(h.company)} title="شراء/بيع"
-                        className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--brand-ink)] transition-all">
-                        <ShoppingCart size={14} />
-                      </button>
-                      <button onClick={() => setEditHold(h)} title="تعديل الأسهم/التكلفة"
-                        className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--brand-ink)] transition-all">
-                        <SlidersHorizontal size={14} />
-                      </button>
-                      <button onClick={() => setEditComp(h.company)} title="تعديل"
-                        className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--warn-ink)] transition-all">
-                        <Pencil size={14} />
-                      </button>
-                      <button onClick={() => setDelComp(h.company)} title="حذف"
-                        className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--neg-ink)] transition-all">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>}
+                    {isOwner ? <RowActions on={actionsOf(h)} /> : <span className="text-[var(--ink-muted)]">—</span>}
                   </td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
 
-        {/* Mobile: one card per company instead of a cramped wide table */}
-        <div className="lg:hidden divide-y" style={{ borderColor: "var(--hairline)" }}>
-          {filtered.length === 0 && (
-            <div className="text-center text-[var(--ink-muted)] py-10 text-sm">{t("port.empty")}</div>
-          )}
-          {filtered.map((h: any) => {
-            const pnl    = (h.current_value || 0) - (h.total_cost || 0);
-            const pnlPct = h.total_cost ? (pnl / h.total_cost) * 100 : 0;
-            const avgCost = h.total_shares ? (h.total_cost / h.total_shares) : 0;
-            const usdRow = isUsd(h.company);                         // ‏D789
-            const avgShown = usdRow && h.average_cost_native != null ? "$" + fmt2(h.average_cost_native) : fmt2(avgCost);
-            const divPct = h.total_cost ? (h.total_dividends_received || 0) / h.total_cost * 100 : 0;
-            const dir = lookupCompany(h.company?.symbol);
-            const ar = dir?.name_ar || h.company?.name_ar || h.company?.name;
-
-            /* بأمر المالك (D478): كلُّ شركةٍ في المحفظة ببطاقتها الكاملة كما في
-               جدول الحاسوب — لا تُطوى في سطرِ «مركز مغلق». */
-
-            return (
-              <div key={h.id} className="p-3.5 space-y-3" {...dragProps(h.company_id ?? h.company?.id)}>
-                <div className="flex items-center justify-between gap-2">
-                  <button onClick={() => navigate("/portfolio/" + h.company?.id)} className="flex items-center gap-2 min-w-0 text-start">
-                    <CompanyLogo symbol={h.company?.symbol} color={h.company?.color} size={32} logoUrl={h.company?.logo_url} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <ShariaBadge status={h.company?.sharia_status} />
-                        <span className="text-[var(--ink)] font-bold text-[13px] truncate">{ar}</span>
-                        <span className="tag-b" style={{fontSize: 10, padding: "2px 7px"}}>{h.company?.symbol}</span>
-                        {h.fx_legacy && (
-                          <span className="tag-a" data-role="hold-fx-legacy" style={{fontSize: 10, padding: "2px 7px"}}
-                            title="عملياتٌ بالدولار سُجّلت قبل دعم العملة بلا سعر صرف، فأرقامُها كما سُجّلت — أكمِل سعرَ صرف كلٍّ منها من «تحرير العملية» في صفحة الشركة">
-                            سعرُ الصرف ناقص
-                          </span>
-                        )}
-                      </div>
-                      {cols.sector && h.company?.sector && <span className="text-[var(--ink-muted)] text-[11px]">{h.company.sector}</span>}
-                    </div>
-                  </button>
-                </div>
-
-                {/* شكلٌ واحد لكل الخانات: سطر التسمية فوق سطر الرقم، والرقم
-                    بحجمه الطبيعي، والاثنان بمحاذاة اليمين — مكان بداية القراءة
-                    في العربية. توحيد الشكل هو ما يجعل الشبكة تُقرأ عمودياً بلا
-                    تفاوت، والتسمية في سطرها تتّسع كاملةً فلا يلتفّ رقمٌ ولا
-                    تتمدّد البطاقة أفقياً: العرض من الشبكة لا من المحتوى. */}
-                <div className="grid gap-x-1.5 gap-y-2 text-xs items-center"
-                  style={{ gridTemplateColumns: "1fr auto 1fr" }}>
-                  {cols.shares && (
-                    <div className="min-w-0 text-right" style={{ gridColumn: 1, gridRow: 1 }}>
-                      <span className="block text-[10px] text-[var(--ink-muted)] leading-tight whitespace-nowrap">عدد الأسهم :</span>
-                      <span className="block whitespace-nowrap text-[var(--ink)] font-semibold tabular-nums">{h.total_shares?.toLocaleString("en-US") ?? "—"}</span>
-                    </div>
-                  )}
-                  {/* **آخر سعر في القلب** — بين الأربعة، في إطارٍ قائم الزوايا
-                      يفصله عنها بلا أن يُقلّدها: هو سؤال اللحظة، وهي حساب
-                      الرحلة.
-                      ويتلوّن بتغيّر اليوم عن إغلاق أمس لا بربحك الكلّي؛ وغياب
-                      التغيّر يعني رماديّاً بلا لون — لا أخضرَ ثباتٍ مُختلَق. */}
-                  {/* ══ «آخر سعر» على الجوال ══ (بأمر المالك)
-                      كانت الكلمة **داخل** الإطار فتأكل ثلثه وتُكبّره بلا داعٍ،
-                      وهي تسمية لا قيمة. فخرجت إلى الصفّ كسائر التسميات، وبقي
-                      الإطار للرقم ونسبته وحدهما — أصغرَ وأكثفَ، وكلاهما ثقيل.
-                      والتعادل أسودُ صريح: كان يُحسب مع الصعود (‏>= 0) فيظهر
-                      أخضرَ وهو لم يتحرّك — لونُ ربحٍ لم يقع. */}
-                  {cols.lastPrice && (() => {
-                    const c = h.change_pct;
-                    const flat = c != null && c === 0;
-                    const ink = c == null || flat ? "var(--ink)"
-                              : c > 0 ? "var(--pos-ink)" : "var(--neg-ink)";
-                    // الخانة تشغل الصفّين، وكانت تُوسَّط بينهما فيطفو إطارها
-                    // فوق سطر الأرقام السفلي. `self-stretch` مع `justify-end`
-                    // يُنزلها حتى يستقرّ حدّها الأدنى على خطّ الصفّ الأسفل
-                    // نفسه — لا فوقه ولا تحته.
-                    return (
-                    <div className="min-w-0 text-center shrink-0 self-stretch flex flex-col justify-between"
-                      style={{ gridColumn: 2, gridRow: "1 / span 2" }}>
-                      {/* التسمية بخطّ سائر التسميات ولونها ومقاسها حرفياً
-                          (‏10px · ink-muted · leading-tight · «: » في آخرها)،
-                          فلا تُقرأ خانةً من نوعٍ آخر.
-                          وهي تعلو في صدر الخانة كتسميات جيرانها، لا ملتصقةً
-                          بسقف المربّع: `justify-between` يدفعها إلى الأعلى
-                          والمربّع إلى القاع. وقِيس أنّ العمود لا فضل فيه
-                          (‏69 = 13 تسمية + 56 مربّعاً، فالفجوة صفر)، فأُضيف
-                          فراغٌ صريح 8px بينهما: التسمية عنوانٌ للخانة لا
-                          سقفٌ ملتصقٌ بها. */}
-                      <span className="block text-[10px] text-[var(--ink-muted)] leading-tight whitespace-nowrap">{usdRow ? "آخر سعر $ :" : "آخر سعر :"}</span>
-                      {/* عرضٌ ثابت لا يتبع عدد الخانات: كان `inline-block`
-                          يتقلّص على محتواه، فيخرج إطار «8.07» أضيق من
-                          «203.20» — أبعادٌ تختلف من شركةٍ إلى أخرى في عمودٍ
-                          واحد، والعين تقرأ الاختلاف تفاوتاً في الأهمّية.
-                          فثُبّت العرض على أوسع رقمٍ محتمل ويُوسَّط ما دونه. */}
-                      <div className="leading-tight px-0.5 py-1 mx-auto mt-2 flex flex-col items-center justify-center"
-                        style={{
-                          width: 48, height: 48, borderRadius: 8,
-                          border: "1px solid " + (c == null || flat ? "var(--hairline)"
-                            : c > 0 ? "color-mix(in srgb, var(--pos-ink) 45%, transparent)"
-                            : "color-mix(in srgb, var(--neg-ink) 45%, transparent)"),
-                          background: c == null || flat ? "transparent"
-                            : c > 0 ? "color-mix(in srgb, var(--pos-ink) 8%, transparent)"
-                            : "color-mix(in srgb, var(--neg-ink) 8%, transparent)",
-                        }}>
-                        <LivePrice symbol={h.company?.symbol || h.symbol}
-                          fallback={h.last_price}
-                          className="hold-price-val block tabular-nums whitespace-nowrap"
-                          style={{ margin: 0, color: ink }} />
-                        {/* سطر النسبة **لا يغيب**. كان يُحذف حين يتعذّر قياس
-                            تغيّر اليوم (‏`change_pct = null`: السهم لم يصل بعد
-                            إلى مخزَّن الأسعار ولا إلى لقطة المحرّكين)، فينكمش
-                            الإطار ويظهر صفٌّ بغير شكل جيرانه — وهو ليس تصميماً
-                            بل قيمةٌ غائبة سُمح لها بأن تُغيّر البنية. الغياب
-                            يُقال «—» في موضعه: البنية واحدة، والنقص مُعلَن. */}
-                        <span className="hold-price-chg tabular-nums whitespace-nowrap flex items-center justify-center gap-0.5"
-                          dir="ltr" style={{ color: c == null ? "var(--ink-muted)" : ink }}>
-                          {c == null ? "—" : (c > 0 ? "+" : "") + c.toFixed(Math.abs(c) >= 100 ? 0 : Math.abs(c) >= 10 ? 1 : 2) + "%"}
-                          {c == null || flat ? null : c > 0 ? <TrendingUp size={8} className="shrink-0" /> : <TrendingDown size={8} className="shrink-0" />}
-                        </span>
-                      </div>
-                    </div>
-                    );
-                  })()}
-                  {/* العمودان الأيسران إلى أقصى اليسار: يُخلي ذلك القلبَ لآخر
-                      سعر، ويجعل أرقام كل عمودٍ متحاذية رأسياً على حرفها. */}
-                  {cols.avgCost && (
-                    <div className="min-w-0 text-left" style={{ gridColumn: 3, gridRow: 1 }}>
-                      {/* الكتلة تلتفّ على أطول سطرٍ فيها (التسمية) وتُدفع إلى
-                          أقصى اليسار، والرقم بمحاذاة اليمين داخلها — فينتهي
-                          الرقم عند طرف تسميته تماماً لا عند طرف الخانة. */}
-                      <span className="inline-block text-right">
-                        <span className="block text-[10px] text-[var(--ink-muted)] leading-tight whitespace-nowrap">{t("port.avgCost")} :</span>
-                        <span className="block whitespace-nowrap text-[var(--ink)] font-semibold tabular-nums" dir={usdRow ? "ltr" : undefined}>{avgShown}</span>
-                      </span>
-                    </div>
-                  )}
-                  {cols.pnl && (
-                    <div className="min-w-0 text-right" style={{ gridColumn: 1, gridRow: 2 }}>
-                      <span className="block text-[10px] text-[var(--ink-muted)] leading-tight">الربح غير المحقّق :</span>
-                      <span className={"hold-pnl block whitespace-nowrap font-semibold tabular-nums " + (pnl >= 0 ? "profit" : "loss")} dir="ltr">
-                        {pnl >= 0 ? "+" : ""}{fmt(pnl)} · {pnlPct.toFixed(2)}%
-                      </span>
-                    </div>
-                  )}
-                  {cols.marketValue && (
-                    <div className="min-w-0 text-left" style={{ gridColumn: 3, gridRow: 2 }}>
-                      <span className="inline-block text-right">
-                        <span className="block text-[10px] text-[var(--ink-muted)] leading-tight whitespace-nowrap">{t("port.marketValue")} :</span>
-                        <FlashPrice value={h.current_value} style={{ margin: 0 }}
-                          className="block whitespace-nowrap text-[var(--ink)] font-semibold tabular-nums">{fmt(h.current_value)}</FlashPrice>
-                      </span>
-                    </div>
-                  )}
-                  {cols.dividends && (
-                    <div className="min-w-0 text-right" style={{ gridColumn: "1 / span 3", gridRow: 3 }}>
-                      <span className="block text-[10px] text-[var(--ink-muted)] leading-tight">عائد التوزيعات :</span>
-                      {h.total_dividends_received > 0
-                        ? <span className="block whitespace-nowrap text-[var(--pos-ink)] font-semibold tabular-nums" dir="ltr">+{fmt(h.total_dividends_received)} · {divPct.toFixed(2)}%</span>
-                        : <span className="block text-[var(--ink-muted)]">—</span>}
-                    </div>
-                  )}
-                </div>
-
-                {cols.actions && isOwner && (
-                  <div className="flex items-center gap-1 pt-1 border-t border-[var(--hairline)]">
-                    <button onClick={() => setTxComp(h.company)} title="شراء/بيع"
-                      className="flex-1 p-2 rounded-lg text-[var(--ink-muted)] hover:text-[var(--brand-ink)] transition-all flex items-center justify-center">
-                      <ShoppingCart size={15} />
-                    </button>
-                    <button onClick={() => setEditHold(h)} title="تعديل الأسهم/التكلفة"
-                      className="flex-1 p-2 rounded-lg text-[var(--ink-muted)] hover:text-[var(--brand-ink)] transition-all flex items-center justify-center">
-                      <SlidersHorizontal size={15} />
-                    </button>
-                    <button onClick={() => setEditComp(h.company)} title="تعديل"
-                      className="flex-1 p-2 rounded-lg text-[var(--ink-muted)] hover:text-[var(--warn-ink)] transition-all flex items-center justify-center">
-                      <Pencil size={15} />
-                    </button>
-                    <button onClick={() => setDelComp(h.company)} title="حذف"
-                      className="flex-1 p-2 rounded-lg text-[var(--ink-muted)] hover:text-[var(--neg-ink)] transition-all flex items-center justify-center">
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        {/* الجوال: صفٌّ لكلّ شركةٍ بلا جدولٍ عريض — كلُّ شركةٍ بأرقامها كاملةً كما في جدول الحاسوب (D478) */}
+        <div className="lg:hidden hc-list">
+          {filtered.length === 0 && <div className="empty-n"><Briefcase size={26} /> {t("port.empty")}</div>}
+          {filtered.map((h: any) => (
+            <HoldingRow key={h.id} h={h} cols={cols as any} usd={isUsd(h.company)} drag={dragProps(h.company_id ?? h.company?.id)}
+              onOpen={() => navigate("/portfolio/" + h.company?.id)}
+              actions={cols.actions && isOwner ? actionsOf(h) : undefined} />
+          ))}
         </div>
       </div>
 
@@ -2713,11 +2387,11 @@ export default function PortfolioPage() {
                   className="w-full min-h-[40px] py-2 flex items-center gap-2.5 text-start hover:bg-[var(--field)] transition-colors">
                   <CompanyLogo symbol={c.symbol} size={24} />
                   <span className="text-[var(--ink)] font-semibold text-[13px]">{lookupCompany(c.symbol)?.name_ar || c.name}</span>
-                  <span className="tag-b" style={{fontSize: 10, padding: "2px 7px"}}>{c.symbol}</span>
-                  <span className="text-[var(--ink-muted)] text-[11px] tabular-nums" dir="ltr">
+                  <span className="tag-b" style={{fontSize: 11.5, padding: "2px 7px"}}>{c.symbol}</span>
+                  <span className="text-[var(--ink-muted)] text-[12.5px] tabular-nums" dir="ltr">
                     {(c.opened_at || "").slice(0, 10)} → {(c.closed_at || "").slice(0, 10)}
                   </span>
-                  <span className="text-[var(--ink-muted)] text-[11px]">{c.transactions} عملية</span>
+                  <span className="text-[var(--ink-muted)] text-[12.5px]">{c.transactions} عملية</span>
                   <span className={"ms-auto text-sm font-semibold tabular-nums " + (c.realized_gain >= 0 ? "profit" : "loss")}
                     dir="ltr">{c.realized_gain >= 0 ? "+" : ""}{fmt2(c.realized_gain)}</span>
                 </button>

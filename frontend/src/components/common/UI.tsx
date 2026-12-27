@@ -47,11 +47,11 @@ export function ShariaStatusIndicator({ status, loading, purification, source }:
       <Icon size={18} style={{ color: s.color }} className={loading ? "animate-pulse" : ""} />
       {s.label && <span className="text-sm font-bold" style={{ color: s.color }}>{s.label}</span>}
       {showPurif && (
-        <span className="text-xs font-semibold px-2 py-0.5 rounded-lg mr-1" style={{ color: s.color, background: "transparent" }}>
+        <span className="text-[12.5px] font-semibold px-2 py-0.5 rounded-lg mr-1" style={{ color: s.color, background: "transparent" }}>
           تطهير {purification!.toFixed(2)} ريال/سهم
         </span>
       )}
-      {source && <span className="text-[11px] text-[var(--ink-muted)] ms-auto">المصدر: {source}</span>}
+      {source && <span className="text-[12.5px] text-[var(--ink-muted)] ms-auto">المصدر: {source}</span>}
     </div>
   );
 }
@@ -100,9 +100,9 @@ export function MetricCard({ label, value, sub, change, icon, className, onClick
     >
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-[var(--ink-muted)] uppercase tracking-wider mb-1">{label}</p>
+          <p className="text-[12.5px] font-medium text-[var(--ink-muted)] uppercase tracking-wider mb-1">{label}</p>
           <p className="text-2xl font-bold truncate">{value}</p>
-          {sub && <p className="text-xs text-[var(--ink-muted)] mt-1">{sub}</p>}
+          {sub && <p className="text-[12.5px] text-[var(--ink-muted)] mt-1">{sub}</p>}
         </div>
         {icon && (
           <div className="ml-3 p-2 rounded-lg text-[var(--brand-ink)] shrink-0">
@@ -138,7 +138,7 @@ const BADGE_STYLES: Record<BadgeVariant, string> = {
 
 export function Badge({ label, variant = "default" }: { label: string; variant?: BadgeVariant }) {
   return (
-    <span className={clsx("inline-flex items-center px-2 py-0.5 rounded text-xs font-medium", BADGE_STYLES[variant])}>
+    <span className={clsx("inline-flex items-center px-2 py-0.5 rounded text-[12.5px] font-medium", BADGE_STYLES[variant])}>
       {label}
     </span>
   );
@@ -191,7 +191,7 @@ export function Button({ children, variant = "primary", className, size = "md", 
   size?: "sm" | "md" | "lg";
   [key: string]: any;
 }) {
-  const sizes = { sm: "px-3 py-1.5 text-xs", md: "px-4 py-2 text-sm", lg: "px-6 py-2.5 text-base" };
+  const sizes = { sm: "px-3 py-1.5 text-[12.5px]", md: "px-4 py-2 text-sm", lg: "px-6 py-2.5 text-base" };
   return (
     <button
       className={clsx(
@@ -220,7 +220,7 @@ export function ProgressBar({ value, max = 100, color = "blue", label }: {
   return (
     <div>
       {label && (
-        <div className="flex justify-between text-xs text-[var(--ink-muted)] mb-1">
+        <div className="flex justify-between text-[12.5px] text-[var(--ink-muted)] mb-1">
           <span>{label}</span>
           <span>{pct.toFixed(1)}%</span>
         </div>

@@ -50,7 +50,7 @@ function useCash() {
 }
 
 function Empty({ label = "لا توجد بيانات حالياً" }: { label?: string }) {
-  return <div className="flex-1 flex items-center justify-center text-[var(--ink-muted)] text-xs py-4">{label}</div>;
+  return <div className="flex-1 flex items-center justify-center text-[var(--ink-muted)] text-[12.5px] py-4">{label}</div>;
 }
 
 /* ── Stat widgets ── */
@@ -110,7 +110,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
   const netProfit = s?.net_profit ?? null;
 
   return (
-    <div className="wealth h-full" style={{padding: "16px 24px"}}>
+    <div className="wealth h-full">
       {actions && (
         <div style={{position: "absolute", top: 12, left: 12, display: "flex", gap: 8, zIndex: 2}}>
           {actions}
@@ -121,9 +121,9 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
         <div className="wealth-val">{fmt(mv + cash)}</div>
         <div className={"wealth-ch" + (up ? "" : " neg")}>
           {up ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-          {(up ? "+" : "")}{fmt(u)} أرباح غير محققة
+          <span dir="ltr">{(up ? "+" : "")}{fmt(u)}</span> أرباح غير محققة
           <span style={{margin: "0 4px", opacity: .5}}>·</span>
-          <span className="roi-val" style={{color: "inherit"}}>{fmtPct(mvChangePct)}</span>
+          <span dir="ltr">{fmtPct(mvChangePct)}</span>
         </div>
       </div>
       <div className="wealth-stats">
@@ -134,7 +134,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
           {/* رقمٌ بلا نسبة: النسبة نفسها معروضةٌ أسفل الصفحة في عائد
               المحفظة، وتكرارها هنا يزحم الباند بلا معلومةٍ جديدة. */}
           <div className={"wealth-stat-val " + (netProfit != null && netProfit < 0 ? "loss" : "profit")}>
-            {netProfit == null ? "—" : (netProfit >= 0 ? "+" : "") + fmt(netProfit)}
+            {netProfit == null ? "—" : <span dir="ltr">{(netProfit >= 0 ? "+" : "") + fmt(netProfit)}</span>}
           </div>
         </div>
         <div><div className="wealth-stat-lbl">السيولة المتاحة</div><div className="wealth-stat-val">{fmt(cash)}</div></div>
@@ -218,12 +218,12 @@ function ScoreTrend({ score, color }: { score: number; color: string }) {
           <span className="text-2xl font-extrabold tabular-nums" dir="ltr" style={{ color }}>
             {score.toFixed(0)}
           </span>
-          <span className="text-xs" style={{ color: "var(--ink-muted)" }}>{word}</span>
+          <span className="text-[12.5px]" style={{ color: "var(--ink-muted)" }}>{word}</span>
         </div>
         {delta != null && (
           /* الفارق رقماً أولاً ثم نصّاً — بلا هذا الفصل ينقلب في العربية
              فيُقرأ «18+» بدل «+18». */
-          <span className="text-[11.5px] font-semibold"
+          <span className="text-[12.5px] font-semibold"
             style={{ color: delta >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>
             <span className="tabular-nums" dir="ltr">{delta >= 0 ? "+" : "−"}{Math.abs(delta).toFixed(0)}</span>
             {" "}منذ أول قياس
@@ -244,7 +244,7 @@ function ScoreTrend({ score, color }: { score: number; color: string }) {
           <circle cx={endX} cy={endY} r={3.2} fill={color} />
         </svg>
       ) : (
-        <div className="text-[11px] py-4" style={{ color: "var(--ink-muted)" }}>
+        <div className="text-[12.5px] py-4" style={{ color: "var(--ink-muted)" }}>
           {series.length === 1
             ? "سُجّل أول قياس — يظهر الخطّ مع القياس التالي"
             : "يُبنى خطّ الاتجاه مع الأيام — تُسجَّل درجة واحدة يومياً"}
@@ -252,7 +252,7 @@ function ScoreTrend({ score, color }: { score: number; color: string }) {
       )}
 
       {/* العتبتان مكتوبتان: الخطّ يقول الاتجاه، وهذه تقول أين تقف منه. */}
-      <div className="flex items-center justify-between text-[10px] mt-1" style={{ color: "var(--ink-muted)" }}>
+      <div className="flex items-center justify-between text-[12px] mt-1" style={{ color: "var(--ink-muted)" }}>
         {/* «جيّدة» يميناً و«متوسّطة» يساراً — بأمر المالك. */}
         <span>جيّدة عند 70</span>
         <span>متوسّطة عند 45</span>
@@ -397,7 +397,7 @@ function GoalEditModal({ goal, onClose }: { goal: any; onClose: () => void }) {
           <label className="label">القيمة الحالية المحققة نحو الهدف</label>
           <NumInput value={current} onChange={setCurrent} autoFocus />
         </div>
-        <p className="text-xs text-[var(--ink-muted)]">الهدف: {goal.target_type === "PERCENT" ? `${fmt(goal.target_value)}%` : fmt(goal.target_value)}{goal.deadline ? ` — بحلول ${new Date(goal.deadline).toLocaleDateString("en-GB")}` : ""}</p>
+        <p className="text-[12.5px] text-[var(--ink-muted)]">الهدف: {goal.target_type === "PERCENT" ? `${fmt(goal.target_value)}%` : fmt(goal.target_value)}{goal.deadline ? ` — بحلول ${new Date(goal.deadline).toLocaleDateString("en-GB")}` : ""}</p>
         <div className="flex gap-2 pt-2">
           <button className="btn-primary flex-1" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>حفظ التقدّم</button>
           <button className="btn-ghost text-[var(--neg-ink)]" disabled={deleteMut.isPending} onClick={() => { if (confirm("حذف هذا الهدف؟")) deleteMut.mutate(); }}>
@@ -433,12 +433,12 @@ function GoalAddModal({ onClose }: { onClose: () => void }) {
           <label className="label">نوع الهدف</label>
           <div className="flex gap-2">
             <button type="button" onClick={() => setTargetType("AMOUNT")}
-              className={"flex-1 py-2 rounded-xl text-xs font-bold border transition-all " +
+              className={"flex-1 py-2 rounded-xl text-[12.5px] font-bold border transition-all " +
                 (targetType === "AMOUNT" ? " text-[var(--brand-ink)] border-[var(--brand)]" : "border-[var(--hairline)] text-[var(--ink-muted)]")}>
               مبلغ (ريال)
             </button>
             <button type="button" onClick={() => setTargetType("PERCENT")}
-              className={"flex-1 py-2 rounded-xl text-xs font-bold border transition-all " +
+              className={"flex-1 py-2 rounded-xl text-[12.5px] font-bold border transition-all " +
                 (targetType === "PERCENT" ? " text-[var(--brand-ink)] border-[var(--brand)]" : "border-[var(--hairline)] text-[var(--ink-muted)]")}>
               نسبة عائد (%)
             </button>
@@ -500,14 +500,14 @@ function BuiltinGoalEditModal({ goalKey, label, value, onSave, onClose }:
     <DetailModal title={`تعديل هدف: ${label}`} onClose={onClose}>
       <div className="space-y-3">
         <div>
-          <label className="text-[11px] text-[var(--ink-muted)] block mb-1">
+          <label className="text-[12.5px] text-[var(--ink-muted)] block mb-1">
             {isPct ? "الهدف (٪ من إجمالي المدفوع)" : "الهدف (﷼)"}
           </label>
           <NumInput value={v} onChange={setV} />
         </div>
         <div className="flex gap-2">
-          <button className="btn-primary flex-1 text-xs" onClick={() => onSave(Number(v) || 0)}>حفظ</button>
-          <button className="btn-ghost flex-1 text-xs" onClick={onClose}>إلغاء</button>
+          <button className="btn-primary flex-1 text-[12.5px]" onClick={() => onSave(Number(v) || 0)}>حفظ</button>
+          <button className="btn-ghost flex-1 text-[12.5px]" onClick={onClose}>إلغاء</button>
         </div>
       </div>
     </DetailModal>
@@ -649,7 +649,7 @@ function MoverRankW({ dir, rank }: { dir: 1 | -1; rank: number }) {
       </p>
       {top ? (
         <>
-          <p className="text-[var(--ink)] font-bold text-sm mt-1">{top.company.name_ar || top.company.name} <span className="text-[var(--ink-muted)] text-xs">{top.company.symbol}</span></p>
+          <p className="text-[var(--ink)] font-bold text-sm mt-1">{top.company.name_ar || top.company.name} <span className="text-[var(--ink-muted)] text-[12.5px]">{top.company.symbol}</span></p>
           <p className="text-sm font-bold mt-0.5" style={{color: (top.unrealized_profit_pct || 0) >= 0 ? "var(--pos-ink)" : "var(--neg-ink)"}}>{fmtPct(top.unrealized_profit_pct || 0)}</p>
         </>
       ) : <Empty />}

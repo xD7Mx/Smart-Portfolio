@@ -1,6 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays } from "lucide-react";
+
 import { marketApi } from "../../services/api";
 import EventsList from "../market/EventsList";
 
@@ -36,8 +36,7 @@ export default function StockCalendar({ symbol, name }: { symbol: string; name?:
 
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5">
-        <CalendarDays size={14} className="text-[var(--brand-ink)]" /> المفكرة
+      <p className="card-title mb-3 flex items-center gap-1.5">المفكرة
       </p>
       {isLoading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="h-12 skeleton" />)}</div>

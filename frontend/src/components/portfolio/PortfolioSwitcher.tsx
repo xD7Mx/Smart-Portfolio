@@ -120,7 +120,7 @@ export default function PortfolioSwitcher() {
         <div
           className="sp-menu menu-pop absolute top-full mt-2 end-0 z-40 w-64 rounded-2xl overflow-hidden shadow-2xl"
         >
-          <div className="px-3 pt-2.5 pb-1.5 text-[11px] text-[var(--ink-muted)]">المحافظ</div>
+          <div className="px-3 pt-2.5 pb-1.5 text-[12.5px] text-[var(--ink-muted)]">المحافظ</div>
 
           <div className="max-h-72 overflow-auto">
             {portfolios.map((p) => {
@@ -152,7 +152,7 @@ export default function PortfolioSwitcher() {
                   <button onClick={() => switchTo(p.id)} className="flex items-center gap-2.5 flex-1 min-w-0 text-start">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: p.color }} />
                     <span className="text-[13px] text-[var(--ink)] truncate flex-1">{p.name}</span>
-                    {p.is_default && <span className="text-[9.5px] text-[var(--ink-muted)] shrink-0">افتراضية</span>}
+                    {p.is_default && <span className="text-[12px] text-[var(--ink-muted)] shrink-0">افتراضية</span>}
                     {isActive && <Check size={15} className="text-[var(--brand-ink)] shrink-0" />}
                   </button>
                   {/* أزرار منبثقة فوق نهاية الصف عند التمرير — لا تأخذ حيّز الاسم */}
@@ -181,7 +181,7 @@ export default function PortfolioSwitcher() {
           <div className="flex items-center gap-2 px-3 py-2.5" style={{ borderTop: "1px solid var(--line)" }}>
             <div className="flex-1 min-w-0">
               <div className="text-[12px] font-bold text-[var(--ink)]">توحيد الثروة</div>
-              <div className="text-[10px] text-[var(--ink-muted)]">{unified ? "مجموع كل المحافظ" : "كل محفظة على حدة"}</div>
+              <div className="text-[12px] text-[var(--ink-muted)]">{unified ? "مجموع كل المحافظ" : "كل محفظة على حدة"}</div>
             </div>
             <button
               onClick={() => { setUnified(!unified); qc.invalidateQueries(); }}
@@ -241,7 +241,7 @@ export default function PortfolioSwitcher() {
                   </button>
                 </div>
               )}
-              {opErr && <p className="px-3 pb-3 text-[11px] text-[var(--neg-ink)] fade-in" data-role="portfolio-error">{saveErrorText(opErr, "تعذّر الحفظ.")}</p>}
+              {opErr && <p className="px-3 pb-3 text-[12.5px] text-[var(--neg-ink)] fade-in" data-role="portfolio-error">{saveErrorText(opErr, "تعذّر الحفظ.")}</p>}
             </div>
           )}
         </div>

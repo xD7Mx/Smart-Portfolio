@@ -1,8 +1,9 @@
+import SegBox, { PageHead, Tabs } from "../components/common/Seg";
 import React, { useState, useEffect, useRef } from "react";
 import { usePaneMotion } from "../hooks/usePaneMotion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Newspaper, CalendarDays, Sparkles, Brain, Clock, ShieldCheck, X, Share2, ExternalLink, ArrowUp, ArrowDown, LayoutGrid, Star, Search, Plus, SlidersHorizontal, ArrowUpDown, ChevronDown, Handshake} from "lucide-react";
+import { Newspaper, CalendarDays, Brain, X, ArrowUp, ArrowDown, LayoutGrid, Search, SlidersHorizontal, ChevronDown, Handshake } from "lucide-react";
 import { marketApi } from "../services/api";
 import { useT } from "../i18n";
 import { useAppStore } from "../store/appStore";
@@ -54,7 +55,7 @@ function TickerCard({ variant, label, data, prefix = "" }: { variant: string; la
   return (
     <div className={`card ${variant}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="ticker-lbl" style={{color: variant === "ticker-tasi" ? "var(--pos-ink)" : variant === "ticker-brent" ? "var(--warn-ink)" : "var(--warn-ink)"}}>{label}</p>
+        <p className="ticker-lbl">{label}</p>
         {/* حالة صادقة موحّدة لكلتا الشاشتين: مفتوح/مغلق/عطلة/توقف */}
         {variant === "ticker-tasi" && <MarketStatusDot withLabel market="tasi" />}
         {variant === "ticker-brent" && <MarketStatusDot withLabel market="brent" />}
@@ -63,7 +64,7 @@ function TickerCard({ variant, label, data, prefix = "" }: { variant: string; la
         <>
           <FlashPrice value={data.price} className="ticker-val">{prefix}{fmtNum(data.price)}</FlashPrice>
           <p className="ticker-ch" style={{color: up ? "var(--pos-ink)" : "var(--neg-ink)"}}>
-            <span className="chg-arrow">{up ? "▲" : "▼"}</span> {(up ? "+" : "")}{fmtNum(data.change)} ({(up ? "+" : "")}{fmtNum(data.change_pct)}%)
+            <span dir="ltr">{(up ? "+" : "")}{fmtNum(data.change)} ({(up ? "+" : "")}{fmtNum(data.change_pct)}%)</span>
           </p>
           {/* السيولة التقديرية أُزيلت من هنا — بطاقة «السيولة اليومية للسوق»
               تعرض الرقم الحقيقي Σ(سعر×حجم)، ولا نعرض رقمين متناقضين. */}
@@ -72,7 +73,7 @@ function TickerCard({ variant, label, data, prefix = "" }: { variant: string; la
               instead of an empty card — flagged honestly here rather than
               silently presented as a live quote. */}
           {data._stale_since && (
-            <p className="text-[10px] text-[var(--warn-ink)] mt-1">آخر بيانات متاحة — {new Date(data._stale_since).toLocaleString("ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</p>
+            <p className="text-[12px] text-[var(--warn-ink)] mt-1">آخر بيانات متاحة — {new Date(data._stale_since).toLocaleString("ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</p>
           )}
         </>
       ) : (
@@ -92,7 +93,7 @@ function MarketBreadthCard({ movers }: { movers: any }) {
       <div className="flex items-center justify-between mb-3">
         <p className="card-title">اتساع السوق</p>
         {movers?._stale_since && (
-          <span className="text-[10px] text-[var(--warn-ink)]">آخر إغلاق متاح — {new Date(movers._stale_since).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "2-digit", month: "2-digit" })}</span>
+          <span className="text-[12px] text-[var(--warn-ink)]">آخر إغلاق متاح — {new Date(movers._stale_since).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "2-digit", month: "2-digit" })}</span>
         )}
       </div>
       {!has ? (
@@ -101,15 +102,15 @@ function MarketBreadthCard({ movers }: { movers: any }) {
         <div className="grid grid-cols-3 gap-3 text-center">
           <div>
             <p className="text-2xl font-extrabold text-[var(--pos-ink)]">{movers.advancers}</p>
-            <p className="text-xs text-[var(--ink-muted)] mt-1">شركة مرتفعة</p>
+            <p className="text-[12.5px] text-[var(--ink-muted)] mt-1">شركة مرتفعة</p>
           </div>
           <div>
             <p className="text-2xl font-extrabold text-[var(--neg-ink)]">{movers.decliners}</p>
-            <p className="text-xs text-[var(--ink-muted)] mt-1">شركة منخفضة</p>
+            <p className="text-[12.5px] text-[var(--ink-muted)] mt-1">شركة منخفضة</p>
           </div>
           <div>
             <p className="text-2xl font-extrabold text-[var(--ink-muted)]">{movers.unchanged}</p>
-            <p className="text-xs text-[var(--ink-muted)] mt-1">بلا تغيير</p>
+            <p className="text-[12.5px] text-[var(--ink-muted)] mt-1">بلا تغيير</p>
           </div>
         </div>
       )}
@@ -147,135 +148,82 @@ function PulseCard({ summary, tasi: tasiQ, brent, movers, onSearch }:
   const worst = secs.length ? secs.reduce((a: any, b: any) => (a.avg_change_pct <= b.avg_change_pct ? a : b)) : null;
   const noData = tasi?.price == null && !movers?.total;
 
-  const Cell = ({ k, v, c }: { k: string; v: any; c?: string }) => (
-    <div className="min-w-0">
-      <div className="text-[10px] text-[var(--ink-muted)] whitespace-nowrap">{k}</div>
-      <div className="text-[12.5px] font-semibold tabular-nums truncate" style={{ color: c }} dir={typeof v === "string" && /[٠-٩0-9]/.test(v[0] || "") ? "ltr" : undefined}>{v ?? "—"}</div>
-    </div>
-  );
+  /* اللونُ على تدرّج الهويّة: أخضرُ وأحمرُ فاتحان يُقرآن عليه، والمتعادلُ أبيض */
+  const on = (v: any) => v == null || v === 0 ? "var(--on)" : v > 0 ? "var(--pos-on)" : "var(--neg-on)";
+  const side = (rows: any[]) => rows.slice(0, 3).map((x: any) => (
+    <li key={x.symbol || x.name}><CompanyLogo symbol={x.symbol} size={24} /><span>{x.name}</span>
+      {/* نسبةٌ حيّةٌ من المجرى — لا رقمُ استعلامٍ يجمد (D331) */}
+      <LivePct symbol={x.symbol} fallback={x.change_pct} tone={tone} /></li>
+  ));
 
   return (
-    <div className="card">
-      <div className="flex items-center gap-2 mb-3">
-        <Sparkles size={16} className="ai-star" />
-        <h2 className="card-title">نبض السوق</h2>
-        {/* ══ البحثُ حقلٌ يتمدّد في محلّه ══ (بأمر المالك · D210)
-            كان زرّاً يفتح بطاقةً كاملةً فوق النبض بمربّعٍ من تصميمٍ سابق. */}
-        {onSearch && <InlineStockSearch onPick={onSearch} />}
-        {/* دليلُ الشركات — بجانب علامة البحث (بأمر المالك · D256).
-            البحثُ لمن يعرف ما يريد، والدليلُ لمن يتصفّح السوق. */}
-        {onSearch && <CompanyDirectory onPick={onSearch} />}
-        {/* ══ وعادت الحالةُ — من الحاكم الواحد ══ (بأمر المالك)
-            حُذفت من هنا في D302 لأنّها كانت من **مصدرَين** يتناقضان:
-            وسمٌ مشتقٌّ من طور خلاصة الذكاء ونقطةٌ من حاكم الأطوار. ثم
-            أمر المالكُ بإعادتها «مثل الساعة»، والإعادةُ صوابٌ الآن لأنّ
-            المصدرَ صار واحداً: `/settings/server-time` ← `market_state`
-            الذي يسأل تداولَ نفسَها. والأسماءُ والألوانُ من `marketStatus`
-            وحدَه فلا تُنسَخ فتختلف. و«عطلة» حالٌ مستقلّةٌ عن «مغلق». */}
+    <section className="space-y-3.5">
+      <div className="hero" data-role="pulse">
+        <header className="hero-h">
+          <h2>نبض السوق</h2>
+          <div className="hero-a">
+            {/* ══ البحثُ حقلٌ يتمدّد في محلّه ══ (بأمر المالك · D210) */}
+            {onSearch && <InlineStockSearch onPick={onSearch} />}
+            {/* دليلُ الشركات — بجانب علامة البحث (بأمر المالك · D256). البحثُ لمن يعرف ما يريد، والدليلُ لمن يتصفّح السوق. */}
+            {onSearch && <CompanyDirectory onPick={onSearch} />}
+          </div>
+        </header>
 
-        {/* ══ الحالةُ يسارَ البطاقة بجانب الساعة ══ (بأمر المالك)
-            `mr-auto` يدفع المجموعةَ إلى أقصى اليسار في RTL، فتقف الحالةُ
-            وزمنُ التحديث معاً — قراءةٌ واحدةٌ في طرفٍ واحدٍ بدل وسمٍ عند
-            العنوان وزمنٍ عند الطرف. */}
-        <span className="flex items-center gap-2 mr-auto">
-          {pulseSt && (
-            <span className="flex items-center gap-1.5" title={pulseWhy || undefined}>
-              <StatusMark status={pulseStatus} size={9} />
-              <span className="text-[11px] font-bold" style={{ color: pulseSt.color }}>
-                {pulseSt.label}
-              </span>
-            </span>
-          )}
-          {summary?.generated_at && (
-            <span className="text-[10px] text-[var(--ink-muted)]">
-              {new Date(summary.generated_at).toLocaleTimeString("ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit" })}
-            </span>
-          )}
-        </span>
-      </div>
-
-      {noData ? (
-        /* الغياب حالةٌ هادئة لا نصٌّ يتظاهر بالتحليل */
-        <p className="text-sm text-[var(--ink-muted)] py-2">لم تصل بيانات المؤشر بعد — تُحدَّث تلقائياً خلال التداول.</p>
-      ) : (
-        <>
-          {/* المؤشر أولاً وأكبر */}
-          <div className="flex items-baseline gap-2 mb-3">
-            {/* ويومض كما تومض الأسعار: الحركةُ تُرى قبل أن تُقرأ. */}
-            <FlashPrice value={tasi?.price}
-                        className="text-[26px] font-semibold tabular-nums"
-                        style={{ color: tone(tasi?.change_pct) }}>
-              {num(tasi?.price)}
-            </FlashPrice>
-            <span className="text-[13px] font-semibold tabular-nums" dir="ltr" style={{ color: tone(tasi?.change_pct) }}>
-              {pct(tasi?.change_pct) ?? ""}
-            </span>
-            <span className="text-[10px] text-[var(--ink-muted)]">تاسي</span>
+        {noData ? (
+          <p>لم تصل بيانات المؤشر بعد — تُحدَّث تلقائياً خلال التداول.</p>
+        ) : (<>
+          <div className="pulse-n">
+            <div>
+              <small>تاسي</small>
+              {/* ويومض كما تومض الأسعار: الحركةُ تُرى قبل أن تُقرأ. */}
+              <FlashPrice value={tasi?.price} className="hero-n">{num(tasi?.price)}</FlashPrice>
+            </div>
+            <b dir="ltr" style={{ color: on(tasi?.change_pct) }}>{pct(tasi?.change_pct) ?? ""}</b>
           </div>
 
           {/* اتساع السوق شريطاً: الصورة أسرع من الجملة */}
           {breadthTotal > 0 && (
-            <div className="mb-3">
-              <div className="flex h-1.5 rounded-full overflow-hidden" style={{ background: "var(--hairline)" }}>
-                <div style={{ width: `${up / breadthTotal * 100}%`, background: "var(--pos-fill)" }} />
-                <div style={{ width: `${dn / breadthTotal * 100}%`, background: "var(--neg-fill)" }} />
-              </div>
-              <div className="flex justify-between text-[10.5px] mt-1.5 tabular-nums">
-                <span style={{ color: "var(--pos-ink)" }}>{up} صاعدة</span>
-                {movers?.sentiment?.label && <span className="text-[var(--ink-muted)]">{movers.sentiment.label}</span>}
-                <span style={{ color: "var(--neg-ink)" }}>{dn} هابطة</span>
-              </div>
+            <div className="pulse-b">
+              <div aria-hidden><i style={{ width: `${up / breadthTotal * 100}%` }} /></div>
+              <p><span><b dir="ltr">{up}</b> صاعدة</span>{movers?.sentiment?.label && <span>{movers.sentiment.label}</span>}<span><b dir="ltr">{dn}</b> هابطة</span></p>
             </div>
           )}
 
+          {/* ══ الحالةُ وزمنُ التحديث معاً ══ (بأمر المالك): من الحاكم الواحد ‎`/settings/server-time`‎ ← ‎`market_state`‎ */}
+          <p className="pulse-s">
+            {pulseSt && <span title={pulseWhy || undefined}><StatusMark status={pulseStatus} size={9} /> {pulseSt.label}</span>}
+            {summary?.generated_at && (
+              <time>{new Date(summary.generated_at).toLocaleTimeString("ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit" })}</time>
+            )}
+          </p>
+        </>)}
+      </div>
+
+      {!noData && (
+        <div className="card">
           {/* ثلاثة رابحين وثلاثة خاسرين بالاسم — صفٌّ لكل جانب */}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-2.5" style={{ borderTop: "1px solid var(--hairline)" }}>
-            <div className="min-w-0">
-              <div className="text-[10px] text-[var(--ink-muted)] mb-1">أعلى الرابحين</div>
-              {(movers?.gainers || []).slice(0, 3).map((x: any) => (
-                <div key={x.symbol || x.name} className="flex items-center justify-between gap-2 text-[12px] leading-6">
-                  <span className="truncate">{x.name}</span>
-                  {/* نسبةٌ حيّةٌ من المجرى — لا رقمُ استعلامٍ يجمد (D331) */}
-                  <LivePct symbol={x.symbol} fallback={x.change_pct}
-                           className="tabular-nums shrink-0" tone={tone} />
-                </div>
+          <div className="pulse-two">
+            <div><h3>أعلى الرابحين</h3><ul>{side(movers?.gainers || [])}{!(movers?.gainers || []).length && <li>غير متوفّر</li>}</ul></div>
+            <div><h3>أعلى الخاسرين</h3><ul>{side(movers?.losers || [])}{!(movers?.losers || []).length && <li>غير متوفّر</li>}</ul></div>
+          </div>
+          {(best || worst) && (
+            <dl className="pulse-sec">
+              {([["أقوى قطاع", best], ["أضعف قطاع", worst]] as [string, any][]).map(([k, x]) => (
+                <div key={k}><dt>{k}</dt><dd>{x ? <>{x.sector} <b dir="ltr" style={{ color: tone(x.avg_change_pct) }}>{pct(x.avg_change_pct)}</b></> : "غير متوفّر"}</dd></div>
               ))}
-              {!(movers?.gainers || []).length && <div className="text-[12px] text-[var(--ink-muted)]">—</div>}
+            </dl>
+          )}
+          {/* جملة الذكاء: تشرح **السبب** من الأخبار — وهي ما لا تقوله الأرقام.
+              والقاعدي احتياطٌ حين يتعذّر المزوّد، ويُعلَن المصدر في الحالتين. */}
+          {summary?.summary && (
+            <div className="pulse-ai">
+              <h3><Brain size={16} /> تحليل السوق {summary?.source !== "AI" && <small>(قراءة آلية)</small>}</h3>
+              <p>{summary.summary}</p>
             </div>
-            <div className="min-w-0">
-              <div className="text-[10px] text-[var(--ink-muted)] mb-1">أعلى الخاسرين</div>
-              {(movers?.losers || []).slice(0, 3).map((x: any) => (
-                <div key={x.symbol || x.name} className="flex items-center justify-between gap-2 text-[12px] leading-6">
-                  <span className="truncate">{x.name}</span>
-                  {/* نسبةٌ حيّةٌ من المجرى — لا رقمُ استعلامٍ يجمد (D331) */}
-                  <LivePct symbol={x.symbol} fallback={x.change_pct}
-                           className="tabular-nums shrink-0" tone={tone} />
-                </div>
-              ))}
-              {!(movers?.losers || []).length && <div className="text-[12px] text-[var(--ink-muted)]">—</div>}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2.5 mt-2.5" style={{ borderTop: "1px solid var(--hairline)" }}>
-            <Cell k="أقوى قطاع" v={best ? `${best.sector} ${best.avg_change_pct >= 0 ? "+" : ""}${Number(best.avg_change_pct).toFixed(2)}%` : null} c={tone(best?.avg_change_pct)} />
-            <Cell k="أضعف قطاع" v={worst ? `${worst.sector} ${Number(worst.avg_change_pct).toFixed(2)}%` : null} c={tone(worst?.avg_change_pct)} />
-          </div>
-        </>
-      )}
-
-      {/* جملة الذكاء: تشرح **السبب** من الأخبار — وهي ما لا تقوله الأرقام.
-          والقاعدي احتياطٌ حين يتعذّر المزوّد، ويُعلَن المصدر في الحالتين. */}
-      {summary?.summary && (
-        <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--hairline)" }}>
-          <div className="flex items-center gap-1.5 mb-1">
-            <Brain size={13} style={{ color: "var(--brand)" }} />
-            <span className="text-[11px] font-bold" style={{ color: "var(--brass)" }}>تحليل السوق</span>
-            {summary?.source !== "AI" && <span className="text-[9.5px] text-[var(--ink-muted)]">(قراءة آلية)</span>}
-          </div>
-          <p className="text-[13px] leading-relaxed" style={{ color: "var(--ink)" }}>{summary.summary}</p>
+          )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -284,22 +232,15 @@ function MoversListCard({ title, rows, up }: { title: string; rows: any[]; up: b
   const [sheet, setSheet] = useState<string | null>(null);
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5">
-        {up ? <ArrowUp size={14} className="text-[var(--pos-ink)]" /> : <ArrowDown size={14} className="text-[var(--neg-ink)]" />}
-        {title}
-      </p>
+      <h2 className="card-title mb-1">{title}</h2>
       {!rows || rows.length === 0 ? (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد</div>
       ) : (
-        <div className="space-y-1">
+        <div>
           {rows.map((r: any) => (
             <button key={r.symbol} onClick={() => setSheet(r.symbol)}
-              className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg hover:bg-[var(--field)] transition-colors text-start">
-              <span className="flex items-center gap-2 min-w-0">
-                <CompanyLogo symbol={r.symbol} size={22} />
-                <span className="text-sm text-[var(--ink)] truncate">{r.name}</span>
-                <span className="tag-b shrink-0" style={{ fontSize: 10 }}>{r.symbol}</span>
-              </span>
+              className="row-l row-t !py-3 w-full flex items-center justify-between gap-3 text-start">
+              <span className="co-l"><CompanyLogo symbol={r.symbol} size={34} /><span><b>{r.name}</b><small dir="ltr">{r.symbol}</small></span></span>
               <LivePct symbol={r.symbol} fallback={r.change_pct}
                 className={"text-sm font-bold shrink-0 " + (up ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} />
             </button>
@@ -312,12 +253,12 @@ function MoversListCard({ title, rows, up }: { title: string; rows: any[]; up: b
 }
 
 const MARKET_TABS = [
-  { id: "main", name: "الرئيسي", Icon: LayoutGrid },
-  { id: "screener", name: "فرز السوق", Icon: SlidersHorizontal },
-  { id: "news", name: "أخبار السوق", Icon: Newspaper },
-  { id: "calendar", name: "مفكرة السوق", Icon: CalendarDays },
+  { id: "main", label: "الرئيسي", Icon: LayoutGrid },
+  { id: "screener", label: "فرز السوق", Icon: SlidersHorizontal },
+  { id: "news", label: "أخبار السوق", Icon: Newspaper },
+  { id: "calendar", label: "مفكرة السوق", Icon: CalendarDays },
   /* صفقاتٌ خاصةٌ — بأمر المالك، ومصدرُها «تداول» الرسميّ (D318). */
-  { id: "deals", name: "صفقات خاصة", Icon: Handshake },
+  { id: "deals", label: "صفقات خاصة", Icon: Handshake },
 ];
 
 /** فرز السوق (نمط TradingView): فلاتر تقنية على السوق كامل — الاتجاه مقابل
@@ -387,14 +328,14 @@ const SORT_OPTS: [string, string][] = [
 /** الفاصل الزمني — يحكم كل المقاييس التقنية (م50/م200/الاتجاه/RSI/ماكد). */
 function FrameSeg({ frame, setFrame }: { frame: string; setFrame: (v: any) => void }) {
   return (
-    <div className="seg inline-flex shrink-0">
+    <SegBox className="seg inline-flex shrink-0">
       {([["D", "يومي"], ["W", "أسبوعي"], ["M", "شهري"]] as [string, string][]).map(([k, lbl]) => (
         <button key={k} onClick={() => setFrame(k)} aria-pressed={frame === k}
           className={"seg-btn" + (frame === k ? " on" : "")}>
           {lbl}
         </button>
       ))}
-    </div>
+    </SegBox>
   );
 }
 
@@ -403,8 +344,8 @@ function FrameSeg({ frame, setFrame }: { frame: string; setFrame: (v: any) => vo
 function Metric({ label, value, color, after }: { label: string; value: string | null; color?: string; after?: React.ReactNode }) {
   return (
     <div data-role="cell" className="min-w-0">
-      <div data-role="label" className="text-[9.5px] text-[var(--ink-muted)] truncate">{label}</div>
-      <div data-role="value" className="text-[12.5px] font-bold tabular-nums mt-0.5 whitespace-nowrap"
+      <div data-role="label" className="text-[12.5px] font-semibold text-[var(--ink-muted)] truncate">{label}</div>
+      <div data-role="value" className="text-[15px] font-extrabold tabular-nums whitespace-nowrap"
         style={{ color: value == null ? "var(--ink-muted)" : (color || "var(--ink)") }}>
         <span dir="ltr">{value ?? "—"}</span>{after}
       </div>
@@ -416,9 +357,7 @@ function Metric({ label, value, color, after }: { label: string; value: string |
  *  فيُلصق لاحقةُ شفافيةٍ باسم رمز (`var(--info-ink)1a`) فتسقط القاعدةُ كلُّها ولا تُرى أرضية. */
 function Chip({ text, color }: { text: React.ReactNode; color: string }) {
   return (
-    <span data-role="chip" className="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap"
-      style={{ color, background: `color-mix(in srgb, ${color} 10%, transparent)`,
-               border: `1px solid color-mix(in srgb, ${color} 22%, transparent)` }}>
+    <span data-role="chip" className="text-[13px] font-bold whitespace-nowrap" style={{ color }}>
       {text}
     </span>
   );
@@ -429,7 +368,7 @@ function Chip({ text, color }: { text: React.ReactNode; color: string }) {
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] font-bold text-[var(--ink-muted)] mb-2">{title}</div>
+      <div className="text-[12.5px] font-bold text-[var(--ink-muted)] mb-2">{title}</div>
       <div className="space-y-2.5">{children}</div>
     </div>
   );
@@ -491,19 +430,19 @@ export function SectorAnalysis({ sortKey: sortKeyProp, onSort }:
       <button onClick={() => refetch()} className="underline mr-2" style={{ color: "var(--ink-muted)" }}>إعادة المحاولة</button>
     </div>
   );
-  if (!rows.length) return <div className="py-12 text-center text-[var(--ink-muted)] text-sm">لم يُحسب التحليل القطاعي بعد — يُبنى مساءً بعد إغلاق تداول.</div>;
+  if (!rows.length) return <div className="empty-n">لم يُحسب التحليل القطاعي بعد — يُبنى مساءً بعد إغلاق تداول.</div>;
 
   return (
     <div>
       {/* الجوال: بطاقات */}
-      <div className="md:hidden space-y-2">
+      <div className="md:hidden">
         {sorted.map((r: any) => (
-          <div key={r.sector} className="rounded-2xl p-3" style={{ background: "var(--pop)", border: "1px solid var(--line)" }}>
+          <div key={r.sector} className="row-l">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[var(--ink)] text-[13px] font-bold truncate">{r.sector}</span>
-              <span className="text-[10px] text-[var(--ink-muted)] shrink-0">{r.companies} شركة</span>
+              <b className="text-[var(--ink)] text-[15px]">{r.sector}</b>
+              <span className="text-[12px] text-[var(--ink-muted)] shrink-0">{r.companies} شركة</span>
             </div>
-            <div className="grid grid-cols-3 gap-2 mt-2.5 pt-2.5" style={{ borderTop: "1px solid var(--line)" }}>
+            <div className="grid grid-cols-3 gap-2 mt-2.5">
               {SECTOR_PERIODS.slice(0, 3).map(([k, lbl]) => (
                 <Metric key={k} label={lbl} value={r[k] == null ? null : val(r[k])} color={col(r[k])} />
               ))}
@@ -552,7 +491,7 @@ export function SectorAnalysis({ sortKey: sortKeyProp, onSort }:
                 {SECTOR_PERIODS.map(([k]) => (
                   <td key={k} className="px-2 py-2 text-center tabular-nums font-bold" style={{ color: col(r[k]) }}>{val(r[k])}</td>
                 ))}
-                <td className="px-2 py-2 text-center tabular-nums" style={{ color: r.dividend_yield == null ? "var(--ink-muted)" : "var(--info-ink)" }}>
+                <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: r.dividend_yield == null ? "var(--ink-muted)" : "var(--info-ink)" }}>
                   {r.dividend_yield == null ? "—" : `${r.dividend_yield}%`}
                 </td>
                 <td className="px-2 py-2 text-center text-[var(--ink-muted)] tabular-nums">{r.companies}</td>
@@ -734,14 +673,14 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
      وخيوطٍ فاصلة، تصميمٌ سابقٌ لم يلحقه التوحيد (D202). والسلوكُ كما هو:
      الضغطُ على المختار يُلغيه. */
   const Seg = ({ value, set, opts }: { value: string; set: (v: any) => void; opts: [string, string][] }) => (
-    <div className="seg inline-flex w-fit">
+    <SegBox className="seg inline-flex w-fit">
       {opts.map(([k, lbl]) => (
         <button key={k} onClick={() => set(value === k ? "" : k)} aria-pressed={value === k}
           className={"seg-btn whitespace-nowrap" + (value === k ? " on" : "")}>
           {lbl}
         </button>
       ))}
-    </div>
+    </SegBox>
   );
 
   /* ══ العنوانُ والرقمُ على محورٍ واحد ══ (بأمر المالك · D238)
@@ -770,9 +709,8 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
   return (
     <div className="card">
       <div className="flex items-center gap-2 mb-4">
-        <SlidersHorizontal size={16} className="text-[var(--brand-ink)]" />
         <h2 className="card-title">فرز السوق</h2>
-        {view === "stocks" && <span className="text-[11px] ms-auto" style={{ color: "var(--ink-muted)" }}>{filtered.length} من {rows.length}</span>}
+        {view === "stocks" && <span className="text-[12.5px] ms-auto" style={{ color: "var(--ink-muted)" }}>{filtered.length} من {rows.length}</span>}
       </div>
 
       {/* مبدّل العرض: الأسهم | القطاعات — **خارج الشرط دائماً**.
@@ -805,25 +743,25 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
         ) : (
           /* في وضع القطاعات: ترتيبُها بلغة المبدّلات نفسِها وفي موضع البحث. */
           <div className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto">
-            <span className="text-[10px] text-[var(--ink-muted)] shrink-0">رتّب حسب</span>
-            <div className="seg inline-flex w-fit shrink-0">
+            <span className="text-[12px] text-[var(--ink-muted)] shrink-0">رتّب حسب</span>
+            <SegBox className="seg inline-flex w-fit shrink-0">
               {[...SECTOR_PERIODS, ["dividend_yield", "التوزيعات"] as [string, string]].map(([k, lbl]) => (
                 <button key={k} onClick={() => setSecSort(k)} aria-pressed={secSort === k}
                   className={"seg-btn whitespace-nowrap" + (secSort === k ? " on" : "")}>
                   {lbl}
                 </button>
               ))}
-            </div>
+            </SegBox>
           </div>
         )}
-        <div ref={viewSegRef} className="seg inline-flex w-fit shrink-0">
+        <SegBox ref={viewSegRef} className="seg inline-flex w-fit shrink-0">
           {([["stocks", "الأسهم"], ["sectors", "القطاعات"]] as [any, string][]).map(([k, lbl]) => (
             <button key={k} onClick={() => setView(k)} aria-pressed={view === k}
               className={"seg-btn" + (view === k ? " on" : "")}>
               {lbl}
             </button>
           ))}
-        </div>
+        </SegBox>
       </div>
 
       {view === "sectors" ? <SectorAnalysis sortKey={secSort} onSort={setSecSort} /> : (<>
@@ -843,21 +781,21 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
 
           {/* القطاعات بإطار المبدّلات نفسه — كان صندوقاً بحوافَّ أخرى
               وارتفاعٍ أخفض، فيبدو غريباً بين نظيريه. */}
-          <div className="min-w-0 justify-self-center seg inline-flex w-fit max-w-full">
+          <SegBox className="min-w-0 justify-self-center seg inline-flex w-fit max-w-full">
             <Select value={sector} onChange={e => setSector(e.target.value)}
               className="seg-btn bg-transparent focus:outline-none truncate"
               style={{ fontWeight: sector ? 800 : 400, color: sector ? "var(--ink)" : "var(--ink-muted)" }}>
               <option value="">كل القطاعات</option>
               {sectors.map(s => <option key={s} value={s}>{s}</option>)}
             </Select>
-          </div>
+          </SegBox>
 
           <div className="min-w-0 justify-self-end flex items-center gap-2">
             {activeCount > 0 && (
-              <button onClick={reset} className="text-[11px] text-[var(--neg-ink)] px-1">مسح</button>
+              <button onClick={reset} className="text-[12.5px] text-[var(--neg-ink)] px-1">مسح</button>
             )}
             <button onClick={() => { if (window.innerWidth < 768) setSheet(true); else setDeskFilters(v => !v); }}
-              className="flex items-center gap-1.5 px-3 text-[11px] text-[var(--ink)]"
+              className="flex items-center gap-1.5 px-3 text-[12.5px] text-[var(--ink)]"
               style={{ border: "1px solid transparent", borderRadius: 10, height: 34,
                        background: "var(--bg)", fontWeight: deskFilters || activeCount ? 800 : 400,
                        // عرضُ المبدّل فوقه — يُقاس لا يُثبَّت. والتوسيط داخله
@@ -867,7 +805,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
               <SlidersHorizontal size={13} />
               الفلاتر
               {activeCount > 0 && (
-                <span className="min-w-[16px] h-[16px] px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center"
+                <span className="min-w-[16px] h-[16px] px-1 rounded-full text-[12px] font-bold flex items-center justify-center"
                   style={{ background: "var(--ink)", color: "var(--bg)" }}>{activeCount}</span>
               )}
               <ChevronDown size={13} className={"hidden md:block transition-transform " + (deskFilters ? "rotate-180" : "")} />
@@ -889,57 +827,52 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
             لوظيفةٍ واحدة» الذي عولج للتوّ. هنا اللوحة وحدها. */}
         <div className="hidden md:block">
           {deskFilters && (
-            <div className="mt-2.5 rounded-xl border border-[var(--hairline)] p-3 space-y-3">
+            <div className="mt-3 sub space-y-3">
               <div>
-                <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">الاتجاه الفنّي</p>
+                <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">الاتجاه الفنّي</p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] text-[var(--ink-muted)]">السعر فوق متوسّط 50</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">السعر فوق متوسّط 50</span>
                   <Seg value={ma50} set={setMa50} opts={[["above", "فوق"], ["below", "تحت"]]} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">فوق متوسّط 200</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">فوق متوسّط 200</span>
                   <Seg value={ma200} set={setMa200} opts={[["above", "فوق"], ["below", "تحت"]]} />
                   {/* المصطلح مشروحٌ في مكانه لا في حاشيةٍ أسفل الشاشة. */}
-                  <span className="text-[10px] text-[var(--ink-muted)]" title="متوسّط 50 يوماً مقابل متوسّط 200 يوم">
+                  <span className="text-[12px] text-[var(--ink-muted)]" title="متوسّط 50 يوماً مقابل متوسّط 200 يوم">
                     تقاطع المتوسّطين
                   </span>
                   <Seg value={trend} set={setTrend} opts={[["golden", "صاعد"], ["death", "هابط"]]} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">قوّة نسبية</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">قوّة نسبية</span>
                   <Seg value={rsiBand} set={setRsiBand} opts={[["oversold", "تشبّع بيعي"], ["neutral", "محايد"], ["overbought", "تشبّع شرائي"]]} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">ماكد</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">ماكد</span>
                   <Seg value={macd} set={setMacd} opts={[["up", "تقاطع صاعد"], ["down", "تقاطع هابط"], ["bull", "فوق الإشارة"], ["bear", "تحت الإشارة"]]} />
                 </div>
               </div>
 
               <div className="pt-2.5 border-t border-[var(--hairline)]">
-                <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">الجودة والقيمة</p>
+                <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">الجودة والقيمة</p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] text-[var(--ink-muted)]">التوزيعات ≥</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">التوزيعات ≥</span>
                   <input value={minYield} onChange={e => setMinYield(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-16 border border-[var(--hairline)] rounded-lg px-2 py-1 text-[12px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]"
-                    style={{ background: "var(--field)" }} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">درجة الجودة المالية ≥</span>
+                    className="input !w-16 !px-2 !py-1.5 text-center" />
+                  <span className="text-[12px] text-[var(--ink-muted)]">درجة الجودة المالية ≥</span>
                   <input value={minScore} onChange={e => setMinScore(e.target.value)} inputMode="decimal" placeholder="0-100"
-                    className="w-20 border border-[var(--hairline)] rounded-lg px-2 py-1 text-[12px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]"
-                    style={{ background: "var(--field)" }} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">أرخص من قطاعه ≥</span>
+                    className="input !w-20 !px-2 !py-1.5 text-center" />
+                  <span className="text-[12px] text-[var(--ink-muted)]">أرخص من قطاعه ≥</span>
                   <input value={minGap} onChange={e => setMinGap(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-16 border border-[var(--hairline)] rounded-lg px-2 py-1 text-[12px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]"
-                    style={{ background: "var(--field)" }} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">تحت السعر العادل ≥</span>
+                    className="input !w-16 !px-2 !py-1.5 text-center" />
+                  <span className="text-[12px] text-[var(--ink-muted)]">تحت السعر العادل ≥</span>
                   <input value={minUpside} onChange={e => setMinUpside(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-16 border border-[var(--hairline)] rounded-lg px-2 py-1 text-[12px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]"
-                    style={{ background: "var(--field)" }} />
+                    className="input !w-16 !px-2 !py-1.5 text-center" />
                 </div>
               </div>
 
               <div className="pt-2.5 border-t border-[var(--hairline)]">
-                <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">التوافق والحكم</p>
+                <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">التوافق والحكم</p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] text-[var(--ink-muted)]">شرعي</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">شرعي</span>
                   <Seg value={sharia} set={setSharia} opts={[["COMPLIANT", "متوافق"]]} />
-                  <span className="text-[10px] text-[var(--ink-muted)]">مقابل القطاع</span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">مقابل القطاع</span>
                   <Select value={verdict} onChange={e => setVerdict(e.target.value)}
-                    className="border border-[var(--hairline)] rounded-lg px-2 py-1 text-[12px] text-[var(--ink)] focus:outline-none"
-                    style={{ background: "var(--field)" }}>
+                    className="input !w-auto !px-2 !py-1.5">
                     <option value="">الكل</option>
                     {VERDICT_FILTERS.map(k => <option key={k} value={k}>{VERDICTS[k].label}</option>)}
                   </Select>
@@ -959,13 +892,13 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
           <button onClick={() => refetch()} className="underline mr-2" style={{ color: "var(--ink-muted)" }}>إعادة المحاولة</button>
         </div>
       ) : building ? (
-        <div className="py-12 text-center text-[var(--ink-muted)] text-sm">
+        <div className="empty-n">
           يُبنى مسح السوق الآن — يظهر تلقائياً عند اكتماله{isFetching ? "…" : ""}
         </div>
       ) : rows.length === 0 ? (
-        <div className="py-12 text-center text-[var(--ink-muted)] text-sm">لم يُحسب الفرز بعد — يُبنى مساءً بعد إغلاق تداول.</div>
+        <div className="empty-n">لم يُحسب الفرز بعد — يُبنى مساءً بعد إغلاق تداول.</div>
       ) : filtered.length === 0 ? (
-        <div className="py-12 text-center text-[var(--ink-muted)] text-sm">لا نتائج مطابقة للفلاتر الحالية.</div>
+        <div className="empty-n">لا نتائج مطابقة للفلاتر الحالية.</div>
       ) : (
         <>
         {/* ══ الجوال: بطاقة لكل شركة ══
@@ -988,34 +921,33 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
             const verdict = VERDICTS[r.verdict || ""];
             return (
               <button key={r.symbol} onClick={() => onOpen(r.symbol)}
-                data-role="scr-card" className="w-full text-start rounded-2xl p-3 border border-[var(--hairline)] bg-[var(--surface)] active:scale-[.99] transition-transform">
+                data-role="scr-card" className="row-l row-t w-full text-start">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5">
-                  <CompanyLogo symbol={r.symbol} size={34} />
+                  <CompanyLogo symbol={r.symbol} size={38} />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <ShariaBadge status={r.sharia} size={12} />
-                      <div className="text-[var(--ink)] text-[13px] font-semibold truncate">{r.name}</div>
+                      <div className="text-[var(--ink)] text-[15px] font-extrabold truncate">{r.name}</div>
                     </div>
-                    <div className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5">
-                      <span className="text-[var(--brand-ink)] tabular-nums">{String(r.symbol).replace(".SR", "")}</span>
+                    <div className="text-[12px] text-[var(--ink-muted)] truncate mt-0.5">
+                      <span className="tabular-nums">{String(r.symbol).replace(".SR", "")}</span>
                       {r.sector ? <> · {r.sector}</> : null}
                     </div>
                   </div>
-                  <div className="flex flex-col items-center gap-1 shrink-0">
-                    <span className="text-[var(--ink)] font-semibold tabular-nums text-[15px]">
+                  <div className="flex flex-col items-end shrink-0">
+                    <span className="text-[var(--ink)] font-black tabular-nums text-[17px]">
                       <LivePrice symbol={r.symbol} fallback={r.price} style={{ margin: 0 }} />
                     </span>
-                    <span data-role="chg" className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md whitespace-nowrap"
-                      style={{ color: chg, background: `color-mix(in srgb, ${chg} 10%, transparent)` }}>
+                    <span data-role="chg" className="text-[13px] font-bold tabular-nums whitespace-nowrap" style={{ color: chg }}>
                       {r.change_pct == null ? "—" : <span dir="ltr">{signed(r.change_pct, 2)}</span>}
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 mt-3 pt-3 border-t border-[var(--hairline)]">
+                <div className="grid grid-cols-3 gap-x-3 gap-y-3 mt-3.5">
                   <Metric label="عن متوسط 50" value={signed(m.dist_sma50)} color={tone(m.dist_sma50)} />
                   <Metric label="عن متوسط 200" value={signed(m.dist_sma200)} color={tone(m.dist_sma200)} />
-                  <Metric label="RSI" value={m.rsi == null ? null : String(m.rsi)}
+                  <Metric label="القوّة النسبية" value={m.rsi == null ? null : String(m.rsi)}
                     color={m.rsi == null ? undefined : m.rsi < 30 ? "var(--pos-ink)" : m.rsi > 70 ? "var(--neg-ink)" : "var(--ink)"} />
                   {/* ══ سعرٌ عادلٌ واحد: تقديرُ المحرّك ══ (بأمر المالك · D431) */}
                   <Metric label="السعر العادل" value={r.fair_value != null ? Number(r.fair_value).toFixed(2) : null} />
@@ -1024,14 +956,14 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                   {/* عمرُ الرقم جزءٌ منه (‏D384) — بجانبه في سطره، لا سطرين */}
                   <Metric label="الجودة المالية" value={r.finance_score == null ? null : String(Math.round(r.finance_score))}
                     color={r.finance_score == null ? undefined : safeColor(r.finance_score)}
-                    after={r.stmt_asof ? <span className="text-[9.5px] font-normal">
+                    after={r.stmt_asof ? <span className="text-[12px] font-normal">
                       <span className="mx-1 text-[var(--ink-muted)]">·</span>
                       <span className="tabular-nums" dir="ltr" style={{ color: old ? "var(--warn-ink)" : "var(--ink-muted)" }}>{String(r.stmt_asof).slice(0, 7)}</span>
                     </span> : null} />
                 </div>
 
                 {(verdict || r.dividend_yield != null || m.macd_cross) && (
-                  <div className="flex items-center gap-1.5 flex-wrap mt-3 pt-3 border-t border-[var(--hairline)]">
+                  <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-3">
                     {verdict && <Chip text={verdict.label} color={verdict.color} />}
                     {r.dividend_yield != null && <Chip text={<>توزيع <span dir="ltr">{r.dividend_yield}%</span></>} color="var(--info-ink)" />}
                     {m.macd_cross === "up" && <Chip text="ماكد صاعد" color="var(--pos-ink)" />}
@@ -1043,13 +975,12 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
           })}
           {shownMobile.length < shown.length && (
             <button onClick={() => setMobileCount(c => c + MOBILE_PAGE)}
-              className="w-full py-2.5 text-[12px] font-semibold rounded-xl"
-              style={{ border: "1px solid var(--hairline)", color: "var(--ink)" }}>
+              className="btn-ghost w-full justify-center">
               عرض المزيد ({shown.length - shownMobile.length} متبقية)
             </button>
           )}
           {hidden > 0 && shownMobile.length >= shown.length && (
-            <p className="text-[11px] text-center py-3" style={{ color: "var(--ink-muted)" }}>
+            <p className="text-[12.5px] text-center py-3" style={{ color: "var(--ink-muted)" }}>
               عُرضت أول {ROW_CAP} — {hidden.toLocaleString("en-US")} شركة أخرى مخفيّة. ضيّق الفلاتر لرؤيتها.
             </p>
           )}
@@ -1071,7 +1002,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                 {th("finance_score", "الجودة")}
                 {th("value_gap_pct", "عن القطاع")}
                 {th("fair_value_upside_pct", "عن السعر العادل")}
-                <th className="px-2 py-2 text-center text-[var(--ink-muted)] font-semibold whitespace-nowrap">الحكم</th>
+                <th className="px-2 py-2 text-center text-[13px] text-[var(--ink-muted)] font-semibold whitespace-nowrap">الحكم</th>
                 {th("high_52w", "قمة 52أ")}
                 {th("low_52w", "قاع 52أ")}
               </tr>
@@ -1087,29 +1018,29 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                     className="scr-row cursor-pointer hover:bg-[var(--field)] transition-colors" style={{ borderBottom: "1px solid var(--hairline)" }}>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <CompanyLogo symbol={r.symbol} size={24} />
+                        <CompanyLogo symbol={r.symbol} size={32} />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <ShariaBadge status={r.sharia} size={12} />
-                            <div className="text-[var(--ink)] text-[12px] font-semibold truncate max-w-[140px]">{r.name}</div>
+                            <div className="text-[var(--ink)] text-[14px] font-extrabold truncate max-w-[170px]">{r.name}</div>
                           </div>
-                          <span className="tag-b" style={{ fontSize: 9.5 }}>{r.symbol}</span>
+                          <span className="text-[12.5px] text-[var(--ink-muted)]" dir="ltr">{String(r.symbol).replace(".SR", "")}</span>
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-center text-[var(--ink)] tabular-nums">
+                    <td className="px-2 py-2 text-center text-[var(--ink)] font-extrabold tabular-nums">
                       {/* سعرُ كلّ شركةٍ في الفرز يومض عند تغيّره — بالمكوّن
                           القائم نفسِه لا بمنطقٍ ثانٍ (D261). */}
                       {/* صفُّ الفرز يقرأ المجرى كما يقرؤه الشريط (D330) */}
                       <LivePrice symbol={r.symbol} fallback={r.price} />
                     </td>
                     <td className="px-2 py-2 text-center font-bold" style={{ color: r.change_pct == null ? "var(--ink-muted)" : up ? "var(--pos-ink)" : "var(--neg-ink)" }}>
-                      {r.change_pct == null ? "—" : `${up ? "+" : ""}${r.change_pct.toFixed(2)}%`}
+                      <span dir="ltr">{r.change_pct == null ? "—" : `${up ? "+" : ""}${r.change_pct.toFixed(2)}%`}</span>
                     </td>
-                    <td className="px-2 py-2 text-center tabular-nums" style={{ color: distColor(m.dist_sma50) }}>{m.dist_sma50 == null ? "—" : `${m.dist_sma50 >= 0 ? "+" : ""}${m.dist_sma50}%`}</td>
-                    <td className="px-2 py-2 text-center tabular-nums" style={{ color: distColor(m.dist_sma200) }}>{m.dist_sma200 == null ? "—" : `${m.dist_sma200 >= 0 ? "+" : ""}${m.dist_sma200}%`}</td>
+                    <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: distColor(m.dist_sma50) }}>{m.dist_sma50 == null ? "—" : `${m.dist_sma50 >= 0 ? "+" : ""}${m.dist_sma50}%`}</td>
+                    <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: distColor(m.dist_sma200) }}>{m.dist_sma200 == null ? "—" : `${m.dist_sma200 >= 0 ? "+" : ""}${m.dist_sma200}%`}</td>
                     <td className="px-2 py-2 text-center tabular-nums font-bold" style={{ color: rsiColor }}>{m.rsi == null ? "—" : m.rsi}</td>
-                    <td className="px-2 py-2 text-center tabular-nums" style={{ color: r.dividend_yield == null ? "var(--ink-muted)" : "var(--pos-ink)" }}>
+                    <td className="px-2 py-2 text-center tabular-nums" dir="ltr" style={{ color: r.dividend_yield == null ? "var(--ink-muted)" : "var(--pos-ink)" }}>
                       {r.dividend_yield == null ? "—" : `${r.dividend_yield}%`}
                     </td>
                     {/* ══ لونُ الدرجة كصفحة السهم ══ (بأمر المالك · D227)
@@ -1132,7 +1063,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                       style={{ color: r.finance_score == null ? "var(--ink-muted)" : safeColor(r.finance_score) }}>
                       {r.finance_score == null ? "—" : Math.round(r.finance_score)}
                       {r.finance_score != null && (r.stmt_age_days ?? 0) > 200 && (
-                        <span className="align-super text-[9.5px]"
+                        <span className="align-super text-[12px]"
                           style={{ color: "var(--warn-ink)" }}>•</span>
                       )}
                     </td>
@@ -1166,7 +1097,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
             كتلة `hidden md:block`، فيراه مستخدم الكمبيوتر ولا يراه مستخدم
             الجوال مع أن القصّ يقع عليهما سواءً. والعدد يُعرض دائماً لا عند
             القصّ وحده: معرفة «كم شركة طابقت» جزءٌ من نتيجة الفرز نفسها. */}
-        <div className="text-[11px] text-center py-3" style={{ borderTop: "1px solid var(--line)" }}>
+        <div className="text-[12.5px] text-center py-3" style={{ borderTop: "1px solid var(--line)" }}>
           <span className="text-[var(--ink-muted)]">
             {filtered.length.toLocaleString("en-US")} شركة مطابقة
             {rows.length ? <span style={{ color: "var(--ink-muted)" }}> من {rows.length.toLocaleString("en-US")}</span> : null}
@@ -1219,7 +1150,7 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
 
               <FilterGroup title="القطاع">
                 <Select value={sector} onChange={e => setSector(e.target.value)}
-                  className="w-full bg-[var(--field)] border border-[var(--hairline)] rounded-xl px-3 py-2.5 text-[13px] text-[var(--ink)] focus:outline-none">
+                  className="input">
                   <option value="">كل القطاعات</option>
                   {sectors.map(x => <option key={x} value={x}>{x}</option>)}
                 </Select>
@@ -1240,15 +1171,15 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
               <FilterGroup title="التقييم">
                 <SheetRow label="أرخص من قطاعه ≥">
                   <input value={minGap} onChange={e => setMinGap(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-20 bg-[var(--field)] border border-[var(--hairline)] rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]" />
+                    className="input !w-20 !px-2 text-center" />
                 </SheetRow>
                 <SheetRow label="تحت السعر العادل ≥">
                   <input value={minUpside} onChange={e => setMinUpside(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-20 bg-[var(--field)] border border-[var(--hairline)] rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]" />
+                    className="input !w-20 !px-2 text-center" />
                 </SheetRow>
                 <SheetRow label="الحكم">
                   <Select value={verdict} onChange={e => setVerdict(e.target.value)}
-                    className="bg-[var(--field)] border border-[var(--hairline)] rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink)] focus:outline-none">
+                    className="input !w-auto">
                     <option value="">الكل</option>
                     {VERDICT_FILTERS.map(k => <option key={k} value={k}>{VERDICTS[k].label}</option>)}
                   </Select>
@@ -1259,11 +1190,11 @@ export function ScreenerTab({ onOpen }: { onOpen: (symbol: string) => void }) {
                 <SheetRow label="التوافق الشرعي"><Seg value={sharia} set={setSharia} opts={[["COMPLIANT", "متوافق"]]} /></SheetRow>
                 <SheetRow label="التوزيعات ≥">
                   <input value={minYield} onChange={e => setMinYield(e.target.value)} inputMode="decimal" placeholder="٪"
-                    className="w-20 bg-[var(--field)] border border-[var(--hairline)] rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]" />
+                    className="input !w-20 !px-2 text-center" />
                 </SheetRow>
                 <SheetRow label="درجة الجودة المالية ≥">
                   <input value={minScore} onChange={e => setMinScore(e.target.value)} inputMode="decimal" placeholder="0-100"
-                    className="w-20 bg-[var(--field)] border border-[var(--hairline)] rounded-lg px-2 py-1.5 text-[13px] text-[var(--ink)] text-center focus:outline-none placeholder:text-[var(--ink-muted)]" />
+                    className="input !w-20 !px-2 text-center" />
                 </SheetRow>
               </FilterGroup>
             </div>
@@ -1374,26 +1305,9 @@ export default function MarketPage() {
 
   return (
     <div className="space-y-5 fade-in">
-      <div>
-        <h1 className="text-2xl font-medium text-[var(--ink)]">{t("market.title")}</h1>
-      </div>
+      <PageHead title={t("market.title")} />
 
-      {/* Tabs — أيقونة + اسم، تملأ العرض بالتساوي */}
-      <div ref={tabsRef} className="flex gap-1 md:gap-2">
-        {MARKET_TABS.map(mt => (
-          <button key={mt.id} onClick={() => setTab(mt.id)} aria-pressed={tab === mt.id}
-            /* بلا إطار — انظر تعليق تبويبات المحفظة في PortfolioPage. */
-            /* على الجوال: الأيقونةُ فوق الاسم فتتّسع الخمسةُ لعرض الشاشة — كانت
-               443px في 366 فتنزلق الصفحةُ أفقياً (بأمر المالك). */
-            className="flex-1 min-w-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 min-h-[44px] rounded-xl text-[10.5px] md:text-sm transition-colors"
-            style={tab === mt.id
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <mt.Icon size={16} className="shrink-0" />
-            <span className="whitespace-nowrap leading-tight">{mt.name}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs ref={tabsRef} label="أقسام السوق" value={tab} onChange={setTab} items={MARKET_TABS} />
 
       {tab === "main" && (
         <>
@@ -1424,8 +1338,8 @@ export default function MarketPage() {
 
           {/* Market-only charts — TASI & Brent history side by side. */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <IndexHistoryCard symbol="^TASI.SR" title="منحنى مؤشر تاسي" icon="index" defaultRange="6mo" valueLabel="الإغلاق" />
-            <IndexHistoryCard symbol="BZ=F" title="منحنى خام برنت" icon="brent" defaultRange="6mo" valueLabel="السعر" suffix="$" />
+            <IndexHistoryCard symbol="^TASI.SR" title="منحنى مؤشر تاسي" defaultRange="6mo" valueLabel="الإغلاق" />
+            <IndexHistoryCard symbol="BZ=F" title="منحنى خام برنت" defaultRange="6mo" valueLabel="السعر" suffix="$" />
           </div>
 
           {/* Market mood + breadth. */}
@@ -1468,7 +1382,6 @@ export default function MarketPage() {
       {tab === "news" && (
         <div className="card">
           <div className="flex items-center gap-2 mb-4">
-            <Newspaper size={16} className="text-[var(--warn-ink)]" />
             <h2 className="card-title">{t("market.news")}</h2>
             {news.some((n: any) => n.source === "AI") && <span className="tag-v ms-auto">{t("market.aiGenerated")}</span>}
           </div>
@@ -1481,7 +1394,6 @@ export default function MarketPage() {
       {tab === "calendar" && (
         <div className="card">
           <div className="flex items-center gap-2 mb-4">
-            <CalendarDays size={16} className="text-[var(--brand-ink)]" />
             <h2 className="card-title">{t("market.calendar")}</h2>
           </div>
           {/* اللغة الموحدة للمفكرة: إعلانات الشركات فقط (معزولة عن الأخبار)،

@@ -257,7 +257,7 @@ export default function LiveClock() {
         <div className="flex items-center justify-between mb-2.5">
           <span className="flex items-center gap-1.5">
             <Dot size={7} />
-            <span className="text-xs font-bold" style={{ color: st.color }}>{st.label}</span>
+            <span className="text-[12.5px] font-bold" style={{ color: st.color }}>{st.label}</span>
           </span>
           {showClock && <span className="font-bold text-[var(--ink)] tabular-nums text-lg">{fmt.time.format(now)}</span>}
         </div>
@@ -268,7 +268,7 @@ export default function LiveClock() {
             يومَ عطلةٍ أو إغلاقٍ طارئ — فلا يُثقَل اليومُ العاديّ بسطرٍ
             لا يضيف. */}
         {statusWhy && (
-          <p className="text-[11px] leading-snug text-[var(--ink-muted)] mb-2.5">
+          <p className="text-[12.5px] leading-snug text-[var(--ink-muted)] mb-2.5">
             {statusWhy}
           </p>
         )}
@@ -277,7 +277,7 @@ export default function LiveClock() {
             يرتجف عرض السطر مع كل ثانية. لم نُغيّر شيئاً آخر في النافذة. */}
         {cd && (
           <div className="clock-cd flex items-center justify-between rounded-xl px-2.5 py-1.5 mb-2.5">
-            <span className="text-[11px] font-medium text-[var(--ink-muted)]">{cd.label}</span>
+            <span className="text-[12.5px] font-medium text-[var(--ink-muted)]">{cd.label}</span>
             <span className="text-[13px] font-bold tabular-nums" style={{ color: st.color }}>{cd.text}</span>
           </div>
         )}
@@ -285,7 +285,7 @@ export default function LiveClock() {
         {(showGreg || showHijri) && (
           <div className="space-y-1.5 text-right">
             {showGreg && <p className="text-[13px] text-[var(--ink)] font-medium">{fmt.greg.format(now)}</p>}
-            {showHijri && <p className="text-xs text-[var(--ink-muted)]">{hijri}</p>}
+            {showHijri && <p className="text-[12.5px] text-[var(--ink-muted)]">{hijri}</p>}
           </div>
         )}
       </div>

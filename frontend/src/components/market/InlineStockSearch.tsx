@@ -162,7 +162,7 @@ export default function InlineStockSearch(
               className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[36px] text-start hover:panel transition-colors">
               <CompanyLogo symbol={toOcc(q.trim())!} size={22} />
               <span className="text-[12.5px] font-bold text-[var(--ink)]">{optionTitle(parseOption(toOcc(q.trim())!)!)}</span>
-              <span className="text-[var(--ink-muted)] text-[11px] ms-auto">عقد خيار</span>
+              <span className="text-[var(--ink-muted)] text-[12.5px] ms-auto">عقد خيار</span>
             </button>
           )}
           {mk.map(m => (
@@ -170,7 +170,7 @@ export default function InlineStockSearch(
               className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[36px] text-start hover:panel transition-colors">
               <CompanyLogo symbol={m.symbol} size={22} />
               <span className="text-[12.5px] font-bold text-[var(--ink)] truncate min-w-0">{m.name}</span>
-              <span className="text-[var(--ink-muted)] text-[10.5px] ms-auto shrink-0">{m.kind}</span>
+              <span className="text-[var(--ink-muted)] text-[12px] ms-auto shrink-0">{m.kind}</span>
             </button>
           ))}
           {global && !toOcc(q.trim()) && usRows.map(r => (
@@ -180,7 +180,7 @@ export default function InlineStockSearch(
                 <CompanyLogo symbol={r.symbol} size={22} />
                 <span className="tabular-nums text-[12px] font-bold text-[var(--ink)] shrink-0" dir="ltr">{r.symbol}</span>
                 <span className="text-[var(--ink)] text-[12px] truncate min-w-0" dir="ltr" style={{ textAlign: "right" }}>{r.name}</span>
-                <span className="text-[var(--ink-muted)] text-[10.5px] ms-auto shrink-0">{r.type}{r.exchange ? ` · ${r.exchange}` : ""}</span>
+                <span className="text-[var(--ink-muted)] text-[12px] ms-auto shrink-0">{r.type}{r.exchange ? ` · ${r.exchange}` : ""}</span>
               </button>
               {onChain && optionable(r) && (
                 <button type="button" className="search-chain" onClick={() => chain(r.symbol)} data-role="search-chain" data-symbol={r.symbol}
@@ -201,7 +201,7 @@ export default function InlineStockSearch(
             <button key={c.symbol} type="button" onClick={() => pick(c.symbol)} data-role="search-sa"
               className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[32px] text-start hover:panel transition-colors">
               <CompanyLogo symbol={c.symbol} size={22} />
-              <span className="tabular-nums text-[11px] font-semibold text-[var(--ink-muted)] shrink-0" dir="ltr">
+              <span className="tabular-nums text-[12.5px] font-semibold text-[var(--ink-muted)] shrink-0" dir="ltr">
                 {c.symbol}
               </span>
               <span className="text-[var(--ink)] text-[13px] truncate">{c.name_ar}</span>

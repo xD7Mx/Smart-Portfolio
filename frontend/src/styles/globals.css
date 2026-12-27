@@ -7,16 +7,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Site-wide weight rule: only medium (headings) and light (everything
-   else) may render anywhere — collapses every Tailwind weight utility
-   regardless of which one a component used, so no third weight can sneak
-   in from any file. ─────────────────────────────────────────────────── */
-.font-thin, .font-extralight, .font-light, .font-normal,
-.font-semibold, .font-bold, .font-extrabold, .font-black {
-  font-weight: 300 !important;
-}
-.font-medium { font-weight: 500 !important; }
-h1, h2, h3, h4, h5, h6 { font-weight: 500; }
+/* ── أوزانُ الخطّ: الصنفُ يقول وزنَه ── (‏D1190)
+   كانت قاعدةٌ هنا تردّ كلَّ وزنٍ إلى 300 أيّاً كان ما كتبه المكوّن، فخرج العنوانُ والرقمُ والتسميةُ برقّةٍ واحدة
+   وضاعت المراتبُ في التطبيق كلّه. والآن: العاديُّ 400، ونصفُ العريض 500، والعريضُ 700، والأعرضُ 900 — وهي أوزانُ الخطّ المستضاف. */
+.font-thin, .font-extralight, .font-light, .font-normal { font-weight: 400 !important; }
+.font-medium, .font-semibold { font-weight: 500 !important; }
+.font-bold { font-weight: 700 !important; }
+.font-extrabold, .font-black { font-weight: 900 !important; }
+h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 
 /* ── Thmanyah Serif Display — the site's only typeface ───── */
 @font-face {
@@ -90,7 +88,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   font-family: 'Thmanyah Serif Display', 'Inter', sans-serif;
-  font-weight: 300;
+  font-weight:400;
   background-color: var(--surface);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
@@ -105,9 +103,10 @@ body {
 .card {
   background-color: var(--surface);
   border: 1px solid var(--hairline);
-  border-radius: 1rem;
-  padding: 1rem;
+  border-radius: 20px;
+  padding: 16px;   /* الأساسُ هنا ليغلبه كلُّ صنفٍ يحدّد حشوَه بعده (غرفةُ التداول والتداول الآلي) */
 }
+@media (min-width: 768px) { .card { padding: 20px; } }
 
 /* ── Buttons ──────────────────────────────────────────── */
 .btn-primary {
@@ -116,7 +115,7 @@ body {
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   border-radius: 0.75rem;
-  font-weight: 300;
+  font-weight:400;
   font-size: 0.875rem;
   border: none;
   cursor: pointer;
@@ -134,7 +133,7 @@ body {
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   border-radius: 0.75rem;
-  font-weight: 300;
+  font-weight:400;
   font-size: 0.875rem;
   border: none;
   cursor: pointer;
@@ -145,10 +144,6 @@ body {
 .btn-ghost:hover { background-color: var(--surface); color: #fff; }
 
 /* أزرار المكتبة (نبذة اليوم / قراءة) — تباين مضمون في الثيمين */
-.lib-daily-btn { background: linear-gradient(135deg, color-mix(in srgb, var(--warn-ink) 18%, transparent), rgba(59,130,246,.14)); border: 1px solid color-mix(in srgb, var(--warn-ink) 30%, transparent); color: var(--warn-ink); }
-.lib-read-btn  { background: transparent; border: 1px solid color-mix(in srgb, var(--pos-ink) 30%, transparent); color: var(--pos-ink); }
-html.light .lib-daily-btn { background: linear-gradient(135deg, color-mix(in srgb, var(--warn-ink) 16%, transparent), rgba(59,130,246,.10)); border-color: rgba(180,83,9,.55); color: #b45309; }
-html.light .lib-read-btn  { background: transparent; border-color: rgba(22,163,74,.5); color: var(--pos-ink); }
 
 .btn-danger {
   display: inline-flex;
@@ -156,7 +151,7 @@ html.light .lib-read-btn  { background: transparent; border-color: rgba(22,163,7
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   border-radius: 0.75rem;
-  font-weight: 300;
+  font-weight:400;
   font-size: 0.875rem;
   cursor: pointer;
   background-color: transparent;
@@ -256,7 +251,7 @@ html.light .input { color-scheme: light; }
 .label {
   display: block;
   font-size: 0.75rem;
-  font-weight: 300;
+  font-weight:400;
   color: var(--ink-muted);
   margin-bottom: 0.375rem;
   text-transform: uppercase;
@@ -264,19 +259,19 @@ html.light .input { color-scheme: light; }
 }
 
 /* ── Tags ─────────────────────────────────────────────── */
-.tag-g { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--pos-ink); }
-.tag-r { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--neg-ink); }
-.tag-b { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--brand-ink); }
-.tag-v { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--brand-ink); }
-.tag-a { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--warn-ink); }
-.tag-n { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:300; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--ink-muted); }
+.tag-g { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--pos-ink); }
+.tag-r { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--neg-ink); }
+.tag-b { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--brand-ink); }
+.tag-v { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--brand-ink); }
+.tag-a { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--warn-ink); }
+.tag-n { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.75rem; font-weight:400; padding:0.25rem 0.625rem; border-radius:9999px; background:transparent; color:var(--ink-muted); }
 
 /* ── Table ────────────────────────────────────────────── */
 /* المحاذاة من مكانٍ واحد: `text-align: start` يعني اليمين في RTL واليسار في
    LTR تلقائياً. كانت الجداول تعتمد على `text-start` مرشوشاً في الترميز، فما
    نُسي منه ورث محاذاةً من المتصفّح لا من اتجاه الصفحة — فتظهر عناوين يميناً
    وأرقام يساراً في الجدول الواحد. القاعدة هنا تحكم كل جداول التطبيق. */
-.th { font-size:0.75rem; font-weight:300; color:var(--ink-muted); text-transform:uppercase; letter-spacing:0.05em; padding:0.75rem 1rem; text-align:start; }
+.th { font-size:0.75rem; font-weight:400; color:var(--ink-muted); text-transform:uppercase; letter-spacing:0.05em; padding:0.75rem 1rem; text-align:start; }
 .td { font-size:0.875rem; padding:0.75rem 1rem; border-bottom:1px solid rgba(30,41,59,.4); text-align:start; }
 /* الاستثناء الوحيد صريحٌ: خليةٌ تُوسَّط عمداً (خانة تأشير مثلاً). */
 .th.text-center, .td.text-center { text-align:center; }
@@ -342,17 +337,14 @@ html.light .input { color-scheme: light; }
 }
 html.light .wealth { background: linear-gradient(135deg, rgba(59,130,246,.13), rgba(139,92,246,.09)), var(--raised); border-color: rgba(59,130,246,.22); }
 .wealth-top { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-/* الأربعة في صفٍّ واحد دائماً — لا التفاف عند أي عرضٍ ولا في أي حاوية.
-   كان `flex-wrap: wrap` يكسرها ٣+١ متى ضاقت الحاوية (الجوّال، أو تصغير
-   بطاقة الباند داخل لوحة التحكم)، فتنزل «السيولة المتاحة» وحدها. والحجم
-   يتقلّص بـ clamp تبعاً لعرض الشاشة بدل أن ينكسر السطر. */
+/* أربعةُ الباند شبكةٌ متوازنة: صفّان في صفّين على الجوال وصفٌّ واحدٌ على العريض — لا «٣+١» (انظر آخر الملفّ · ‏D1190) */
 .wealth-stats {
   display: flex; justify-content: center; gap: clamp(6px, 3vw, 28px); flex-wrap: nowrap;
   padding-top: 14px; margin-top: 10px; border-top: 1px solid var(--line); width: 100%;
 }
 .wealth-stats > div { flex: 0 1 auto; min-width: 0; }
 .wealth-stat-lbl { font-size: 11px; color: var(--ink-muted); margin-bottom: 3px; white-space: nowrap; }
-.wealth-stat-val { font-size: 15px; font-weight: 300; color: white; white-space: nowrap; }
+.wealth-stat-val { font-size: 15px; font-weight:800; color: white; white-space: nowrap; }
 /* على الجوّال يتقلّص الخطّ ويلتصق الباند بحوافّه ليتّسع الصفّ حتى ٣٢٠ بكسل
    بلا التفافٍ ولا تمدّدٍ أفقي. */
 @media (max-width: 640px) {
@@ -362,15 +354,15 @@ html.light .wealth { background: linear-gradient(135deg, rgba(59,130,246,.13), r
   .wealth-stat-val { font-size: 12px; white-space: nowrap; }
 }
 .wealth-stat-val.profit { color: var(--pos-ink); }
-.wealth-lbl { font-size: 12px; color: var(--ink-muted); font-weight: 300; letter-spacing: .5px; text-transform: uppercase; }
-.wealth-val { font-size: 38px; font-weight: 300; color: white; margin: 4px 0; letter-spacing: -1px; }
-.wealth-ch { font-size: 13px; font-weight: 300; color: var(--pos-ink); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.wealth-lbl { font-size: 12px; color: var(--ink-muted); font-weight:400; letter-spacing: .5px; text-transform: uppercase; }
+.wealth-val { font-size: 38px; font-weight:800; color: white; margin: 4px 0; letter-spacing: -1px; }
+.wealth-ch { font-size: 13px; font-weight:400; color: var(--pos-ink); display: flex; align-items: center; justify-content: center; gap: 5px; }
 .wealth-ch.neg { color: var(--neg-ink); }
 .roi-lbl { font-size: 11px; color: var(--ink-muted); margin-bottom: 4px; }
-.roi-val { font-size: 15px; font-weight: 300; letter-spacing: -1px; color: var(--pos-ink); }
+.roi-val { font-size: 15px; font-weight:800; letter-spacing: -1px; color: var(--pos-ink); }
 .roi-val.neg { color: var(--neg-ink); }
 .wealth-badges { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.wb { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 300; }
+.wb { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight:400; }
 
 .wb-g { background: transparent; color: var(--pos-ink); }
 .wb-b { background: transparent; color: var(--brand-ink); }
@@ -389,8 +381,8 @@ html.light .wb-v { background: transparent; color: #6d28d9; }
   transition: border-color .2s;
 }
 .mc:hover { border-color: var(--hairline); }
-.mc-lbl { font-size: 11px; color: var(--ink-muted); font-weight: 300; letter-spacing: .3px; }
-.mc-val { font-size: 19px; font-weight: 300; color: white; letter-spacing: -.5px; }
+.mc-lbl { font-size: 11px; color: var(--ink-muted); font-weight:400; letter-spacing: .3px; }
+.mc-val { font-size: 19px; font-weight:800; color: white; letter-spacing: -.5px; }
 .mc-val.g { color: var(--pos-ink); } .mc-val.r { color: var(--neg-ink); } .mc-val.b { color: var(--brand-ink); }
 .mc-sub { font-size: 11px; color: var(--ink-muted); }
 .mc-icon { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
@@ -402,20 +394,20 @@ html.light .wb-v { background: transparent; color: #6d28d9; }
 .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(26,37,64,.5); font-size: 13px; }
 .stat-row:last-child { border-bottom: none; }
 .stat-lbl { color: var(--ink-muted); }
-.stat-val { font-weight: 300; color: white; }
+.stat-val { font-weight:800; color: white; }
 .stat-val.g { color: var(--pos-ink); } .stat-val.r { color: var(--neg-ink); }
 
 /* ── Ticker cards (Market) ── */
 .ticker-tasi  { background: linear-gradient(135deg, color-mix(in srgb, var(--pos-ink) 10%, transparent), rgba(6,182,212,.06)); border-color: color-mix(in srgb, var(--pos-ink) 20%, transparent) !important; }
 .ticker-brent { background: linear-gradient(135deg, color-mix(in srgb, var(--warn-ink) 10%, transparent), rgba(249,115,22,.06)); border-color: color-mix(in srgb, var(--warn-ink) 20%, transparent) !important; }
 .ticker-gold  { background: linear-gradient(135deg, rgba(250,204,21,.1), color-mix(in srgb, var(--warn-ink) 6%, transparent)); border-color: rgba(250,204,21,.25) !important; }
-.ticker-lbl { font-size: 12px; font-weight: 300; margin-bottom: 8px; }
-.ticker-val { font-size: 28px; font-weight: 300; color: white; }
+.ticker-lbl { font-size: 12px; font-weight:400; margin-bottom: 8px; }
+.ticker-val { font-size: 28px; font-weight:800; color: white; }
 .ticker-ch  { font-size: 13px; margin-top: 4px; }
 
 /* ── Notification item ── */
 .notif { padding: 14px; background: var(--surface); border-radius: 12px; display: flex; gap: 12px; align-items: flex-start; border-inline-end: 3px solid; }
-.notif-title { font-size: 13px; font-weight: 300; color: white; }
+.notif-title { font-size: 13px; font-weight:400; color: white; }
 /* Unread-count bubble on the bell icon — stays white on its red
    background regardless of theme (the general .text-white light-mode
    override doesn't apply here). */
@@ -434,8 +426,8 @@ html.light .wb-v { background: transparent; color: #6d28d9; }
 }
 .kpi { background: transparent; border-radius: 10px; padding: 10px 12px; }
 .kpi-lbl { font-size: 11px; color: var(--ink-muted); margin-bottom: 3px; text-align: right; }
-.kpi-val { font-size: 14px; font-weight: 300; color: white; text-align: right; }
-.reco-badge { font-size: 18px; font-weight: 300; padding: 8px 20px; border-radius: 10px; border: 1px solid; }
+.kpi-val { font-size: 14px; font-weight:800; color: white; text-align: right; }
+.reco-badge { font-size: 18px; font-weight:800; padding: 8px 20px; border-radius: 10px; border: 1px solid; }
 
 /* ── News item (Market) ── */
 .news-item { padding: 12px; background: var(--surface); border-radius: 10px; border-inline-end: 3px solid var(--brand); display: flex; gap: 12px; }
@@ -513,7 +505,7 @@ html.light .skeleton { background: var(--raised); }
 /* ألوان حالة السوق — صريحة ومقروءة على المظهرين (كانت تبهت في الفاتح) */
 :root {
   /* لون النصّ القويّ — يُستعمل حيث يجب أن يبقى الرقم مقروءاً بلا إخفات */
-  --fg-strong: #e2e8f0; --st-open: #22c55e; --st-pre: #f59e0b; --st-preclose: #3b82f6; --st-closed: #ef4444; }
+  --fg-strong: #ececec; --st-open: #2ea85c; --st-pre: #d99a2b; --st-preclose: #5096e0; --st-closed: #ec5d5e; }
 /* رمادي «الخمول» — لمؤشّر السوق المغلق وحده. منفصل عن --st-closed لأن الأخير
    يخدم أيضاً سهم الفرز التنازلي (أحمر) فلا يصحّ تحويله. */
 /* «مغلق» رمادي بشرطة — ساكنٌ لا يلفت، فالإغلاق حالةٌ طبيعية لا إنذار.
@@ -546,8 +538,8 @@ html.light .clock-cd { background: var(--raised); }
    الفحص على كل تسليم لا مرّةً واحدة.
    و`--ink` تحلّ الأمرين برمزٍ واحد: أبيضُ في الداكن، أسودُ في الفاتح. */
 @keyframes clockGlow {
-  0%, 100% { color: var(--ink); text-shadow: 0 0 0 transparent; }
-  50% { color: var(--gc); text-shadow: 0 0 9px color-mix(in srgb, var(--gc) 70%, transparent); }
+  0%, 100% { color: var(--ink); }
+  50% { color: var(--gc); }
 }
 .clock-glow { animation: clockGlow 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
@@ -677,7 +669,7 @@ html[dir="ltr"] .news-ticker { animation-name: newsTickerInLtr; }
 .news-ticker-label {
   position: absolute; inset-inline-start: 0; top: 0; height: 100%;
   display: flex; align-items: center; gap: 6px; padding: 0 14px;
-  font-size: 12px; font-weight: 300; color: #fff; white-space: nowrap;
+  font-size: 12px; font-weight:400; color: #fff; white-space: nowrap;
   background: linear-gradient(90deg, var(--brand-a), var(--brand-b));
   /* Sharp inner edge, top and bottom — no rounding on the side the headlines
      emerge from. */
@@ -738,8 +730,8 @@ html[dir="rtl"] .news-ticker-track { animation-name: tickerscrollRtl; }
    في منتصفه تماماً (كلاهما مقيس). جعلُه حاوية مرنة يحاذي محتواه إلى الوسط. */
 .ticker-link { text-decoration: none; display: inline-flex; align-items: center; height: 100%; }
 .ticker-item { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; }
-.ticker-dot { width: 5px; height: 5px; border-radius: 999px; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
-.ticker-src { font-size: 10px; font-weight: 300; color: var(--brand-ink); }
+.ticker-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--brand-ink); }
+.ticker-src { font-size: 10px; font-weight:400; color: var(--brand-ink); }
 /* صندوق السطر يُحاذى لا الحرف: ارتفاع السطر الموروث (١٨٫٧٥px) أوسع من
    الحرف، والخطّ العربي يجلس منخفضاً في مربّع الحرف — فينزل النصّ ٢٫٦px تحت
    منتصف الشريط بينما وسم «الأخبار» في منتصفه تماماً. تضييق السطر إلى الحرف
@@ -752,7 +744,7 @@ html[dir="rtl"] .news-ticker-track { animation-name: tickerscrollRtl; }
    والاستجابة للّمس يقولها توقّفُ الشريط لا تغيّرُ اللون. */
 .ticker-new-dot {
   width: 7px; height: 7px; border-radius: 999px; background: var(--neg-ink);
-  box-shadow: 0 0 8px var(--neg-ink); animation: liveblink 1s ease-in-out infinite;
+  animation: liveblink 1s ease-in-out infinite;
   flex-shrink: 0;
 }
 
@@ -861,8 +853,8 @@ html.light .react-grid-item > .mc { background: var(--raised) !important; }
   --pop: #0a1020;               /* solid popover/tooltip surface */
   --panel: #111c30;             /* inner panel tint */
   --line: #1a2540;              /* hairline borders */
-  --tip-text: #e2e8f0;          /* tooltip text */
-  --track: #1e293b;             /* ring/progress track */
+  --tip-text: #ececec;          /* tooltip text */
+  --track: #2c2c2c;             /* مسارُ الأشرطة — محايدٌ كالبطاقة لا كحليّ (D1189) */
   --card: #0d1526;              /* card surface (matches .card) */
 }
 html.light {
@@ -1115,7 +1107,7 @@ html.light .session-row { background: var(--raised); border-color: var(--hairlin
 .btn-warn, .btn-exit {
   display: inline-flex; align-items: center; gap: .5rem;
   padding: .5rem 1rem; border-radius: .75rem;
-  font-weight: 300; font-size: .875rem; cursor: pointer;
+  font-weight:400; font-size: .875rem; cursor: pointer;
   transition: all .15s;
 }
 .btn-warn { background: transparent; color: var(--warn-ink); border: 1px solid color-mix(in srgb, var(--warn-ink) 35%, transparent); }
@@ -1180,7 +1172,6 @@ html.light .modal-title { color: var(--ink); }
 /* أضيق الشواشي (≤٣٦٠ بكسل): مبلغ الربح ونسبته معاً أعرض من عمودهما بعد أن
    أخذ إطارُ آخر سعر قلبَ البطاقة — فيتقلّص هذا السطر وحده بنقطة، ويبقى في
    سطرٍ واحد بلا التفافٍ ولا تمدّدٍ أفقي للبطاقة. */
-@media (max-width: 360px) { .hold-pnl { font-size: 11px; } }
 
 /* ═══════════════════════════════════════════════════════════════════
    دليل التصميم الموحّد — «رمل ونحاس» (النموذج ب)
@@ -1204,7 +1195,7 @@ html.light .modal-title { color: var(--ink); }
   /* حبرُ الهويّة: `--brand` نفسه يسقط تحت أرضية التباين نصّاً في المظهرين
      معاً (٤٫٤٧:١ على الأبيض و٤٫٣٧:١ على الداكن). يبقى للحدود والملء،
      ويأخذ النصُّ درجةً تجتاز الأرضية. */
-  --brand-ink: #a5b4fc;
+  --brand-ink: #a09df0;
   --field:     #1a1a1a;   /* الحقول والأزرار الشبحية — تبقى ملموسة */
   /* ══ الحبر والإطار: محايدان لا دافئان ══
      كان الحبر ‎#f2ece0 والتسمية ‎#a79c88 والخيط ‎#26211a — درجاتٌ بنّية
@@ -1214,9 +1205,9 @@ html.light .modal-title { color: var(--ink); }
      يُخفّف الواجهة كلَّها دفعةً واحدة — وهو ما طلبه المالك حين قال إن
      الإطارات ثقيلةٌ بعكس إطار مربّع البحث. */
   --hairline:  #242424;   /* خيط الفصل الشعري */
-  --ink:       #ffffff;   /* النصّ والأرقام — أبيض */
-  --ink-muted: #b3b3b3;   /* التسميات فوق الأرقام */
-  --brass:     #ffffff;   /* العناوين والوسوم والأزرار */
+  --ink:       #ececec;   /* النصّ والأرقام — أبيضُ هادئ: ‎14.7:1 على البطاقة (D1189) */
+  --ink-muted: #a8a8a8;   /* التسميات فوق الأرقام */
+  --brass:     #ececec;   /* العناوين والوسوم والأزرار */
 
   /* ══ ألوان الرسوم البيانية ══
      السلاسل المتعدّدة (القطاعات، التوزيع) تحتاج ألواناً **متمايزة** لا
@@ -1261,19 +1252,19 @@ html.light .modal-title { color: var(--ink); }
      نفسُها تبقى — حشوٌ أفتح وحدٌّ أدكن يرسم الشكل — لكنّ اللونَ ينتقل إلى
      الكهرمانيّ: حشوٌ ‎#f59e0b وحدٌّ ‎#b45309 (‏4.61 على أفتح أرضياتنا،
      فوق عتبة الميثاق الثانوية). */
-  --divs-bar: #f59e0b;        /* الحشو — كهرمانيّ */
-  --divs-bar-edge: #b45309;   /* الحدّ — 4.61 على السطح */
+  --divs-bar: #d99a2b;        /* الحشو — كهرمانيّ */
+  --divs-bar-edge: #a3701a;   /* الحدّ — 4.61 على السطح */
 
-  --chart-1: #3b82f6;   /* أزرق */
-  --chart-2: #8b5cf6;   /* بنفسجيّ */
-  --chart-3: #10b981;   /* زمرّديّ */
-  --chart-4: #06b6d4;   /* سماويّ */
-  --chart-5: #f59e0b;   /* كهرمانيّ */
-  --chart-6: #f43f5e;   /* ورديّ */
-  --chart-7: #6366f1;   /* نيليّ */
-  --chart-8: #14b8a6;   /* أخضرُ مزرقّ */
-  --chart-9: #ec4899;   /* قرنفليّ */
-  --chart-10: #eab308;  /* ذهبيّ */
+  --chart-1: #4a86d8;   /* أزرق */
+  --chart-2: #8a6be0;   /* بنفسجيّ */
+  --chart-3: #2fa37a;   /* زمرّديّ */
+  --chart-4: #2b9fb8;   /* سماويّ */
+  --chart-5: #d6962f;   /* كهرمانيّ */
+  --chart-6: #d9586f;   /* ورديّ */
+  --chart-7: #6d70dc;   /* نيليّ */
+  --chart-8: #2fa196;   /* أخضرُ مزرقّ */
+  --chart-9: #cc5b96;   /* قرنفليّ */
+  --chart-10: #c9a227;  /* ذهبيّ */
 }
 /* المظهر الفاتح: الأرضية بيضاء بقرار المالك.
    كان لوح الشركة (الذي يُفتح عند البحث عن شركة) أبيضَ ناصعاً مكتوباً بقيمةٍ
@@ -1287,6 +1278,7 @@ html.light {
   /* ══ البيجُ المعتمد في البطاقات بنسبة وضوحٍ يعدّلها المالك (D552) ══
      --beige-strength وحدَه: 10% الآن (بأمر المالك)، و100% يعيد البيجَ كاملاً. */
   --beige:          #f7f3ec;
+  --divs-bar: #f59e0b; --divs-bar-edge: #b45309; --paid-a: #e9e3d8; --paid-b: #d3c6b1;   /* ‏D1189: درجاتُ الفاتح كما اعتُمدت */
   --beige-strength: 10%;
   --surface:   color-mix(in srgb, var(--beige) var(--beige-strength), var(--bg));   /* لوحٌ داخلي: شريط، خبر، إشعار */
   --raised:    #ffffff;   /* الطافي: لوح الشركة، النوافذ، القوائم */
@@ -1349,7 +1341,6 @@ body, html.light body { background: var(--bg); color: var(--ink); }
   box-shadow: none !important;
 }
 /* الفصل بين قسمٍ وآخر: خيطٌ شعري واحد لا إطار — وأوّل قسمٍ بلا خيط. */
-.card + .card { border-top: 1px solid var(--hairline) !important; padding-top: 18px; }
 
 /* باند الثروة: خلفية التطبيق نفسها بدل التدرّج الأزرق البنفسجي */
 .wealth, html.light .wealth {
@@ -1956,10 +1947,8 @@ html.light .wealth {
   background-clip: padding-box !important;
   border: 1px solid color-mix(in srgb, var(--brand) 34%, transparent) !important;
   border-radius: 14px !important;
-  /* الوهج يبقى خفيفاً: التدرّج صار هو الحامل، فوهجٌ قويّ فوقه صخب. */
-  box-shadow:
-    0 0 14px -4px color-mix(in srgb, var(--brand-a) 20%, transparent),
-    0 0 26px -10px color-mix(in srgb, var(--brand-b) 16%, transparent) !important;
+  /* ‏D1189: بلا هالة — التدرّجُ وحده يحمل البطاقة. */
+  box-shadow: none !important;
 }
 /* الفاتح أخفّ: الورق الأبيض يُظهر الصبغة بنصف ما يحتاجه السواد. */
 html.light .wealth {
@@ -1970,9 +1959,7 @@ html.light .wealth {
       color-mix(in srgb, var(--brand-b) 4%, transparent) 100%),
     var(--raised) !important;
   border-color: color-mix(in srgb, var(--brand) 24%, transparent) !important;
-  box-shadow:
-    0 0 12px -4px color-mix(in srgb, var(--brand-ink) 14%, transparent),
-    0 0 22px -10px color-mix(in srgb, var(--brand-ink) 12%, transparent) !important;
+  box-shadow: none !important;
 }
 
 /* الرقم: أخفّ قليلاً من اللقطة (٦٠٠ ← ٥٠٠) مع بقاء الحجم والفراغ */
@@ -2036,8 +2023,8 @@ button, [role="button"] { min-height: 32px; }
      كلّه — أغمق وأرسم.
      ولسان تاسي وحده يبقى على الصريحتين: أرضيته بنفسجية داكنة لا تتبدّل
      بالمظهر، وهو موضعٌ مستقلٌّ موثَّق في استثناءات فحص الألوان. */
-  --pos-ink: #34d399;   /* 9.97:1 على الأرضية · 6.79 على باند الثروة */
-  --neg-ink: #f87171;   /* 6.93:1 · 4.72 على الباند */
+  --pos-ink: #2ea85c;   /* ‏D1189: 5.70:1 على البطاقة · 4.84 على صبغته */
+  --neg-ink: #ec5d5e;   /* 5.22:1 · 4.51 على صبغته */
   /* ══ الحبر للحرف، والحشو للمساحة ══
      درجتا المالك صريحتان، وهذا صوابها على **رقم**. أمّا حين تُفرَش على
      شريطٍ يملأ عرض الشاشة (اتساع السوق · عرض النطاق · قوس المزاج) فهي
@@ -2048,9 +2035,9 @@ button, [role="button"] { min-height: 32px; }
   /* الحشو والحبر تطابقا بعد الرجوع — ويبقى الاسمان لأن الدورين
      مختلفان: الحبر للحرف، والحشو للمساحة وللحرف فوق صِبغةٍ من لونه.
      فإن عاد الحبر يوماً إلى درجةٍ صريحة، لم يتبعه الحشو. */
-  --pos-fill: #34d399;
-  --neg-fill: #f87171;
-  --warn-fill: #dfb463;   /* ‏D786: كحبر التنبيه في الداكن — يجتاز على صبغته */
+  --pos-fill: #2ea85c;
+  --neg-fill: #ec5d5e;
+  --warn-fill: #d99a2b;   /* ‏D786: كحبر التنبيه في الداكن — يجتاز على صبغته (5.86) */
   /* ══ بيجُ عمود «المدفوع» ══ (بأمر المالك)
      من درجة بيج التطبيق نفسها (‏hue 38°) لا من لونٍ غريب — لكنّها أعمق
      منه: البيج الأصليّ ‎#f7f3ec يعطي على بطاقةٍ بيضاء **1.11:1**، أي
@@ -2058,17 +2045,17 @@ button, [role="button"] { min-height: 32px; }
      على الورق، و3.74 بجوار أخضر القيمة السوقية فيتمايز العمودان.
      (فُتّحت درجةً بأمر المالك بعد أن كانت ‎#ded5c4←#c8b89d.)
      وهما رمزان لا قيمتان مكتوبتان في الصفحة — فتغييرهما يوماً من موضع. */
-  --paid-a: #e9e3d8;
-  --paid-b: #d3c6b1;
-  --warn-ink: #dfb463;
-  --info-ink: #7dd3fc;
+  --paid-a: #bdb29f;
+  --paid-b: #9f937d;
+  --warn-ink: #d99a2b;
+  --info-ink: #5096e0;
   /* والبرتقاليُّ في الداكن لا يساوي `--warn-ink`: ذاك رمليٌّ ذهبيّ
      (‏#dfb463) يُقرأ أصفرَ لا برتقالياً، فلا يؤدّي معنى «مختلط».
      قِيس المرشّحون فاختير هذا: 7.69:1 على البطاقة الداكنة — فوق عتبة
      الميثاق الثانوية بمرّةٍ ونصف، وبرتقاليٌّ صريحٌ لا يلتبس بالأصفر. */
-  --sharia-mixed: #fb923c;
+  --sharia-mixed: #e07b39;
   /* والكهرمانيُّ في الداكن أفتحُ ليُقرأ على الأرضية السوداء: 11.32:1. */
-  --amber-ink: #fbbf24;
+  --amber-ink: #dba339;
 }
 
 
@@ -2169,10 +2156,8 @@ html.light .chat-bubble-ai {
    الصفحة: قاعدةٌ عامّة أعلى الملفّ تُسطّح كلّ أصناف Tailwind للوزن إلى
    300 بـ!important، فوضعُ `font-bold` على العنصر **يُخفّفه** بدل أن
    يُثقله — قِيس ذلك فعلاً من قبل: خرج 300 لا 700. */
-.hold-price-val { font-size: 11px !important; font-weight: 800 !important; }
 /* ‏D956 (‏F-63): أرضيّةُ الميثاق ‎9.5px‎ — والمتاحُ في الضلع ‎42px‎: قِيس بالصندوق الحقيقيّ «‎-10.00%‎» مع سهمه ‎45px‎ ففاض،
    فالنسبةُ ذاتُ الخانتين تُكتب بعشريٍّ واحد («‎+10.0%‎» ‎40px‎) وذاتُ الثلاث بلا عشريّ، وما دونها بعشريّين (‎«+9.99%» 41px‎) */
-.hold-price-chg { font-size: 9.5px !important; font-weight: 800 !important; }
 
 /* ٤) شعار الشركة: مربّعٌ أبيض حول كل شعار على ورقٍ رمليّ — إطارٌ لم يطلبه
       أحد. الشعارات شفّافة أصلاً، فتُترك بلا خلفية. */
@@ -2420,11 +2405,11 @@ a[aria-current="page"], .is-active, .active, .seg-btn.on,
 }
 
 /* مفتوح: دائرةٌ خضراء ممتلئة تنبض — الحياة تُرى قبل أن تُقرأ. */
-.mk-ph-open { background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.7);
+.mk-ph-open { background: var(--pos-on); box-shadow: 0 0 0 0 color-mix(in srgb, var(--pos-on) 60%, transparent);
               animation: mkPulse 1.8s ease-out infinite; }
 
 /* قبل الافتتاح: برتقاليٌّ صريح — تأهّبٌ لا حركة، فلا ينبض. */
-.mk-ph-pre { background: #fb923c; }
+.mk-ph-pre { background: var(--warn-on); }
 
 /* قبل الإغلاق: هلالٌ سميك أزرقُ **غامق**. والهلال يُرسم بظلٍّ داخليّ
    مزاح: دائرةٌ يقضم منها ظلُّها قوساً، فيبقى هلالٌ حادُّ الطرفين بلا
@@ -2444,26 +2429,26 @@ a[aria-current="page"], .is-active, .active, .seg-btn.on,
 
 /* ══ وميضُ رقم تاسي عند تغيّره ══ (بأمر المالك)
    حدثٌ لا حالة: يشتعل لحظةَ التغيّر بلون اتّجاهه ثمّ يعود أبيض. واللونان
-   هما لونا اللسان نفسُهما (‏#22c55e · #ff5252) لا لونان جديدان.
+   هما لونا اللسان نفسُهما (‏--pos-on · --neg-on) لا لونان جديدان.
    والهالةُ تجعله يُلتقط بطرف العين على أرضيةٍ نيليّة داكنة، والعرضُ ثابتٌ
    لأنّ الأرقام جدوليّة — فلا يقفز الشريط مع الوميض. */
 @keyframes mk-flash-up {
-  0%   { color: #22c55e; text-shadow: 0 0 10px rgba(34,197,94,.85); }
-  70%  { color: #22c55e; text-shadow: 0 0 4px rgba(34,197,94,.35); }
-  100% { color: #fff;    text-shadow: none; }
+  0%   { color: var(--pos-on); }
+  70%  { color: var(--pos-on); }
+  100% { color: #fff; }
 }
 @keyframes mk-flash-dn {
-  0%   { color: #ff5252; text-shadow: 0 0 10px rgba(255,82,82,.85); }
-  70%  { color: #ff5252; text-shadow: 0 0 4px rgba(255,82,82,.35); }
-  100% { color: #fff;    text-shadow: none; }
+  0%   { color: var(--neg-on); }
+  70%  { color: var(--neg-on); }
+  100% { color: #fff; }
 }
 .mk-flash-up { animation: mk-flash-up .9s ease-out 1; }
 .mk-flash-dn { animation: mk-flash-dn .9s ease-out 1; }
 /* من أوقف الحركةَ في نظامه يرى اللونَ بلا هالةٍ ولا انطفاءٍ متدرّج. */
 @media (prefers-reduced-motion: reduce) {
   .mk-flash-up, .mk-flash-dn { animation: none; }
-  .mk-flash-up { color: #22c55e !important; }
-  .mk-flash-dn { color: #ff5252 !important; }
+  .mk-flash-up { color: var(--pos-on) !important; }
+  .mk-flash-dn { color: var(--neg-on) !important; }
 }
 /* الحبر يأتي من المكوّن برموز الشريط نفسها (`--pos-ink`/`--neg-ink`)،
    والأبيض هنا احتياطٌ لو غابت الحالة. */
@@ -2477,7 +2462,7 @@ a[aria-current="page"], .is-active, .active, .seg-btn.on,
        الأرضية السادة عليها.
    فبقيت الحاوية للتجميع وحده: تُلزم الرقم وسهمه ونسبته بمسافةٍ واحدة
    ولا تحمل أيّ طرفٍ ولا أرضية. واللون على الرقم نفسه — وهو لون الوسام
-   ذاته (‏#ff5252 / #22c55e) بأمر المالك. */
+   ذاته (‏--neg-on / --pos-on). */
 /* ══ محاذاةُ الحبر لا الصناديق ══ (بأمر المالك · D196)
    طُلب أن يقف الرقمُ في منتصف الشعار. وصناديقُهما متطابقةُ المركز أصلاً
    (‏16px من رأس اللسان لكليهما) — لكنّ **حبرَ** الأرقام يجلس أخفضَ من
@@ -2495,8 +2480,8 @@ a[aria-current="page"], .is-active, .active, .seg-btn.on,
 .mk-tab-closed { font-size: 9.5px; font-weight: 700; opacity: .85; }
 /* سهم تاسي يحمل ألوان اللسان الثلاثة الصريحة الثابتة — لا رموز الورق:
    أرضيتُه بنفسجيةٌ لا تتبدّل بالمظهر، فحبره لا يتبدّل معه. */
-.mk-tab .mk-arrow.up { border-bottom-color: #22c55e; }
-.mk-tab .mk-arrow.dn { border-top-color: #ff5252; }
+.mk-tab .mk-arrow.up { border-bottom-color: var(--pos-on); }
+.mk-tab .mk-arrow.dn { border-top-color: var(--neg-on); }
 .mk-tab .mk-arrow.fl { background: #ffffff; }
 
 /* الخبر داخل الشريط نفسه: نقطةٌ تفصله عن الأسعار، ومصدرُه قبل عنوانه. */
@@ -2578,9 +2563,9 @@ html[dir="rtl"] .mk-track { animation-name: tickerscrollRtl; }
 
 /* `.mk-state` أُسقط: حلّت محلّه `.mk-ph` بأطوارها الأربعة. */
 @keyframes mkPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(34,197,94,.65); }
-  70%  { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
-  100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pos-on) 55%, transparent); }
+  70%  { box-shadow: 0 0 0 5px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 /* نبضُ أيقونة البثّ في اللسان — في الأطوار الحيّة وحدها. */
 .mk-ph-live { animation: mkPhLive 2s ease-in-out infinite; }
@@ -2819,7 +2804,11 @@ svg text.sp-val,  svg .sp-val  text { fill: var(--ink); }
    والدرجات فاتحةٌ عمداً: الحبر أسودُ ثابتٌ فوقها في المظهرين (أرضية الوسم
    لا تتبدّل بالمظهر، فحبرٌ يتبدّل يسقط في أحدهما حتماً)، وقِيس التباين
    فكان بين 10.53:1 و15.93:1. */
-:root, html.light {
+:root {   /* ‏D1189: الداكنُ بدرجةٍ أهدأ من العائلة نفسها، والحبرُ الأسودُ فوقها 6.5:1 فأكثر */
+  --tag-news: #d5b63c; --tag-dividend: #62b685; --tag-results: #d0a040; --tag-bonus: #a88bd4; --tag-agm: #8791d6;
+  --tag-rights: #63a6cd; --tag-split: #cf808a; --tag-merger: #cf925d; --tag-ink: #000000;
+}
+html.light {
   --tag-news:      #fde047;   /* إعلان — 15.93:1 */
   --tag-dividend:  #86efac;   /* توزيع أرباح — 14.96 */
   --tag-results:   #fcd34d;   /* نتائج مالية — 14.56 */
@@ -2845,7 +2834,7 @@ svg text.sp-val,  svg .sp-val  text { fill: var(--ink); }
 /* والداكن هو الأصل في هذا الملفّ (‏:root) والفاتح استثناؤه (‏html.light)
    — كسائر رموزه، لا اصطلاحاً خاصّاً بهذا الرمز. وعلى الأرضية الداكنة
    يقيس الحشوُ وحده 13.5:1، فالحدُّ هناك تحديدُ شكلٍ لا تباين. */
-:root { --ai-star: #fcd34d; --ai-star-edge: #b45309; }
+:root { --ai-star: #dcae3a; --ai-star-edge: #a3701a; }
 html.light { --ai-star: #eab308; --ai-star-edge: #a16207; }
 .ai-star {
   color: var(--ai-star);
@@ -2918,7 +2907,7 @@ html.light {
 /* ══ ‏D864 برتقاليُّ أحداث الشركة ══ (المالك 2026-12-01: «منحةُ الأسهم أو التجزئة برتقاليّ مثل تريدنق فيو»)
    رمزُه الخاصّ لا `--gauge-warn`: ذاك لمساحاتٍ ملوّنة (‏#d97706 يقيس 3.2:1 على الأبيض — لا يكفي حرفاً)، وهذا حرفٌ وحدُّ دائرة.
    الداكن ‎#fb923c (‏7.69 على البطاقة الداكنة) · الفاتح ‎#c2410c (‏4.6–5.2 على أرضياتنا الثلاث). */
-:root { --ev-orange: #fb923c; }
+:root { --ev-orange: #e07b39; }
 html.light { --ev-orange: #c2410c; }
 
 /* ══ الوسمُ يعود رقعةً صلبة ══ (بأمر المالك)
@@ -2928,7 +2917,8 @@ html.light { --ev-orange: #c2410c; }
    الوسوم كما كان، وعُولج التبويبُ وحده بأرضياتٍ فاتحةٍ من عائلة الوسوم
    نفسها. ودرسٌ لي: يُعالَج ما اشتُكي منه لا ما حوله.
    وأُبقي «موعد الأحقية» نوعاً قائماً بذاته — ذاك تصحيحُ معنًى لا تصميم. */
-:root, html.light {
+:root { --tag-eligibility: #66b39b; --tag-buy: #66b380; --tag-sell: #d17872; --tag-hold: #cdab56; --tag-contract: #5fb0a3; }
+html.light {
   --tag-eligibility: #a7f3d0;   /* موعد أحقية — 16.37:1 */
   --tag-buy:         #bbf7d0;   /* توصية شراء — 17.33 */
   --tag-sell:        #fca5a5;   /* توصية بيع — 11.06 */
@@ -3377,7 +3367,7 @@ html[dir="ltr"] .exit-anim .mobile-drawer { animation-name: drawerOutL !importan
 @media (max-width: 767px) { .pc-foot { flex-wrap: wrap; row-gap: 2px; } .pc-ranges { flex: 1 1 100%; } }
 .pc-ranges { display: flex; align-items: center; gap: 1px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pc-ranges::-webkit-scrollbar { display: none; }
-.pc-ranges .pc-tf { font-weight: 600; }
+.pc-ranges .pc-tf { font-weight: 600; flex: none; } @media (max-width: 767px) { .pc-ranges { justify-content: space-between; gap: 0; } .pc-ranges .pc-tf { padding: 0 4px; font-size: 11.5px; } } .pc-cover { direction: rtl; }
 .pc-menu-up { top: auto; bottom: calc(100% + 6px); inset-inline-start: auto; inset-inline-end: 0; max-height: min(420px, 62vh); overflow-y: auto;
   transform-origin: bottom; }
 .pc-off { min-width: 64px; text-align: left; color: var(--ink-muted); font-weight: 700; font-size: 11.5px; }
@@ -4045,7 +4035,7 @@ button.ocx-side:hover { background: color-mix(in srgb, var(--brand) 9%, transpar
   --sq-plate: #232a32;
   --sq-seam: #0d1116;
   /* ‏D1168: فوق البطاقة البنفسجية وهي واحدةٌ في المظهرين — الرابحُ والخاسرُ بلونٍ يُقرأ عليها، وألوانُ شعار الوسيط */
-  --pos-on: #9ff5cf; --neg-on: #ffd0d0;
+  --pos-on: #9ff5cf; --neg-on: #ffd0d0; --warn-on: #ffd08a;
   --ibkr-red: #d81222; --ibkr-fold: #101010; --ibkr-fold-b: #5a0a12;
   --sq-glow: #3cc8ff;
   --sq-core: #ffd166;    /* ‏D837: ضوءُ قلب صقر وأضواؤه — من لون الصورة نفسِها */
@@ -5412,10 +5402,10 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 @media (prefers-reduced-motion: reduce) { .view-banner { animation: none; } }
 
 /* ══ ‏D879 لوحةُ الحسابات ══ */
-.acc-config { display: grid; gap: 10px; }
+.acc-config { display: grid; }
 .acc-config-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hairline);
+  padding: 14px 0; border-top: 1px solid var(--hairline);
 }
 .acc-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .acc-stepper button {
@@ -5425,9 +5415,9 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .acc-stepper button:hover:not(:disabled) { border-color: var(--brand-ink); }
 .acc-stepper button:disabled { opacity: .45; cursor: not-allowed; }
 .acc-stepper span { min-width: 28px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
-.acc-list { display: grid; gap: 10px; }
+.acc-list { display: grid; }
 .acc-item {
-  display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--raised); border: 1px solid var(--hairline);
+  display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--hairline);
   transition: opacity .25s ease, border-color .25s ease; animation: view-in .3s cubic-bezier(.2, .8, .2, 1) both;
 }
 .acc-item[data-active="0"] { opacity: .72; }
@@ -5501,8 +5491,6 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   .set-side { position: sticky; top: 8px; max-height: calc(100vh - 150px); overflow-y: auto; scrollbar-width: none; padding-bottom: 8px; animation: none; }
   .set-side::-webkit-scrollbar { display: none; }
 }
-.set-title { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.3; margin: 0; }
-@media (min-width: 1024px) { .set-title { font-size: 18px; padding-inline: 4px; } }
 .set-nav { display: flex; flex-direction: column; gap: 18px; }
 .set-group, .set-me, .set-head { --tone: var(--brand-ink); }
 .set-group[data-tone="info"], .set-head[data-tone="info"] { --tone: var(--info-ink); }
@@ -6274,3 +6262,204 @@ html.light .dm-add svg { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .dm-b, .dm-big, .dm-curve .recharts-surface, .dm-bar > i, .dm-secs-b, .dm-secs button small, .dm-pair, .dm-net i, .dm-wait { animation: none; } .dm-pills > i, .dm-pills button, .dm-bar > i, .dm-secs i, .dm-secs button, .dm-month, .dm-b > section, .dm-grip { transition: none; }
 }
+
+/* ══ ‏D1190 هويّةٌ واحدةٌ لكلّ التبويبات ══ (المالك 2026-12-27: «احترافيٌّ ومظهرُه يوحي بهويّة تصميم التطبيق الموحّدة… لكلٍّ من المظهرين ما يتناسب معه»)
+   اللغةُ من لوحة التحكّم (‏D1188): بطاقةٌ واحدةٌ بتدرّج الهويّة في رأس الشاشة، وما بعدها ألواحٌ هادئةٌ بعنوانٍ واضح،
+   والمحتوى صفوفٌ وأرقامٌ على اللوح نفسِه — لا صندوقَ داخل صندوق. */
+
+/* ترويسةُ الصفحة */
+.pg-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.pg-h h1, .pg-t { margin: 0; font-size: 25px; font-weight: 900; line-height: 1.35; color: var(--ink); }
+.pg-h p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); }
+.pg-h-a { flex: none; display: flex; align-items: center; gap: 8px; }
+.live-dot { display: inline-flex; align-items: center; gap: 8px; color: var(--brand-ink); } .live-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--gauge-pos); }
+.live-dot[data-on="1"] i { background: var(--gauge-warn); animation: st-blink 1.6s ease-in-out infinite; }
+
+/* صبغةُ الاختيار تنزلق */
+.seg-slide { position: relative; }
+.seg-thumb { position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; border-radius: 11px; background: color-mix(in srgb, var(--brand) 12%, transparent); pointer-events: none;
+  transition: transform .34s cubic-bezier(.2,.8,.2,1), width .34s cubic-bezier(.2,.8,.2,1), height .34s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transparent); }
+.seg-slide > button, .seg-slide > [role="tab"] { position: relative; } .seg-slide > .seg-btn.on, .seg-slide > .seg-btn.on:hover { background: transparent; }
+
+/* شريطُ التبويبات */
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: var(--surface); border: 1px solid var(--hairline); }
+.tabs-b { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 7px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px;
+  font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--ink-muted); transition: color .24s ease, transform .13s cubic-bezier(.2,.8,.2,1); }
+.tabs-b span { white-space: nowrap; } .tabs-b[aria-pressed="true"] { color: var(--brand-ink); font-weight: 900 !important; } .tabs-b:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.tabs-b:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; } .tabs > .seg-thumb { border-radius: 14px; }
+.tabs-sub { padding: 0; border: 0; background: none; } .tabs-sub .tabs-b { min-height: 38px; flex-direction: row; gap: 6px; padding: 6px 4px; font-size: 12.5px; border-radius: 12px; } .tabs-sub > .seg-thumb { border-radius: 12px; }
+@media (min-width: 768px) { .tabs-b { flex-direction: row; gap: 8px; min-height: 44px; font-size: 14px; } .tabs-sub { align-self: flex-start; } .tabs-sub .tabs-b { min-height: 40px; font-size: 13.5px; } }
+@media (max-width: 359px) { .tabs-b { font-size: 10.5px; } }
+
+/* اللوح */
+.card, html.light .card { background: var(--surface) !important; border: 1px solid var(--hairline) !important; }
+.card, html.light .card { border-radius: 20px; } .card-title { font-size: 17px; font-weight: 900; line-height: 1.45; }
+.card .card, .modal-box .card, html.light .card .card, html.light .modal-box .card { background: transparent !important; border: 0 !important; } .card .card, .modal-box .card, html.light .card .card, html.light .modal-box .card { padding: 0; border-radius: 0; }
+
+/* الأزرارُ والحقول */
+.btn-primary { min-height: 40px; border-radius: 13px; font-weight: 800; box-shadow: none; } .btn-primary:hover { box-shadow: none; filter: brightness(1.08); } .btn-primary:not(:disabled):active { box-shadow: none; }
+.btn-ghost { min-height: 38px; border-radius: 13px; font-weight: 700; } .btn-ghost:hover { box-shadow: none; } .btn-ghost, html.light .btn-ghost { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.btn-ghost:hover, html.light .btn-ghost:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
+.input, html.light .input { background: var(--raised); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 13px; transition: border-color .2s ease, box-shadow .2s ease; }
+.card .input, html.light .card .input { background: var(--bg); } .input:focus, html.light .input:focus { border-color: var(--brand-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-ink) 18%, transparent); outline: none; }
+.label { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+
+/* الجداول */
+.th { font-size: 12.5px; font-weight: 700; padding: 10px 14px; } .td, html.light .td { border-bottom: 1px solid var(--hairline); } tbody tr:last-child > .td { border-bottom: 0; }
+
+/* الأرقامُ المتجاورة */
+.kpi, html.light .kpi { padding: 8px 0; } .kpi-lbl { font-size: 12.5px; font-weight: 600; } .kpi-val { font-size: 18px; font-weight: 900; line-height: 1.35; }
+
+/* القوائم: صفٌّ وخيطٌ بلا إطار */
+.empty-n { display: grid; justify-items: center; gap: 8px; padding: 34px 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink-muted); } .empty-n svg { color: var(--brand-ink); opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .seg-thumb, .tabs-b, .input { transition: none; } .live-dot i { animation: none; } }
+
+/* رأسُ الشاشة: بطاقةُ الهويّة الواحدة */
+.hero { --on: var(--on-brand, white); --glass: color-mix(in srgb, var(--on) 13%, transparent); position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 22px;
+  background: linear-gradient(120deg, var(--brand-a), var(--brand-b)); color: var(--on); text-align: right; }
+.hero::after { content: ""; position: absolute; z-index: -1; inset: -46% auto auto -16%; width: 62%; aspect-ratio: 1; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--on) 14%, transparent);
+  box-shadow: 0 0 0 38px color-mix(in srgb, var(--on) 4%, transparent), 0 0 0 92px color-mix(in srgb, var(--on) 3%, transparent); pointer-events: none; }
+.hero h2 { margin: 0; font-size: 17px; font-weight: 900; color: var(--on); } .hero-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; } .hero-a { display: flex; gap: 8px; }
+.hero small { display: block; font-size: 13px; font-weight: 600; color: var(--on); } .hero-n { display: block; width: fit-content; font-size: clamp(34px, 10vw, 46px); font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.hero-b { min-width: 36px; height: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; background: var(--glass); color: var(--on); font-size: 12.5px; font-weight: 700; transition: background-color .2s ease; }
+.hero-b:hover:not(:disabled) { background: color-mix(in srgb, var(--on) 22%, transparent); } .hero-b:disabled { opacity: .5; } .hero-b:focus-visible { outline: 2px solid var(--on); outline-offset: 1px; } .hero-t { animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.hero-bar { height: 8px; border-radius: 8px; background: var(--glass); overflow: hidden; } .hero-bar i { display: block; height: 100%; border-radius: inherit; background: var(--on); transition: width .5s cubic-bezier(.2,.8,.2,1); animation: dmGrow .8s cubic-bezier(.2,.8,.2,1) both; transform-origin: right center; }
+.hero-s { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px 14px; } .hero-s dt { font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--on); } .hero-s dd { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+/* إدارةُ السيولة */
+.lm { display: grid; gap: 14px; text-align: right; }
+.lm-set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; } .lm-mode { flex: 1 0 auto; display: flex !important; } .lm-mode .seg-btn { flex: 1; white-space: nowrap; } .lm-fee { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.lm-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; font-weight: 600; color: var(--ink-muted); } .lm-more b { color: var(--ink); font-weight: 900; }
+.lm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "co buy" "px px" "w w" "re act"; gap: 14px 16px; padding: 18px 0; border-top: 1px solid var(--hairline); transition: opacity .3s ease; }
+.lm-row:first-child { border-top: 0; padding-top: 2px; } .lm-row[data-off] > :not(.lm-acts):not(.lm-co) { opacity: .5; }
+.lm-co { grid-area: co; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 40px; color: var(--ink); border-radius: 12px; } .lm-co > span { min-width: 0; } .lm-co b { display: block; font-size: 15px; font-weight: 800; line-height: 1.5; } .lm-co small { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.lm-co:hover b { color: var(--brand-ink); } .lm-co:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
+.lm-buy { grid-area: buy; justify-self: end; font-variant-numeric: tabular-nums; } .lm-buy small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.55; color: var(--ink-muted); } .lm-buy b { display: block; font-size: 21px; font-weight: 900; line-height: 1.25; color: var(--ink-muted); white-space: nowrap; } .lm-buy em { font-style: normal; font-size: 13px; font-weight: 700; } .lm-buy[data-buy] b { color: var(--pos-ink); }
+.lm-px { grid-area: px; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .lm-px dt { font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); }
+.lm-px dd { margin: 0; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); } .lm-px i { font-style: normal; font-size: 13px; font-weight: 600; color: var(--ink-muted); } .lm-px em { font-style: normal; font-size: 12.5px; font-weight: 800; }
+.lm [data-t="up"] { color: var(--pos-ink); } .lm [data-t="down"] { color: var(--neg-ink); } .lm [data-t="goal"] { color: var(--brand-ink); }
+.lm-w { grid-area: w; display: grid; gap: 7px; } .lm-w p { margin: 0; display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .lm-w p b { font-weight: 800; font-variant-numeric: tabular-nums; } .lm-w p b:not([data-t]) { color: var(--ink); }
+.lm-bar { position: relative; height: 8px; border-radius: 8px; background: var(--track); } .lm-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: inherit; background: linear-gradient(90deg, var(--brand-a), var(--brand-b)); transition: width .4s cubic-bezier(.2,.8,.2,1); } .lm-bar i[data-k="after"] { background: var(--pos-ink); }
+.lm-bar u { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); transition: inset-inline-start .4s cubic-bezier(.2,.8,.2,1); }
+.lm-re { grid-area: re; align-self: center; margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-muted); } .lm-re b { font-weight: 900; color: var(--brand-ink); }
+.lm-acts { grid-area: act; justify-self: end; margin: -8px 0; display: flex; gap: 2px; } .lm-acts button { flex: none; width: 38px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--ink-muted); background: transparent; transition: background-color .2s ease, color .2s ease; }
+.lm-acts button:hover { color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 14%, transparent); } .lm-acts button:focus-visible { outline: 2px solid var(--brand-ink); } .lm-acts [data-role="liq-record"] { color: var(--brand-ink); }
+.lm-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 13.5px; font-weight: 600; color: var(--ink-muted); } .lm-total b { font-weight: 800; color: var(--ink); } .lm-total strong { font-size: 20px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) {
+  .lm-row { grid-template-columns: minmax(170px, 1.2fr) minmax(320px, 2fr) minmax(112px, .7fr) auto; grid-template-areas: "co px buy act" "w w w re"; align-items: center; gap: 12px 22px; } .lm-acts { margin: 0; } @media (min-width: 0) { .lm-set .lm-mode { flex: none; } }
+}
+@media (prefers-reduced-motion: reduce) { .hero-bar i, .hero-t, .lm-bar i, .lm-bar u, .lm-row { animation: none; transition: none; } }
+
+/* عناصرُ مشتركةٌ داخل الألواح */
+.card-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 34px; margin-bottom: 10px; } .card-h > span { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.card [data-t="up"], .card [data-t="up"] b { color: var(--pos-ink); } .card [data-t="down"], .card [data-t="down"] b { color: var(--neg-ink); }
+.ico-b { width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center; border-radius: 12px; color: var(--ink-muted); background: color-mix(in srgb, var(--ink) 5%, transparent); transition: background-color .2s ease, color .2s ease; }
+.ico-b:hover, .ico-b[aria-expanded="true"] { color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 16%, transparent); } .ico-b:focus-visible { outline: 2px solid var(--brand-ink); }
+.row-acts { display: flex; } .row-acts button { flex: none; width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 11px; color: var(--ink-muted) !important; background: transparent; transition: background-color .2s ease, color .2s ease; }
+.row-acts button:hover { color: var(--brand-ink) !important; background: color-mix(in srgb, var(--brand) 14%, transparent); } .row-acts button[data-t="down"]:hover { color: var(--neg-ink) !important; background: color-mix(in srgb, var(--neg-ink) 12%, transparent); } .row-acts button:focus-visible { outline: 2px solid var(--brand-ink); }
+.pop-menu { position: absolute; z-index: 30; top: calc(100% - 4px); inset-inline-end: 12px; min-width: 190px; padding: 6px; border-radius: 16px; background: var(--pop); border: 1px solid var(--hairline); box-shadow: 0 14px 34px color-mix(in srgb, black 26%, transparent); animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.pop-menu button { width: 100%; min-height: 38px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-radius: 11px; font-size: 13.5px; font-weight: 700; color: var(--ink); transition: background-color .18s ease; } .pop-menu button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pop-menu i { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent); color: white; transition: background-color .18s ease; } .pop-menu [aria-checked="true"] i { background: var(--brand-b); border-color: transparent; }
+.lead-n small { display: block; font-size: 13px; font-weight: 600; color: var(--ink-muted); } .lead-n b { display: block; width: fit-content; font-size: 30px; font-weight: 900; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.nums { margin: 10px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; } .nums > div { padding: 12px 0; border-top: 1px solid var(--hairline); } .nums dt { font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--ink-muted); } .nums dd { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
+.line-n { margin: 0; padding-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; border-top: 1px solid var(--hairline); font-size: 13.5px; font-weight: 600; color: var(--ink-muted); } .line-n b { color: var(--ink); } .line-n strong { font-size: 16px; font-weight: 900; color: var(--brand-ink); }
+
+/* الحيازات */
+.card.hold-list { padding: 0; position: relative; } .hold-h { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; } .hold-h small { margin-inline-start: 4px; font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+.hc-list { padding: 0 16px 4px; } .hc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 12px; padding: 16px 0; border-top: 1px solid var(--hairline); border-radius: 0; }
+.hc-co { min-width: 0; display: flex; align-items: center; gap: 12px; text-align: right; color: var(--ink); } .hc-co > span { min-width: 0; } .hc-co b { display: block; font-size: 15.5px; font-weight: 900; line-height: 1.5; transition: color .2s ease; } .hc-co small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .hc-co small > * { vertical-align: middle; } .hc-co i { font-style: normal; unicode-bidi: isolate; } .hc-co:hover b { color: var(--brand-ink); } .hc-co:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; border-radius: 10px; }
+.hc-px { justify-self: end; display: flex; flex-direction: column; align-items: flex-start; font-variant-numeric: tabular-nums; } .hc-px small { font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ink-muted); } .hc-px[data-day="up"] :is(.hold-price-val, .hold-price-chg) { color: var(--pos-ink); } .hc-px[data-day="down"] :is(.hold-price-val, .hold-price-chg) { color: var(--neg-ink); }
+.hold-price-val { margin: 0 !important; padding: 0; font-size: 18px; font-weight: 900; line-height: 1.35; } .hold-price-chg { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; line-height: 1.4; color: var(--ink-muted); }
+.hc-g { grid-column: 1 / -1; grid-row: 2; margin: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 0; } .hc-g > div { grid-column: span 6; } .hc-g > div[data-w="s"] { grid-column: span 3; white-space: nowrap; } .hc[data-n="3"] .hc-g > div[data-w="s"] { grid-column: span 4; } .hc-g dt { font-size: 12.5px; font-weight: 600; line-height: 1.55; color: var(--ink-muted); }
+.hc-g dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font-size: 15px; font-weight: 800; line-height: 1.45; color: var(--ink); font-variant-numeric: tabular-nums; } .hc-g em { font-style: normal; font-size: 12.5px; font-weight: 700; } .hc .row-acts { grid-column: 2; grid-row: 2; align-self: end; justify-self: end; } .hc[data-n="3"] .row-acts { grid-row: 3; }
+.td-two b { display: block; font-size: 14.5px; font-weight: 800; line-height: 1.45; } .td-two small { font-size: 12.5px; font-weight: 700; } .td-two { width: fit-content; font-variant-numeric: tabular-nums; }
+.mix { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 13px; } .mix li { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 5px 12px; } .mix li > :first-child { grid-row: span 2; } .mix p { margin: 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; font-weight: 700; color: var(--ink); } .mix p b { font-weight: 900; font-variant-numeric: tabular-nums; } .mix .dm-bar { --fill-a: var(--brand-a); --fill-b: var(--brand-b); height: 5px; }
+@media (prefers-reduced-motion: reduce) { .pop-menu { animation: none; } .ico-b, .row-acts button { transition: none; } }
+
+/* التوزيعُ النسبيّ */
+.al-row { padding: 16px 0; border-top: 1px solid var(--hairline); } .al-row:first-child { border-top: 0; padding-top: 4px; } .al-total { padding-top: 16px; border-top: 1px solid var(--hairline); } .al-t { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 900; color: var(--ink); }
+@media (min-width: 1024px) { .al-list.lg\:grid-cols-2 > .al-row:nth-child(2) { border-top: 0; padding-top: 4px; } }
+.ico-b[aria-pressed="true"] { color: white; background: var(--brand-b); }
+
+.card .seg-slide > .seg-btn, .modal-box .seg-slide > .seg-btn, .seg-o.seg-slide > .seg-btn { font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+/* الصفُّ في القائمة، والحشوةُ الهادئةُ داخل اللوح أو النافذة، وهويّةُ الشركة */
+.row-l { display: block; padding: 16px 0; border-top: 1px solid var(--hairline); } .row-l.flex { display: flex; } .row-l:first-child { border-top: 0; padding-top: 6px; } .row-l:last-child { padding-bottom: 4px; }
+.row-t { transition: opacity .2s ease; } .row-t:active { opacity: .6; } .row-t:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 10px; }
+.sub { padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.co-l { min-width: 0; display: flex; align-items: center; gap: 12px; text-align: right; } .co-l > span { min-width: 0; } .co-l b { display: block; font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--ink); } .co-l small { display: block; width: fit-content; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+
+/* الوسوم: كلمةٌ ملوّنةٌ بلا إطارٍ ولا حشوة */
+.tag-g, .tag-r, .tag-b, .tag-v, .tag-a, .tag-n, html.light .tag-n { padding: 0; font-size: 12px; font-weight: 700; background: none; border: 0; } .tag-b, .tag-n { font-size: 12px !important; }
+
+/* نبضُ السوق */
+.hero > p { margin: 0; } .pulse-n { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; } .pulse-n > b { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero .hero-n { margin: 0; padding: 0; color: var(--on); }
+.pulse-b > div { height: 8px; border-radius: 8px; background: var(--neg-on); overflow: hidden; } .pulse-b i { display: block; height: 100%; background: var(--pos-on); box-shadow: 0 0 0 2px var(--brand-b); transition: width .5s cubic-bezier(.2,.8,.2,1); } .pulse-b p { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; } .pulse-b p b { font-weight: 900; }
+.pulse-s { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 700; } .pulse-s span { display: inline-flex; align-items: center; gap: 7px; }
+.pulse-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; } .pulse-two h3, .pulse-ai h3 { margin: 0 0 4px; font-size: 15px; font-weight: 900; color: var(--ink); } .pulse-two ul { margin: 0; padding: 0; list-style: none; } .pulse-two li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 9px; padding: 9px 0; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--ink); } .pulse-two li + li { border-top: 1px solid var(--hairline); } .pulse-two li > :nth-child(3) { grid-column: 2; justify-self: start; margin: 0; padding: 0; font-weight: 900; direction: ltr; } .pulse-two li > :first-child:last-child { grid-column: 1 / -1; }
+@media (min-width: 640px) { .pulse-two li { grid-template-columns: 24px minmax(0, 1fr) auto; } .pulse-two li > :nth-child(3) { grid-column: 3; } }
+.pulse-sec { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; } .pulse-sec dt { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .pulse-sec dd { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--ink); } .pulse-sec b { font-weight: 900; }
+.pulse-ai { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline); } .pulse-ai h3 { display: flex; align-items: center; gap: 7px; } .pulse-ai svg { color: var(--brand-ink); } .pulse-ai small { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .pulse-ai p { margin: 0; font-size: 14px; line-height: 1.9; color: var(--ink); }
+
+/* خريطةُ القطاعات واتساعُ السوق */
+.sec-h { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.heat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (min-width: 640px) { .heat { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (min-width: 1024px) { .heat { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.heat button { min-height: 84px; padding: 12px 14px; border: 0; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; text-align: right; color: var(--ink); cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; } .heat button:active { transform: scale(.98); } .heat button[aria-expanded="true"], .heat button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand-ink); }
+.heat b { font-size: 14px; font-weight: 800; line-height: 1.5; } .heat span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .heat i { font-style: normal; font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; } .heat small { font-size: 12px; font-weight: 600; color: var(--ink); opacity: .78; white-space: nowrap; }
+.breadth { display: flex; gap: 3px; height: 12px; } .breadth i { min-width: 4px; border-radius: 6px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.breadth-n { margin: 14px 0 0; display: flex; justify-content: space-between; gap: 12px; } .breadth-n > div { text-align: right; } .breadth-n dd { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; } .breadth-n dt { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+
+/* الإشعارات، وزرُّ النصّ في رأس اللوح */
+.h-n { margin-inline-start: 6px; color: var(--brand-ink); font-weight: 900; font-variant-numeric: tabular-nums; }
+.link-b { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--brand-ink); cursor: pointer; transition: opacity .2s ease; } .link-b:active, .link-b:disabled { opacity: .5; } .link-b:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 8px; }
+.nt { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: start; gap: 12px; } .nt h3 { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.6; color: var(--ink); } .nt p { margin: 2px 0 0; font-size: 14px; line-height: 1.8; color: var(--ink); } .nt small { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .nt small b { font-weight: 800; } .nt-read { align-items: center; } .nt-read h3 { font-weight: 600; } .nt-read small { margin-top: 1px; }
+
+/* باندُ الثروة بالمحاذاة والأوزان الموحّدة: التسميةُ ثمّ الرقمُ ثمّ التغيّر، وأرقامُه الأربعةُ في شبكة */
+.wealth, html.light .wealth { padding: 18px !important; border-radius: 24px !important; } .wealth-top { width: 100%; align-items: flex-start; gap: 0; } .wealth .wealth-lbl, html.light .wealth .wealth-lbl { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink) !important; }
+.wealth .wealth-val { margin: 0; font-size: 38px; font-weight: 900 !important; line-height: 1.3; letter-spacing: 0 !important; font-variant-numeric: tabular-nums; } .wealth .wealth-ch { flex-wrap: wrap; justify-content: flex-start; font-size: 14px; font-weight: 800; }
+.wealth .wealth-stats { margin-top: 14px; padding-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); } .wealth .wealth-stats > div { text-align: right; } .wealth .wealth-stat-lbl { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6; } .wealth .wealth-stat-val { font-size: 17px; font-weight: 800 !important; line-height: 1.4; }
+@media (min-width: 640px) { .wealth .wealth-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .wealth .wealth-val { font-size: 44px; } }
+
+/* صفحةُ الشركة والأخبارُ والمفكرة */
+.hero-g { margin: 0; font-size: 14px; font-weight: 600; } .hero-g b { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero-s.hero-s2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; } @media (min-width: 768px) { .hero-s.hero-s2 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.card.kf { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; } @media (min-width: 768px) { .card.kf { grid-template-columns: repeat(3, minmax(0, 1fr)); } } .kf .kpi { padding: 0; } .kf .kpi-val { margin: 0; }
+.stat-row, html.light .stat-row { padding: 11px 0; border-color: var(--hairline); font-size: 14px; } .stat-lbl { font-weight: 600; } .stat-val { font-size: 15px; font-weight: 800; }
+.bar-b { height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; } .bar-b i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--brand-a), var(--brand-b)); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.news-item.row-l, .event-item, html.light .event-item { border: 0 !important; border-radius: 0; padding: 0; background: none !important; } .news-item.row-l { padding: 16px 0; border-top: 1px solid var(--hairline) !important; } .news-item.row-l:first-child { border-top: 0 !important; padding-top: 4px; }
+.ev-tag { font-size: 12px; border-radius: 7px; } .ev-h { margin: 0 0 4px; font-size: 13.5px; font-weight: 800; color: var(--ink-muted); } .ev-h.on { color: var(--brand-ink); }
+.ticker-lbl, html.light .ticker-lbl { font-size: 17px; font-weight: 900; color: var(--ink) !important; letter-spacing: 0; } .ticker-val { font-size: 30px; font-weight: 900; } .ticker-ch { font-size: 14.5px; font-weight: 800; }
+.co-title { margin: 0; min-width: 0; font-size: 20px; font-weight: 900; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-tabs { display: flex; } .co-tabs .seg-btn { flex: 1 1 auto; min-width: 0; padding: 9px 2px; font-size: 12px; font-weight: 700; white-space: nowrap; } @media (min-width: 640px) { .co-tabs .seg-btn { padding: 10px 8px; font-size: 13.5px; } }
+.sub[data-on] { background: color-mix(in srgb, var(--brand) 13%, transparent); }
+
+/* الصفقاتُ والتقاريرُ والمكتبةُ والحاسباتُ والذكاء */
+.dl-r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; text-align: right; } .dl-r b { display: block; font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; } .dl-r small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.rp-new { min-height: 76px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px; border: 0; border-radius: 16px; font: inherit; font-size: 14.5px; font-weight: 800; color: var(--ink); background: color-mix(in srgb, var(--brand) 9%, transparent); cursor: pointer; transition: background .25s ease, transform .2s ease, opacity .2s ease; } .rp-new svg { color: var(--brand-ink); } .rp-new:hover { background: color-mix(in srgb, var(--brand) 16%, transparent); } .rp-new:active { transform: scale(.98); } .rp-new:disabled { opacity: .5; } .rp-new:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.nums-0 { margin-top: 0; } .nums-0 > div { border-top: 0; padding: 4px 0 10px; } .nums small { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.calc-n { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; } @media (min-width: 640px) { .calc-n { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } } .calc-n > div[data-big] dd { font-size: 23px; line-height: 1.3; color: var(--brand-ink); }
+.ev-n { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (min-width: 768px) { .ev-n { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+.rk-l { list-style: none; margin: 8px 0 0; padding: 0; } .rk-l .row-l { display: flex; align-items: baseline; gap: 12px; font-size: 15px; line-height: 1.7; color: var(--ink); } .rk-l b { flex: none; min-width: 14px; font-size: 17px; font-weight: 900; color: var(--warn-ink); }
+.lib-daily-btn, .lib-read-btn { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity .2s ease, transform .2s ease; } .lib-daily-btn { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } .lib-read-btn { order: 1; color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 13%, transparent); } .lib-daily-btn:active, .lib-read-btn:active { transform: scale(.98); } .lib-daily-btn:disabled, .lib-read-btn:disabled { opacity: .4; }
+.stat-val.profit, html.light .stat-val.profit { color: var(--pos-ink); } .seg-btn { white-space: nowrap; }
+.hero .inline-search-btn { color: var(--on); } .hero .inline-search:not([data-open="1"]), .hero .hero-a button:not(.inline-search-btn) { border: 0; border-radius: 12px; background: var(--glass) !important; color: var(--on); }
+.pi-n { margin-top: 8px; } .pi-n dd { font-size: 16px; } .pi-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .pi-g small { display: block; margin-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+
+/* نوافذُ العمليات: أنواعُها في صفٍّ واحدٍ بتظليلٍ لا بإطارات، وأرقامُها أعمدةٌ بأوزان التطبيق */
+.tx-k { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .tx-k button { min-height: 40px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 13.5px; font-weight: 700; color: var(--ink-muted); transition: background-color .22s ease, color .22s ease; } .tx-k button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.tx-c { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: right; } .tx-share { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--hairline); } .tx-share > .tx-c { margin-top: 4px; }
+.tx-l { display: block; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .tx-v { display: block; width: fit-content; margin: 0; font-size: 16px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* باندُ الثروة بهويّة بقيّة البطاقات الرئيسية: التدرّجُ نفسُه والألوانُ المقيسةُ عليه، في المظهرين */
+.wealth, html.light .wealth { --on: var(--on-brand, white); --glass: color-mix(in srgb, var(--on) 13%, transparent); --ink: var(--on); --ink-muted: var(--on); --pos-ink: var(--pos-on); --neg-ink: var(--neg-on); position: relative; isolation: isolate; overflow: hidden;
+  background: linear-gradient(120deg, var(--brand-a), var(--brand-b)) !important; border: 0 !important; border-radius: 22px !important; color: var(--on); }
+.wealth::after { content: ""; position: absolute; z-index: -1; inset: -46% auto auto -16%; width: 62%; aspect-ratio: 1; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--on) 14%, transparent); box-shadow: 0 0 0 38px color-mix(in srgb, var(--on) 4%, transparent), 0 0 0 92px color-mix(in srgb, var(--on) 3%, transparent); pointer-events: none; }
+.wealth .wealth-act, html.light .wealth .wealth-act { border: 0 !important; background: var(--glass) !important; color: var(--on) !important; } .wealth .wealth-act:hover, html.light .wealth .wealth-act:hover { background: color-mix(in srgb, var(--on) 22%, transparent) !important; }
+
+/* الإعدادات: صفوفٌ يفصلها خطٌّ رفيعٌ داخل البطاقة، بلا مربّعٍ حول كلّ خيار */
+.st-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--hairline); } .st-list > .st-row:first-child, .st-one { border-top: 0; } .st-one { min-height: 40px; padding: 0; justify-content: space-between; }
+.st-t { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--ink); } .st-h { margin: 0; font-size: 15px; font-weight: 800; color: var(--ink); }
+.st-b { width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 11px; background: none; color: var(--ink-muted); transition: background-color .2s ease, color .2s ease, opacity .2s ease; } .st-b:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); } .st-b[aria-pressed="true"] { color: var(--brand-ink); } .st-b:disabled { opacity: .25; } .st-b:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.tx-k .idle-opt-on, html.light .tx-k .idle-opt-on { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink); } .tx-k .idle-opt-warn, html.light .tx-k .idle-opt-warn { background: color-mix(in srgb, var(--warn-ink) 14%, transparent); color: var(--warn-ink); }
+.seg-btn > svg { display: inline-block; vertical-align: -2px; margin-inline-end: 4px; }
+.st-h + .tx-k { margin-top: 10px; } .tx-k .idle-opt, html.light .tx-k .idle-opt { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-muted); }

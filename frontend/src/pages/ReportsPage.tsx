@@ -1,3 +1,4 @@
+import { PageHead } from "../components/common/Seg";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { reportsApi, portfoliosApi } from "../services/api";
@@ -84,72 +85,57 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5 fade-in">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-medium text-[var(--ink)]">{t("reports.title")}</h1>
-        </div>
-        <div className="shrink-0"><PortfolioScopeBadge /></div>
-      </div>
+      <PageHead title={t("reports.title")}><PortfolioScopeBadge /></PageHead>
 
       {/* Generate card — the button the report is created from */}
       {isOwner && (
       <div className="card">
-        <div className="flex items-center gap-2 mb-3">
-          <FilePlus size={16} className="text-[var(--pos-ink)]" />
-          <h2 className="card-title">إنشاء تقرير جديد</h2>
-        </div>
+        <h2 className="card-title mb-3">إنشاء تقرير جديد</h2>
         {/* Mobile: 2×2 grid (two right, two left) to fill the space nicely;
             desktop: wrap row. */}
         {/* الجوال: شبكة 2×2 · الكمبيوتر: صفّ متسلسل */}
-        <div className="grid grid-cols-2 gap-2 sm:hidden">
+        <div className="grid grid-cols-2 gap-2.5 sm:hidden">
           {TYPES_MOBILE.map(item => (
-            <button key={item.key} className="btn-primary w-full justify-center" disabled={genMutation.isPending}
+            <button key={item.key} className="rp-new" disabled={genMutation.isPending}
               onClick={() => genMutation.mutate(item.key)}>
-              <FilePlus size={15} /> تقرير {item.label}
+              <FilePlus size={18} /> <span>تقرير {item.label}</span>
             </button>
           ))}
         </div>
-        <div className="hidden sm:flex sm:flex-wrap gap-2">
+        <div className="hidden sm:grid grid-cols-4 gap-2.5">
           {TYPES.map(item => (
-            <button key={item.key} className="btn-primary justify-center" disabled={genMutation.isPending}
+            <button key={item.key} className="rp-new" disabled={genMutation.isPending}
               onClick={() => genMutation.mutate(item.key)}>
-              <FilePlus size={15} /> تقرير {item.label}
+              <FilePlus size={18} /> <span>تقرير {item.label}</span>
             </button>
           ))}
         </div>
-        {genMutation.isPending && <p className="text-xs text-[var(--ink-muted)] mt-2">جارٍ إنشاء التقرير...</p>}
+        {genMutation.isPending && <p className="text-[12.5px] text-[var(--ink-muted)] mt-2">جارٍ إنشاء التقرير...</p>}
         {failure && (
-          <p className="text-xs mt-2" style={{ color: "var(--neg-ink)" }}>{failure}</p>
+          <p className="text-[12.5px] mt-2" style={{ color: "var(--neg-ink)" }}>{failure}</p>
         )}
       </div>
       )}
 
-      <div className="card p-0">
-        <div className="flex items-center gap-2 p-4 border-b border-[var(--hairline)]">
-          <FileText size={16} className="text-[var(--brand-ink)]" />
-          <h2 className="card-title">أرشيف التقارير</h2>
-        </div>
+      <div className="card !p-0">
+        <div className="px-4 pt-4 pb-2 md:px-5"><h2 className="card-title">أرشيف التقارير</h2></div>
         {reports.length === 0 ? (
-          <div className="text-center py-12 text-[var(--ink-muted)]">
-            <FileText size={32} className="mx-auto mb-2 opacity-50" />
-            <p className="text-sm">لا توجد تقارير بعد — أنشئ أول تقرير من الأعلى.</p>
-          </div>
+          <div className="empty-n"><FileText size={28} /> لا توجد تقارير حالياً.</div>
         ) : (
           <>
             {/* Mobile: one clear card per report — no horizontal scroll. */}
-            <div className="md:hidden p-3 space-y-2.5">
+            <div className="md:hidden px-4 pb-3">
               {reports.map((r: any) => (
-                <div key={r.id} className="rounded-xl border border-[var(--hairline)] panel p-3.5">
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className="tag-b">{typeAr(r.type)}</span>
-                    <span className="text-[11px] text-[var(--ink-muted)]">{dateAr(r.generated_at)}</span>
+                <div key={r.id} className="row-l">
+                  <div className="flex items-baseline justify-between gap-2 mb-3">
+                    <b className="text-[15px] font-extrabold text-[var(--ink)]">{r.period ?? typeAr(r.type)}</b>
+                    <span className="shrink-0 text-[13px] text-[var(--ink-muted)]">{dateAr(r.generated_at)}</span>
                   </div>
-                  <p className="text-[var(--ink)] text-sm font-semibold mb-3">{r.period ?? "—"}</p>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setViewId(r.id)} className="btn-ghost flex-1 justify-center !py-2 text-xs">
+                    <button onClick={() => setViewId(r.id)} className="btn-ghost flex-1 justify-center !py-2 text-[12.5px]">
                       <Eye size={14} /> عرض
                     </button>
-                    <button onClick={() => setDownloadId(r.id)} className="btn-ghost flex-1 justify-center !py-2 text-xs">
+                    <button onClick={() => setDownloadId(r.id)} className="btn-ghost flex-1 justify-center !py-2 text-[12.5px]">
                       <Download size={14} /> تحميل
                     </button>
                     {isOwner && (

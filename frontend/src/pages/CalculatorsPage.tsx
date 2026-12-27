@@ -1,8 +1,9 @@
+import { PageHead } from "../components/common/Seg";
 import React, { useState } from "react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import { Calculator, Layers, Coins, Target, TrendingUp, Plus, X, Building2 } from "lucide-react";
+import { Layers, Coins, Target, TrendingUp, Plus, X, Building2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { marketApi } from "../services/api";
 import Select from "../components/common/Select";
@@ -17,19 +18,13 @@ function Field({ label, sr, children }: { label: string; sr?: string; children: 
 }
 function Result({ label, value, color, big = false }: { label: string; value: string; color?: string; big?: boolean }) {
   return (
-    <div className="kpi">
-      <div className="kpi-lbl">{label}</div>
-      <div className="kpi-val" style={{ color: color || undefined, fontSize: big ? 22 : undefined }}>{value}</div>
-    </div>
+    <div data-big={big || undefined}><dt>{label}</dt><dd><span dir={/[0-9]/.test(value) ? "ltr" : undefined} style={{ color }}>{value}</span></dd></div>
   );
 }
-function Card({ icon: Icon, title, tint, children }: any) {
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="card">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="mc-icon" style={{ background: tint + "1e" }}><Icon size={15} style={{ color: tint }} /></div>
-        <h2 className="card-title">{title}</h2>
-      </div>
+      <h2 className="card-title mb-4">{title}</h2>
       {children}
     </div>
   );
@@ -45,7 +40,7 @@ function AverageCostCalc() {
   const totCost = lots.reduce((a, l) => a + (Number(l.shares) || 0) * (Number(l.price) || 0), 0) + (Number(fees) || 0);
   const avg = totShares > 0 ? totCost / totShares : 0;
   return (
-    <Card icon={Layers} title="حاسبة متوسط التكلفة" tint="var(--chart-1)">
+    <Card title="حاسبة متوسط التكلفة">
       <div className="space-y-2">
         {lots.map((l, i) => (
           <div key={i} className="flex gap-2 items-end">
@@ -54,14 +49,14 @@ function AverageCostCalc() {
             {lots.length > 1 && <button aria-label="حذف الدفعة" title="حذف الدفعة" className="text-[var(--ink-muted)] hover:text-[var(--neg-ink)] min-w-[32px] min-h-[32px] inline-flex items-center justify-center mb-1" onClick={() => setLots(ls => ls.filter((_, j) => j !== i))}><X size={15} /></button>}
           </div>
         ))}
-        <button className="btn-ghost text-xs" onClick={() => setLots(ls => [...ls, { shares: "", price: "" }])}><Plus size={13} /> إضافة عملية شراء</button>
+        <button className="link-b" onClick={() => setLots(ls => [...ls, { shares: "", price: "" }])}><Plus size={13} /> إضافة عملية شراء</button>
         <Field label="العمولات (اختياري)"><input className="input" type="text" inputMode="decimal" lang="en" placeholder="0.00" value={fees} onChange={e => setFees(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4">
+      <dl className="nums calc-n">
         <Result label="إجمالي الأسهم" value={money(totShares)} />
         <Result label="إجمالي التكلفة" value={money(totCost) + ""} />
-        <Result label="متوسط التكلفة للسهم" value={money2(avg) + ""} color="var(--chart-2)" big />
-      </div>
+        <Result label="متوسط التكلفة للسهم" value={money2(avg) + ""} big />
+      </dl>
     </Card>
   );
 }
@@ -77,7 +72,7 @@ function InvestmentCalc() {
   const future = P * Math.pow(1 + r, n);
   const totalReturn = future - P;
   return (
-    <Card icon={Coins} title="حاسبة الاستثمار — العائد والدخل الشهري" tint="var(--warn-ink)">
+    <Card title="حاسبة العائد والدخل الشهري">
       <div className="grid grid-cols-2 gap-3">
         <Field label="مبلغ الاستثمار"><input className="input" type="text" inputMode="decimal" lang="en" value={amount} onChange={e => setAmount(e.target.value)} /></Field>
         {/* «نمو السعر» لا «العائد السنوي»: البطاقة تعرض التوزيعات في خانة
@@ -88,12 +83,12 @@ function InvestmentCalc() {
         <Field label="عائد التوزيعات السنوي %"><input className="input" type="text" inputMode="decimal" lang="en" value={dy} onChange={e => setDy(e.target.value)} /></Field>
         <Field label="عدد السنوات"><input className="input" type="text" inputMode="decimal" lang="en" value={years} onChange={e => setYears(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
+      <dl className="nums calc-n">
         <Result label="الدخل السنوي (توزيعات)" value={money(annualDiv) + ""} color="var(--pos-ink)" />
         <Result label="الدخل الشهري المتوقع" value={money(annualDiv / 12) + ""} color="var(--pos-ink)" big />
-        <Result label={`القيمة بعد ${n} سنة`} value={money(future) + ""} color="var(--chart-2)" />
-        <Result label="إجمالي النمو الرأسمالي" value={"+" + money(totalReturn) + ""} color="var(--chart-4)" />
-      </div>
+        <Result label={`القيمة بعد ${n} سنة`} value={money(future) + ""} />
+        <Result label="إجمالي النمو الرأسمالي" value={"+" + money(totalReturn) + ""} />
+      </dl>
     </Card>
   );
 }
@@ -132,23 +127,23 @@ function GoalCalc() {
   const finalValue = data.length ? data[data.length - 1].value : P;
   const growthProfit = Math.max(0, finalValue - totalInjected);
   return (
-    <Card icon={Target} title="حاسبة الوصول للهدف — كم أحتاج ضخاً شهرياً؟" tint="var(--chart-3)">
+    <Card title="حاسبة الوصول إلى الهدف">
       <div className="grid grid-cols-2 gap-3">
         <Field label="المبلغ المستهدف"><input className="input" type="text" inputMode="decimal" lang="en" value={target} onChange={e => setTarget(e.target.value)} /></Field>
         <Field label="رأس المال الحالي"><input className="input" type="text" inputMode="decimal" lang="en" value={current} onChange={e => setCurrent(e.target.value)} /></Field>
         <Field label="العائد السنوي المتوقع %"><input className="input" type="text" inputMode="decimal" lang="en" value={ret} onChange={e => setRet(e.target.value)} /></Field>
         <Field label="خلال كم سنة"><input className="input" type="text" inputMode="decimal" lang="en" value={years} onChange={e => setYears(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-        <Result label="الضخ الشهري المطلوب" value={money(pmt) + ""} color="var(--chart-4)" big />
+      <dl className="nums calc-n">
+        <Result label="الضخ الشهري المطلوب" value={money(pmt) + ""} big />
         <Result label="إجمالي ما ستضخّه" value={money(totalInjected) + ""} />
         {/* القيمة النهائية معروضة صراحةً: كانت مضمرة في الرسم وحده، فيتعذّر
             على القارئ التحقّق من رقم الأرباح بجانبه. */}
-        <Result label={`القيمة بعد ${yrs || 0} سنة`} value={money(finalValue) + ""} color="var(--chart-2)" />
+        <Result label={`القيمة بعد ${yrs || 0} سنة`} value={money(finalValue) + ""} />
         <Result label="الأرباح المتوقعة من النمو" value={"+" + money(growthProfit) + ""} color="var(--pos-ink)" />
-      </div>
+      </dl>
       {pmt === 0 && finalValue > T && (
-        <p className="text-[11px] text-[var(--pos-ink)] mt-2">
+        <p className="text-[12.5px] text-[var(--pos-ink)] mt-2">
           رأس مالك الحالي يكفي وحده لبلوغ الهدف — بل يتجاوزه إلى {money(finalValue)} ﷼ بلا أي ضخّ شهري.
         </p>
       )}
@@ -157,16 +152,16 @@ function GoalCalc() {
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
               <defs><linearGradient id="goalFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--chart-3)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--brand)" stopOpacity={0} />
               </linearGradient></defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" />
-              <XAxis dataKey="year" tick={{ fontSize: 10, fill: "var(--ink-muted)" }} tickFormatter={(y: number) => `${y}س`} />
-              <YAxis tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={52} tickFormatter={(v: number) => money(v)} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+              <XAxis dataKey="year" tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} tickFormatter={(y: number) => `${y}س`} />
+              <YAxis tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} width={64} tickFormatter={(v: number) => money(v)} />
               <Tooltip contentStyle={{ background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 }}
-                labelStyle={{ color: "var(--tip-text)", fontWeight: 300, marginBottom: 4 }}
+                labelStyle={{ color: "var(--tip-text)", fontWeight: 400, marginBottom: 4 }}
                 itemStyle={{ color: "var(--tip-text)" }}
                 formatter={(v: any) => [money(v) + "", "القيمة"]} labelFormatter={(l: any) => `بعد ${l} سنة`} />
-              <Area type="monotone" dataKey="value" stroke="var(--chart-3)" strokeWidth={2} fill="url(#goalFill)" />
+              <Area type="monotone" dataKey="value" stroke="var(--brand)" strokeWidth={2} fill="url(#goalFill)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -187,18 +182,18 @@ function CompoundCalc() {
   const contributed = P + PMT * n;
   const profit = fv - contributed;
   return (
-    <Card icon={TrendingUp} title="حاسبة النمو المركّب" tint="var(--pos-ink)">
+    <Card title="حاسبة النمو المركّب">
       <div className="grid grid-cols-2 gap-3">
         <Field label="المبلغ الأولي"><input className="input" type="text" inputMode="decimal" lang="en" value={principal} onChange={e => setPrincipal(e.target.value)} /></Field>
         <Field label="الإضافة الشهرية"><input className="input" type="text" inputMode="decimal" lang="en" value={monthly} onChange={e => setMonthly(e.target.value)} /></Field>
         <Field label="العائد السنوي المتوقع %"><input className="input" type="text" inputMode="decimal" lang="en" value={ret} onChange={e => setRet(e.target.value)} /></Field>
         <Field label="عدد السنوات"><input className="input" type="text" inputMode="decimal" lang="en" value={years} onChange={e => setYears(e.target.value)} /></Field>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4">
+      <dl className="nums calc-n">
         <Result label="القيمة النهائية" value={money(fv) + ""} color="var(--pos-ink)" big />
         <Result label="إجمالي ما أودعته" value={money(contributed) + ""} />
-        <Result label="صافي الأرباح المركّبة" value={"+" + money(profit) + ""} color="var(--chart-4)" />
-      </div>
+        <Result label="صافي الأرباح المركّبة" value={"+" + money(profit) + ""} />
+      </dl>
     </Card>
   );
 }
@@ -243,7 +238,7 @@ function IpoValueCalc() {
   const conf = res?.confidence;
   const confColor = conf === "مرتفعة" ? "var(--pos-ink)" : conf === "متوسطة" ? "var(--warn-ink)" : "var(--neg-ink)";
   return (
-    <Card icon={Building2} title="تقييم اكتتاب — السعر العادل" tint="var(--chart-2)">
+    <Card title="تقييم اكتتاب — السعر العادل">
       <div className="grid grid-cols-2 gap-3">
         <Field label="قطاع الشركة">
           <Select className="input" value={sector} onChange={e => { setSector(e.target.value); setRes(null); }}>
@@ -276,43 +271,43 @@ function IpoValueCalc() {
 
       {/* مضاعفاتُ القطاع المختار — تُرى قبل الحساب، فالمستخدم يعرف بماذا يُقاس. */}
       {sec && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+        <dl className="nums calc-n">
           <Result label="وسيط مكرر الربحية" value={sec.pe_median != null ? money2(sec.pe_median) : "غير متوفّر"} />
           <Result label="نطاق المكرر (ربعيّ)" value={sec.pe_q1 != null ? `${money2(sec.pe_q1)} – ${money2(sec.pe_q3)}` : "غير متوفّر"} />
           <Result label="وسيط مضاعف الدفترية" value={sec.pb_median != null ? money2(sec.pb_median) : "غير متوفّر"} />
           <Result label="عدد النظائر" value={String(Math.max(sec.pe_peers || 0, sec.pb_peers || 0))} />
-        </div>
+        </dl>
       )}
 
-      {err && <p className="text-xs mt-3" style={{ color: "var(--neg-ink)" }}>{err}</p>}
+      {err && <p className="text-[12.5px] mt-3" style={{ color: "var(--neg-ink)" }}>{err}</p>}
 
       {res && res.value == null && (
-        <div className="mt-4 p-3 rounded-lg" style={{ background: "var(--field)" }}>
-          <p className="text-xs" style={{ color: "var(--warn-ink)" }}>امتناع: {res.why}</p>
+        <div className="sub mt-4">
+          <p className="text-[12.5px]" style={{ color: "var(--warn-ink)" }}>امتناع: {res.why}</p>
         </div>
       )}
 
       {res && res.value != null && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+          <dl className="nums calc-n">
             <Result label="ربحية السهم" value={money2(res.eps)} />
             <Result label="القيمة الدفترية للسهم" value={money2(res.bvps)} />
-            <Result label="السعر العادل للسهم" value={money2(res.value)} color="var(--chart-2)" big />
+            <Result label="السعر العادل للسهم" value={money2(res.value)} big />
             <Result label="النطاق" value={`${money2(res.low)} – ${money2(res.high)}`} />
-          </div>
+          </dl>
 
           <div className="flex items-center flex-wrap gap-2 mt-3">
-            <span className="text-[11px] text-[var(--ink-muted)]">درجة الثقة</span>
-            <span className="text-xs font-bold" style={{ color: confColor }}>{conf}</span>
+            <span className="text-[12.5px] text-[var(--ink-muted)]">درجة الثقة</span>
+            <span className="text-[12.5px] font-bold" style={{ color: confColor }}>{conf}</span>
             {(res.confidence_why || []).map((b: string) => (
-              <span key={b} className="tag-b" style={{ fontSize: 10 }}>{b}</span>
+              <span key={b} className="tag-b" style={{ fontSize: 11.5 }}>{b}</span>
             ))}
           </div>
 
           {/* المسارانِ مفصولان: مسارٌ واحدٌ وحدَه لا يبلغ ثقةً مرتفعة، فيُرى
               أيُّهما حكَم وبكم نظيراً — لا رقمٌ واحدٌ مغلق. */}
           <div className="overflow-x-auto mt-3">
-            <table className="w-full text-xs min-w-[360px]">
+            <table className="w-full text-[12.5px] min-w-[360px]">
               <thead><tr style={{ borderBottom: "1px solid var(--hairline)" }}>
                 {["المسار", "القيمة", "النطاق", "النظائر", "التشتّت"].map(h => (
                   <th key={h} className="th text-start">{h}</th>
@@ -333,7 +328,7 @@ function IpoValueCalc() {
           </div>
 
           {res.offer_price != null && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+            <dl className="nums calc-n">
               <Result label="سعر الطرح" value={money2(res.offer_price)} />
               <Result label="الفرق عن السعر العادل"
                 value={`${res.offer_gap_pct > 0 ? "+" : ""}${money2(res.offer_gap_pct)}%`}
@@ -341,7 +336,7 @@ function IpoValueCalc() {
               <Result label="موضعه من النطاق"
                 value={res.offer_in_range ? "داخل النطاق" : res.offer_price > res.high ? "فوق النطاق" : "تحت النطاق"}
                 color={res.offer_in_range ? "var(--ink)" : res.offer_price > res.high ? "var(--neg-ink)" : "var(--pos-ink)"} />
-            </div>
+            </dl>
           )}
         </>
       )}
@@ -352,9 +347,7 @@ function IpoValueCalc() {
 export default function CalculatorsPage() {
   return (
     <div className="space-y-5 fade-in">
-      <div>
-        <h1 className="text-2xl font-medium text-[var(--ink)] flex items-center gap-2"><Calculator size={22} className="text-[var(--brand-ink)]" /> الحاسبات</h1>
-      </div>
+      <PageHead title="الحاسبات" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <AverageCostCalc />
         <InvestmentCalc />

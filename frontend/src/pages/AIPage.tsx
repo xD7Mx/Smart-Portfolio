@@ -1,14 +1,17 @@
+import Seg, { PageHead, Tabs } from "../components/common/Seg";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import StockSheet from "../components/market/StockSheet";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { aiApi } from "../services/api";
-import { Brain, AlertTriangle, TrendingUp, Sparkles, Zap, Briefcase } from "lucide-react";
+import { Brain, Zap, Briefcase } from "lucide-react";
 import { PortfolioHealthW } from "../widgets/Widgets";
 import CompanyLogo from "../components/common/CompanyLogo";
 import { FairValueBar, fairValueTier, safeColor } from "../components/common/ValueBars";
 import { useIsMember } from "../hooks/useMe";
 
+
+const grade = (v: number) => v >= 70 ? "var(--pos-ink)" : v >= 45 ? "var(--warn-ink)" : "var(--neg-ink)";
 
 // ── Portfolio insight — fair value + safety per holding ──
 function PortfolioInsight() {
@@ -17,12 +20,9 @@ function PortfolioInsight() {
   // أخضر موحّد مع حالة القيمة العادلة («جيد» = var(--pos-ink)) لتطابق مظهر الحالتين.
   return (
     <div className="card">
-      <div className="flex items-center gap-2 mb-4">
-        <Brain size={16} className="text-[var(--brand-ink)]" />
-        <span className="card-title">رؤية الذكاء لشركات محفظتك</span>
-      </div>
+      <h2 className="card-title mb-3">رؤية الذكاء لشركات محفظتك</h2>
       {companies.length === 0 ? (
-        <p className="text-[var(--ink-muted)] text-sm py-6 text-center">أضف شركات إلى محفظتك لتظهر رؤية الذكاء عنها تلقائياً.</p>
+        <p className="empty-n">أضف شركات إلى محفظتك لتظهر رؤية الذكاء عنها تلقائياً.</p>
       ) : (
         <>
           {/* Desktop table */}
@@ -34,14 +34,14 @@ function PortfolioInsight() {
               <tbody>
                 {companies.map((c: any) => (
                   <tr key={c.symbol} className="border-b border-[var(--hairline)]/40 hover:bg-[var(--field)]">
-                    <td className="td"><span className="text-[var(--ink)] font-semibold text-[13px]">{c.name}</span> <span className="tag-b ms-1" style={{ fontSize: 10 }}>{c.symbol}</span></td>
+                    <td className="td"><span className="text-[var(--ink)] font-semibold text-[13px]">{c.name}</span> <span className="tag-b ms-1" style={{ fontSize: 11.5 }}>{c.symbol}</span></td>
                     <td className="td tabular-nums">{c.price != null ? c.price.toFixed(2) : "—"}</td>
                     {/* ══ سعرٌ عادلٌ واحد: تقديرُ المحرّك ══ (بأمر المالك · D431)
                         لا يحلّ محلَّه هدفُ المحللين ولا النسبيُّ إلى القطاع،
                         والفجوةُ فجوتُه هو. وحيث يمتنع المحرّكُ «—». */}
                     <td className="td tabular-nums">{c.fair_value != null ? c.fair_value.toFixed(2) : "—"}</td>
                     <td className="td">{c.upside_pct != null
-                      ? <span style={{ color: c.upside_pct >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }} className="text-xs font-bold">{c.upside_pct >= 0 ? "+" : ""}{c.upside_pct}%</span>
+                      ? <span style={{ color: c.upside_pct >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }} className="text-[12.5px] font-bold"><span dir="ltr">{c.upside_pct >= 0 ? "+" : ""}{c.upside_pct}%</span></span>
                       : "—"}</td>
                     <td className="td"><FairValueBar upside={c.upside_pct ?? null} /></td>
                     <td className="td">
@@ -53,7 +53,7 @@ function PortfolioInsight() {
                           وحُذف معه بريقٌ ضبابيٌّ نابضٌ ونقطةٌ بيضاء: زينةٌ
                           على رقمٍ من مئة، والشريطُ وحده يقوله. */}
                       {c.safety_score == null ? (
-                        <span className="text-xs text-[var(--ink-muted)]">غير متاحة</span>
+                        <span className="text-[12.5px] text-[var(--ink-muted)]">غير متاحة</span>
                       ) : (
                         <div className="flex items-center gap-2">
                           <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden" style={{ width: 46 }}>
@@ -62,10 +62,10 @@ function PortfolioInsight() {
                               background: safeColor(c.safety_score),
                             }} />
                           </div>
-                          <span className="text-xs font-bold tabular-nums" style={{ color: safeColor(c.safety_score) }} dir="ltr">
+                          <span className="text-[12.5px] font-bold tabular-nums" style={{ color: safeColor(c.safety_score) }} dir="ltr">
                             {c.safety_score}
                           </span>
-                          <span className="text-[10.5px] text-[var(--ink-muted)]">{c.safety_label}</span>
+                          <span className="text-[12px] text-[var(--ink-muted)]">{c.safety_label}</span>
                         </div>
                       )}
                     </td>
@@ -77,55 +77,21 @@ function PortfolioInsight() {
 
           {/* Mobile: visually-consistent bordered cards (one per company),
               matching the portfolio's mobile card language. */}
-          <div className="md:hidden grid grid-cols-1 gap-2.5">
+          <div className="md:hidden">
             {companies.map((c: any) => (
-              <div key={c.symbol} className="rounded-xl border border-[var(--hairline)] panel p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--ink)] font-semibold text-[13px] truncate">{c.name}</span>
-                  <span className="tag-b shrink-0" style={{ fontSize: 10 }}>{c.symbol}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1 text-center">
-                  <div><div className="text-[9.5px] text-[var(--ink-muted)] mb-0.5">السعر</div><div className="text-[var(--ink)] font-semibold tabular-nums text-xs">{c.price != null ? c.price.toFixed(2) : "—"}</div></div>
-                  <div><div className="text-[9.5px] text-[var(--ink-muted)] mb-0.5">السعر العادل</div><div className="font-semibold tabular-nums text-xs text-[var(--ink)]">{c.fair_value != null ? c.fair_value.toFixed(2) : "—"}</div></div>
-                  <div><div className="text-[9.5px] text-[var(--ink-muted)] mb-0.5">الفرصة</div><div className="font-bold text-xs" style={{ color: c.upside_pct != null ? (c.upside_pct >= 0 ? "var(--pos-ink)" : "var(--neg-ink)") : "var(--ink-muted)" }}>{c.upside_pct != null ? `${c.upside_pct >= 0 ? "+" : ""}${c.upside_pct}%` : "—"}</div></div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[var(--hairline)]">
-                  <div className="space-y-1.5">
-                    <div className="text-[10px] text-[var(--ink-muted)]">التقييم مقابل السعر العادل</div>
-                    <div className="flex items-center gap-2">
-                      <FairValueBar upside={c.upside_pct ?? null} hideLabel width={64} />
-                      <span className="text-[11px] font-semibold" style={{ color: fairValueTier(c.upside_pct ?? null).color }}>{fairValueTier(c.upside_pct ?? null).label}</span>
-                    </div>
-                  </div>
-                  {/* درجة الجودة المالية: سطران منفصلان كعمود القيمة تمامًا — سطر العنوان
-                      علويًا (يحاذي عنوان القيمة) وسطر الشريط سفليًا (يحاذي شريط
-                      القيمة). العنوان فوق منتصف الشريط عبر مُباعِدٍ خفيّ بعرض
-                      الحالة، والحالة يسار الشريط. */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 justify-end">
-                      <div className="text-[10px] text-[var(--ink-muted)] text-center whitespace-nowrap" style={{ width: 64 }}>درجة الجودة المالية</div>
-                      <span className="text-[11px] font-semibold invisible" aria-hidden="true">{c.safety_label}</span>
-                    </div>
-                    {/* الغيابُ يُعلَن ولا يُرسَم له شريط — كما في الجدول. */}
-                    <div className="flex items-center gap-2 justify-end">
-                      {c.safety_score == null ? (
-                        <span className="text-[11px] text-[var(--ink-muted)]">غير متاحة</span>
-                      ) : (
-                        <>
-                          <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden" style={{ width: 64 }}>
-                            <div className="h-full rounded-full" style={{
-                              width: `${Math.max(0, Math.min(100, c.safety_score))}%`,
-                              background: safeColor(c.safety_score),
-                            }} />
-                          </div>
-                          <span className="text-[11px] font-bold tabular-nums" style={{ color: safeColor(c.safety_score) }} dir="ltr">
-                            {c.safety_score}
-                          </span>
-                          <span className="text-[10px] text-[var(--ink-muted)]">{c.safety_label}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
+              <div key={c.symbol} className="row-l">
+                <div className="co-l"><CompanyLogo symbol={c.symbol} size={38} /><span><b>{c.name}</b><small dir="ltr">{c.symbol}</small></span></div>
+                <dl className="nums nums-0 pi-n">
+                  <div><dt>السعر</dt><dd><span dir="ltr">{c.price != null ? c.price.toFixed(2) : "—"}</span></dd></div>
+                  <div><dt>السعر العادل</dt><dd><span dir="ltr">{c.fair_value != null ? c.fair_value.toFixed(2) : "—"}</span></dd></div>
+                  <div><dt>الفرصة</dt><dd style={{ color: c.upside_pct == null ? "var(--ink-muted)" : c.upside_pct >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}><span dir="ltr">{c.upside_pct != null ? `${c.upside_pct >= 0 ? "+" : ""}${c.upside_pct}%` : "—"}</span></dd></div>
+                </dl>
+                <div className="pi-g">
+                  <div><small>مقابل السعر العادل <b style={{ color: fairValueTier(c.upside_pct ?? null).color }}>{fairValueTier(c.upside_pct ?? null).label}</b></small><FairValueBar upside={c.upside_pct ?? null} hideLabel width="100%" /></div>
+                  {/* الغيابُ يُعلَن ولا يُرسَم له شريط — كما في الجدول. */}
+                  <div>{c.safety_score == null ? <small>الجودة المالية <b>غير متوفّر</b></small> : (<>
+                    <small>الجودة المالية <b style={{ color: safeColor(c.safety_score) }}><span dir="ltr">{c.safety_score}</span> {c.safety_label}</b></small>
+                    <div className="bar-b"><i style={{ width: `${Math.max(0, Math.min(100, c.safety_score))}%`, background: safeColor(c.safety_score) }} /></div></>)}</div>
                 </div>
               </div>
             ))}
@@ -209,34 +175,11 @@ export default function AIPage() {
 
   return (
     <div className="space-y-5 fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-medium text-[var(--ink)]">تحليل الذكاء</h1>
-            </div>
-        </div>
-        {status && (
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full animate-pulse"
-              style={{ background: status.is_running ? "var(--gauge-warn)" : "var(--gauge-pos)",
-                       boxShadow: "0 0 0 1px var(--gauge-edge)" }} />
-            <Brain size={16} className="text-[var(--brand-ink)]" />
-          </div>
-        )}
-      </div>
+      <PageHead title="تحليل الذكاء">
+        {status && <span className="live-dot" data-on={status.is_running ? "1" : "0"} title={status.is_running ? "التحليل يعمل الآن" : "التحليل جاهز"}><i /><Brain size={17} /></span>}
+      </PageHead>
 
-      <nav className="flex gap-2 pb-1" aria-label="أقسام تحليل الذكاء">
-        {tabs.map(([id, label, Icon]) => (
-          <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
-            className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 flex-1 min-w-0 px-1.5 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] md:text-sm transition-colors duration-200"
-            style={tab === id
-              ? { background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand-ink)", fontWeight: 700 }
-              : { background: "transparent", color: "var(--ink-muted)" }}>
-            <Icon size={18} className="md:w-4 md:h-4 shrink-0" />
-            <span className="whitespace-nowrap">{label}</span>
-          </button>
-        ))}
-      </nav>
+      <Tabs label="أقسام تحليل الذكاء" value={tab} onChange={setTab} items={tabs.map(([id, label, Icon]: any) => ({ id, label, Icon }))} />
 
       {tab === "opportunities" ? (
       <div key="opportunities" className="space-y-5 fade-in" data-role="ai-tab-opportunities">
@@ -246,71 +189,55 @@ export default function AIPage() {
           movers scan, so this list only refreshes then. */}
       <div className="card">
           <div className="flex items-center gap-2 mb-3">
-            <Zap size={16} className="text-[var(--warn-ink)]" />
             <h2 className="card-title">فرص من زخم السوق</h2>
-            <span className="text-[10px] text-[var(--ink-muted)] ms-auto">فرز آلي حسب الحوكمة</span>
+            <span className="text-[12px] text-[var(--ink-muted)] ms-auto">فرز آلي حسب الحوكمة</span>
           </div>
 
           {!opportunities ? (
-            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center">جارٍ التحميل…</p>
+            <p className="empty-n">جارٍ التحميل…</p>
           ) : opportunities.length === 0 ? (
-            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center" data-role="ai-opp-empty">لا توجد فرصٌ من زخم السوق الآن.</p>
+            <p className="empty-n" data-role="ai-opp-empty">لا توجد فرصٌ من زخم السوق الآن.</p>
           ) : (<>
 
           {/* فلتر الحوكمة: «المبخّسة فقط» + فرز حسب الحوكمة/عائد التوزيع */}
           <div className="flex items-center gap-2 flex-wrap mb-3">
-            <button onClick={() => setOppUnderOnly(v => !v)}
-              className={oppUnderOnly
-                ? "px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--pos-ink)]"
-                : "px-3 py-1.5 rounded-lg text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"}
-              style={oppUnderOnly
-                ? {background:"transparent", border: "1px solid var(--hairline)"}
-                : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
-              مبخّسة فقط
-            </button>
-            <div className="flex items-center gap-1 ms-auto">
-              <span className="text-[10px] text-[var(--ink-muted)]">الفرز:</span>
-              {([["governance","الحوكمة"],["dividend","عائد التوزيع"]] as const).map(([k, lbl]) => (
-                <button key={k} onClick={() => setOppSort(k)}
-                  className={oppSort === k
-                    ? "px-2.5 py-1 rounded-lg text-[11px] font-bold text-[var(--brand-ink)]"
-                    : "px-2.5 py-1 rounded-lg text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]"}
-                  style={oppSort === k
-                    ? {background:"transparent", border: "1px solid var(--hairline)"}
-                    : {background:"var(--field)", border:"1px solid var(--hairline)"}}>
-                  {lbl}
-                </button>
-              ))}
+            <button type="button" onClick={() => setOppUnderOnly(v => !v)} aria-pressed={oppUnderOnly} className={"seg-btn" + (oppUnderOnly ? " on" : "")}>مبخّسة فقط</button>
+            <div className="flex items-center gap-2 ms-auto">
+              <Seg className="seg inline-flex" aria-label="الفرز">
+                {([["governance","الحوكمة"],["dividend","عائد التوزيع"]] as const).map(([k, lbl]) => (
+                  <button key={k} type="button" onClick={() => setOppSort(k)} aria-pressed={oppSort === k} className={"seg-btn" + (oppSort === k ? " on" : "")}>{lbl}</button>
+                ))}
+              </Seg>
             </div>
           </div>
 
           {filteredOpps.length === 0 ? (
-            <p className="text-[var(--ink-muted)] text-[13px] py-4 text-center">لا توجد فرص مطابقة للفلتر الحالي.</p>
+            <p className="empty-n">لا توجد فرص مطابقة للفلتر الحالي.</p>
           ) : (
-          <div className="space-y-2">
+          <div>
             {filteredOpps.map((op: any) => (
               <button key={op.symbol} onClick={() => setSheet(op.symbol)}
-                className="w-full flex items-center justify-between gap-3 p-3 bg-[var(--field)] rounded-xl border border-[var(--hairline)] hover:border-[var(--brand)] transition-colors text-start">
+                className="row-l row-t w-full flex items-center justify-between gap-3 text-start">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <CompanyLogo symbol={op.symbol} size={28} />
+                  <CompanyLogo symbol={op.symbol} size={38} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
-                      <span className="text-[var(--ink)] font-semibold text-sm truncate">{op.name}</span>
-                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize:9.5}}>مبخّس</span>}
+                      <span className="text-[var(--ink)] font-extrabold text-[15px] truncate">{op.name}</span>
+                      {op.is_undervalued && <span className="tag-g shrink-0" style={{fontSize: 11.5}}>مبخّس</span>}
                     </span>
-                    <span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
-                      <span className="tag-b" style={{fontSize:10}}>{op.symbol}</span>
+                    <span className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink-muted)]">
+                      <span dir="ltr">{op.symbol}</span>
                       <span className={op.change_pct >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]"}>
-                        {(op.change_pct ?? 0) >= 0 ? "+" : ""}{(op.change_pct ?? 0).toFixed(2)}%
+                        <span dir="ltr">{(op.change_pct ?? 0) >= 0 ? "+" : ""}{(op.change_pct ?? 0).toFixed(2)}%</span>
                       </span>
                       {op.dividend_yield != null && (
-                        <span className="text-[var(--warn-ink)]">توزيع {op.dividend_yield}%</span>
+                        <span className="text-[var(--warn-ink)]">توزيع <span dir="ltr">{op.dividend_yield}%</span></span>
                       )}
                     </span>
                   </span>
                 </span>
                 <span className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="tag-g" title="درجة الجودة المالية">{op.governance_score ?? op.ai_score}/100</span>
+                  <b className="text-[21px] font-black tabular-nums" dir="ltr" title="درجة الجودة المالية" style={{ color: grade(op.governance_score ?? op.ai_score) }}>{op.governance_score ?? op.ai_score}</b>
                 </span>
               </button>
             ))}
@@ -324,62 +251,33 @@ export default function AIPage() {
       {/* Portfolio evaluation — the fair analysis-based bar, plus a textual (no-numbers) decision + analysis */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
-          <TrendingUp size={16} className="text-[var(--brand-ink)]" />
           <h2 className="card-title">تقييم المحفظة</h2>
-          {evaluation?.source === "AI" && <span className="tag-v ms-auto" style={{fontSize:10}}>AI</span>}
         </div>
 
         <PortfolioHealthW score={evaluation?.overall_score} />
 
         {evaluation && (
           <div className="mt-5 pt-5" style={{ borderTop: "1px solid var(--hairline)" }}>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {[
-                { label: evaluation.diversification_basis === "plan" ? "الالتزام بالخطة" : "توازن المحفظة", value: evaluation.diversification_score },
-                { label: "إدارة المخاطر", value: evaluation.risk_score },
-              ].map(m => m.value !== undefined && (
-                <span key={m.label} className="px-2.5 py-1 rounded-full text-xs font-bold"
-                  style={{
-                    background: m.value >= 70 ? "color-mix(in srgb, var(--gauge-pos) 14%, transparent)"
-                      : m.value >= 45 ? "color-mix(in srgb, var(--gauge-warn) 14%, transparent)"
-                      : "color-mix(in srgb, var(--gauge-neg) 14%, transparent)",
-                    /* حبرٌ على صِبغةٍ من لونه ⇒ الدرجة العميقة (انظر
-                       --pos-fill في globals.css): الأخضر الصريح على صِبغةٍ
-                       خضراء قِيس 1.65:1 — أي شارةٌ لا تكاد تُقرأ. */
-                    color:      m.value >= 70 ? "var(--pos-fill)"              : m.value >= 45 ? "var(--warn-ink)"              : "var(--neg-fill)",
-                  }}>
-                  {m.label}: {m.value >= 70 ? "جيد" : m.value >= 45 ? "متوسط" : "ضعيف"}
-                </span>
+            {/* الحالُ كلمةٌ بلونها في شبكةٍ واحدة — لا حبّاتٌ ملوّنةٌ متجاورة (‏D1190) */}
+            <dl className="nums nums-0 ev-n">
+              {([
+                [evaluation.diversification_basis === "plan" ? "الالتزام بالخطة" : "توازن المحفظة", evaluation.diversification_score],
+                ["إدارة المخاطر", evaluation.risk_score],
+              ] as [string, number | undefined][]).map(([l, v]) => v !== undefined && (
+                <div key={l}><dt>{l}</dt><dd style={{ color: grade(v) }}>{v >= 70 ? "جيد" : v >= 45 ? "متوسط" : "ضعيف"}</dd></div>
               ))}
               {evaluation.overall_score !== undefined && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold"
-                  style={{
-                    background: evaluation.overall_score >= 70 ? "color-mix(in srgb, var(--gauge-pos) 18%, transparent)" : evaluation.overall_score >= 45 ? "color-mix(in srgb, var(--gauge-warn) 18%, transparent)" : "color-mix(in srgb, var(--gauge-neg) 18%, transparent)",
-                    // ألوان دلالية من الرموز لا قيماً ثابتة (المعيار 12):
-                    // «var(--warn-ink)» على المظهر الفاتح كان 3.41:1 — تحت الأرضية.
-                    color:      evaluation.overall_score >= 70 ? "var(--pos-fill)" : evaluation.overall_score >= 45 ? "var(--warn-ink)" : "var(--neg-fill)",
-                  }}>
-                  القرار: {evaluation.overall_score >= 70 ? "المحفظة في وضع جيد" : evaluation.overall_score >= 45 ? "المحفظة في وضع متوسط، تحتاج مراجعة" : "المحفظة تحتاج إعادة نظر"}
-                </span>
+                <div><dt>القرار</dt><dd style={{ color: grade(evaluation.overall_score) }}>{evaluation.overall_score >= 70 ? "وضع جيد" : evaluation.overall_score >= 45 ? "وضع متوسط، يحتاج مراجعة" : "تحتاج إعادة هيكلة"}</dd></div>
               )}
               {!!evaluation.performance_boost && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold" title="أثر الأداء الفعلي على التقييم مقابل تقلّب السوق"
-                  style={{
-                    background: evaluation.performance_boost > 0 ? "color-mix(in srgb, var(--gauge-pos) 18%, transparent)" : "color-mix(in srgb, var(--gauge-warn) 18%, transparent)",
-                    color:      evaluation.performance_boost > 0 ? "var(--pos-fill)" : "var(--warn-ink)",
-                  }}>
-                  الأداء ضد السوق: {evaluation.performance_boost > 0 ? "+" : ""}{evaluation.performance_boost} نقطة
-                </span>
+                <div title="أثر الأداء الفعلي على التقييم مقابل تقلّب السوق"><dt>الأداء ضد السوق</dt><dd style={{ color: evaluation.performance_boost > 0 ? "var(--pos-ink)" : "var(--warn-ink)" }}><span dir="ltr">{evaluation.performance_boost > 0 ? "+" : ""}{evaluation.performance_boost}</span> <small>نقطة</small></dd></div>
               )}
               {evaluation.capital_recovered_pct != null && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold" title="نسبة استرداد رأس المال المدفوع عبر التوزيعات والمنح وإعادة الاستثمار"
-                  style={{ background: "transparent", color: "var(--chart-2)" }}>
-                  استرداد رأس المال: {evaluation.capital_recovered_pct}%{!!evaluation.recovery_boost && ` (+${evaluation.recovery_boost})`}
-                </span>
+                <div title="نسبة استرداد رأس المال المدفوع عبر التوزيعات والمنح وإعادة الاستثمار"><dt>استرداد رأس المال</dt><dd><span dir="ltr">{evaluation.capital_recovered_pct}%</span>{!!evaluation.recovery_boost && <small dir="ltr"> +{evaluation.recovery_boost}</small>}</dd></div>
               )}
-            </div>
+            </dl>
             {evaluation.diversification_basis === "plan" && evaluation.unplanned_pct > 0 && (
-              <p className="text-xs text-[var(--ink-muted)] mt-2">{evaluation.unplanned_pct}% من المحفظة بلا نسبة مستهدفة</p>
+              <p className="text-[12.5px] text-[var(--ink-muted)] mt-2">{evaluation.unplanned_pct}% من المحفظة بلا نسبة مستهدفة</p>
             )}
 
             {/* ══ سطرُ الذكاء خاتمةُ البطاقة ══ (بأمر المالك · D189)
@@ -387,9 +285,8 @@ export default function AIPage() {
                 المالك ما يفعل بمحفظته، وقد أمر بحذفها. فحلّ سطرُ الذكاء
                 محلَّها خاتمةً: الوسومُ تقول الحال، والسطرُ يقول خلاصتَه. */}
             {evaluation.summary && (
-              <div className="rounded-xl p-4 mt-4"
-                style={{ background: "var(--panel)", borderInlineStart: "3px solid var(--chart-1)" }}>
-                <p className="text-[var(--ink)] text-[13px] leading-relaxed font-medium">{evaluation.summary}</p>
+              <div className="sub mt-4">
+                <p className="m-0 text-[15px] font-medium leading-loose text-[var(--ink)]">{evaluation.summary}</p>
               </div>
             )}
 
@@ -400,9 +297,7 @@ export default function AIPage() {
       {/* Risk */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
-          <AlertTriangle size={16} className="text-[var(--neg-ink)]" />
           <h2 className="card-title">تحليل المخاطر</h2>
-          {risk?.source === "AI" && <span className="tag-v ms-auto" style={{fontSize:10}}>AI</span>}
         </div>
         {/* ══ الصدقُ لا يكفي فيه أن يكون الحقلُ «صادقاً» ══ (D216)
             كان الشرطُ `!risk`، و`[]` أو `{}` قيمةٌ صادقةٌ في جافاسكربت —
@@ -410,37 +305,21 @@ export default function AIPage() {
             بعنوانٍ يَعِد. فيُسأل عن **مضمون** لا عن وجود. */}
         {!(risk && (risk.overall_risk_level || risk.summary
                     || (Array.isArray(risk.risks) && risk.risks.length > 0))) ? (
-          <p className="text-[var(--ink-muted)] text-sm py-4 text-center">لا توجد بيانات حالياً — يُبنى تحليل المخاطر تلقائياً عند وجود شركات في المحفظة وتفعيل مفتاح الذكاء</p>
+          <p className="empty-n">لا توجد بيانات حالياً — يُبنى تحليل المخاطر تلقائياً عند وجود شركات في المحفظة وتفعيل مفتاح الذكاء</p>
         ) : (
         <>
           {risk.overall_risk_level && (
-            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold mb-3
-              ${risk.overall_risk_level === "LOW" ? "tag-g" : risk.overall_risk_level === "MEDIUM" ? "tag-a" : "tag-r"}`}>
-              مستوى المخاطر: {risk.overall_risk_level === "LOW" ? "منخفض" : risk.overall_risk_level === "MEDIUM" ? "متوسط" : "عالٍ"}
-            </div>
+            <p className="m-0 mb-3 text-[14px] font-semibold text-[var(--ink-muted)]">مستوى المخاطر <b className="text-[17px] font-black" style={{ color: risk.overall_risk_level === "LOW" ? "var(--pos-ink)" : risk.overall_risk_level === "MEDIUM" ? "var(--warn-ink)" : "var(--neg-ink)" }}>{risk.overall_risk_level === "LOW" ? "منخفض" : risk.overall_risk_level === "MEDIUM" ? "متوسط" : "عالٍ"}</b></p>
           )}
           {risk.summary && (
-            <div className="rounded-xl p-4"
-              style={{ background: "var(--panel)", borderInlineStart: "3px solid var(--chart-1)" }}>
-              <p className="text-[var(--ink)] text-[13px] leading-relaxed font-medium">{risk.summary}</p>
+            <div className="sub">
+                <p className="m-0 text-[15px] font-medium leading-loose text-[var(--ink)]">{risk.summary}</p>
             </div>
           )}
           {risk.risks && risk.risks.length > 0 && (
-            <div className="mt-3 space-y-2">
-              {risk.risks.map((r: any, i: number) => (
-                /* كهرمانيٌّ لا برتقاليٌّ صارخ — سببُ مخاطرةٍ يُقرأ لا يصرخ. */
-                <div key={i} className="flex items-start gap-2.5 p-3 panel rounded-xl"
-                  style={{ borderInlineStart: "3px solid var(--amber-ink)" }}>
-                  <span className="h-5 w-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums"
-                    /* الحبر لون **أرضية الصفحة** لا الأبيض: الرموز الدلالية تنقلب مع
-                      المظهر (كهرمانٌ ساطع في الداكن، بنّيٌّ غامق في الفاتح)،
-                      وأرضية الصفحة تنقلب معها عكسياً — فيبقى التباين قائماً
-                      في المظهرين بقاعدةٍ واحدة بلا شرط. قِيس: ١٫٦٧ ← ١١٫٦. */
-                    style={{ background: "var(--amber-ink)", color: "var(--bg)" }}>{i + 1}</span>
-                  <p className="text-[var(--ink)] text-[13px] leading-relaxed">{r.description || r}</p>
-                </div>
-              ))}
-            </div>
+            <ol className="rk-l">
+              {risk.risks.map((r: any, i: number) => <li key={i} className="row-l"><b dir="ltr">{i + 1}</b><span>{r.description || r}</span></li>)}
+            </ol>
           )}
         </>
         )}

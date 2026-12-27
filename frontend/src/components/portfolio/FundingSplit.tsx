@@ -45,11 +45,11 @@ export default function FundingSplit({ split, pending, error }: { split?: Fundin
   }
   const cell = (label: string, qty: number, amt: number, tone: string, role: string) => (
     <div data-role={role} className="min-w-0">
-      <div className="text-[10px] text-[var(--ink-muted)]">{label}</div>
+      <div className="text-[12px] text-[var(--ink-muted)]">{label}</div>
       <div className="text-[13px] font-bold tabular-nums mt-0.5" style={{ color: qty > 0 ? tone : "var(--ink-muted)" }}>
-        <span dir="ltr">{n0(qty)}</span> <span className="text-[10px] font-normal">سهم</span>
+        <span dir="ltr">{n0(qty)}</span> <span className="text-[12px] font-normal">سهم</span>
       </div>
-      <div className="text-[10px] tabular-nums text-[var(--ink-muted)]" dir="ltr" style={{ textAlign: "right" }}>{n2(amt)}</div>
+      <div className="text-[12px] tabular-nums text-[var(--ink-muted)]" dir="ltr" style={{ textAlign: "right" }}>{n2(amt)}</div>
     </div>
   );
   return (

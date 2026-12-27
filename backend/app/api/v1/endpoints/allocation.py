@@ -115,15 +115,20 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
     # السوق — نفسُ الرقم الذي يراه هناك، لا رقمٌ ثانٍ باسمٍ واحد.
     from app.data.company_sectors import SYMBOL_TO_SECTOR_AR
 
+    # ‏D1191 (المالك 2026-12-27: «أضف في بطاقة إدارة السيولة السعر الحالي والسعر العادل»): السعرُ العادلُ من الصفّ
+    # نفسِه الذي يقرؤه قسمُ السوق وصفحةُ الشركة — لا حسابَ ثانٍ له هنا، وما لا قيمةَ له يبقى ‎None‎ («غير متوفّر»).
     dy_by_symbol: dict[str, float] = {}
+    fair_by_symbol: dict[str, float] = {}
     try:
         from app.services.market_screener import get_cached_screener
         for r in (get_cached_screener() or []):
-            v = r.get("dividend_yield")
+            sym, v, fv = str(r.get("symbol")), r.get("dividend_yield"), r.get("fair_value")
             if isinstance(v, (int, float)) and v > 0:
-                dy_by_symbol[str(r.get("symbol"))] = float(v)
+                dy_by_symbol[sym] = float(v)
+            if isinstance(fv, (int, float)) and fv > 0:
+                fair_by_symbol[sym] = float(fv)
     except Exception:                                             # noqa: BLE001
-        dy_by_symbol = {}
+        dy_by_symbol, fair_by_symbol = {}, {}
 
     # ‏D789: الحاجةُ بالريال والسعرُ بعملة الشركة — فالأسهمُ بسعرها بالريال (صرفُ اليوم)، والسعرُ يُعرض بعملته
     from app.services import fx as FX
@@ -158,6 +163,7 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
             "currency": FX.norm(h.company.currency),
             # None تعني «غير متوفّر» — لا صفراً يُقرأ «لا توزيعات».
             "dividend_yield": dy_by_symbol.get(str(h.company.symbol)),
+            "fair_value": fair_by_symbol.get(str(h.company.symbol)),        # ‏D1191 — بعملة السهم كسعره
             # ══ الحكمُ الشرعيّ في جدول القرار ══ (بأمر المالك · D232)
             # الجدولُ يقول «اشترِ كذا سهماً» — فحكمُ الورقة شرطُ قراءةِ
             # الأمر لا زينةٌ بجانبه. من حقل الشركة نفسِه الذي تقرؤه

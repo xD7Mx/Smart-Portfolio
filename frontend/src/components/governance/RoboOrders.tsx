@@ -130,7 +130,7 @@ export default function RoboOrders() {
         </p>
         <span className="robo-chip" data-role="robo-state" style={{ color: data.paused ? "var(--warn-ink)" : "var(--pos-ink)",
           background: mixA(data.paused ? "var(--warn-ink)" : "var(--pos-ink)", 12) }}>{data.paused ? "موقوف" : "يعمل"}</span>
-        {data.asof && <span className="text-[11px] text-[var(--ink-muted)]">آخر بناء <Num v={String(data.asof).replace("T", " ")} /></span>}
+        {data.asof && <span className="text-[12.5px] text-[var(--ink-muted)]">آخر بناء <Num v={String(data.asof).replace("T", " ")} /></span>}
         {owner && (
           <span className="ms-auto inline-flex gap-1.5">
             <button type="button" className="btn-ghost robo-btn" onClick={() => refresh.mutate()} disabled={refresh.isPending || data.paused}

@@ -3,8 +3,8 @@ import { LivePct } from "../common/LivePrice";
 import StockSheet from "./StockSheet";
 import { useQuery } from "@tanstack/react-query";
 import { AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { LineChart as LineIcon, Fuel, Grid3x3, BarChart3, Gauge, Layers, Activity, ChevronLeft } from "lucide-react";
-import clsx from "clsx";
+import { X } from "lucide-react";
+import Seg from "../common/Seg";
 import { marketApi, portfolioApi } from "../../services/api";
 import CompanyLogo from "../common/CompanyLogo";
 
@@ -35,18 +35,18 @@ export function StaleNote({ movers }: { movers: any }) {
   try {
     when = new Date(movers._stale_since).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "2-digit", month: "2-digit" });
   } catch { /* ignore */ }
-  return <span className="text-[10px] text-[var(--warn-ink)] font-semibold shrink-0">آخر إغلاق {when}</span>;
+  return <span className="text-[12px] text-[var(--warn-ink)] font-semibold shrink-0">آخر إغلاق {when}</span>;
 }
 
 const TIP = {
   contentStyle: { background: "var(--pop)", border: "1px solid var(--line)", color: "var(--tip-text)", borderRadius: 10, fontSize: 12 },
-  labelStyle: { color: "var(--tip-text)", fontWeight: 300 as const, marginBottom: 4 },
+  labelStyle: { color: "var(--tip-text)", fontWeight: 400 as const, marginBottom: 4 },
   itemStyle: { color: "var(--tip-text)" },
 };
 
 /* ── 04 / 07 — Index history line (TASI or Brent) ───────────────── */
-export function IndexHistoryCard({ symbol, title, icon, defaultRange = "6mo", valueLabel, suffix = "" }:
-  { symbol: string; title: string; icon: "index" | "brent"; defaultRange?: string; valueLabel: string; suffix?: string }) {
+export function IndexHistoryCard({ symbol, title, defaultRange = "6mo", valueLabel, suffix = "" }:
+  { symbol: string; title: string; defaultRange?: string; valueLabel: string; suffix?: string }) {
   const [range, setRange] = useState(defaultRange);
   const { data: points = [], isLoading } = useQuery({
     queryKey: ["mkt-history", symbol, range],
@@ -55,22 +55,15 @@ export function IndexHistoryCard({ symbol, title, icon, defaultRange = "6mo", va
   });
   const up = points.length >= 2 && points[points.length - 1].close >= points[0].close;
   const color = up ? "var(--pos-ink)" : "var(--neg-ink)";
-  const Icon = icon === "brent" ? Fuel : LineIcon;
   return (
     <div className="card">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <p className="card-title flex items-center gap-1.5">
-          <Icon size={15} className={icon === "brent" ? "text-[var(--warn-ink)]" : "text-[var(--brand-ink)]"} /> {title}
-        </p>
-        <div className="flex gap-1.5" dir="rtl">
+        <h2 className="card-title">{title}</h2>
+        <Seg className="seg inline-flex" aria-label="المدّة">
           {[["1mo", "شهر"], ["3mo", "3 أشهر"], ["6mo", "6 أشهر"], ["1y", "سنة"]].map(([id, lbl]) => (
-            <button key={id} onClick={() => setRange(id)}
-              className={clsx("px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all",
-                range === id ? " text-[var(--brand-ink)] border-[var(--brand)]" : "border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink)]")}>
-              {lbl}
-            </button>
+            <button key={id} type="button" onClick={() => setRange(id)} aria-pressed={range === id} className={"seg-btn" + (range === id ? " on" : "")}>{lbl}</button>
           ))}
-        </div>
+        </Seg>
       </div>
       {isLoading ? <div className="h-[200px] skeleton" /> : points.length >= 2 ? (
         <div style={{ height: 200 }} dir="ltr">
@@ -82,11 +75,11 @@ export function IndexHistoryCard({ symbol, title, icon, defaultRange = "6mo", va
                   <stop offset="100%" stopColor={color} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={30} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={30} />
               {/* D581: محورُ السعر في حارةٍ له خارجَ الرسم — كان `mirror` بعرض 1 فيُرسم الرقمُ داخل المساحة
                   ويمرّ الخطُّ فوقه (برنت وتاسي) */}
-              <YAxis domain={["auto", "auto"]} tick={{ fontSize: 10, fill: "var(--ink-muted)" }} orientation="right" width={44} tickLine={false} axisLine={false}
+              <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} orientation="right" width={44} tickLine={false} axisLine={false}
                 tickMargin={6} tickCount={5} tickFormatter={(v: number) => fmtNum(v)} />
               <Tooltip {...TIP} formatter={(v: any) => [fmtNum(Number(v), 2) + suffix, valueLabel]} />
               <Area type="monotone" dataKey="close" stroke={color} strokeWidth={2} fill={`url(#ih-${symbol})`} />
@@ -94,7 +87,7 @@ export function IndexHistoryCard({ symbol, title, icon, defaultRange = "6mo", va
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="py-14 text-center text-[var(--ink-muted)] text-sm">لا يتوفر تاريخ لهذا المؤشر حالياً — يُجلب مرة يومياً عند توفر المصدر</div>
+        <div className="empty-n">لا يتوفر تاريخ لهذا المؤشر حالياً — يُجلب مرة يومياً عند توفر المصدر</div>
       )}
     </div>
   );
@@ -115,10 +108,10 @@ const isFlat = (pct: number | null | undefined) => pct == null || Math.abs(pct) 
    والصواب هو الحشو لا الحبر: مربّعات الخريطة **مساحاتٌ يُكتب فوقها
    أبيض**، وهذا بالضبط ما وُضع له `--*-fill` (انظر D014). فالتوحيد هنا
    يُصلح شيئين معاً: اتّساق الصفحة، وأرضيةً صُمّمت لبياضِ حروفها. */
-function heatColor(pct: number): string {
-  if (pct >= 0.3) return "var(--pos-fill)";
-  if (pct <= -0.3) return "var(--neg-fill)";
-  return "var(--surface)";
+function heatColor(pct: number | null | undefined): string {
+  if (isFlat(pct)) return "color-mix(in srgb, var(--ink) 5%, transparent)";
+  const p = Math.round(9 + Math.min(Math.abs(pct as number), 3) * 5);
+  return `color-mix(in srgb, var(${(pct as number) > 0 ? "--pos-ink" : "--neg-ink"}) ${p}%, transparent)`;
 }
 export function SectorHeatmapCard({ movers }: { movers: any }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -137,32 +130,21 @@ export function SectorHeatmapCard({ movers }: { movers: any }) {
 
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Grid3x3 size={15} className="text-[var(--brand-ink)]" /> خريطة أداء القطاعات<span className="ms-auto"><StaleNote movers={movers} /></span></p>
+      <div className="card-h"><h2 className="card-title">خريطة أداء القطاعات</h2><StaleNote movers={movers} /></div>
       {isLoading && sectors.length === 0 ? (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-muted)] text-sm">جارٍ تحميل القطاعات…</div>
+        <div className="empty-n">جارٍ تحميل القطاعات…</div>
       ) : sectors.length === 0 ? (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد — تُحدَّث تلقائياً كل ساعة</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد — تُحدَّث تلقائياً كل ساعة</div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2" dir="rtl">
+        <div className="heat">
           {sectors.map((s: any) => {
             const chg = s.avg_change_pct;
             return (
-              <button key={s.sector} onClick={() => setOpen(open === s.sector ? null : s.sector)}
-                className="rounded-xl p-2.5 flex flex-col justify-between text-start transition-transform hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-white/60"
-                /* القطاع بلا بيانات كان مربّعاً أزرق داكناً — جزيرةٌ باردة فوق
-                   الورق الرملي، ونصٌّ أبيض بظلٍّ على خلفيةٍ لا تحتاجه. الآن
-                   سطحٌ من الدليل ونصٌّ بلون الحبر، والملوَّن يبقى للمتحرّك. */
-                style={{ background: isFlat(chg) ? "var(--surface)" : heatColor(chg), minHeight: 64,
-                         border: isFlat(chg) ? "1px solid var(--hairline)" : undefined,
-                         boxShadow: open === s.sector ? "0 0 0 2px var(--brand) inset" : undefined }}
-                title={`اعرض شركات ${s.sector}`}>
-                <span className="text-[11px] font-bold leading-tight"
-                  style={{ color: isFlat(chg) ? "var(--ink)" : "#fff", textShadow: isFlat(chg) ? "none" : "0 1px 3px rgba(0,0,0,.35)" }}>{s.sector}</span>
-                <span className="text-[13px] font-extrabold tabular-nums flex items-center justify-between" dir="ltr"
-                  style={{ color: isFlat(chg) ? "var(--ink-muted)" : "#fff", textShadow: isFlat(chg) ? "none" : "0 1px 3px rgba(0,0,0,.4)" }}>
-                  <span>{chg == null ? "—" : (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%"}</span>
-                  <span className="text-[10px] opacity-80">{s.count} شركة</span>
-                </span>
+              <button key={s.sector} type="button" onClick={() => setOpen(open === s.sector ? null : s.sector)} aria-expanded={open === s.sector}
+                /* شدّةُ الصبغة من مقدار الحركة، والحبرُ حبرُ التطبيق فيُقرأ في المظهرين */
+                style={{ background: heatColor(chg) }} title={`اعرض شركات ${s.sector}`}>
+                <b>{s.sector}</b>
+                <span><i dir="ltr" style={{ color: isFlat(chg) ? "var(--ink)" : chg > 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>{chg == null ? "—" : (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%"}</i><small>{s.count} شركة</small></span>
               </button>
             );
           })}
@@ -170,27 +152,27 @@ export function SectorHeatmapCard({ movers }: { movers: any }) {
       )}
 
       {current && (
-        <div className="mt-3 rounded-xl p-3" style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
-          <div className="flex items-center justify-between mb-2">
-            <p className="card-title">{current.sector} — {current.count} شركة{current.avg_score != null ? ` · متوسط الحوكمة ${current.avg_score}` : ""}</p>
-            <button onClick={() => setOpen(null)} className="text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs flex items-center gap-1"><ChevronLeft size={14} /> إغلاق</button>
+        <div className="mt-3 sub">
+          <div className="flex items-start justify-between gap-3 mb-1">
+            <div><h3 className="m-0 text-[15px] font-extrabold text-[var(--ink)]">{current.sector}</h3><p className="m-0 text-[12.5px] text-[var(--ink-muted)]">{current.count} شركة{current.avg_score != null ? ` · متوسط الحوكمة ${current.avg_score}` : ""}</p></div>
+            <button onClick={() => setOpen(null)} className="ico-b shrink-0" aria-label="إغلاق"><X size={18} /></button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[360px] overflow-y-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 max-h-[360px] overflow-y-auto">
             {current.companies.map((c: any) => (
               <button key={c.symbol} onClick={() => setSheet(c.symbol)}
-                className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--field)] transition-colors text-start">
-                <CompanyLogo symbol={c.symbol} size={26} logoUrl={c.logo_url} />
+                className="row-t flex items-center gap-2.5 py-2 text-start">
+                <CompanyLogo symbol={c.symbol} size={32} logoUrl={c.logo_url} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[var(--ink)] text-[13px] font-semibold truncate">{c.name}</div>
-                  <div className="text-[10px] text-[var(--ink-muted)] tabular-nums">{c.symbol}</div>
+                  <div className="text-[12px] text-[var(--ink-muted)] tabular-nums">{c.symbol}</div>
                 </div>
                 {c.finance_score != null ? (
-                  <span className="shrink-0 text-[11px] font-extrabold rounded-md px-1.5 py-0.5 tabular-nums" title="درجة الجودة المالية"
+                  <span className="shrink-0 text-[12.5px] font-extrabold rounded-md px-1.5 py-0.5 tabular-nums" title="درجة الجودة المالية"
                     style={{ color: govColor(c.finance_score), background: mixA(govColor(c.finance_score), 10) }}>
                     {Math.round(c.finance_score)}
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[9.5px] text-[var(--ink-muted)] rounded-md px-1.5 py-0.5" title="بيانات غير كافية لحكم موثوق"
+                  <span className="shrink-0 text-[12px] text-[var(--ink-muted)] rounded-md px-1.5 py-0.5" title="بيانات غير كافية لحكم موثوق"
                     style={{ background: "transparent" }}>لا ينطبق</span>
                 )}
                 {c.change_pct != null ? (
@@ -201,7 +183,7 @@ export function SectorHeatmapCard({ movers }: { movers: any }) {
                       : v > 0 ? "var(--pos-ink)"
                       : v < 0 ? "var(--neg-ink)" : "var(--ink-muted)"} />
                 ) : (
-                  <span className="text-[10px] text-[var(--ink-muted)] shrink-0 w-14 text-end">—</span>
+                  <span className="text-[12px] text-[var(--ink-muted)] shrink-0 w-14 text-end">—</span>
                 )}
               </button>
             ))}
@@ -219,19 +201,19 @@ export function ReturnDistributionCard({ movers }: { movers: any }) {
   const has = dist.some((b: any) => b.count > 0);
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><BarChart3 size={15} className="text-[var(--brand-ink)]" /> توزيع أداء السوق اليوم<span className="ms-auto"><StaleNote movers={movers} /></span></p>
+      <div className="card-h"><h2 className="card-title">توزيع أداء السوق اليوم</h2><StaleNote movers={movers} /></div>
       {!has ? (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد</div>
       ) : (
         <div style={{ height: 180 }} dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={dist} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.12)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} interval={0} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "var(--ink-muted)" }} width={32} />
-              <Tooltip {...TIP} cursor={{ fill: "rgba(148,163,184,.08)" }} formatter={(v: any) => [v + " شركة", "العدد"]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} interval={0} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} width={32} />
+              <Tooltip {...TIP} cursor={{ fill: "color-mix(in srgb, var(--ink) 5%, transparent)" }} formatter={(v: any) => [v + " شركة", "العدد"]} />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                {dist.map((b: any, i: number) => <Cell key={i} fill={b.tone === "up" ? "var(--pos-fill)" : "var(--neg-fill)"} />)}
+                {dist.map((b: any, i: number) => <Cell key={i} fill={b.tone === "up" ? "var(--pos-ink)" : "var(--neg-ink)"} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -248,38 +230,23 @@ export function BreadthBarCard({ movers }: { movers: any }) {
   const pct = (n: number) => total ? (n / total) * 100 : 0;
   return (
     <div className="card flex flex-col h-full">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Activity size={15} className="text-[var(--brand-ink)]" /> عرض النطاق — اتساع السوق<span className="ms-auto"><StaleNote movers={movers} /></span></p>
+      <div className="card-h"><h2 className="card-title">عرض النطاق — اتساع السوق</h2><StaleNote movers={movers} /></div>
       {total === 0 ? (
-        <div className="h-16 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد</div>
       ) : (
         <div className="flex flex-col flex-1">
-          <div className="breadth-bar flex h-7 w-full rounded-lg overflow-hidden text-[11px] font-bold" dir="ltr"
->
-            {/* الرقم أبيضُ داخل الشريحة، فتعبئتها هي خلفيته: الأخضر الفاتح
-                أعطى 2.54:1 والأحمر 3.67:1 — رقمٌ يُقرأ يومياً تحت الأرضية.
-                التعبئة تصير الحبر الدلالي العميق، فيصعد التباين فوق 5:1
-                ويبقى معنى اللون كما هو. */}
-            {adv > 0 && <div style={{ width: `${pct(adv)}%`, background: "var(--pos-fill)" }} className="flex items-center justify-center">{adv}</div>}
-            {/* الشريحة الثابتة كانت `--ink-muted` — كتلةٌ سوداء بين الأخضر
-                والأحمر. والثبات ليس دلالةً ملوّنة، فتأخذ سطح التطبيق
-                وحبره الطبيعيّ بدل البياض الذي كان يحتاج أرضيةً داكنة. */}
-            {/* D581: كانت سطحَ الصفحة (بيضاءَ) ورقمُها يختفي دون 5٪ — صارت حشواً محايداً يُرى في المظهرين،
-                ورقمُها حاضرٌ دائماً بعرضٍ أدنى يتّسع له */}
-            {unch > 0 && <div style={{ width: `${pct(unch)}%`, minWidth: 26, background: "var(--hairline)", color: "var(--ink)" }} className="flex items-center justify-center">{unch}</div>}
-            {dec > 0 && <div style={{ width: `${pct(dec)}%`, background: "var(--neg-fill)" }} className="flex items-center justify-center">{dec}</div>}
+          <div className="breadth" aria-hidden>
+            {adv > 0 && <i style={{ width: `${pct(adv)}%`, background: "var(--pos-ink)" }} />}
+            {unch > 0 && <i style={{ width: `${pct(unch)}%`, background: "color-mix(in srgb, var(--ink) 22%, transparent)" }} />}
+            {dec > 0 && <i style={{ width: `${pct(dec)}%`, background: "var(--neg-ink)" }} />}
           </div>
-          {/* dir=ltr مطابقٌ لاتجاه الشريط أعلاه: كانت التسميات ترث RTL بينما
-              الشريط ltr، فتقع «هابطة» تحت الشريحة الخضراء والعكس (انعكاس). */}
-          <div className="flex items-center justify-between mt-2.5 text-[11px]" dir="ltr">
-            <span className="text-[var(--pos-ink)] font-semibold">▲ صاعدة {adv}</span>
-            <span className="text-[var(--ink-muted)]">ثابتة {unch}</span>
-            <span className="text-[var(--neg-ink)] font-semibold">هابطة {dec} ▼</span>
-          </div>
-          {/* فوت نوت البطاقة: مدفوع لأسفلها (mt-auto) ومفصول بخطّ */}
-          <p className="text-[10.5px] text-[var(--ink-muted)] mt-auto pt-2.5 text-center"
-            style={{ borderTop: "1px solid var(--line)" }}>
-            نسبة الصاعدين {Math.round(pct(adv))}٪ من {total} شركة
-          </p>
+          {/* اتجاهُ التسميات من اتجاه الشريط: «صاعدة» تحت الأخضر و«هابطة» تحت الأحمر */}
+          <dl className="breadth-n">
+            <div><dd style={{ color: "var(--pos-ink)" }}>{adv}</dd><dt>صاعدة</dt></div>
+            <div><dd>{unch}</dd><dt>ثابتة</dt></div>
+            <div><dd style={{ color: "var(--neg-ink)" }}>{dec}</dd><dt>هابطة</dt></div>
+          </dl>
+          <p className="mt-auto mb-0 pt-3 text-[13px] text-[var(--ink-muted)]">نسبة الصاعدين <b className="text-[var(--ink)]" dir="ltr">{Math.round(pct(adv))}%</b> من {total} شركة</p>
         </div>
       )}
     </div>
@@ -296,7 +263,7 @@ export function SentimentGaugeCard({ movers }: { movers: any }) {
   const color = score >= 56 ? "var(--pos-ink)" : score >= 45 ? "var(--warn-ink)" : "var(--neg-ink)";
   // القوس خطٌّ بسُمك 12 يلفّ نصف دائرة — مساحةٌ لا حرف، فيأخذ الحشو.
   // والنصّ تحته يبقى على الحبر لأنه يُقرأ ويحتاج تباينه.
-  const arcColor = score >= 56 ? "var(--pos-fill)" : score >= 45 ? "var(--warn-ink)" : "var(--neg-fill)";
+  const arcColor = score >= 56 ? "var(--pos-ink)" : score >= 45 ? "var(--warn-ink)" : "var(--neg-ink)";
   const R = 68, CX = 80, CY = 80;
   const ang = Math.PI * (1 - score / 100); // 0->right(180°..) map: score0=π(left), score100=0(right)
   const ex = CX + R * Math.cos(ang), ey = CY - R * Math.sin(ang);
@@ -305,9 +272,9 @@ export function SentimentGaugeCard({ movers }: { movers: any }) {
   const arcPath = `M ${CX - R} ${CY} A ${R} ${R} 0 ${large} 1 ${ex} ${ey}`;
   return (
     <div className="card">
-      <p className="card-title mb-2 flex items-center gap-1.5"><Gauge size={15} className="text-[var(--brand-ink)]" /> مزاج السوق<span className="ms-auto"><StaleNote movers={movers} /></span></p>
+      <div className="card-h"><h2 className="card-title">مزاج السوق</h2><StaleNote movers={movers} /></div>
       {!has ? (
-        <div className="h-32 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد</div>
       ) : (
         <div className="flex flex-col items-center" dir="ltr">
           <svg viewBox="0 0 160 96" width="170" height="102">
@@ -330,26 +297,25 @@ export function SectorLeadersCard({ movers }: { movers: any }) {
   const top = sectors.slice(0, 3);
   const bottom = sectors.slice(-3).reverse().filter((b: any) => !top.includes(b));
   const Row = ({ s }: { s: any }) => (
-    <div className="flex items-center justify-between py-1.5 text-[13px]">
-      <span className="text-[var(--ink)] truncate">{s.sector} <span className="text-[var(--ink-muted)] text-[11px]">({s.count})</span></span>
-      <span className={"font-bold tabular-nums " + (s.avg_change_pct >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} dir="ltr">
+    <div className="row-l !py-2.5 !flex items-center justify-between gap-3 text-[14px]">
+      <span className="font-bold text-[var(--ink)]">{s.sector} <span className="font-medium text-[var(--ink-muted)] text-[12.5px]">{s.count} شركة</span></span>
+      <span className={"font-extrabold tabular-nums shrink-0 " + (s.avg_change_pct >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} dir="ltr">
         {s.avg_change_pct >= 0 ? "+" : ""}{s.avg_change_pct.toFixed(2)}%
       </span>
     </div>
   );
   return (
     <div className="card">
-      <p className="card-title mb-2 flex items-center gap-1.5"><Layers size={15} className="text-[var(--brand-ink)]" /> أقوى القطاعات وأضعفها<span className="ms-auto"><StaleNote movers={movers} /></span></p>
+      <div className="card-h"><h2 className="card-title">أقوى القطاعات وأضعفها</h2><StaleNote movers={movers} /></div>
       {sectors.length === 0 ? (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-muted)] text-sm">لم تُحسب بيانات السوق بعد</div>
+        <div className="empty-n">لم تُحسب بيانات السوق بعد</div>
       ) : (
         <>
-          <p className="text-[11px] font-bold text-[var(--pos-ink)] mt-1">الأقوى</p>
-          {top.map((s: any) => <Row key={s.sector} s={s} />)}
+          <h3 className="sec-h">الأقوى</h3>
+          <div>{top.map((s: any) => <Row key={s.sector} s={s} />)}</div>
           {bottom.length > 0 && <>
-            <div className="h-px bg-[var(--surface)] my-1.5" />
-            <p className="text-[11px] font-bold text-[var(--neg-ink)]">الأضعف</p>
-            {bottom.map((s: any) => <Row key={s.sector} s={s} />)}
+            <h3 className="sec-h mt-3">الأضعف</h3>
+            <div>{bottom.map((s: any) => <Row key={s.sector} s={s} />)}</div>
           </>}
         </>
       )}
@@ -380,9 +346,9 @@ export function LiquidityCard({ movers }: { movers?: any }) {
   const vsAvg = avg ? ((trendToday - avg) / avg) * 100 : 0;
   return (
     <div className="card">
-      <p className="card-title mb-3 flex items-center gap-1.5"><Activity size={15} className="text-[var(--brand-ink)]" /> السيولة اليومية للسوق</p>
+      <div className="card-h"><h2 className="card-title">السيولة اليومية للسوق</h2></div>
       {realToday == null && bars.length < 1 ? (
-        <div className="py-12 text-center text-[var(--ink-muted)] text-sm">لم تُحسب السيولة بعد — تُحدَّث مع فحص السوق</div>
+        <div className="empty-n">لم تُحسب السيولة بعد — تُحدَّث مع فحص السوق</div>
       ) : (
         <>
           {/* **الرقم يقول ما هو.** كان يُعرض `realToday ?? trendToday` بلا
@@ -391,17 +357,17 @@ export function LiquidityCard({ movers }: { movers?: any }) {
               التداول ويُقرأ على أنه هي. الآن يُسمّى التقدير تقديراً.
               والتغطية تُذكر: المجموع هو مجموع ما وصلت أسعاره وأحجامه، فإن
               سقط جزءٌ من السوق سقط من الرقم — ويجب أن يُقال لا أن يُخفى. */}
-          <div className="flex items-baseline gap-2 mb-1" dir="ltr">
-            <span className="text-xl font-extrabold text-[var(--ink)] tabular-nums">{compactSar(realToday ?? trendToday)}</span>
-            <span className="text-[13px] text-[var(--ink-muted)]">﷼</span>
+          <div className="flex items-baseline gap-2 flex-wrap mb-1">
+            <span className="text-[26px] font-black leading-tight text-[var(--ink)] tabular-nums">{compactSar(realToday ?? trendToday)}</span>
+            <span className="text-[14px] text-[var(--ink-muted)]">﷼</span>
             {realToday == null && (
-              <span className="text-[10px] font-bold ms-2 px-1.5 py-0.5 rounded-md"
+              <span className="text-[12px] font-bold ms-2 px-1.5 py-0.5 rounded-md"
                 style={{ background: "color-mix(in srgb, var(--warn-ink) 14%, transparent)", color: "var(--warn-ink)" }}>
                 تقدير من المؤشر — ليس مجموع التداول
               </span>
             )}
           </div>
-          <p className="text-[10px] text-[var(--ink-muted)] mb-2" dir="rtl">
+          <p className="text-[12px] text-[var(--ink-muted)] mb-2" dir="rtl">
             {realToday != null && movers?.scanned != null
               ? `مجموع (السعر × حجم اليوم) لـ${movers.liquidity_symbols ?? movers.scanned} شركة من ${movers.universe ?? movers.scanned}`
               : realToday != null ? "مجموع (السعر × حجم اليوم) للشركات المرصودة"
@@ -411,18 +377,18 @@ export function LiquidityCard({ movers }: { movers?: any }) {
             <div style={{ height: 120 }} dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bars} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="date" tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={18} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} tickFormatter={(d: string) => d.slice(5)} minTickGap={18} />
                   {/* مستويات القياس على اليسار: الرقم مجرّداً بالمليار (خانة
                       أفراد/عشرات) بلا كلمة «مليار» — الوحدة مفهومة من العنوان.
                       عرض كافٍ + هامش يسار صفري حتى لا يُقصّ الرقم الصحيح. */}
-                  <YAxis tick={{ fontSize: 9.5, fill: "var(--ink-muted)" }} width={34}
+                  <YAxis tick={{ fontSize: 11.5, fill: "var(--ink-muted)" }} width={34}
                     tickFormatter={(v: number) => {
                       const b = v / 1e9;
                       return b >= 10 ? b.toFixed(0) : b.toFixed(1);
                     }} />
-                  <Tooltip {...TIP} cursor={{ fill: "rgba(148,163,184,.08)" }} formatter={(v: any) => [compactSar(Number(v)) + " ﷼", "سيولة السوق"]} />
+                  <Tooltip {...TIP} cursor={{ fill: "color-mix(in srgb, var(--ink) 5%, transparent)" }} formatter={(v: any) => [compactSar(Number(v)) + " ﷼", "سيولة السوق"]} />
                   <Bar dataKey="value" radius={[3, 3, 0, 0]}>
-                    {bars.map((_: any, i: number) => <Cell key={i} fill={i === bars.length - 1 ? "var(--chart-1)" : "rgba(59,130,246,.4)"} />)}
+                    {bars.map((_: any, i: number) => <Cell key={i} fill={i === bars.length - 1 ? "var(--chart-1)" : "color-mix(in srgb, var(--chart-1) 40%, transparent)"} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -433,7 +399,7 @@ export function LiquidityCard({ movers }: { movers?: any }) {
               اليوم الحقيقي، فتُقرأ الحركة لا القيم. يُقال ذلك تحتها بدل أن
               يُترك القارئ يحسبها أرقاماً مقيسة. */}
           {sampled > 0 && (
-            <p className="text-[9.5px] text-[var(--ink-muted)] mt-1" dir="rtl">
+            <p className="text-[12px] text-[var(--ink-muted)] mt-1" dir="rtl">
               {sampled} يوماً سابقاً من عيّنة أكبر الشركات تداولاً، معايَرةً على رقم اليوم
             </p>
           )}

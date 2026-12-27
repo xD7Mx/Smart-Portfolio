@@ -86,7 +86,7 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
               <BookOpen size={15} className="text-[var(--ink)]" />
               <h3 className="text-[13px] font-bold text-[var(--ink)]">دليل الشركات</h3>
               {rows.length > 0 && (
-                <span className="text-[10.5px] tabular-nums text-[var(--ink-muted)]">
+                <span className="text-[12px] tabular-nums text-[var(--ink-muted)]">
                   {shown.length}
                 </span>
               )}
@@ -104,11 +104,11 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
                   onChange={e => setQ(e.target.value)}
                   placeholder="اسم الشركة أو رمزها"
                   className="flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--ink)]"
-                  style={{ background: "var(--field)", border: "1px solid var(--hairline)", minHeight: 32 }}
+                  style={{ minHeight: 36 }}
                 />
                 <Select value={sector} onChange={e => setSector(e.target.value)} aria-label="القطاع"
                   className="shrink-0 max-w-[45%] rounded-lg px-2 py-1.5 text-[12px] text-[var(--ink)]"
-                  style={{ background: "var(--field)", border: "1px solid var(--hairline)", minHeight: 32 }}>
+                  style={{ minHeight: 36 }}>
                   <option value="">كل القطاعات</option>
                   {sectors.map(x => <option key={x} value={x}>{x}</option>)}
                 </Select>
@@ -118,16 +118,16 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
 
             <div className="overflow-y-auto" style={{ maxHeight: "62vh" }}>
               {isLoading && (
-                <p className="px-3 py-4 text-[11.5px] text-[var(--ink-muted)]">…يُحمَّل الدليل</p>
+                <p className="px-3 py-4 text-[12.5px] text-[var(--ink-muted)]">…يُحمَّل الدليل</p>
               )}
               {!isLoading && shown.length === 0 && (
-                <p className="px-3 py-4 text-[11.5px] text-[var(--ink-muted)]">
+                <p className="px-3 py-4 text-[12.5px] text-[var(--ink-muted)]">
                   لا شركةَ بهذا الاسم أو الرمز
                 </p>
               )}
               {bySector.map(([sector, list]) => (
                 <div key={sector}>
-                  <div className="px-3 py-1.5 text-[10.5px] font-bold text-[var(--ink-muted)]"
+                  <div className="px-3 py-1.5 text-[12px] font-bold text-[var(--ink-muted)]"
                        style={{ background: "var(--field)" }}>
                     {sector} <span className="tabular-nums">({list.length})</span>
                   </div>
@@ -143,19 +143,19 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
                           <span className="block text-[12px] font-semibold text-[var(--ink)] truncate">
                             {r.name}
                           </span>
-                          <span className="block text-[10px] tabular-nums text-[var(--ink-muted)]" dir="ltr">
+                          <span className="block text-[12px] tabular-nums text-[var(--ink-muted)]" dir="ltr">
                             {r.symbol}
                           </span>
                         </span>
                       </button>
                       {r.nomu && (
-                        <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md"
+                        <span className="shrink-0 text-[12px] font-bold px-1.5 py-0.5 rounded-md"
                               style={{ background: "var(--field)", color: "var(--ink-muted)" }}>
                           نمو
                         </span>
                       )}
                       {r.suspended && (
-                        <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md"
+                        <span className="shrink-0 text-[12px] font-bold px-1.5 py-0.5 rounded-md"
                               style={{ background: "var(--tag-sell)", color: "var(--tag-ink)" }}>
                           موقوفة
                         </span>

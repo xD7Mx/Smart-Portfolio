@@ -2,6 +2,7 @@
    «المدخلات» و«النمط»، وكلُّ رقمٍ يُكتب ويُطبَّق فوراً حين يصحّ، و«الافتراضي» يعيد قيمَ السكربت. بلغة نافذة D7M نفسِها.
    ‏D784 (المالك 2026-11-22): «إعداداتُ ستوكاستيك RSI غيرُ ناضجة — يجب أن تكون ناضجةً ممتازة: أغيّر الألوان، أغيّر الرسم» — فنمطُه كتريدنق فيو:
    خطّا ‏K و‏D (إظهارٌ ولونٌ وسُمكٌ ونوعُ خطّ)، والحدودُ الثلاثة (قيمٌ وإظهارٌ ولونٌ ونوع)، والخلفيةُ بينها (إظهارٌ ولونٌ وشفافية). */
+import SegBox from "../common/Seg";
 import { useEffect, useState } from "react";
 import Toggle from "../common/Toggle";
 import ColorPick, { tokenHex, useBackdropClose } from "../common/ColorPick";
@@ -39,11 +40,11 @@ function Seg<T extends string>({ label, value, opts, onChange }: { label: string
   return (
     <div className="d7m-row d7m-col">
       <span>{label}</span>
-      <span className="seg inline-flex flex-wrap">
+      <SegBox as="span" className="seg inline-flex flex-wrap">
         {opts.map(([v, t]) => (
           <button key={v} type="button" className={"seg-btn chip" + (value === v ? " on" : "")} aria-pressed={value === v} onClick={() => onChange(v)}>{t}</button>
         ))}
-      </span>
+      </SegBox>
     </div>
   );
 }

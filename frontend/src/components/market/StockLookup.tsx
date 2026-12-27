@@ -88,9 +88,9 @@ export default function StockLookup({ initialSymbol, onActiveChange, open = true
                   <button type="button" onClick={() => pick(c.symbol)}
                     className="flex-1 min-w-0 text-start py-2.5 flex items-center gap-3">
                     <CompanyLogo symbol={c.symbol} size={26} />
-                    <span className="tabular-nums text-[11px] font-semibold text-[var(--ink-muted)] shrink-0" dir="ltr">{c.symbol}</span>
+                    <span className="tabular-nums text-[12.5px] font-semibold text-[var(--ink-muted)] shrink-0" dir="ltr">{c.symbol}</span>
                     <span className="text-[var(--ink)] text-sm font-semibold truncate">{c.name_ar}</span>
-                    <span className="text-[var(--ink-muted)] text-xs ms-auto hidden sm:inline truncate">{c.sector}</span>
+                    <span className="text-[var(--ink-muted)] text-[12.5px] ms-auto hidden sm:inline truncate">{c.sector}</span>
                   </button>
                   {isOwner && (
                     <button type="button" disabled={toggleWatch.isPending}

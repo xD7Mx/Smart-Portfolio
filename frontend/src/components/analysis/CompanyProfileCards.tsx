@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Layers, Users, Pencil, Check, X, Globe, Star } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { companiesApi } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 
@@ -69,10 +69,9 @@ export default function CompanyProfileCards(
       <div className="card">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Layers size={15} className="text-[var(--brand-ink)] shrink-0" />
             <p className="card-title">نبذة عن نشاط الشركة</p>
             {src && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded shrink-0"
+              <span className="text-[12px] px-1.5 py-0.5 rounded shrink-0"
                 style={{ background: `color-mix(in srgb, ${src.tone} 12%, transparent)`, color: src.tone }}>{src.label}</span>
             )}
           </div>
@@ -106,7 +105,7 @@ export default function CompanyProfileCards(
               {data.description}
             </p>
             {(data.website || data.employees) && (
-              <div className="flex items-center gap-4 mt-3 pt-3 border-t border-[var(--hairline)] text-[11px]">
+              <div className="flex items-center gap-4 mt-3 pt-3 border-t border-[var(--hairline)] text-[12.5px]">
                 {data.employees ? (
                   <span className="text-[var(--ink-muted)]">الموظفون: <span className="text-[var(--ink)] tabular-nums">{fmt0(data.employees)}</span></span>
                 ) : null}
@@ -127,7 +126,6 @@ export default function CompanyProfileCards(
       {execs.length > 0 && (
         <div className="card">
           <div className="flex items-center gap-2 mb-3">
-            <Star size={15} className="text-[var(--brand-ink)] shrink-0" />
             <p className="card-title">الإدارة التنفيذية</p>
           </div>
           {/* تمريرٌ أفقيّ بأمر المالك. وكانت قائمةً رأسية يُقصّ فيها الاسم
@@ -139,7 +137,7 @@ export default function CompanyProfileCards(
             <div className="flex gap-2 w-max">
               {execs.slice(0, 10).map((o, i) => (
                 <div key={i}
-                  className="snap-start shrink-0 w-[190px] rounded-xl border border-[var(--hairline)] bg-[var(--field)] px-3 py-2.5"
+                  className="snap-start shrink-0 w-[190px] sub"
                   /* الاسم اللاتينيّ الأصل يبقى متاحاً عند المرور — فالنقل
                      الصوتيّ لا يُلغي ما يُبحث به. */
                   title={(o as any).name_en || undefined}>
@@ -147,7 +145,7 @@ export default function CompanyProfileCards(
                       و`auto` تحمي ما تعذّر نقله فبقي لاتينياً. */}
                   <p className="text-[12.5px] text-[var(--ink)] leading-snug" dir="auto">{o.name}</p>
                   {o.title && (
-                    <p className="text-[10.5px] text-[var(--ink-muted)] mt-1 leading-snug" dir="auto">{o.title}</p>
+                    <p className="text-[12px] text-[var(--ink-muted)] mt-1 leading-snug" dir="auto">{o.title}</p>
                   )}
                 </div>
               ))}

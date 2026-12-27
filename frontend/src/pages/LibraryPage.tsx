@@ -1,3 +1,4 @@
+import { PageHead } from "../components/common/Seg";
 import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { libraryApi } from "../services/api";
@@ -64,14 +65,14 @@ function BookCover({ id, title, hasCover, ready, progress, ver }: { id: number; 
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4"
           style={{ background: "transparent", backdropFilter: "blur(1px)" }}>
           <Loader2 size={20} className="animate-spin text-[var(--ink)]" />
-          <span className="text-[var(--ink)] text-[11px] font-bold">جارٍ التحضير</span>
+          <span className="text-[var(--ink)] text-[12.5px] font-bold">جارٍ التحضير</span>
           {progress != null && (
             <div className="w-full max-w-[7rem]">
               <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
                 <div className="h-full rounded-full bg-[var(--pos-ink)] transition-all duration-700"
                   style={{ width: `${progress}%` }} />
               </div>
-              <div className="text-center text-white/85 text-[11px] tabular-nums mt-1">{progress}%</div>
+              <div className="text-center text-white/85 text-[12.5px] tabular-nums mt-1">{progress}%</div>
             </div>
           )}
         </div>
@@ -178,7 +179,7 @@ function InsightModal({ id, title, onClose }: { id: number; title: string; onClo
           <div className="py-8 text-center text-[var(--neg-ink)] text-sm">{detail || "تعذّر توليد النبذة."}</div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-2xl p-4" style={{ background: "var(--panel)", border: "1px solid var(--hairline)" }}>
+            <div className="sub">
               <FileText size={16} className="text-[var(--warn-ink)] mb-1.5" />
               <p className="text-[var(--ink)] text-[15px] leading-relaxed font-medium">{data.idea}</p>
             </div>
@@ -193,8 +194,8 @@ function InsightModal({ id, title, onClose }: { id: number; title: string; onClo
               </ul>
             )}
             {data.reflection && (
-              <div className="rounded-xl p-3.5 panel border border-[var(--hairline)]">
-                <p className="text-[11px] font-bold text-[var(--ink-muted)] mb-1">سؤال تأمّل</p>
+              <div className="sub">
+                <p className="text-[12.5px] font-bold text-[var(--ink-muted)] mb-1">سؤال تأمّل</p>
                 <p className="text-[var(--ink)] text-sm leading-relaxed">{data.reflection}</p>
               </div>
             )}
@@ -219,8 +220,7 @@ function InsightModal({ id, title, onClose }: { id: number; title: string; onClo
                   className="transition-transform hover:scale-110" style={{ lineHeight: 1 }}>
                   <Lightbulb size={13}
                     className={active ? "text-[var(--warn-ink)]" : isUsed ? "text-[var(--ink-muted)]" : "text-[var(--warn-ink)]"}
-                    style={active ? { filter: "drop-shadow(0 0 5px rgba(251,191,36,.7))" } : undefined}
-                    fill={active ? "rgba(251,191,36,.25)" : "none"} />
+                    fill={active ? "color-mix(in srgb, var(--warn-ink) 28%, transparent)" : "none"} />
                 </button>
               );
             })}
@@ -483,7 +483,7 @@ function ReaderModal({ id, title, pageCount, onClose }: { id: number; title: str
                 </div>
                 {/* شارة رقم الصفحة أثناء السحب */}
                 {scrubPage != null && (
-                  <div className="absolute start-full ms-1 -translate-y-1/2 rounded-lg bg-black/80 text-[var(--ink)] text-[11px] font-bold px-2 py-1 tabular-nums whitespace-nowrap"
+                  <div className="absolute start-full ms-1 -translate-y-1/2 rounded-lg bg-black/80 text-[var(--ink)] text-[12.5px] font-bold px-2 py-1 tabular-nums whitespace-nowrap"
                     style={{ top: `${((scrubPage - 1) / Math.max(1, num - 1)) * 100}%` }}>
                     {scrubPage}
                   </div>
@@ -568,7 +568,7 @@ function UploadModal({ maxFileMb, onClose }: { maxFileMb: number; onClose: () =>
             <BookOpen size={15} /> {file ? file.name : "اختر ملف PDF"}
           </label>
           {file && (
-            <p className={`text-xs ${oversize ? "text-[var(--neg-ink)]" : "text-[var(--ink-muted)]"}`}>
+            <p className={`text-[12.5px] ${oversize ? "text-[var(--neg-ink)]" : "text-[var(--ink-muted)]"}`}>
               {(file.size / 1024 / 1024).toFixed(1)}MB {oversize ? `— يتجاوز الحدّ (${maxFileMb}MB)` : ""}
             </p>
           )}
@@ -579,7 +579,7 @@ function UploadModal({ maxFileMb, onClose }: { maxFileMb: number; onClose: () =>
                 <div className="h-full rounded-full transition-all duration-200"
                   style={{ width: `${processing ? 100 : pct}%`, background: "linear-gradient(90deg, var(--brand-a), var(--brand-b))" }} />
               </div>
-              <p className="text-xs text-[var(--ink-muted)] mt-1.5 flex items-center gap-1.5">
+              <p className="text-[12.5px] text-[var(--ink-muted)] mt-1.5 flex items-center gap-1.5">
                 <Loader2 size={12} className="animate-spin" />
                 {processing ? "اكتمل الرفع — يُحفظ الكتاب…" : `جارٍ الرفع ${pct}%`}
                 <span className="ms-auto tabular-nums text-[var(--ink-muted)]">{elapsed}s</span>
@@ -587,7 +587,7 @@ function UploadModal({ maxFileMb, onClose }: { maxFileMb: number; onClose: () =>
             </div>
           )}
 
-          {err && <p className="text-xs text-[var(--neg-ink)]">{err}</p>}
+          {err && <p className="text-[12.5px] text-[var(--neg-ink)]">{err}</p>}
 
           <button className="btn-primary w-full justify-center"
             disabled={!file || !title.trim() || !!oversize || mut.isPending}
@@ -648,19 +648,19 @@ function BookCard({ b, now, isOwner, onInsight, onReader, onDownload, onDelete, 
       </div>
 
       <div className="mt-2.5 px-0.5">
-        <h3 className="text-[var(--ink)] font-semibold text-[13px] leading-snug line-clamp-2">{b.title}</h3>
-        {b.author && <p className="text-[var(--ink-muted)] text-[11px] mt-0.5 truncate">{b.author}</p>}
-        {b.page_count ? <p className="text-[var(--ink-muted)] text-[11px] mt-0.5">{b.page_count} صفحة</p> : null}
+        <h3 className="text-[var(--ink)] font-extrabold text-[15px] leading-snug line-clamp-2">{b.title}</h3>
+        {b.author && <p className="text-[var(--ink-muted)] text-[12.5px] mt-0.5 truncate">{b.author}</p>}
+        {b.page_count ? <p className="text-[var(--ink-muted)] text-[12.5px] mt-0.5">{b.page_count} صفحة</p> : null}
       </div>
 
       <button onClick={onInsight} disabled={aiDisabled}
         title={!b.ready ? "جارٍ تحضير الكتاب" : b.has_text ? "" : "جارٍ استخراج النصّ…"}
-        className="lib-daily-btn mt-2.5 w-full justify-center rounded-xl py-2 text-[13px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40">
+        className="lib-daily-btn">
         <Sparkles size={14} className="ai-star" /> نبذة اليوم
       </button>
       <button onClick={onReader} disabled={readDisabled}
         title={!b.ready ? "جارٍ تحضير الكتاب" : ""}
-        className="lib-read-btn mt-1.5 w-full justify-center rounded-xl py-2 text-[13px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40">
+        className="lib-read-btn">
         <BookText size={14} /> قراءة
       </button>
     </div>
@@ -766,56 +766,34 @@ export default function LibraryPage() {
 
   return (
     <div className="space-y-5 fade-in">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2">
-            <Book size={24} className="text-[var(--brand-ink)]" />
-            <h1 className="text-2xl font-medium text-[var(--ink)]">المكتبة</h1>
-          </div>
-          {limits && (() => {
-            const pct = Math.min(100, (limits.used_mb / limits.max_total_mb) * 100);
-            const remMb = Math.max(0, +(limits.max_total_mb - limits.used_mb).toFixed(1));
-            const remBooks = Math.max(0, limits.max_books - limits.count);
-            const color = pct >= 90 ? "var(--neg-ink)" : pct >= 70 ? "var(--warn-ink)" : "var(--pos-ink)";
-            return (
-              <div className="mt-2 max-w-sm">
-                <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span className="text-[var(--ink-muted)]">
-                    {limits.count}/{limits.max_books} كتاب
-                    <span className="text-[var(--ink-muted)]"> · متبقٍّ {remBooks}</span>
-                  </span>
-                  <span style={{ color }}>{limits.used_mb} / {limits.max_total_mb}MB</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden">
-                  <div className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${pct}%`, background: color }} />
-                </div>
-                <p className="text-[10px] text-[var(--ink-muted)] mt-1">
-                  المساحة المتبقّية {remMb}MB · حدّ الكتاب الواحد {limits.max_file_mb}MB
-                </p>
-              </div>
-            );
-          })()}
-        </div>
+      <PageHead title="المكتبة">
         {isOwner && (
-          <button className="btn-primary shrink-0" disabled={!!atLimit}
-            title={spaceFull ? "امتلأت مساحة المكتبة" : booksFull ? "بلغت المكتبة حدّ الكتب" : ""}
-            onClick={() => setUploadOpen(true)}>
-            <Plus size={16} /> إضافة كتاب
-          </button>
+          <button type="button" className="btn-primary shrink-0" disabled={!!atLimit} title={spaceFull ? "امتلأت مساحة المكتبة" : booksFull ? "بلغت المكتبة حدّ الكتب" : ""}
+            onClick={() => setUploadOpen(true)}><Plus size={16} /> إضافة كتاب</button>
         )}
-      </div>
+      </PageHead>
+      {limits && (() => {
+        const pct = Math.min(100, (limits.used_mb / limits.max_total_mb) * 100);
+        const remMb = Math.max(0, +(limits.max_total_mb - limits.used_mb).toFixed(1));
+        const full = pct >= 90 ? "var(--neg-ink)" : pct >= 70 ? "var(--warn-ink)" : undefined;
+        return (
+          <section className="card" data-role="lib-space">
+            <dl className="nums nums-0">
+              <div><dt>الكتب</dt><dd><span dir="ltr">{limits.count}</span> <small>من <span dir="ltr">{limits.max_books}</span></small></dd></div>
+              <div><dt>المساحة المتبقّية</dt><dd style={{ color: full }}><span dir="ltr">{remMb}</span> <small>م.ب</small></dd></div>
+              <div><dt>حدّ الكتاب الواحد</dt><dd><span dir="ltr">{limits.max_file_mb}</span> <small>م.ب</small></dd></div>
+            </dl>
+            <div className="bar-b mt-1"><i style={{ width: `${pct}%`, background: full }} /></div>
+          </section>
+        );
+      })()}
 
       {books.length === 0 ? (
-        <div className="card text-center py-16 text-[var(--ink-muted)]">
-          <Book size={36} className="mx-auto mb-3 opacity-50" />
-          <p className="text-sm">لا كتب بعد{isOwner ? " — أضف أول كتاب" : "."}</p>
+        <div className="card empty-n">
+          <Book size={28} /> لا توجد كتب حالياً.
         </div>
       ) : isOwner ? (
         <>
-          <p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
-            <GripVertical size={12} /> اسحب من المقبض لترتيب الكتب كما تريد.
-          </p>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-7">

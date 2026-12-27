@@ -34,7 +34,7 @@ export default function MemberSaqr() {
 
   const capField = (
     <div className="flex items-center gap-2 flex-wrap">
-      <label className="text-xs text-[var(--ink-muted)]" htmlFor="saqr-mine-cap">رأس المال التجريبي (ريال)</label>
+      <label className="text-[12.5px] text-[var(--ink-muted)]" htmlFor="saqr-mine-cap">رأس المال التجريبي (ريال)</label>
       <input id="saqr-mine-cap" inputMode="decimal" dir="ltr" value={cap} onChange={e => setCap(e.target.value.replace(/[^\d.]/g, ""))}
         className="input w-32 tabular-nums" data-role="saqr-mine-cap" />
     </div>
@@ -56,7 +56,7 @@ export default function MemberSaqr() {
         <button className="btn-primary min-h-[36px]" onClick={() => start.mutate()} disabled={start.isPending} data-role="saqr-mine-start">
           تفعيل التداول الآلي
         </button>
-        {err && <p className="text-xs text-[var(--neg-ink)]" role="alert" data-role="saqr-mine-error">{err}</p>}
+        {err && <p className="text-[12.5px] text-[var(--neg-ink)]" role="alert" data-role="saqr-mine-error">{err}</p>}
       </div>
     );
   }
@@ -68,10 +68,10 @@ export default function MemberSaqr() {
           <SaqrEmblem size={40} live={data.on} />
           <div className="min-w-0">
             <h2 className="card-title">التداول الآلي — السوق السعودي</h2>
-            <p className="text-xs text-[var(--ink-muted)]" data-role="saqr-mine-state">{data.on ? "مفعَّل — يتابع صفقات النظام الآليّة" : "موقوف — لا صفقاتٍ جديدة، وتُدار المراكز القائمة حتى إغلاقها"}</p>
+            <p className="text-[12.5px] text-[var(--ink-muted)]" data-role="saqr-mine-state">{data.on ? "مفعَّل — يتابع صفقات النظام الآليّة" : "موقوف — لا صفقاتٍ جديدة، وتُدار المراكز القائمة حتى إغلاقها"}</p>
           </div>
           <button onClick={() => (data.on ? stop.mutate() : resume.mutate())} disabled={stop.isPending || resume.isPending}
-            className="ms-auto flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold border min-h-[36px] transition-colors duration-200"
+            className="ms-auto flex items-center gap-1.5 px-3 rounded-xl text-[12.5px] font-bold border min-h-[36px] transition-colors duration-200"
             style={{ borderColor: "var(--hairline)", color: data.on ? "var(--neg-ink)" : "var(--pos-ink)" }} data-role="saqr-mine-toggle">
             <Power size={14} /> {data.on ? "إيقاف" : "تفعيل"}
           </button>
@@ -84,12 +84,12 @@ export default function MemberSaqr() {
             ["الصفقات المغلقة", data.trades ? `${data.trades} · نسبة النجاح ${data.win_rate}٪` : "لا توجد بعد", "var(--ink)"],
           ].map(([k, v, c]) => (
             <div key={k} className="panel rounded-xl p-2.5">
-              <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
+              <div className="text-[12px] text-[var(--ink-muted)]">{k}</div>
               <div className="text-sm font-bold tabular-nums" dir="ltr" style={{ color: c, textAlign: "right" }}>{v}</div>
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-[var(--ink-muted)]">رأس المال المخصّص: {n0(data.capital, 0)} ريال</p>
+        <p className="text-[12.5px] text-[var(--ink-muted)]">رأس المال المخصّص: {n0(data.capital, 0)} ريال</p>
       </div>
 
       <div className="card">
@@ -103,8 +103,8 @@ export default function MemberSaqr() {
               return (
                 <div key={p.id} className="panel rounded-xl p-3 flex items-center gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[var(--ink)] truncate">{p.name || p.symbol} <span className="tag-b ms-1" style={{ fontSize: 10 }}>{p.symbol}</span></div>
-                    <div className="text-[11px] text-[var(--ink-muted)] tabular-nums">{p.qty} سهم · الدخول {n0(p.entry_px)} · السعر الحالي {n0(p.bid)} · وقف الخسارة {n0(p.stop)} · الهدف {n0(p.target)}</div>
+                    <div className="text-sm font-semibold text-[var(--ink)] truncate">{p.name || p.symbol} <span className="tag-b ms-1" style={{ fontSize: 11.5 }}>{p.symbol}</span></div>
+                    <div className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{p.qty} سهم · الدخول {n0(p.entry_px)} · السعر الحالي {n0(p.bid)} · وقف الخسارة {n0(p.stop)} · الهدف {n0(p.target)}</div>
                   </div>
                   <div className="ms-auto text-sm font-bold tabular-nums" dir="ltr" style={{ color: ink(pl) }}>{sign(pl)}{n0(Math.abs(pl))}</div>
                 </div>
@@ -143,7 +143,7 @@ export default function MemberSaqr() {
           </ul>
         </div>
       </details>
-      {err && <p className="text-xs text-[var(--neg-ink)]" role="alert" data-role="saqr-mine-error">{err}</p>}
+      {err && <p className="text-[12.5px] text-[var(--neg-ink)]" role="alert" data-role="saqr-mine-error">{err}</p>}
     </div>
   );
 }

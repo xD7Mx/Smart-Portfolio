@@ -219,7 +219,7 @@ export default function ReportViewer({ data, title, filename, render, autoDownlo
             <h2 className="modal-title truncate">{title}</h2>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            <button className="btn-ghost text-xs" onClick={downloadImage} disabled={exporting}>
+            <button className="btn-ghost text-[12.5px]" onClick={downloadImage} disabled={exporting}>
               <Download size={13} />
               <span className="hidden sm:inline">{exporting ? "جارٍ التصدير…" : "تحميل صورة"}</span>
             </button>
@@ -227,7 +227,7 @@ export default function ReportViewer({ data, title, filename, render, autoDownlo
           </div>
         </div>
         {exportError && (
-          <div className="mb-3 px-3 py-2.5 rounded-xl text-xs flex items-center gap-2"
+          <div className="mb-3 px-3 py-2.5 rounded-xl text-[12.5px] flex items-center gap-2"
             style={{ background: "transparent", color: "var(--neg-ink)", border: "1px solid var(--hairline)" }}>
             <span>⚠</span>
             <span className="flex-1">{exportError}</span>
@@ -263,7 +263,7 @@ export default function ReportViewer({ data, title, filename, render, autoDownlo
               </div>
             </div>
             {isMobilePreview && (
-              <p className="text-[11px] text-[var(--ink-muted)] text-center mt-2">
+              <p className="text-[12.5px] text-[var(--ink-muted)] text-center mt-2">
                 {zoomed ? "اضغط للتصغير ومطابقة الشاشة" : "اضغط على التقرير لتكبيره وقراءته بوضوح"}
               </p>
             )}

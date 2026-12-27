@@ -37,16 +37,11 @@ export default function MarketDepth({ symbol }: { symbol: string }) {
   const bidShare = total > 0 ? ((bids[0]?.quantity ?? 0) / total) * 100 : null;
 
   return (
-    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-right">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <h3 className="text-[13px] font-bold text-[var(--ink)]">عمق السوق</h3>
-
-      </div>
+    <div className="card">
+      <h2 className="card-title mb-3">عمق السوق</h2>
 
       {!data?.available ? (
-        <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">
-          غير متوفّر الآن.
-        </p>
+        <p className="empty-n">غير متوفّر الآن.</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -57,14 +52,14 @@ export default function MarketDepth({ symbol }: { symbol: string }) {
           {bidShare != null && (
             /* شريطُ الكفّتين: الكمّيتان نسبةً إلى مجموعهما — شكلٌ يُقرأ
                قبل الرقم، وهو ما يفعله تطبيق التداول. */
-            <div className="mt-2 h-1.5 rounded-full overflow-hidden bg-[var(--line)] flex"
+            <div className="breadth mt-3"
                  dir="rtl" aria-hidden>
-              <span className="h-full bg-[var(--pos-ink)]" style={{ width: `${bidShare}%` }} />
-              <span className="h-full bg-[var(--neg-ink)]" style={{ width: `${100 - bidShare}%` }} />
+              <i style={{ width: `${bidShare}%`, background: "var(--pos-ink)" }} />
+              <i style={{ width: `${100 - bidShare}%`, background: "var(--neg-ink)" }} />
             </div>
           )}
 
-          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-[var(--ink-muted)]">
+          <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-[var(--ink-muted)]">
             {data.spread != null && (
               <span className="tabular-nums">الفارق {fmt(data.spread)} ﷼</span>
             )}
@@ -81,16 +76,16 @@ export default function MarketDepth({ symbol }: { symbol: string }) {
 function Side({ label, level, tone }: { label: string; level?: Level; tone: "pos" | "neg" }) {
   const ink = tone === "pos" ? "var(--pos-ink)" : "var(--neg-ink)";
   return (
-    <div className="rounded-lg border border-[var(--line)] px-2 py-1.5">
-      <div className="text-[10px] text-[var(--ink-muted)] mb-0.5">{label}</div>
+    <div>
+      <div className="text-[13px] font-semibold text-[var(--ink-muted)]">{label}</div>
       {level ? (
         <>
           <FlashPrice value={level.price}
-                      className="block text-[15px] font-bold tabular-nums"
+                      className="block text-[21px] font-black tabular-nums"
                       style={{ color: ink }}>
             {fmt(level.price)}
           </FlashPrice>
-          <div className="text-[10px] text-[var(--ink-muted)] tabular-nums">
+          <div className="text-[13px] text-[var(--ink-muted)] tabular-nums">
             {qty(level.quantity)} سهم
           </div>
         </>

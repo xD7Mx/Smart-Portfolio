@@ -23,7 +23,7 @@ function RangeRow({ title, meta, low, high, mark, price }: {
     <div className="space-y-1.5">
       <div className="flex items-baseline gap-2">
         <span className="flex-1 text-[13px] font-bold text-[var(--ink)]">{title}</span>
-        {meta && <span className="text-[11px] text-[var(--ink-muted)]">{meta}</span>}
+        {meta && <span className="text-[12.5px] text-[var(--ink-muted)]">{meta}</span>}
         {mark != null && <span className="text-[13px] font-bold tabular-nums text-[var(--ink)]">{fmt(mark)}</span>}
       </div>
       <div className="relative h-3" dir="ltr">
@@ -37,7 +37,7 @@ function RangeRow({ title, meta, low, high, mark, price }: {
                transform: "translate(-50%, -50%)", background: "#ffffff", border: "1px solid var(--ink)" }} />
         )}
       </div>
-      <div className="flex justify-between text-[11px] tabular-nums text-[var(--ink-muted)]" dir="ltr">
+      <div className="flex justify-between text-[12.5px] tabular-nums text-[var(--ink-muted)]" dir="ltr">
         <span>{fmt(Math.min(low, high))}</span><span>{fmt(Math.max(low, high))}</span>
       </div>
     </div>
@@ -52,7 +52,7 @@ function ModelRow({ m, price }: { m: any; price: number }) {
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
               className="w-full min-h-[32px] flex items-center gap-2 py-2 text-right">
         <span className="flex-1 text-[13px] text-[var(--ink)]">{m.name}</span>
-        <span className="text-[11px] tabular-nums text-[var(--ink-muted)]" dir="ltr">{fmt(m.low)}–{fmt(m.high)}</span>
+        <span className="text-[12.5px] tabular-nums text-[var(--ink-muted)]" dir="ltr">{fmt(m.low)}–{fmt(m.high)}</span>
         <span className={"min-w-[52px] text-center rounded-md px-2 py-0.5 text-[13px] font-bold tabular-nums bg-[var(--surface)] "
           + (up ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{fmt(m.value)}</span>
       </button>
@@ -106,23 +106,23 @@ export default function FairValuePanel({ symbol, analystTarget, week52, withheld
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="card p-3 space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">القيمة العادلة اليوم</div>
+          <div className="text-[12.5px] text-[var(--ink-muted)]">القيمة العادلة اليوم</div>
           <div className={"text-lg font-bold tabular-nums " + (up >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{fmt(r.value)}</div>
           {/* ‏D702: المحرّكُ المركّب يعرض معه القيمةَ الذاتيةَ من النماذج المثبتة — فلا يختفي رأيُها */}
           {r.intrinsic?.value != null && (
-            <div data-role="fv-intrinsic" className="text-[10px] text-[var(--ink-muted)] tabular-nums">الذاتيّةُ من النماذج {fmt(r.intrinsic.value)}</div>
+            <div data-role="fv-intrinsic" className="text-[12px] text-[var(--ink-muted)] tabular-nums">الذاتيّةُ من النماذج {fmt(r.intrinsic.value)}</div>
           )}
         </div>
         <div className="card p-3 space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">الهدف لاثني عشر شهراً</div>
+          <div className="text-[12.5px] text-[var(--ink-muted)]">الهدف لاثني عشر شهراً</div>
           <div className={"text-lg font-bold tabular-nums " + ((r.target_12m_upside ?? 0) >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{fmt(r.target_12m)}</div>
           {/* ‏D700: الهدفُ بخطئه المقيس في اختبار ما كان معلوماً منذ 2023 */}
           {r.target_err != null && (
-            <div data-role="target-err" className="text-[10px] text-[var(--ink-muted)] tabular-nums">خطؤه التاريخيّ ±{Math.round(r.target_err * 100)}%</div>
+            <div data-role="target-err" className="text-[12px] text-[var(--ink-muted)] tabular-nums">خطؤه التاريخيّ ±{Math.round(r.target_err * 100)}%</div>
           )}
         </div>
         <div className="card p-3 space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">البعد عن السعر</div>
+          <div className="text-[12.5px] text-[var(--ink-muted)]">البعد عن السعر</div>
           <div className={"text-lg font-bold tabular-nums " + (up >= 0 ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} dir="ltr" style={{ textAlign: "right" }}>
             {up >= 0 ? "+" : ""}{up.toFixed(1)}%
           </div>
@@ -130,13 +130,13 @@ export default function FairValuePanel({ symbol, analystTarget, week52, withheld
         {/* ‏D700: الثقةُ نسبةُ إصابةٍ مقيسة — ما فعلته قراءاتٌ مثلُ هذه بعد اثني عشر شهراً منذ 2023 */}
         {r.track ? (
           <div className="card p-3 space-y-1" data-role="fv-track" title={r.track_note || ""}>
-            <div className="text-[11px] text-[var(--ink-muted)]">إصابتُه المقيسة</div>
+            <div className="text-[12.5px] text-[var(--ink-muted)]">إصابتُه المقيسة</div>
             <div className={"text-lg font-bold tabular-nums " + (r.track.hit >= 60 ? "text-[var(--pos-ink)]" : r.track.hit >= 55 ? "text-[var(--ink)]" : "text-[var(--warn-ink)]")}>{r.track.hit}%</div>
-            <div className="text-[10px] text-[var(--ink-muted)] tabular-nums">من {Number(r.track.n).toLocaleString("en-US")} حالة منذ 2023</div>
+            <div className="text-[12px] text-[var(--ink-muted)] tabular-nums">من {Number(r.track.n).toLocaleString("en-US")} حالة منذ 2023</div>
           </div>
         ) : (
           <div className="card p-3 space-y-1">
-            <div className="text-[11px] text-[var(--ink-muted)]">عدم اليقين</div>
+            <div className="text-[12.5px] text-[var(--ink-muted)]">عدم اليقين</div>
             <div className="text-lg font-bold text-[var(--ink)]">{r.uncertainty}</div>
           </div>
         )}
@@ -154,7 +154,7 @@ export default function FairValuePanel({ symbol, analystTarget, week52, withheld
         {(r.families || []).map((f: any) => (
           <div key={f.family} className="flex items-center gap-2 min-h-[32px] text-[13px]">
             <span className="flex-1 text-[var(--ink)]">{f.name}</span>
-            <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">{Math.round(f.weight * 100)}%{f.models ? ` · ${f.models} نماذج` : ""}</span>
+            <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{Math.round(f.weight * 100)}%{f.models ? ` · ${f.models} نماذج` : ""}</span>
             <span className="min-w-[52px] text-center font-bold tabular-nums text-[var(--ink)]">{fmt(f.value)}</span>
           </div>
         ))}

@@ -35,10 +35,9 @@ export default function FlashPrice({ value, children, className = "", style }:
           : flash === "down" ? "color-mix(in srgb, var(--neg-ink) 28%, transparent)" : "transparent",
         borderRadius: 6,
         padding: flash ? "1px 4px" : "1px 0",
-        // الهامش السالب يعوّض حشوة الوميض فلا يقفز الرقم عند التغيّر. لكنّه
-        // يُخرج الرقم أربع نقاطٍ خارج حدّ خانته، فيبدو غير محاذٍ لتسميته في
-        // شبكة البطاقة — فيستطيع المستدعي تصفيره حين تكون المحاذاة أهمّ.
-        margin: style?.margin ?? "-1px -4px",
+        // الهامش السالب يعوّض حشوة الوميض **وقتَ الوميض وحده** فلا يقفز الرقم. كان دائماً، فيقف الرقمُ أربعَ
+        // نقاطٍ خارج حافّة تسميته في كلّ شبكة، ثمّ يقفز إليها لحظةَ الوميض (‏D1190).
+        margin: style?.margin ?? (flash ? "-1px -4px" : "-1px 0"),
       }}
     >
       {children}

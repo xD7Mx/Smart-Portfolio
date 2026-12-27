@@ -62,7 +62,7 @@ export default function WidgetCard() {
   return (
     <div className="card widget-card" data-role="widget-card">
       <h2 className="card-title mb-1">ويدجت الآيفون</h2>
-      <p className="text-xs text-[var(--ink-muted)] mb-4">
+      <p className="text-[12.5px] text-[var(--ink-muted)] mb-4">
         يعرض الثروةَ وتغيّرَ اليوم وصافيَ الربح وعائدَ المحفظة ومؤشرَ تاسي على الشاشة الرئيسية وشاشة القفل.
       </p>
 
@@ -118,7 +118,7 @@ export default function WidgetCard() {
         <li>أضف ويدجت Scriptable إلى الشاشة الرئيسية، ثمّ اختر من «تعديل الويدجت» في خانة <b dir="ltr">Script</b> السكربت «المحفظة الذكية».</li>
         <li>اختياري: اكتب في خانة <b>Parameter</b> القيمة <span dir="ltr">all</span> لعرض المحافظ مجتمعة، أو قيمة إحدى قوائم المراقبة أدناه.</li>
         </ol>
-        {err && <p className="text-xs text-[var(--neg-ink)] mt-2" role="alert">{err}</p>}
+        {err && <p className="text-[12.5px] text-[var(--neg-ink)] mt-2" role="alert">{err}</p>}
         {fresh && (
           <div className="widget-token fade-in mt-3" data-role="widget-token">
             <p className="text-[12px] text-[var(--ink-muted)] mb-2">انسخ الرمز الآن؛ لن يُعرض مرّةً أخرى.</p>

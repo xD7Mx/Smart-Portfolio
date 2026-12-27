@@ -58,7 +58,7 @@ export default function DateInput({ value, onChange, min, max, className = "inpu
             <span className="text-[14px] font-semibold">{MONTHS[view.m]} <span className="tabular-nums">{view.y}</span></span>
             <button type="button" className="date-nav" onClick={() => shift(1)} aria-label="الشهر التالي"><ChevronLeft size={16} /></button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-[var(--ink-muted)]">
+          <div className="grid grid-cols-7 gap-1 text-center text-[12.5px] text-[var(--ink-muted)]">
             {DAYS.map(d => <span key={d}>{d}</span>)}
           </div>
           <div className="mt-1 grid grid-cols-7 gap-1">

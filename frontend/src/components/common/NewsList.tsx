@@ -63,16 +63,16 @@ export function NewsDetailModal({ n, onClose }: { n: any; onClose: () => void })
         </div>
         <div className="flex items-center gap-2 flex-wrap mb-2.5">
           <span className="ev-tag" style={{ background: cat.bg, color: cat.fg }}>{n.category || "أسواق"}</span>
-          {companyName && <span className="tag-b" style={{ fontSize: 10 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
-          {n.trusted && <span className="text-[10px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
+          {companyName && <span className="tag-b" style={{ fontSize: 11.5 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
+          {n.trusted && <span className="text-[12px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
         </div>
         <h2 className="text-lg font-bold text-[var(--ink)] leading-snug mb-2">{n.headline}</h2>
-        <p className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5 mb-4">
+        <p className="text-[12.5px] text-[var(--ink-muted)] flex items-center gap-1.5 mb-4">
           <Clock size={12} />
           {[n.source, n.published ? fmtTime(n.published) : null].filter(Boolean).join(" · ")}
         </p>
         {summary && (
-          <div className="news-summary rounded-xl p-3.5 mb-4">
+          <div className="sub mb-4">
             <p className="text-sm leading-relaxed">{summary}</p>
           </div>
         )}
@@ -98,17 +98,17 @@ function NewsRow({ n, onOpen }: { n: any; onOpen: () => void }) {
   const cat = CATEGORY_STYLE[n.category] || CATEGORY_STYLE["أسواق"];
   const companyName = n.company ? (lookupCompany(n.company)?.name_ar || n.company) : null;
   return (
-    <button onClick={onOpen} className="news-item w-full text-start block active:scale-[.995] transition-transform" style={{ padding: 12 }}>
+    <button onClick={onOpen} className="news-item row-l row-t w-full text-start">
       <div className="flex items-start gap-3">
         {n.company ? <CompanyLogo symbol={n.company} size={38} /> : <SourceLogo source={n.source} size={38} />}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="ev-tag" style={{ background: cat.bg, color: cat.fg }}>{n.category || "أسواق"}</span>
-            {companyName && <span className="tag-b" style={{ fontSize: 10 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
-            {n.trusted && <span className="text-[10px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
+            {companyName && <span className="tag-b" style={{ fontSize: 11.5 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
+            {n.trusted && <span className="text-[12px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
           </div>
-          <p className="text-sm font-semibold text-[var(--ink)] leading-snug">{n.headline}</p>
-          <p className="text-xs text-[var(--ink-muted)] mt-1 flex items-center gap-1">
+          <p className="text-[15px] font-bold text-[var(--ink)] leading-relaxed">{n.headline}</p>
+          <p className="text-[12.5px] text-[var(--ink-muted)] mt-1 flex items-center gap-1">
             <Clock size={11} />
             {[n.source, n.published ? fmtTime(n.published) : null].filter(Boolean).join(" · ")}
           </p>
@@ -133,18 +133,18 @@ export default function NewsList({ news, isLoading, emptyText, pageSize = 0 }: {
     return <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-14 skeleton rounded-xl" />)}</div>;
   }
   if (!visible.length) {
-    return <div className="py-16 text-center text-[var(--ink-muted)] text-sm">{emptyText || "لا توجد أخبار حالياً"}</div>;
+    return <div className="empty-n">{emptyText || "لا توجد أخبار حالياً"}</div>;
   }
   return (
     <>
-      <div className="space-y-2.5">
+      <div>
         {visible.slice(0, shown).map((n: any, i: number) => (
           <NewsRow key={n.id ?? `${n.headline}-${i}`} n={n} onOpen={() => setOpen(n)} />
         ))}
       </div>
       {visible.length > shown && (
         <button onClick={() => setShown(s => s + (pageSize || 20))}
-          className="btn-ghost w-full justify-center mt-3 text-xs">
+          className="btn-ghost w-full justify-center mt-3 text-[12.5px]">
           عرض المزيد ({visible.length - shown} خبراً إضافياً)
         </button>
       )}

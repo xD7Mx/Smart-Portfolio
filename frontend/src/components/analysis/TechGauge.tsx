@@ -50,7 +50,7 @@ export default function TechGauge({ score }: { score: number | null }) {
         <circle cx={cx} cy={cy} r={5} fill="var(--hairline)" />
       </svg>
       <div className="text-sm font-extrabold -mt-1" style={{ color: t.color }}>{t.label}</div>
-      <div className="text-[11px] text-[var(--ink-muted)]">{clamped}/100</div>
+      <div className="text-[12.5px] text-[var(--ink-muted)]">{clamped}/100</div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import Seg from "../common/Seg";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, X, Share2, Loader2 } from "lucide-react";
@@ -171,7 +172,7 @@ function EventDetailModal({ e, onClose }: { e: any; onClose: () => void }) {
             {name && (
               <div className="min-w-0 text-right">
                 <p className="text-[14px] font-bold text-[var(--ink)] truncate">{name}</p>
-                {e.symbol && <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">{e.symbol}</p>}
+                {e.symbol && <p className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{e.symbol}</p>}
               </div>
             )}
           </div>
@@ -181,14 +182,14 @@ function EventDetailModal({ e, onClose }: { e: any; onClose: () => void }) {
           <span className="ev-tag ms-auto" style={{ background: meta.bg, color: meta.fg }}>{meta.label}</span>
         </div>
         <h2 className="text-lg font-bold text-[var(--ink)] leading-snug mb-2">{title}</h2>
-        <p className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5 mb-4">
+        <p className="text-[12.5px] text-[var(--ink-muted)] flex items-center gap-1.5 mb-4">
           <CalendarDays size={12} />
           {[fmtDate(e.date), e.source].filter(Boolean).join(" · ")}
         </p>
         {detail.s !== "off" && (
           <div className="mb-4 rounded-xl p-3" style={{ background: "var(--surface)" }}>
             {detail.s === "load" && (
-              <span className="text-xs flex items-center gap-1.5" style={{ color: "var(--ink-muted)" }}>
+              <span className="text-[12.5px] flex items-center gap-1.5" style={{ color: "var(--ink-muted)" }}>
                 <Loader2 size={12} className="animate-spin" /> يُجلب نصّ الإعلان…
               </span>
             )}
@@ -200,7 +201,7 @@ function EventDetailModal({ e, onClose }: { e: any; onClose: () => void }) {
             {/* تعذّرٌ يُقال، لا يُخفى: بلا هذه الجملة يقرأ المالك الفراغ على
                 أنه «لا تفاصيل لهذا الإعلان» — وهو غير صحيح. */}
             {detail.s === "bad" && (
-              <span className="text-xs" style={{ color: "var(--ink-muted)" }}>
+              <span className="text-[12.5px]" style={{ color: "var(--ink-muted)" }}>
                 تعذّر جلب نصّ الإعلان.
               </span>
             )}
@@ -209,7 +210,7 @@ function EventDetailModal({ e, onClose }: { e: any; onClose: () => void }) {
         {body.s !== "off" && (
           <div className="mb-4 rounded-xl p-3 overflow-y-auto" style={{ background: "var(--surface)", maxHeight: "50vh" }}>
             {body.s === "load" ? (
-              <span className="text-xs flex items-center gap-1.5" style={{ color: "var(--ink-muted)" }}>
+              <span className="text-[12.5px] flex items-center gap-1.5" style={{ color: "var(--ink-muted)" }}>
                 <Loader2 size={12} className="animate-spin" /> يُجلب نصّ الإعلان…
               </span>
             ) : (
@@ -271,7 +272,7 @@ function RecsPanel({ data, loading }: { data: any; loading: boolean }) {
   if (loading) return <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="h-12 skeleton" />)}</div>;
   const rows: any[] = data?.rows || [];
   if (!rows.length) return (
-    <div className="py-12 text-center text-[var(--ink-muted)] text-sm">
+    <div className="empty-n">
       لا توجد توصيات محللين متاحة من «أرقام» لهذه الشركة
     </div>
   );
@@ -287,7 +288,7 @@ function RecsPanel({ data, loading }: { data: any; loading: boolean }) {
           <span className="text-[var(--ink)] text-[12.5px] tabular-nums shrink-0" dir="ltr">
             {r.target != null ? r.target.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "—"}
           </span>
-          <span className="text-[var(--ink-muted)] text-[10.5px] tabular-nums shrink-0" dir="ltr">{r.date || "—"}</span>
+          <span className="text-[var(--ink-muted)] text-[12px] tabular-nums shrink-0" dir="ltr">{r.date || "—"}</span>
         </div>
       ))}
     </div>
@@ -325,7 +326,7 @@ function ForecastsPanel({ data, loading }: { data?: any[]; loading: boolean }) {
   const shown = who ? inGroup.filter((x: any) => x.source === who) : inGroup;
   if (loading) return <div className="h-40 skeleton rounded-xl" />;
   if (!items.length)
-    return <div className="py-16 text-center text-[var(--ink-muted)] text-sm">التوقعات غير متوفّرة حالياً</div>;
+    return <div className="empty-n">التوقعات غير متوفّرة حالياً</div>;
   return (
     <div className="space-y-2">
       {/* ‏D727 (المالك): «الإطارُ الطويل لكل الجهات قبيح — كلمتان لسطرٍ كامل». فالجهةُ سهمٌ صغيرٌ داخل الشريحة المختارة نفسِها
@@ -350,7 +351,7 @@ function ForecastsPanel({ data, loading }: { data?: any[]; loading: boolean }) {
           </button>
         ))}
       </div>
-      <div className="space-y-1.5">
+      <div>
         {shown.slice(0, n).map((f: any, i: number) => {
           const num = (v: number) => <b className="text-[var(--ink)] tabular-nums" dir="ltr">{v.toFixed(2)}</b>;
           return f.rating ? (
@@ -374,7 +375,7 @@ function ForecastsPanel({ data, loading }: { data?: any[]; loading: boolean }) {
       </div>
       {shown.length > n && (
         <button onClick={() => setN(n + FC_PAGE)}
-          className="w-full min-h-[36px] rounded-lg border border-[var(--hairline)] text-[12px] font-bold text-[var(--brand-ink)]">
+          className="btn-ghost w-full justify-center mt-3">
           عرض المزيد
         </button>
       )}
@@ -443,7 +444,7 @@ export default function EventsList({ events, symbol }: { events: any[]; symbol?:
   const switcher = showSwitch ? (
     /* الأسماء مجرّدة بلا أعداد بين قوسين (بأمر المالك): العدد يتغيّر مع كل
        تحديث فيقفز عرض الزرّ، والاسم وحده أرسم. */
-    <div className="seg flex mb-3" role="tablist" aria-label="المفكرة والإفصاحات وتوصيات المحللين">
+    <Seg className="seg flex mb-3" role="tablist" aria-label="المفكرة والإفصاحات وتوصيات المحللين">
       <button role="tab" aria-selected={view === "cal"} className={"seg-btn" + (view === "cal" ? " on" : "")}
         onClick={() => setView("cal")}>المفكرة</button>
       <button role="tab" aria-selected={view === "disc"} className={"seg-btn" + (view === "disc" ? " on" : "")}
@@ -461,7 +462,7 @@ export default function EventsList({ events, symbol }: { events: any[]; symbol?:
         <button role="tab" aria-selected={view === "recs"} className={"seg-btn" + (view === "recs" ? " on" : "")}
           onClick={() => setView("recs")}>توصيات المحللين</button>
       )}
-    </div>
+    </Seg>
   ) : null;
 
   if (view === "fc") return <div>{switcher}<ForecastsPanel data={fc} loading={fcLoading} /></div>;
@@ -472,7 +473,7 @@ export default function EventsList({ events, symbol }: { events: any[]; symbol?:
     return (
       <div>
         {switcher}
-        <div className="py-16 text-center text-[var(--ink-muted)] text-sm">
+        <div className="empty-n">
           {view === "disc" ? "لا توجد إفصاحات حالياً" : "لا توجد إعلانات شركات حالياً"}
         </div>
       </div>
@@ -486,11 +487,10 @@ export default function EventsList({ events, symbol }: { events: any[]; symbol?:
         const past = rank >= 7;
         return (
           <div key={rank}>
-            <p className="text-[11px] font-bold text-[var(--ink-muted)] mb-2 flex items-center gap-2">
-              <span className={"w-1.5 h-1.5 rounded-full inline-block " + (past ? "bg-[var(--ink-muted)]" : "bg-[var(--brand)]")} />
+            <h3 className={"ev-h" + (past ? "" : " on")}>
               {g.label}
-            </p>
-            <div className="space-y-1.5">
+            </h3>
+            <div>
               {g.items
                 .sort((a, b) => {
                   const d = new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -503,8 +503,8 @@ export default function EventsList({ events, symbol }: { events: any[]; symbol?:
       })}
       {undated.length > 0 && (
         <div>
-          <p className="text-[11px] font-bold text-[var(--ink-muted)] mb-2">بلا تاريخ محدد</p>
-          <div className="space-y-1.5">{undated.map((e, i) => <EventRow key={`u-${i}`} e={e} onOpen={() => setOpen(e)} />)}</div>
+          <h3 className="ev-h">بلا تاريخ محدد</h3>
+          <div>{undated.map((e, i) => <EventRow key={`u-${i}`} e={e} onOpen={() => setOpen(e)} />)}</div>
         </div>
       )}
       {open && <EventDetailModal e={open} onClose={() => setOpen(null)} />}

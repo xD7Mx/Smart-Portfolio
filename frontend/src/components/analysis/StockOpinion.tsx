@@ -26,7 +26,7 @@ function Section({ icon: Icon, color, headline, bullets }: { icon: any; color: s
       </p>
       <ul className="space-y-1.5">
         {(bullets || []).map((b, i) => (
-          <li key={i} className="text-xs leading-relaxed flex gap-2 ai-opinion-text">
+          <li key={i} className="text-[12.5px] leading-relaxed flex gap-2 ai-opinion-text">
             <span className="mt-0.5" style={{ color: "var(--ink-muted)" }}>•</span><span>{b}</span>
           </li>
         ))}
@@ -42,7 +42,7 @@ function Details({ data }: { data: any }) {
   if (!has) return null;
   return (
     <div>
-      <button onClick={() => setOpen(o => !o)} className="text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink)] min-h-[32px]">
+      <button onClick={() => setOpen(o => !o)} className="text-[12.5px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink)] min-h-[32px]">
         {open ? "إخفاء السند" : "السند: المحرّكات والملفّات والشواهد"}
       </button>
       {open && (
@@ -76,7 +76,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
   if (!asked) {
     return (
       <button onClick={() => setAsked(true)}
-        className="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5"
+        className="px-3 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all flex items-center gap-1.5"
         style={{ borderColor: "rgba(139,92,246,.4)", color: "var(--chart-3)" }}>
         <Sparkles size={13} className="ai-star" /> رأي الذكاء بهذا السهم
       </button>
@@ -84,10 +84,10 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
   }
 
   if (isLoading) {
-    return <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] py-2"><Loader2 size={14} className="animate-spin" /> جارٍ تحليل السهم بالذكاء الاصطناعي...</div>;
+    return <div className="flex items-center gap-2 text-[12.5px] text-[var(--ink-muted)] py-2"><Loader2 size={14} className="animate-spin" /> جارٍ تحليل السهم بالذكاء الاصطناعي...</div>;
   }
   if (isError || !data) {
-    return <p className="text-xs text-[var(--ink-muted)] py-2">تعذّر توليد رأي الذكاء الآن — تأكد من توفر بيانات السهم وحاول لاحقاً.</p>;
+    return <p className="text-[12.5px] text-[var(--ink-muted)] py-2">تعذّر توليد رأي الذكاء الآن — تأكد من توفر بيانات السهم وحاول لاحقاً.</p>;
   }
 
   const sentColor = data.decision_color || SENTIMENT_COLOR[data.sentiment_label] || "var(--ink-muted)";
@@ -98,7 +98,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
     return (
       <div className="space-y-3">
         <div className="p-3.5 rounded-xl" style={{ background: mixA(sentColor, 8), border: `1px solid ${mixA(sentColor, 22)}` }}>
-          <p className="text-[11px] font-bold mb-1" style={{ color: sentColor }}>{data.sentiment_label}</p>
+          <p className="text-[12.5px] font-bold mb-1" style={{ color: sentColor }}>{data.sentiment_label}</p>
           <p className="text-sm font-bold leading-relaxed ai-opinion-text">{data.verdict}</p>
         </div>
         <ul className="space-y-2 px-1">
@@ -106,7 +106,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
             const tn = toneOf(p.tone);
             return (
               <li key={i} className="text-[13px] leading-relaxed flex gap-2.5 ai-opinion-text">
-                <span className="text-[10px] mt-1 shrink-0" style={{ color: tn.c }}>{tn.mark}</span><span>{p.t}</span>
+                <span className="text-[12px] mt-1 shrink-0" style={{ color: tn.c }}>{tn.mark}</span><span>{p.t}</span>
               </li>
             );
           })}
@@ -129,7 +129,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
         </p>
         <ul className="space-y-1.5">
           {(data.sentiment_bullets || []).map((b: string, i: number) => (
-            <li key={i} className="text-xs leading-relaxed flex gap-2 ai-opinion-text">
+            <li key={i} className="text-[12.5px] leading-relaxed flex gap-2 ai-opinion-text">
               <span className="mt-0.5" style={{ color: sentColor }}>•</span><span>{b}</span>
             </li>
           ))}
@@ -156,7 +156,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
           المعارض كان سيُصلح المظهر ويُفسد الأداة — والمالك يستثمر بهذه
           المعلومة. فيُعرض المعارض صراحةً تحت الحكم، مسمّىً ومعدوداً. */}
       {data.tension && (
-        <div className="rounded-lg p-2.5 text-[11px] leading-relaxed"
+        <div className="rounded-lg p-2.5 text-[12.5px] leading-relaxed"
           style={{ background: "color-mix(in srgb, var(--warn-ink) 8%, transparent)",
                    border: "1px solid color-mix(in srgb, var(--warn-ink) 30%, transparent)" }}>
           <div className="font-bold mb-1" style={{ color: "var(--warn-ink)" }}>
@@ -167,7 +167,7 @@ export default function StockOpinion({ symbol, name }: { symbol: string; name?: 
           </ul>
         </div>
       )}
-      {data.summary && <p className="text-xs leading-relaxed pt-1 border-t border-[var(--hairline)] ai-opinion-text">{data.summary}</p>}
+      {data.summary && <p className="text-[12.5px] leading-relaxed pt-1 border-t border-[var(--hairline)] ai-opinion-text">{data.summary}</p>}
     </div>
   );
 }

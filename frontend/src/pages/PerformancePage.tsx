@@ -16,7 +16,7 @@
    ينكسر شيءٌ فعلاً — المعيار لا يُطلَب من المالك أن يضغط زرّه.
 */
 import { useQuery } from "@tanstack/react-query";
-import { Coins, Scissors, Gift, PieChart, Target } from "lucide-react";
+import { Coins, Scissors, Gift, PieChart } from "lucide-react";
 import { portfolioApi } from "../services/api";
 
 const fmt = (n: number | null | undefined, d = 0) =>
@@ -26,7 +26,6 @@ function Card({ icon: Icon, title, children }: any) {
   return (
     <div className="card">
       <div className="flex items-center gap-2 mb-2.5">
-        <Icon size={15} className="text-cyan-400" />
         <h2 className="card-title">{title}</h2>
       </div>
       {children}
@@ -44,7 +43,7 @@ function Big({ value, color, suffix = "" }: { value: string; color?: string; suf
 
 /* المقام — السطر الذي يمنع الرقم من أن يكون ادّعاءً. */
 function Denom({ children }: any) {
-  return <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{children}</p>;
+  return <p className="text-[12.5px] text-slate-500 mt-1.5 leading-relaxed">{children}</p>;
 }
 
 /* `embedded` حين يُعرض القسم داخل لوحة التحكم: تُسقَط حاشية الصفحة وعنوانها
@@ -79,7 +78,6 @@ export default function PerformancePage({ embedded = false }: { embedded?: boole
       {growth != null && (
         <div className="card">
           <div className="flex items-center gap-2 mb-2">
-            <Target size={15} className="text-emerald-400" />
             <h2 className="card-title">نموّ رأس المال</h2>
             <span className="mr-auto text-lg font-extrabold tabular-nums" dir="ltr"
               style={{ color: growth >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>

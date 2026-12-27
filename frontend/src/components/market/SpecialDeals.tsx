@@ -24,8 +24,9 @@
  * والغيابُ يبقى مُعلَناً بجملةٍ واحدة: يومٌ بلا صفقاتٍ **وارد**، ولا
  * يُطوى التبويبُ فيُظنّ أنه لم يُبنَ، ولا يُعرض صفرٌ مختلَق.
  */
+import Seg from "../common/Seg";
 import { useQuery } from "@tanstack/react-query";
-import { Handshake, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import CompanyLogo from "../common/CompanyLogo";
@@ -98,7 +99,6 @@ export default function SpecialDeals({ onOpen }: { onOpen?: (s: string) => void 
   return (
     <div className="card">
       <div className="flex items-center gap-2 mb-4">
-        <Handshake size={16} className="text-[var(--brand-ink)]" />
         <h2 className="card-title">صفقات خاصة</h2>
         <div ref={wrapRef} className="relative inline-flex items-center">
           <div className="inline-search" data-open={open ? "1" : "0"}>
@@ -123,7 +123,7 @@ export default function SpecialDeals({ onOpen }: { onOpen?: (s: string) => void 
             تخطيطُ المحفظة): `seg` + `seg-btn` + `on`، ومعه ارتفاعُ
             اللمس ولونُ الهويّة وحلُّ «القلتش» في التحويم. فالميزةُ
             تتبع الهويّة لا العكس. */}
-        <div className="seg inline-flex shrink-0 ms-auto">
+        <Seg className="seg inline-flex shrink-0 ms-auto">
           {RANGES.map(r => (
             <button key={r.days} onClick={() => setDays(r.days)}
                     aria-pressed={days === r.days}
@@ -132,15 +132,15 @@ export default function SpecialDeals({ onOpen }: { onOpen?: (s: string) => void 
               {r.label}
             </button>
           ))}
-        </div>
+        </Seg>
       </div>
 
       {isLoading ? (
-        <p className="py-8 text-center text-[13px] text-[var(--ink-muted)]">…</p>
+        <p className="empty-n">…</p>
       ) : !deals.length ? (
         /* غيابُ الصفقة وغيابُ نتيجةِ البحث حالتان لا واحدة: الأولى خبرٌ
            عن السوق، والثانية عن كلمةٍ كتبها القارئ. */
-        <p className="py-8 text-center text-[13px] text-[var(--ink-muted)]">
+        <p className="empty-n">
           {q ? `لا صفقة تطابق «${q}» في هذه المدة.`
              : "لا صفقات خاصة في هذه المدة."}
         </p>
@@ -148,75 +148,60 @@ export default function SpecialDeals({ onOpen }: { onOpen?: (s: string) => void 
         <>
           {/* الجوّال بطاقات، واللوحيُّ فما فوق جدول — النمطُ نفسُه في
               «القوائم المالية»: جدولٌ بعرض 520px لا يُقرأ في 390px. */}
-          <div className="md:hidden space-y-2">
+          <div className="md:hidden">
             {deals.map((d, i) => (
-              <button key={`${d.symbol}-${i}`} onClick={() => onOpen?.(d.symbol)}
-                      className="w-full text-right rounded-xl border border-[var(--line)] p-2.5">
-                <div className="flex items-center gap-2">
-                  {/* الشعارُ هويّةُ الصفّ: يُقرأ الصفُّ قبل قراءة حرفه. */}
-                  <CompanyLogo symbol={d.symbol} size={28} />
-                  <span className="font-bold text-[13px] text-[var(--ink)]">
-                    {d.name || d.symbol}
-                  </span>
-                  <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">
-                    {d.symbol}
-                  </span>
-                  <span className="ms-auto font-bold tabular-nums text-[13px] text-[var(--ink)]">
-                    {money(d.value)} ﷼
-                  </span>
-                </div>
-                <div className="mt-1 flex items-baseline gap-3 text-[11px] text-[var(--ink-muted)] tabular-nums">
-                  <span>{num(d.price, 2)} ﷼</span>
-                  <span>{num(d.quantity)} سهم</span>
-                  {d.at && <span className="ms-auto">{d.at}</span>}
-                </div>
+              <button key={`${d.symbol}-${i}`} type="button" onClick={() => onOpen?.(d.symbol)} className="row-l row-t dl-r w-full">
+                {/* الشعارُ هويّةُ الصفّ: يُقرأ الصفُّ قبل قراءة حرفه. */}
+                <CompanyLogo symbol={d.symbol} size={38} />
+                <span><b>{d.name || d.symbol}</b><small><span dir="ltr">{num(d.quantity)}</span> سهم بسعر <span dir="ltr">{num(d.price, 2)}</span> ﷼</small></span>
+                <span><b>{money(d.value)} ﷼</b>{d.at && <small>{d.at}</small>}</span>
               </button>
             ))}
           </div>
 
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-right text-[12.5px]">
+            <table className="w-full text-right text-[14px]">
               <thead>
-                <tr className="text-[var(--ink-muted)] text-[11px]">
-                  <th className="py-1.5 font-normal">الشركة</th>
-                  <th className="py-1.5 font-normal">الرمز</th>
-                  <th className="py-1.5 font-normal">السعر</th>
-                  <th className="py-1.5 font-normal">الكمية</th>
-                  <th className="py-1.5 font-normal">القيمة</th>
-                  <th className="py-1.5 font-normal">التاريخ</th>
+                <tr className="text-[var(--ink-muted)] text-[13px]">
+                  <th className="pb-2 font-semibold">الشركة</th>
+                  <th className="pb-2 font-semibold">الرمز</th>
+                  <th className="pb-2 font-semibold">السعر</th>
+                  <th className="pb-2 font-semibold">الكمية</th>
+                  <th className="pb-2 font-semibold">القيمة</th>
+                  <th className="pb-2 font-semibold">التاريخ</th>
                 </tr>
               </thead>
               <tbody>
                 {deals.map((d, i) => (
                   <tr key={`${d.symbol}-${i}`}
                       onClick={() => onOpen?.(d.symbol)}
-                      className="border-t border-[var(--line)] cursor-pointer">
-                    <td className="py-1.5 text-[var(--ink)]">
+                      className="border-t border-[var(--hairline)] cursor-pointer row-t">
+                    <td className="py-2.5 text-[var(--ink)]">
                       <span className="flex items-center gap-2">
-                        <CompanyLogo symbol={d.symbol} size={24} />
-                        <span>{d.name || "—"}</span>
+                        <CompanyLogo symbol={d.symbol} size={30} />
+                        <b>{d.name || "—"}</b>
                       </span>
                     </td>
-                    <td className="py-1.5 tabular-nums text-[var(--ink-muted)]">{d.symbol}</td>
-                    <td className="py-1.5 tabular-nums text-[var(--ink)]">{num(d.price, 2)}</td>
-                    <td className="py-1.5 tabular-nums text-[var(--ink)]">{num(d.quantity)}</td>
-                    <td className="py-1.5 tabular-nums font-bold text-[var(--ink)]">
+                    <td className="py-2.5 tabular-nums text-[var(--ink-muted)]">{d.symbol}</td>
+                    <td className="py-2.5 tabular-nums text-[var(--ink)]">{num(d.price, 2)}</td>
+                    <td className="py-2.5 tabular-nums text-[var(--ink)]">{num(d.quantity)}</td>
+                    <td className="py-2.5 tabular-nums font-bold text-[var(--ink)]">
                       {money(d.value)}
                       {/* الأكبرُ يُعلَم: حجمُ الصفقة هو معناها. */}
                       {d.value === biggest && biggest > 0 && (
-                        <span className="ms-1.5 text-[10px] font-bold text-[var(--brand-ink)]">
+                        <span className="ms-1.5 text-[12px] font-bold text-[var(--brand-ink)]">
                           الأكبر
                         </span>
                       )}
                     </td>
-                    <td className="py-1.5 tabular-nums text-[var(--ink-muted)]">{d.at || "—"}</td>
+                    <td className="py-2.5 tabular-nums text-[var(--ink-muted)]">{d.at || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="mt-3 flex items-center gap-3 text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-3 pt-3 border-t border-[var(--hairline)] flex items-center flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--ink-muted)] tabular-nums">
             {/* المجموعُ يتبع المعروضَ لا المخزَّن: من بحث عن سهمٍ يقرأ
                 عددَ صفقاته وإجماليَّها، ويُقال إنّ هذا فرزٌ من كلٍّ. */}
             <span>{deals.length} صفقة{q && all.length !== deals.length
@@ -224,7 +209,7 @@ export default function SpecialDeals({ onOpen }: { onOpen?: (s: string) => void 
             <span>
               إجمالي {money(deals.reduce((a, d) => a + (d.value || 0), 0))} ﷼
             </span>
-            {data?.as_of && <span className="ms-auto">{String(data.as_of).slice(0, 16)}</span>}
+            {data?.as_of && <span className="ms-auto"><span dir="ltr">{String(data.as_of).slice(0, 16).replace("T", " ")}</span></span>}
           </div>
         </>
       )}

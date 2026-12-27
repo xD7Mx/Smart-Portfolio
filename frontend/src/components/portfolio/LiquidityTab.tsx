@@ -8,13 +8,15 @@
    الميزانية (كلُّ السيولة · مبلغ · دفعةٌ من N)، والسعر (آخر إغلاقٍ حتى يُكتب غيرُه)، واستبعادُ شركة، والعمولة.
    والتخصيصُ تفضيلُ جهازٍ لا بيانُ محفظة: يُحفظ هنا ولا يمسّ رقماً في الخادم. والتنفيذُ يُسجَّل من الأمر نفسِه
    في نافذة المعاملة (العددُ والسعرُ معبّآن) فيُقسَم تمويلُه آليّاً هناك (‏D730). */
+import Seg from "../common/Seg";
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Droplets, Copy, Check, RotateCcw, EyeOff, Eye, PenLine } from "lucide-react";
+import { Copy, Check, RotateCcw, EyeOff, Eye, PenLine, Scale } from "lucide-react";
 import { allocationApi } from "../../services/api";
 import { NumInput } from "../common/UI";
 import CompanyLogo from "../common/CompanyLogo";
+import LivePrice, { useLivePriceValue } from "../common/LivePrice";
 import { buildOrders, repriceRows, priceOverride } from "../../lib/allocMath";
 
 const n0 = (n: number | null | undefined) =>
@@ -96,156 +98,150 @@ export default function LiquidityTab({ onRecord }: {
   const scale = Math.max(1, ...rows.map((r: any) => Math.max(Number(r.current_weight) || 0, Number(r.target_weight) || 0,
                                                           byId.get(r.company_id)?.weightAfter || 0)));
 
-  return (
-    <div className="card liq" data-role="liq">
-      <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <Droplets size={15} className="text-[var(--brand-ink)]" />
-        <h2 className="card-title">إدارة السيولة</h2>
-        <div className="ms-auto flex items-center gap-2">
-          {priced.count > 0 && (
-            <button type="button" className="unsaved-tag alloc-px-tag" onClick={() => setPrices({})}
-              title="أسعارٌ مكتوبةٌ بدل آخر إغلاق — اضغط للعودة إليه">بسعرٍ مكتوب ({priced.count}) <RotateCcw size={11} /></button>
-          )}
-          <button type="button" className={active.length ? "btn-primary" : "btn-ghost"} data-role="liq-copy"
-            disabled={!active.length} onClick={copy} title="نسخ الأوامر" aria-label="نسخ الأوامر">
-            {copied ? <Check size={15} /> : <Copy size={15} />}
-          </button>
-        </div>
-      </div>
+  const now = plan.spent + plan.fees, rest = Math.max(0, cash - now), nowPct = cash > 0 ? Math.min(100, now / cash * 100) : 0;
 
-      {/* المحصّلةُ أوّلاً: ما في الحساب، وما يُوظَّف الآن، وما يبقى */}
-      <div className="liq-stats grid grid-cols-2 md:grid-cols-4 gap-2 mb-3" data-role="liq-stats">
-        {([["السيولة المتاحة", cash, "var(--ink)"], ["منها إعادة استثمار", pool, "var(--brand-ink)"],
-           ["تُوظَّف الآن", plan.spent + plan.fees, "var(--pos-ink)"], ["تبقى نقداً", Math.max(0, cash - plan.spent - plan.fees), "var(--ink-muted)"]] as [string, number, string][])
-          .map(([l, v, c]) => (
-            <div key={l} className="liq-stat rounded-xl px-3 py-2">
-              <div className="text-[10px] text-[var(--ink-muted)]">{l}</div>
-              <div className="text-[15px] font-extrabold tabular-nums mt-0.5" style={{ color: c }}><span dir="ltr">{n0(v)}</span></div>
-            </div>
+  return (
+    <div className="lm" data-role="liq">
+      {/* المحصّلةُ أوّلاً: ما يُوظَّف الآن من المتاح، وما يبقى */}
+      <section className="hero" data-role="liq-stats">
+        <header className="hero-h">
+          <h2>إدارة السيولة</h2>
+          <div className="hero-a">
+            {priced.count > 0 && (
+              <button type="button" className="hero-b hero-t" onClick={() => setPrices({})}
+                title="أسعارٌ مكتوبةٌ بدل آخر إغلاق — اضغط للعودة إليه">بسعرٍ مكتوب <span dir="ltr">{priced.count}</span> <RotateCcw size={13} /></button>
+            )}
+            <button type="button" className="hero-b" data-role="liq-copy" disabled={!active.length} onClick={copy}
+              title="نسخ الأوامر" aria-label="نسخ الأوامر">{copied ? <Check size={17} /> : <Copy size={17} />}</button>
+          </div>
+        </header>
+        <div>
+          <small>تُوظَّف الآن</small>
+          <b className="hero-n" dir="ltr">{n0(now)}</b>
+        </div>
+        <div className="hero-bar" title={`يُوظَّف ${nowPct.toFixed(0)}% من السيولة المتاحة`}><i style={{ width: `${nowPct}%` }} /></div>
+        <dl className="hero-s">
+          {([["السيولة المتاحة", cash], ["منها إعادة استثمار", pool], ["تبقى نقداً", rest]] as [string, number][]).map(([l, v]) => (
+            <div key={l}><dt>{l}</dt><dd><span dir="ltr">{n0(v)}</span></dd></div>
           ))}
-      </div>
+        </dl>
+      </section>
 
       {/* التخصيص: الميزانيةُ والعمولة — وما سواهما يُحسب */}
-      <div className="flex items-center gap-2 flex-wrap mb-3" data-role="liq-controls">
-        <div className="seg inline-flex" role="tablist" aria-label="الميزانية">
+      <section className="card lm-set" data-role="liq-controls">
+        <Seg className="seg inline-flex lm-mode" role="tablist" aria-label="الميزانية">
           {([["all", "كل السيولة"], ["amount", "مبلغ"], ["tranches", "دفعات"]] as [Mode, string][]).map(([m, l]) => (
             <button key={m} type="button" role="tab" aria-selected={prefs.mode === m}
-              className={"seg-btn chip" + (prefs.mode === m ? " on" : "")} onClick={() => set({ mode: m })}>{l}</button>
+              className={"seg-btn" + (prefs.mode === m ? " on" : "")} onClick={() => set({ mode: m })}>{l}</button>
           ))}
-        </div>
-        {prefs.mode === "amount" && (
-          <span className="liq-in inline-flex items-center gap-1.5">
-            <NumInput className="input tabular-nums" style={{ width: 110, padding: "5px 8px" }} value={prefs.amount}
-              placeholder={n0(cash)} aria-label="المبلغ" onChange={(v: string) => set({ amount: v })} />
-            {amountNum > cash && <span className="text-[11px] text-[var(--warn-ink)]">أكثر من المتاح — يُكتفى بـ{n0(cash)}</span>}
-          </span>
-        )}
-        {prefs.mode === "tranches" && (
-          <span className="liq-in seg inline-flex" role="tablist" aria-label="عدد الدفعات">
-            {[5, 4, 3, 2].map(k => (
-              <button key={k} type="button" className={"seg-btn chip" + (prefs.n === k ? " on" : "")} onClick={() => set({ n: k })}
-                data-role="liq-n" data-n={k}>
-                على <span dir="ltr">{k}</span>
-              </button>
-            ))}
-          </span>
-        )}
-        {prefs.mode === "tranches" && planTotal > 0 && (
-          <span className="text-[11px] text-[var(--ink-muted)]" data-role="liq-tranche">
-            الإجماليّ <b className="tabular-nums text-[var(--ink)]" dir="ltr">{n0(planTotal)}</b> ÷ <span dir="ltr">{prefs.n}</span> = الدفعة{" "}
-            <b className="tabular-nums text-[var(--pos-ink)]" dir="ltr">{n0(planTotal / Math.max(1, prefs.n))}</b>
-          </span>
-        )}
-        <label className="inline-flex items-center gap-1.5 ms-auto text-[11px] text-[var(--ink-muted)]">
+        </Seg>
+        <label className="lm-fee">
           العمولة %
-          <NumInput className="input tabular-nums" style={{ width: 64, padding: "5px 6px" }} value={prefs.fee}
+          <NumInput className="input tabular-nums" style={{ width: 68, padding: "6px 8px" }} value={prefs.fee}
             aria-label="العمولة %" onChange={(v: string) => set({ fee: v })} />
         </label>
-      </div>
+        {prefs.mode === "amount" && (
+          <div className="lm-more liq-in">
+            <NumInput className="input tabular-nums" style={{ width: 140, padding: "7px 10px" }} value={prefs.amount}
+              placeholder={n0(cash)} aria-label="المبلغ" onChange={(v: string) => set({ amount: v })} />
+            {amountNum > cash && <span style={{ color: "var(--warn-ink)" }}>أكثر من المتاح — يُكتفى بـ<span dir="ltr">{n0(cash)}</span></span>}
+          </div>
+        )}
+        {prefs.mode === "tranches" && (
+          <div className="lm-more liq-in">
+            <Seg className="seg inline-flex" role="tablist" aria-label="عدد الدفعات">
+              {[5, 4, 3, 2].map(k => (
+                <button key={k} type="button" role="tab" aria-selected={prefs.n === k} className={"seg-btn" + (prefs.n === k ? " on" : "")}
+                  onClick={() => set({ n: k })} data-role="liq-n" data-n={k}>على <span dir="ltr">{k}</span></button>
+              ))}
+            </Seg>
+            {planTotal > 0 && (
+              <span data-role="liq-tranche">
+                الإجماليّ <b dir="ltr">{n0(planTotal)}</b> ÷ <span dir="ltr">{prefs.n}</span> = الدفعة <b dir="ltr">{n0(planTotal / Math.max(1, prefs.n))}</b>
+              </span>
+            )}
+          </div>
+        )}
+      </section>
 
-      {!rows.length ? (
-        <div className="text-sm text-[var(--ink-muted)] py-6 text-center">لا أوزانَ مستهدفة بعد.</div>
-      ) : (
-        <div className="space-y-2" data-role="liq-orders">
-          {rows.map((r: any, i: number) => {
-            const o = byId.get(r.company_id);
-            const off = excluded.has(r.company_id);
-            const sh = o?.shares || 0;
-            const cw = Number(r.current_weight) || 0, tw = Number(r.target_weight) || 0, aw = o?.weightAfter ?? cw;
-            const rq = sh > 0 && o!.px > 0 ? Math.min(sh, Math.floor((Number(r.reinvest_share) || 0) / o!.px + 1e-9)) : 0;
-            return (
-              <div key={r.company_id} data-role="liq-order" data-off={off ? "1" : undefined}
-                className={"liq-row card-rise rounded-2xl p-3" + (off ? " liq-off" : "")}
-                style={{ animationDelay: `${Math.min(i, 12) * 26}ms` }}>
-                <div className="liq-grid">
+      <section className="card lm-list">
+        {!rows.length ? (
+          <div className="empty-n"><Scale size={26} /> لا أوزانَ مستهدفة بعد.</div>
+        ) : (
+          <div data-role="liq-orders">
+            {rows.map((r: any, i: number) => {
+              const o = byId.get(r.company_id);
+              const off = excluded.has(r.company_id);
+              const sh = o?.shares || 0, buy = sh > 0 && !off;
+              const cw = Number(r.current_weight) || 0, tw = Number(r.target_weight) || 0, aw = o?.weightAfter ?? cw;
+              const rq = sh > 0 && o!.px > 0 ? Math.min(sh, Math.floor((Number(r.reinvest_share) || 0) / o!.px + 1e-9)) : 0;
+              return (
+                <article key={r.company_id} data-role="liq-order" data-off={off ? "1" : undefined} className="lm-row card-rise"
+                  style={{ animationDelay: `${Math.min(i, 12) * 26}ms` }}>
                   {/* ‏D847: الشركةُ تفتح صفحتَها */}
-                  <Link to={`/portfolio/${r.company_id}`} className="flex items-center gap-2.5 min-w-0 liq-co liq-co-link" data-role="liq-co"
-                    aria-label={`افتح صفحة ${r.name}`}>
-                    <CompanyLogo symbol={r.symbol} size={30} />
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[var(--ink)] truncate">{r.name}</div>
-                      <div className="text-[10px] text-[var(--ink-muted)] tabular-nums"><span className="text-[var(--brand-ink)]">{r.symbol}</span></div>
-                    </div>
+                  <Link to={`/portfolio/${r.company_id}`} className="lm-co" data-role="liq-co" aria-label={`افتح صفحة ${r.name}`}>
+                    <CompanyLogo symbol={r.symbol} size={38} />
+                    <span><b>{r.name}</b><small dir="ltr">{r.symbol}</small></span>
                   </Link>
-                  <div className="liq-px">
-                    <div className="text-[10px] text-[var(--ink-muted)] mb-0.5">السعر</div>
-                    {pxField(r)}
+                  <div className="lm-buy" data-role="liq-shares" data-buy={buy ? "1" : undefined}>
+                    <small>{off ? "مستبعدة" : sh > 0 ? "اشترِ" : "عند هدفها"}</small>
+                    <b><span dir="ltr">{off ? "—" : n0(sh)}</span>{buy && <em> سهم</em>}</b>
+                    <small data-role="liq-amt">{buy ? <span dir="ltr">{n2(o!.cost)}</span> : null}</small>
                   </div>
-                  <div className="liq-shares" data-role="liq-shares">
-                    <div className="text-[10px] text-[var(--ink-muted)]">{off ? "مستبعدة" : sh > 0 ? "اشترِ" : "عند هدفها"}</div>
-                    <div className="text-[17px] font-extrabold tabular-nums leading-tight"
-                      style={{ color: sh > 0 && !off ? "var(--pos-ink)" : "var(--ink-muted)" }}>
-                      <span dir="ltr">{off ? "—" : n0(sh)}</span>{sh > 0 && !off && <span className="text-[10px] font-normal"> سهم</span>}
+                  <FairPrices r={r} field={pxField(r)} />
+                  {/* الوزنُ: الحاليُّ مملوءٌ، وبعد التنفيذ امتدادُه، والهدفُ علامة — بمقياسٍ واحدٍ للصفوف كلّها */}
+                  <div className="lm-w" data-role="liq-bar" title={`الحالي ${cw}% · بعد التنفيذ ${aw.toFixed(2)}% · الهدف ${tw}%`}>
+                    <p>
+                      <span>الوزن <b dir="ltr">{cw.toFixed(1)}%</b>{buy && <> ← <b data-t="up" dir="ltr">{aw.toFixed(1)}%</b></>}</span>
+                      <span>الهدف <b data-t="goal" dir="ltr">{tw}%</b></span>
+                    </p>
+                    <div className="lm-bar">
+                      {buy && <i data-k="after" style={{ width: `${Math.min(100, aw / scale * 100)}%` }} />}
+                      <i style={{ width: `${Math.min(100, cw / scale * 100)}%` }} />
+                      <u style={{ insetInlineStart: `calc(${Math.min(100, tw / scale * 100)}% - 1.5px)` }} />
                     </div>
-                    {rq > 0 && !off && <div className="text-[10px] text-[var(--brand-ink)] tabular-nums">منها <span dir="ltr">{n0(rq)}</span> إعادة استثمار</div>}
                   </div>
-                  <div className="liq-amt">
-                    <div className="text-[10px] text-[var(--ink-muted)]">المبلغ</div>
-                    <div className="text-[13px] font-bold tabular-nums text-[var(--ink)]"><span dir="ltr">{sh > 0 && !off ? n2(o!.cost) : "—"}</span></div>
-                  </div>
-                  <div className="liq-acts flex items-center gap-1">
-                    {sh > 0 && !off && onRecord && (
-                      <button type="button" className="btn-ghost liq-act" data-role="liq-record" title="سجّل التنفيذ" aria-label="سجّل التنفيذ"
-                        onClick={() => onRecord({ id: r.company_id, name_ar: r.name, symbol: r.symbol }, sh, o!.px)}>
-                        <PenLine size={15} />
-                      </button>
+                  {rq > 0 && !off && <p className="lm-re">منها <b dir="ltr">{n0(rq)}</b> من إعادة الاستثمار</p>}
+                  <div className="lm-acts">
+                    {buy && onRecord && (
+                      <button type="button" data-role="liq-record" title="سجّل التنفيذ" aria-label={`سجّل تنفيذ ${r.name}`}
+                        onClick={() => onRecord({ id: r.company_id, name_ar: r.name, symbol: r.symbol }, sh, o!.px)}><PenLine size={16} /></button>
                     )}
-                    <button type="button" className="btn-ghost liq-act" data-role="liq-toggle"
-                      title={off ? "أعدها إلى الأوامر" : "استبعدها من هذه الأوامر"} aria-label={off ? "إعادة" : "استبعاد"}
-                      onClick={() => toggle(r.company_id)}>
-                      {off ? <Eye size={15} /> : <EyeOff size={15} />}
+                    <button type="button" data-role="liq-toggle" title={off ? "أعدها إلى الأوامر" : "استبعدها من هذه الأوامر"}
+                      aria-label={off ? `أعد ${r.name}` : `استبعد ${r.name}`} onClick={() => toggle(r.company_id)}>
+                      {off ? <Eye size={16} /> : <EyeOff size={16} />}
                     </button>
                   </div>
-                </div>
-                {/* الوزنُ: الحاليُّ مملوءٌ، وبعد التنفيذ امتدادُه، والهدفُ علامة — بمقياسٍ واحدٍ للصفوف كلّها */}
-                <div className="mt-2.5" data-role="liq-bar" title={`الحالي ${cw}% · بعد التنفيذ ${aw.toFixed(2)}% · الهدف ${tw}%`}>
-                  <div className="flex items-center justify-between text-[10px] text-[var(--ink-muted)] mb-1">
-                    <span>الحالي <b className="text-[var(--ink)] tabular-nums" dir="ltr">{cw.toFixed(1)}%</b>
-                      {sh > 0 && !off && <> ← <b className="text-[var(--pos-ink)] tabular-nums" dir="ltr">{aw.toFixed(1)}%</b></>}</span>
-                    <span>الهدف <b className="text-[var(--brand-ink)] tabular-nums" dir="ltr">{tw}%</b></span>
-                  </div>
-                  <div className="wbar relative h-2 rounded-full" style={{ background: "color-mix(in srgb, var(--ink) 8%, transparent)" }}>
-                    {sh > 0 && !off && (
-                      <div className="wbar-fill absolute inset-y-0 rounded-full"
-                        style={{ insetInlineStart: 0, width: `${Math.min(100, aw / scale * 100)}%`, background: "color-mix(in srgb, var(--pos-ink) 40%, transparent)" }} />
-                    )}
-                    <div className="wbar-fill absolute inset-y-0 rounded-full"
-                      style={{ insetInlineStart: 0, width: `${Math.min(100, cw / scale * 100)}%`, background: "color-mix(in srgb, var(--brand) 50%, transparent)" }} />
-                    <div className="wbar-mark absolute rounded-full"
-                      style={{ insetInlineStart: `calc(${Math.min(100, tw / scale * 100)}% - 1.5px)`, top: -3, bottom: -3, width: 3, background: "var(--brand-ink)" }} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          <div className="liq-total rounded-2xl px-3 py-2.5 flex items-center gap-3 flex-wrap" data-role="liq-total">
-            <span className="text-[11px] font-bold text-[var(--brand-ink)]">المجموع</span>
-            <span className="text-[12px] text-[var(--ink-muted)]"><b className="text-[var(--pos-ink)] tabular-nums" dir="ltr">{n0(active.reduce((a, o) => a + o.shares, 0))}</b> سهم · {active.length} أمر</span>
-            {plan.fees > 0 && <span className="text-[11px] text-[var(--ink-muted)]">العمولة <b className="tabular-nums" dir="ltr">{n2(plan.fees)}</b></span>}
-            <span className="ms-auto text-[15px] font-extrabold tabular-nums text-[var(--ink)]"><span dir="ltr">{n2(plan.spent + plan.fees)}</span></span>
+                </article>
+              );
+            })}
+            <div className="lm-total" data-role="liq-total">
+              <b>المجموع</b>
+              <span><b dir="ltr">{n0(active.reduce((a, o) => a + o.shares, 0))}</b> سهم في <b dir="ltr">{active.length}</b> أمر</span>
+              {plan.fees > 0 && <span>العمولة <b dir="ltr">{n2(plan.fees)}</b></span>}
+              <strong className="ms-auto"><span dir="ltr">{n2(now)}</span></strong>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
+  );
+}
+
+/* ══ السعرُ الحاليّ والعادل وسعرُ الأمر ══ (‏D1191 · المالك 2026-12-27: «أضف في بطاقة إدارة السيولة السعر الحالي والسعر العادل»)
+   الحاليُّ حيٌّ من المجرى نفسِه الذي يُغذّي الحيازات (وآخرُ إغلاقٍ قبل وصوله)، والعادلُ كما في السوق وصفحة الشركة،
+   والفرقُ بينهما من هذين الرقمين الظاهرين — وما لا قيمةَ عادلةَ له يُقال عنه «غير متوفّر». */
+function FairPrices({ r, field }: { r: any; field: React.ReactNode }) {
+  const px = useLivePriceValue(r.symbol, Number(r.last_price) > 0 ? Number(r.last_price) : null);
+  const fair = Number(r.fair_value) > 0 ? Number(r.fair_value) : null;
+  const gap = fair && px ? (fair - px) / px * 100 : null;
+  return (
+    <dl className="lm-px" data-role="liq-px">
+      <div><dt>السعر الحالي</dt><dd data-role="liq-now"><LivePrice symbol={r.symbol} fallback={Number(r.last_price) > 0 ? Number(r.last_price) : null} /></dd></div>
+      <div><dt>السعر العادل</dt>
+        <dd data-role="liq-fair">{fair == null ? <i>غير متوفّر</i> : <><span dir="ltr">{n2(fair)}</span>
+          {gap != null && <em data-t={gap >= 0 ? "up" : "down"} dir="ltr">{gap >= 0 ? "+" : ""}{gap.toFixed(1)}%</em>}</>}</dd></div>
+      <div><dt>سعر الأمر</dt><dd>{field}</dd></div>
+    </dl>
   );
 }

@@ -56,10 +56,10 @@ export default function OwnershipBar({ symbol }: { symbol: string }) {
 
       {holders.length > 0 && (
         <div className="mt-3 pt-3 border-t border-[var(--line)]">
-          <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">كبار الملاك</p>
+          <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">كبار الملاك</p>
           <div className="space-y-1">
             {holders.slice(0, 8).map(h => (
-              <div key={h.name} className="flex items-baseline gap-2 text-[11px]">
+              <div key={h.name} className="flex items-baseline gap-2 text-[12.5px]">
                 <span className="text-[var(--ink)] truncate">{h.name}</span>
                 <span className="font-bold tabular-nums text-[var(--ink)] mr-auto shrink-0">
                   {h.percent.toFixed(2)}%
@@ -72,10 +72,10 @@ export default function OwnershipBar({ symbol }: { symbol: string }) {
 
       {foreign.length > 0 && (
         <div className="mt-3 pt-3 border-t border-[var(--line)]">
-          <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">ملكية الأجانب</p>
+          <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">ملكية الأجانب</p>
           <div className="space-y-1">
             {foreign.slice(0, 4).map(f => (
-              <div key={f.name} className="flex items-baseline gap-2 text-[11px]">
+              <div key={f.name} className="flex items-baseline gap-2 text-[12.5px]">
                 <span className="text-[var(--ink)] truncate">{f.name}</span>
                 <span className="font-bold tabular-nums text-[var(--ink)] mr-auto shrink-0">
                   {f.percent.toFixed(2)}%
@@ -88,13 +88,13 @@ export default function OwnershipBar({ symbol }: { symbol: string }) {
 
       {board.length > 0 && (
         <div className="mt-3 pt-3 border-t border-[var(--line)]">
-          <p className="text-[11px] font-bold text-[var(--ink)] mb-1.5">أعضاء مجلس الإدارة</p>
+          <p className="text-[12.5px] font-bold text-[var(--ink)] mb-1.5">أعضاء مجلس الإدارة</p>
           <div className="space-y-1">
             {board.slice(0, 8).map(b => (
-              <div key={b.name} className="flex items-baseline gap-2 text-[11px]">
+              <div key={b.name} className="flex items-baseline gap-2 text-[12.5px]">
                 <span className="text-[var(--ink)] truncate">{b.name}</span>
                 {b.position && (
-                  <span className="text-[10px] text-[var(--ink-muted)] truncate">{b.position}</span>
+                  <span className="text-[12px] text-[var(--ink-muted)] truncate">{b.position}</span>
                 )}
                 <span className="font-bold tabular-nums text-[var(--ink)] mr-auto shrink-0">
                   {b.percent.toFixed(2)}%
@@ -106,7 +106,7 @@ export default function OwnershipBar({ symbol }: { symbol: string }) {
       )}
 
       {data.detail_source && (holders.length > 0 || foreign.length > 0 || board.length > 0) && (
-        <p className="mt-2 text-[10px] text-[var(--ink-muted)]">
+        <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
           {data.detail_source}
         </p>
       )}

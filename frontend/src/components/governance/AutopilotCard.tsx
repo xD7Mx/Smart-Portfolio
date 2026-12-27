@@ -42,7 +42,7 @@ function AutopilotChat() {
   };
   return (
     <div className="pt-3 border-t border-[var(--hairline)] space-y-2.5">
-      <p className="text-xs font-bold text-[var(--ink-muted)]">حاور المستشار بوجهة نظرك</p>
+      <p className="text-[12.5px] font-bold text-[var(--ink-muted)]">حاور المستشار بوجهة نظرك</p>
       {msgs.length > 0 && (
         <div className="space-y-2">
           {msgs.map((m, i) => (
@@ -55,7 +55,7 @@ function AutopilotChat() {
                 {m.alts && m.alts.length > 0 && (
                   <div className="mt-2 pt-2 border-t border-[var(--hairline)] space-y-1.5">
                     {m.alts.map((a: any) => (
-                      <div key={a.symbol} className="flex items-center gap-2 text-xs">
+                      <div key={a.symbol} className="flex items-center gap-2 text-[12.5px]">
                         <CompanyLogo symbol={a.symbol} size={20} />
                         <span className="font-semibold">{a.name}</span>
                         <span className="text-[var(--ink-muted)]">جودة {a.quality ?? "—"} · الشهري {a.monthly?.state ?? "—"}</span>
@@ -66,7 +66,7 @@ function AutopilotChat() {
               </div>
             </div>
           ))}
-          {busy && <div className="flex justify-end"><span className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> يقرأ أرقامها ومسارها وبدائلها…</span></div>}
+          {busy && <div className="flex justify-end"><span className="text-[12.5px] text-[var(--ink-muted)] flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> يقرأ أرقامها ومسارها وبدائلها…</span></div>}
         </div>
       )}
       <div className="flex items-end gap-2">
@@ -133,7 +133,7 @@ function GoalPlan() {
   return (
     <div className="pt-3 border-t border-[var(--hairline)] space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1.5"><Target size={14} /> هدفُك <GoalAmount target={data?.target} /></p>
+        <p className="text-[12.5px] font-bold text-[var(--ink-muted)] flex items-center gap-1.5"><Target size={14} /> هدفُك <GoalAmount target={data?.target} /></p>
         <div className="flex gap-1">
           {[2, 3, 4, 5, 7, 10].map(y => (
             <button key={y} onClick={() => pick(y)} aria-pressed={years === y}
@@ -207,15 +207,15 @@ export default function AutopilotCard() {
         </span>
         {/* ‏D686 (بأمر المالك): بلا سطر تبريرٍ تحت العنوان — «لا حواشي تفسيرية» */}
         <h2 className="card-title min-w-0">المستشار الآلي</h2>
-        {data?.asof && <span className="ms-auto text-[10.5px] text-[var(--ink-muted)] tabular-nums shrink-0">{data.asof}</span>}
+        {data?.asof && <span className="ms-auto text-[12px] text-[var(--ink-muted)] tabular-nums shrink-0">{data.asof}</span>}
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] py-6">
+        <div className="flex items-center gap-2 text-[12.5px] text-[var(--ink-muted)] py-6">
           <Loader2 size={14} className="animate-spin" /> يقرأ المحفظة…
         </div>
       ) : isError || !data ? (
-        <p className="text-xs text-[var(--ink-muted)] py-4">تعذّر رأي المستشار الآلي الآن.</p>
+        <p className="text-[12.5px] text-[var(--ink-muted)] py-4">تعذّر رأي المستشار الآلي الآن.</p>
       ) : (
         <>
           <div className="p-4 rounded-2xl" style={{ background: `linear-gradient(135deg, ${mixA("var(--brand)", 11)}, ${mixA("var(--brand)", 4)})`,
@@ -249,7 +249,7 @@ export default function AutopilotCard() {
           {(data.flags || []).length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {data.flags.map((f: string, i: number) => (
-                <span key={i} className="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg"
+                <span key={i} className="text-[12.5px] font-semibold px-2.5 py-1 rounded-lg"
                   style={{ color: "var(--warn-ink)", background: mixA("var(--warn-ink)", 10) }}>{f}</span>
               ))}
             </div>
@@ -266,7 +266,7 @@ export default function AutopilotCard() {
                       <div className="flex items-center gap-2 min-w-0">
                         <CompanyLogo symbol={a.symbol} size={28} />
                         <span className="text-[13px] font-semibold text-[var(--ink)] truncate">{a.name}</span>
-                        <span className="ms-auto shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-md" style={{ color: c, background: mixA(c, 12) }}>{a.action}</span>
+                        <span className="ms-auto shrink-0 text-[12.5px] font-bold px-2 py-0.5 rounded-md" style={{ color: c, background: mixA(c, 12) }}>{a.action}</span>
                       </div>
                       {(a.level || a.why) && (
                         <p className="text-[12px] text-[var(--ink-muted)] mt-2 leading-relaxed">
@@ -295,7 +295,7 @@ export default function AutopilotCard() {
               <ol className="space-y-1.5">
                 {data.solutions.map((x: string, i: number) => (
                   <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-[var(--ink)]">
-                    <span className="w-5 h-5 rounded-full grid place-items-center shrink-0 text-[10.5px] font-bold tabular-nums mt-0.5"
+                    <span className="w-5 h-5 rounded-full grid place-items-center shrink-0 text-[12px] font-bold tabular-nums mt-0.5"
                       style={{ color: "var(--pos-ink)", background: mixA("var(--pos-ink)", 14) }}>{i + 1}</span>
                     <span>{String(x).replace(/^\s*[0-9٠-٩]+[.)\-–]\s*/, "")}</span>
                   </li>
@@ -313,7 +313,7 @@ export default function AutopilotCard() {
                 return (
                   <div key={i} className="flex gap-2.5 items-start rounded-xl px-3 py-2.5 text-[13px] leading-relaxed text-[var(--ink)]"
                     style={{ background: "var(--field)" }}>
-                    <span className="text-[10px] mt-1 shrink-0" style={{ color: c }}>{p.tone === "+" ? "▲" : p.tone === "-" ? "▼" : "●"}</span>
+                    <span className="text-[12px] mt-1 shrink-0" style={{ color: c }}>{p.tone === "+" ? "▲" : p.tone === "-" ? "▼" : "●"}</span>
                     <span>{p.t}</span>
                   </div>
                 );

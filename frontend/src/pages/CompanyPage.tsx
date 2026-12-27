@@ -10,6 +10,7 @@ import {
   companiesApi, holdingsApi, dividendsApi, transactionsApi, marketApi, allocationApi, cashApi, newTxKey } from "../services/api";
 import { lookupCompany } from "../data/saudiCompanies";
 import { useAuthStore } from "../store/authStore";
+import Seg from "../components/common/Seg";
 import CompanyLogo from "../components/common/CompanyLogo";
 import { ShariaBadge, ShariaStatusIndicator, NumInput } from "../components/common/UI";
 import AnalysisPanel from "../components/analysis/AnalysisPanel";
@@ -78,17 +79,6 @@ const TX_LABEL: Record<string, { label: string; color: string }> =
 
 function Empty({ label = "لا توجد بيانات حالياً" }: { label?: string }) {
   return <div className="py-10 text-center text-[var(--ink-muted)] text-sm">{label}</div>;
-}
-
-function Stat({ label, value, sub, icon: Icon, ic, color, cls = "" }: any) {
-  return (
-    <div className="mc">
-      <div className={"mc-icon " + ic}><Icon size={14} style={{ color }} /></div>
-      <div className="mc-lbl">{label}</div>
-      <div className={"mc-val " + cls}>{value}</div>
-      {sub && <div className="mc-sub">{sub}</div>}
-    </div>
-  );
 }
 
 /* ── نبذة نشاط الشركة والإدارة التنفيذية ─────────────────────────────────
@@ -188,37 +178,34 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
           <h3 className="modal-title">عملية جديدة</h3>
           <button className="text-[var(--ink-muted)] hover:text-[var(--ink)]" onClick={onClose}><X size={18} /></button>
         </div>
-        <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="tx-k mb-4">
           {TX_TYPES.map(t => (
             <button key={t.id} onClick={() => changeType(t.id)}
-              className="py-2 rounded-xl text-xs font-bold transition-all border"
-              style={type === t.id
-                ? { background: `color-mix(in srgb, ${t.color} 14%, transparent)`, color: t.color,
-                    borderColor: `color-mix(in srgb, ${t.color} 42%, transparent)` }
-                : { borderColor: "var(--line)", color: "var(--ink-muted)" }}>
+              aria-pressed={type === t.id}
+              style={type === t.id ? { background: `color-mix(in srgb, ${t.color} 14%, transparent)`, color: t.color } : undefined}>
               {t.label}
             </button>
           ))}
         </div>
-        <div className="tx-context grid grid-cols-3 gap-2 mb-3 text-center">
-          <div><p className="text-[10px] text-[var(--ink-muted)]">أسهمك</p><p className="text-xs font-bold text-[var(--ink)] tabular-nums">{fmt(holding?.total_shares ?? 0, 2)}</p></div>
-          <div><p className="text-[10px] text-[var(--ink-muted)]">متوسط التكلفة</p><p className="text-xs font-bold text-[var(--ink)] tabular-nums">{fmt(holding?.average_cost ?? 0)}</p></div>
-          <div>
-            <p className="text-[10px] text-[var(--ink-muted)]">نصيبه من التوازن</p>
+        <div className="tx-context tx-c mb-3">
+          <div><p className="tx-l">أسهمك</p><p className="tx-v">{fmt(holding?.total_shares ?? 0, 2)}</p></div>
+          <div><p className="tx-l">متوسط التكلفة</p><p className="tx-v">{fmt(holding?.average_cost ?? 0)}</p></div>
+          <div className="tx-share">
+            <p className="tx-l">نصيبه من التوازن</p>
             {/* بلا وزن مستهدف لا حصّة أصلاً — «لم يُحدَّد». مع وزنٍ، يُعرض
                 بصنفيه: سيولة (أخضر) وإعادة استثمار (أزرق) — نفس نصيبه في
                 بطاقة «التوزيع النسبي» تماماً. */}
             {!myAlloc || !Number(myAlloc.target_weight) ? (
-              <p className="text-xs font-bold text-[var(--ink-muted)]">لم يُحدَّد</p>
+              <p className="tx-v" style={{ color: "var(--ink-muted)" }}>لم يُحدَّد</p>
             ) : (
-              <div className="space-y-0.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[9.5px] text-[var(--ink-muted)]">سيولة</span>
-                  <span className="text-[10px] font-bold tabular-nums text-[var(--pos-ink)]" dir="ltr">{fmt0(myAlloc.liquidity_share)}</span>
+              <div className="tx-c">
+                <div>
+                  <span className="tx-l">سيولة</span>
+                  <span className="tx-v" style={{ color: "var(--pos-ink)" }}>{fmt0(myAlloc.liquidity_share)}</span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[9.5px] text-[var(--ink-muted)]">إعادة استثمار</span>
-                  <span className="text-[10px] font-bold tabular-nums text-[var(--brand-ink)]" dir="ltr">{fmt0(myAlloc.reinvest_share)}</span>
+                <div>
+                  <span className="tx-l">إعادة استثمار</span>
+                  <span className="tx-v" style={{ color: "var(--brand-ink)" }}>{fmt0(myAlloc.reinvest_share)}</span>
                 </div>
               </div>
             )}
@@ -248,8 +235,7 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
               <div><label className="label">معامل التجزئة</label><NumInput value={f.factor} onChange={setV("factor")} /></div>
               {/* نفس حارس صفحة المحفظة: كميات الوسيط مُجزَّأة أصلاً، وتسجيل
                   التجزئة فوقها يضربها مرّتين ويفسد الحيازة صامتاً. */}
-              <div className="text-[11px] leading-relaxed rounded-xl p-3"
-                style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
+              <div className="sub text-[12.5px] leading-relaxed">
                 <CheckBox checked={preSplitOk} onChange={setPreSplitOk} align="start" label={<>
                 <span className="text-[var(--ink)]">
                   أُقرّ بأن كميات العمليات السابقة هي كميات <b>ما قبل التجزئة</b>.
@@ -261,9 +247,9 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
           {type === "BUY" && addQty > 0 && Number(f.price) > 0 && (
             /* متوسط التكلفة بعد هذه الصفقة — قبل التنفيذ لا بعده. */
             <div className="tx-context flex items-center justify-between gap-3">
-              <span className="text-xs text-[var(--ink-muted)]">متوسط التكلفة الجديد</span>
-              <span className="text-xs text-[var(--brand-ink)] font-bold tabular-nums" dir="ltr">
-                {fmt(newAvgCost)} <span className="text-[10px] text-[var(--ink-muted)]">(الآن {fmt(Number(holding?.average_cost ?? 0))})</span>
+              <span className="text-[12.5px] text-[var(--ink-muted)]">متوسط التكلفة الجديد</span>
+              <span className="text-[12.5px] text-[var(--brand-ink)] font-bold tabular-nums" dir="ltr">
+                {fmt(newAvgCost)} <span className="text-[12px] text-[var(--ink-muted)]">(الآن {fmt(Number(holding?.average_cost ?? 0))})</span>
               </span>
             </div>
           )}
@@ -271,11 +257,11 @@ function TxModal({ companyId, onClose }: { companyId: number; onClose: () => voi
           {/* ‏D730: التقسيمُ الآليّ بسعر التنفيذ — قبل التأكيد */}
           {type === "BUY" && <FundingSplit split={fs.split} pending={fs.pending} error={fs.error} />}
         </div>
-        {blockReason && baseValid && <p className="text-[var(--warn-ink)] text-xs mt-3">{blockReason}</p>}
+        {blockReason && baseValid && <p className="text-[var(--warn-ink)] text-[12.5px] mt-3">{blockReason}</p>}
         <button className="btn-primary w-full mt-4" disabled={!valid || mut.isPending} onClick={() => mut.mutate()}>
           {mut.isPending ? "جارٍ الحفظ…" : "تنفيذ العملية"}
         </button>
-        {mut.isError && <p className="text-[var(--neg-ink)] text-xs mt-2 fade-in" data-role="save-error">{saveErrorText(mut.error, "تعذّر الحفظ.")}</p>}
+        {mut.isError && <p className="text-[var(--neg-ink)] text-[12.5px] mt-2 fade-in" data-role="save-error">{saveErrorText(mut.error, "تعذّر الحفظ.")}</p>}
       </div>
     </div>
   );
@@ -318,12 +304,12 @@ function TxAuditLog({ companyId }: { companyId: number }) {
         سجلّ التغييرات {open ? "▴" : "▾"}
       </button>
       {open && (rows.length === 0
-        ? <p className="text-xs text-[var(--ink-muted)] mt-2">لا تغييرات مقيَّدة بعد.</p>
+        ? <p className="text-[12.5px] text-[var(--ink-muted)] mt-2">لا تغييرات مقيَّدة بعد.</p>
         : <div className="mt-2 divide-y divide-[var(--hairline)]">
             {rows.map((r: any) => {
               const m = AUDIT_OP[r.op] || { label: r.op, color: "var(--ink-muted)" };
               return (
-                <div key={r.id} className="py-2 flex flex-wrap items-center gap-2 text-xs">
+                <div key={r.id} className="py-2 flex flex-wrap items-center gap-2 text-[12.5px]">
                   <span className="px-2 py-0.5 rounded-lg font-bold" style={{ background: `color-mix(in srgb, ${m.color} 14%, transparent)`, color: m.color }}>{m.label}</span>
                   <span className="text-[var(--ink)] tabular-nums">{auditSummary(r)}</span>
                   {r.reason && <span className="text-[var(--ink-muted)]">— {r.reason}</span>}
@@ -449,13 +435,13 @@ function TxEditForm({ t, ed, all = [], usd = false }: { t: any; ed: any; all?: a
       </div>
 
       {suggestion && (
-        <div className="rounded-lg px-3 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
-          <p className="text-[10.5px] text-[var(--ink-muted)] leading-relaxed">
+        <div className="sub">
+          <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
             أقرب سعر في سجلّك: <span className="text-[var(--ink)] font-bold tabular-nums" dir="ltr">{suggestion.price.toFixed(2)}</span>
             {" "}من عملية {suggestion.kind} بتاريخ <span dir="ltr">{suggestion.date}</span>
             {suggestion.days === 0 ? " — نفس اليوم" : ` — يبعد ${suggestion.days} يوماً`}.
           </p>
-          <button type="button" className="btn-ghost text-[11px] mt-1.5"
+          <button type="button" className="btn-ghost text-[12.5px] mt-1.5"
             onClick={() => ed.setF((v: any) => ({ ...v, price: String(suggestion.price) }))}>
             استخدم هذا السعر
           </button>
@@ -469,7 +455,7 @@ function TxEditForm({ t, ed, all = [], usd = false }: { t: any; ed: any; all?: a
             {FUNDING_SOURCES.map(src => (
               <button key={src.id} type="button"
                 onClick={() => ed.setF((v: any) => ({ ...v, funding_source: src.id }))}
-                className="py-1.5 rounded-lg text-[11px] font-bold transition-all border"
+                className="py-1.5 rounded-lg text-[12.5px] font-bold transition-all border"
                 style={ed.f.funding_source === src.id
                   ? { background: `color-mix(in srgb, ${src.color} 14%, transparent)`, color: src.color,
                       borderColor: `color-mix(in srgb, ${src.color} 42%, transparent)` }
@@ -481,7 +467,7 @@ function TxEditForm({ t, ed, all = [], usd = false }: { t: any; ed: any; all?: a
         </div>
       )}
 
-      {ed.err && <p className="text-[var(--neg-ink)] text-[11px]">{ed.err}</p>}
+      {ed.err && <p className="text-[var(--neg-ink)] text-[12.5px]">{ed.err}</p>}
       <div className="flex gap-2">
         <button className="btn-primary flex-1" disabled={ed.mut.isPending} onClick={ed.save}>
           {ed.mut.isPending ? "جارٍ الحفظ…" : "حفظ التعديل"}
@@ -511,17 +497,17 @@ function TxCard({ t, all, usd = false }: { t: any; all: any[]; usd?: boolean }) 
   return (
     <div className="py-3 space-y-2.5">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold shrink-0"
+        <span className="px-2 py-0.5 rounded-lg text-[12.5px] font-bold shrink-0"
           style={{ background: m.color + "22", color: m.color }}>{m.label}</span>
         {t.type === "BUY" && t.funding_source && (
           <button type="button" disabled={!isOwner} onClick={isOwner ? ed.open : undefined}
             title={isOwner ? "تعديل مصدر التمويل" : undefined}
-            className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+            className="px-1.5 py-0.5 rounded text-[12px] font-semibold shrink-0"
             style={{ background: "color-mix(in srgb, var(--chart-4) 14%, transparent)", color: "var(--chart-6)" }}>{fundTag(t)}</button>
         )}
-        {noFx && <span className="tag-a shrink-0" data-role="tx-no-fx" style={{ fontSize: 10, padding: "2px 7px" }}
+        {noFx && <span className="tag-a shrink-0" data-role="tx-no-fx" style={{ fontSize: 11.5, padding: "2px 7px" }}
           title="سُجّلت قبل دعم العملة فعُدّت أرقامُها ريالاً — أدخِل سعرَ صرفها من «تعديل العملية»">بلا سعر صرف</span>}
-        <span className="text-[11px] text-[var(--ink-muted)] tabular-nums ms-auto" dir="ltr">
+        <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums ms-auto" dir="ltr">
           {t.date ? new Date(t.date).toLocaleDateString("en-GB") : "—"}
         </span>
         {isOwner && !ed.editing && (
@@ -541,8 +527,8 @@ function TxCard({ t, all, usd = false }: { t: any; all: any[]; usd?: boolean }) 
              [isBonus ? "سعر يوم المنح" : "السعر", isBonus && !(t.price > 0) ? "لم يُحدَّد" : (usd ? "$" : "") + fmt(t.price)],
              [isBonus ? "قيمة المنحة" : "الإجمالي", bonusValue != null ? fmt0(bonusValue) : (isBonus ? "—" : fmt0(t.total))]] as [string, string][]).map(([lbl, v]) => (
             <div key={lbl}>
-              <p className="text-[10px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</p>
-              <p className={"text-xs font-bold tabular-nums " + (v === "لم يُحدَّد" ? "text-[var(--warn-ink)]" : "text-[var(--ink)]")} dir="ltr">{v}</p>
+              <p className="text-[12px] text-[var(--ink-muted)] whitespace-nowrap">{lbl}</p>
+              <p className={"text-[15px] font-extrabold tabular-nums " + (v === "لم يُحدَّد" ? "text-[var(--warn-ink)]" : "text-[var(--ink)]")} dir="ltr">{v}</p>
             </div>
           ))}
           {/* الربح المحقّق للبيع: كان محسوباً ومخزَّناً ويغذّي الدخل والتقارير،
@@ -550,10 +536,10 @@ function TxCard({ t, all, usd = false }: { t: any; all: any[]; usd?: boolean }) 
               ربحاً — والفرق بينهما رأس ماله عائداً إليه. */}
           {t.type === "SELL" && t.realized_gain != null && (
             <div className="col-span-3 pt-1.5" style={{ borderTop: "1px solid var(--hairline)" }}>
-              <p className="text-[10px] whitespace-nowrap" style={{ color: "var(--ink-muted)" }}>
+              <p className="text-[12px] whitespace-nowrap" style={{ color: "var(--ink-muted)" }}>
                 الربح المحقّق من هذا البيع
               </p>
-              <p className="text-xs font-bold tabular-nums" dir="ltr"
+              <p className="text-[15px] font-extrabold tabular-nums" dir="ltr"
                 style={{ color: Number(t.realized_gain) >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>
                 {Number(t.realized_gain) >= 0 ? "+" : ""}{fmt0(t.realized_gain)}
               </p>
@@ -592,21 +578,21 @@ function TxRow({ t, all, usd = false }: { t: any; all: any[]; usd?: boolean }) {
   return (
     <tr>
       <td className="td">
-        <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold" style={{ background: m.color + "22", color: m.color }}>{m.label}</span>
+        <span className="px-2 py-0.5 rounded-lg text-[12.5px] font-bold" style={{ background: m.color + "22", color: m.color }}>{m.label}</span>
         {t.type === "BUY" && t.funding_source && (
           <button type="button" disabled={!isOwner} onClick={isOwner ? ed.open : undefined}
             title={isOwner ? "تعديل مصدر التمويل" : undefined}
-            className="ms-1 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{
+            className="ms-1 px-1.5 py-0.5 rounded text-[12px] font-semibold" style={{
             background: "color-mix(in srgb, var(--chart-4) 14%, transparent)", color: "var(--chart-6)",
           }}>{fundTag(t)}</button>
         )}
-        {noFx && <span className="tag-a ms-1" data-role="tx-no-fx" style={{ fontSize: 10, padding: "2px 7px" }}
+        {noFx && <span className="tag-a ms-1" data-role="tx-no-fx" style={{ fontSize: 11.5, padding: "2px 7px" }}
           title="سُجّلت قبل دعم العملة فعُدّت أرقامُها ريالاً — أدخِل سعرَ صرفها من «تعديل العملية»">بلا سعر صرف</span>}
       </td>
       <td className="td tabular-nums">{fmt(t.quantity, 2)}</td>
       <td className="td tabular-nums" dir={usd ? "ltr" : undefined}>
         {isBonus && !(t.price > 0)
-          ? <span className="text-[var(--warn-ink)] text-xs" title="بلا سعر يوم المنح تُقيَّم بسعر اليوم فتتحرّك مع السوق">لم يُحدَّد</span>
+          ? <span className="text-[var(--warn-ink)] text-[12.5px]" title="بلا سعر يوم المنح تُقيَّم بسعر اليوم فتتحرّك مع السوق">لم يُحدَّد</span>
           : (usd ? "$" : "") + fmt(t.price)}
       </td>
       <td className="td tabular-nums">
@@ -675,7 +661,7 @@ function DividendCard({ d, usd = false }: { d: any; usd?: boolean }) {
     <div className="py-3 space-y-2.5">
       <div className="flex items-center gap-2 flex-wrap">
         {d.action === "REINVEST" ? <span className="tag-g shrink-0">إعادة استثمار</span> : <span className="tag-b shrink-0">نقدي</span>}
-        <span className="text-[11px] text-[var(--ink-muted)] tabular-nums ms-auto" dir="ltr">
+        <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums ms-auto" dir="ltr">
           {d.payment_date ? new Date(d.payment_date).toLocaleDateString("en-GB") : "—"}
         </span>
         {isOwner && (editing ? (
@@ -695,16 +681,16 @@ function DividendCard({ d, usd = false }: { d: any; usd?: boolean }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <p className="text-[10px] text-[var(--ink-muted)]">للسهم الواحد</p>
-          <p className="text-xs font-bold text-[var(--ink)] tabular-nums" dir="ltr">{usd ? "$" : ""}{fmt(d.dividend_per_share)}</p>
+          <p className="text-[12px] text-[var(--ink-muted)]">للسهم الواحد</p>
+          <p className="text-[12.5px] font-bold text-[var(--ink)] tabular-nums" dir="ltr">{usd ? "$" : ""}{fmt(d.dividend_per_share)}</p>
         </div>
         <div>
-          <p className="text-[10px] text-[var(--ink-muted)]">المستلم</p>
+          <p className="text-[12px] text-[var(--ink-muted)]">المستلم</p>
           {editing ? (
             <NumInput className="input" style={{ padding: "4px 8px" }} value={amount}
               onChange={setAmount} autoFocus />
           ) : (
-            <p className="text-xs font-bold profit tabular-nums" dir="ltr">+{fmt0(d.received)}</p>
+            <p className="text-[12.5px] font-bold profit tabular-nums" dir="ltr">+{fmt0(d.received)}</p>
           )}
         </div>
       </div>
@@ -867,17 +853,15 @@ export default function CompanyPage() {
   return (
     <div className="space-y-5 fade-in">
       {/* Header — trilingual identity */}
-      <div className="flex items-center gap-4 flex-wrap">
-        <button className="btn-ghost text-sm flex items-center gap-1" onClick={() => nav("/portfolio")}>
-          <ArrowRight size={15} /> المحفظة
-        </button>
+      <div className="flex items-center gap-2">
+        <button className="ico-b shrink-0" onClick={() => nav("/portfolio")} title="المحفظة" aria-label="العودة إلى المحفظة"><ArrowRight size={18} /></button>
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <CompanyLogo symbol={company.symbol} color={company.color} size={44} logoUrl={company.logo_url} />
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <ShariaBadge status={company.sharia_status} size={15} />
               {/* عنوان الصفحة لا نافذة — يبقى بمقاسه الأكبر المستقلّ. */}
-              <h2 className="text-lg font-bold text-[var(--ink)] truncate">{nameAr}</h2>
+              <h1 className="co-title">{nameAr}</h1>
               <span className="tag-b">{company.symbol}</span>
               {isOwner && (
                 <span className="relative shrink-0">
@@ -891,9 +875,9 @@ export default function CompanyPage() {
                       {/* طبقة إغلاق شفافة: أي ضغطة خارج القائمة تُغلقها. */}
                       <span className="fixed inset-0 z-30" onClick={() => setWatchOpen(false)} />
                       <div className="watch-menu menu-pop absolute z-40 top-full mt-1.5 end-0 w-56 rounded-xl shadow-xl overflow-hidden">
-                        <p className="px-3 py-2 text-[11px] font-bold text-[var(--ink-muted)]">قوائم غرفة التداول</p>
+                        <p className="px-3 py-2 text-[12.5px] font-bold text-[var(--ink-muted)]">قوائم غرفة التداول</p>
                         {groups.length === 0 && (
-                          <p className="px-3 pb-2.5 text-[11px] text-[var(--ink-muted)]">لا توجد قوائم بعد.</p>
+                          <p className="px-3 pb-2.5 text-[12.5px] text-[var(--ink-muted)]">لا توجد قوائم بعد.</p>
                         )}
                         {groups.map((g: any) => {
                           const on = memberOf.includes(g.id);
@@ -913,9 +897,9 @@ export default function CompanyPage() {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--ink-muted)]">
-              <span dir="ltr">{nameEn}</span>
-              {company.sector && <span className="tag-n">{company.sector}</span>}
+            <div className="flex items-center gap-2 mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
+              <span className="truncate" dir="ltr">{nameEn}</span>
+              {company.sector && <span className="shrink-0">{company.sector}</span>}
             </div>
           </div>
           {/* «عملية جديدة» علامةُ زائدٍ وحدَها، بالتصميم نفسِه، موازيةً للاسم
@@ -929,44 +913,36 @@ export default function CompanyPage() {
         </div>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="القيمة السوقية" value={fmt0(holding?.market_value)} sub={`المدفوع: ${fmt0(holding?.invested_amount)}`} icon={Activity} ic="ic-b" color="var(--chart-2)" cls="b" />
-        <Stat label="أرباح غير محققة" value={(up ? "+" : "") + fmt0(profit)} sub={(roi >= 0 ? "+" : "") + roi.toFixed(2) + "%"} icon={up ? TrendingUp : TrendingDown} ic={up ? "ic-g" : "ic-r"} color={up ? "var(--pos-ink)" : "var(--neg-ink)"} cls={up ? "g" : "r"} />
-        <Stat label="متوسط التكلفة" value={fmt(holding?.average_cost)} sub={`آخر سعر: ${fmt(holding?.last_price)}`} icon={Coins} ic="ic-v" color="var(--chart-4)" />
-        <Stat label="عدد الأسهم" value={fmt0(holding?.quantity)} sub={`أسهم مجانية: ${fmt(freeShares, 2)}`} icon={Layers} ic="ic-a" color="var(--warn-ink)" />
-      </div>
+      {/* المركزُ في صدر الصفحة: قيمتُه وربحُه، ثمّ ما بُني عليه — لوحٌ واحدٌ بدل أربع خانات (‏D1190) */}
+      <section className="hero" data-role="co-hero">
+        <div>
+          <small>القيمة السوقية</small>
+          <b className="hero-n" dir="ltr">{fmt0(holding?.market_value)}</b>
+          <p className="hero-g"><b dir="ltr" style={{ color: profit > 0 ? "var(--pos-on)" : profit < 0 ? "var(--neg-on)" : "var(--on)" }}>{(up ? "+" : "") + fmt0(profit)} ({(roi >= 0 ? "+" : "") + roi.toFixed(2)}%)</b> أرباح غير محققة</p>
+        </div>
+        <dl className="hero-s hero-s2">
+          {([["المدفوع", fmt0(holding?.invested_amount)], ["متوسط التكلفة", fmt(holding?.average_cost)], ["آخر سعر", fmt(holding?.last_price)],
+             ["عدد الأسهم", fmt0(holding?.quantity)], ["أسهم مجانية", fmt(freeShares, 2)]] as [string, string][]).map(([l, v]) => (
+            <div key={l}><dt>{l}</dt><dd><span dir="ltr">{v}</span></dd></div>
+          ))}
+        </dl>
+      </section>
 
       {/* ══ التبويبات: صفٌّ واحدٌ بلا إطار ══
           الحدُّ حول كلّ زرٍّ كان يصنع سبعةَ صناديقَ متجاورة فتبدو الشاشةُ
           مزدحمة. فالفاصلُ خطٌّ واحدٌ تحت الصفّ، والنشِطُ يُعلَّم بخطٍّ
           تحته ولونٍ — وهو العرفُ المهنيّ في التبويبات، وأخفُّ بصرياً. */}
-      <div className="flex items-stretch gap-0.5 sm:gap-1 border-b border-[var(--hairline)]"
-           role="tablist" aria-label="أقسام الشركة">
+      <Seg className="seg co-tabs" role="tablist" aria-label="أقسام الشركة">
         {TABS.map(t => {
           const on = tab === t.id;
           const isAi = Boolean((t as any).color);
           return (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              role="tab" aria-selected={on}
-              /* min-w-0 يسمح للنصّ بالانكماش داخل flex بدل أن يدفع الصفَّ
-                 إلى التمرير — بدونه يتجاوز العنصرُ عرضَ أبيه. */
-              className={clsx(
-                "flex-1 min-w-0 flex items-center justify-center gap-1",
-                "px-0.5 sm:px-2 py-2 text-[10.5px] sm:text-xs font-bold",
-                "border-b-2 -mb-px transition-colors whitespace-nowrap",
-                on ? "border-[var(--brand)]" : "border-transparent",
-                on ? (isAi ? "" : "text-[var(--brand-ink)]")
-                   : "text-[var(--ink-muted)] hover:text-[var(--ink)]")}>
-              {isAi && <Sparkles size={11} className={on ? "ai-star" : ""} />}
-              <span className={clsx("truncate", isAi && on && "ai-opinion-text")}>
-                <span className="sm:hidden">{t.short}</span>
-                <span className="hidden sm:inline">{t.label}</span>
-              </span>
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} role="tab" aria-selected={on} className={"seg-btn" + (on ? " on" : "")}>
+              <span className={isAi && on ? "ai-opinion-text" : undefined}><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></span>
             </button>
           );
         })}
-      </div>
+      </Seg>
 
       {tab === "overview" && (
         <>
@@ -982,28 +958,24 @@ export default function CompanyPage() {
         <MarketDepth symbol={company.symbol} />
         {/* ‏D666 (بأمر المالك: «أفتقد الأحداثَ الجوهرية — لا أراها»): في «نظرة عامة» تظهر عند فتح السهم */}
         <MaterialEvents symbol={company.symbol} />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:[&>*:only-child]:col-span-2">
           <div className="card">
             <p className="card-title mb-3">إنتاج السهم</p>
-            <div className="space-y-2 text-sm">
-              <div className="stat-row"><span className="stat-lbl">توزيعات</span><span className="stat-val profit">+{fmt0(prod?.dividends ?? 0)}</span></div>
-              <div className="stat-row"><span className="stat-lbl">حصيلة تصفية</span><span className="stat-val profit">+{fmt0(prod?.sale_proceeds ?? 0)}</span></div>
+            <div>
+              <div className="stat-row"><span className="stat-lbl">توزيعات</span><span className="stat-val profit" dir="ltr">+{fmt0(prod?.dividends ?? 0)}</span></div>
+              <div className="stat-row"><span className="stat-lbl">حصيلة تصفية</span><span className="stat-val profit" dir="ltr">+{fmt0(prod?.sale_proceeds ?? 0)}</span></div>
               <div className="stat-row"><span className="stat-lbl">ربح التصفية</span><span className="stat-val">{fmt0(prod?.sale_gains ?? 0)}</span></div>
               <div className="stat-row"><span className="stat-lbl">أسهم منحة</span><span className="stat-val">{fmt(prod?.bonus_shares ?? 0, 0)}</span></div>
               <div className="stat-row"><span className="stat-lbl">قيمة أسهم المنحة · ضمن القيمة السوقية</span><span className="stat-val">{fmt0(bonusSharesValue)}</span></div>
-                            <div className="border-t border-[var(--hairline)] pt-2.5 space-y-1.5">
+              <div className="pt-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="stat-lbl font-bold">استرداد رأس المال</span>
-                  <span className="stat-val" style={{ color: breakEvenReached ? "var(--pos-ink)" : "var(--chart-2)" }}>
-                    {fmt(capitalRecoveredPct, 0)}%
-                  </span>
+                  <span className="stat-lbl">استرداد رأس المال</span>
+                  <span className="stat-val" dir="ltr" style={{ color: breakEvenReached ? "var(--pos-ink)" : "var(--brand-ink)" }}>{fmt(capitalRecoveredPct, 0)}%</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden">
-                  <div className="h-1.5 rounded-full transition-all" style={{ width: `${capitalRecoveredPct}%`, background: breakEvenReached ? "var(--pos-ink)" : "var(--chart-1)" }} />
-                </div>
-                <p className="text-[11px] text-[var(--ink-muted)] tabular-nums" dir="ltr">
-                  {fmt0(stockProduction)} / {fmt0(invested)}
-                  {!breakEvenReached && <> · {fmt0(remainingToRecover)}</>}
+                <div className="bar-b"><i style={{ width: `${Math.min(100, capitalRecoveredPct)}%` }} /></div>
+                <p className="m-0 text-[13px] text-[var(--ink-muted)]">
+                  <b className="text-[var(--ink)]" dir="ltr">{fmt0(stockProduction)}</b> من <b className="text-[var(--ink)]" dir="ltr">{fmt0(invested)}</b>
+                  {!breakEvenReached && <> · المتبقّي <b className="text-[var(--ink)]" dir="ltr">{fmt0(remainingToRecover)}</b></>}
                 </p>
               </div>
             </div>

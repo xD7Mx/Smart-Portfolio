@@ -100,7 +100,7 @@ export default function WatchlistTab({ onOpen }: { onOpen: (symbol: string) => v
           {/* ‏D687: العنوانُ «غرفة التداول» في الصفحة فوق التبويبين — وهنا اسمُ القائمة المفتوحة */}
           <span className="text-[14px] font-semibold text-[var(--ink)] truncate">{active?.name || "—"}</span>
           <div className="ms-auto flex items-center gap-2">
-            <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">{rows.length} شركة</span>
+            <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{rows.length} شركة</span>
             {owner && rows.length > 0 && (
               <button onClick={() => setEditing(e => !e)} aria-label={editing ? "إنهاء التعديل" : "تعديل القائمة"}
                 className="w-8 h-8 grid place-items-center rounded-lg transition-colors"
@@ -165,7 +165,7 @@ function ScreenCard({ r, x, desk, onOpen, lifted, onRemove }: {
   const dec = typeof x.decision === "string" ? x.decision : null;
   const decInk = dec ? (DECISION_INK[dec] || "var(--ink-muted)") : "var(--ink-muted)";
   const chgBadge = (
-    <span data-role="chg" className="text-[9.5px] md:text-[12px] font-bold tabular-nums px-1 md:px-1.5 py-0.5 rounded-md whitespace-nowrap"
+    <span data-role="chg" className="text-[12px] md:text-[12px] font-bold tabular-nums px-1 md:px-1.5 py-0.5 rounded-md whitespace-nowrap"
       style={{ color: ink, background: `color-mix(in srgb, ${ink} 10%, transparent)` }}>
       {r.change_pct == null ? "—" : <>
         {desk && <span className="chg-arrow">{up ? "▲" : "▼"} </span>}
@@ -181,8 +181,8 @@ function ScreenCard({ r, x, desk, onOpen, lifted, onRemove }: {
         <span className={"flex items-start gap-1.5 md:gap-2.5 min-w-0" + (onRemove ? " pe-7" : "")}>
           <CompanyLogo symbol={r.symbol} size={desk ? 34 : 24} />
           <span className="min-w-0 flex-1">
-            <span data-role="name" className="text-[var(--ink)] text-[11px] md:text-[14px] font-semibold leading-[1.35] line-clamp-2 min-h-[2.7em] md:min-h-0 md:line-clamp-1">{r.name}</span>
-            <span className="block text-[9.5px] md:text-[10.5px] text-[var(--brand-ink)] tabular-nums mt-0.5">{r.symbol}</span>
+            <span data-role="name" className="text-[var(--ink)] text-[12.5px] md:text-[14px] font-semibold leading-[1.35] line-clamp-2 min-h-[2.7em] md:min-h-0 md:line-clamp-1">{r.name}</span>
+            <span className="block text-[12px] md:text-[12px] text-[var(--brand-ink)] tabular-nums mt-0.5">{r.symbol}</span>
           </span>
         </span>
         <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 md:gap-x-3 gap-y-1.5 md:gap-y-2.5 mt-2 md:mt-3">
@@ -193,15 +193,15 @@ function ScreenCard({ r, x, desk, onOpen, lifted, onRemove }: {
           </span>
           <span className="justify-self-center">{chgBadge}</span>
           <span className="col-span-2 border-t border-[var(--hairline)]" aria-hidden />
-          <span className="min-w-0 text-[9.5px] md:text-[11px] text-[var(--ink-muted)] leading-[1.4]">
+          <span className="min-w-0 text-[12px] md:text-[12.5px] text-[var(--ink-muted)] leading-[1.4]">
             <span className="block md:inline">العادل</span>{" "}
-            <span className="block md:inline text-[var(--ink)] font-semibold tabular-nums text-[10.5px] md:text-[11px]">{fv ? fv.toFixed(2) : "—"}</span>{" "}
+            <span className="block md:inline text-[var(--ink)] font-semibold tabular-nums text-[12px] md:text-[12.5px]">{fv ? fv.toFixed(2) : "—"}</span>{" "}
             {ups != null && fv != null && (
               <span className="block md:inline"><span className="tabular-nums" dir="ltr" style={{ color: ups >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>
                 {ups >= 0 ? "+" : ""}{ups.toFixed(1)}%</span></span>
             )}
           </span>
-          <span data-role="dec" className="justify-self-center text-[11.5px] font-bold whitespace-nowrap" style={{ color: decInk }}>{dec || "—"}</span>
+          <span data-role="dec" className="justify-self-center text-[12.5px] font-bold whitespace-nowrap" style={{ color: decInk }}>{dec || "—"}</span>
         </span>
       </button>
       {onRemove && (
@@ -264,7 +264,7 @@ function GroupSwitcher({ groups, active, owner, onSwitch }: {
       {open && (
         <div className="menu-pop absolute top-full mt-2 end-0 z-40 w-60 rounded-2xl overflow-hidden shadow-2xl"
           style={{ background: "var(--bg)", border: "1px solid var(--field-line)" }}>
-          <div className="px-3 pt-2.5 pb-1.5 text-[11px] text-[var(--ink-muted)]">القوائم</div>
+          <div className="px-3 pt-2.5 pb-1.5 text-[12.5px] text-[var(--ink-muted)]">القوائم</div>
           <div className="max-h-72 overflow-auto">
             {groups.map((g) => {
               const isActive = active?.id === g.id;
@@ -294,7 +294,7 @@ function GroupSwitcher({ groups, active, owner, onSwitch }: {
                   <button onClick={() => { onSwitch(g.id); setOpen(false); }} className="flex items-center gap-2.5 flex-1 min-w-0 text-start">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: g.color }} />
                     <span className="text-[13px] text-[var(--ink)] truncate flex-1">{g.name}</span>
-                    {g.is_default && <span className="text-[9.5px] text-[var(--ink-muted)] shrink-0">افتراضية</span>}
+                    {g.is_default && <span className="text-[12px] text-[var(--ink-muted)] shrink-0">افتراضية</span>}
                     {isActive && <Check size={15} className="text-[var(--brand-ink)] shrink-0" />}
                   </button>
                   {owner && (
@@ -366,7 +366,7 @@ function WatchlistAdd({ onPick, existing }: { onPick: (c: any) => void; existing
               className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-[var(--field)] text-start transition-colors">
               <CompanyLogo symbol={c.symbol} size={26} />
               <span className="text-[var(--ink)] text-[13px] font-semibold flex-1 truncate">{c.name_ar || c.name}</span>
-              <span className="tag-b" style={{ fontSize: 10 }}>{c.symbol}</span>
+              <span className="tag-b" style={{ fontSize: 11.5 }}>{c.symbol}</span>
               <Plus size={14} className="text-[var(--pos-ink)] shrink-0" />
             </button>
           ))}

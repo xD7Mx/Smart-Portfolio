@@ -39,13 +39,13 @@ export default function TasiStarsPanel({ data, loading, onPick }: { data: any; l
   const s = data.summary || {};
   const stat = (label: string, v: any) => (
     <div className="rounded-xl border border-[var(--hairline)] px-3 py-2 min-w-0">
-      <div className="text-[11px] text-[var(--ink-muted)] truncate">{label}</div>
+      <div className="text-[12.5px] text-[var(--ink-muted)] truncate">{label}</div>
       <div className={"text-lg font-bold tabular-nums " + tone(v)} dir="ltr">{pct(v)}</div>
     </div>
   );
   const info = (label: string, v: string) => (
     <div className="rounded-xl border border-[var(--hairline)] px-3 py-2 min-w-0">
-      <div className="text-[11px] text-[var(--ink-muted)] truncate">{label}</div>
+      <div className="text-[12.5px] text-[var(--ink-muted)] truncate">{label}</div>
       <div className="text-[13px] font-semibold text-[var(--ink)] truncate">{v}</div>
     </div>
   );
@@ -61,7 +61,7 @@ export default function TasiStarsPanel({ data, loading, onPick }: { data: any; l
         {stat("تاسي", s.tasi_total)}
       </div>
       <div>
-        <div className="flex items-center gap-3 text-[11px] text-[var(--ink-muted)]">
+        <div className="flex items-center gap-3 text-[12.5px] text-[var(--ink-muted)]">
           <span className="flex items-center gap-1"><span className="w-2.5 h-0.5 inline-block" style={{ background: "var(--brand-ink)" }} />نجوم تاسي</span>
           <span className="flex items-center gap-1"><span className="w-2.5 h-0.5 inline-block" style={{ background: "var(--ink-muted)" }} />تاسي</span>
         </div>
@@ -74,7 +74,7 @@ export default function TasiStarsPanel({ data, loading, onPick }: { data: any; l
         {info("الأوزان", data.weighting || "متساوية")}
       </div>
       <div className="divide-y divide-[var(--hairline)]">
-        <div className="grid grid-cols-[1fr_auto_auto] gap-3 py-1.5 text-[11px] text-[var(--ink-muted)]">
+        <div className="grid grid-cols-[1fr_auto_auto] gap-3 py-1.5 text-[12.5px] text-[var(--ink-muted)]">
           <span>الاسم</span><span className="w-14 text-center">مكرّر الربحية</span><span className="w-14 text-center">إلى العادل</span>
         </div>
         {data.members.map((m: any) => (
@@ -84,7 +84,7 @@ export default function TasiStarsPanel({ data, loading, onPick }: { data: any; l
               <CompanyLogo symbol={m.symbol} size={24} />
               <span className="min-w-0">
                 <span className="block text-[13px] font-semibold text-[var(--ink)] truncate">{m.name}</span>
-                <span className="block text-[11px] text-[var(--ink-muted)] tabular-nums" dir="ltr">{m.symbol}</span>
+                <span className="block text-[12.5px] text-[var(--ink-muted)] tabular-nums" dir="ltr">{m.symbol}</span>
               </span>
             </span>
             <span className="w-14 text-center text-[13px] font-bold tabular-nums text-[var(--ink)]" dir="ltr">

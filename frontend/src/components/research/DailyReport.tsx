@@ -8,6 +8,7 @@
    ‏D815 (المالك 2026-11-24): «التقريرُ اليوميّ على الجوال يجب أن يظهر كما يظهر على الكمبيوتر» — كانت الورقةُ تلتفّ عموداً واحداً تحت 820px
    (وسائطُ الشاشة الضيّقة في ورقة الخادم) فتختلف هيئتُها. فالإطارُ يُرسم دائماً بعرض الحاسوب (‏PAPER_W) فتبقى الصفحاتُ الأربعُ بأعمدتها
    وجداولها ورسومها كما هي، ويُصغَّر كلُّه بنسبةٍ واحدةٍ ليسع الشاشة — والقرصُ بالإصبعين يكبّره للقراءة. */
+import Seg from "../common/Seg";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileText, RefreshCw, Check, Maximize2 } from "lucide-react";
@@ -182,7 +183,7 @@ export default function DailyReport() {
       </div>
 
       {/* ‏D788: لأيّ محفظة — أو بلا محفظة، أو المحافظُ مجتمعةً */}
-      {!member && <div className="seg inline-flex rl-pf" role="group" aria-label="محفظةُ التقرير" data-role="rl-pf">
+      {!member && <Seg className="seg inline-flex rl-pf" role="group" aria-label="محفظةُ التقرير" data-role="rl-pf">
         <button type="button" className={"seg-btn chip" + (cur === "none" ? " on" : "")} aria-pressed={cur === "none"} onClick={() => setPf("none")} data-v="none">بلا محفظة</button>
         {live.length > 1 && (
           <button type="button" className={"seg-btn chip" + (cur === "all" ? " on" : "")} aria-pressed={cur === "all"} onClick={() => setPf("all")} data-v="all">كلّ المحافظ</button>
@@ -191,7 +192,7 @@ export default function DailyReport() {
           <button key={p.id} type="button" className={"seg-btn chip" + (cur === String(p.id) ? " on" : "")} aria-pressed={cur === String(p.id)}
             onClick={() => setPf(String(p.id))} data-v={String(p.id)}>{p.name}</button>
         ))}
-      </div>}
+      </Seg>}
       {head.data?.market_only && cur === "all" && (
         <p className="sq-muted" data-role="rl-pf-note">لم يُكتب تقريرُ المحافظ مجتمعةً لهذا اليوم — صفحاتُ السوق وحدها، ويُكتب من جلسة اليوم.</p>
       )}

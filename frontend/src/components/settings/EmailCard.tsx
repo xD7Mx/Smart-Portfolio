@@ -25,7 +25,7 @@ export default function EmailCard({ me }: { me: any }) {
   const form = !has || open;
   return (
     <div className="card email-card" data-role="email-card">
-      <label className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-3"><Mail size={14} /> البريد الإلكتروني</label>
+      <label className="text-[12.5px] font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-3"><Mail size={14} /> البريد الإلكتروني</label>
       {has ? (
         <div className="email-now">
           <b dir="ltr" className="text-[var(--ink)]">{me.email}</b>
@@ -56,7 +56,7 @@ export default function EmailCard({ me }: { me: any }) {
           </form>
         </div>
       </div>
-      {msg && <p className={"text-xs mt-2 " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
+      {msg && <p className={"text-[12.5px] mt-2 " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
     </div>
   );
 }

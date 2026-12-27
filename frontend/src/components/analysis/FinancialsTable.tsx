@@ -1,6 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { marketApi } from "../../services/api";
+import Seg from "../common/Seg";
 import clsx from "clsx";
 
 /* تاريخُ الإقفال بصيغة التطبيق نفسها (يوم/شهر/سنة) — هي المستعملة في
@@ -32,12 +33,12 @@ const brief = (n: number) => {
 const pctOf = (v: number) => `${(v > 2.5 ? v : v * 100).toFixed(1)}%`;
 
 function Light({ change, invert = false }: { change: number | null; invert?: boolean }) {
-  if (change == null) return <span className="text-[var(--ink-muted)] text-xs">—</span>;
+  if (change == null) return <span className="text-[var(--ink-muted)] text-[12.5px]">—</span>;
   const good = invert ? change <= 0 : change >= 0;
   const strong = Math.abs(change) >= 5;
   const color = good ? (strong ? "var(--pos-ink)" : "var(--pos-ink)") : (strong ? "var(--neg-ink)" : "var(--warn-ink)");
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs" style={{ color }}>
+    <span className="inline-flex items-center gap-1.5 text-[12.5px]" style={{ color }}>
       <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
       {(change >= 0 ? "+" : "") + change.toFixed(1)}%
     </span>
@@ -63,26 +64,18 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
     retry: 0,
   });
 
-  const Switch = () => (
-    <div className="flex items-center gap-1 shrink-0" role="group" aria-label="دورية القوائم">
+  const sw = (
+    <Seg className="seg inline-flex shrink-0" role="group" aria-label="دورية القوائم">
       {([["annual", "سنوي"], ["quarterly", "ربع سنوي"]] as const).map(([k, label]) => (
-        <button key={k} type="button" onClick={() => setFreq(k)}
-                aria-pressed={freq === k}
-                className="text-[11px] font-bold rounded-lg px-2.5 py-1"
-                style={{
-                  background: freq === k ? "var(--tag-agm)" : "var(--field)",
-                  color: freq === k ? "var(--tag-ink)" : "var(--ink-muted)",
-                }}>
-          {label}
-        </button>
+        <button key={k} type="button" onClick={() => setFreq(k)} aria-pressed={freq === k} className={"seg-btn" + (freq === k ? " on" : "")}>{label}</button>
       ))}
-    </div>
+    </Seg>
   );
 
   if (isLoading) return (
     <div className="card">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="card-title">البيانات المالية</h3><Switch />
+        <h3 className="card-title">البيانات المالية</h3>{sw}
       </div>
       <div className="h-40 skeleton" />
     </div>
@@ -92,7 +85,7 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
   if (!data || !data.periods || !data.periods.length) return (
     <div className="card">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="card-title">البيانات المالية</h3><Switch />
+        <h3 className="card-title">البيانات المالية</h3>{sw}
       </div>
       <div className="py-8 text-center text-[var(--ink-muted)] text-sm">
         {freq === "quarterly"
@@ -160,11 +153,11 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
         والتطبيقُ سجلٌّ رسميٌّ لا مدوّنة — لا حواشيَ ولا تبريرات. */}
     <div className="flex items-center justify-between gap-2 mb-3">
       <h3 className="card-title">البيانات المالية</h3>
-      <Switch />
+      {sw}
     </div>
     {data.kind === "net_income_only" && (
       /* صدقٌ في التسمية: هذه نتيجةُ ربعٍ لا قائمةٌ كاملة. */
-      <p className="mb-2 text-[11px] text-[var(--ink-muted)]">
+      <p className="mb-2 text-[12.5px] text-[var(--ink-muted)]">
         نتيجةُ الربع المعلَنة — صافي الربح دون بقيّة بنود القوائم
       </p>
     )}
@@ -198,7 +191,7 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
                       العمودُ مكسوراً. فصارت العلامةُ مُطلَقةً على الحافّة،
                       والاسمُ وحده هو ما يُوسَّط. */}
                   <div className="relative flex items-center justify-center mb-1.5">
-                    <span className="text-[11px] text-[var(--ink)] text-center">{row.label}</span>
+                    <span className="text-[12.5px] text-[var(--ink)] text-center">{row.label}</span>
                     <span className="absolute inset-inline-start-0" style={{ insetInlineStart: 0 }}>
                       <Light change={ch[row.field] ?? null} invert={row.invert} />
                     </span>
@@ -219,7 +212,7 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
                               إلى اليمين فتغلب الوراثة من الأب المُوسَّط.
                               قِيس الانحراف قبلها: ‏28px في كل خانة —
                               والرقم تحته على المحور، فيبدو العمود مائلاً. */}
-                          <div className="text-center text-[9.5px] text-[var(--ink-muted)] leading-tight tabular-nums"
+                          <div className="text-center text-[12px] text-[var(--ink-muted)] leading-tight tabular-nums"
                             dir="ltr">{head}</div>
                           <div className="text-center text-[12px] tabular-nums text-[var(--ink)] leading-tight mt-0.5">
                             {v == null ? "—" : row.pct ? pctOf(v) : row.ratio ? v.toFixed(2) : brief(v)}
@@ -317,7 +310,7 @@ export default function FinancialsTable({ symbol }: { symbol: string }) {
           {data.verdict || "بيانات متاحة"}
         </span>
         {data.investment_phase === true && (
-          <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+          <span className="shrink-0 text-[12px] font-bold px-1.5 py-0.5 rounded-md"
                 style={{ background: "rgb(0 0 0 / .18)" }}>
             مرحلة توسّع
           </span>

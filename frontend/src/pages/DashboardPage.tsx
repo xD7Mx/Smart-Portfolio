@@ -3,6 +3,7 @@
  * pre-built "الرئيسي" grid view and three content tabs (أخبار المحفظة /
  * مفكرة المحفظة / التنبيهات) that replaced the removed اليومي tab.
  */
+import Seg from "../components/common/Seg";
 import React, { useState } from "react";
 import { GridLayout, useContainerWidth, verticalCompactor } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
@@ -96,7 +97,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5 fade-in">
       <div>
-        <h1 className="text-2xl font-medium text-[var(--ink)]">لوحة التحكم</h1>
+        <h1 className="pg-t">لوحة التحكم</h1>
         <p className="text-[var(--ink-muted)] text-sm mt-0.5">نظرة شاملة على محفظتك</p>
       </div>
 
@@ -104,7 +105,7 @@ export default function DashboardPage() {
       <div className="flex items-center gap-2 flex-wrap">
         <LayoutGrid size={14} className="text-[var(--ink-muted)]" />
         {/* مبدّلٌ واحدٌ في التطبيق — لغةُ `.seg` نفسُها (D202). */}
-        <div className="seg inline-flex w-fit flex-wrap">
+        <Seg className="seg inline-flex w-fit flex-wrap">
           {Object.entries(layouts).map(([id, l]) => {
             const on = activeTab === "default" && activeLayout === id;
             return (
@@ -121,7 +122,7 @@ export default function DashboardPage() {
               {t.name}
             </button>
           ))}
-        </div>
+        </Seg>
       </div>
 
       {ExtraTabContent && <ExtraTabContent />}

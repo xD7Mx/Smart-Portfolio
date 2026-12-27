@@ -31,9 +31,9 @@ export default function UpdateToast() {
         <RefreshCw size={18} className={"text-[var(--brand-ink)] shrink-0 " + (busy ? "animate-spin" : "")} />
         <div className="flex-1 min-w-0">
           <p className="text-[13px] font-bold update-toast-title">نسخة جديدة جاهزة</p>
-          <p className="text-[11px] text-[var(--ink-muted)]">اضغط للتحديث — لن تفقد أي بيانات.</p>
+          <p className="text-[12.5px] text-[var(--ink-muted)]">اضغط للتحديث — لن تفقد أي بيانات.</p>
         </div>
-        <button onClick={apply} disabled={busy} className="btn-primary !py-1.5 !px-3 !text-xs shrink-0">
+        <button onClick={apply} disabled={busy} className="btn-primary !py-1.5 !px-3 !text-[12.5px] shrink-0">
           {busy ? "…" : "تحديث"}
         </button>
         <button onClick={() => setReg(null)} className="chat-tool p-1 rounded-lg shrink-0" title="لاحقاً">

@@ -92,7 +92,7 @@ export default function AccountsPanel() {
   return (
     <div className="card space-y-4 acc-panel" data-role="accounts-panel">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="text-base font-bold text-[var(--ink)] flex items-center gap-2"><Users size={18} className="text-[var(--brand-ink)]" /> الحسابات</h2>
+        <h2 className="card-title">الحسابات</h2>
         <button type="button" className="btn-primary flex items-center gap-2"
                 onClick={() => { setMsg(null); setAct({ kind: "new" }); setF1(""); setF2(""); setF3(""); }}
                 disabled={used >= conf.max_members}>
@@ -103,8 +103,8 @@ export default function AccountsPanel() {
       <div className="acc-config">
         <div className="acc-config-row">
           <div>
-            <div className="text-sm font-bold text-[var(--ink)]">التسجيلُ من صفحة الزائر</div>
-            <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+            <div className="st-t">التسجيلُ من صفحة الزائر</div>
+            <div className="text-[12.5px] text-[var(--ink-muted)] mt-0.5">
               {data?.signup_open_now ? "زرُّ «إنشاء حساب» ظاهرٌ للزوّار الآن" : used >= conf.max_members ? "اكتمل العدد — الزرُّ مخفيّ" : "مغلق — الزرُّ مخفيّ"}
             </div>
           </div>
@@ -112,8 +112,8 @@ export default function AccountsPanel() {
         </div>
         <div className="acc-config-row">
           <div>
-            <div className="text-sm font-bold text-[var(--ink)]">الحدُّ الأقصى للحسابات</div>
-            <div className="text-xs text-[var(--ink-muted)] mt-0.5">المستعمَل <b className="text-[var(--ink)]">{used}</b> من <b className="text-[var(--ink)]">{conf.max_members}</b> — والأعلى {hardMax} حمايةً لذاكرة الخادم</div>
+            <div className="st-t">الحدُّ الأقصى للحسابات</div>
+            <div className="text-[12.5px] text-[var(--ink-muted)] mt-0.5">المستعمَل <b className="text-[var(--ink)]">{used}</b> من <b className="text-[var(--ink)]">{conf.max_members}</b> — والأعلى {hardMax} حمايةً لذاكرة الخادم</div>
           </div>
           <div className="acc-stepper" role="group" aria-label="الحد الأقصى">
             <button type="button" aria-label="إنقاص" disabled={conf.max_members <= Math.max(1, used)} onClick={() => cfg.mutate({ max_members: conf.max_members - 1 })}>−</button>
@@ -123,10 +123,10 @@ export default function AccountsPanel() {
         </div>
       </div>
 
-      {msg && msg.acc == null && <p className={"text-xs " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
+      {msg && msg.acc == null && <p className={"text-[12.5px] " + (msg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")} role="status">{msg.text}</p>}
 
       {isLoading ? <div className="page-wait" aria-busy="true" /> : accounts.length === 0 ? (
-        <p className="text-sm text-[var(--ink-muted)]">لا حساباتٍ بعد.</p>
+        <p className="text-sm text-[var(--ink-muted)]">لا توجد حسابات حالياً.</p>
       ) : (
         <ul className="acc-list">
           {accounts.map(a => (

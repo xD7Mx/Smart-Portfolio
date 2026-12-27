@@ -20,8 +20,7 @@ export default function PortfolioScopeBadge() {
 
   if (unified) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold pill-o"
-        style={{ background: "transparent", border: "1px solid var(--hairline)", color: "var(--brand-ink)" }}>
+      <span className="inline-flex items-center gap-2 text-[14px] font-bold text-[var(--brand-ink)]">
         مجمّع — كل المحافظ
       </span>
     );
@@ -32,8 +31,7 @@ export default function PortfolioScopeBadge() {
   if (!active) return null;
 
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold text-[var(--ink)]"
-      style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
+    <span className="inline-flex items-center gap-2 text-[14px] font-bold text-[var(--ink)]">
       <span className="w-2 h-2 rounded-full" style={{ background: active.color || "var(--chart-1)" }} />
       {active.name}
     </span>

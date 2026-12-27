@@ -1,3 +1,4 @@
+import Seg from "../common/Seg";
 import React from "react";
 
 /* ══ صورتان للتوزيع تتحرّكان مع الجدول ══ (بأمر المالك · D191)
@@ -70,7 +71,7 @@ export default function AllocationCharts(
 
   if (!total) {
     return (
-      <div className="text-[11.5px] text-[var(--ink-muted)] py-3">
+      <div className="text-[12.5px] text-[var(--ink-muted)] py-3">
         {mode === "target" ? "لا أوزانَ مستهدفة بعد" : "لا قيمَ سوقية بعد"}
       </div>
     );
@@ -87,18 +88,16 @@ export default function AllocationCharts(
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-[10px] font-bold tracking-[0.06em] text-[var(--ink-muted)]">
-          توزيع القطاعات
-        </p>
+        <h2 className="card-title">توزيع القطاعات</h2>
         {/* مبدّلٌ بلغة التطبيق نفسِها — لا تصميمٌ ثالثٌ لهذه البطاقة (D202). */}
-        <div className="seg inline-flex w-fit">
+        <Seg className="seg inline-flex w-fit">
           {([["current", "الحالي"], ["target", "المستهدف"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k}
               className={"seg-btn whitespace-nowrap" + (mode === k ? " on" : "")}>
               {label}
             </button>
           ))}
-        </div>
+        </Seg>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
@@ -118,12 +117,12 @@ export default function AllocationCharts(
             WebkitMask: "radial-gradient(circle, transparent 46%, #000 47%)",
             mask: "radial-gradient(circle, transparent 46%, #000 47%)",
           }} />
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 max-w-[260px] space-y-1.5">
             {parts.map(p => (
-              <div key={p.key} className="flex items-center gap-1.5 text-[11px]">
-                <span className="shrink-0 rounded-sm" style={{ width: 8, height: 8, background: p.color }} />
+              <div key={p.key} className="flex items-center gap-2 text-[13px] font-semibold">
+                <span className="shrink-0 rounded-full" style={{ width: 9, height: 9, background: p.color }} />
                 <span className="text-[var(--ink)] truncate">{p.key}</span>
-                <span className="tabular-nums text-[var(--ink-muted)] ms-auto" dir="ltr">
+                <span className="tabular-nums font-extrabold text-[var(--ink)] ms-auto" dir="ltr">
                   {pct(p.value, total).toFixed(1)}%
                 </span>
               </div>
@@ -132,16 +131,12 @@ export default function AllocationCharts(
         </div>
 
         {/* ── الشركات: كلُّها، ومن طالت قائمتُه فالبطاقةُ تمرّر ── */}
-        <div className="space-y-1.5 max-h-[260px] overflow-y-auto pe-1">
+        <div className="space-y-2.5 max-h-[300px] overflow-y-auto pe-1">
           {companies.map(({ r, w }) => (
-            <div key={r.company_id} className="flex items-center gap-2 text-[11px]">
+            <div key={r.company_id} className="flex items-center gap-2.5 text-[13px] font-semibold">
               <span className="text-[var(--ink)] truncate" style={{ width: "38%" }}>{r.name}</span>
-              <span className="flex-1 h-1.5 rounded-full" style={{ background: "var(--surface)" }}>
-                <span className="block h-1.5 rounded-full"
-                      style={{ width: `${top > 0 ? (w / top) * 100 : 0}%`,
-                               background: "var(--brand-ink)" }} />
-              </span>
-              <span className="tabular-nums text-[var(--ink-muted)] shrink-0" dir="ltr"
+              <span className="bar-b flex-1"><i style={{ width: `${top > 0 ? (w / top) * 100 : 0}%` }} /></span>
+              <span className="tabular-nums font-extrabold text-[var(--ink)] shrink-0" dir="ltr"
                     style={{ width: 44, textAlign: "end" }}>
                 {pct(w, total).toFixed(1)}%
               </span>

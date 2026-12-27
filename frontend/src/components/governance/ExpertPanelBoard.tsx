@@ -25,7 +25,7 @@ const TONE: Record<string, string> = {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[10px] font-bold tracking-[0.06em] text-[var(--ink-muted)] mb-2">
+    <p className="text-[12px] font-bold tracking-[0.06em] text-[var(--ink-muted)] mb-2">
       {children}
     </p>
   );
@@ -47,7 +47,7 @@ export default function ExpertPanelBoard({ panel }: { panel: any[] }) {
               عمودَه بمحتواه وحدَه — فلا تتحاذى الأرقامُ ولا الأحكام، وتُقرأ
               الجدولةُ اهتزازاً. والشبكةُ الواحدة تقيس العمودَ بأعرض ما فيه
               فتصطفّ الأعمدةُ الأربعةُ عبر الصفوف كلِّها. */}
-          <div className="grid items-baseline gap-x-3 text-[11.5px]"
+          <div className="grid items-baseline gap-x-3 text-[12.5px]"
                style={{ gridTemplateColumns: "2px minmax(0,1fr) auto auto" }}>
             {readings.map((e: any, i: number) => {
               const c = TONE[e.tone] || "var(--ink-muted)";
@@ -76,7 +76,7 @@ export default function ExpertPanelBoard({ panel }: { panel: any[] }) {
             {drivers.map((e: any, i: number) => {
               const c = TONE[e.tone] || "var(--ink-muted)";
               return (
-                <div key={i} className="flex items-start gap-2.5 text-[11.5px] leading-relaxed">
+                <div key={i} className="flex items-start gap-2.5 text-[12.5px] leading-relaxed">
                   <span className="w-[2px] self-stretch rounded-full shrink-0 mt-0.5"
                         style={{ background: c, opacity: 0.75 }} />
                   <span className="text-[var(--ink)]">{e.verdict}</span>

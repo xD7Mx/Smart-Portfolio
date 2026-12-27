@@ -36,9 +36,8 @@ export default function QuarterReport({ symbol }: { symbol: string }) {
     ...(cat?.quarters || []).map((q: string) => ({ asOf: q, kind: "quarter" as const, type: "ربع سنوي", label: `نتائج ${qName(q)}` })),
   ].sort((a, b) => (a.asOf < b.asOf ? 1 : a.asOf > b.asOf ? -1 : a.kind === "annual" ? -1 : 1));
   return (
-    <div className="card p-0">
+    <div className="card !p-0">
       <div className="flex items-center gap-2 p-4 border-b border-[var(--hairline)]">
-        <FileText size={16} className="text-[var(--brand-ink)]" />
         <h2 className="card-title">تقارير الشركة</h2>
       </div>
       {!items.length ? (
@@ -49,17 +48,17 @@ export default function QuarterReport({ symbol }: { symbol: string }) {
         <>
           <div className="md:hidden p-3 space-y-2.5">
             {items.map(it => (
-              <div key={it.kind + it.asOf} className="rounded-xl border border-[var(--hairline)] panel p-3.5">
+              <div key={it.kind + it.asOf} className="sub">
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="tag-b">{it.type}</span>
-                  <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">{it.asOf}</span>
+                  <span className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">{it.asOf}</span>
                 </div>
                 <p className="text-[var(--ink)] text-sm font-semibold mb-3">{it.label}</p>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setOpen(it)} className="btn-ghost flex-1 justify-center !py-2 text-xs">
+                  <button onClick={() => setOpen(it)} className="btn-ghost flex-1 justify-center !py-2 text-[12.5px]">
                     <Eye size={14} /> عرض
                   </button>
-                  <button onClick={() => setOpen({ ...it, download: true })} className="btn-ghost flex-1 justify-center !py-2 text-xs">
+                  <button onClick={() => setOpen({ ...it, download: true })} className="btn-ghost flex-1 justify-center !py-2 text-[12.5px]">
                     <Download size={14} /> تحميل
                   </button>
                 </div>

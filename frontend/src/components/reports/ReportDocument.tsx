@@ -67,10 +67,10 @@ const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <div style={{ color: "#fff", fontSize: 22, fontWeight: 500 }}>المحفظة الذكية</div>
-            <div style={{ color: GOLD_L, fontSize: 11.5, fontWeight: 300, marginTop: 2 }}>تقرير أداء المحفظة الاستثمارية</div>
+            <div style={{ color: GOLD_L, fontSize: 11.5, fontWeight: 400, marginTop: 2 }}>تقرير أداء المحفظة الاستثمارية</div>
           </div>
           <div style={{ textAlign: "left", color: ON_NAVY, fontSize: 11 }}>
-            <div>الفترة: <span style={{ color: "#fff", fontWeight: 300 }}>{data.period || ""}</span></div>
+            <div>الفترة: <span style={{ color: "#fff", fontWeight: 400 }}>{data.period || ""}</span></div>
             <div style={{ marginTop: 3 }}>تاريخ الإصدار: {genText}</div>
           </div>
         </div>
@@ -116,9 +116,9 @@ const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>
             ];
           })().map(k => (
             <div key={k.l} style={{ border: "1px solid #e4dcc2", borderRadius: 8, padding: "10px 12px", background: "#fff" }}>
-              <div style={{ fontSize: 10, color: PAPER_MUTED, fontWeight: 300 }}>{k.l}</div>
+              <div style={{ fontSize: 11.5, color: PAPER_MUTED, fontWeight: 400 }}>{k.l}</div>
               {/* الرقمُ وإشارتُه معزولان يساراً-يميناً: في سطرٍ عربيّ كانت «+» تُطبع بعد الرقم (D479) */}
-              <div style={{ fontSize: 16, fontWeight: 300, color: k.c, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+              <div style={{ fontSize: 16, fontWeight: 400, color: k.c, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
                 <bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>{k.v}</bdi>
               </div>
             </div>
@@ -163,7 +163,7 @@ const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>
               <tbody>
                 {data.positions.map((p, i) => (
                   <tr key={p.symbol} style={{ background: i % 2 ? "#f6f2e4" : "#fff", borderBottom: "1px solid #e9e2cc" }}>
-                    <td style={{ padding: "6px 10px", fontWeight: 300 }}>{p.name}</td>
+                    <td style={{ padding: "6px 10px", fontWeight: 400 }}>{p.name}</td>
                     <td style={{ padding: "6px 10px", color: PAPER_MUTED }}>{p.symbol}</td>
                     <td style={{ padding: "6px 10px", fontVariantNumeric: "tabular-nums" }}>{money(p.shares)}</td>
                     <td style={{ padding: "6px 10px", fontVariantNumeric: "tabular-nums" }}>{money(p.market_value)}</td>
@@ -187,7 +187,7 @@ const ReportDocument = React.forwardRef<HTMLDivElement, { data: ReportDocData }>
               التحليل الشامل
             </div>
             {data.overall_score != null && (
-              <div style={{ fontSize: 11, fontWeight: 300, color: NAVY, background: "#f6f2e4", border: `1px solid ${GOLD}`, borderRadius: 999, padding: "3px 12px" }}>
+              <div style={{ fontSize: 11, fontWeight: 400, color: NAVY, background: "#f6f2e4", border: `1px solid ${GOLD}`, borderRadius: 999, padding: "3px 12px" }}>
                 التقييم العام {data.overall_score}/100
               </div>
             )}

@@ -19,26 +19,26 @@ export default function EventCard({ symbol, name, tag, title, date, meta, href, 
 }) {
   const nm = name || (symbol ? lookupCompany(symbol)?.name_ar : null);
   const body = (
-    <div className="event-item flex items-center gap-3 p-2.5 rounded-xl transition-colors">
+    <div className="event-item flex items-start gap-3">
       {/* ‏D667: بندٌ لا شركةَ له (تقريرٌ اقتصاديّ · إعلانٌ عامّ) تملأ علامةُ التطبيق مكانَ شعاره — لا فراغَ يكسر المحاذاة */}
-      <span className="shrink-0">{symbol ? <CompanyLogo symbol={symbol} size={32} /> : <Logo size={32} flat />}</span>
+      <span className="shrink-0">{symbol ? <CompanyLogo symbol={symbol} size={38} /> : <Logo size={38} flat />}</span>
       <div className="min-w-0 flex-1 space-y-1">
         <span className="ev-tag inline-block" style={{ background: tag.bg, color: tag.fg || "var(--tag-ink)" }}>{tag.label}</span>
         {(nm || symbol) && (
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             {nm && <span className="text-[var(--ink-muted)] text-[12px] font-semibold truncate">{nm}</span>}
-            {symbol && <span className="tag-b shrink-0" style={{ fontSize: 10 }}>{symbol}</span>}
+            {symbol && <span className="tag-b shrink-0" style={{ fontSize: 11.5 }}>{symbol}</span>}
           </div>
         )}
         <div className="flex items-baseline gap-2">
-          <p className="flex-1 min-w-0 text-[var(--ink)] text-[13px] font-semibold leading-snug">{title}</p>
-          <span className="shrink-0 text-[var(--ink-muted)] text-[11px] tabular-nums">{fmtCardDate(date)}</span>
+          <p className="flex-1 min-w-0 text-[var(--ink)] text-[15px] font-bold leading-relaxed">{title}</p>
+          <span className="shrink-0 text-[var(--ink-muted)] text-[12.5px] tabular-nums">{fmtCardDate(date)}</span>
         </div>
-        {meta ? <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-[11px] text-[var(--ink-muted)]">{meta}</div> : null}
+        {meta ? <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-[12.5px] text-[var(--ink-muted)]">{meta}</div> : null}
       </div>
     </div>
   );
-  const cls = "w-full text-start block min-h-[32px] active:scale-[.995] transition-transform";
+  const cls = "row-l row-t w-full text-start";
   if (href) return <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{body}</a>;
   if (onClick) return <button onClick={onClick} className={cls}>{body}</button>;
   return <div className={cls}>{body}</div>;

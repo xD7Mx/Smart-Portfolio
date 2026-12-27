@@ -32,7 +32,7 @@ const N = ({ v, c }: { v: string; c?: string }) => (
   <bdi dir="ltr" style={{ unicodeBidi: "isolate", color: c, fontVariantNumeric: "tabular-nums" }}>{v}</bdi>
 );
 const th: React.CSSProperties = { padding: "7px 8px", textAlign: "start", fontWeight: 500 };
-const td: React.CSSProperties = { padding: "6px 8px", fontWeight: 300 };
+const td: React.CSSProperties = { padding: "6px 8px", fontWeight: 400 };
 
 const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({ data: r }, ref) => {
   const h = r?.header;
@@ -86,11 +86,11 @@ const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <div style={{ color: "#fff", fontSize: 22, fontWeight: 500 }}>المحفظة الذكية</div>
-            <div style={{ color: GOLD_L, fontSize: 11.5, fontWeight: 300, marginTop: 2 }}>تقرير نتائج الشركة</div>
+            <div style={{ color: GOLD_L, fontSize: 11.5, fontWeight: 400, marginTop: 2 }}>تقرير نتائج الشركة</div>
           </div>
           <div style={{ textAlign: "left", color: ON_NAVY, fontSize: 11 }}>
             <div style={{ color: "#fff", fontSize: 14, fontWeight: 500 }}>{r?.name || r?.symbol} <N v={String(r?.symbol || "")} /></div>
-            <div style={{ marginTop: 3 }}>الفترة: <span style={{ color: "#fff", fontWeight: 300 }}>{period}</span></div>
+            <div style={{ marginTop: 3 }}>الفترة: <span style={{ color: "#fff", fontWeight: 400 }}>{period}</span></div>
           </div>
         </div>
       </div>
@@ -101,7 +101,7 @@ const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
             {tiles.map(k => (
               <div key={k.l} style={{ border: `1px solid ${CARD_LINE}`, borderRadius: 8, padding: "10px 12px", background: "#fff" }}>
-                <div style={{ fontSize: 10, color: MUTED, fontWeight: 300 }}>{k.l}</div>
+                <div style={{ fontSize: 11.5, color: MUTED, fontWeight: 400 }}>{k.l}</div>
                 <div style={{ fontSize: 16, fontWeight: k.text ? 500 : 300, color: k.c, marginTop: 2 }}>
                   {k.text ? k.v : <N v={k.v} />}
                 </div>
@@ -149,7 +149,7 @@ const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({
               ["الأسهم (مليون سهم)", typeof r?.market?.shares === "number" ? num(r.market.shares / 1e6) : "—"]].map(([l, v], i) => (
               <div key={l} style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", fontSize: 11.5,
                                     background: i % 2 ? STRIPE : "#fff", borderBottom: `1px solid ${ROW_LINE}` }}>
-                <span style={{ fontWeight: 300, color: MUTED }}>{l}</span><N v={v} c={NAVY} />
+                <span style={{ fontWeight: 400, color: MUTED }}>{l}</span><N v={v} c={NAVY} />
               </div>
             ))}
           </div>
@@ -207,8 +207,8 @@ const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
               {hist.map(k => (
                 <div key={k.l} style={{ border: `1px solid ${CARD_LINE}`, borderRadius: 8, padding: "10px 12px", background: "#fff" }}>
-                  <div style={{ fontSize: 10, color: MUTED, fontWeight: 300 }}>{k.l}</div>
-                  <div style={{ fontSize: 15, fontWeight: 300, color: k.c || NAVY, marginTop: 2 }}>{k.text ? k.v : <N v={k.v} c={k.c || NAVY} />}</div>
+                  <div style={{ fontSize: 11.5, color: MUTED, fontWeight: 400 }}>{k.l}</div>
+                  <div style={{ fontSize: 15, fontWeight: 400, color: k.c || NAVY, marginTop: 2 }}>{k.text ? k.v : <N v={k.v} c={k.c || NAVY} />}</div>
                 </div>
               ))}
             </div>
@@ -219,7 +219,7 @@ const CompanyReportDocument = React.forwardRef<HTMLDivElement, { data: any }>(({
             <Title>من ملفّات الشركة ومؤتمراتها</Title>
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
               {(r.insights as string[]).map((t, i) => (
-                <li key={i} style={{ fontSize: 11.5, lineHeight: 1.7, color: NAVY, fontWeight: 300, display: "flex", gap: 8 }}>
+                <li key={i} style={{ fontSize: 11.5, lineHeight: 1.7, color: NAVY, fontWeight: 400, display: "flex", gap: 8 }}>
                   <span style={{ color: MUTED }}>•</span><span>{t}</span>
                 </li>
               ))}

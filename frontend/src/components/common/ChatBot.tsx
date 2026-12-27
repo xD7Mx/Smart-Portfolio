@@ -128,7 +128,7 @@ export default function ChatBot() {
             <div className="flex items-center gap-2 px-3.5 py-3 shrink-0" style={{ borderBottom: "1px solid var(--hairline)" }}>
               <Sparkles size={16} className="shrink-0 ai-star" />
               <span className="text-sm font-bold chat-title">صقر</span>
-              <span className="text-[10px]" style={{ color: "var(--ink-muted)" }}>مساعدك الاستثماري</span>
+              <span className="text-[12px]" style={{ color: "var(--ink-muted)" }}>مساعدك الاستثماري</span>
               <div className="ms-auto flex items-center gap-0.5">
                 {/* زرّان لا ثلاثة: «محادثة جديدة» و«إغلاق». زرّ السلة كان
                     يستدعي نفس الدالة تماماً — تكرارٌ بلا معنى. */}
@@ -174,7 +174,7 @@ export default function ChatBot() {
                     {m.content}
                     {m.role === "assistant" && (
                       <button onClick={() => copyMsg(i, m.content)} title="نسخ"
-                        className="chat-tool mt-1.5 flex items-center gap-1 text-[11px]">
+                        className="chat-tool mt-1.5 flex items-center gap-1 text-[12.5px]">
                         {copied === i ? <><Check size={11} /> نُسخ</> : <><Copy size={11} /> نسخ</>}
                       </button>
                     )}

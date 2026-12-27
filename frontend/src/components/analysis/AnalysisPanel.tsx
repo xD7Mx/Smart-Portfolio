@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  CheckCircle, XCircle, TrendingUp, Activity, Sparkles, ShieldCheck
-} from "lucide-react";
+import { CheckCircle, XCircle, TrendingUp, Activity } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { lookupCompany } from "../../data/saudiCompanies";
 import { TrendBar, SafetyBar, FairValueBar } from "../common/ValueBars";
@@ -129,12 +127,11 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
       <div className="card">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Sparkles size={15} className="shrink-0 ai-star" />
             <p className="card-title truncate">{lookupCompany(symbol)?.name_ar || data.name || name || symbol}</p>
           </div>
           {data.price != null && (
             <div className="flex items-baseline gap-2">
-              <span className="text-lg tabular-nums" style={{ fontWeight: 800, color: up ? "var(--pos-ink)" : "var(--neg-ink)" }}>{fmt(data.price)}</span>
+              <span className="text-lg tabular-nums" style={{ fontWeight: 900, color: up ? "var(--pos-ink)" : "var(--neg-ink)" }}>{fmt(data.price)}</span>
               <span className={up ? "tag-g" : "tag-r"}>{(up ? "+" : "") + (data.change_pct ?? 0).toFixed(2)}%</span>
             </div>
           )}
@@ -142,9 +139,8 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
 
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setOpen(open === "hl" ? null : "hl")} aria-expanded={open === "hl"}
-            className="rounded-xl px-3 py-2.5 text-right min-h-[32px] transition-opacity hover:opacity-90"
-            style={{ background: "color-mix(in srgb, var(--brand) " + (open === "hl" ? 14 : 7) + "%, transparent)" }}>
-            <div className="text-[10px] text-[var(--ink-muted)] mb-1">درجة الجودة المالية</div>
+            className="sub text-right min-h-[32px] transition-opacity hover:opacity-90" data-on={open === "hl" || undefined}>
+            <div className="text-[13px] font-semibold text-[var(--ink-muted)] mb-1">درجة الجودة المالية</div>
             {fin.score != null ? (
               /* ══ ودرجةٌ بلا تاريخٍ تُقرأ حديثةً ══ (D381)
                  قِيس على خادم المالك: 54 ورقةً في السوق الرئيسيّ قوائمُها
@@ -154,10 +150,10 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                  حاشيةٌ عنه: يُعرض **في السطر نفسِه** بلونِ التحذير متى
                  شاخ، فيُقرأ مع الدرجة ولا يُقرأ بعدها. */
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-xl tabular-nums leading-none" style={{ fontWeight: 800, color: scoreColor(fin.score) }}>{fin.score}</span>
-                <span className="text-[11px] text-[var(--ink-muted)]">/100 · {scoreTier(fin.score)}</span>
+                <span className="text-[26px] tabular-nums leading-none" style={{ fontWeight: 900, color: scoreColor(fin.score) }}>{fin.score}</span>
+                <span className="text-[12.5px] text-[var(--ink-muted)]">/100 · {scoreTier(fin.score)}</span>
                 {prov["تاريخ الأرقام"] && (
-                  <span className="text-[10px] tabular-nums" dir="ltr"
+                  <span className="text-[12px] tabular-nums" dir="ltr"
                     style={{ color: (prov["عمر الأرقام أياماً"] ?? 0) > 200
                                     ? "var(--warn-ink)" : "var(--ink-muted)" }}>
                     {String(prov["تاريخ الأرقام"]).slice(0, 7)}
@@ -170,19 +166,18 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
               /* ══ القوائمُ وصلت والدرجةُ لم تُمنح: «—» لا «بانتظار القوائم» ══
                  (‏D433) رآه المالك في 4071: سعرٌ عادلٌ من قوائمها وبجانبه
                  «بانتظار القوائم» — وصفٌ كاذبٌ لسببٍ آخر. */
-              <div className="text-xl tabular-nums leading-none text-[var(--ink-muted)]" style={{ fontWeight: 800 }}>—</div>
+              <div className="text-[26px] tabular-nums leading-none text-[var(--ink-muted)]" style={{ fontWeight: 900 }}>—</div>
             )}
             {fin.score != null && <div className="mt-2"><SafetyBar score={Math.round(fin.score)} width="100%" /></div>}
           </button>
 
           <button type="button" onClick={() => setOpen(open === "fv" ? null : "fv")} aria-expanded={open === "fv"}
-            className="rounded-xl px-3 py-2.5 text-right min-h-[32px] transition-opacity hover:opacity-90"
-            style={{ background: "color-mix(in srgb, var(--brand) " + (open === "fv" ? 14 : 7) + "%, transparent)" }}>
+            className="sub text-right min-h-[32px] transition-opacity hover:opacity-90" data-on={open === "fv" || undefined}>
             {/* ══ سعرٌ عادلٌ واحد: تقديرُ المحرّك ══ (بأمر المالك · D431)
                 «أريد رقماً واحداً للسعر العادل يكون هو الأجدرَ بهذه الثقة
                 والاسم». فالاسمُ ثابتٌ والرقمُ من المحرّك وحدَه، وحيث يمتنع
                 «—». لا يحلّ محلَّه هدفُ المحللين ولا النسبيُّ إلى القطاع. */}
-            <div className="text-[10px] text-[var(--ink-muted)] mb-1">السعر العادل</div>
+            <div className="text-[13px] font-semibold text-[var(--ink-muted)] mb-1">السعر العادل</div>
             {/* ‏D512: لا رقمَ قبل جواب المحرّك — كان يُرسَم رقمٌ ثمّ يُستبدَل بآخر */}
             {fvWaiting ? (
               <div className="h-6 w-24 skeleton rounded" />
@@ -193,16 +188,16 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                        + (data.fair_value_track ? ` · ${data.fair_value_track}` : "")
                        + (data.fair_value_asof ? ` · أرقامٌ حتى ${data.fair_value_asof}` : "")
                        + (data.fair_value_calibration_note ? ` · ${data.fair_value_calibration_note}` : "")}>
-                <span className="text-xl tabular-nums leading-none text-[var(--ink)]" style={{ fontWeight: 800 }}>{fmt(fvValue)}</span>
+                <span className="text-[26px] tabular-nums leading-none text-[var(--ink)]" style={{ fontWeight: 900 }}>{fmt(fvValue)}</span>
                 {fvUp != null && (
-                  <span className="text-[11px] tabular-nums" dir="ltr"
+                  <span className="text-[12.5px] tabular-nums" dir="ltr"
                     style={{ color: fvUp >= 0 ? "var(--pos-ink)" : "var(--neg-ink)" }}>
                     {fvUp > 0 ? "+" : ""}{fvUp.toFixed(1)}%
                   </span>
                 )}
                 {/* عمرُ الرقم جزءٌ منه (‏D380) */}
                 {data.fair_value_asof && (
-                  <span className="text-[10px] tabular-nums" dir="ltr"
+                  <span className="text-[12px] tabular-nums" dir="ltr"
                     style={{ color: data.fair_value_stale
                                     ? "var(--warn-ink)" : "var(--ink-muted)" }}>
                     {String(data.fair_value_asof).slice(0, 7)}
@@ -210,7 +205,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                 )}
               </div>
             ) : (
-              <div className="text-xl tabular-nums leading-none text-[var(--ink-muted)]" style={{ fontWeight: 800 }}>—</div>
+              <div className="text-[26px] tabular-nums leading-none text-[var(--ink-muted)]" style={{ fontWeight: 900 }}>—</div>
             )}
             {fvUp != null && <div className="mt-2"><FairValueBar upside={fvUp} hideLabel width="100%" /></div>}
           </button>
@@ -289,7 +284,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
         <div className="card">
           <div className="flex items-center justify-between mb-2">
             <span className="card-title flex items-center gap-1.5"><Activity size={14} className="text-[var(--brand-ink)]" /> التحليل الفني</span>
-            {tech?.verdict && <span className="text-xs font-bold" style={{ color: verdictColor(tech.verdict) }}>{tech.verdict} · {tech.trend}</span>}
+            {tech?.verdict && <span className="text-[12.5px] font-bold" style={{ color: verdictColor(tech.verdict) }}>{tech.verdict} · {tech.trend}</span>}
           </div>
           {tech ? (
             <>
@@ -307,7 +302,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                 )}
               </div>
             </>
-          ) : <p className="text-[11px] text-[var(--ink-muted)] mt-1">يتطلب تاريخاً سعرياً كافياً</p>}
+          ) : <p className="text-[12.5px] text-[var(--ink-muted)] mt-1">يتطلب تاريخاً سعرياً كافياً</p>}
         </div>
       </div>
 
@@ -324,7 +319,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
               <TrendingUp size={14} className="text-[var(--brand-ink)]" /> التقييم مقابل القطاع ({data.valuation.sector})
             </span>
             {data.valuation.verdict && (
-              <div className="text-[11px] font-bold mt-1" style={{
+              <div className="text-[12.5px] font-bold mt-1" style={{
                 color: data.valuation.verdict === "أرخص من متوسط القطاع" ? "var(--pos-ink)"
                   : data.valuation.verdict === "أغلى من متوسط القطاع" ? "var(--neg-ink)" : "var(--warn-ink)",
               }}>{data.valuation.verdict}</div>
@@ -337,7 +332,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                 <div className="kpi-val">
                   {fmt(data.valuation.pe, 1)}
                   {data.valuation.sector_avg_pe != null && (
-                    <span className="text-[var(--ink-muted)] text-xs font-normal"> / متوسط القطاع {fmt(data.valuation.sector_avg_pe, 1)}</span>
+                    <span className="text-[var(--ink-muted)] text-[12.5px] font-normal"> / متوسط القطاع {fmt(data.valuation.sector_avg_pe, 1)}</span>
                   )}
                 </div>
               </div>
@@ -348,7 +343,7 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                 <div className="kpi-val">
                   {fmt(data.valuation.pb, 1)}
                   {data.valuation.sector_avg_pb != null && (
-                    <span className="text-[var(--ink-muted)] text-xs font-normal"> / متوسط القطاع {fmt(data.valuation.sector_avg_pb, 1)}</span>
+                    <span className="text-[var(--ink-muted)] text-[12.5px] font-normal"> / متوسط القطاع {fmt(data.valuation.sector_avg_pb, 1)}</span>
                   )}
                 </div>
               </div>
@@ -375,14 +370,14 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
           <div className="card">
             <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--pos-ink)" }}><CheckCircle size={14} /> نقاط القوة</p>
             <ul className="space-y-1">{data.strengths.map((s: string, i: number) => (
-              <li key={i} className="text-[var(--ink)] text-xs flex items-start gap-1.5"><span className="text-[var(--pos-ink)] mt-0.5">✓</span>{s}</li>))}</ul>
+              <li key={i} className="text-[var(--ink)] text-[12.5px] flex items-start gap-1.5"><span className="text-[var(--pos-ink)] mt-0.5">✓</span>{s}</li>))}</ul>
           </div>
         )}
         {data.weaknesses?.length > 0 && (
           <div className="card">
             <p className="card-title mb-2 flex items-center gap-1.5" style={{ color: "var(--warn-ink)" }}><XCircle size={14} /> نقاط المخاطرة</p>
             <ul className="space-y-1">{data.weaknesses.map((s: string, i: number) => (
-              <li key={i} className="text-[var(--ink)] text-xs flex items-start gap-1.5"><span className="text-[var(--warn-ink)] mt-0.5">⚠</span>{s}</li>))}</ul>
+              <li key={i} className="text-[var(--ink)] text-[12.5px] flex items-start gap-1.5"><span className="text-[var(--warn-ink)] mt-0.5">⚠</span>{s}</li>))}</ul>
           </div>
         )}
       </div>

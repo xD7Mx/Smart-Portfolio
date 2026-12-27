@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { settingsApi, backupApi, authApi, profileApi } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import { useAuthStore } from "../store/authStore";
-import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Smartphone, X } from "lucide-react";
+import { Users, Settings, Brain, MessageSquare, Database, Shield, Lock, Info, Globe, Activity, RefreshCw, LayoutGrid, ArrowUp, ArrowDown, Home, LogIn, LogOut, Clock, Timer, KeyRound, User, Camera, Briefcase, Smartphone, X, Moon, Sun } from "lucide-react";
 import WidgetCard from "../components/settings/WidgetCard";   // ‏D791: ويدجت الآيفون
 import AccountsPanel from "../components/settings/AccountsPanel";   // ‏D879: لوحةُ الحسابات (للمالك)
 import EmailCard from "../components/settings/EmailCard";   // ‏D892: البريدُ وتأكيدُه — إليه رابطُ الاستعادة
@@ -17,6 +17,7 @@ import { IDLE_OPTIONS, getIdleMinutes, setIdleMinutes } from "../hooks/useIdleLo
 import { useT } from "../i18n";
 import { PAGES } from "../components/common/MainLayout";
 import DateInput from "../components/common/DateInput";
+import Seg from "../components/common/Seg";   // ‏D1190: مبدّلُ التطبيق الواحد
 import Toggle from "../components/common/Toggle";  // ‏D678: مفتاحُ التطبيق الواحد
 import { riyadhToday } from "../lib/riyadhDate";
 import { saveErrorText } from "../lib/saveError";
@@ -65,18 +66,18 @@ function ProjectStartCard() {
   return (
     <div className="card">
       <h2 className="card-title mb-1">تاريخ بداية المشروع</h2>
-      <p className="text-xs text-[var(--ink-muted)] mb-3">
+      <p className="text-[12.5px] text-[var(--ink-muted)] mb-3">
         منه يُحسب «العائد المركّب» سنوياً. لا يغيّر أي رقمٍ آخر في المحفظة.
       </p>
       <div className="flex items-center gap-2 flex-wrap">
         <DateInput className="input w-auto" value={val} max={riyadhToday()}
           onChange={e => setVal(e.target.value)} />
-        <button className="btn-primary text-xs" disabled={save.isPending} onClick={() => save.mutate(val)}>حفظ</button>
-        {val && <button className="btn-ghost text-xs" onClick={() => { setVal(""); save.mutate(""); }}>مسح</button>}
-        {msg && <span className="text-[11px] text-[var(--pos-ink)]">{msg}</span>}
+        <button className="btn-primary text-[12.5px]" disabled={save.isPending} onClick={() => save.mutate(val)}>حفظ</button>
+        {val && <button className="btn-ghost text-[12.5px]" onClick={() => { setVal(""); save.mutate(""); }}>مسح</button>}
+        {msg && <span className="text-[12.5px] text-[var(--pos-ink)]">{msg}</span>}
       </div>
       {/* ‏D927: الرفضُ كان صامتاً — «تاريخ غير صالح أو في المستقبل» يصل ولا يُرى، فيظنّ المالكُ أنه حُفظ */}
-      {save.isError && <p className="text-[11px] text-[var(--neg-ink)] mt-2 fade-in" data-role="save-error">{saveErrorText(save.error, "تعذّر الحفظ.")}</p>}
+      {save.isError && <p className="text-[12.5px] text-[var(--neg-ink)] mt-2 fade-in" data-role="save-error">{saveErrorText(save.error, "تعذّر الحفظ.")}</p>}
     </div>
   );
 }
@@ -223,7 +224,7 @@ export default function SettingsPage() {
     <div className="set-shell" data-role="settings" data-view={active ? "section" : "list"}>
       {(wide || !active) && (
         <aside className="set-side" data-role="set-side">
-          <h1 className="set-title">الإعدادات</h1>
+          <h1 className="set-title pg-t">الإعدادات</h1>
           <SettingsNav sections={defs} active={active} onPick={setActive} me={meInfo} />
         </aside>
       )}
@@ -267,7 +268,7 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <label className="text-xs font-bold text-[var(--ink-muted)] mb-1.5 block">اسم العرض</label>
+                  <label className="text-[12.5px] font-bold text-[var(--ink-muted)] mb-1.5 block">اسم العرض</label>
                   <div className="flex gap-2">
                     <div className="in-wrap flex-1" data-role="name-field">
                       <input ref={nameRef} className="input" placeholder="اكتب اسمك" value={nameVal} disabled={!isOwner}
@@ -314,7 +315,7 @@ export default function SettingsPage() {
                 </div>
               )}
               <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={onAvatarPick} />
-              {profileMsg && <p className="text-xs text-[var(--ink-muted)] mt-3">{profileMsg}</p>}
+              {profileMsg && <p className="text-[12.5px] text-[var(--ink-muted)] mt-3">{profileMsg}</p>}
             </div>
 
             {isOwner && <EmailCard me={me} />}
@@ -322,9 +323,9 @@ export default function SettingsPage() {
             {/* كلمة المرور — نُقلت إلى الملف الشخصي */}
             {isOwner && (
               <div className="card">
-                <label className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-3"><KeyRound size={14} /> تغيير كلمة المرور</label>
+                <label className="text-[12.5px] font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-3"><KeyRound size={14} /> تغيير كلمة المرور</label>
                 {/* ‏D878: اسمُ الدخول يُعرض هنا — به يُفتح التطبيق من واجهة الزائر */}
-                {me?.username && <p className="text-xs text-[var(--ink-muted)] mb-3">اسمُ الدخول: <b className="text-[var(--ink)]" dir="ltr">{me.username}</b></p>}
+                {me?.username && <p className="text-[12.5px] text-[var(--ink-muted)] mb-3">اسمُ الدخول: <b className="text-[var(--ink)]" dir="ltr">{me.username}</b></p>}
                 <div className="space-y-2 max-w-sm">
                   <input type="password" className="input" placeholder="كلمة المرور الحالية" autoComplete="current-password"
                     value={pwCur} onChange={e => { setPwCur(e.target.value); setPwMsg(null); }} />
@@ -350,7 +351,7 @@ export default function SettingsPage() {
                     }}>
                     {pwBusy ? "جارٍ الحفظ…" : "حفظ كلمة المرور"}
                   </button>
-                  {pwMsg && <p className={"text-xs " + (pwMsg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{pwMsg.text}</p>}
+                  {pwMsg && <p className={"text-[12.5px] " + (pwMsg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{pwMsg.text}</p>}
                 </div>
               </div>
             )}
@@ -373,7 +374,7 @@ export default function SettingsPage() {
             <h2 className="card-title mb-4">{t("set.generalTitle")}</h2>
             <div className="grid grid-cols-2 gap-4 text-sm">
               {[[t("set.appName"), settings?.app], [t("set.version"), settings?.version], [t("set.currency"), settings?.currency]].map(([k, v]) => (
-                <div key={k as string}><p className="text-xs text-[var(--ink-muted)] mb-1">{k}</p><p className="font-medium text-[var(--ink)]">{(v as string) ?? "—"}</p></div>
+                <div key={k as string}><p className="text-[12.5px] text-[var(--ink-muted)] mb-1">{k}</p><p className="font-medium text-[var(--ink)]">{(v as string) ?? "—"}</p></div>
               ))}
             </div>
           </div>
@@ -384,68 +385,70 @@ export default function SettingsPage() {
         {active === "customize" && (
           <>
           <div className="card">
-            <h2 className="card-title mb-4">المظهر (Theme)</h2>
-            <div className="flex gap-3 flex-wrap">
-              <button onClick={() => setTheme("dark")} className={theme === "dark" ? "btn-primary" : "btn-ghost"}>🌙 داكن</button>
-              <button onClick={() => setTheme("light")} className={theme === "light" ? "btn-primary" : "btn-ghost"}>☀️ فاتح</button>
+            <div className="st-row st-one">
+              <h2 className="card-title">المظهر</h2>
+              <Seg className="seg inline-flex">
+                <button onClick={() => setTheme("dark")} aria-pressed={theme === "dark"} className={"seg-btn" + (theme === "dark" ? " on" : "")}><Moon size={15} /> داكن</button>
+                <button onClick={() => setTheme("light")} aria-pressed={theme === "light"} className={"seg-btn" + (theme === "light" ? " on" : "")}><Sun size={15} /> فاتح</button>
+              </Seg>
             </div>
           </div>
 
           <div className="card">
-            <h2 className="card-title mb-4">الساعة الرسمية</h2>
-            <div className="space-y-2">
+            <h2 className="card-title mb-1">الساعة الرسمية</h2>
+            <div className="st-list">
               {/* إظهار الساعة — زر مستقل */}
-              <div className="flex items-center gap-3 p-2.5 rounded-xl panel">
-                <Clock size={15} className={showClock ? "text-[var(--warn-ink)]" : "text-[var(--ink-muted)]"} />
-                <span className={"text-sm font-semibold flex-1 " + (showClock ? "text-[var(--ink)]" : "text-[var(--ink-muted)]")}>إظهار الساعة</span>
+              <div className="st-row">
+                <Clock size={17} className="text-[var(--ink-muted)]" />
+                <span className={"st-t" + (showClock ? "" : " text-[var(--ink-muted)]")}>إظهار الساعة</span>
                 <Toggle checked={showClock} onChange={setShowClock} />
               </div>
               {/* إظهار الثواني — زر مستقل */}
-              <div className="flex items-center gap-3 p-2.5 rounded-xl panel">
-                <Timer size={15} className={clockSeconds ? "text-[var(--warn-ink)]" : "text-[var(--ink-muted)]"} />
-                <span className={"text-sm font-semibold flex-1 " + (clockSeconds ? "text-[var(--ink)]" : "text-[var(--ink-muted)]")}>إظهار الثواني</span>
+              <div className="st-row">
+                <Timer size={17} className="text-[var(--ink-muted)]" />
+                <span className={"st-t" + (clockSeconds ? "" : " text-[var(--ink-muted)]")}>إظهار الثواني</span>
                 <Toggle checked={clockSeconds} onChange={setClockSeconds} />
               </div>
               {/* نظام الوقت: ١٢ / ٢٤ ساعة */}
-              <div className="flex items-center gap-3 p-2.5 rounded-xl panel">
-                <span className="text-sm font-semibold flex-1 text-[var(--ink)]">نظام الوقت</span>
-                <div className="flex gap-1.5">
-                  <button onClick={() => setClockHour12(true)} className={clockHour12 ? "btn-primary !py-1 !px-3 !text-xs" : "btn-ghost !py-1 !px-3 !text-xs"}>12 ساعة</button>
-                  <button onClick={() => setClockHour12(false)} className={!clockHour12 ? "btn-primary !py-1 !px-3 !text-xs" : "btn-ghost !py-1 !px-3 !text-xs"}>24 ساعة</button>
-                </div>
+              <div className="st-row">
+                <span className="st-t">نظام الوقت</span>
+                <Seg className="seg inline-flex">
+                  <button onClick={() => setClockHour12(true)} aria-pressed={clockHour12} className={"seg-btn" + (clockHour12 ? " on" : "")}>12 ساعة</button>
+                  <button onClick={() => setClockHour12(false)} aria-pressed={!clockHour12} className={"seg-btn" + (!clockHour12 ? " on" : "")}>24 ساعة</button>
+                </Seg>
               </div>
             </div>
           </div>
 
           <div className="card">
-            <h2 className="card-title mb-2">ترتيب الصفحات وظهورها</h2>
-            <div className="space-y-1.5">
+            <h2 className="card-title mb-1">ترتيب الصفحات وظهورها</h2>
+            <div className="st-list">
               {pageOrder.map((id, i) => {
                 const page = PAGES[id];
                 if (!page) return null;
                 const Icon = page.icon;
                 const hidden = hiddenPages.includes(id);
                 return (
-                  <div key={id} className="flex items-center gap-3 p-2.5 rounded-xl panel">
-                    <Icon size={15} className={hidden ? "text-[var(--ink-muted)]" : "text-[var(--ink-muted)]"} />
-                    <span className={"text-sm font-semibold flex-1 " + (hidden ? "text-[var(--ink-muted)] line-through" : "text-[var(--ink)]")}>{t(page.key)}</span>
-                    <button className={"p-1.5 rounded-lg transition-colors " + (startPage === id ? "text-[var(--warn-ink)]" : "text-[var(--ink-muted)] hover:text-[var(--warn-ink)]")}
-                      title="اجعلها صفحة البداية" disabled={hidden}
+                  <div key={id} className="st-row">
+                    <Icon size={17} className="text-[var(--ink-muted)]" />
+                    <span className={"st-t" + (hidden ? " text-[var(--ink-muted)] line-through" : "")}>{t(page.key)}</span>
+                    <button className={"st-b" + (startPage === id ? " text-[var(--brand-ink)]" : "")}
+                      title="اجعلها صفحة البداية" aria-label="اجعلها صفحة البداية" aria-pressed={startPage === id} disabled={hidden}
                       onClick={() => setStartPage(id)}>
-                      <Home size={14} />
+                      <Home size={16} fill={startPage === id ? "currentColor" : "none"} fillOpacity={.22} />
                     </button>
                     {id !== "settings" && (
                       <Toggle checked={!hidden} onChange={() => togglePage(id)} />
                     )}
-                    <div className="flex flex-col">
-                      <button className="text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-20" disabled={i === 0} onClick={() => movePage(id, -1)}><ArrowUp size={13} /></button>
-                      <button className="text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-20" disabled={i === pageOrder.length - 1} onClick={() => movePage(id, 1)}><ArrowDown size={13} /></button>
+                    <div className="flex">
+                      <button className="st-b" aria-label="تقديم الصفحة" disabled={i === 0} onClick={() => movePage(id, -1)}><ArrowUp size={16} /></button>
+                      <button className="st-b" aria-label="تأخير الصفحة" disabled={i === pageOrder.length - 1} onClick={() => movePage(id, 1)}><ArrowDown size={16} /></button>
                     </div>
                   </div>
                 );
               })}
             </div>
-            <p className="text-[11px] text-[var(--ink-muted)] mt-3">🏠 صفحة البداية الحالية: {t(PAGES[startPage]?.key ?? "nav.dashboard")}</p>
+            <p className="text-[13px] font-semibold text-[var(--ink-muted)] mt-3">صفحة البداية: <b className="text-[var(--ink)]">{t(PAGES[startPage]?.key ?? "nav.dashboard")}</b></p>
           </div>
 
           </>
@@ -453,8 +456,8 @@ export default function SettingsPage() {
 
         {active === "integrations" && (
           <div className="card">
-            <h2 className="card-title mb-4">{t("set.integrationsTitle")}</h2>
-            <div className="space-y-2">
+            <h2 className="card-title mb-1">{t("set.integrationsTitle")}</h2>
+            <div className="st-list">
               {integrations.length === 0 && (
                 <div className="text-[var(--ink-muted)] text-sm py-4 text-center">{t("set.checking")}</div>
               )}
@@ -468,17 +471,17 @@ export default function SettingsPage() {
                 const s = map[it.status] || map.down;
                 const isUp = it.status === "up";
                 return (
-                  <div key={it.id} className="p-3 rounded-xl panel">
-                    <div className="flex items-center gap-3">
+                  <div key={it.id} className="st-row">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
                       <span className="relative flex h-3 w-3 shrink-0">
                         {isUp && <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{background: s.color}} />}
                         <span className="relative inline-flex rounded-full h-3 w-3" style={{background: s.color}} />
                       </span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[var(--ink)] text-sm font-semibold">{language === "ar" ? it.name_ar : it.name}</p>
-                        {!isUp && it.detail && <p className="text-xs text-[var(--ink-muted)] truncate">{it.detail}</p>}
+                        <p className="st-t">{language === "ar" ? it.name_ar : it.name}</p>
+                        {!isUp && it.detail && <p className="text-[12.5px] text-[var(--ink-muted)] truncate">{it.detail}</p>}
                       </div>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{color: s.color, background: s.bg}}>{s.label}</span>
+                      <span className="text-[13px] font-extrabold" style={{color: s.color}}>{s.label}</span>
                     </div>
                   </div>
                 );
@@ -555,9 +558,9 @@ export default function SettingsPage() {
                     setTgMsg({ ok: false, text: typeof detail === "string" ? detail : (err?.message || "تعذّر الاتصال.") });
                   } finally { setTgBusy(false); }
                 }}>{tgBusy ? "جارٍ الاختبار…" : t("set.testConn")}</button>
-                {tgMsg && <span className={"text-xs " + (tgMsg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{tgMsg.text}</span>}
+                {tgMsg && <span className={"text-[12.5px] " + (tgMsg.ok ? "text-[var(--pos-ink)]" : "text-[var(--neg-ink)]")}>{tgMsg.text}</span>}
               </div>
-              {!isOwner && <p className="text-xs text-[var(--ink-muted)]">الاختبار يرسل رسالةً فعلية — للمالك وحده.</p>}
+              {!isOwner && <p className="text-[12.5px] text-[var(--ink-muted)]">الاختبار يرسل رسالةً فعلية — للمالك وحده.</p>}
             </div>
           </div>
         )}
@@ -619,14 +622,14 @@ export default function SettingsPage() {
               }} />
             </div>
             )}
-            {backupMsg && <p className="text-xs text-[var(--ink-muted)] mt-3">{backupMsg}</p>}
+            {backupMsg && <p className="text-[12.5px] text-[var(--ink-muted)] mt-3">{backupMsg}</p>}
 
             {/* منطقة الخطر — فورمات كامل. نسخة أمان تُكتب تلقائياً قبل المسح،
                 وملفات النسخ الاحتياطية تبقى للاستعادة لاحقاً. */}
             {isOwner && (
               <div className="mt-6 pt-4 border-t border-[var(--neg-ink)]">
-                <h3 className="text-xs font-bold text-[var(--neg-ink)] mb-2">منطقة الخطر</h3>
-                <p className="text-xs text-[var(--ink-muted)] mb-3 leading-relaxed">
+                <h3 className="text-[12.5px] font-bold text-[var(--neg-ink)] mb-2">منطقة الخطر</h3>
+                <p className="text-[12.5px] text-[var(--ink-muted)] mb-3 leading-relaxed">
                   إعادة ضبط المصنع تمسح كل بيانات المحفظة والإشعارات والتقارير وتعيد التطبيق لوضعه الأساسي.
                 </p>
                 <button className="btn-ghost text-[var(--neg-ink)] border border-[var(--neg-ink)]" disabled={backupBusy !== null}
@@ -662,19 +665,19 @@ export default function SettingsPage() {
                 <div className="grid md:grid-cols-2 gap-6 pt-3 border-t border-[var(--hairline)]">
                 {/* القفل التلقائي بعد الخمول */}
                 <div>
-                  <label className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-2 mb-2"><Timer size={14} /> القفل التلقائي بعد الخمول</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <h3 className="st-h mb-2">القفل التلقائي بعد الخمول</h3>
+                  <div className="tx-k">
                     {IDLE_OPTIONS.map(o => (
                       <button key={o.minutes} onClick={() => { setIdleMinutes(o.minutes); setIdleSel(o.minutes); }}
-                        className={"text-xs font-semibold px-3 py-2 rounded-lg border transition-colors "
-                          + (idleSel === o.minutes
+                        aria-pressed={idleSel === o.minutes}
+                        className={(idleSel === o.minutes
                             ? (o.minutes === 0 ? "idle-opt-warn" : "idle-opt-on")
                             : "idle-opt")}>
                         {o.label}
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-[var(--ink-muted)] mt-2 leading-relaxed">
+                  <p className="text-[12.5px] text-[var(--ink-muted)] mt-2 leading-relaxed">
                     {idleSel === 0
                       ? "لن يُقفل الحساب تلقائياً — يبقى مفتوحاً حتى تسجّل الخروج يدوياً."
                       : `يُقفل الحساب ويُطلب الدخول تلقائياً بعد ${IDLE_OPTIONS.find(o => o.minutes === idleSel)?.label} من عدم النشاط.`}
@@ -688,58 +691,52 @@ export default function SettingsPage() {
                     الغرض: أن ترى بعينك ما كان مخفيّاً عنك، وتُنهي ما لا تعرفه. */}
                 <div className="pt-3" style={{ borderTop: "1px solid var(--hairline)" }}>
                   <div className="flex items-center gap-2 mb-2">
-                    <label className="text-xs font-bold flex items-center gap-2 flex-1" style={{ color: "var(--ink-muted)" }}><Activity size={14} /> الجلسات النشطة</label>
+                    <h3 className="st-h flex-1">الجلسات النشطة</h3>
                     {/* الزرّ كان جامداً لا يدور: الضغط يُبطل الاستعلام ويعود
                         فوراً، فلا أثر يُرى ولا يعرف المالك أن شيئاً حدث.
                         الدوران يُربط بحالة الجلب الفعلية، ويُضمن ظهوره ولو
                         عاد الردّ في جزءٍ من الثانية. */}
-                    <button className="chat-tool p-1.5 rounded-lg" title="تحديث"
+                    <button className="st-b" title="تحديث" aria-label="تحديث الجلسات"
                       disabled={spinSessions}
                       onClick={async () => {
                         setSpinSessions(true);
                         try { await qc.refetchQueries({ queryKey: ["auth-sessions"] }); }
                         finally { setTimeout(() => setSpinSessions(false), 450); }
                       }}>
-                      <RefreshCw size={14} className={spinSessions ? "animate-spin" : undefined} />
+                      <RefreshCw size={16} className={spinSessions ? "animate-spin" : undefined} />
                     </button>
                   </div>
                   {sessionsLoading ? (
                     <div className="space-y-1.5">{[...Array(2)].map((_, i) => <div key={i} className="h-12 skeleton rounded-xl" />)}</div>
                   ) : sessions.length === 0 ? (
-                    <p className="text-[11px] text-[var(--ink-muted)]">لا جلسات مسجَّلة بعد — تُسجَّل عند أوّل دخول بعد هذا التحديث.</p>
+                    <p className="text-[12.5px] text-[var(--ink-muted)]">لا جلسات مسجَّلة بعد — تُسجَّل عند أوّل دخول بعد هذا التحديث.</p>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="st-list">
                       {sessions.map((sn: any) => (
-                        <div key={sn.jti} className="session-row flex items-center gap-3 p-2.5 rounded-xl"
-                          style={sn.current ? { border: "1px solid color-mix(in srgb, var(--brand) 45%, transparent)" } : undefined}>
+                        <div key={sn.jti} className="st-row">
                           <span className="w-2 h-2 rounded-full shrink-0"
                             style={{ background: sn.active ? "var(--pos-ink)" : "var(--hairline)" }} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold truncate flex items-center gap-1.5" style={{ color: "var(--ink)" }}>
+                            <p className="st-t flex items-center gap-2">
                               {sn.device}
                               {/* «هذا الجهاز»: بدونه ترى قائمةً متشابهة فلا تجرؤ على
                                   إنهاء شيء، أو تطرد نفسك بالخطأ. */}
                               {sn.current && (
-                                <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded"
-                                  style={{
-                                    color: "var(--ink)",
-                                    background: "color-mix(in srgb, var(--brand) 12%, transparent)",
-                                    border: "1px solid color-mix(in srgb, var(--brand) 45%, transparent)",
-                                  }}>
+                                <span className="text-[12.5px] font-extrabold text-[var(--brand-ink)]">
                                   هذا الجهاز
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] truncate" style={{ color: "var(--ink-muted)" }}>
+                            <p className="text-[12.5px] truncate" style={{ color: "var(--ink-muted)" }}>
                               <span dir="ltr">{sn.ip}</span>
                               {sn.last_seen ? " · آخر نشاط " + relTime(sn.last_seen) : ""}
                               {sn.expires_at ? " · تنتهي " + relTime(sn.expires_at) : ""}
                             </p>
                           </div>
                           {sn.revoked ? (
-                            <span className="text-[10px] shrink-0" style={{ color: "var(--ink-muted)" }}>مُنتهية</span>
+                            <span className="text-[12px] shrink-0" style={{ color: "var(--ink-muted)" }}>مُنتهية</span>
                           ) : (
-                            <button className="chat-tool p-1.5 rounded-lg shrink-0"
+                            <button className="st-b shrink-0" aria-label="إنهاء الجلسة"
                               title={sn.current ? "إنهاء جلستك الحالية (ستخرج فوراً)" : "إنهاء هذه الجلسة"}
                               onClick={async () => {
                                 const msg = sn.current
@@ -748,14 +745,14 @@ export default function SettingsPage() {
                                 if (!window.confirm(msg)) return;
                                 try { await authApi.revokeSession(sn.jti); } catch { /* تُعرض الحالة بعد التحديث */ }
                                 qc.invalidateQueries({ queryKey: ["auth-sessions"] });
-                              }}><LogOut size={14} /></button>
+                              }}><LogOut size={16} /></button>
                           )}
                         </div>
                       ))}
                       {/* الفعل الذي يحتاجه المالك عند الشكّ: يطرد الأجهزة الأخرى
                           ويبقى هو داخل التطبيق — «إنهاء الكل» يطرده معها. */}
                       {sessions.filter((x: any) => !x.revoked).length > 1 && (
-                        <button className="btn-ghost w-full text-[12px] mt-1"
+                        <button className="btn-ghost w-full mt-3"
                           onClick={async () => {
                             if (!window.confirm("إنهاء كل الجلسات الأخرى؟ ستبقى جلستك الحالية وحدها.")) return;
                             try { await authApi.revokeOthers(); } catch { /* تُعرض الحالة بعد التحديث */ }
@@ -793,7 +790,7 @@ export default function SettingsPage() {
                 <button className="btn-primary flex items-center gap-2" disabled={loginMutation.isPending || !ownerPassword} onClick={() => loginMutation.mutate()}>
                   <LogIn size={14} /> {loginMutation.isPending ? "جارٍ التحقق…" : "تسجيل الدخول"}
                 </button>
-                {loginMutation.isError && <p className="text-[var(--neg-ink)] text-xs">كلمة المرور غير صحيحة</p>}
+                {loginMutation.isError && <p className="text-[var(--neg-ink)] text-[12.5px]">كلمة المرور غير صحيحة</p>}
               </div>
             )}
           </div>
@@ -808,7 +805,7 @@ export default function SettingsPage() {
               <div className="flex justify-between"><span className="text-[var(--ink-muted)]">{t("set.appName")}</span><span className="text-[var(--ink)]">Smart Portfolio</span></div>
               <div className="flex justify-between"><span className="text-[var(--ink-muted)]">{t("set.version")}</span><span className="text-[var(--ink)]">1.0.0</span></div>
               <div className="flex justify-between"><span className="text-[var(--ink-muted)]">الرقم التسلسلي</span><span className="text-[var(--ink)] tracking-wider" style={{ fontFamily: "'Thmanyah Serif Display', 'Inter', sans-serif" }}>{settings?.serial ?? "—"}</span></div>
-              <p className="text-xs text-[var(--ink-muted)] pt-2 border-t border-[var(--hairline)]">
+              <p className="text-[12.5px] text-[var(--ink-muted)] pt-2 border-t border-[var(--hairline)]">
                 {t("set.aboutText")}
               </p>
               {/* ══ تعريفُ الأداة — موضعٌ واحد لا حاشيةٌ تحت كل شاشة ══
@@ -816,7 +813,7 @@ export default function SettingsPage() {
                   المالكُ يكره الحواشي تحت الشاشات، وهو محقّ: حاشيةٌ تتكرّر
                   تُقرأ مرّةً ثم تُعمى. والالتزامُ لا يُستوفى بتكرارٍ يُتجاهَل
                   بل بتعريفٍ صريحٍ في موضعه — وهو التعريفُ بالتطبيق. */}
-              <p className="text-xs leading-relaxed pt-3 border-t border-[var(--hairline)]"
+              <p className="text-[12.5px] leading-relaxed pt-3 border-t border-[var(--hairline)]"
                 style={{ color: "var(--ink-muted)" }}>
                 <span className="text-[var(--ink)] font-semibold">طبيعةُ الأداة.</span>{" "}
                 هذا تطبيقُ قياسٍ وتحليل: يقرأ القوائمَ المالية المنشورة ويحسب

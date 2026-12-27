@@ -1,3 +1,4 @@
+import Seg from "../common/Seg";
 import { D7M_COLORS, D7M_DEFAULTS, FIB_LEVELS, type D7MSettings } from "./d7m";
 import Select from "../common/Select";
 import Toggle from "../common/Toggle";
@@ -62,32 +63,32 @@ export default function D7MPanel({ cfg, onChange, onClose, colorDefaults }: Prop
           <Color c={c} k="fibGold" name="لونُ المستويات الذهبية" />
           <div className="d7m-row d7m-col" data-role="fib-mode">
             <span>المستويات</span>
-            <span className="seg inline-flex">
+            <Seg as="span" className="seg inline-flex">
               {([["compact", "مختصر"], ["all", "الكل"]] as const).map(([v, t]) => (
                 <button key={v} type="button" className={"seg-btn chip" + ((cfg.fibMode || "compact") === v ? " on" : "")} aria-pressed={(cfg.fibMode || "compact") === v}
                   onClick={() => set("fibMode", v)}>{t}</button>
               ))}
-            </span>
+            </Seg>
           </div>
           {/* ‏D799 (المالك 2026-11-24): «مستوياتُ الفيبوناتشي ليست ثابتةً أمام الشموع — تلحقني إذا لففتُ الشارت إلى اليسار… خلّها ثابتة، أو خيار:
               ثابتة أو متحرّكة» — «ثابتة» تبدأ من قاع الموجة أو قمّتها وتقف عندها، و«متحرّكة» على عرض الشاشة كما كانت */}
           <div className="d7m-row d7m-col" data-role="fib-anchor">
             <span>المستوياتُ عند تحريك الرسم</span>
-            <span className="seg inline-flex">
+            <Seg as="span" className="seg inline-flex">
               {([["fixed", "ثابتةٌ على الشموع"], ["moving", "تتبع الشاشة"]] as const).map(([v, t]) => (
                 <button key={v} type="button" className={"seg-btn chip" + ((cfg.fibAnchor || "fixed") === v ? " on" : "")} aria-pressed={(cfg.fibAnchor || "fixed") === v}
                   onClick={() => set("fibAnchor", v)} data-anchor={v}>{t}</button>
               ))}
-            </span>
+            </Seg>
           </div>
           <div className="d7m-row d7m-col" data-role="fib-label-pos">
             <span>موضعُ أرقام المستويات</span>
-            <span className="seg inline-flex">
+            <Seg as="span" className="seg inline-flex">
               {([["above", "فوق الخطّ"], ["on", "على الخطّ"], ["below", "تحت الخطّ"]] as const).map(([v, t]) => (
                 <button key={v} type="button" className={"seg-btn chip" + ((cfg.fibLabelPos || "on") === v ? " on" : "")} aria-pressed={(cfg.fibLabelPos || "on") === v}
                   onClick={() => set("fibLabelPos", v)} data-pos={v}>{t}</button>
               ))}
-            </span>
+            </Seg>
           </div>
           <div className="d7m-levels">
             {FIB_LEVELS.map(([lv]) => (

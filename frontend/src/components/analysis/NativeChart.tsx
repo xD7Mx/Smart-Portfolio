@@ -1,3 +1,4 @@
+import Seg from "../common/Seg";
 import { autoFib, autoChannel, autoTrend, vwapAnchored, ema as ema7, dashboard, macdSmart, tradeTool,
   D7M_DEFAULTS, D7MSettings } from "./d7m";
 import D7MPanel from "./D7MPanel";
@@ -633,12 +634,12 @@ export default function NativeChart({ symbol, theme = "dark", identity, preset, 
                    ["scale", "المقياس", [["levels", "مستويات"], ["pct", "نسبة"], ["volume", "احجام"]]]] as const).map(([k, lbl, opts]) => (
                   <div key={k} className="cvd-row">
                     <span>{lbl}</span>
-                    <span className="seg inline-flex">
+                    <Seg as="span" className="seg inline-flex">
                       {opts.map(([v, t]) => (
                         <button key={v} type="button" className={"seg-btn chip" + ((cvdCfg as any)[k] === v ? " on" : "")}
                           onClick={() => setCvd({ [k]: v } as any)}>{t}</button>
                       ))}
-                    </span>
+                    </Seg>
                   </div>
                 ))}
                 <label className="cvd-row"><span>الفترة</span>
