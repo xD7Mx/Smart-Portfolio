@@ -171,6 +171,19 @@ say(seenT.size === 1, "٤ وشريطُ التبويبات بارتفاعٍ وا�
   await ctx.close();
 }
 
+// ══ ٩ بحثُ السوق فوق البطاقة (D1194): زرّان بمقاسٍ واحد، وفتحُه لا يحرّك البطاقة، وعدستُه مقروءة ══
+for (const theme of ["dark", "light"]) {
+  const { ctx, page } = await open("/market", theme), at = () => page.evaluate(() => {
+    const b = [...document.querySelectorAll(".hero-a > *")].map(e => (e.matches("button") ? e : e.querySelector(".inline-search") || e).getBoundingClientRect()), k = document.querySelector(".hero .inline-search-btn svg");
+    const y = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (r * 3 + g * 6 + b) / 10; };
+    const f = document.querySelector(".hero .inline-search");
+    return { box: b.map(r => `${Math.round(r.width)}×${Math.round(r.height)}`), h: Math.round(document.querySelector(".hero").getBoundingClientRect().height), ink: y(getComputedStyle(k).color), field: y(getComputedStyle(f).backgroundColor), over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  const a = await at(); await page.locator(".hero .inline-search-btn").click(); await page.waitForTimeout(600); const z = await at();
+  say(a.box.length === 2 && a.box[0] === a.box[1] && a.h === z.h && z.over <= 0 && Math.abs(z.ink - z.field) > 70, `٩ زرّا «نبض السوق» بمقاسٍ واحد، وفتحُ البحث لا يحرّك البطاقة وعدستُه مقروءة (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify([a, z]));
+  await ctx.close();
+}
+
 // ══ ٥ و٦ و٧ ══
 for (const theme of ["dark", "light"]) {
   const { ctx, page } = await open("/portfolio", theme), L = theme === "dark" ? "الداكن" : "الفاتح";
