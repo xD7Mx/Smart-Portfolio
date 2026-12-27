@@ -116,7 +116,7 @@ for (const [label, vp] of [["الجوال", { width: 390, height: 844, isMobile:
       const main = document.querySelector(".app-main");
       const sw = Math.max(document.documentElement.scrollWidth, main ? main.scrollWidth : 0);
       const cards = [...document.querySelectorAll('[data-role="scr-card"]')];
-      const misAlign = [], multi = [], colMis = [], badSign = [], bareChip = [], sr = [];
+      const misAlign = [], multi = [], colMis = [], badSign = [], bareChip = [], chipKinds = new Set(), sr = [];
       const visualOrder = (el) => {         // أوّلُ محرفٍ مرئيّاً يساراً يجب أن يكون الإشارة (+/−) في الرقم الموقَّع
         const t = el.textContent.trim();
         if (!/^[+-]/.test(t) || !t.endsWith("%")) return true;
@@ -148,19 +148,21 @@ for (const [label, vp] of [["الجوال", { width: 390, height: 844, isMobile:
         const ch = c.querySelector('[data-role="chg"] [dir="ltr"]');
         if (ch && !visualOrder(ch)) badSign.push(ch.textContent.trim());
         for (const chip of c.querySelectorAll('[data-role="chip"]')) {
-          const bg = getComputedStyle(chip).backgroundColor;
-          if (!bg || bg === "rgba(0, 0, 0, 0)" || bg === "transparent") bareChip.push(chip.textContent.trim());
+          // ‏D1190: الوسمُ كلمةٌ ملوّنةٌ بلا مربّع (المالك 2026-12-27) — نمطٌ واحدٌ للجميع، ولونُه يُرسم فعلاً لا لونُ النصّ حوله
+          const t = getComputedStyle(chip), boxed = !/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(t.backgroundColor) || parseFloat(t.borderTopWidth) > 0;
+          chipKinds.add(`${boxed}|${t.fontSize}|${t.fontWeight}`);
+          if (boxed || !chip.style.color || !CSS.supports("color", chip.style.color)) bareChip.push(chip.textContent.trim());
         }
         if (/\.SR|SR\./.test(c.innerText)) sr.push(c.innerText.slice(0, 20));
       }
-      return { W, sw, n: cards.length, misAlign, multi, colMis, badSign, bareChip, sr };
+      return { W, sw, n: cards.length, misAlign, multi, colMis, badSign, bareChip, chips: chipKinds.size, sr };
     });
     say(s.n === 8, `${label}: بطاقاتُ الفرز ظاهرة`, `${s.n}`);
     say(s.misAlign.length === 0 && s.colMis.length === 0, `${label}: الفرز — كلُّ خانةٍ يمين، والصفُّ الأعلى والأسفل على الأعمدة نفسِها`,
         `${s.misAlign.length} خانةً منحرفة · ${s.colMis.length} عموداً مختلفاً`);
     say(s.multi.length === 0, `${label}: الفرز — كلُّ رقمٍ سطرٌ واحد (تاريخُ القوائم لا ينكسر)`, s.multi.join(" | "));
     say(s.badSign.length === 0, `${label}: الفرز — الإشارةُ قبل الرقم والنسبةُ بعده مرئيّاً («+5%» لا «5%+»)`, s.badSign.join(" "));
-    say(s.bareChip.length === 0, `${label}: الفرز — الوسومُ بنمطٍ واحدٍ وأرضيةٍ ظاهرة`, s.bareChip.join(" "));
+    say(s.bareChip.length === 0 && s.chips === 1, `${label}: الفرز — الوسومُ كلماتٌ ملوّنةٌ بنمطٍ واحدٍ بلا مربّعات`, `${s.chips} نمط · ${s.bareChip.join(" ")}`);
     say(s.sr.length === 0 && s.sw <= s.W + 1, `${label}: الفرز — الرمزُ بلا «.SR» مقلوب، ولا فيضَ أفقيّ`, `محتوى ${s.sw} · شاشة ${s.W}`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `screener_${vp.width}.png`), fullPage: true });
 
