@@ -119,6 +119,8 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
     # نفسِه الذي يقرؤه قسمُ السوق وصفحةُ الشركة — لا حسابَ ثانٍ له هنا، وما لا قيمةَ له يبقى ‎None‎ («غير متوفّر»).
     dy_by_symbol: dict[str, float] = {}
     fair_by_symbol: dict[str, float] = {}
+    # ‏D1202 (المالك 2026-12-27): وتاريخُ القوائم التي بُني عليها العادلُ وثقتُه — من الصفّ نفسِه. و‎`fair_value_asof`‎ تاريخُ الجلب لا القوائم (‏D384) فلا يُعرض
+    basis: dict[str, dict] = {}
     try:
         from app.services.market_screener import get_cached_screener
         for r in (get_cached_screener() or []):
@@ -127,8 +129,11 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
                 dy_by_symbol[sym] = float(v)
             if isinstance(fv, (int, float)) and fv > 0:
                 fair_by_symbol[sym] = float(fv)
+                age, asof, conf = r.get("stmt_age_days"), str(r.get("stmt_asof") or "")[:10], r.get("fair_value_conf")
+                basis[sym] = {"asof": asof if asof[:4].isdigit() and asof[4:5] == "-" else None, "conf": conf if conf in ("مرتفعة", "متوسطة", "منخفضة") else None,
+                              "old": isinstance(age, (int, float)) and age > 270}
     except Exception:                                             # noqa: BLE001
-        dy_by_symbol, fair_by_symbol = {}, {}
+        dy_by_symbol, fair_by_symbol, basis = {}, {}, {}
 
     # ‏D789: الحاجةُ بالريال والسعرُ بعملة الشركة — فالأسهمُ بسعرها بالريال (صرفُ اليوم)، والسعرُ يُعرض بعملته
     from app.services import fx as FX
@@ -164,6 +169,7 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
             # None تعني «غير متوفّر» — لا صفراً يُقرأ «لا توزيعات».
             "dividend_yield": dy_by_symbol.get(str(h.company.symbol)),
             "fair_value": fair_by_symbol.get(str(h.company.symbol)),        # ‏D1191 — بعملة السهم كسعره
+            "fair_basis": basis.get(str(h.company.symbol)),
             # ══ الحكمُ الشرعيّ في جدول القرار ══ (بأمر المالك · D232)
             # الجدولُ يقول «اشترِ كذا سهماً» — فحكمُ الورقة شرطُ قراءةِ
             # الأمر لا زينةٌ بجانبه. من حقل الشركة نفسِه الذي تقرؤه

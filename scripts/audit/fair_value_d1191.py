@@ -58,10 +58,11 @@ async def main():
     async def read(rows):
         MS.get_cached_screener = lambda: rows
         return (await S(AL.get_allocation))["data"]["items"]
-    ROWS = [{"symbol": "1120", "fair_value": 104.2, "dividend_yield": 4.1}, {"symbol": "2222", "fair_value": None}, {"symbol": "7010", "fair_value": 0}]
+    ROWS = [{"symbol": "1120", "fair_value": 104.2, "dividend_yield": 4.1, "stmt_asof": "2026-09-30", "stmt_age_days": 88, "fair_value_conf": "منخفضة", "fair_value_asof": "2026-12-26"}, {"symbol": "2222", "fair_value": None}, {"symbol": "7010", "fair_value": 0}]
     a, b, c = await read(ROWS), await read(None), await read([])
-    slim = lambda items: [{k: v for k, v in x.items() if k not in ("fair_value", "dividend_yield")} for x in items]
-    print("RESULT " + json.dumps({"fair": {x["symbol"]: x["fair_value"] for x in a}, "gone": [x["fair_value"] for x in b + c], "same": slim(a) == slim(b) == slim(c), "n": len(a)}))
+    old = await read([{"symbol": "1120", "fair_value": 9.0, "stmt_asof": "2019-06-30", "stmt_age_days": 2737, "fair_value_conf": "غير معروفة"}, {"symbol": "2222", "fair_value": 20.0, "fair_value_asof": "2026-12-26"}])
+    slim = lambda items: [{k: v for k, v in x.items() if k not in ("fair_value", "dividend_yield", "fair_basis")} for x in items]
+    print("RESULT " + json.dumps({"fair": {x["symbol"]: x["fair_value"] for x in a}, "gone": [x["fair_value"] for x in b + c], "same": slim(a) == slim(b) == slim(c), "n": len(a), "basis": [x["fair_basis"] for x in a], "old": [x["fair_basis"] for x in old], "none": [x["fair_basis"] for x in b + c]}))
 asyncio.run(main())
 '''
     env = dict(os.environ, DATABASE_URL=f"postgresql://sp@/{db}?host={host}&port={port}",
@@ -74,6 +75,10 @@ asyncio.run(main())
         R = json.loads(line[7:])
         check(R["fair"] == {"1120": 104.2, "2222": None, "7010": None}, "٣ الرقمُ رقمُ السوق، والغائبُ والصفرُ «لا قيمة» لا رقم", json.dumps(R["fair"]))
         check(R["gone"] == [None] * 6, "٤ وغيابُ جدول السوق كلِّه لا يكسر البطاقة ولا يختلق رقماً", str(R["gone"]))
+        check(R["basis"] == [{"asof": "2026-09-30", "conf": "منخفضة", "old": False}, None, None] and R["none"] == [None] * 6,
+              "٦ وتاريخُه تاريخُ القوائم لا يومُ الجلب، ومعه ثقتُه — ولا شيءَ منهما بلا قيمةٍ عادلة (D1202)", json.dumps(R["basis"], ensure_ascii=False))
+        check(R["old"][0] == {"asof": "2019-06-30", "conf": None, "old": True} and R["old"][1] == {"asof": None, "conf": None, "old": False},
+              "٧ والقوائمُ الأقدمُ من تسعة أشهرٍ موسومة، وما لا تاريخَ له بلا تاريخٍ مختلَق", json.dumps(R["old"][:2], ensure_ascii=False))
         check(R["same"] and R["n"] == 3, "٥ ونصيبُ كلّ شركةٍ وأسهمُها لا يتغيّران بوجود السعر العادل — عرضٌ لا حساب")
     subprocess.run(["psql", "-h", host, "-p", port, "-U", "sp", "-d", "postgres", "-qc", f"DROP DATABASE IF EXISTS {db}"], capture_output=True)
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))

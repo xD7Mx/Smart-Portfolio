@@ -36,7 +36,7 @@ const DATA = [
   [/^\/(portfolio|holdings)$/, HOLD], [/^\/portfolio\/summary/, { market_value: 17600, total_cost: 15900, net_profit: 1700, unrealized_profit: 1700, unrealized_pct: 10.7, capital_growth_pct: 9.6 }],
   [/^\/portfolio\/history/, [30, 20, 10, 0].map((d, i) => ({ date: ago(d), market_value: 17000 + i * 300, cash_balance: 3000, invested_amount: 16000, contributed: 19000, net_profit: 1000 + i * 300 }))],
   [/^\/cash(\/balance)?$/, { available_cash: 6240 }],
-  [/^\/allocation$/, { available_cash: 6240, reinvestment_pool: 900, investable: 23840, total_market_value: 17600, target_total: 100, items: C.map(([symbol, name, sector, px, , fair], i) => ({ company_id: i + 1, symbol, name, name_ar: name, sector, last_price: px, price: px, px, fair_value: fair, market_value: px * 100, quantity: 100, current_weight: 20, target_weight: 25, weight: 20, currency: "SAR", sharia: "COMPLIANT" })) }],
+  [/^\/allocation$/, { available_cash: 6240, reinvestment_pool: 900, investable: 23840, total_market_value: 17600, target_total: 100, items: C.map(([symbol, name, sector, px, , fair], i) => ({ company_id: i + 1, symbol, name, name_ar: name, sector, last_price: px, price: px, px, fair_value: fair, fair_basis: fair == null ? null : [{ asof: "2026-09-30", conf: "منخفضة", old: false }, { asof: "2019-06-30", conf: "متوسطة", old: true }, null, { asof: null, conf: "مرتفعة", old: false }][i], market_value: px * 100, quantity: 100, current_weight: 20, target_weight: 25, weight: 20, currency: "SAR", sharia: "COMPLIANT" })) }],
   [/^\/market\/overview/, { tasi: { symbol: "^TASI", price: 11462.37, change: 71.2, change_pct: .62, prev_close: 11391.1 } }],
   [/^\/market\/movers/, { advancers: 148, decliners: 82, unchanged: 14, total: 244, sentiment: { label: "تفاؤل معتدل", score: 64 }, sectors: SECT, gainers: MOVE.filter(x => x.change_pct > 0), losers: MOVE.filter(x => x.change_pct < 0), histogram: [] }],
   [/^\/market\/screener/, { rows: C.map(([symbol, name, sector, price, change_pct, fair_value, finance_score]) => ({ symbol, name, sector, price, change_pct, fair_value, finance_score, sharia: "COMPLIANT" })), state: "ready", count: 4 }],
@@ -249,9 +249,13 @@ for (const theme of ["dark", "light"]) {
   const up1 = find("96.5"), dn = find("24.18"), no = find("43.6");
   say(rows.length === 4 && has(up1, "السعر الحالي", "السعر العادل", "104.20", "+8.0%") && has(dn, "21.10", "12.7%") && has(no, "غير متوفّر") && !has(no, "0.00"),
     `٧ إدارةُ السيولة: الحاليُّ والعادلُ من الخادم وبُعدُه، والغائبُ «غير متوفّر» (${L})`, [up1, dn, no].map(i => rows[i]?.dl).join(" ‖ "));
+  const bas = await page.evaluate(() => [...document.querySelectorAll('[data-role="liq-basis"]')].map(e => ({ t: e.textContent.replace(/\s+/g, " ").trim(), old: e.dataset.old || "", c: getComputedStyle(e.querySelector("dd")).color })));
+  const pick = s => bas.find(x => x.t.includes(s));
+  say(bas.length === 3 && /منخفضة/.test(pick("سبتمبر 2026")?.t || "") && pick("يونيو 2019")?.old === "1" && pick("يونيو 2019").c !== pick("سبتمبر 2026").c && /مرتفعة/.test(pick("بلا تاريخ")?.t || ""),
+    `٧ وتاريخُ قوائم السعر العادل وثقتُه بجانبه، والقديمُ بلون التنبيه، ولا سطرَ لما لا قيمةَ له (${L})`, bas.map(x => x.t).join(" ‖ "));
   const m = await page.evaluate(MEASURE);
   say(!m.dim.length && !m.nested.length && m.over <= 0 && !m.glow.length, `٧ وشاشتُها مقروءةٌ بلا بطاقةٍ داخل بطاقة (${L})`, [...m.dim, ...m.nested, ...m.glow].slice(0, 6).join(" · "));
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `liq-${theme}.png`), fullPage: true });
+  if (process.env.SHOTS) for (const [w, h] of [[390, 1900], [1366, 1300]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await page.screenshot({ path: join(process.env.SHOTS, `liq-${w}-${theme}.png`) }); }
   await ctx.close();
 }
 await browser.close();

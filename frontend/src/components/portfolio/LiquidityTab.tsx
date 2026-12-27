@@ -231,10 +231,13 @@ export default function LiquidityTab({ onRecord }: {
 /* ══ السعرُ الحاليّ والعادل وسعرُ الأمر ══ (‏D1191 · المالك 2026-12-27: «أضف في بطاقة إدارة السيولة السعر الحالي والسعر العادل»)
    الحاليُّ حيٌّ من المجرى نفسِه الذي يُغذّي الحيازات (وآخرُ إغلاقٍ قبل وصوله)، والعادلُ كما في السوق وصفحة الشركة،
    والفرقُ بينهما من هذين الرقمين الظاهرين — وما لا قيمةَ عادلةَ له يُقال عنه «غير متوفّر». */
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 function FairPrices({ r, field }: { r: any; field: React.ReactNode }) {
   const px = useLivePriceValue(r.symbol, Number(r.last_price) > 0 ? Number(r.last_price) : null);
   const fair = Number(r.fair_value) > 0 ? Number(r.fair_value) : null;
   const gap = fair && px ? (fair - px) / px * 100 : null;
+  // ‏D1202 (المالك 2026-12-27: «إظهار تاريخ السعر العادل ودرجة الثقة به في إدارة السيولة»): القوائمُ التي بُني عليها، والأقدمُ من تسعة أشهرٍ بلون التنبيه
+  const b = fair != null ? r.fair_basis : null, mo = b?.asof ? MONTHS[Number(b.asof.slice(5, 7)) - 1] : null;
   return (
     <dl className="lm-px" data-role="liq-px">
       <div><dt>السعر الحالي</dt><dd data-role="liq-now"><LivePrice symbol={r.symbol} fallback={Number(r.last_price) > 0 ? Number(r.last_price) : null} /></dd></div>
@@ -242,6 +245,10 @@ function FairPrices({ r, field }: { r: any; field: React.ReactNode }) {
         <dd data-role="liq-fair">{fair == null ? <i>غير متوفّر</i> : <><span dir="ltr">{n2(fair)}</span>
           {gap != null && <em data-t={gap >= 0 ? "up" : "down"} dir="ltr">{gap >= 0 ? "+" : ""}{gap.toFixed(1)}%</em>}</>}</dd></div>
       <div><dt>سعر الأمر</dt><dd>{field}</dd></div>
+      {b && <div className="lm-src" data-role="liq-basis" data-old={b.old ? "1" : undefined}>
+        <dt>{b.old ? "قوائم السعر العادل قديمة:" : "قوائم السعر العادل:"}</dt><dd>{mo ? <>{mo} <span dir="ltr">{b.asof.slice(0, 4)}</span></> : "بلا تاريخ"}</dd>
+        {b.conf && <><dt>الثقة:</dt><dd>{b.conf}</dd></>}
+      </div>}
     </dl>
   );
 }

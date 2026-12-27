@@ -66,6 +66,9 @@ try:
     say(len(rows) > 100 and len(fv) > 50, "ومخزنُ السوق الذي تقرأ منه بطاقةُ السيولة فيه القيمُ العادلة", f"{len(fv)} من {len(rows)} شركة")
     src = open("/app/app/api/v1/endpoints/allocation.py", encoding="utf-8").read()
     say('"fair_value": fair_by_symbol.get(' in src, "ونقطةُ التوزيع في الخادم تحمل السعرَ العادل")
+    dated = [r for r in fv if r.get("stmt_asof")]
+    say('"fair_basis"' in src and len(dated) > len(fv) * .8, "وتاريخَ قوائمه وثقتَه (D1202)",
+        f"بتاريخ {len(dated)} من {len(fv)} · أقدمُ من تسعة أشهر {sum((r.get('stmt_age_days') or 0) > 270 for r in dated)} · بثقة {sum(bool(r.get('fair_value_conf')) for r in fv)}")
 except Exception as e:                                           # noqa: BLE001
     say(False, "قراءةُ مخزن السوق", str(e)[:160])
 
