@@ -61,7 +61,7 @@ export default function HoldingRow({ h, cols, usd, drag, onOpen, actions }: {
       )}
       <dl className="hc-g">
         {cols.marketValue && <div><dt>القيمة السوقية</dt><dd><LiveValue symbol={h.company?.symbol || h.symbol} fx={usd ? Number(h.fx_rate) || 1 : 1} shares={h.total_shares} fallback={h.current_value} /></dd></div>}
-        {cols.pnl && <div><dt>الربح غير المحقّق</dt><dd data-t={pnl >= 0 ? "up" : "down"}><span dir="ltr">{pnl >= 0 ? "+" : ""}{fmt(pnl)}</span> <em dir="ltr">{pct.toFixed(2)}%</em></dd></div>}
+        {cols.pnl && <div data-k="pnl"><dt>الربح غير المحقّق</dt><dd data-t={pnl >= 0 ? "up" : "down"}><span dir="ltr">{pnl >= 0 ? "+" : ""}{fmt(pnl)}</span> <em dir="ltr">{pct.toFixed(2)}%</em></dd></div>}
         {cols.shares && <div data-w="s"><dt>عدد الأسهم</dt><dd><span dir="ltr">{h.total_shares?.toLocaleString("en-US") ?? "—"}</span></dd></div>}
         {cols.avgCost && <div data-w="s"><dt>متوسط التكلفة</dt><dd><span dir="ltr">{avg}</span></dd></div>}
         {cols.dividends && <div data-w="s"><dt>عائد التوزيعات</dt><dd data-t={paid > 0 ? "up" : undefined}>{paid > 0 ? <><span dir="ltr">+{fmt(paid)}</span> <em dir="ltr">{paidPct.toFixed(2)}%</em></> : "—"}</dd></div>}

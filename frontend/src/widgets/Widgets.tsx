@@ -124,7 +124,7 @@ export function WealthW({ actions }: { actions?: React.ReactNode } = {}) {
         <div className="wealth-val">{hasS && hasC ? fmt(mv + cash) : "—"}</div>
         <div className={"wealth-ch" + (up ? "" : " neg")} style={hasS ? undefined : { visibility: "hidden" }}>
           {up ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-          <span dir="ltr">{(up ? "+" : "")}{fmt(u)}</span> أرباح غير محققة
+          <span className="wealth-pl" dir="ltr">{(up ? "+" : "")}{fmt(u)}</span> أرباح غير محققة
           <span className="chg" dir="ltr" data-up={up ? "1" : "0"}>{fmtPct(mvChangePct)}</span>
         </div>
       </div>
