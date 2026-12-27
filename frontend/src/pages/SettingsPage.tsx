@@ -752,7 +752,7 @@ export default function SettingsPage() {
                       {/* الفعل الذي يحتاجه المالك عند الشكّ: يطرد الأجهزة الأخرى
                           ويبقى هو داخل التطبيق — «إنهاء الكل» يطرده معها. */}
                       {sessions.filter((x: any) => !x.revoked).length > 1 && (
-                        <button className="btn-ghost w-full mt-3"
+                        <button className="btn-ghost w-full mt-3 justify-center"
                           onClick={async () => {
                             if (!window.confirm("إنهاء كل الجلسات الأخرى؟ ستبقى جلستك الحالية وحدها.")) return;
                             try { await authApi.revokeOthers(); } catch { /* تُعرض الحالة بعد التحديث */ }

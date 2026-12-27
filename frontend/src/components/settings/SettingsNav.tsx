@@ -8,15 +8,14 @@ import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { AvatarImg } from "../common/Avatar";
 
 export type SectionDef = { id: string; label: string; Icon: LucideIcon };
-type Tone = "brand" | "info" | "pos" | "warn" | "muted";
 
 /** المجموعاتُ بمعناها — وما لا يظهر لصاحب الجلسة من أقسامها لا تظهر مجموعتُه إن خلت */
-export const SETTINGS_GROUPS: { id: string; label: string; tone: Tone; items: string[] }[] = [
-  { id: "account", label: "الحساب", tone: "brand", items: ["security", "accounts"] },
-  { id: "app", label: "التطبيق", tone: "info", items: ["general", "customize", "language"] },
-  { id: "links", label: "الربط والتنبيه", tone: "pos", items: ["integrations", "telegram", "widget"] },
-  { id: "data", label: "البيانات", tone: "warn", items: ["backup"] },
-  { id: "info", label: "عن التطبيق", tone: "muted", items: ["about"] },
+export const SETTINGS_GROUPS: { id: string; label: string; items: string[] }[] = [
+  { id: "account", label: "الحساب", items: ["security", "accounts"] },
+  { id: "app", label: "التطبيق", items: ["general", "customize", "language"] },
+  { id: "links", label: "الربط والتنبيه", items: ["integrations", "telegram", "widget"] },
+  { id: "data", label: "البيانات", items: ["backup"] },
+  { id: "info", label: "عن التطبيق", items: ["about"] },
 ];
 
 /** سطرٌ واحدٌ يقول ما في القسم — من محتواه نفسِه لا وعدٌ بما ليس فيه */
@@ -34,16 +33,13 @@ export const SECTION_BLURB: Record<string, string> = {
   about: "الإصدارُ والرقمُ التسلسليّ",
 };
 
-export const toneOf = (id: string): Tone =>
-  id === "profile" ? "brand" : (SETTINGS_GROUPS.find(g => g.items.includes(id))?.tone || "muted");
-
 /** بطاقةُ صاحب الحساب — مدخلُ ملفّه الشخصيّ */
 function MeCard({ name, username, owner, hasAvatar, active, onPick }: {
   name: string; username: string; owner: boolean; hasAvatar: boolean; active: boolean; onPick: () => void;
 }) {
   const shown = name || username || "حسابي";
   return (
-    <button type="button" className="set-me" aria-pressed={active} data-sec="profile" data-role="set-me" data-tone="brand" onClick={onPick}>
+    <button type="button" className="set-me" aria-pressed={active} data-sec="profile" data-role="set-me" onClick={onPick}>
       <span className="set-me-av" aria-hidden="true">
         {hasAvatar ? <AvatarImg iconSize={20} /> : <span className="set-me-ini">{shown.trim().charAt(0)}</span>}
       </span>
@@ -73,7 +69,7 @@ export default function SettingsNav({ sections, active, onPick, me }: {
         const items = g.items.map(id => byId.get(id)).filter(Boolean) as SectionDef[];
         if (!items.length) return null;
         return (
-          <div key={g.id} className="set-group" role="group" aria-labelledby={`set-g-${g.id}`} data-tone={g.tone}>
+          <div key={g.id} className="set-group" role="group" aria-labelledby={`set-g-${g.id}`}>
             <h3 className="set-gcap" id={`set-g-${g.id}`}>{g.label}</h3>
             <div className="set-list">
               {items.map(({ id, label, Icon }) => (
@@ -98,7 +94,7 @@ export default function SettingsNav({ sections, active, onPick, me }: {
 export function SectionHead({ def, onBack }: { def: SectionDef; onBack?: () => void }) {
   const { id, label, Icon } = def;
   return (
-    <header className="set-head" data-tone={toneOf(id)} data-role="set-head">
+    <header className="set-head" data-role="set-head">
       {onBack && (
         <button type="button" className="set-back" onClick={onBack} data-role="set-back">
           <ChevronRight size={18} aria-hidden="true" /> الإعدادات

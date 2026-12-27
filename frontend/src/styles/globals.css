@@ -5492,11 +5492,6 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
   .set-side::-webkit-scrollbar { display: none; }
 }
 .set-nav { display: flex; flex-direction: column; gap: 18px; }
-.set-group, .set-me, .set-head { --tone: var(--brand-ink); }
-.set-group[data-tone="info"], .set-head[data-tone="info"] { --tone: var(--info-ink); }
-.set-group[data-tone="pos"], .set-head[data-tone="pos"] { --tone: var(--pos-fill); }
-.set-group[data-tone="warn"], .set-head[data-tone="warn"] { --tone: var(--warn-ink); }
-.set-group[data-tone="muted"], .set-head[data-tone="muted"] { --tone: var(--ink-muted); }
 .set-gcap { font-size: 12px; font-weight: 700; color: var(--ink-muted); margin: 0 0 6px; padding-inline: 14px; line-height: 1.4; }
 .set-list { background: var(--surface); border: 1px solid var(--hairline); border-radius: 16px; padding: 4px; display: flex; flex-direction: column; }
 .set-item, .set-me {
@@ -5517,10 +5512,10 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .set-item[aria-pressed="true"] .set-label, .set-me[aria-pressed="true"] .set-label { font-weight: 800; }
 .set-tile {
   width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
-  color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 13%, transparent);   /* ‏D1190: لونُ الهويّة وحده — كانت خمسةَ ألوانٍ بحسب المجموعة */
   transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.set-item[aria-pressed="true"] .set-tile { background: var(--tone); color: var(--surface); }
+.set-item[aria-pressed="true"] .set-tile { background: var(--brand); color: #fff; }
 .set-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .set-label { font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.35; }
 .set-blurb { font-size: 12px; color: var(--ink-muted); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6301,6 +6296,8 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 .btn-primary { min-height: 40px; border-radius: 13px; font-weight: 800; box-shadow: none; } .btn-primary:hover { box-shadow: none; filter: brightness(1.08); } .btn-primary:not(:disabled):active { box-shadow: none; }
 .btn-ghost { min-height: 38px; border-radius: 13px; font-weight: 700; } .btn-ghost:hover { box-shadow: none; } .btn-ghost, html.light .btn-ghost { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 .btn-ghost:hover, html.light .btn-ghost:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
+.btn-danger:hover { box-shadow: none; }
+.btn-warn, html.light .btn-warn { min-height: 38px; border: 0; border-radius: 13px; font-weight: 700; background: color-mix(in srgb, var(--warn-ink) 11%, transparent); color: var(--warn-fill); } .btn-warn:hover, html.light .btn-warn:hover { background: color-mix(in srgb, var(--warn-ink) 18%, transparent); }
 .input, html.light .input { background: var(--raised); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 13px; transition: border-color .2s ease, box-shadow .2s ease; }
 .card .input, html.light .card .input { background: var(--bg); } .input:focus, html.light .input:focus { border-color: var(--brand-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-ink) 18%, transparent); outline: none; }
 .label { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
