@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TMP = tempfile.mkdtemp(prefix="sp_optarch_")
 os.environ["LASTGOOD_PATH"], os.environ["SP_STATE_DIR"] = os.path.join(TMP, "l.json"), TMP
+P_NY = ZoneInfo("America/New_York")
 bad = 0
 
 
@@ -34,7 +35,7 @@ import asyncio, os
 from types import SimpleNamespace as N
 from datetime import datetime, timedelta, timezone
 HANG, FAIL = os.environ.get("HANG", ""), os.environ.get("FAIL", "")
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(timezone.utc) - timedelta(days=int(os.environ.get("PAST", "0")))
 class C:
     def __init__(s, symbol="", *a, tradingClass="", **k):
         s.symbol, s.a, s.conId, s.k = symbol or k.get("symbol", ""), a, 1, k
@@ -99,6 +100,39 @@ def main() -> None:
     ok("‏D1146 ٤ وخطوةٌ علقت لا تُضيع ما قبلها — وهو ما ضاع في 2026-12-23", all(count(rows, s) > 5 for s in ("SPY", "QQQ", "IWM", "XSP")) and "XSPBW: تجاوز" in log, log[-300:])
     rows, log = run(fast, {"FAIL": "QQQ"})
     ok("‏D1146 ٥ وصندوقٌ أخطأ لا يُسقط ما بعده", count(rows, "SPY") > 5 and count(rows, "IWM") > 5 and not count(rows, "QQQ") and "✘ QQQ" in log, log[-300:])
+
+    # ‏D1210: عطلةُ 25 ديسمبر حُفظت باسمها شموعُ يومٍ قبلها، ومرّةُ 15:52 بلا دقيقة التنفيذ
+    rows, log = run(fast, {"PAST": "1"})
+    ok("‏D1210 ١٠ يومٌ شموعُه من جلسةٍ سابقةٍ لا يُحفظ", not rows and "لا جلسةَ اليوم" in log, log[-300:])
+    ns: dict = {}
+    exec(src[src.index("def due("):src.index("async def traded(")], ns)
+    at = lambda h, m, d=28: ns["due"](datetime(2026, 12, d, h, m))              # noqa: E731
+    ok("‏D1210 ١١ ومرّتان: قبل الإغلاق وبعده، لا بينهما ولا في عطلة الأسبوع", [at(15, 52), at(16, 22), at(16, 5), at(14, 52), at(17, 22), at(15, 52, 26)] == [True, True, False, False, False, False])
+    sh = os.path.join(ROOT, "scripts/ops/ibkr_opt_archive.sh")
+    home, box = tempfile.mkdtemp(dir=TMP), tempfile.mkdtemp(dir=TMP)
+    os.makedirs(os.path.join(home, "Smart-Portfolio/scripts/ops")); open(os.path.join(home, "Smart-Portfolio/scripts/ops/ibkr_opt_archive.py"), "w").close()
+    for name, body in (("docker", 'cat "$FEED" 2>/dev/null; [ "$2" = -i ] && [ "$3" = sp_backend ] && { cat > /dev/null; echo "قُرئ $6"; }; true'), ("crontab", '[ "$1" = - ] && cat > "$HOME/tab" || cat "$HOME/tab" 2>/dev/null; true')):
+        open(os.path.join(box, name), "w").write("#!/bin/bash\n" + body + "\n"); os.chmod(os.path.join(box, name), 0o755)
+
+    def shell(mode: str, feed: str = "") -> str:
+        return subprocess.run(["bash", sh, mode], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": home, "PATH": box + ":" + os.environ["PATH"], "FEED": feed}).stdout
+
+    def pack(n: int, when: datetime) -> str:
+        f = os.path.join(box, f"{n}.gz")
+        open(f, "wb").write(gzip.compress(("sym,exp,strike,right,what,t,o,h,l,c\n" + f"SPY,20261229,738,P,BID_ASK,{int(when.timestamp())},1,1,1,1\n" * n).encode()))
+        return f
+    ny = datetime.now(ZoneInfo("America/New_York"))
+    kept = os.path.join(home, "ibkr_opt", ny.strftime("%Y-%m-%d") + ".csv.gz")
+    size = lambda: gzip.open(kept).read().count(b"SPY")                          # noqa: E731
+    seen = []
+    for n in (50, 80, 9):
+        shell("now", pack(n, ny)); seen.append(size())
+    ok("‏D1210 ١٢ والمرّةُ الثانيةُ تُكمل الملفَّ ولا تُنقصه", seen == [50, 80, 80], str(seen))
+    os.replace(pack(7, datetime(2026, 12, 24, 12, 0, tzinfo=P_NY)), os.path.join(home, "ibkr_opt", "2026-12-25.csv.gz"))
+    said = shell("ladder") + shell("check")
+    ok("‏D1210 ١٣ وملفُّ عطلةٍ شموعُه من يومٍ قبلها لا يُقاس، ويومُه يُقاس", "2026-12-25" not in said and said.count(ny.strftime("%Y-%m-%d")) == 2, said[-300:])
+    tab = shell("setup") and shell("setup") and open(os.path.join(home, "tab")).read()
+    ok("‏D1210 ١٤ والجدولُ سطران لا يتكرّران", re.findall(r"^(\d+ [\d,]+) \* \* 1-5 ", tab, re.M) == ["52 19,20", "22 20,21"], tab)
 
     # ‏pair_price_check: سوقٌ سُعّر بمعادلتنا نفسِها يجب أن يُقال عنه «لا فرق»، وسوقٌ أغلى بخمسة سنتاتٍ يُقال بمقداره
     sys.path[:0] = [os.path.join(ROOT, "backend"), os.path.join(ROOT, "scripts/ops")]

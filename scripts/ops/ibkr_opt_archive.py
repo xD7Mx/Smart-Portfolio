@@ -8,6 +8,8 @@ IBKR لا تعطي تاريخَ العقود المنتهية (قِيس 2026-12-
 يُشترى فيه النطاق (16:00–16:15) من أمس.
 ‏D1146 (قِيس 2026-12-23): علق سلّمُ ‏XSPBW ساعةً حتى أُعيدت البوّابة، فضاع معه ما حُفظ من SPY وQQQ وIWM قبله — فلكلّ خطوةٍ وقتٌ لا تتجاوزه،
 وخطؤها لا يُضيع ما سبقها. ومعها عقودُ XSP العاديّةُ لأجل الغد (‏H124): العقدان اللذان يشتريهما صقر فعلاً، بطلبهما وعرضهما.
+‏D1210 (قِيس 2026-12-28): مرّةُ 15:52 تصل متأخّرةً ربعَ ساعة فينقصها ما بعد 15:42 — ومنه دقيقةُ تنفيذ الامتحان 15:55 — فمرّةٌ ثانيةٌ 16:22 تُكمل اليوم.
+ويومُ عطلةٍ تردّ فيه البوّابةُ شموعَ الجلسة السابقة فتُحفظ باسمه — فلا يُحفظ يومٌ شموعُه ليست منه.
 المخرَجُ CSV مضغوط: الرمز، الأجل، السعر، الجهة، النوع (‏MIDPOINT · BID_ASK)، الزمن (ثوانٍ UTC)، الأربعة. ولا يعمل خارج 15:30–16:00 بتوقيت نيويورك
 إلا بالمعامل now (للتجربة). لا يُطبع رقمُ الحساب ولا شيءٌ من بيانات الدخول.
 """
@@ -130,13 +132,34 @@ async def fund(ib, out, today, sym):
     log(f"  {sym}: الآجال {exps} · أسعارُ التنفيذ {len(ks)} ({ks[0] if ks else '—'}–{ks[-1] if ks else '—'}) · الطلبات {nreq}")
 
 
+def due(now) -> bool:
+    """مرّتان في يوم العمل: قبل الإغلاق (تحفظ اليومَ إن تعذّر ما بعده)، وبعده بعشرين دقيقةً (تُكمله)."""
+    m = now.hour * 60 + now.minute
+    return now.weekday() < 5 and (930 <= m < 960 or 980 <= m < 1010)
+
+
+async def traded(ib, day) -> bool:
+    """أشموعُ البوّابة من هذا اليوم؟ — في العطلة تردّ شموعَ الجلسة السابقة."""
+    x = Stock("SPY", "SMART", "USD")
+    await ib.qualifyContractsAsync(x)
+    b = await asyncio.wait_for(ib.reqHistoricalDataAsync(x, "", "1 D", "5 mins", "TRADES", True, 2), 60)
+    return bool(b) and b[-1].date.astimezone(NY).date() == day
+
+
 async def main():
     now = dt.datetime.now(NY)
-    if "now" not in sys.argv and not (now.weekday() < 5 and 930 <= now.hour * 60 + now.minute < 960):
-        log("خارجَ النافذة (15:30–16:00 بتوقيت نيويورك) — لا شيء"); return
+    if "now" not in sys.argv and not due(now):
+        log("خارجَ النافذة (15:30–16:00 و16:20–16:50 بتوقيت نيويورك) — لا شيء"); return
     ib = IB()
     ib.errorEvent += note
     await ib.connectAsync("127.0.0.1", 4002, clientId=93, timeout=20, readonly=True)
+    try:
+        fresh = await traded(ib, now.date())
+    except Exception as e:                                       # noqa: BLE001
+        fresh = True
+        log(f"✘ يومُ الشموع: {type(e).__name__} {errs[:2]}")      # تعذّرت القراءة: يُحفظ ما يصل كما كان
+    if not fresh:
+        ib.disconnect(); log("لا جلسةَ اليوم — لا يُحفظ شيء"); return
     out = ["sym,exp,strike,right,what,t,o,h,l,c"]
     today = now.strftime("%Y%m%d")
     for sym in ("SPY", "QQQ", "IWM"):
