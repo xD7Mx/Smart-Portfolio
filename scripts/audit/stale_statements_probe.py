@@ -56,14 +56,17 @@ try:
 except Exception as e:                                             # noqa: BLE001
     print("قائمةُ الشركات المتابَعة لم تُقرأ:", type(e).__name__)
 new = lambda ps: max((str(p.get("as_of") or "")[:10] for p in ps or [] if p.get("as_of")), default="—")  # noqa: E731
-print("── التاريخُ من كلّ مصدر (ما جاوز 200 يوم في الصفّ):")
+print("── التاريخُ من كلّ مصدر (ما جاوز 200 يوم في الصفّ أو بلا تاريخ):")
 hit = 0
-for r in sorted((r for r in rows if num(r.get("stmt_age_days")) and r["stmt_age_days"] > 200), key=lambda r: r["stmt_age_days"]):
+for r in sorted((r for r in rows if not num(r.get("stmt_age_days")) or r["stmt_age_days"] > 200), key=lambda r: r.get("stmt_age_days") or 0):
     s = str(r["symbol"]).replace(".SR", "")
     a = lastgood.load(f"analysis:{s}.SR") or {}
     pv = a.get("governance_provenance") or {}
     src = {"ربعي": new(X.for_symbol(s, "quarterly")), "سنوي": new(X.for_symbol(s, "annual")), "الدرجة": str(pv.get("تاريخ الأرقام"))[:10], "العادل": str(a.get("fair_value_asof"))[:10]}
-    top = max(v for v in src.values() if v[:2] == "20")
+    top = max((v for v in src.values() if v[:2] == "20"), default="")
+    if not top:
+        print("  ", s, str(r.get("name") or r.get("name_ar"))[:20], "· بلا تاريخٍ في أيّ مصدر", src, f"درجة {r.get('finance_score')} عادل {r.get('fair_value')}")
+        continue
     age = (date.today() - date.fromisoformat(top)).days
     shown = num(r.get("finance_score")) or num(r.get("fair_value"))
     hit += bool(shown and age > 270)
