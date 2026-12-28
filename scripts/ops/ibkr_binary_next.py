@@ -41,9 +41,25 @@ async def read(ib, cs, kind, wait=9):
     return out
 
 
+async def eve(ib, d, spot):
+    """‏H253: هل كان لعقد اليوم بائعٌ ساعةَ إغلاق الجلسة السابقة — وهو يومئذٍ «عقدُ الغد»؟ أسعارُ العرض والطلب المحفوظة، ساعةً ساعة."""
+    async def one(k):
+        h = await asyncio.wait_for(ib.reqHistoricalDataAsync(d[k].contract, "", "5 D", "5 mins", "BID_ASK", False, 2), 25)
+        g = defaultdict(list)
+        for q in h:                                               # شمعةُ BID_ASK: ‏open وسطُ الطلب، وclose وسطُ العرض، وlow أدنى طلب، وhigh أعلى عرض
+            t = q.date.astimezone(NY)
+            g[t.strftime("%m-%d %H")].append((q.open, q.close))
+        return f"{k[0]:g}C ({(k[0] / spot - 1) * 100:+.2f}%): {len(h)} شمعة · " + " · ".join(
+            f"{t} [{len(v)}] {s2(sorted(x[0] for x in v)[len(v) // 2])}/{s2(sorted(x[1] for x in v)[len(v) // 2])}" for t, v in sorted(g.items()))
+    ks = [(float(round(spot * (1 + m))), "C") for m in (-.012, -.008, -.005, -.003, 0)]
+    print("── عقدُ اليوم في الجلسات السابقة (وسيطُ الطلب/العرض لكلّ ساعةٍ بتوقيت نيويورك):")
+    for t in await asyncio.gather(*[one(k) for k in ks if k in d], return_exceptions=True):
+        print("   ", t if isinstance(t, str) else f"✘ {type(t).__name__}")
+
+
 async def past(ib, d, spot, now):
     """متى كان لعقد اليوم سوقٌ أمس؟ — الطلباتُ معاً، ولكلٍّ اثنتا عشرةَ ثانية."""
-    a0 = dt.datetime.combine(now.date() - dt.timedelta(days=3 if now.weekday() == 0 else 1), dt.time(9, 30), NY)
+    a0 = dt.datetime.combine(now.date() - dt.timedelta(days=(4 if now.strftime("%m%d") == "1228" else 3) if now.weekday() == 0 else 1), dt.time(9, 30), NY)
     k = (float(round(spot) - 4), "C")
     if k not in d:
         return
@@ -91,6 +107,7 @@ async def main():
         print(f"── أجل {e} · عقود {len(by[e])} · المنصّات {d.validExchanges} · أصغرُ حركة {d.minTick} · آخرُ تداول {d.lastTradeTime}")
         print("   الساعات:", " ; ".join(str(d.tradingHours).split(";")[:4]))
         print("   السائلة:", " ; ".join(str(d.liquidHours).split(";")[:4]))
+    await eve(ib, by.get(today) or {}, spot)
     await past(ib, by.get(today) or {}, spot, now)
     for e in [e for e in exps if e > today][:2]:
         ks = [float(round(spot * (1 + m))) for m in (-.012, -.008, -.006, -.004, -.002, 0, .003)]
