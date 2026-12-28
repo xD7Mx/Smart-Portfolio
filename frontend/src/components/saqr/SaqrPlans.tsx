@@ -207,7 +207,7 @@ function Buy({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
     <Box role={role} name="خطة عقد الغد" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
       <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
-      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتُحسب بعمولة الحساب الأساسي.</>}</p>
+      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتشتري بنصف المبلغ إذا ارتفع مؤشر الخوف <Num v="VIX" /> في ذلك اليوم، وتُحسب بعمولة الحساب الأساسي.</>}</p>
     </Box>
   );
 }

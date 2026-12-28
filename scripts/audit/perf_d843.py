@@ -60,7 +60,7 @@ mk = (ROOT / "backend/app/api/v1/endpoints/market.py").read_text(encoding="utf-8
 api = (ROOT / "frontend/src/services/api.ts").read_text(encoding="utf-8")
 tk = (ROOT / "frontend/src/components/common/MarketTicker.tsx").read_text(encoding="utf-8")
 mp = (ROOT / "frontend/src/pages/MarketPage.tsx").read_text(encoding="utf-8")
-check("limit: int | None = None, lite: bool = False" in mk and "query = query.limit(max(1, min(int(limit), 500)))" in mk and '"summary": None if lite else n.summary' in mk
+check("limit: int | None = None, lite: bool = False" in mk and "query = query.limit(max(1, min(int(limit), 500)) * 3)" in mk and "news = news[:max(1, min(int(limit), 500))]" in mk and '"summary": None if lite else n.summary' in mk
       and 'params: { lang: "ar", limit: 80, lite: true }' in api and "marketApi.newsTicker()" in tk and "enabled: isOwner && wantNews" in tk
       and 'marketApi.news("ar")' not in tk and "marketApi.news(language)" in mp,
       "٢ لسانُ الأخبار: أحدثُ ثمانين عنواناً بلا ملخّصاتها، ويُجلب حين يعرض الأخبارَ وحده — وصفحةُ السوق بالأرشيف كاملاً")

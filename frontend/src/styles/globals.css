@@ -4835,7 +4835,7 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
   .troom-mhead .ee-btn, .troom-mhead .troom-wide-btn, .troom-mhead .troom-lay-btn, .troom-mhead .troom-oc { min-width: 34px; min-height: 36px; padding: 0 8px; gap: 3px; justify-content: center; }
   /* ‏D991 · D996: الصفُّ الخارجيُّ سطرٌ واحد — الشعارُ والرمزُ (بلا اسم) والسعرُ يميناً، والأيقوناتُ يساراً — وهو أعلى الرسم فوق شريط أدواته
      (‏D996 يعكس موضعَه أسفلَ الرسم في ‏D991 بأمر المالك) */
-  .troom-mhead { flex-wrap: wrap; row-gap: 2px; column-gap: 2px; }   /* بلا ‏overflow: قائمةُ «+» المنسدلة مطلقةُ الموضع داخله فلا تُقصّ */
+  .troom-mhead { flex-wrap: nowrap; row-gap: 2px; column-gap: 2px; } .troom-mhead[data-tight] { flex-wrap: wrap; }   /* بلا ‏overflow: قائمةُ «+» المنسدلة مطلقةُ الموضع داخله فلا تُقصّ */
   .troom-mhead::after { display: none; }
   /* ‏D1208: الصفُّ الذي لا يتّسع (العقدُ باسمه وسعره، أو شاشةٌ أضيق) سطران: الهويّةُ والسعرُ والبحث، ثمّ الأيقوناتُ معاً — وفي التكبير كبسولةُ الرمز سطرٌ وحدها */
   .troom-mhead[data-tight]::after { display: block; } .troom-dock .troom-mhead[data-tight]::after { display: none; }

@@ -448,7 +448,7 @@ EXP = (TODAY + LC.dt.timedelta(days=2)).strftime("%Y%m%d")         # وغداً 
 ASKED: list = []
 
 
-def ask(fee, reject=None, ccy="USD", but=()):
+def ask(fee, reject=None, ccy="USD", but=(), say={}, per=False):
     class Ev(list):
         def __iadd__(self, f):
             self.append(f)
@@ -479,11 +479,11 @@ def ask(fee, reject=None, ccy="USD", but=()):
         async def whatIfOrderAsync(self, c, o):
             ASKED.append((c.symbol, c.secType if hasattr(c, "comboLegs") else "", [(x.conId, x.action) for x in getattr(c, "comboLegs", [])], o.lmtPrice < 0, o.action, o.totalQuantity, o.orderType, o.tif))
             kind = "one" if not hasattr(c, "comboLegs") else "call" if c.comboLegs[0].conId > 1000 else "put"
-            if reject == c.symbol and kind not in but:
+            if c.symbol in (reject if isinstance(reject, tuple) else (reject,)) and kind not in but:
                 for f in self.errorEvent:
-                    f(1, 201, "Order rejected - reason: No trading permission. Settled cash 200.55 USD")
+                    f(1, 201, say.get(c.symbol, "Order rejected - reason: No trading permission. Settled cash 200.55 USD"))
                 return NS(status="", commission=None, minCommission=None)
-            return NS(status="PreSubmitted", commission=1.7976931348623157e308, minCommission=fee)
+            return NS(status="PreSubmitted", commission=1.7976931348623157e308, minCommission=fee * o.totalQuantity if per else fee)
 
         def disconnect(self): ...
     fake.IB = I
@@ -515,8 +515,16 @@ lv = {n: ask(2.29, "XSP", but=b) for n, b in (("كول", ("one", "call")), ("و�
 sub = [y for y in ASKED if isinstance(y, tuple) and y[0] == "XSP"][:3]
 check(all(y[0] == 1 and "✘ العقدان" in y[1] for y in lv.values()) and "ينقصه الثالثُ من مستويات الخيارات" in lv["كول"][1] and "تُراجَع درجةُ صلاحية الخيارات" in lv["واحد"][1] and "صلاحيةُ الخيارات غيرُ مفعَّلة" in lv["لا شيء"][1]
       and [(y[1], y[2], y[3]) for y in sub] == [("BAG", [(727, "BUY"), (728, "SELL")], True), ("", [], False), ("BAG", [(1727, "BUY"), (1728, "SELL")], False)] and "عقدا الكول" not in t[1] and not any(re.search(r"200\.55|2\.29", y[1]) for y in lv.values())
-      and all("• شراءُ عقد الغد اليوميّ وحدَه: يقبله الحساب · وعمولتُه كما حُسبت أو أقلّ" in y[1] for y in lv.values()) and [y[1:] for y in ASKED if isinstance(y, tuple) and y[0] == "XSPBW"] == [("", [], False, "BUY", 1, "LMT", "DAY")] * 3 and "عقد الغد" not in t[1],
+      and all("• شراءُ عقد الغد اليوميّ وحدَه: يقبله الحساب · وعمولتُه كما حُسبت أو أقلّ" in y[1] for y in lv.values()) and [y[1:] for y in ASKED if isinstance(y, tuple) and y[0] == "XSPBW"] == [("", [], False, "BUY", n_, "LMT", "DAY") for n_ in (1, 6)] * 3 and "عقد الغد" not in t[1],
       "٧د رفضُ العقدين يُتبع بما يسمّي الناقص: شراءُ عقدٍ واحد، ثمّ عقدا الكول بالربح والخسارة أنفسِهما (‏D1187) — ثمّ عقدُ الغد اليوميُّ وحدَه (‏D1205)", {n: y[1].split("← ")[-1].splitlines()[0][:60] for n, y in lv.items()})
+
+# ٧هـ سؤالُ 2026-12-29 بإذن المالك: رُدّ عقدُ الغد لخلوّ الحساب أم لصلاحيته؟ وعمولتُه صغيرةٌ أم كبيرة، للأمر أم للعقد؟ — كلماتٌ لا أرقام
+no_ = "No margin allowed. Cash 200.55 USD"
+q_ = {"خالٍ": ask(2.29, ("XSP", "XSPBW", "TQQQ", "UPRO"), say=dict.fromkeys(("XSPBW", "TQQQ", "UPRO"), no_)), "صلاحية": ask(2.29, ("XSP", "XSPBW", "TQQQ"), say={"TQQQ": no_}), "سهمٌ يُقبل": ask(2.29, ("XSP", "XSPBW")),
+      "صغيرة": ask(0.35, "XSP"), "لكلّ عقد": ask(0.35, "XSP", per=True), "أعلى": ask(4.7, "XSP")}
+want_ = {"خالٍ": "المانعُ خلوُّ الحساب من الرصيد لا صلاحيةُ عقد الغد", "صلاحية": "رُدّ عقدُ الغد بغير ما رُدّ به السهمُ العاديّ", "سهمٌ يُقبل": "← قُبل السهمُ العاديُّ ورُدّ عقدُ الغد", "صغيرة": "صغيرةٌ كالتجريبيّ\n• وعمولةُ عقد الغد للأمر كلِّه", "لكلّ عقد": "• وعمولةُ عقد الغد تزيد بعدد العقود", "أعلى": "وعمولتُه أعلى ممّا حُسبت\n"}
+check(all(want_[k] in y[1] and sum(w in y[1] for w in want_.values()) == 1 for k, y in q_.items()) and not any(re.search(r"\d", re.sub("S&P 500|[(]201,", "", y[1])) for y in q_.values()),
+      "٧هـ وعقدُ الغد: يُفصل خلوُّ الحساب من الصلاحية بسهمٍ عاديٍّ شاهدٍ عليه، وعمولتُه بالكلمات (صغيرةٌ أو كما حُسبت أو أعلى، وللأمر أو للعقد) — بلا رقمٍ واحد", {k: [w for w in want_ if want_[w] in y[1]] for k, y in q_.items()})
 
 # ٨ التطبيق
 from app.core.config import settings          # noqa: E402

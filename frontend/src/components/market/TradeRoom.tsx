@@ -82,14 +82,16 @@ function useTightRow(key: string) {
     if (!box) return;
     const fit = () => {
       box.removeAttribute("data-tight");
-      const mid = [...box.querySelectorAll<HTMLElement>("button, .lq")].filter(e => e.offsetWidth > 0 && !e.closest(".troom-addmenu, .troom-laymenu, .ee-panel"))
-        .map(e => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
-      if (mid.length && Math.max(...mid) - Math.min(...mid) > 22) box.setAttribute("data-tight", "1");
+      const at = [...box.querySelectorAll<HTMLElement>("button, .lq")].filter(e => e.offsetWidth > 0 && !e.closest(".troom-addmenu, .troom-laymenu, .ee-panel")).map(e => e.getBoundingClientRect());
+      const mid = at.map(b => b.top + b.height / 2), o = box.getBoundingClientRect();
+      if (at.some(b => b.left < o.left - 1 || b.right > o.right + 1) || (mid.length && Math.max(...mid) - Math.min(...mid) > 22)) box.setAttribute("data-tight", "1");
     };
     fit();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
     ro?.observe(box);
-    return () => ro?.disconnect();
+    const mo = new MutationObserver(fit);                       // وصولُ السعر يزيد عرضَ ما في الصفّ لا الصفَّ نفسَه
+    mo.observe(box, { childList: true, subtree: true, characterData: true });
+    return () => { ro?.disconnect(); mo.disconnect(); };
   }, [box, key]);
   return setBox;
 }

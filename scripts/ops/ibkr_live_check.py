@@ -10,6 +10,7 @@ import datetime as dt
 import re
 
 SKIP = (2104, 2106, 2107, 2108, 2158, 399, 10349)              # أخبارُ الاتّصال وتنبيهاتُ التوقيت — ليست رفضاً
+SMALL = 0.5                                                    # عمولةٌ من صنف ما ظهر في التجريبيّ لعقد الغد (نحو خُمس دولار)
 FEE, PAIR_FEE = 2.29, 2.29                                     # ما حُسبت به صفقاتُ الأساسيّ (قولُ المالك 2026-12-23: 2.29$ للأمر الواحد، والعقدان أمرٌ واحد) — كما في ‏saqr_range.MAIN_FEE و‏saqr_spread.MAIN_FEE
 
 
@@ -73,11 +74,11 @@ async def main() -> int:
         o.tif = "DAY"
         return near["one"], o
 
-    async def daily():
+    async def daily(n: int = 1):
         """‏D1205: عقدُ الغد اليوميّ (‏XSPBW) — يُشترى وحدَه ولا بيعَ معه."""
         ds = await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSPBW", exchange="CBOE", currency="USD", lastTradeDateOrContractMonth=near["m"], right="C")), 60)
         by = {d.contract.strike: d.contract for d in ds or []}
-        o = LimitOrder("BUY", 1, 0.5)
+        o = LimitOrder("BUY", n, 0.5)
         o.tif = "DAY"
         return by[sorted(by)[len(by) // 2]], o
 
@@ -99,10 +100,16 @@ async def main() -> int:
         two, e2 = await ask(calls())
         print(f"• شراءُ عقدٍ واحد: {'يقبله الحساب' if one else f'لا يقبله — {e1}'}")
         print(f"• عقدا الكول بالربح والخسارة أنفسِهما: {'يقبلهما الحساب' if two else f'لا يقبلهما — {e2}'}")
-        bet, e3 = await ask(daily())
+        bet, near["daily"] = await ask(daily())
         fee = fee_of(bet)
-        print(f"• شراءُ عقد الغد اليوميّ وحدَه: {'يقبله الحساب' if bet else f'لا يقبله — {e3}'}"
-              + ("" if not bet else " · ولم تُعرف عمولتُه" if fee is None else " · وعمولتُه كما حُسبت أو أقلّ" if fee <= FEE + 0.01 else " · وعمولتُه أعلى ممّا حُسبت"))
+        print(f"• شراءُ عقد الغد اليوميّ وحدَه: {'يقبله الحساب' if bet else f'لا يقبله — {near["daily"]}'}"
+              + ("" if not bet else " · ولم تُعرف عمولتُه" if fee is None else " · وعمولتُه كما حُسبت أو أقلّ" if fee <= FEE + 0.01 else " · وعمولتُه أعلى ممّا حُسبت")
+              + (" — صغيرةٌ كالتجريبيّ" if fee is not None and fee <= SMALL else ""))
+        near["bet"] = bool(bet)
+        if fee is not None:                                       # للأمر كلِّه أم لكلّ عقد؟ يُسأل عن ستّةٍ — والجوابُ كلمةٌ لا رقم
+            six = fee_of((await ask(daily(6)))[0])
+            if six is not None:
+                print("• وعمولةُ عقد الغد " + ("للأمر كلِّه مهما كان عددُه" if six <= 1.5 * fee else "تزيد بعدد العقود"))
         if two:
             return "الحسابُ يقبل العقدين إذا دُفع ثمنُهما ولا يقبل بيعَهما — ينقصه الثالثُ من مستويات الخيارات عند IBKR، أو يُنفَّذ بعقدَي الكول بعد اختبارهما"
         if one:
@@ -125,7 +132,11 @@ async def main() -> int:
             print(f"{'✘' if must else '•'} {name}: لا يقبله الحسابُ — {no}" + ("" if must else " · ولا يلزم قبل بلوغ مسار الارتداد بدايتَه"))
             if must and near:
                 print("← " + await why())
+            elif name == "TQQQ" and near.get("bet") is False:      # حسابٌ خالٍ يُردّ فيه كلُّ شراء: السهمُ العاديُّ شاهدٌ على سبب ردّ العقد
+                print("← " + ("رُدّ السهمُ العاديُّ بالسبب نفسِه: المانعُ خلوُّ الحساب من الرصيد لا صلاحيةُ عقد الغد" if no == near["daily"] else "رُدّ عقدُ الغد بغير ما رُدّ به السهمُ العاديّ: المانعُ صلاحيتُه لا الرصيد"))
             continue
+        if name == "TQQQ" and near.get("bet") is False:
+            print("← قُبل السهمُ العاديُّ ورُدّ عقدُ الغد: المانعُ صلاحيتُه لا الرصيد")
         print(f"✔ {name}: {yes}")
         fee = fee_of(s)
         if fee is None:

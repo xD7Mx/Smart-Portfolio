@@ -8,6 +8,8 @@
 - حدُّه على حركةٍ كاملةٍ متوقَّعةٍ تحت السعر، و85٪ من الرصيد تقلّ بنموّه كالمعتمدة (‏broker_big.share)، وحدُّ الأمر ‏ROOM فوق السعر المحسوب.
 - قيس بحجم هذا الملفّ وحدّ أمره في ‏scripts/research/saqr_paths/binary_night.py على عروض SPY المسجَّلة: نجح 93–95٪ من أوامره، والأسبوعُ بالوسيط
   ‎+1.7٪ في 2016–2022 و‎+3.1٪ منذ نوفمبر 2022 — دون عقدَي المعتمدة (‎+2.2 و‎+3.8٪)، ونزل الرصيدُ دون نصفه في نحو ربع البدايات.
+- ‏D1209 (المالك 2026-12-28: «لا مانع، الفكرة جميلة وممتازة»): ليلةٌ صعد مؤشّرُ الخوف ‏VIX في يومها أضعفُ في كلّ عهد، فتُشترى بنصف المبلغ — وما لم
+  يُقرأ فيها ‏VIX كذلك. النموُّ يكاد لا يتغيّر (‎+1.6 و‎+3.0٪ في الأسبوع) والنزولُ دون نصف الرصيد 21 و14٪ من البدايات بدل 25 و22٪ (‏H257)
 - عمولتُه في الدفتر عمولةُ الحساب الأساسيّ لكلّ عقد (‏2.29$) لا عمولةُ التجريبيّ (نحو 0.2$): فهي لذاك الحساب، والرصيدُ رصيدُه.
 - خطواتُ الأمر من إرسالٍ وتنفيذٍ وحسمٍ خطواتُ الخطّة السريعة نفسُها (‏broker_fast)، و‏w = 0 في السطر تعني عقداً واحداً لا عقدين (‏saqr_spread).
 """
@@ -30,7 +32,8 @@ START = 250.0
 DOWN = 1.0                                      # بُعدُ الحدّ تحت السعر بالحركة المتوقَّعة
 ROOM, TOP = 0.04, 0.96                          # حدُّ الأمر فوق المحسوب — نفّذ 81–90٪ من لياليه المقيسة — وأعلى ثمنٍ يبقى معه ربح
 FEE = RG.MAIN_FEE
-RATE = 1.7, 3.1                                 # وسيطُ نموّ الأسبوع ٪ في 2016–2022 ومنذ نوفمبر 2022 (‏H253)
+RATE = 1.6, 3.0                                 # وسيطُ نموّ الأسبوع ٪ في 2016–2022 ومنذ نوفمبر 2022 (‏H257)
+HALF = 0.5                                      # نصيبُ ليلةٍ صعد فيها ‏VIX من مبلغها (‏H257)
 total = BG.total
 
 
@@ -47,8 +50,13 @@ def save(d: dict, path: str | None = None) -> None:
     FA.save(d, path or _path())
 
 
-def pick(worth: float, cash: float, px: float, vol: float) -> dict | None:
-    """عقدُ الغد وعددُه: ما تتّسع له الحصّة، وواحدٌ متى كفاه النقدُ ولم تتّسع له."""
+def size(fear: float | None) -> float:
+    """نصيبُ الليلة من مبلغها: كاملٌ متى لم يصعد مؤشّرُ الخوف عن إغلاق أمس، ونصفٌ متى صعد أو تعذّرت قراءتُه."""
+    return 1.0 if fear is not None and fear <= 0 else HALF
+
+
+def pick(worth: float, cash: float, px: float, vol: float, part: float = 1.0) -> dict | None:
+    """عقدُ الغد وعددُه: ما تتّسع له الحصّةُ بنصيب الليلة، وواحدٌ متى كفاه النقدُ ولم تتّسع له."""
     from app.services.saqr_replay import ask
     if not 4 < vol < 100 or px <= 0:
         return None
@@ -59,7 +67,7 @@ def pick(worth: float, cash: float, px: float, vol: float) -> dict | None:
     if cap < est:
         return None
     one = 100 * cap + FEE
-    q = min(int(BG.share(worth) * worth / (100 * est + FEE) + 1e-9), int(cash / one + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
+    q = min(int(part * BG.share(worth) * worth / (100 * est + FEE) + 1e-9), int(cash / one + 1e-9), int(SS.MAX_COST / (100 * cap)), RG.MAX_SETS)
     if q < 1 and cash >= one:
         q = 1
     return {"k": k, "w": 0, "qty": q, "est": est, "cap": cap} if q > 0 else None
@@ -79,10 +87,11 @@ async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tu
         return "لا شراء الليلة: عطلة طويلة قبل الجلسة القادمة.", True, None
     if not RG.strong(x["closes"], x["px"]):
         return "لا إشارة شراء الليلة.", True, None
-    g = pick(worth, d["cash"], x["px"], x["vol"])
+    part = size(x.get("fear"))
+    g = pick(worth, d["cash"], x["px"], x["vol"], part)
     if g is None:
         return "لا شراء الليلة: الرصيد في صفقة تُحسم بعد الإغلاق." if FA._of(d, "held") else "لا شراء الليلة: لا عقد يناسب رصيد الخطة.", True, None
-    return None, True, FA.row(d, g, x, now, nxt, clock, right="C", strong=True, worth=round(worth, 2), one_fee=FEE)
+    return None, True, FA.row(d, g, x, now, nxt, clock, right="C", strong=True, worth=round(worth, 2), one_fee=FEE, part=part)
 
 
 _close = BG._close
