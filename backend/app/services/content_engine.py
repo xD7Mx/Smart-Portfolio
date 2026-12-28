@@ -78,7 +78,7 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
     await db.execute(delete(MarketNews).where(MarketNews.published_at < cutoff))
 
     # 1) real Arabic news (Google News RSS): market-wide + per-company + economic
-    from app.services.news_fetcher import fetch_market_news, fetch_economic_news, _story_signature, is_news, is_trusted
+    from app.services.news_fetcher import fetch_market_news, fetch_economic_news, _story_signature
     pairs = await _portfolio_symbol_names(db)
     names = [n for _, n in pairs]
     real = (await fetch_market_news(names, company_pairs=pairs)) + (await fetch_economic_news())
@@ -99,7 +99,7 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
     except Exception as e:                                        # noqa: BLE001
         logger.warning(f"Argaam news unavailable: {e}")
     real += _google
-    real = [it for it in real if is_trusted(it.get("source")) and is_news(it.get("headline"))]
+    # ‏D1207: لا يُصفّى هنا — المخزونُ يقرؤه صقر (‏saqr_mind · ‏saqr_sa) وموجزُ الإغلاق وراصدُ التجزئة، فيبقى كاملاً؛ والتصفيةُ عند العرض في تبويب أخبار السوق
     # حارس التكرار المتقارب عبر الدورات: نبني بصمات القصص المخزّنة حديثًا (٧أيام)
     # فلا يُضاف خبرٌ نشرته صحيفة أخرى بصياغة مختلفة كسطر جديد — تُنافس المدفوع.
     recent_cut = datetime.now(timezone.utc) - timedelta(days=7)
@@ -126,7 +126,9 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
             summary=(it.get("summary") or None),
             url=(it.get("url") or "")[:1000] or None,
             category=it.get("category"),
-            importance="HIGH",                       # كلُّ ما يصل هنا من السجلّ المعتمد (‏is_trusted أعلاه)
+            # Real signal, not a guess: was this a recognized, reputable
+            # Saudi/regional financial outlet (see news_fetcher.TRUSTED_SOURCES)?
+            importance="HIGH" if it.get("trusted") else "MEDIUM",
             published_at=_as_dt(it.get("published")),
         ))
         added += 1

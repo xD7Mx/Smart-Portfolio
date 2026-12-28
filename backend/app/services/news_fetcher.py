@@ -198,12 +198,12 @@ def is_news(headline: str | None) -> bool:
 
 
 def is_trusted(source: str | None) -> bool:
-    """وسيلةٌ من السجلّ المعتمد (‏data/news_sources) — وحدها تُخزَّن وتُعرض."""
+    """وسيلةٌ من السجلّ المعتمد (‏data/news_sources) — وحدها تُعرض في تبويب أخبار السوق."""
     return (source or "").strip() in TRUSTED_SOURCES
 
 
 def real_news(rows: list) -> list:
-    """صفوفُ الأخبار المخزونة التي تُعرض: خبرٌ من وسيلةٍ معتمدة — فيسقط ما خُزّن قبل القاعدة أيضاً."""
+    """ما يُعرض في تبويب أخبار السوق من المخزون: خبرٌ من وسيلةٍ معتمدة. والمخزونُ نفسُه لا يُمسّ، فصقرُ يقرؤه كاملاً."""
     return [n for n in rows if is_trusted(n.provider) and is_news(n.headline)]
 
 

@@ -703,7 +703,9 @@ async def get_news(portfolio_only: bool = False, lang: str = "ar", limit: int | 
     if limit:
         query = query.limit(max(1, min(int(limit), 500)) * 3)          # ‏D1207: يُقرأ أكثرُ ثمّ يُصفّى فيبقى العددُ المطلوب
     from app.services.news_fetcher import real_news
-    news = real_news((await db.execute(query)).scalars().all())
+    news = (await db.execute(query)).scalars().all()
+    if not portfolio_only:                                 # تبويبُ أخبار السوق وحدَه (المالك 2026-12-28)؛ وأخبارُ المحفظة كما هي
+        news = real_news(news)
     if limit:
         news = news[:max(1, min(int(limit), 500))]
     return success_response(data=[{"id": n.id, "headline": n.headline, "summary": None if lite else n.summary, "company": n.company_symbol, "source": n.provider, "url": n.url, "category": n.category, "trusted": True, "published": n.published_at.isoformat() if n.published_at else None} for n in news])

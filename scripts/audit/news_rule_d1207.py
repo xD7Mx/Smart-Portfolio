@@ -3,7 +3,7 @@
 مثل سعر سهم فهذا ليس خبراً، وإنما لو كان هبوطَ سعرٍ قويّاً بسبب كذا فيُعتبر خبراً».
 
   ١ القاعدةُ على عناوينَ حقيقيةٍ من مخزون الخادم: السعرُ المجرّدُ يسقط، والحركةُ القويّةُ بسببها تبقى، والمؤشّراتُ والمخزوناتُ والقراراتُ أخبار
-  ٢ ولا خبرَ من خارج السجلّ المعتمد، ولا عنوانَ يكتبه النموذجُ أو يُصاغ من سعر — في الجلب وفي العرض معاً
+  ٢ ولا خبرَ من خارج السجلّ المعتمد، ولا عنوانَ يكتبه النموذجُ أو يُصاغ من سعر — في تبويب أخبار السوق وحدَه؛ والمخزونُ الذي يقرؤه صقر يبقى كاملاً
   ٣ والوسامُ أُزيل من الشاشة
 
     python3 scripts/audit/news_rule_d1207.py
@@ -83,10 +83,14 @@ check(is_trusted("أرقام") and is_trusted("الاقتصادية") and not is
       "٢ المعتمدُ من السجلّ وحده")
 E_, M_, A_ = ((ROOT / f"backend/app/{p}.py").read_text(encoding="utf-8") for p in ("services/content_engine", "api/v1/endpoints/market", "services/ai_content"))
 ref = E_[E_.index("async def refresh_news"):E_.index("_EVENT_MAP")]
-check("is_news(" in ref and "is_trusted(" in ref and "ai_content" not in ref, "٢ب والجلبُ لا يخزّن إلا خبراً من وسيلةٍ معتمدة — ولا يطلب عناوينَ من النموذج")
+check("is_news(" not in ref and "is_trusted(" not in ref and "real_news(" not in ref and "ai_content" not in ref,
+      "٢ب والمخزونُ كاملٌ لا يُصفّى عند الحفظ (يقرؤه صقر) — ولا تُطلب عناوينُ من النموذج")
+users = sorted(str(p.relative_to(ROOT / "backend/app")) for p in (ROOT / "backend/app").rglob("*.py")
+               if re.search(r"\b(real_news|is_news|is_trusted)\b", p.read_text(encoding="utf-8")))
+check(users == ["api/v1/endpoints/market.py", "services/news_fetcher.py"], "٢هـ والقاعدةُ في العرض وحده — لا يستعملها صقر ولا موجزٌ ولا راصد (المالك: «لا أريدك أن تحذف أخبار الأمريكي إن كان يستفيد منها صقر»)", " · ".join(users))
 serve = M_[M_.index('@router.get("/news")'):M_.index('@router.get("/events-market")')] + M_[M_.index('@router.get("/economic-news")'):M_.index('@router.get("/feedstock")')]
-check(serve.count("real_news(") >= 2 and "market_news(await" not in serve and "_fallback_price_ticker" not in M_ and '"أسعار حية"' not in M_,
-      "٢ج والعرضُ يمرّ بالقاعدة نفسِها (فيسقط ما خُزّن قبلها) — ولا سعرَ يُصاغ خبراً حين تخلو القائمة")
+check(serve.count("real_news(") >= 2 and "if not portfolio_only:" in serve and "market_news(await" not in serve and "_fallback_price_ticker" not in M_ and '"أسعار حية"' not in M_,
+      "٢ج والعرضُ يمرّ بالقاعدة نفسِها في تبويب أخبار السوق — ولا سعرَ يُصاغ خبراً حين تخلو القائمة")
 check(not re.search(r"async def (market|economic)_news", A_), "٢د ولا دالّةَ تكتب عناوينَ أخبارٍ بالنموذج")
 L = (ROOT / "frontend/src/components/common/NewsList.tsx").read_text(encoding="utf-8")
 hits = [str(p.relative_to(ROOT)) for p in (ROOT / "frontend/src").rglob("*.ts*") if re.search(r"مصدر[ٌُ]? موث", p.read_text(encoding="utf-8"))]
