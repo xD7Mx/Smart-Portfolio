@@ -228,7 +228,7 @@ export default function LiquidityTab({ onRecord }: {
   );
 }
 
-/* ══ السعرُ الحاليّ والعادل وسعرُ الأمر ══ (‏D1191 · المالك 2026-12-27: «أضف في بطاقة إدارة السيولة السعر الحالي والسعر العادل»)
+/* ══ السعرُ الحاليّ والتكلفةُ والعادل وسعرُ الأمر ══ (‏D1191 · المالك 2026-12-27: «أضف في بطاقة إدارة السيولة السعر الحالي والسعر العادل»)
    الحاليُّ حيٌّ من المجرى نفسِه الذي يُغذّي الحيازات (وآخرُ إغلاقٍ قبل وصوله)، والعادلُ كما في السوق وصفحة الشركة،
    والفرقُ بينهما من هذين الرقمين الظاهرين — وما لا قيمةَ عادلةَ له يُقال عنه «غير متوفّر». */
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -241,6 +241,8 @@ function FairPrices({ r, field }: { r: any; field: React.ReactNode }) {
   return (
     <dl className="lm-px" data-role="liq-px">
       <div><dt>السعر الحالي</dt><dd data-role="liq-now"><LivePrice symbol={r.symbol} fallback={Number(r.last_price) > 0 ? Number(r.last_price) : null} /></dd></div>
+      {/* ‏D1206 (المالك 2026-12-28: «أضف سعر التكلفة في بطاقة إدارة السيولة»): رقمُ بطاقة الحيازة نفسُه واسمُه */}
+      <div><dt>متوسط التكلفة</dt><dd data-role="liq-cost">{Number(r.average_cost) > 0 ? <span dir="ltr">{n2(Number(r.average_cost))}</span> : <i>غير متوفّر</i>}</dd></div>
       <div><dt>السعر العادل</dt>
         <dd data-role="liq-fair">{fair == null ? <i>غير متوفّر</i> : <><span dir="ltr">{n2(fair)}</span>
           {gap != null && <em data-t={gap >= 0 ? "up" : "down"} dir="ltr">{gap >= 0 ? "+" : ""}{gap.toFixed(1)}%</em>}</>}</dd></div>

@@ -671,39 +671,6 @@ async def get_market_summary(db: AsyncSession = Depends(get_db)):
     return success_response(data=snap)
 
 
-async def _fallback_price_ticker(db: AsyncSession) -> list:
-    """Last-resort ticker content when BOTH real news (Google News RSS) and
-    the AI digest are unavailable (e.g. Google blocking this server's IP,
-    or the Gemini key/quota being down) — never an empty strip, but also
-    never invented text. Built entirely from live prices the app already
-    fetches and displays elsewhere on the page, so it's exactly as real as
-    any other number on the site, just phrased as a headline."""
-    from app.models.portfolio import Company, Holding
-    from app.services.market_data import market_service
-
-    rows = (await db.execute(
-        select(Company.symbol, Company.company_name)
-        .join(Holding, Holding.company_id == Company.id)
-        .where(Company.status != "ARCHIVED")
-        .limit(12)
-    )).all()
-    items = []
-    for symbol, name in rows:
-        price = await market_service.get_price(_normalize_symbol(symbol))
-        if not price or price.get("price") is None:
-            continue
-        chg = price.get("change_pct") or 0
-        arrow = "▲" if chg >= 0 else "▼"
-        items.append({
-            "id": f"price-{symbol}",
-            "headline": f"{name} ({symbol}): {price['price']:.2f} ﷼ {arrow} {chg:+.2f}%",
-            "summary": None, "company": symbol, "source": "أسعار حية",
-            "category": "أسواق", "trusted": True, "url": None,
-            "published": None,
-        })
-    return items
-
-
 @router.get("/news")
 async def get_news(portfolio_only: bool = False, lang: str = "ar", limit: int | None = None, lite: bool = False, db: AsyncSession = Depends(get_db)):
     """`portfolio_only=true` powers "أخبار المحفظة" — real headlines scoped to
@@ -734,18 +701,13 @@ async def get_news(portfolio_only: bool = False, lang: str = "ar", limit: int | 
     # ‏D843 (المالك: «بطءٌ عند تحميل المحتوى والصفحات»): قيس — لسانُ الأخبار في رأس كلّ صفحةٍ يجلب الأرشيفَ كلَّه (‏638KB) ليعرض اثني عشر
     # عنواناً؛ فله أن يطلب أحدثَ ‏limit عنوانٍ بلا ملخّصاتها (‏lite) — وصفحةُ السوق تبقى بالأرشيف كاملاً
     if limit:
-        query = query.limit(max(1, min(int(limit), 500)))
-    result = await db.execute(query)
-    news = result.scalars().all()
-    if news:
-        return success_response(data=[{"id": n.id, "headline": n.headline, "summary": None if lite else n.summary, "company": n.company_symbol, "source": n.provider, "url": n.url, "category": n.category, "trusted": n.importance == "HIGH", "published": n.published_at.isoformat() if n.published_at else None} for n in news])
-    if portfolio_only:
-        return success_response(data=[])
-    from app.services.ai_content import market_news
-    ai_items = await market_news(await _portfolio_symbols(db))
-    if ai_items:
-        return success_response(data=ai_items)
-    return success_response(data=await _fallback_price_ticker(db))
+        query = query.limit(max(1, min(int(limit), 500)) * 3)          # ‏D1207: يُقرأ أكثرُ ثمّ يُصفّى فيبقى العددُ المطلوب
+    from app.services.news_fetcher import real_news
+    news = real_news((await db.execute(query)).scalars().all())
+    if limit:
+        news = news[:max(1, min(int(limit), 500))]
+    return success_response(data=[{"id": n.id, "headline": n.headline, "summary": None if lite else n.summary, "company": n.company_symbol, "source": n.provider, "url": n.url, "category": n.category, "trusted": True, "published": n.published_at.isoformat() if n.published_at else None} for n in news])
+
 
 @router.get("/events-market")
 async def get_events_market_wide():
@@ -1471,15 +1433,16 @@ async def get_events(db: AsyncSession = Depends(get_db)):
 async def get_economic_news(db: AsyncSession = Depends(get_db)):
     """Real stored economic/macro news (Google News). Self-populates on first view."""
     await _ensure_news(db)
-    rows = (await db.execute(
+    from app.services.news_fetcher import real_news
+    rows = real_news((await db.execute(
         select(MarketNews).where(MarketNews.category == "اقتصاد")
-        .order_by(MarketNews.published_at.desc().nullslast()).limit(8)
-    )).scalars().all()
+        .order_by(MarketNews.published_at.desc().nullslast()).limit(60)
+    )).scalars().all())[:8]
     if not rows:
         # no dedicated economic rows — show the freshest market news instead
-        rows = (await db.execute(
-            select(MarketNews).order_by(MarketNews.published_at.desc().nullslast()).limit(8)
-        )).scalars().all()
+        rows = real_news((await db.execute(
+            select(MarketNews).order_by(MarketNews.published_at.desc().nullslast()).limit(60)
+        )).scalars().all())[:8]
     return success_response(data=[{
         "id": n.id, "headline": n.headline, "category": n.category or "اقتصاد",
         "impact": "محايد", "company": n.company_symbol, "source": n.provider,

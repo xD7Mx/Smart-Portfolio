@@ -12,6 +12,7 @@ import html
 import re
 import httpx
 from datetime import datetime, timezone
+from functools import lru_cache
 from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
 from loguru import logger
@@ -139,6 +140,71 @@ def _normalize_ar(text: str) -> str:
          .replace("ى", "ي").replace("ئ", "ي").replace("ؤ", "و")
          .replace("ة", "ه"))
     return t.lower().strip()
+
+
+# ══ ما الخبر؟ ══ ‏D1207 (المالك 2026-12-28: «لا نضع إلا أخباراً حقيقية… ولا تضع أخباراً مثل سعر سهم فهذا ليس خبراً، وإنما لو كان هبوطَ
+# سعرٍ قويّاً بسبب كذا فيُعتبر خبراً»). قِيس على 1788 عنواناً مخزّناً: ثلثُها فيه كلمةُ سعر، وأكثرُها قوائمُ «أدنى مستوى منذ» وإغلاقٌ يوميّ.
+# فالعنوانُ الذي لا يقول إلا أنّ سعراً تحرّك يسقط — إلا حركةً قويّةً ذُكر سببُها. والمؤشّراتُ الاقتصادية والمخزونات والفائدة أخبارٌ لا أسعار.
+_PRICE_THING = (r"(?:ال)?(?:نفط|خام|برنت|ذهب|فضه|دولار|يورو|بيتكوين|بتكوين|ناسداك|نيكاي|داكس)(?: الامريكي| برنت| الاسود| نايمكس)?|داو جونز|وول ستريت|ستاندرد اند بورز(?: 500)?"
+                r"|(?:موشر )?(?:ال)?تاسي|(?:ال)?موشر العام|موشر السوق\w*(?: السعودي\w*)?|(?:ال)?سوق (?:السعودي\w*|الماليه\w*|الموازيه?|نمو)|(?:موشرات )?(?:ال)?اسهم(?: \S+){0,3}?|بورص\S+(?: \S+)?"
+                r"|سهم(?: \S+){1,4}?|عقود الذهب|العقود الاجله(?: \S+)?|(?:ال)?سوق")
+_MOVE = (r"(?:و?[يت](?:رتفع|تراجع|نخفض|هبط|قفز|صعد|غلق|ستقر|فتتح|كسب|خسر|محو|هوي|نهار|نزل|زيد|قلص|عمق|عود|تذبذب|تباين|تداول|سجل(?= (?:ادني|اعلي|خسا|مكاس|ارتفاع|تراجع|انخفاض))|واصل(?= (?:ال)?(?:تراجع|ارتفاع|هبوط|صعود|مكاسب|خسا|انخفاض))|نهي))"
+         r"|(?:ال)?(?:ارتفاع|تراجع|انخفاض|هبوط|صعود|استقرار|قفز\S*|انهيار|مكاسب|خساير|خساره|اغلاق|تباين)|مرتفع\S*|منخفض\S*|متراجع\S*|عند \d")
+_PRICE_LIST = re.compile(r"(?=.*(?:سهم|اسهم|شركه|شركات|صندوق\S*|صناديق))(?:.*(?:ادني|اعلي) (?:مستوي\S*|سعر\S*|اسعار\S*)(?=.*(?:منذ|خلال \d|في \d))|.*الاسهم الاكثر (?:ارتفاع|انخفاض|نشاط|تداول|تراجع|ربح|خسار)|.*(?:الاسهم الانشط|انشط الاسهم))")
+_PRICE_LEAD = re.compile(rf"^(?:رصد|اداء|(?:{_MOVE})(?: طفيف| محدود)?)?\s*(?:ل|في )?(?:سعر |اسعار )?(?:{_PRICE_THING})\s+(?:\S+ ){{0,3}}?(?:{_MOVE})(?!\S)"
+                         rf"|^(?:ارتفاع|تراجع|انخفاض|هبوط|صعود|استقرار|قفزه|مكاسب|خساير|اغلاق)(?: طفيف| محدود| جماعي| ملحوظ| حاد| قوي)? (?:سعر |اسعار |سهم |اسهم |موشر )?(?:{_PRICE_THING})(?!\S)|^(?:سعر|اسعار) (?:{_PRICE_THING})(?: \S+)? (?:اليوم|الان|عند|مقابل)")
+_PRICE_LABEL = re.compile(rf"^(?:{_PRICE_THING}|اسعار (?:{_PRICE_THING})|اغلاق|عاجل|اليوم)$")
+_CAUSE = re.compile(r"(?<!\S)و?(?:بسبب|اثر|علي خلفيه|علي وقع|نتيجه|جراء|بفعل|بضغط\S*|تحت ضغط|بدعم|بدفع|مدفوع\S*|مدعوم\S*|متاثر\S*|وسط|في ظل|رغم|عقب|قبيل|قبل|تزامنا|ترقبا|خوفا|ردا|لهذا"
+                    r"|بعد(?! (?:تراجع|ارتفاع|انخفاض|هبوط|صعود|مكاسب|خساير|جلس|يوم|اسبوع|شهر|عام|\d))|مع(?! (?:نهايه|ختام|الاغلاق|اغلاق|بدايه|افتتاح|التداولات|مكاسب|خساير)))(?!\S)")
+_STRONG_WORD = re.compile(r"انهيار|[يت]نهار|[يت]هوي|(?<!\S)هوت|(?<!\S)هوي|(?<!\S)حاد\S*|(?<!\S)(?:ال)?قوي\S*|[يت]قفز|قفزه|(?:ال)?نسبه (?:ال)?(?:قصوي|دنيا|عليا)|الحد (?:الاعلي|الادني)|قياسي\S*|تاريخي\S*|اكبر (?:خسار|مكسب|هبوط|ارتفاع|تراجع|انخفاض|قفز)|الاسوا|اسوا (?:يوم|جلسه|اسبوع|شهر)")
+_INDEXY = re.compile(r"تاسي|موشر|السوق السعودي|وول ستريت|ناسداك|داو جونز|ستاندرد|نيكاي|داكس|الاسهم")
+_CLAUSE = re.compile(r"\s*(?:\.\.+|…|[:؛،|]| [-–—] )\s*")
+_EN_PRICE = re.compile(r"\b(?:tasi|tadawul|nomu|saudi (?:stocks?|shares|bourse|market|index)|stocks?|shares|oil|crude|brent|wti|gold|dollar|bitcoin|wall street|nasdaq|(?:gulf|gcc|mideast) (?:stocks|bourses|markets))\b(?:\W+\w+){0,4}?\W+"
+                       r"(?:ris\w+|rose|falls?|fell|falling|gains?|gained|drops?|dropped|slips?|slipped|edges?|edged|clos\w+|ends?|ended|jumps?|jumped|surges?|surged|plunges?|plunged|tumbles?|tumbled|climbs?|climbed|up|down|flat|steady|opens?|settles?|settled|retreats?|advances?|rall\w+)\b", re.I)
+_EN_CAUSE = re.compile(r"\b(?:after|amid|as|on|due to|following|despite|ahead of|over|because|driven by|lifted by|hit by)\b", re.I)
+_EN_STRONG = re.compile(r"\b(?:plunges?|plunged|tumbles?|tumbled|crash\w*|surges?|surged|soars?|soared|jumps?|jumped|limit[- ](?:up|down)|record|worst|biggest|sharp\w*)\b", re.I)
+_PCT = re.compile(r"(\d+(?:[.,]\d+)?)\s*[%٪]")
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
+
+
+@lru_cache(maxsize=8192)
+def is_news(headline: str | None) -> bool:
+    """أهذا خبرٌ أم سعرٌ مكتوبٌ جملة؟ الخبرُ ما فيه حدثٌ — وحركةُ السعر خبرٌ إن كانت قويّةً وذُكر سببُها."""
+    raw = re.sub(r"\s+", " ", (headline or "").translate(_AR_DIGITS)).strip()
+    if len(raw) < 8:
+        return False
+    if raw.endswith(("؟", "?")):                       # مقالٌ يسأل لا سعرٌ يُعلَن
+        return True
+    pcts = [float(x.replace(",", ".")) for x in _PCT.findall(raw)]
+    if not re.search(r"[؀-ۿ]", raw):
+        if not _EN_PRICE.search(raw):
+            return True
+        return bool(_EN_CAUSE.search(raw)) and (bool(_EN_STRONG.search(raw)) or max(pcts or [0]) >= (1.5 if re.search(r"tasi|index|stocks|shares|bourse|market|street|nasdaq", raw, re.I) else 3))
+    t = re.sub(r"\s+", " ", _normalize_ar(raw)).strip()
+    parts = [p.strip(" .!\"'«»()") for p in _CLAUSE.split(t)]
+    parts = [p for p in parts if p]
+    body = [p for p in parts if not _PRICE_LABEL.match(p)]
+    price = lambda p: bool(_PRICE_LIST.match(p) or _PRICE_LEAD.search(p))   # noqa: E731
+    if not body:                                       # «تاسي: 11,400» وما شابهه
+        return False
+    if len(body) != len(parts) and re.fullmatch(r"[\d.,%٪+\- ]+(?:نقطه|ريال|دولار\S*)?", " ".join(body)):
+        return False
+    if not all(price(p) for p in body):
+        return True
+    if _PRICE_LIST.match(t):                           # قائمةُ «أدنى مستوى منذ» ليست حركةً لها سبب
+        return False
+    strong = bool(_STRONG_WORD.search(t)) or max(pcts or [0]) >= (1.5 if _INDEXY.search(t) else 3)
+    return strong and bool(_CAUSE.search(t))
+
+
+def is_trusted(source: str | None) -> bool:
+    """وسيلةٌ من السجلّ المعتمد (‏data/news_sources) — وحدها تُخزَّن وتُعرض."""
+    return (source or "").strip() in TRUSTED_SOURCES
+
+
+def real_news(rows: list) -> list:
+    """صفوفُ الأخبار المخزونة التي تُعرض: خبرٌ من وسيلةٍ معتمدة — فيسقط ما خُزّن قبل القاعدة أيضاً."""
+    return [n for n in rows if is_trusted(n.provider) and is_news(n.headline)]
 
 
 # بادئات/لواحق عربية شائعة تُقشَّر لتقريب صيغ الكلمة الواحدة (توزيع/توزيعات،
@@ -284,7 +350,7 @@ async def fetch_market_news_en() -> list[dict]:
     if cached is not None:
         return cached
     items = await _collect(EN_MARKET_QUERIES, "Markets", max_age_days=NEWS_MAX_AGE_DAYS, count=8, lang="en")
-    items = _dedup_stories(items)[:120]
+    items = _dedup_stories([it for it in items if it["trusted"] and is_news(it["headline"])])[:120]
     if items:
         cache.set(key, items, NEWS_CACHE_TTL)
     return items

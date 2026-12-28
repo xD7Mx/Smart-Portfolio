@@ -36,7 +36,7 @@ const DATA = [
   [/^\/(portfolio|holdings)$/, HOLD], [/^\/portfolio\/summary/, { market_value: 17600, total_cost: 15900, net_profit: 1700, unrealized_profit: 1700, unrealized_pct: 10.7, capital_growth_pct: 9.6 }],
   [/^\/portfolio\/history/, [30, 20, 10, 0].map((d, i) => ({ date: ago(d), market_value: 17000 + i * 300, cash_balance: 3000, invested_amount: 16000, contributed: 19000, net_profit: 1000 + i * 300 }))],
   [/^\/cash(\/balance)?$/, { available_cash: 6240 }],
-  [/^\/allocation$/, { available_cash: 6240, reinvestment_pool: 900, investable: 23840, total_market_value: 17600, target_total: 100, items: C.map(([symbol, name, sector, px, , fair], i) => ({ company_id: i + 1, symbol, name, name_ar: name, sector, last_price: px, price: px, px, fair_value: fair, fair_basis: fair == null ? null : [{ asof: "2026-09-30", conf: "منخفضة", old: false }, { asof: "2019-06-30", conf: "متوسطة", old: true }, null, { asof: null, conf: "مرتفعة", old: false }][i], market_value: px * 100, quantity: 100, current_weight: 20, target_weight: 25, weight: 20, currency: "SAR", sharia: "COMPLIANT" })) }],
+  [/^\/allocation$/, { available_cash: 6240, reinvestment_pool: 900, investable: 23840, total_market_value: 17600, target_total: 100, items: C.map(([symbol, name, sector, px, , fair], i) => ({ company_id: i + 1, symbol, name, name_ar: name, sector, last_price: px, price: px, px, average_cost: fair == null ? null : +(px * .9).toFixed(4), fair_value: fair, fair_basis: fair == null ? null : [{ asof: "2026-09-30", conf: "منخفضة", old: false }, { asof: "2019-06-30", conf: "متوسطة", old: true }, null, { asof: null, conf: "مرتفعة", old: false }][i], market_value: px * 100, quantity: 100, current_weight: 20, target_weight: 25, weight: 20, currency: "SAR", sharia: "COMPLIANT" })) }],
   [/^\/market\/overview/, { tasi: { symbol: "^TASI", price: 11462.37, change: 71.2, change_pct: .62, prev_close: 11391.1 } }],
   [/^\/market\/movers/, { advancers: 148, decliners: 82, unchanged: 14, total: 244, sentiment: { label: "تفاؤل معتدل", score: 64 }, sectors: SECT, gainers: MOVE.filter(x => x.change_pct > 0), losers: MOVE.filter(x => x.change_pct < 0), histogram: [] }],
   [/^\/market\/screener/, { rows: C.map(([symbol, name, sector, price, change_pct, fair_value, finance_score]) => ({ symbol, name, sector, price, change_pct, fair_value, finance_score, sharia: "COMPLIANT" })), state: "ready", count: 4 }],
@@ -176,7 +176,9 @@ say(seenT.size === 1, "٤ وشريطُ التبويبات بارتفاعٍ وا�
 
 // ══ ٩ بحثُ السوق فوق البطاقة (D1194): زرّان بمقاسٍ واحد، وفتحُه لا يحرّك البطاقة، وعدستُه مقروءة ══
 const nine = ["dark", "light"].map(async theme => {
-  const { ctx, page } = await open("/market", theme), at = () => page.evaluate(() => {
+  const { ctx, page } = await open("/market", theme);
+  await page.locator(".hero .inline-search-btn svg").first().waitFor({ state: "attached", timeout: 15000 }).catch(() => { });   // تحت الضغط تصل البطاقةُ بعد القياس (كالبند ١٠)
+  const at = () => page.evaluate(() => {
     const b = [...document.querySelectorAll(".hero-a > *")].map(e => (e.matches("button") ? e : e.querySelector(".inline-search") || e).getBoundingClientRect()), k = document.querySelector(".hero .inline-search-btn svg");
     const y = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (r * 3 + g * 6 + b) / 10; };
     const f = document.querySelector(".hero .inline-search");
@@ -202,13 +204,13 @@ const ten = ["dark", "light"].map(async theme => {
   const { ctx, page } = await open("/market", theme);
   // تحت ضغط اللجنة تصل اللوحةُ بعد القياس: يُنتظر ظهورُها، وإن لم تظهر سقط الفحصُ كما كان
   for (const q of [".pulse-n .chg", ".pulse-b i", ".mk-tab-pct.chg"]) await page.locator(q).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => { });
-  const c = await page.evaluate(() => { const bg = q => { const e = document.querySelector(q); return e ? getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number) : null; }; return { up: bg(".pulse-n .chg"), tick: bg(".mk-tab-pct.chg"), bar: bg(".pulse-b i"), down: bg(".pulse-b > div") }; });
-  const real = (x, a, b) => { if (!x) return false; let [h, s, l] = hsl(x); if (b > 360 && h < 180) h += 360; return h >= a && h <= b && s >= .5 && l <= .68; };
-  say(real(c.up, 125, 158) && real(c.tick, 125, 158) && real(c.bar, 125, 158) && real(c.down, 350, 368), `١٠ أخضرُ «نبض السوق» وشريطِ السوق وأحمرُهما صريحان (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(c));
+  const c = await page.evaluate(() => { const bg = q => { const e = document.querySelector(q); return e ? getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number) : null; }; return { up: bg(".pulse-n .chg"), tick: bg(".mk-tab-pct.chg"), bar: bg(".pulse-b i"), down: bg(".pulse-b > div"), rim: (e => { const s = e && getComputedStyle(e); return s ? [s.borderTopWidth, s.boxShadow].join() : ""; })(document.querySelector(".pulse-b > div")) }; });
+  const real = (x, a, b) => { if (!x) return false; let [h, s, l] = hsl(x); if (b > 360 && h < 180) h += 360; return h >= a && h <= b && s >= .75 && l <= .6; };   // ‏D1206: كان ‎.5‎ و‎.68‎ فمرّ ‎#36c275‎ و‎#f25c5c‎ الباهتان
+  say(real(c.up, 125, 158) && real(c.tick, 125, 158) && real(c.bar, 125, 158) && real(c.down, 350, 368) && c.rim === "0px,none", `١٠ أخضرُ «نبض السوق» وشريطِ السوق وأحمرُهما صريحان بلا حدٍّ أبيض (${theme === "dark" ? "الداكن" : "الفاتح"})`, JSON.stringify(c));
   await ctx.close();
 });
 await Promise.all([...nine, ...ten]);
-say(![[159, 245, 207], [255, 208, 208]].some(x => { const [, , l] = hsl(x); return l <= .72; }), "١٠ والقياسُ يمسك الدرجتين الباهتتين القديمتين");
+say(![[159, 245, 207], [255, 208, 208], [54, 194, 117], [242, 92, 92]].some(x => { const [, s, l] = hsl(x); return s >= .75 && l <= .6; }), "١٠ والقياسُ يمسك الدرجات الباهتة القديمة");
 
 // ══ ١٢ لوحةُ الثروة (D1200): نصوصُها في المنتصف على الشاشة العريضة ومن اليمين على الجوال ══
 const HALF = () => { const box = document.querySelector(".wealth").getBoundingClientRect(), st = getComputedStyle(document.querySelector(".wealth")), at = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
@@ -255,8 +257,8 @@ for (const theme of ["dark", "light"]) {
   const has = (i, ...w) => w.every(x => rows[i]?.dl.includes(x));
   const find = s => rows.findIndex(r => r.now.includes(s));
   const up1 = find("96.5"), dn = find("24.18"), no = find("43.6");
-  say(rows.length === 4 && has(up1, "السعر الحالي", "السعر العادل", "104.20", "+8.0%") && has(dn, "21.10", "12.7%") && has(no, "غير متوفّر") && !has(no, "0.00"),
-    `٧ إدارةُ السيولة: الحاليُّ والعادلُ من الخادم وبُعدُه، والغائبُ «غير متوفّر» (${L})`, [up1, dn, no].map(i => rows[i]?.dl).join(" ‖ "));
+  say(rows.length === 4 && has(up1, "السعر الحالي", "متوسط التكلفة86.85", "السعر العادل", "104.20", "+8.0%") && has(dn, "21.10", "12.7%", "متوسط التكلفة21.76") && has(no, "متوسط التكلفةغير متوفّر") && has(no, "غير متوفّر") && !has(no, "0.00"),
+    `٧ إدارةُ السيولة: الحاليُّ ومتوسّطُ التكلفة والعادلُ من الخادم وبُعدُه، والغائبُ «غير متوفّر» (${L})`, [up1, dn, no].map(i => rows[i]?.dl).join(" ‖ "));
   const bas = await page.evaluate(() => [...document.querySelectorAll('[data-role="liq-basis"]')].map(e => ({ t: e.textContent.replace(/\s+/g, " ").trim(), old: e.dataset.old || "", c: getComputedStyle(e.querySelector("dd")).color })));
   const pick = s => bas.find(x => x.t.includes(s));
   say(bas.length === 3 && /منخفضة/.test(pick("سبتمبر 2026")?.t || "") && pick("يونيو 2019")?.old === "1" && pick("يونيو 2019").c !== pick("سبتمبر 2026").c && /مرتفعة/.test(pick("بلا تاريخ")?.t || ""),

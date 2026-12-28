@@ -28,6 +28,7 @@ A = (ROOT / "backend/app/api/v1/endpoints/allocation.py").read_text(encoding="ut
 L = (ROOT / "frontend/src/components/portfolio/LiquidityTab.tsx").read_text(encoding="utf-8")
 check('"fair_value": fair_by_symbol.get(' in A and "get_cached_screener" in A and "compute_fair" not in A,
       "١ السعرُ العادلُ يُقرأ من صفّ السوق نفسِه — لا حسابَ ثانٍ له في التوزيع")
+check('"average_cost": _cost_of(h)' in A and "liq-cost" in L and "r.average_cost" in L, "٢ب ومتوسّطُ التكلفة رقمُ بطاقة الحيازة نفسُه (D1206)")
 check("السعر الحالي" in L and "السعر العادل" in L and "غير متوفّر" in L and "r.fair_value" in L,
       "٢ والبطاقةُ تعرض الاثنين، والغائبُ «غير متوفّر»")
 
@@ -62,7 +63,10 @@ async def main():
     a, b, c = await read(ROWS), await read(None), await read([])
     old = await read([{"symbol": "1120", "fair_value": 9.0, "stmt_asof": "2019-06-30", "stmt_age_days": 2737, "fair_value_conf": "غير معروفة"}, {"symbol": "2222", "fair_value": 20.0, "fair_value_asof": "2026-12-26"}])
     slim = lambda items: [{k: v for k, v in x.items() if k not in ("fair_value", "dividend_yield", "fair_basis")} for x in items]
-    print("RESULT " + json.dumps({"fair": {x["symbol"]: x["fair_value"] for x in a}, "gone": [x["fair_value"] for x in b + c], "same": slim(a) == slim(b) == slim(c), "n": len(a), "basis": [x["fair_basis"] for x in a], "old": [x["fair_basis"] for x in old], "none": [x["fair_basis"] for x in b + c]}))
+    from app.api.v1.endpoints import holdings as H
+    held = await S(H.list_holdings) if hasattr(H, "list_holdings") else await S(H.get_holdings)
+    held = {str(x["company"]["symbol"]): x["average_cost"] for x in (held["data"] if isinstance(held["data"], list) else held["data"]["items"])}
+    print("RESULT " + json.dumps({"cost": {x["symbol"]: x["average_cost"] for x in a}, "held": held, "fair": {x["symbol"]: x["fair_value"] for x in a}, "gone": [x["fair_value"] for x in b + c], "same": slim(a) == slim(b) == slim(c), "n": len(a), "basis": [x["fair_basis"] for x in a], "old": [x["fair_basis"] for x in old], "none": [x["fair_basis"] for x in b + c]}))
 asyncio.run(main())
 '''
     env = dict(os.environ, DATABASE_URL=f"postgresql://sp@/{db}?host={host}&port={port}",
@@ -74,6 +78,7 @@ asyncio.run(main())
     else:
         R = json.loads(line[7:])
         check(R["fair"] == {"1120": 104.2, "2222": None, "7010": None}, "٣ الرقمُ رقمُ السوق، والغائبُ والصفرُ «لا قيمة» لا رقم", json.dumps(R["fair"]))
+        check(len(R["cost"]) == 3 and all(abs(v - R["held"][k]) < 0.005 for k, v in R["cost"].items()), "٣ب ومتوسّطُ التكلفة في البطاقة هو ما تعرضه الحيازات", json.dumps([R["cost"], R["held"]]))
         check(R["gone"] == [None] * 6, "٤ وغيابُ جدول السوق كلِّه لا يكسر البطاقة ولا يختلق رقماً", str(R["gone"]))
         check(R["basis"] == [{"asof": "2026-09-30", "conf": "منخفضة", "old": False}, None, None] and R["none"] == [None] * 6,
               "٦ وتاريخُه تاريخُ القوائم لا يومُ الجلب، ومعه ثقتُه — ولا شيءَ منهما بلا قيمةٍ عادلة (D1202)", json.dumps(R["basis"], ensure_ascii=False))

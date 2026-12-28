@@ -74,6 +74,25 @@ function RowPx({ symbol, price, ch }: { symbol: string; price: any; ch: number |
 }
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* وضعُ التصفّح الخاصّ */ } };
+/* ‏D1208 (المالك 2026-12-28: «عند اختيار العقد زرُّ التكبير يخرج خارج الصفّ فتتوسّع الصفحة يميناً ويساراً»): اسمُ العقد وسعرُه أعرضُ من رمز الشركة وسعرها —
+   فالصفُّ يُقاس: إن لم يتّسع سطراً واحداً وُسم ‎data-tight‎، فيصير في الجوال سطرين مرتّبين وفي الحاسوب أيقوناتٍ بلا أسماء — لا زرَّ وحيداً نازلاً ولا خارجاً */
+function useTightRow(key: string) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!box) return;
+    const fit = () => {
+      box.removeAttribute("data-tight");
+      const mid = [...box.querySelectorAll<HTMLElement>("button, .lq")].filter(e => e.offsetWidth > 0 && !e.closest(".troom-addmenu, .troom-laymenu, .ee-panel"))
+        .map(e => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
+      if (mid.length && Math.max(...mid) - Math.min(...mid) > 22) box.setAttribute("data-tight", "1");
+    };
+    fit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    ro?.observe(box);
+    return () => ro?.disconnect();
+  }, [box, key]);
+  return setBox;
+}
 /* ‏D783: رفعُ العنصر وإنزالُه ينزلق إلى مكانه (‏FLIP) لا يقفز — والحركةُ المخفّضةُ تُحترم */
 function useFlip(ref: React.RefObject<HTMLDivElement>) {
   const last = useRef(new Map<string, number>());
@@ -673,8 +692,9 @@ export default function TradeRoom() {
   );
 
   /* ‏D794: الصفُّ الخارجيُّ الأساسيّ — واحدٌ للشاشة الواحدة والمتعدّدة؛ وفي الجوال (‏D991) سطرٌ واحدٌ أسفلَ الرسم، وفي تكبيره الكبسولةُ السفلى */
+  const mheadRef = useTightRow(`${symbol}|${wide ? 1 : 0}|${dock ? 1 : 0}`);
   const mheadNode = (
-        <div className="troom-mhead" data-role="troom-mhead">
+        <div ref={mheadRef} className="troom-mhead" data-role="troom-mhead">
           {identityNode}
           {/* ‏D787: «تحليلُ الرسم» يقرأ شاشاتِ الرمز الرئيسيّ وحدها — لا يخلط إطاراً من شركةٍ بإطارٍ من أخرى */}
           {!member && <ChartRead symbol={symbol} name={nm} market={market}

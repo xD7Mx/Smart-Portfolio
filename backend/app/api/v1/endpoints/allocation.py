@@ -84,6 +84,14 @@ async def _snapshot(db: AsyncSession):
     return holdings, cash, total_mv, investable, targets
 
 
+def _cost_of(h) -> float | None:
+    """متوسّطُ تكلفة السهم كما تعرضه بطاقةُ الحيازة: المستثمَرُ ÷ الكمية، وبعملة السهم لغير السعوديّ — ولا رقمَ لما لا أسهمَ فيه أو لم تُعرف تكلفتُه بعملته."""
+    from app.services import fx as FX
+    qty = float(h.quantity or 0)
+    inv = h.invested_amount if FX.norm(h.company.currency) == FX.BASE else h.invested_native
+    return round(float(inv) / qty, 4) if qty > 0 and inv is not None and float(inv) > 0 else None
+
+
 @router.get("")
 async def get_allocation(db: AsyncSession = Depends(get_db)):
     holdings, cash, total_mv, investable, targets = await _snapshot(db)
@@ -164,6 +172,7 @@ async def get_allocation(db: AsyncSession = Depends(get_db)):
             "current_weight": round(held(h) / investable * 100, 2) if investable else 0,   # بقيمة اليوم (D563)
             "target_weight": tw,
             "last_price": lp,
+            "average_cost": _cost_of(h),                       # ‏D1206 (المالك 2026-12-28): متوسّطُ التكلفة كما في الحيازات، بعملة السهم كسعره
             "fx_rate": _fx,                                   # ‏D789: ريالٌ لكلّ وحدةٍ من عملة السهم اليوم (واحدٌ للسعوديّ)
             "currency": FX.norm(h.company.currency),
             # None تعني «غير متوفّر» — لا صفراً يُقرأ «لا توزيعات».

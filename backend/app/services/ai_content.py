@@ -10,8 +10,8 @@
 مواعيد متوقعة»، فتُعرض في مفكرة المالك وتُكتب في قاعدة البيانات. حُذفت،
 ويحرس موضعَها فحصُ `S-AIFACT`.
 
-والموجز الإخباري (`market_news`) يبقى موسوماً `source="AI"` فتُظهر الواجهة
-أنه مولَّد — فالوسم هو الفارق بين رأيٍ معلَن واختلاقٍ صامت.
+والموجزُ الإخباريُّ المولَّد حُذف كذلك (‏D1207 بأمر المالك: «لا نضع إلا أخباراً
+حقيقية») — الخبرُ من وسيلةٍ معتمدةٍ أو لا خبر.
 """
 
 import json
@@ -35,72 +35,7 @@ def _stable(text: str) -> str:
     return hashlib.blake2s((text or "").encode("utf-8"), digest_size=6).hexdigest()
 
 
-NEWS_TTL = 12 * 60 * 60     # twice a day is plenty for a digest
 EVENTS_TTL = 24 * 60 * 60   # calendar changes slowly
-
-
-def _extract_json(text: str):
-    """Gemini often wraps JSON in ```json fences — strip them robustly."""
-    t = text.strip()
-    if t.startswith("```"):
-        parts = t.split("```")
-        t = parts[1] if len(parts) > 1 else t
-        if t.lstrip().startswith("json"):
-            t = t.lstrip()[4:]
-    start = t.find("[")
-    end = t.rfind("]")
-    if start != -1 and end != -1:
-        t = t[start:end + 1]
-    return json.loads(t)
-
-
-async def _generate(prompt: str, cache_key: str, ttl: int) -> list:
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
-    if not settings.AI_API_KEY:
-        return []
-    from app.services.usage_tracker import can_call, record
-    if not can_call("gemini"):
-        logger.warning("Gemini: daily quota reached — skipping call to stay within free tier.")
-        return []
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.AI_MODEL}:generateContent?key={settings.AI_API_KEY}"
-    )
-    body = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
-    }
-    try:
-        record("gemini")
-        async with httpx.AsyncClient(timeout=40) as client:
-            r = await client.post(url, json=body)
-        if r.status_code != 200:
-            logger.warning(f"AI content: HTTP {r.status_code} — {r.text[:150]}")
-            return []
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-        items = _extract_json(text)
-        if isinstance(items, list) and items:
-            for i, it in enumerate(items):
-                it.setdefault("id", i + 1)
-                it["source"] = "AI"
-            cache.set(cache_key, items, ttl)
-            return items
-    except Exception as e:
-        logger.warning(f"AI content generation failed: {e}")
-    return []
-
-
-async def market_news(symbols: list[str]) -> list:
-    today = date.today().isoformat()
-    focus = "، مع تركيز خاص على: " + "، ".join(symbols[:10]) if symbols else ""
-    prompt = f"""أنت محرر مالي سعودي. التاريخ اليوم {today}.
-اكتب موجزاً من 6 عناوين إخبارية واقعية النبرة عن سوق الأسهم السعودية (تداول){focus}.
-غطِّ: أداء مؤشر تاسي، قطاع الطاقة، قطاع البنوك، وأخبار شركات كبرى.
-أعد النتيجة بصيغة JSON فقط بدون أي شرح، مصفوفة من عناصر بهذا الشكل:
-[{{"headline": "العنوان بالعربية", "company": "رمز الشركة أو TASI", "published": "{today}"}}]"""
-    return await _generate(prompt, f"ai:news:{today}", NEWS_TTL)
 
 
 # ── Live TASI market pulse ──────────────────────────────────────────────────
@@ -496,19 +431,6 @@ async def evaluation_narrative(overall_score: int, div_score: int, risk_score: i
     except Exception as e:
         logger.warning(f"evaluation_narrative failed: {e}")
     return None
-
-
-async def economic_news() -> list:
-    """Macro news moving the Saudi market — rates, Fed, OPEC, foreign flows,
-    IPOs, key indicators. Cached 12h (a few Gemini calls a day, not per view)."""
-    today = date.today().isoformat()
-    prompt = f"""أنت محرر اقتصادي متخصص في السوق السعودي. التاريخ اليوم {today}.
-اكتب 6 عناوين إخبارية اقتصادية كلية مؤثرة على سوق الأسهم السعودية، تغطي:
-قرارات الفائدة، اجتماعات الفيدرالي، أخبار أوبك والنفط، تدفقات الصناديق الأجنبية،
-تغيّر نسب الملكية الأجنبية، الاكتتابات الجديدة، والمؤشرات الاقتصادية المهمة.
-أعد النتيجة بصيغة JSON فقط بدون شرح، مصفوفة بهذا الشكل:
-[{{"headline": "العنوان بالعربية", "category": "الفئة (فائدة/نفط/صناديق/اكتتاب/مؤشرات)", "impact": "إيجابي أو سلبي أو محايد", "published": "{today}"}}]"""
-    return await _generate(prompt, f"ai:econ:{today}", NEWS_TTL)
 
 
 # ══ حُذفت `upcoming_events` ══

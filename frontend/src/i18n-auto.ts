@@ -173,7 +173,6 @@ export const AR_EN: Record<string, string> = {
   "تعذّر فحص السوق حالياً — حاول مجدداً بعد قليل": "Market scan unavailable right now — try again shortly",
   "لا توجد إعلانات شركات حالياً": "No company announcements right now",
   "عدد الشركات في كل شريحة تغيّر — يُظهر «شكل» اليوم بنظرة.": "Company count per change bucket — today's shape at a glance.",
-  "مصدر موثّق": "Trusted source",
   "ابحث عن أي سهم بالسوق — بالرمز أو الاسم...": "Search any listed stock — by symbol or name...",
   "ابحث عن سهم (بالرمز أو الاسم)...": "Search a stock (symbol or name)...",
   "ابحث عن سهم من مربع البحث بالأعلى لعرض شارته.": "Search a stock above to display its chart.",

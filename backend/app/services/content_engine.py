@@ -26,11 +26,6 @@ from app.models.portfolio import Holding, Company
 from app.services import cache
 
 
-async def _portfolio_symbols(db: AsyncSession) -> list[str]:
-    rows = await db.execute(select(Company.symbol).where(Company.status != "ARCHIVED"))
-    return [r[0] for r in rows.all()]
-
-
 async def _portfolio_names(db: AsyncSession) -> list[str]:
     rows = await db.execute(select(Company.company_name).where(Company.status != "ARCHIVED"))
     return [r[0] for r in rows.all() if r[0]]
@@ -66,8 +61,8 @@ def _as_dt(v) -> datetime | None:
 
 async def refresh_news(db: AsyncSession, force: bool = False) -> int:
     """Fetch REAL current headlines from Yahoo (per symbol + macro), store new
-    ones and keep the old — the feed stays live and never wipes. Falls back to
-    a Gemini digest only if the real fetch returns nothing.
+    ones and keep the old — the feed stays live and never wipes. ‏D1207: خبرٌ من وسيلةٍ
+    معتمدةٍ أو لا شيء — لا عناوينَ يكتبها النموذج ولا سعرٌ يُصاغ خبراً.
 
     Runs at most hourly unless forced, so it stays current without churn."""
     last = cache.get("news:refresh:ts")
@@ -83,7 +78,7 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
     await db.execute(delete(MarketNews).where(MarketNews.published_at < cutoff))
 
     # 1) real Arabic news (Google News RSS): market-wide + per-company + economic
-    from app.services.news_fetcher import fetch_market_news, fetch_economic_news, _story_signature
+    from app.services.news_fetcher import fetch_market_news, fetch_economic_news, _story_signature, is_news, is_trusted
     pairs = await _portfolio_symbol_names(db)
     names = [n for _, n in pairs]
     real = (await fetch_market_news(names, company_pairs=pairs)) + (await fetch_economic_news())
@@ -104,6 +99,7 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
     except Exception as e:                                        # noqa: BLE001
         logger.warning(f"Argaam news unavailable: {e}")
     real += _google
+    real = [it for it in real if is_trusted(it.get("source")) and is_news(it.get("headline"))]
     # حارس التكرار المتقارب عبر الدورات: نبني بصمات القصص المخزّنة حديثًا (٧أيام)
     # فلا يُضاف خبرٌ نشرته صحيفة أخرى بصياغة مختلفة كسطر جديد — تُنافس المدفوع.
     recent_cut = datetime.now(timezone.utc) - timedelta(days=7)
@@ -130,32 +126,10 @@ async def refresh_news(db: AsyncSession, force: bool = False) -> int:
             summary=(it.get("summary") or None),
             url=(it.get("url") or "")[:1000] or None,
             category=it.get("category"),
-            # Real signal, not a guess: was this a recognized, reputable
-            # Saudi/regional financial outlet (see news_fetcher.TRUSTED_SOURCES)?
-            importance="HIGH" if it.get("trusted") else "MEDIUM",
+            importance="HIGH",                       # كلُّ ما يصل هنا من السجلّ المعتمد (‏is_trusted أعلاه)
             published_at=_as_dt(it.get("published")),
         ))
         added += 1
-
-    # 2) Gemini digest only if we still have nothing at all
-    have_any = (await db.execute(select(func.count()).select_from(MarketNews))).scalar() or 0
-    if not real and (have_any + added) == 0:
-        from app.services.ai_content import market_news, economic_news
-        symbols = await _portfolio_symbols(db)
-        items = (await market_news(symbols)) + (await economic_news())
-        for it in items:
-            headline = it.get("headline")
-            if not headline:
-                continue
-            dup = (await db.execute(select(MarketNews.id).where(MarketNews.headline == headline))).scalar_one_or_none()
-            if dup:
-                continue
-            db.add(MarketNews(
-                provider="AI", company_symbol=it.get("company") or it.get("symbol"),
-                headline=headline[:500], category=it.get("category") or it.get("impact") or "أسواق",
-                importance="MEDIUM", published_at=datetime.now(timezone.utc),
-            ))
-            added += 1
 
     if added:
         await db.commit()

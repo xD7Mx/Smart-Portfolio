@@ -787,10 +787,12 @@ _node scripts/audit/troom_touch_cvd_d929.mjs || _note "$LINENO"   # ‏D929: غ�
 python3 scripts/audit/perf_net_d930.py || _note "$LINENO"   # ‏D930: تاريخُ المحفظة يحمل صافيَ الربح لكلّ لقطة (السوقيةُ + النقد − الضخّ)
 _node scripts/audit/perf_net_ui_d930.mjs || _note "$LINENO"   # ‏D930: بطاقةُ أداء المحفظة على صافي الربح لا فارق القيمة
 _node scripts/audit/dash_main_d1188.mjs || _note "$LINENO"   # ‏D1188: لوحةُ التحكّم ▸ الرئيسي بهويّة التطبيق — الأرقامُ أرقامُ الخادم، والترتيبُ يُحفظ، والتباينُ في المظهرين
+_node scripts/audit/opt_row_d1208.mjs || _note "$LINENO"   # ‏D1208: صفُّ الرسم مع العقد لا يفيض — لا زرَّ خارج الشاشة ولا وحيداً نازلاً
 _node scripts/audit/one_price_d1197.mjs || _note "$LINENO"   # ‏D1197: رقمُ القائمة الجانبية هو رقمُ الرسم في كلّ لحظة — سعوديٌّ وأمريكيٌّ وعقد
 _node scripts/audit/date_strip_d1199.mjs || _note "$LINENO"   # ‏D1199: سطرُ تاريخٍ ثانٍ تحت الشموع متى كان تحتها مؤشّر
 _node scripts/audit/search_names_d1198.mjs || _note "$LINENO"   # ‏D1198: من كتب الاسمَ كما يسمعه («ميدغيلف») يجد شركتَه
 _node scripts/audit/identity_d1190.mjs || _note "$LINENO"   # ‏D1189/D1190/D1191: ألوانُ الداكن طبيعيةٌ بلا وهج، وكلُّ تبويبات القائمة بهويّةٍ واحدة، والسعران في إدارة السيولة
+python3 scripts/audit/news_rule_d1207.py || _note "$LINENO"   # ‏D1207: الخبرُ حدثٌ من وسيلةٍ معتمدة — لا سعرٌ مجرّد، ولا عنوانٌ يكتبه النموذج
 python3 scripts/audit/fair_value_d1191.py || _note "$LINENO"   # ‏D1191: السعرُ العادلُ في إدارة السيولة رقمُ السوق نفسُه، والغائبُ «غير متوفّر»، ولا يغيّر نصيبَ شركة
 python3 scripts/audit/stale_hide_d1203.py || _note "$LINENO"   # ‏D1203: لا درجةَ ولا سعرَ عادلاً على قوائمَ أقدمَ من تسعة أشهر — من موضعٍ واحد، والعمرُ من أحدث مصدر
 python3 scripts/audit/goals_delete_d1204.py || _note "$LINENO"   # ‏D1204: الأساسيّان اثنان، وكلُّ هدفٍ يُحذف ويُعدَّل اسمُه، والمحادثةُ تتبع اللوحة

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Clock, ShieldCheck, X, Share2, ExternalLink, Loader2 } from "lucide-react";
+import { Clock, X, Share2, ExternalLink, Loader2 } from "lucide-react";
 import { marketApi } from "../../services/api";
 import CompanyLogo from "./CompanyLogo";
 import SourceLogo, { hasSourceLogo } from "./SourceLogo";
@@ -64,7 +64,6 @@ export function NewsDetailModal({ n, onClose }: { n: any; onClose: () => void })
         <div className="flex items-center gap-2 flex-wrap mb-2.5">
           <span className="ev-tag" style={{ background: cat.bg, color: cat.fg }}>{n.category || "أسواق"}</span>
           {companyName && <span className="tag-b" style={{ fontSize: 11.5 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
-          {n.trusted && <span className="text-[12px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
         </div>
         <h2 className="text-lg font-bold text-[var(--ink)] leading-snug mb-2">{n.headline}</h2>
         <p className="text-[12.5px] text-[var(--ink-muted)] flex items-center gap-1.5 mb-4">
@@ -105,7 +104,6 @@ function NewsRow({ n, onOpen }: { n: any; onOpen: () => void }) {
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="ev-tag" style={{ background: cat.bg, color: cat.fg }}>{n.category || "أسواق"}</span>
             {companyName && <span className="tag-b" style={{ fontSize: 11.5 }}>{companyName}{n.company ? ` (${n.company})` : ""}</span>}
-            {n.trusted && <span className="text-[12px] font-bold text-[var(--pos-ink)] flex items-center gap-1"><ShieldCheck size={11} /> مصدر موثّق</span>}
           </div>
           <p className="text-[15px] font-bold text-[var(--ink)] leading-relaxed">{n.headline}</p>
           <p className="text-[12.5px] text-[var(--ink-muted)] mt-1 flex items-center gap-1">
