@@ -35,7 +35,9 @@ def log(*a):
 
 
 STEP = 600          # ثوانٍ: أقصى ما يأخذه صندوقٌ واحد (‏SPY أطولُها نحو ستّ دقائق)
-SIDE = 240          # وأقصى ما يأخذه كلٌّ من سلّمَي XSP
+SIDE = 240          # وأقصى ما يأخذه عقدا XSP
+BINS = 600          # وعقدُ الغد ‏XSPBW: 240 ثانيةً قطعته قبل عقود الغد نفسِها (قِيس 2026-12-28)
+NEAR = .994         # موضعُ ما تشتريه الخطّةُ من السعر — فالأقربُ إليه أوّلاً
 
 
 async def bounded(name, job, seconds):
@@ -84,7 +86,7 @@ async def binaries(ib, out, today):
         cs = [d.contract for d in ds if d.contract.lastTradeDateOrContractMonth >= today]
         exps, spot = sorted({c.lastTradeDateOrContractMonth for c in cs})[:2], day[-1].close
         for c in sorted((c for c in cs if c.lastTradeDateOrContractMonth in exps and abs(c.strike / spot - 1) <= .015 and float(c.strike).is_integer()),
-                        key=lambda c: (c.lastTradeDateOrContractMonth, c.strike, c.right)):
+                        key=lambda c: (c.lastTradeDateOrContractMonth == today, c.right != "C", abs(c.strike / spot - NEAR))):   # ‏D1210: عقودُ الغد التي نشتريها قبل غيرها
             try:
                 bs = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, "", "2 D", "1 min", "BID_ASK", False, 2), 60)
             except Exception:                                    # noqa: BLE001
@@ -165,7 +167,7 @@ async def main():
     for sym in ("SPY", "QQQ", "IWM"):
         await bounded(sym, fund(ib, out, today, sym), STEP)
     await bounded("XSP", twins(ib, out, today), SIDE)
-    await bounded("XSPBW", binaries(ib, out, today), SIDE)
+    await bounded("XSPBW", binaries(ib, out, today), BINS)
     ib.disconnect()
     sys.stdout.buffer.write(gzip.compress("\n".join(out).encode()))
     log(f"✔ {len(out) - 1} شمعة")

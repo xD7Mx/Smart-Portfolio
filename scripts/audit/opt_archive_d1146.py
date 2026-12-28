@@ -34,6 +34,7 @@ FAKE = '''
 import asyncio, os
 from types import SimpleNamespace as N
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 HANG, FAIL = os.environ.get("HANG", ""), os.environ.get("FAIL", "")
 NOW = datetime.now(timezone.utc) - timedelta(days=int(os.environ.get("PAST", "0")))
 class C:
@@ -63,7 +64,15 @@ class IB:
         return [N(exchange="SMART", tradingClass=sym, expirations=d, strikes=[float(k) for k in range(560, 760)])]
     async def reqContractDetailsAsync(s, c):
         if HANG == "XSPBW": await asyncio.sleep(3600)
-        return []
+        o = []
+        for i in (0, 1) if os.environ.get("BIN") else ():
+            e = (NOW.astimezone(ZoneInfo("America/New_York")) + timedelta(days=i)).strftime("%Y%m%d")
+            for k in range(728, 746):
+                for r in "CP":
+                    x = Contract("XSPBW")
+                    x.lastTradeDateOrContractMonth, x.strike, x.right = e, float(k), r
+                    if e.startswith(c.k["lastTradeDateOrContractMonth"]): o.append(N(contract=x))
+        return o
 '''
 
 
@@ -88,7 +97,7 @@ def main() -> None:
     src = open(os.path.join(ROOT, "scripts/ops/ibkr_opt_archive.py"), encoding="utf-8").read()
     fast = src.replace("await asyncio.sleep(0.6)", "await asyncio.sleep(0)").replace("await asyncio.sleep(0.4)", "await asyncio.sleep(0)")
     assert fast != src
-    short = fast.replace("SIDE = 240 ", "SIDE = 1 ")
+    short = fast.replace("SIDE = 240 ", "SIDE = 1 ").replace("BINS = 600 ", "BINS = 1 ")
     ok("‏D1146 ١ لكلّ خطوةٍ وقتٌ لا تتجاوزه", short != fast and "STEP = 600 " in fast)
     rows, log = run(fast, {})
     ok("‏D1146 ٢ يومٌ سليم: الصناديقُ الثلاثةُ وعقدا XSP لأجل الغد", all(count(rows, s) > 5 for s in ("SPY", "QQQ", "IWM", "XSP")) and "✔" in log, log[-300:])
@@ -104,6 +113,10 @@ def main() -> None:
     # ‏D1210: عطلةُ 25 ديسمبر حُفظت باسمها شموعُ يومٍ قبلها، ومرّةُ 15:52 بلا دقيقة التنفيذ
     rows, log = run(fast, {"PAST": "1"})
     ok("‏D1210 ١٠ يومٌ شموعُه من جلسةٍ سابقةٍ لا يُحفظ", not rows and "لا جلسةَ اليوم" in log, log[-300:])
+    rows, log = run(fast, {"BIN": "1"})
+    b = [x for x in rows if x[0] == "XSPBW"]
+    ok("‏D1210 ١٥ وعقودُ الغد التي نشتريها تُحفظ أوّلاً، فما قُطع وقتُه لا يُضيعها", len(b) == 2 * 2 * 18 and all(x[1] > day and x[3] == "C" for x in b[:18]) and [float(x[2]) for x in b[:3]] == [733.0, 732.0, 734.0]
+       and all(x[1] == day for x in b[36:]) and "BINS = 600 " in src, str([x[1:4] for x in b[:4]]))
     ns: dict = {}
     exec(src[src.index("def due("):src.index("async def traded(")], ns)
     at = lambda h, m, d=28: ns["due"](datetime(2026, 12, d, h, m))              # noqa: E731
