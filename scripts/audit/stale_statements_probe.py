@@ -70,5 +70,5 @@ for r in sorted((r for r in rows if not num(r.get("stmt_age_days")) or r["stmt_a
     age = (date.today() - date.fromisoformat(top)).days
     shown = num(r.get("finance_score")) or num(r.get("fair_value"))
     hit += bool(shown and age > 270)
-    print("  ", s, str(r.get("name") or r.get("name_ar"))[:20], f"· الصفّ {r['stmt_age_days']}ي · الأحدث {top} ({age}ي)", src, "· معروض" if shown else "· بلا رقم", f"درجة {r.get('finance_score')} عادل {r.get('fair_value')}", "· متابَعة" if s in held else "")
+    print("  ", s, str(r.get("name") or r.get("name_ar"))[:20], f"· الصفّ {r.get('stmt_age_days')}ي · الأحدث {top} ({age}ي)", src, "· معروض" if shown else "· بلا رقم", f"درجة {r.get('finance_score')} عادل {r.get('fair_value')}", "· متابَعة" if s in held else "")
 print("يُحجب بالأحدث من المصادر كلّها:", hit)
