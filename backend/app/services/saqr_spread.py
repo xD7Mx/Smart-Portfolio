@@ -96,12 +96,19 @@ def climb(g: dict, left: float) -> dict | None:
 
 
 def order(q: dict, g: dict) -> dict:
+    if g.get("w") == 0:                                           # ‏D1205: عقدٌ يوميٌّ واحدٌ يُشترى — لا عقدان
+        return RG.order(q, {**g, "right": "C"})
     return {**(g.get("climb") or {}), "sec": "SPR", "acct": q.get("acct") or "paper", "sym": SYM, "expiry": q["exp"].replace("-", ""), "strike": float(g["k"]), "low": float(g["k"] - g.get("w", WIDE)), "right": "P", "ref": g["ref"],
             "side": "BUY", "qty": g["qty"], "kind": "LMT", "lmt": g["cap"]}
 
 
 def filled(snap: dict, ref: str, k: float, w: int = WIDE) -> tuple[int, float, float] | None:
     """ما نُفّذ من أمر العقدين اليوم: (العدد، الكلفة، العمولة). ‏IBKR تقول تنفيذَ الأمر وتنفيذَي عقديه بالعلامة نفسِها — فيُؤخذ العقدان، والأمرُ ما لم يصلا."""
+    if w == 0:                                                    # ‏D1205: العقدُ اليوميُّ الواحد
+        f = [x for x in snap.get("fills") or [] if x.get("ref") == ref and x.get("sec") == "OPT" and x.get("right") == "C" and abs(float(x.get("strike") or 0) - k) < 1e-6]
+        n = sum(float(x.get("qty") or 0) for x in f)
+        fee = 0.0 if any(x.get("fee") is None for x in f) else sum(float(x["fee"]) for x in f)
+        return (int(round(n)), round(sum(float(x["qty"]) * float(x["px"]) for x in f) / n, 4), round(fee, 2)) if n else None
     n, val, whole, fee, wait = {}, {}, [], 0.0, False
     for f in snap.get("fills") or []:
         if f.get("ref") != ref:
@@ -133,6 +140,10 @@ def _leg(snap: dict, exp: str, k: float) -> dict | None:
 
 def owned(snap: dict, exp: str, g: dict) -> tuple[int, float, float] | None:
     """‏D1139: انقطعت البوّابةُ ليلتَها فلا تنفيذاتِ تُقرأ — فالعددُ والكلفةُ من مركزَي العقدين في الحساب (وعمولتُهما فيها)."""
+    if g["w"] == 0:
+        x = RG._have(snap, exp, {**g, "right": "C"})
+        n = int(min(float(x["qty"]), g["qty"])) if x and x.get("avg") else 0
+        return (n, round(float(x["avg"]) / 100, 4), 0.0) if n > 0 else None
     hi, lo = _leg(snap, exp, g["k"]), _leg(snap, exp, g["k"] - g["w"])
     if not hi or not lo or not hi.get("avg") or not lo.get("avg"):
         return None
@@ -236,6 +247,8 @@ def clash(snap: dict | None, exp: str, k: float, w: int = WIDE, me: str | None =
 async def clear(exp: str, k: float, w: int, ref: str) -> bool:
     """يُنتظر المجاورُ ثوانيَ حتى يُنفَّذ — ولا خبرَ من البوّابة ⇐ يُرسل، فهي التي تقول."""
     from app.services import broker_ibkr as BK
+    if w == 0:                                                    # ‏D1205: ليس في السوق أمرٌ يبيع العقدَ اليوميّ
+        return True
     for i in range(LOOKS):
         if not clash((await BK.snapshot())[0], exp, k, w, ref):
             return True
@@ -246,4 +259,6 @@ async def clear(exp: str, k: float, w: int, ref: str) -> bool:
 
 def paid(k: float, px: float, w: int = WIDE) -> float:
     """ما دُفع من الدولار عند إغلاق المؤشّر: كلُّه عند الحدّ فأعلى، ولا شيءَ دون الأدنى، وبينهما بقدره. و‏XSP عُشرُ المؤشّر بخانتين."""
+    if w == 0:                                                    # ‏D1205: والعقدُ اليوميُّ يدفع دولارَه كلَّه أو لا يدفع
+        return float(round(px / 10, 2) >= k)
     return round(min(max(round(px / 10, 2) - (k - w), 0.0), w), 2)

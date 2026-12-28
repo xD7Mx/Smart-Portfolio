@@ -187,7 +187,7 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
         got = None if over else SS.owned(SS.without(snap, r["exp"], SS.others(me.KEY, r["exp"])), r["exp"], r)
     if got:
         from app.services.broker_drill_idx import _when
-        r.update(state="held", qty=got[0], px=got[1], fee=got[2] or (round(SS.FEE * got[0], 2) if today else 0.0), filled_at=_when(snap, r["ref"]) if today else None)
+        r.update(state="held", qty=got[0], px=got[1], fee=round(r["one_fee"] * got[0], 2) if r.get("one_fee") else got[2] or (round(SS.FEE * got[0], 2) if today else 0.0), filled_at=_when(snap, r["ref"]) if today else None)
         d["cash"] = round(d["cash"] - _cost(r), 2)
         d["why"] = None
     elif over and r["state"] == "sent":                           # لا يُعرف ما نُفّذ — فلا تُختلق له نتيجة، وتُطوى الدورةُ بلا رقم

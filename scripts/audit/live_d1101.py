@@ -514,8 +514,9 @@ ASKED.clear()
 lv = {n: ask(2.29, "XSP", but=b) for n, b in (("كول", ("one", "call")), ("واحد", ("one",)), ("لا شيء", ()))}
 sub = [y for y in ASKED if isinstance(y, tuple) and y[0] == "XSP"][:3]
 check(all(y[0] == 1 and "✘ العقدان" in y[1] for y in lv.values()) and "ينقصه الثالثُ من مستويات الخيارات" in lv["كول"][1] and "تُراجَع درجةُ صلاحية الخيارات" in lv["واحد"][1] and "صلاحيةُ الخيارات غيرُ مفعَّلة" in lv["لا شيء"][1]
-      and [(y[1], y[2], y[3]) for y in sub] == [("BAG", [(727, "BUY"), (728, "SELL")], True), ("", [], False), ("BAG", [(1727, "BUY"), (1728, "SELL")], False)] and "عقدا الكول" not in t[1] and not any(re.search(r"200\.55|2\.29", y[1]) for y in lv.values()),
-      "٧د رفضُ العقدين يُتبع بسؤالين يسمّيان الناقص: شراءُ عقدٍ واحد، ثمّ عقدا الكول بالربح والخسارة أنفسِهما (‏D1187)", {n: y[1].split("← ")[-1].splitlines()[0][:60] for n, y in lv.items()})
+      and [(y[1], y[2], y[3]) for y in sub] == [("BAG", [(727, "BUY"), (728, "SELL")], True), ("", [], False), ("BAG", [(1727, "BUY"), (1728, "SELL")], False)] and "عقدا الكول" not in t[1] and not any(re.search(r"200\.55|2\.29", y[1]) for y in lv.values())
+      and all("• شراءُ عقد الغد اليوميّ وحدَه: يقبله الحساب · وعمولتُه كما حُسبت أو أقلّ" in y[1] for y in lv.values()) and [y[1:] for y in ASKED if isinstance(y, tuple) and y[0] == "XSPBW"] == [("", [], False, "BUY", 1, "LMT", "DAY")] * 3 and "عقد الغد" not in t[1],
+      "٧د رفضُ العقدين يُتبع بما يسمّي الناقص: شراءُ عقدٍ واحد، ثمّ عقدا الكول بالربح والخسارة أنفسِهما (‏D1187) — ثمّ عقدُ الغد اليوميُّ وحدَه (‏D1205)", {n: y[1].split("← ")[-1].splitlines()[0][:60] for n, y in lv.items()})
 
 # ٨ التطبيق
 from app.core.config import settings          # noqa: E402

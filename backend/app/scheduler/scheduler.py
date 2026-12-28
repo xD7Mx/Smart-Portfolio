@@ -551,6 +551,15 @@ async def _saqr_lab(step: str):
         logger.error(f"صقر/محفظةُ التجارب: {e}")
 
 
+async def _buy_plan():
+    """‏D1205: خطّةُ عقد الغد على الحساب التجريبيّ بدفترها — بعد غيرها، وفي محاولةٍ مستقلّة."""
+    try:
+        from app.services import broker_buy as BU
+        await BU.tick()
+    except Exception as e:
+        logger.error(f"خطّةُ عقد الغد: {type(e).__name__} {e}")
+
+
 async def _big_plan():
     """‏D1174: القاعدةُ الأكبر على الحساب التجريبيّ بدفترها — بعد غيرها، وفي محاولةٍ مستقلّة."""
     try:
@@ -603,6 +612,7 @@ async def job_saqr_auction():
         logger.error(f"الخطّةُ السريعة: {type(e).__name__} {e}")
     await _goal_plan()
     await _big_plan()
+    await _buy_plan()
     await _saqr_plans("night")
     await _saqr_lab("auction")
     await job_saqr_levels()

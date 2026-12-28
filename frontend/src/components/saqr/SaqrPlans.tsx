@@ -201,11 +201,23 @@ function Big({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
   );
 }
 
+/* ‏D1205 (المالك 2026-12-28: «بامكانك عمل امرين بدل امر واحد مركب لحل المشكلة»): شراءٌ بلا بيع عقد — الصيغةُ التي يقبلها حسابٌ لا يُسمح فيه بالبيع */
+function Buy({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; bare?: boolean }) {
+  return (
+    <Box role={role} name="خطة عقد الغد" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
+      <BigFacts d={d} usd={usd} role={role} />
+      <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
+      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتُحسب بعمولة الحساب الأساسي.</>}</p>
+    </Box>
+  );
+}
+
 /* ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ — الأربحُ أوّلاً، والشريطُ رصيدُها من هدفها وعلامتُه بدايتُها */
 const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   own: { name: "محفظة صقر", ic: <span className="bk-ic" aria-hidden><SaqrEmblem size={38} /></span> },
   goal: { name: "خطة الأهداف", ic: <Idx /> },
   big: { name: "القاعدة الأكبر", ic: <Idx /> },
+  buy: { name: "خطة عقد الغد", ic: <Idx /> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
   green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
   red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
@@ -238,9 +250,10 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
 }
 
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
+    {d.buy && <Buy d={d.buy} {...c} role={`${id}-buy`} bare={bare} />}
     {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}

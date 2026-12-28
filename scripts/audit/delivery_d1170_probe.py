@@ -47,12 +47,12 @@ try:
     st = T.load("own" if T.has_own() else "us")
     v = SP.view(st)
     keys = sorted(r["key"] for r in (v or {"plans": {"rows": []}})["plans"]["rows"])
-    say(keys == ["big", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
+    say(keys == ["big", "buy", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
     by = {r["key"]: r for r in (PL.view() or {"rows": []})["rows"]}
     for x in (v or {"plans": {"rows": []}})["plans"]["rows"]:
         print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · عند الوسيط {by[x['key']]['value']:.2f}" if x["key"] in by else f"الرصيد {x['value']:.2f}")
     from app.services import plan_gate as PG
-    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "rng", "dip"} and sorted(by) == ["big", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
+    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "rng", "dip"} and sorted(by) == ["big", "buy", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
     from app.services import broker_cvd as CV
     from app.services import broker_flow as FL
     late = [f"{n}: {len(FL.load()['rows']) if n == 'flow' else len(CV.load()['rows']) + len(CV.load()['pairs'])}" for n in ("flow", "cvd")]
@@ -67,6 +67,11 @@ try:
     from app.services import broker_fast as FA
     b = BG.view()
     say(bool(b) and b["start"] == 250 and (BG.SHARE, BG.DOWN) == (.85, .75) and "big" in by and "big" in SP.OWNER, "القاعدةُ الأكبر بـ85٪ · الوسيط ومحفظة صقر", b and f"الرصيد {b['value']:.2f} · الأسبوع {b['week']:+.2f}٪ · أوامر {len(b['rows'])} · {b['why'] or 'بلا سبب'}")
+    from app.services import broker_buy as BU
+    u = BU.view()
+    g = BU.pick(250, 250, 7430.93, 11.2)
+    say(bool(u) and u["start"] == 250 and u["rate"] == [1.7, 3.1] and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
+        "خطّةُ عقد الغد (‏D1205): شراءٌ بلا بيع عقد · الوسيط ومحفظة صقر", u and {**g, "الرصيد": u["value"], "السبب": u["why"]})
     say([round(BG.share(w), 2) for w in (250, 500, 1000, 5000, 10000)] == [.85, .6, .4, .2, .1] and len((b or {}).get("ladder") or []) == 5, "وتقلّ الحصّةُ كلّما كبر الرصيد (‏D1186)", b and b["share"])
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)
@@ -82,7 +87,7 @@ try:
     say(True, "مستوى الإشارة القادمة", (m.get("next") or {}).get("line"))
     say(SS.REACH == .05 and SS.market(7400.0, 12.0, 736, 1) == round(RP.ask(740.0, 736, 12.0, "C", 1) + .05, 2), "وحدُّ أمر عقدَي المؤشّر يبلغ سعرَ السوق")
     from app.scheduler import scheduler as S
-    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)), "والخطواتُ في أعمال المجدول")
+    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)), "والخطواتُ في أعمال المجدول")
 except Exception as e:                                           # noqa: BLE001
     say(False, "خططُ محفظة صقر على الخادم", f"{type(e).__name__}: {str(e)[:160]}")
 print("النتيجة:", "سليم" if not bad else f"{bad} لم يجتز")

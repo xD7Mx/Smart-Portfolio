@@ -27,6 +27,7 @@ _SB = tempfile.mkdtemp(prefix="sp_d1185_")
 os.environ["SP_STATE_DIR"] = _SB
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.services import broker_big as BG           # noqa: E402
+from app.services import broker_buy as BU           # noqa: E402
 from app.services import broker_cvd as CV           # noqa: E402
 from app.services import broker_fast as FA          # noqa: E402
 from app.services import broker_flow as FL          # noqa: E402
@@ -44,7 +45,7 @@ from app.services.market_data import market_service as M   # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 DAY = "2026-12-28"
-SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt"}, {"big", "goal", "rng", "dip"}
+SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt"}, {"big", "goal", "buy", "rng", "dip"}
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 run = asyncio.run
 fail = 0
@@ -68,7 +69,7 @@ need = {x for k in SP.OWNER for x in keys.get(k, (k,))} | {m.group(1) for p in (
 check(need <= set(PG.RECORD), "١ ولكلّ دفترٍ يشتري في الحسابين سجلُّه", sorted(need - set(PG.RECORD)) or len(need))
 paths = {k for k in ("trend", "fwd", "gap", "vol", "hi52", "dip", "rng", "auto", "back") if T.cfg(T.load("us")).get(k)}
 check(paths == {"rng", "dip"} <= WORKS, "١ ومساراتُ محفظة صقر العاملةُ كذلك", sorted(paths))
-files = {k: src(f"backend/app/services/broker_{k}.py") for k in ("fast", "goal", "big", "flow", "cvd", "hunt")}
+files = {k: src(f"backend/app/services/broker_{k}.py") for k in ("fast", "goal", "big", "buy", "flow", "cvd", "hunt")}
 check(all("PG.allowed(" in x for x in files.values()) and files["big"].count("PG.allowed(") == 2, "١ والبوّابةُ في دالّة القرار نفسِها، فتشمل الموضعين")
 
 # ٢
@@ -123,7 +124,7 @@ def ask(hm):
         out[k] = bool((run(CV.decide(CV.load(), now, clock)) or (0, 0, {}))[2])
     out["hunt"] = bool(run(HU.wanted(HU.load(), DAY)))
     late = at("15:56")
-    for k, m in (("fast", FA), ("goal", GO), ("big", BG)):
+    for k, m in (("fast", FA), ("goal", GO), ("big", BG), ("buy", BU)):
         out[k] = bool(run(m.decide(m.load(), late, T.us_clock(late)))[2])
     return out
 
@@ -132,12 +133,12 @@ PG.allowed = lambda key: True
 free = ask("11:01")
 PG.allowed = SHIPPED
 got = ask("11:01")
-check(all(free.values()), "٣ وبلا بوّابةٍ كانت السبعُ تشتري كلُّها على هذا المدخل", free)
-check({k for k, v in got.items() if v} == {"goal", "big"}, "٣ وبالبوّابة لا يشتري منها إلا المعتمدةُ وخطّةُ الأهداف", got)
+check(all(free.values()), "٣ وبلا بوّابةٍ كانت الثماني تشتري كلُّها على هذا المدخل", free)
+check({k for k, v in got.items() if v} == {"goal", "big", "buy"}, "٣ وبالبوّابة لا يشتري منها إلا المعتمدةُ وخطّةُ الأهداف وخطّةُ عقد الغد", got)
 for step, hm in (("flow", "11:01"), ("cvd", "11:01"), ("seek", "11:01"), ("night", "15:56")):
     run(getattr(SP, step)(at(hm)))
 wrote = {k: len(SP.load(k)["rows"]) + len(SP.load(k).get("pairs") or []) for k in SP.OWNER}
-check(wrote == {"fast": 0, "cvd": 0, "flow": 0, "hunt": 0, "goal": 1, "big": 1}, "٣ ودفاترُ محفظة صقر بعد يومٍ كاملٍ كذلك", wrote)
+check(wrote == {"fast": 0, "cvd": 0, "flow": 0, "hunt": 0, "goal": 1, "big": 1, "buy": 1}, "٣ ودفاترُ محفظة صقر بعد يومٍ كاملٍ كذلك", wrote)
 
 closes = closes[:-12] + [closes[-12] - 9 * i for i in range(12)]       # أسبوعٌ بلا ليلة إشارة: نمطُ النهار في الخطّة المعتمدة
 SIDE["v"] = 1
@@ -154,8 +155,8 @@ st = T.load("us")
 v = SP.view(st)
 names = sorted(r["key"] for r in v["plans"]["rows"])
 sl = T._sleeves(st)
-check(names == ["big", "goal", "own"] and sorted(r["key"] for r in PL.view()["rows"]) == ["big", "goal"], "٥ لوحةُ المقارنة للعاملة وحدَها في الموضعين", names)
-check(all(x[k] is None for x in (v, sl) for k in ("fast", "cvd", "flow_put", "hunt")) and all(x[k] for x in (v, sl) for k in ("big", "weekly")), "٥ ولا لوحةَ لخطّةٍ موقوفةٍ بلا مركز")
+check(names == ["big", "buy", "goal", "own"] and sorted(r["key"] for r in PL.view()["rows"]) == ["big", "buy", "goal"], "٥ لوحةُ المقارنة للعاملة وحدَها في الموضعين", names)
+check(all(x[k] is None for x in (v, sl) for k in ("fast", "cvd", "flow_put", "hunt")) and all(x[k] for x in (v, sl) for k in ("big", "weekly", "buy")), "٥ ولا لوحةَ لخطّةٍ موقوفةٍ بلا مركز")
 row = {"id": "x", "date": DAY, "contract": "SPY261228P00739000", "symbol": "SPY", "type": "put", "strike": 739.0, "expiry": DAY, "t": None, "qty": 1, "ask": 1.0, "take_x": 0, "stop_x": 0.0, "gat": "15:55", "last_min": 4,
        "opened": at("11:00").isoformat(), "bk": {"state": "open", "fill_px": .9, "fill_qty": 1, "fee_in": 1.2, "filled": at("11:01").isoformat()}}
 for save, load, tail in ((SP.save, SP.load, True), (None, None, False)):

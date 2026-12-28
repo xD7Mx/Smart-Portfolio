@@ -73,6 +73,14 @@ async def main() -> int:
         o.tif = "DAY"
         return near["one"], o
 
+    async def daily():
+        """‏D1205: عقدُ الغد اليوميّ (‏XSPBW) — يُشترى وحدَه ولا بيعَ معه."""
+        ds = await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSPBW", exchange="CBOE", currency="USD", lastTradeDateOrContractMonth=near["m"], right="C")), 60)
+        by = {d.contract.strike: d.contract for d in ds or []}
+        o = LimitOrder("BUY", 1, 0.5)
+        o.tif = "DAY"
+        return by[sorted(by)[len(by) // 2]], o
+
     async def ask(what):
         """(الجواب، أسبابُ الرفض) — «ماذا لو» وحدها."""
         errs.clear()
@@ -91,6 +99,10 @@ async def main() -> int:
         two, e2 = await ask(calls())
         print(f"• شراءُ عقدٍ واحد: {'يقبله الحساب' if one else f'لا يقبله — {e1}'}")
         print(f"• عقدا الكول بالربح والخسارة أنفسِهما: {'يقبلهما الحساب' if two else f'لا يقبلهما — {e2}'}")
+        bet, e3 = await ask(daily())
+        fee = fee_of(bet)
+        print(f"• شراءُ عقد الغد اليوميّ وحدَه: {'يقبله الحساب' if bet else f'لا يقبله — {e3}'}"
+              + ("" if not bet else " · ولم تُعرف عمولتُه" if fee is None else " · وعمولتُه كما حُسبت أو أقلّ" if fee <= FEE + 0.01 else " · وعمولتُه أعلى ممّا حُسبت"))
         if two:
             return "الحسابُ يقبل العقدين إذا دُفع ثمنُهما ولا يقبل بيعَهما — ينقصه الثالثُ من مستويات الخيارات عند IBKR، أو يُنفَّذ بعقدَي الكول بعد اختبارهما"
         if one:

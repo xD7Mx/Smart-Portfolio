@@ -570,6 +570,7 @@ async def halt(st: dict) -> list[str]:
     if not BK.configured() or acct_of(st) == "sim" or mismatch(st):   # ‏D1107: ولا يُلغى في حسابٍ ليس حسابَه
         return []
     from app.services import broker_big as BG
+    from app.services import broker_buy as BU
     from app.services import broker_cvd as CV
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
@@ -578,7 +579,7 @@ async def halt(st: dict) -> list[str]:
     from app.services import broker_goal as GO
     from app.services import broker_hunt as HU
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *CV.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
+    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *BU.halted(), *CV.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
     if q.get("ref") and q["side"] == "BUY":
         refs.append(q["ref"])
         q["halted"] = True
