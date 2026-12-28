@@ -70,8 +70,8 @@ try:
     from app.services import broker_buy as BU
     u = BU.view()
     g = BU.pick(250, 250, 7430.93, 11.2)
-    say(bool(u) and u["start"] == 250 and u["rate"] == [1.7, 3.1] and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
-        "خطّةُ عقد الغد (‏D1205): شراءٌ بلا بيع عقد · الوسيط ومحفظة صقر", u and {**g, "الرصيد": u["value"], "السبب": u["why"]})
+    say(bool(u) and u["start"] == 250 and u["rate"] == [1.6, 3.0] and (BU.size(-.01), BU.size(.01), BU.size(None)) == (1.0, .5, .5) and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
+        "خطّةُ عقد الغد (‏D1205): شراءٌ بلا بيع عقد، ونصفُ المبلغ متى صعد مؤشّرُ الخوف (‏D1209) · الوسيط ومحفظة صقر", u and {**g, "الرصيد": u["value"], "السبب": u["why"]})
     say([round(BG.share(w), 2) for w in (250, 500, 1000, 5000, 10000)] == [.85, .6, .4, .2, .1] and len((b or {}).get("ladder") or []) == 5, "وتقلّ الحصّةُ كلّما كبر الرصيد (‏D1186)", b and b["share"])
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)
