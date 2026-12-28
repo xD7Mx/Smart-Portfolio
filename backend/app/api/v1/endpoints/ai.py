@@ -260,7 +260,7 @@ async def get_portfolio_insight(db: AsyncSession = Depends(get_db)):
     Never empty when the portfolio has companies."""
     from sqlalchemy.orm import selectinload
     from app.models.portfolio import Holding
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
     from app.services.ai_content import portfolio_evaluation
 
     result = await db.execute(select(Holding).options(selectinload(Holding.company)))
@@ -431,7 +431,7 @@ async def get_stock_opinion(symbol: str, name: str = "", db: AsyncSession = Depe
     only in our own real price/technical/fundamental numbers. Powers the
     button next to a stock's price, like investing.com's WarrenAI but never
     fabricating stats we don't actually have."""
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
     from app.services.ai_content import stock_opinion
     from app.models.market import MarketNews
 

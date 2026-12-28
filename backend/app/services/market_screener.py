@@ -18,6 +18,7 @@ import asyncio
 import logging
 
 from app.services import cache
+from app.services.statement_freshness import hide_rows
 from app.services.usage_tracker import background_task as _background_task
 
 logger = logging.getLogger(__name__)
@@ -945,7 +946,7 @@ async def refresh_derived(rows: list) -> list:
         _dd = _deep.get(sym.replace(".SR", ""))
         if isinstance(_dd, dict) and _dd.get("decision") is not None:
             r["decision"] = served_decision(_dd, r.get("price"))
-    return rows
+    return hide_rows(rows)                                        # ‏D1203: الإنعاشُ يقرأ المخزنَ فيعيد المحجوب — فيُحجب بعده
 
 
 def _label(d):
@@ -1039,9 +1040,9 @@ def with_live_decisions(rows: list | None) -> list | None:
 def get_cached_screener() -> list | None:
     data = cache.get(SCREENER_CACHE_KEY)
     if data is not None:
-        return with_live_decisions(data)
+        return hide_rows(with_live_decisions(data))               # ‏D1203: لا درجةَ ولا عادلَ على قوائمَ جاوزت تسعةَ أشهر
     try:
         from app.services import lastgood
-        return with_live_decisions(lastgood.load("market:screener"))
+        return hide_rows(with_live_decisions(lastgood.load("market:screener")))
     except Exception:
         return None

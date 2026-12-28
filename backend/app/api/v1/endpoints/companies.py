@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.response import success_response, error_response
 from app.core.auth import require_owner, require_auth
 from app.models import Company
+from app.services.statement_freshness import old as _old_stmt
 from pydantic import BaseModel, Field
 from typing import Optional
 
@@ -30,7 +31,7 @@ def _serialize(c: Company) -> dict:
         "sharia_status": sharia,
         "purification": purif,
         "sharia_source": sharia_source,
-        "finance_score": float(c.finance_score) if c.finance_score else None,
+        "finance_score": None if _old_stmt(c.symbol) else float(c.finance_score) if c.finance_score else None,   # ‏D1203
         "technical_score": float(c.technical_score) if c.technical_score else None,
         "color": c.color,
         "logo_url": c.logo_url,

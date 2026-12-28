@@ -316,7 +316,7 @@ async def compute_investment_opportunities(db, sorted_momentum_rows: list) -> li
     expensive analysis (financials + 1y history per symbol), not just a price."""
     from sqlalchemy import select
     from app.models.portfolio import Company
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
 
     held = {row[0] for row in (await db.execute(
         select(Company.symbol).where(Company.status != "ARCHIVED")

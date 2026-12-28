@@ -251,7 +251,7 @@ async def company_analysis(db, ent: dict, ctx: dict) -> str:
 
     detail: dict = {}
     try:
-        from app.services.analysis import analyze_company
+        from app.services.statement_freshness import analyze_company
         detail = await analyze_company(symbol, db=db) or {}
     except Exception as e:                                        # noqa: BLE001
         logger.debug(f"analyst: analyze_company({symbol}) skipped: {e}")

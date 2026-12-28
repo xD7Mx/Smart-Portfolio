@@ -227,7 +227,7 @@ async def build(symbol: str, as_of: str | None = None, kind: str = "quarter") ->
     an: dict = {}
     if latest:
         try:
-            from app.services.analysis import analyze_company
+            from app.services.statement_freshness import analyze_company
             an = await analyze_company(f"{sym}.SR", srow.get("name")) or {}
         except Exception:                                         # noqa: BLE001
             an = {}

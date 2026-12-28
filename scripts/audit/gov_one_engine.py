@@ -49,8 +49,11 @@ for _p in ("/app", os.path.join(_ROOT, "backend"), _ROOT, _HERE):
 SECTOR = "الاتصالات"
 
 
-def _rows(n: int = 5, ni: float = 1e9) -> list[dict]:
-    return [{"year": 2019 + k, "revenue": 9e9, "net_income": ni,
+# ‏D1203: القوائمُ هنا حديثةٌ بتاريخ اليوم — وما جاوز تسعةَ أشهرٍ حالةٌ وحدَها (9005) لأنّ درجتَه تُحجب في الشاشات كلّها
+def _rows(n: int = 5, ni: float = 1e9, back: int = 80) -> list[dict]:
+    from datetime import date, timedelta
+    end = [date.today() - timedelta(days=back + 365 * (n - 1 - k)) for k in range(n)]
+    return [{"year": end[k].year, "as_of": end[k].isoformat(), "revenue": 9e9, "net_income": ni,
              "equity": 1e10, "eps": 3.0, "operating_cash_flow": 1.2e9,
              "capex": -2e8, "depreciation": 2e8, "total_debt": 1e9,
              "ending_cash": 5e8, "shares_outstanding": 3.3e8,
@@ -61,7 +64,7 @@ def _rows(n: int = 5, ni: float = 1e9) -> list[dict]:
 
 # حالاتٌ تغطّي المسارات: كاملةٌ · قصيرةُ التاريخ · خاسرةٌ · بلا قوائم
 CASES = {"9001.SR": _rows(5), "9002.SR": _rows(2),
-         "9003.SR": _rows(5, -4e8), "9004.SR": []}
+         "9003.SR": _rows(5, -4e8), "9004.SR": [], "9005.SR": _rows(5, back=400)}
 
 
 def _stub() -> None:
@@ -89,10 +92,10 @@ def _stub() -> None:
 def main() -> int:
     _stub()
     from app.services.governance_engine import evaluate_company
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company   # ‏D1203: التحليلُ كما يُعرض
     from app.services import cache
 
-    rows, bad = [], []
+    rows, bad, old_ok = [], [], []
 
     # ‏D640: المصدرُ الأصليّ صار `governed_finance_score` — الدرجةُ بخطوطها الحمراء، تقرؤه البطاقةُ والصفحةُ والجدول
     from app.services.scores import governed_finance_score
@@ -110,6 +113,9 @@ def main() -> int:
             # بعضُها ببعض: تطابقٌ على رقمٍ خاطئ تطابقٌ أيضاً.
             src = (governed_finance_score(CASES[sym], sym)[0]
                    if CASES[sym] else None)
+            if sym == "9005.SR":                                  # ‏D1203: للمصدر درجةٌ، والشاشتان تحجبانها معاً
+                old_ok.append(src is not None and c is None and a is None)
+                continue
             rows.append((sym, c, a, src))
             if not (c == a == src):
                 bad.append(sym)
@@ -130,7 +136,8 @@ def main() -> int:
     print(f"\n  بلا قوائم → {empty[0] if empty else '—'} "
           f"({'عدمٌ معلَن' if no_fake else 'رقمٌ مختلَق'})")
 
-    ok = not bad and no_fake
+    print(f"  قوائمُ أقدمُ من تسعة أشهر → {'محجوبةٌ في البطاقة والصفحة معاً' if old_ok == [True] else '✖ معروضة'}")
+    ok = not bad and no_fake and old_ok == [True]
     print("═" * 60)
     print("  ✔ درجةٌ واحدةٌ لا تختلف باختلاف الشاشة." if ok
           else f"  ✖ اختلفت في {len(bad)}: {bad}"

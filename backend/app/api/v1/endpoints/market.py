@@ -144,6 +144,8 @@ async def get_company_analysis(symbol: str, db: AsyncSession = Depends(get_db)):
                                          "reason": _g.reason, "public_mode": is_public_mode()}}
     except Exception:                                              # noqa: BLE001
         pass
+    from app.services.statement_freshness import hide_analysis
+    data = hide_analysis(data, ysym)                               # ‏D1203: بعد السقف — فلا يعيد السعرُ الحيُّ حكماً على قوائمَ قديمة
     # Flatten common fundamentals to the top level so existing UI keeps working.
     f = data.get("fundamentals") or {}
     for k in ("market_cap", "revenue", "net_income", "eps", "pe_ratio", "roe", "roa",
@@ -377,6 +379,9 @@ async def get_company_financials(symbol: str, period: str = "annual"):
     _b = await _brief(periods, kind="annual", symbol=sym)
     from app.services.scores import governed_finance_score     # ‏D640: الجدولُ كالبطاقة والصفحة
     health, _red, _warn = governed_finance_score(periods, sym)
+    from app.services.statement_freshness import old as _old
+    if _old(sym, periods[-1].get("as_of")):                        # ‏D1203: الجدولُ يبقى بتاريخه، والدرجةُ كالصفحة
+        health = None
     return success_response(data={
         "symbol": symbol,
         "years": [p["year"] for p in periods],
@@ -839,6 +844,11 @@ async def get_fair_value_models(symbol: str):
                 res.update({"reason": off.get("fair_value_unavailable") or res.get("reason"), "upside": None})
     except Exception:                                              # noqa: BLE001
         pass
+    from app.services import statement_freshness as SF
+    was = SF.old(sym4) if res else None
+    if was:                                                        # ‏D1203: والتفصيلُ كالرأس — لا قيمةَ ولا هدفَ على قوائمَ قديمة
+        res = {**res, "value": None, "live_value": None, "low": None, "high": None, "upside": None, "target_12m": None,
+               "target_12m_upside": None, "reason": SF.reason(was)}
     return success_response(data=res)
 
 

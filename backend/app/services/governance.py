@@ -276,6 +276,8 @@ async def get_sector_map(db) -> dict:
                 score[str(sym)] = float(row["finance_score"])
     except Exception:                                             # noqa: BLE001
         pass
+    from app.services.statement_freshness import old as _old
+    score = {s: v for s, v in score.items() if not _old(s)}       # ‏D1203: ما قَدُمت قوائمُه لا درجةَ له — أيّاً كان مصدرُها
 
     # 2) today's move — from the cached market scan (no extra provider calls).
     stocks = (get_cached_market_movers() or {}).get("stocks", {}) or {}
@@ -332,7 +334,7 @@ async def get_market_governance(db, compute: bool = True) -> dict | None:
     from sqlalchemy import select as _select
     from app.models.portfolio import Company, Holding
     from app.data.market_universe import MARKET_UNIVERSE
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company, old as _old
     from app.api.v1.endpoints.holdings import yahoo_symbol
 
     from app.services import cache
@@ -395,6 +397,8 @@ async def get_market_governance(db, compute: bool = True) -> dict | None:
             from app.services import lastgood
             deep = ((lastgood.load("governance:deep") or {})
                     .get(str(sym).replace(".SR", "")))
+            if deep and _old(sym):                                # ‏D1203: والمحفوظُ لا يعيد درجةً حُجبت لقِدم قوائمها
+                deep = None
         except Exception:                                         # noqa: BLE001
             deep = None
         if not a:

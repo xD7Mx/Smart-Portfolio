@@ -6,6 +6,7 @@ from loguru import logger
 from app.core.database import get_db
 from app.core.response import success_response
 from app.models.portfolio import Holding, Company
+from app.services.statement_freshness import old as _old_stmt
 
 router = APIRouter()
 
@@ -182,7 +183,7 @@ def _serialize(h: Holding, fxi: tuple | None = None) -> dict:
             "sector": h.company.sector,
             "sharia_status": sharia,
             "purification": purif,
-            "finance_score": float(h.company.finance_score) if h.company.finance_score else None,
+            "finance_score": None if _old_stmt(h.company.symbol) else float(h.company.finance_score) if h.company.finance_score else None,   # ‏D1203
             "technical_score": float(h.company.technical_score) if h.company.technical_score else None,
             "color": h.company.color,
             "logo_url": h.company.logo_url,

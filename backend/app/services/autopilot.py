@@ -290,7 +290,7 @@ async def pack(db, mode: str = "investor") -> dict:
     from app.api.v1.endpoints.allocation import get_allocation
     from app.models.portfolio import Company, Holding
     from app.models.market import Goal
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
     from app.services import d7m
     from app.services.results_announcements import latest as latest_result
     from app.services.portfolio_return import compute_cagr_pct
@@ -657,7 +657,7 @@ async def ask(db, question: str, mode: str = "investor", history: list | None = 
         else:
             try:
                 from app.services import d7m
-                from app.services.analysis import analyze_company
+                from app.services.statement_freshness import analyze_company
                 a = await asyncio.wait_for(analyze_company(f"{s}.SR", None), timeout=20) or {}
                 t = await asyncio.wait_for(d7m.read(s), timeout=25) or {}
                 item.update({"name": a.get("name"), "price": a.get("price"), "decision": (a.get("decision") or {}).get("label"),

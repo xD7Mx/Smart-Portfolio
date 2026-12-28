@@ -128,7 +128,7 @@ async def evaluate_company(symbol: str, db=None, company_status: Optional[str] =
     # فالتطابقُ بالبناء لا بالانضباط، ولا يمكن لأحدهما أن يسبق الآخر.
     if with_decision:
         try:
-            from app.services.analysis import analyze_company
+            from app.services.statement_freshness import analyze_company
             _a = await analyze_company(symbol, info.get("name") or symbol,
                                        db=db, allow_supplement=False)
             _d = (_a or {}).get("decision") or {}
@@ -180,6 +180,12 @@ async def evaluate_company(symbol: str, db=None, company_status: Optional[str] =
     # وتُقرأ **بعد** المنتِج الواحد لا قبله: كانت تُثبَّت في الأعلى ثمّ
     # تُحدَّث `finance` فيبقى `overall` على القيمة القديمة.
     overall = finance
+
+    # ‏D1203: قوائمُ جاوزت تسعةَ أشهر ← لا درجةَ هنا كما في الصفحة، والقرارُ قرارُها
+    from app.services import statement_freshness as _SF
+    _was = _SF.old(symbol)
+    if _was:
+        evaluable, narrative = False, _SF.reason(_was)
 
     result = {
         "symbol": symbol,

@@ -40,6 +40,16 @@ const signTagClass = (v: number, zeroTolerance = 0) =>
  * technical verdict + strengths/weaknesses + AI score + decision.
  * Fetches on mount (no button); the backend caches 24h.
  */
+/** ‏D1203: قوائمُ جاوزت تسعةَ أشهر ← لا رقمَ، ويُقال تاريخُ آخرها. */
+function OldStatements({ asof }: { asof?: string | null }) {
+  return (
+    <div data-role="stmt-old">
+      <div className="text-base text-[var(--ink-muted)]" style={{ fontWeight: 700 }}>غير متوفّر</div>
+      {asof && <div className="text-[12px] mt-1" style={{ color: "var(--warn-ink)" }}>آخر القوائم <span dir="ltr" className="tabular-nums">{String(asof).slice(0, 7)}</span></div>}
+    </div>
+  );
+}
+
 export default function AnalysisPanel({ symbol, name }: { symbol: string; name?: string }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["analysis", symbol],
@@ -161,6 +171,8 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                   </span>
                 )}
               </div>
+            ) : data.stmt_old ? (
+              <OldStatements asof={data.fair_value_asof} />
             ) : fin.has_statements === false ? (
               <div className="text-base text-[var(--ink-muted)]" style={{ fontWeight: 700 }}>بانتظار القوائم</div>
             ) : (
@@ -205,6 +217,8 @@ export default function AnalysisPanel({ symbol, name }: { symbol: string; name?:
                   </span>
                 )}
               </div>
+            ) : data.stmt_old ? (
+              <OldStatements asof={data.fair_value_asof} />
             ) : (
               <div className="text-[26px] tabular-nums leading-none text-[var(--ink-muted)]" style={{ fontWeight: 900 }}>—</div>
             )}

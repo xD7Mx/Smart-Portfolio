@@ -177,7 +177,7 @@ async def dossier(db, symbol: str, name: str = "") -> dict:
 
     # محرّكاتُ التطبيق
     try:
-        from app.services.analysis import analyze_company
+        from app.services.statement_freshness import analyze_company
         a = await analyze_company(f"{sym}.SR", f["name"], db=db) or {}
         fu, t = a.get("fundamentals") or {}, a.get("technical") or {}
         dec = a.get("decision") or {}
@@ -614,7 +614,7 @@ async def portfolio_pack(db, question: str) -> dict:
     # ‏D570: قرارُ كلّ مركزٍ من التحليل الحيّ نفسِه الذي تعرضه صفحةُ السهم — لا من مخزن الفرز
     # (قِيس: الخطةُ قالت عن سدافكو «انتظار» وصفحتُها «شراء»). مهلةٌ قصيرة، والفرزُ احتياط.
     import asyncio
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
 
     async def _live_dec(sym):
         try:

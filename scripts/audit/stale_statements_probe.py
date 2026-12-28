@@ -72,3 +72,6 @@ for r in sorted((r for r in rows if not num(r.get("stmt_age_days")) or r["stmt_a
     hit += bool(shown and age > 270)
     print("  ", s, str(r.get("name") or r.get("name_ar"))[:20], f"· الصفّ {r.get('stmt_age_days')}ي · الأحدث {top} ({age}ي)", src, "· معروض" if shown else "· بلا رقم", f"درجة {r.get('finance_score')} عادل {r.get('fair_value')}", "· متابَعة" if s in held else "")
 print("يُحجب بالأحدث من المصادر كلّها:", hit)
+hid = [r for r in rows if r.get("stmt_old")]
+print(f"D1203 محجوبةٌ في السوق: {len(hid)} ·", " ".join(sorted(str(r.get("symbol")) for r in hid)))
+print("سليم ✔" if not hit and all(r.get("fair_value") is None and r.get("finance_score") is None for r in hid) else "✘ رقمٌ معروضٌ على قوائمَ قديمة")

@@ -426,7 +426,7 @@ async def refresh_portfolio_data(db: AsyncSession = Depends(get_db)):
     than it draining silently across scattered page visits for other things."""
     from app.api.v1.endpoints.portfolio import _get_holdings
     from app.api.v1.endpoints.ai import _portfolio_snapshot, _performance_context, _weekly_context
-    from app.services.analysis import analyze_company
+    from app.services.statement_freshness import analyze_company
     from app.services.ai_content import stock_opinion, portfolio_evaluation, portfolio_risk
     from app.services.news_fetcher import fetch_corporate_events
     from app.services.scores import refresh_company_scores
