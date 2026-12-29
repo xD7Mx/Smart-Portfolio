@@ -2775,6 +2775,7 @@ def _sleeves(st: dict) -> dict | None:
         from app.services import broker_drill as BD
         from app.services import broker_drill_idx as BX
         from app.services import broker_fast as FA
+        from app.services import broker_firm as FM
         from app.services import broker_flow as FL
         from app.services import broker_goal as GO
         from app.services import broker_hunt as HU
@@ -2782,7 +2783,7 @@ def _sleeves(st: dict) -> dict | None:
         from app.services import broker_plans as PL
         from app.services import plan_gate as PG
         return {**BM.summary(st), "drill": BD.view(), "drill_idx": BX.view(), "hunt": PG.seen(HU.told(HU.view()), "hunt"), "flow_put": PG.seen(FL.view(), "flow"), "fast": PG.seen(FA.view(), "fast"),   # ‏D1185
-                "weekly": GO.view(), "big": BG.view(), "buy": BU.view(), "cvd": PG.seen(CV.view(), "green", "red"), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
+                "weekly": GO.view(), "big": BG.view(), "buy": BU.view(), "firm": PG.seen(FM.view(), "firm"), "cvd": PG.seen(CV.view(), "green", "red"), "plans": PL.view()}   # ‏D1100 · ‏D1130 · ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160 · ‏D1169
     except Exception:                                             # noqa: BLE001
         return None
 

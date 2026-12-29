@@ -536,6 +536,16 @@ async def job_flow_put():
     await _saqr_plans("flow")
 
 
+async def job_firm():
+    """‏D1218: عقدُ الشركات على الحساب التجريبيّ ثمّ في محفظة صقر — كلَّ خمس دقائق: يُتابَع ما اشتُري، وآخرَ الجلسة يُقرَّر لها مرّة. وفي وظيفةٍ وحدَها: قراءةُ الشركات تأخذ دقيقة."""
+    try:
+        from app.services import broker_firm as FM
+        await FM.step()
+    except Exception as e:
+        logger.error(f"عقدُ الشركات: {type(e).__name__} {e}")
+    await _saqr_plans("firm")
+
+
 async def job_cvd_day():
     """‏D1160: مسارُ CVD D7M على الحساب التجريبيّ — كلَّ خمس دقائق بعد إغلاق الشمعة، بعد وظيفة التدفّق بثوانٍ فالشموعُ نفسُها في الذاكرة."""
     try:
@@ -1261,6 +1271,7 @@ def start_scheduler():
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
     _scheduler.add_job(job_flow_put, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", timezone="America/New_York"), id="flow_put", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1156
+    _scheduler.add_job(job_firm, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-16", minute="1-59/5", second=20, timezone="America/New_York"), id="firm", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1218
     _scheduler.add_job(job_cvd_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", second=20, timezone="America/New_York"), id="cvd_day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1160
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014

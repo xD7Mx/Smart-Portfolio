@@ -213,8 +213,8 @@ check(next(r for r in PL.board(d, SP.load("cvd"), SP.load("flow"), SP.load("hunt
 body = src("backend/app/services/saqr_plans.py")
 code = re.sub(r'""".*?"""', "", body, flags=re.S)
 OWNER = list(SP.OWNER)
-check(all(x in code for x in ("HU.wanted(", "HU.enter(", "FL.decide(", "CV.decide(", "me.decide(", "HU._turned(", "OWNER[k]._settle(", "PL.board("))
-      and all(re.search(rf"await decide\({arg}", src(f"backend/app/services/broker_{n}.py")) for n, arg in (("flow", r"load\(\)"), ("cvd", r"load\(\)"))) and "await me.decide(d, now" in src("backend/app/services/broker_fast.py") and "await FA.tick(now, sys.modules[__name__])" in src("backend/app/services/broker_goal.py") and OWNER == ["fast", "cvd", "flow", "hunt", "goal", "big", "buy"] and "await wanted(load(), day)" in src("backend/app/services/broker_hunt.py"),
+check(all(x in code for x in ("HU.wanted(", "HU.enter(", "FL.decide(", "FM.decide(", "CV.decide(", "me.decide(", "HU._turned(", "OWNER[k]._settle(", "PL.board("))
+      and all(re.search(rf"await decide\({arg}", src(f"backend/app/services/broker_{n}.py")) for n, arg in (("flow", r"load\(\)"), ("cvd", r"load\(\)"), ("firm", r"load\(\)"))) and "await me.decide(d, now" in src("backend/app/services/broker_fast.py") and "await FA.tick(now, sys.modules[__name__])" in src("backend/app/services/broker_goal.py") and OWNER == ["fast", "cvd", "flow", "hunt", "goal", "big", "buy", "firm"] and "await wanted(load(), day)" in src("backend/app/services/broker_hunt.py"),
       "٥ دالّةُ القرار واحدةٌ يسألها الوسيطُ ومحفظةُ صقر")
 nums = set(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", re.sub(r"#.*", "", code)))
 check(not nums - {"0", "0.0", "1", "2", "4", "5", "9", "10", "15", "20", "40", "60", "100"} | ({"250", "1000"} & nums), "٥ ولا رقمَ من أرقام الخطط هنا", sorted(nums, key=float))
@@ -255,7 +255,7 @@ T.save(st)
 v = SP.view(st)
 keys = [r["key"] for r in v["plans"]["rows"]]
 mine = next(r for r in v["plans"]["rows"] if r["key"] == "own")
-check(sorted(keys) == ["big", "buy", "fast", "flow", "goal", "green", "hunt", "own", "red"] and mine["value"] == T.equity(st) and mine["pl"] == round(T.equity(st) - st["capital"], 2) and set(v) == {"plans", "fast", "weekly", "big", "buy", "cvd", "flow_put", "hunt"}, "٧ تسعةُ أسطر، وسطرُ المحفظة من دفترها", mine)
+check(sorted(keys) == ["big", "buy", "fast", "firm", "flow", "goal", "green", "hunt", "own", "red"] and mine["value"] == T.equity(st) and mine["pl"] == round(T.equity(st) - st["capital"], 2) and set(v) == {"plans", "fast", "weekly", "big", "buy", "firm", "cvd", "flow_put", "hunt"}, "٧ عشرةُ أسطر، وسطرُ المحفظة من دفترها", mine)
 check(SP.view({**st, "acct": "live"}) is None and SP.view({"market": "sa"}) is None and SP.view({"market": "lab"}) is None and T.view("us")["plans"]["plans"]["rows"], "٧ ولا تظهر للأساسيّ ولا السعوديّ ولا التجارب، وتصل محفظةَ صقر")
 
 # ٨

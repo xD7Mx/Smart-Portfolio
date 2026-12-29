@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""كاشفٌ للقراءة وحدها — ‏H284: خطّةُ اليوم بخلطة المالك على أسعار العقود الحقيقيّة (‏D1217)، بقاعدةٍ جُمِّدت قبل أن تُرى أيّامُها.
+
+المالك 2026-12-29: «يعني قبل بدء السوق نجهز عقود الكول وعقود البوت، ثم نحدد بعد فتح السوق … فقط تحليل ثم اختيار صحيح ثم الدخول ثم الخروج».
+
+  السوق   : ‏SPY وQQQ معاً فوق إغلاق أمسهما وفوق متوسّط سعر اليوم بالحجم ⇐ كول · وكلاهما دونهما ⇐ بوت · وإلا انتظار
+  الشركة  : عند 10:50، بعد الشمعة الثانية من أوّل نصف ساعة: متوسّط 200 على شمعة الساعة (‏4)، وجهةُ متوسّط السعر بالحجم (‏3)، وتدفّقُ الحجم منذ
+            الافتتاح (‏2) وفي نصف ساعته الأخيرة (‏1): المجموعُ 8 فأكثر بجهة السوق، ومتوسّطُ 20 يوماً معها
+  الاختيار: «الهادئة» أقلُّها حركةً في جهتها (تراجعٌ لا مطاردة) · و«السيولة» أعلاها حجماً نسبةً إلى معتادها — واحدةٌ من كلٍّ منهما، وثانيتاهما للمقارنة
+  العقد   : أقربُ انتهاءٍ بعد يومٍ فأكثر، وأقربُ درجةٍ إلى السعر عرضُها ‏≤2.45 وفارقُها ‏≤15٪ — يُشترى بعرض البيع ويُباع بعرض الشراء كما سُجِّلا
+  الهدوء  : سيولةُ العقود عند كلّ سعر (‏H025): متى مالت إلى الكول 0.30 فأكثر هدأ السوقُ وخسر شراءُ العقود القصيرة ⇐ يومُ انتظار (تُطبع خطّتُه للمقارنة وحدها)
+  الخروج  : ‎+10٪ و‎+30٪ أوّلَ ما يبلغه عرضُ الشراء، وآخرُ اليوم، وأوّلُ الغد وآخرُه
+ومعها جودةُ العروض (الفارقُ والتقلّبُ بعمر العقد)، و«قوّةُ التراجع» الليلةَ (‏H281)، وقائمتا الجلسة القادمة. لا يكتب شيئاً."""
+import asyncio
+import datetime as dt
+import math
+import sys
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+sys.path.insert(0, "/app")
+from app.services import opt_tape as OT                             # noqa: E402
+from app.services import uoa as U                                   # noqa: E402
+
+NY, UTC, LATE, CAP, WIDE, K = ZoneInfo("America/New_York"), dt.timezone.utc, dt.timedelta(minutes=15), 2.45, .15, 16
+FUND = ("SPY", "QQQ", "IWM", "^SPX")
+
+
+async def bars(c, s):
+    """أيّامُ السهم الكاملةُ وما اكتمل من يومه: ‏(التواريخ، مصفوفةُ [يوم، شمعة، O H L C V])."""
+    z = await c.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?range=60d&interval=5m")
+    if z.status_code != 200:
+        return None if z.status_code != 429 else "429"
+    r = (z.json()["chart"]["result"] or [{}])[0]
+    q, D = (r.get("indicators", {}).get("quote") or [{}])[0], {}
+    for t, *v in zip(r.get("timestamp") or [], *(q.get(k, []) for k in ("open", "high", "low", "close", "volume"))):
+        x = dt.datetime.fromtimestamp(t, NY)
+        k = (x.hour * 60 + x.minute - 570) // 5
+        if 0 <= k < 78 and None not in v[:4]:
+            D.setdefault(x.date().isoformat(), {})[k] = [*v[:4], v[4] or 0]
+    ds = [d for d in sorted(D) if 0 in D[d]]
+    A = np.full((len(ds), 78, 5), np.nan)
+    for i, d in enumerate(ds):
+        for k, v in D[d].items():
+            A[i, k] = v
+        for k in range(1, max(D[d]) + 1):
+            if np.isnan(A[i, k, 0]):
+                A[i, k] = [A[i, k - 1, 3]] * 4 + [0]
+    return ds, A
+
+
+def ema(x, n):
+    y, out = x[0], []
+    for v in x:
+        y += 2 / (n + 1) * (v - y)
+        out.append(y)
+    return out
+
+
+def delta(a):
+    o, h, lo, c, v = a.T
+    tw, bw, body = h - np.maximum(o, c), np.minimum(o, c) - lo, abs(c - o)
+    z = tw + bw + body
+    r = np.where(z > 0, .5 * (z + body) / np.where(z > 0, z, 1), .5)
+    return v * np.where(r > 0, r, .5) * np.where(c >= o, 1, -1)
+
+
+def feats(ds, A, day, k=K):
+    if day not in ds or ds.index(day) < 21:
+        return None
+    i = ds.index(day)
+    x = A[i, :k]
+    if np.isnan(x[:, 3]).any():
+        return None
+    full = [j for j in range(i) if not np.isnan(A[j, 77, 3])]
+    cl = [A[j, 77, 3] for j in full]
+    sd = float(np.std(np.diff(np.log(cl[-21:]))))
+    flat = np.concatenate([A[j, :, 3][~np.isnan(A[j, :, 3])] for j in range(i)] + [x[:, 3]])
+    h1, c, v = flat[11::12], float(x[-1, 3]), x[:, 4]
+    vw = float((x[:, 1:4].mean(1) * v).sum() / max(v.sum(), 1))
+    d = np.cumsum(delta(x))
+    usual = np.mean([np.nansum(A[j, :k, 4]) for j in full[-14:]])
+    s = lambda z: int(np.sign(z))                                   # noqa: E731
+    return {"c": c, "sd": sd, "day": math.log(c / cl[-1]) / sd, "vw": s(c - vw), "rv": float(v.sum() / max(usual, 1)), "d20": s(c - np.mean(cl[-20:])),
+            "mix": 4 * s(c - ema(h1, 200)[-1]) + 3 * s(c - vw) + 2 * s(d[-1]) + s(d[-1] - d[-7])}
+
+
+def strength(ds, A):
+    """قوّةُ التراجع عند آخر إغلاق: متوسّطُ RSI (‏2 و5 و14) على شموع 65 و130 و195 دقيقة."""
+    F, tot = A[[j for j in range(len(ds)) if not np.isnan(A[j, 77, 3])], :, 3], 0.0
+    for size in (13, 26, 39):
+        z = F[:, size - 1::size].ravel()
+        for p in (2, 5, 14):
+            u = w = 0.0
+            for g in np.diff(z):
+                u, w = u + (max(g, 0) - u) / p, w + (max(-g, 0) - w) / p
+            tot += 100 - 100 / (1 + u / max(w, 1e-12))
+    return tot / 9
+
+
+def quality(L):
+    out, near = defaultdict(list), {}
+    for x in L:
+        n = (dt.date.fromisoformat(x["e"]) - dt.date.fromisoformat(x["t"][:10])).days
+        k = min(x["k"], key=lambda r: abs(r[0] - x["S"]))
+        cb, ca, pb, pa = k[1], k[2], k[4], k[5]
+        if not (cb and ca and pb and pa):
+            continue
+        g = ("مؤشّر" if x["s"] in FUND else "شركة", "اليوم" if n == 0 else "1" if n == 1 else "2–4" if n <= 4 else "5–8" if n <= 8 else "أكثر")
+        out[g].append((ca - cb) / ((ca + cb) / 2))
+        near.setdefault((x["s"], x["t"]), {})[n] = (cb + ca + pb + pa) / 2 / x["S"] / .7979
+    print("الفارقُ عند السعر (نسبةٌ من ثمن الكول):", " · ".join(f"{a} {b}: {100 * float(np.median(v)):.1f}٪ ({len(v)})" for (a, b), v in sorted(out.items())))
+    r = [v[a] / a ** .5 / (v[b] / b ** .5) for v in near.values() for a in v for b in v if 1 <= a <= 4 and 5 <= b <= 11]
+    print("تقلّبُ القريب ÷ البعيد (بالأيّام):", f"{float(np.median(r)):.2f} على {len(r)}" if r else "غير متوفّر")
+
+
+def tilt(T, sym, day):
+    """(جاما الكول × قائمُه − جاما البوت × قائمُه) ÷ مجموعهما، من أوّل قراءةٍ في اليوم وفيها العقودُ القائمة."""
+    up = dn = 0.0
+    for x in T.get((sym, day), []):
+        n = (dt.date.fromisoformat(x["e"]) - dt.date.fromisoformat(day)).days
+        k0 = min(x["k"], key=lambda r: abs(r[0] - x["S"]))
+        if not 1 <= n <= 10 or len(k0) < 9 or not (k0[1] and k0[2] and k0[4] and k0[5]):
+            continue
+        v = (k0[1] + k0[2] + k0[4] + k0[5]) / 2 / x["S"] / .7979
+        for r in x["k"]:
+            if abs(r[0] / x["S"] - 1) <= .025:
+                g = math.exp(-.5 * (math.log(r[0] / x["S"]) / v) ** 2) / v
+                up, dn = up + g * (r[7] or 0), dn + g * (r[8] or 0)
+    return (up - dn) / (up + dn) if up + dn else None
+
+
+def contract(T, sym, day, side):
+    """أوّلُ قراءةٍ عروضُها بعد 10:50 (القراءةُ 11:05 فما بعدها، حتى 11:45)."""
+    c, p = (1, 2) if side > 0 else (4, 5)
+    for x in T.get((sym, day), []):
+        t = dt.datetime.fromisoformat(x["t"]).replace(tzinfo=UTC).astimezone(NY)
+        if not dt.time(11, 5) <= t.time() <= dt.time(11, 45) or x["e"] <= day:
+            continue
+        for k in sorted(x["k"], key=lambda r: abs(r[0] - x["S"])):
+            b, a = k[c], k[p]
+            if b and a and side * (k[0] - x["S"]) > -.004 * x["S"] and a <= CAP and (a - b) / ((a + b) / 2) <= WIDE:
+                return {"e": x["e"], "k": k[0], "a": a, "t": t, "S": x["S"], "far": side * (k[0] / x["S"] - 1)}
+        return None                                                 # أقربُ انتهاءٍ وحدَه
+    return None
+
+
+def path(T, sym, day, side, w, nxt):
+    c, out = 1 if side > 0 else 4, []
+    for d in (day, nxt):
+        for x in T.get((sym, d), []) if d else []:
+            t = dt.datetime.fromisoformat(x["t"]).replace(tzinfo=UTC).astimezone(NY)
+            if x["e"] == w["e"] and t > w["t"]:
+                out += [(d, (t - LATE).strftime("%H:%M"), k[c] or 0.0) for k in x["k"] if k[0] == w["k"]]
+    return out
+
+
+async def main():
+    import httpx
+    ds = OT.days()[-6:]
+    print("أيّامُ السجلّ:", len(OT.days()), "| الأخيرة:", " ".join(ds))
+    if not ds:
+        return
+    T = defaultdict(list)
+    for d in ds:
+        for x in OT.read(d):
+            if x["s"] in U.CORE:
+                T[(x["s"], d)].append(x)
+    for d in ds[-2:]:
+        L = [x for (s, y), v in T.items() if y == d for x in v]
+        print(f"\n== {d}: قراءات {len({x['t'][11:16] for x in L})} · رموز {len({x['s'] for x in L})} · سطور {len(L)}")
+        quality(L)
+    B = {}
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": "Mozilla/5.0"}) as c:
+        for s in [s for s in U.CORE if s[0] != "^"]:
+            r = await bars(c, s)
+            if r == "429":
+                print("المصدرُ طلب التمهّل — وُقف الجلب")
+                break
+            if r and len(r[0]) > 25:
+                B[s] = r
+            await asyncio.sleep(1.1)
+    if not {"SPY", "QQQ"} <= set(B):
+        print("شموعُ السوق غير متوفّرة")
+        return
+    print("قوّةُ التراجع عند آخر إغلاق (دون 30 ليلةُ شراء):", f"{(strength(*B['SPY']) + strength(*B['QQQ'])) / 2:.0f}")
+    end = max(b[0][-1] for b in B.values())
+    G = {s: f for s, b in B.items() if s not in FUND and (f := feats(*b, end, 78))}
+    for nm, g in (("الكول", 1), ("البوت", -1)):
+        z = sorted((s for s in G if g * G[s]["mix"] >= 8 and G[s]["d20"] == g), key=lambda s: abs(G[s]["day"]))
+        print(f"قائمةُ {nm} للجلسة القادمة (بإغلاق {end}، الأهدأُ أوّلاً):", " · ".join(f"{s} {G[s]['c']:.2f}" for s in z[:5]) or "لا شيء")
+    for i, d in enumerate(ds):
+        nxt = ds[i + 1] if i + 1 < len(ds) else None
+        F = {s: f for s, b in B.items() if (f := feats(*b, d))}
+        a, b = F.get("SPY"), F.get("QQQ")
+        if not a or not b:
+            continue
+        up = [np.sign(x["day"]) == g and x["vw"] == g for g in (1, -1) for x in (a, b)]
+        g = 1 if up[0] and up[1] else -1 if up[2] and up[3] else 0
+        print(f"\n== خطّةُ {d}: السوق {'صاعد — كول' if g > 0 else 'هابط — بوت' if g < 0 else 'مختلف — انتظار'} (‏SPY {a['day']:+.2f} · QQQ {b['day']:+.2f} من حركتهما اليوميّة)")
+        z = [tilt(T, x, d) for x in ("SPY", "QQQ")]
+        print("  سيولةُ العقود (كول ناقص بوت):", " · ".join("غير متوفّر" if x is None else f"{x:+.2f}" for x in z), "— يومُ انتظار" if z[0] is not None and z[0] >= .3 else "")
+        for side in (g,) if g else (1, -1):
+            Z = {s: f for s, f in F.items() if s not in FUND and side * f["mix"] >= 8 and f["d20"] == side}
+            calm = sorted((s for s in Z if side * Z[s]["day"] > 0), key=lambda s: side * Z[s]["day"])[:2]
+            busy = sorted(Z, key=lambda s: -Z[s]["rv"])[:2]
+            for nm, L in (("الهادئة", calm), ("السيولة", busy)):
+                for s in L:
+                    w = contract(T, s, d, side)
+                    head = f"  {'كول' if side > 0 else 'بوت'} · {nm} · {s} (حركتُه {Z[s]['day']:+.2f} · حجمُه ×{Z[s]['rv']:.1f})"
+                    if not w:
+                        print(head, "— لا عقدَ يسعه الرصيد بفارقٍ مقبول")
+                        continue
+                    p = path(T, s, d, side, w, nxt)
+                    q = lambda v: f"{100 * (v / w['a'] - 1):+.0f}٪"    # noqa: E731,B023
+                    best = max(p, key=lambda x: x[2], default=None)
+                    hit = [f"+{h}٪ {next((x[0][8:] + ' ' + x[1] for x in p if x[2] >= w['a'] * (1 + h / 100)), 'لم يبلغه')}" for h in (10, 30)]
+                    now, tom = [x for x in p if x[0] == d], [x for x in p if x[0] == nxt]
+                    print(head, f"{w['k']:g} انتهاء {w['e'][5:]} بـ{100 * w['a']:.0f}$", f"| أعلاه {q(best[2])} ({best[0][8:]} {best[1]})" if best else "| بلا قراءةٍ بعده", "·", " · ".join(hit),
+                          f"· آخرُ اليوم {q(now[-1][2])}" if now else "", f"· الغد {q(tom[0][2])} ثمّ {q(tom[-1][2])}" if tom else "")
+
+
+asyncio.run(main())

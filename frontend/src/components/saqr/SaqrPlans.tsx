@@ -1,7 +1,7 @@
 /* ══ ‏D1170 الخططُ — لحساب الوسيط ولمحفظة صقر من ملفٍّ واحد ══ (المالك 2026-12-24: «اعطِ محفظة صقر نفس الحركة، لوحة مقارنة وخطط متعددة لنحاكي الحساب التجريبي»)
    القرارُ واحدٌ والعرضُ واحد: عند الوسيط لوحاتٌ بما نُفّذ، وفي محفظة صقر أقسامٌ بسعر السوق — ولكلٍّ دفترُه. */
 import type { ReactNode } from "react";
-import { Check, Radar } from "lucide-react";
+import { Building2, Check, Radar } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import Fold from "./SaqrFold";
@@ -204,6 +204,7 @@ const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   goal: { name: "خطة الأهداف", ic: <Idx /> },
   big: { name: "القاعدة الأكبر", ic: <Idx /> },
   buy: { name: "خطة عقد الغد", ic: <Idx /> },
+  firm: { name: "عقد الشركات", ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
   green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
   red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
@@ -236,10 +237,12 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
 }
 
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "firm" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
     {d.buy && <Buy d={d.buy} {...c} role={`${id}-buy`} bare={bare} />}
+    {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد الشركات">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.
+      {d.firm.st != null && <> قوة السوق في آخر قراءة <Num v={d.firm.st.toFixed(0)} />، والشراء دون <Num v={`${d.firm.buy}`} />.</>}{d.firm.why && <> {d.firm.why}</>}</Hunt>}
     {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}

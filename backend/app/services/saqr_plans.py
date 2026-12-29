@@ -19,6 +19,7 @@ from app.services import broker_big as BG
 from app.services import broker_buy as BU
 from app.services import broker_cvd as CV
 from app.services import broker_fast as FA
+from app.services import broker_firm as FM
 from app.services import broker_flow as FL
 from app.services import broker_goal as GO
 from app.services import broker_hunt as HU
@@ -29,7 +30,7 @@ from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
-OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO, "big": BG, "buy": BU}
+OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO, "big": BG, "buy": BU, "firm": FM}
 LEAD = 5                                                               # بيعُ 15:55 لعقد الصندوق — كما يُودَع عند الوسيط
 _BUSY = asyncio.Lock()
 
@@ -58,10 +59,10 @@ def view(st: dict) -> dict | None:
     if st.get("market", "us") != "us" or BM.acct_of(st) != "paper":
         return None
     from app.services import saqr_trader as T
-    f, c, fl, h, g, b, u = (load(k) for k in OWNER)
+    f, c, fl, h, g, b, u, m = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u)), "weekly": GO.board(g), "big": BG.board(b), "buy": BU.board(u),
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u), PL.firm(m)), "weekly": GO.board(g), "big": BG.board(b), "buy": BU.board(u), "firm": PG.seen(FM.board(m), "firm"),
             "fast": PG.seen(FA.board(f), "fast"), "cvd": PG.seen(CV.board(c), "green", "red"), "flow_put": PG.seen(HU.board(fl), "flow"), "hunt": PG.seen(HU.told(HU.board(h)), "hunt")}      # ‏D1185
 
 
@@ -120,11 +121,14 @@ async def _one(r: dict, now: datetime, clock: tuple | None) -> None:
         if (x := await _final(r["symbol"], r["expiry"], now, clock)) is not None:
             _out(b, max((x - r["strike"]) * (1 if r["type"] == "call" else -1), 0.0), 0.0, now, ended=True)
         return
-    last = live and r["expiry"] == today and now >= clock[1] - timedelta(minutes=LEAD if r.get("gat") else HU.LAST_MIN)
-    if not live or not (last or r.get("run_x")) or (bid := (await quote(r))[0]) is None:
+    last = live and HU.due(r, now, clock, LEAD if r.get("gat") else HU.LAST_MIN)
+    aim = BM.tick(b["fill_px"] * r["take_x"]) if r.get("take_x") else None                     # ‏D1218: أمرُ جني الربح المودَع عند الوسيط
+    if not live or not (last or aim or r.get("run_x")) or (bid := (await quote(r))[0]) is None:
         return
     if r.get("run_x") and not b.get("ran") and bid >= b["fill_px"] * r["run_x"]:
         b["ran"] = now.isoformat()
+    if aim and bid >= aim:
+        return _out(b, aim, round(FEE * b["fill_qty"], 2), now)
     if last or (b.get("ran") and await HU._turned(r, now)):
         _out(b, bid, round(FEE * b["fill_qty"], 2), now)
 
@@ -152,7 +156,7 @@ async def tick(now: datetime | None = None) -> None:
     """ما اشتُري بعقدٍ مفردٍ يُتابَع حتى يخرج — وما اشتُري لا يُترك ولو أُوقف صقر."""
     now, clock = _now_clock(now)
     async with _BUSY:
-        for k in ("flow", "cvd", "hunt"):
+        for k in ("flow", "cvd", "hunt", "firm"):
             await _follow(k, now, clock)
 
 
@@ -185,6 +189,17 @@ async def flow(now: datetime | None = None) -> None:
         await _follow("flow", now, clock)
 
 
+async def firm(now: datetime | None = None) -> None:
+    """‏D1218: عقدُ الشركات — قرارُ آخر الجلسة نفسُه بدفتر محفظة صقر."""
+    now, clock = _now_clock(now)
+    got = await FM.decide(load("firm"), now, clock) if _on() else None       # خارجَ القفل: قراءةُ الشركات تأخذ دقيقة، وقراراتُ الإغلاق لا تنتظرها
+    async with _BUSY:
+        if got is not None and (d := load("firm"))["day"] != RG._today(now):
+            FM.note(d, got, RG._today(now))
+            save("firm", d)
+        await _follow("firm", now, clock)
+
+
 async def cvd(now: datetime | None = None) -> None:
     """بعد إغلاق كلّ شمعة: لونُ اليوم — والأخضرُ يُسجَّل بكلفته المحسوبة."""
     now, clock = _now_clock(now)
@@ -211,7 +226,7 @@ async def night(now: datetime | None = None) -> None:
     """دقائقُ الإغلاق وما بعدها: يُباع ما يُباع ويُحسم ما انتهى، ثمّ قرارُ الخطّة السريعة وخطّة الأهداف والقاعدة الأكبر لجلسة الغد."""
     now, clock = _now_clock(now)
     async with _BUSY:
-        for k in ("flow", "cvd", *(("hunt",) if clock and now >= clock[1] else ())):   # والصيدُ في دورته كلَّ خمس دقائق، وبعد الإغلاق لحسم ما انتهى
+        for k in ("flow", "cvd", "firm", *(("hunt",) if clock and now >= clock[1] else ())):   # والصيدُ في دورته كلَّ خمس دقائق، وبعد الإغلاق لحسم ما انتهى
             await _follow(k, now, clock)
         for k in ("cvd", "fast", "goal", "big", "buy"):
             await OWNER[k]._settle(load(k), now, lambda d, k=k: save(k, d))

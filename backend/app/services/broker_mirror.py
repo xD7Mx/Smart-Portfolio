@@ -222,20 +222,20 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
             want = float(row.get("entry_px") or row.get("ask") or 0)
             vs = f" (في محفظة صقر {want:.2f})" if sleeve == "main" and want else ""
             log(st, "info", f"IBKR ({_sl(sleeve)}): نُفّذ الشراء {int(f['qty'])} × {row['symbol']} بسعر {f['px']:.2f}{vs}.", row["symbol"])
-        elif (now - datetime.fromisoformat(b["sent"])).total_seconds() >= UNFILLED_MIN * 60:
+        elif (now - datetime.fromisoformat(b["sent"])).total_seconds() >= (wait := row.get("wait_min") or UNFILLED_MIN) * 60:   # ‏D1218: وأمرُ آخر الجلسة يُحسم قبل إغلاقها
             await BK.cancel(r_in)
             got = int(f["qty"]) if f else 0
             if got:
                 b.update(state="open", fill_px=f["px"], fill_qty=got, fee_in=round(f["fee"], 2), filled=now.isoformat(), partial=True)
             else:
-                b.update(state="unfilled", why=f"لم يُنفَّذ خلال {UNFILLED_MIN} دقائق — أُلغي")
+                b.update(state="unfilled", why=f"لم يُنفَّذ خلال {wait} دقائق — أُلغي")
                 log(st, "info", f"IBKR ({_sl(sleeve)}): لم يُنفَّذ شراءُ {row['symbol']} {row['strike']:g} خلال {UNFILLED_MIN} دقائق — أُلغي.", row["symbol"])
         return
     if st_ == "open":
         q, fp = int(b["fill_qty"]), float(b["fill_px"])
         tp = None if row.get("take_x") == 0 else tick(min(fp * float(row.get("take_x") or 4.0), 100.0))   # ‏D1160: 0 ⇐ بلا هدف، يبقى إلى وقت بيعه
         t1, e1 = await BK.place({**c, "ref": r_tp, "side": "SELL", "qty": q, "kind": "LMT", "lmt": tp, "oca": oca, "tif": "GTC"}) if tp else ({}, None)
-        t2, e2 = await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row["expiry"], row.get("gat") or "15:45"), "oca": oca, "tif": "GTC"})
+        t2, e2 = await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row.get("leave") or row["expiry"], row.get("gat") or "15:45"), "oca": oca, "tif": "GTC"})   # ‏D1218: ‏leave آخرُ جلسةٍ له إن سبقت انتهاءَه
         if t1 is None or t2 is None:
             _err(st, row, f"تعذّر إيداعُ أمرَي الخروج ({e1 or e2}) — المركزُ عند IBKR بلا خروجٍ مودَع، فأغلقه يدويّاً إن لزم", now)
             b["state"] = "open-noexit"
@@ -299,7 +299,7 @@ async def _lab_rule(st: dict, row: dict, now: datetime, lab: tuple, c: dict, r_t
 
 
 def _sl(s: str) -> str:
-    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
+    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M", "firm": "عقد الشركات"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
 
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══
@@ -575,11 +575,12 @@ async def halt(st: dict) -> list[str]:
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
+    from app.services import broker_firm as FM
     from app.services import broker_flow as FL
     from app.services import broker_goal as GO
     from app.services import broker_hunt as HU
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *BU.halted(), *CV.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
+    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *BU.halted(), *CV.halted(), *FM.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
     if q.get("ref") and q["side"] == "BUY":
         refs.append(q["ref"])
         q["halted"] = True

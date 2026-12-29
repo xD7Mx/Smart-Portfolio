@@ -190,14 +190,15 @@ async def tick(now: datetime | None = None) -> None:
     await follow(load, save, _BUSY, now)
 
 
-async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None) -> None:
-    """في كلّ دورةٍ والسوقُ مفتوح: ما أُرسل يُتابَع حتى يخرج. والشراءُ يُنفَّذ في ثوانٍ، فيُودَع هدفُه في الدورة نفسِها. و‏D1156: لدفتر الصيد ودفتر التدفّق — كلٌّ بعلامته وهدفه ووقفه."""
+async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None, after: timedelta = timedelta(0)) -> None:
+    """في كلّ دورةٍ والسوقُ مفتوح: ما أُرسل يُتابَع حتى يخرج. والشراءُ يُنفَّذ في ثوانٍ، فيُودَع هدفُه في الدورة نفسِها. و‏D1156: لدفتر الصيد ودفتر التدفّق — كلٌّ بعلامته وهدفه ووقفه.
+    و‏D1218: ‏after مهلةٌ بعد الإغلاق يُقيَّد فيها ما نُفّذ في آخر دقيقتين — تنفيذاتُ اليوم لا تعود غداً — ولا بيعَ فيها."""
     from app.services import saqr_trader as T
     if not BK.configured() or BK.live():
         return
     now = now or T._now()
     clock = T.us_clock(now)
-    if not clock or not clock[0] <= now < clock[1]:
+    if not clock or not clock[0] <= now < clock[1] + after:
         return
     async with busy:
         d, own = load(), _own()
@@ -207,11 +208,32 @@ async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None) ->
             F, was = BM._fills(snap), [r["bk"]["state"] for r in d["rows"]]
             there = {o.get("ref") for o in snap.get("orders") or []}
             for r in _live_rows(d):
-                await _one(own, r, F, there, now, clock)
+                if _gone(r, snap, F, there, now):
+                    r["bk"].update(state="error", err="خرج ولم يصل خبر سعره")
+                else:
+                    await _one(own, r, F, there, now, clock)
                 save(d)
             if [r["bk"]["state"] for r in d["rows"]] == was or not any(r["bk"]["state"] in ("sent", "open", "closing") for r in _live_rows(d)):
                 return
             await asyncio.sleep(BM.LOOK_S)
+
+
+def _gone(r: dict, snap: dict, F: dict, there: set, now: datetime) -> bool:
+    """‏D1218: أخرج في جلسةٍ مضت ولم يُقرأ تنفيذُه؟ لا أمرَ خروجٍ له عند IBKR ولا مركزَ في قائمةٍ كاملة — فبيعُه الآن بيعُ ما لا نملك."""
+    from app.services.saqr_range import _today
+    b, c = r["bk"], BM.contract_of(r)
+    if snap.get("full") is not True or b["state"] not in ("exits", "open-noexit", "closing") or not b.get("filled") or _today(datetime.fromisoformat(b["filled"])) >= _today(now):
+        return False
+    refs = {*(BM.ref(b["sleeve"], r["id"], k) for k in ("tp", "tx")), *(b.get("outs") or [])}
+    return not refs & (there | set(F)) and not any(x.get("sec") == "OPT" and x.get("qty") and (x["sym"], str(x.get("expiry")).replace("-", ""), x.get("strike"), x.get("right")) == (c["sym"], c["expiry"], c["strike"], c["right"])
+                                                   for x in snap.get("positions") or [])
+
+
+def due(r: dict, now: datetime, clock: tuple, lead: int) -> bool:
+    """أحان بيعُه؟ في آخر جلسةٍ له بدقائقها الأخيرة — و‏D1218: ‏leave تلك الجلسةُ متى سبقت انتهاءَه، وما فاتته يُباع في التي تليها فوراً."""
+    from app.services.saqr_range import _today
+    day, today = r.get("leave") or r["expiry"], _today(now)
+    return day < today or (day == today and now >= clock[1] - timedelta(minutes=lead))
 
 
 async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tuple) -> None:
@@ -232,7 +254,9 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
         return
     if b["state"] not in ("exits", "open-noexit"):
         return
-    last, fp = r["expiry"] == _today(now) and now >= clock[1] - timedelta(minutes=r.get("last_min", LAST_MIN)), float(b["fill_px"])
+    if now >= clock[1]:
+        return
+    last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
     bid = await BM._bid(r, own)
     if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
         b["ran"] = now.isoformat()
