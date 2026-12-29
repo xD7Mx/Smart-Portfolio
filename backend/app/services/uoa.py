@@ -50,7 +50,7 @@ KEEP, NIGHT_BUDGET = 3000, 2000
 AGREE, AGREE_AT, AGREE_MIN = 0.85, ("10:25", "13:35"), 30
 # والوقفُ المتحرّكُ لا يبدأ قبل ربح ‏START (القريبُ يُخرج قبل الحركة)، ثمّ يحفظ ‏FLOOR على الأقلّ ويتبع أعلى سعرٍ بفارق ‏GIVE — على طلب السوق لا آخر صفقة
 START, FLOOR, GIVE = 0.50, 0.20, 0.40
-WIDE_N, ROOM = 400, 0.75                    # ‏D1017: أنشطُ ‎400‎ رمزٍ له خيارات — ولا يتجاوز المسحُ ‎75٪‎ من حصّة اليوم (يبقى للتطبيق نصيبُه)
+WIDE_N, ROOM, ROOM_LIVE = 400, 0.75, 0.60   # ‏D1017: أنشطُ ‎400‎ رمزٍ له خيارات — ولا يتجاوز المسحُ ‎75٪‎ من حصّة اليوم (يبقى للتطبيق نصيبُه)
 HIST_EXP_W, HIST_PER_W = 3, 4               # والماضي للمجال الواسع أخفُّ لكلّ رمز (‎~15‎ طلباً) فيتّسع لأكثره في الليلة
 _JOB = {"on": False, "at": None, "msg": "", "calls": 0}
 _BF = {"on": False}
@@ -105,11 +105,11 @@ def with_regime(a: dict, reg: dict) -> str | None:
     return "with" if (a.get("type") == "call") == (r == "up") else "against"
 
 
-def room(n: int) -> int:
-    """كم طلباً يتّسع له المسحُ من حصّة اليوم دون تجاوز ‏ROOM منها."""
+def room(n: int, who: str = "yahoo", share: float = ROOM) -> int:
+    """كم طلباً يتّسع له المسحُ من حصّة اليوم دون تجاوز ‏share منها."""
     from app.services import usage_tracker as UT
-    lim = UT.limit_for("yahoo") or 10_000
-    return max(0, min(n, int(lim * ROOM) - UT.used("yahoo")))
+    lim = UT.limit_for(who) or 10_000
+    return max(0, min(n, int(lim * share) - UT.used(who)))
 
 
 async def wide_list(n: int = WIDE_N) -> list[str]:
@@ -408,13 +408,27 @@ async def run(symbols: list[str] | None = None, wide: bool = False, light: bool 
     """دورةٌ حيّة: السلسلةُ الأقربُ من الطلب الأوّل نفسِه والأجلُ التالي بطلبٍ ثانٍ — ترصد الجديدَ وتبني شمعةَ اليوم للقائم.
     ‏wide (‏D1017): المجالُ الواسعُ بطلبٍ واحدٍ لكلّ رمز (الأجلُ الأقرب — وفيه أكثرُ النشاط القصير)، محجَّماً بما بقي من الحصّة.
     ‏light (‏D1222): ما بين الدورتين كلَّ عشر دقائق — الأساسيّةُ وحدها بأقرب أجلين، ولا يُتابَع فيها من القائم إلا ما قُرئ أجلُه، وبما يتّسع من الحصّة."""
-    from app.services import opt_tape as OT
-    from app.services.options_chain import chain
+    from app.services.options_chain import COUNTER
     if _JOB["on"]:
         return {"busy": True}
-    if light and room(2 * len(CORE)) < 2 * len(CORE):
+    # ‏D1222 (قيس على الخادم 2026-12-29: 6,879 طلباً من 10,000 عند 12:33 نيويورك): حصّةُ اليوم تضيق ظهراً فتتوقّف القراءةُ القصيرة ثلاثَ ساعات —
+    # فتُحسب حينئذٍ على حصّة السعر الحيّ (1,290 من 15,000 ذلك اليوم)، ولا تجاوز ‏ROOM_LIVE منها فيبقى للشاشات نصيبُها
+    need = 2 * len(CORE)
+    who = "yahoo" if wide else next((w for w, s in (("yahoo", ROOM if light else 1.0), ("yahoo_live", ROOM_LIVE)) if room(need, w, s) >= need), None)
+    if who is None:
         return {"full": True}
+    token = COUNTER.set(who)
     _JOB.update(on=True, at=_now().isoformat(), msg="", calls=0)
+    try:
+        return await _cycle(symbols, wide, light)
+    finally:                                                      # وخطأٌ في أيّ موضعٍ لا يترك الراصدَ «يعمل» فلا يبدأ بعده مسح
+        COUNTER.reset(token)
+        _JOB["on"] = False
+
+
+async def _cycle(symbols: list[str] | None, wide: bool, light: bool) -> dict:
+    from app.services import opt_tape as OT
+    from app.services.options_chain import chain
     d = load()
     alerts = d.get("alerts") or []
     today = _today()
@@ -487,26 +501,25 @@ async def run(symbols: list[str] | None = None, wide: bool = False, light: bool 
             except Exception as e:                                # noqa: BLE001
                 logger.info("الصفقاتُ غيرُ الاعتيادية: {} تعذّر ({})", sym, type(e).__name__)
 
+    await asyncio.gather(*(one(s) for s in syms))
+    OT.write(tape)
+    if not wide and (g := agree(d, px, width)):
+        for a in alerts:                                      # ونصيبُ الشركات فوق افتتاحها يُختم على ما رُصد في القراءة نفسِها — ليُقاس عليه
+            if a.get("tr") == {} and "up" not in a:
+                a["up"] = round(100 * g[0] / g[1])
+    for a in alerts:
+        if a.get("status") != "منتهية":
+            refresh(a)
+    d["alerts"] = alerts
+    if px:                                                    # «آخر تحديث» وقتُ آخر قراءةٍ وصلت — ومسحٌ لم يردّ فيه المصدرُ لا يجدّده
+        d["at"] = _now().isoformat()
     try:
-        await asyncio.gather(*(one(s) for s in syms))
-        OT.write(tape)
-        if not wide and (g := agree(d, px, width)):
-            for a in alerts:                                      # ونصيبُ الشركات فوق افتتاحها يُختم على ما رُصد في القراءة نفسِها — ليُقاس عليه
-                if a.get("tr") == {} and "up" not in a:
-                    a["up"] = round(100 * g[0] / g[1])
-        for a in alerts:
-            if a.get("status") != "منتهية":
-                refresh(a)
-        d["alerts"], d["at"] = alerts, _now().isoformat()
-        try:
-            d["regime"] = await regime_map()                      # ‏D1024: لتقسيم النتائج مع السوق وعكسه
-        except Exception:                                         # noqa: BLE001
-            pass
-        save(d)
-        _JOB["msg"] = f"تنبيهاتٌ جديدة {new} · طلبات {_JOB['calls']}"
-        return {"new": new, "total": len(alerts), "calls": _JOB["calls"]}
-    finally:
-        _JOB["on"] = False
+        d["regime"] = await regime_map()                      # ‏D1024: لتقسيم النتائج مع السوق وعكسه
+    except Exception:                                         # noqa: BLE001
+        pass
+    save(d)
+    _JOB["msg"] = f"تنبيهاتٌ جديدة {new} · طلبات {_JOB['calls']}"
+    return {"new": new, "total": len(alerts), "calls": _JOB["calls"]}
 
 
 async def _bars(contract: str) -> list:

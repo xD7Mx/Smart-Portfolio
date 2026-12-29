@@ -40,7 +40,8 @@ _disk_mtime = 0.0
 _wipe = False
 # ‏D999: ما لا يُحمَّل في الذاكرة من ملفّ المخزن ولا يُدمج منه — نسخُ الشموع الاحتياطيّة (‏services/stale_store على القرص).
 # قِيس: 554 نسخةً (141 م.ب من 186) كانت تُحمَّل عند الإقلاع وتُسلسَل في كلّ كتابة، فبلغت عمليّةُ الخلفيّة 1.2 غ.ب وذروتُها 1.5
-_OFF_RAM = ("bars:stale:",)
+# ‏D1224: وتاريخُ الأسعار اليوميُّ كذلك — يومُه واحتياطُه كانا نسختين في الذاكرة لكلّ رمز
+_OFF_RAM = ("bars:stale:", "hist:stale:", "hist:yahoo:")
 
 
 def _path() -> str:
@@ -62,7 +63,7 @@ def _load_disk() -> None:
     now = time.time()
     kept = 0
     for k, item in raw.items():
-        if str(k).startswith(_OFF_RAM):                            # ‏D999: نسخُ الشموع الاحتياطيّة صارت على القرص وحدها
+        if str(k).startswith(_OFF_RAM):                            # ‏D999 · ‏D1224: نسخُ الشموع والتاريخ صارت على القرص وحدها
             continue
         if (isinstance(item, list) and len(item) == 2
                 and isinstance(item[0], (int, float)) and item[0] > now):

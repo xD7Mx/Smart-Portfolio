@@ -57,11 +57,11 @@ def put(key: str, value) -> bool:
     return True
 
 
-def get(key: str):
-    """النسخةُ إن وُجدت ولم يتجاوز عمرُها أربعةَ عشرَ يوماً — وإلّا ‏None."""
+def get(key: str, max_age: float = MAX_AGE):
+    """النسخةُ إن وُجدت ولم يتجاوز عمرُها ‏max_age (أربعةَ عشرَ يوماً) — وإلّا ‏None."""
     p = _path(key)
     try:
-        if time.time() - os.stat(p).st_mtime > MAX_AGE:
+        if time.time() - os.stat(p).st_mtime > max_age:
             return None
         with open(p, "rb") as fh:
             d = json.loads(gzip.decompress(fh.read()).decode("utf-8"))

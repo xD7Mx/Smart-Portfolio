@@ -19,10 +19,10 @@ from app.core.config import settings
 
 # ‏D999: نسخُ الشموع الاحتياطيّة على القرص (‏services/stale_store) — كانت 554 نسخةً في الذاكرة (141 م.ب على القرص وأضعافُها
 # أجساماً حيّة) لا تُقرأ إلّا حين يرفض المزوّد؛ والقراءةُ والكتابةُ في خيطٍ جانبيّ فلا تُحبس الحلقة
-async def _stale_get(key: str):
+async def _stale_get(key: str, max_age: float | None = None):
     import asyncio
     from app.services import stale_store
-    return await asyncio.to_thread(stale_store.get, key)
+    return await asyncio.to_thread(stale_store.get, key, max_age or stale_store.MAX_AGE)
 
 
 async def _stale_put(key: str, value) -> None:
@@ -589,20 +589,23 @@ class YahooFinanceAdapter:
 
     async def get_history(self, symbol: str, range_: str = "3mo") -> Optional[list]:
         """Daily close history for charts — cached 24h (one provider call per
-        symbol per day at most)."""
+        symbol per day at most).
+
+        ‏D1224 (المالك 2026-12-29: «نحاول قدر ما نقدر أن نخلي جيجا فاضية… ونستفيد من الستوريج»): كان التاريخُ نفسُه في الذاكرة مرّتين —
+        يومُه (‏hist:yahoo) واحتياطُه (‏hist:stale)، ‏283 رمزاً و‎16‎ م.ب على القرص ونحوُ ‎64‎ أجساماً حيّة. فصار نسخةً واحدةً مضغوطةً على القرص:
+        دون يومٍ تُعاد كما هي، وبعده يُطلب الجديد، ومتى تعذّر أُعيدت حتى أسبوعين."""
         from app.services.usage_tracker import record, can_call
         from app.services import cache
         ck = f"hist:yahoo:{symbol}:{range_}:v5"
-        cached = cache.get(ck)
+        cached = await _stale_get(ck, cache.HISTORY_TTL)
         if cached is not None:
             return cached
         # ══ آخرُ تاريخٍ صالحٍ حين تنفد الحصّة ══ (D530)
         # نفدت حصّةُ ياهو اليومية بمسحات النشر فعاد التاريخُ None: الرسمُ بلا
         # حركة سعر والتحليلُ الفنيُّ «يتطلب تاريخاً». والتاريخُ اليوميُّ لا يفسد
         # في يوم — فتُحفَظ نسختُه أسبوعين وتُقدَّم متى تعذّر الجلب.
-        stale_k = f"hist:stale:{symbol}:{range_}"
         if not can_call("yahoo"):
-            return cache.get(stale_k)
+            return await _stale_get(ck)
         record("yahoo")
         # Daily bars can come back mostly null/duplicated for some tickers
         # (notably indices like ^TASI.SR) — same reason the real Yahoo
@@ -633,9 +636,8 @@ class YahooFinanceAdapter:
         # interval can fix. One candle would be misleading, so treat it the
         # same as "no history" and let the UI say so honestly.
         if len(points) < 2:
-            return cache.get(stale_k)
-        cache.set(ck, points, cache.HISTORY_TTL)
-        cache.set(stale_k, points, 14 * 24 * 3600)
+            return await _stale_get(ck)
+        await _stale_put(ck, points)
         return points
 
     async def daily_base(self, symbol: str, range_: str = "5y") -> list:

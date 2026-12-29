@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import time
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from loguru import logger
@@ -36,13 +37,17 @@ def parse_option(sym: str) -> dict | None:
     return {"root": root, "expiry": exp, "type": "call" if cp == "C" else "put", "strike": int(k) / 1000}
 
 
+COUNTER: ContextVar[str] = ContextVar("ochain_counter", default="yahoo")   # ‏D1222: القراءةُ القصيرة تُحسب على حصّة السعر الحيّ متى ضاقت حصّةُ اليوم
+
+
 async def _get(path: str, params: dict | None = None, timeout: float = 14) -> dict | None:
     import httpx
     from app.services.market_data import market_service as M
     from app.services.usage_tracker import can_call, record
-    if not can_call("yahoo"):
+    who = COUNTER.get()
+    if not can_call(who):
         return None
-    record("yahoo")
+    record(who)
     crumb = None
     try:
         crumb = await M.primary._crumb()

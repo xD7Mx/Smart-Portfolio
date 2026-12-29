@@ -689,7 +689,7 @@ python3 scripts/audit/price_alerts_d995.py || _note "$LINENO"   # ‏D995: ال�
 _node scripts/audit/room_rows_d996.mjs || _note "$LINENO"   # ‏D996: صفُّ الشركة أعلى الرسم دائماً وشريطُ أدواته أسفلَ الشاشة في التكبير، وأحداثُ الشركة مطويّةٌ بسهم
 _node scripts/audit/chart_lines_d998.mjs || _note "$LINENO"   # ‏D998: زائدٌ رماديٌّ وخطٌّ أو تنبيهٌ يُسحب ويُسمّى ويُلوَّن
 python3 scripts/audit/alert_lines_d998.py || _note "$LINENO"   # ‏D998: موضعُ النصّ ولونُه مصفّيان ومحفوظان
-python3 scripts/audit/stale_off_ram_d999.py || _note "$LINENO"   # ‏D999: نسخُ الشموع الاحتياطيّة على القرص لا في الذاكرة
+python3 scripts/audit/stale_off_ram_d999.py || _note "$LINENO"   # ‏D999 · ‏D1224: نسخُ الشموع الاحتياطيّة وتاريخُ الأسعار اليوميّ على القرص لا في الذاكرة
 python3 scripts/audit/last_seen_d1003.py || _note "$LINENO"   # ‏D1003: آخرُ ظهورٍ لكلّ حسابٍ من جلساته
 python3 scripts/audit/private_fetch_d1005.py || _note "$LINENO"   # ‏D1005: الخادمُ يسحب برمز المهمّة — النشرُ لا يتعطّل إن صار المستودعُ خاصّاً
 python3 scripts/audit/card_tech_d1007.py || _note "$LINENO"   # ‏D1007: سطرُ الرسم الفنيّ المختصر على بطاقات الفرص والعقود

@@ -13,12 +13,14 @@ os.environ["SP_STATE_DIR"] = _SB
 os.environ["SP_STATUS_LOG"] = os.path.join(_SB, "status_codes.jsonl")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
-from app.services import cache, usage_tracker  # noqa: E402
+from app.services import stale_store, usage_tracker  # noqa: E402
 from app.services.market_data import market_service  # noqa: E402
 
 pts = [{"date": f"2026-09-{d:02d}", "close": 10 + d} for d in range(1, 21)]
 svc = market_service._yahoo() if hasattr(market_service, "_yahoo") else market_service
-cache.set("hist:stale:1120.SR:1y", pts, 14 * 24 * 3600)
+stale_store.put("hist:yahoo:1120.SR:1y:v5", pts)                   # ‏D1224: النسخةُ على القرص — وعمرُها يومان، فليست تاريخَ اليوم
+_old = __import__("time").time() - 2 * 24 * 3600
+os.utime(stale_store._path("hist:yahoo:1120.SR:1y:v5"), (_old, _old))
 usage_tracker.can_call = lambda *_a, **_k: False
 import app.services.market_data as MD  # noqa: E402
 got = None

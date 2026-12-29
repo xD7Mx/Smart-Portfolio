@@ -36,8 +36,9 @@ from app.services import oi_snapshot as SN          # noqa: E402
 from app.services import opt_tape as OT             # noqa: E402
 from app.services import options_chain as OC        # noqa: E402
 from app.services import uoa as U                   # noqa: E402
+from app.services import usage_tracker as UT        # noqa: E402
 
-NY, fail = ZoneInfo("America/New_York"), 0
+NY, fail, ROOM_FN = ZoneInfo("America/New_York"), 0, U.room
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                                   # noqa: E731
 go = lambda x: asyncio.run(x)                                                            # noqa: E731
 
@@ -102,7 +103,7 @@ async def chain(sym, t=None):
 async def reg():
     return {}
 OC.chain, U.regime_map = chain, reg
-U.room = lambda want: want
+U.room = lambda want, *a: want
 at("10:47")
 OPEN.update({("NVDA", "P", 1000, 0): 1, ("TSLA", "P", 1001, 0): 1, ("AAPL", "C", 1000, 0): 1, ("META", "P", 1000, 1): 1, ("AMD", "P", 1000, 0): 1})
 LATE["AMDP10000"] = "2026-12-28T20:59:00+00:00"
@@ -123,11 +124,52 @@ at("11:07")
 CALLS.clear()
 go(U.run())
 check(short == 2 * len(U.CORE) and ("WMT", 1005) in CALLS and len(CALLS) == short + 1, "٢ج ولا تطلب أجلَ تنبيهٍ سابقٍ خارجَهما — تتابعه الدورةُ الكاملة", (short, len(CALLS)))
-U.room = lambda want: want - 1
-CALLS.clear()
-full = go(U.run(light=True))
-U.room = lambda want: want
-check(full == {"full": True} and not CALLS and not U._JOB["on"], "٢د ومتى ضاقت الحصّةُ لا تبدأ، وتبقى للدورة الكاملة", (full, len(CALLS)))
+# وحصّةُ اليوم تضيق ظهراً (6,879 من 10,000 عند 12:33 — الخادم 2026-12-29): القراءةُ القصيرة تُحسب على حصّة السعر الحيّ، ولا تبدأ إلا إن ضاقتا
+WHO = []
+
+
+async def seen_by(sym, t=None):
+    WHO.append(OC.COUNTER.get())
+    return await chain(sym, t)
+OC.chain, U.room, USED = seen_by, ROOM_FN, {}
+UT.limit_for, UT.used = lambda w: {"yahoo": 10_000, "yahoo_live": 15_000}[w], lambda w: USED.get(w, 0)
+got = []
+for day, live, kw in ((6_879, 1_290, {"light": True}), (7_450, 1_290, {"light": True}), (7_450, 1_290, {}), (9_990, 1_290, {}), (7_450, 8_990, {"light": True}), (9_990, 8_990, {})):
+    USED.update(yahoo=day, yahoo_live=live)
+    WHO.clear()
+    out = go(U.run(**kw))
+    got.append(out if out.get("full") else (sorted(set(WHO)), len(WHO) >= 2 * len(U.CORE)))
+check(got == [(["yahoo"], True), (["yahoo_live"], True), (["yahoo"], True), (["yahoo_live"], True), {"full": True}, {"full": True}] and OC.COUNTER.get() == "yahoo" and not U._JOB["on"],
+      "٢د ومتى ضاقت حصّةُ اليوم حُسبت على حصّة السعر الحيّ فلا تتوقّف ظهراً، ومتى ضاقتا لا تبدأ", got)
+asked = []
+UT.can_call = lambda w: asked.append(w) and False
+tok = OC.COUNTER.set("yahoo_live")
+go(OC._get("/x"))
+OC.COUNTER.reset(tok)
+go(OC._get("/x"))
+check(asked == ["yahoo_live", "yahoo"], "٢هـ والطلبُ نفسُه يُسجَّل على العدّاد الذي اختير له", asked)
+
+# وما لم يصل لا يُجدّد «آخر تحديث»، وخطأٌ في المسح لا يوقف ما بعده
+async def none(sym, t=None):
+    return None
+
+
+async def bad(n=0):
+    raise RuntimeError("x")
+U.room, was = (lambda want, *a: want), U.load()["at"]
+at("11:17")
+OC.chain = none
+go(U.run())
+dead = U.load()["at"]
+OC.chain, wl, U.wide_list = chain, U.wide_list, bad
+try:
+    go(U.run(wide=True))
+except RuntimeError:
+    pass
+U.wide_list = wl
+at("11:27")
+again = go(U.run(light=True))
+check(dead == was and "calls" in again and U.load()["at"].startswith("2026-12-29T16:27"), "٢و «آخر تحديث» وقتُ قراءةٍ وصلت، وخطأٌ في مسحٍ لا يوقف ما بعده", (was, dead, again, U.load()["at"]))
 
 # ٤ الوقفُ المتحرّك
 a = {"entry": 1.0, "tr": {}}
