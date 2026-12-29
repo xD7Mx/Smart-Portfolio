@@ -13,6 +13,8 @@
 ومعها جودةُ العروض (الفارقُ والتقلّبُ بعمر العقد)، و«قوّةُ التراجع» الليلةَ (‏H281)، وقائمتا الجلسة القادمة. لا يكتب شيئاً."""
 import asyncio
 import datetime as dt
+import gzip
+import json
 import math
 import sys
 from collections import defaultdict
@@ -21,6 +23,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 sys.path.insert(0, "/app")
+from app.services import oi_snapshot as SN                          # noqa: E402
 from app.services import opt_tape as OT                             # noqa: E402
 from app.services import uoa as U                                   # noqa: E402
 
@@ -117,18 +120,35 @@ def quality(L):
 
 
 def tilt(T, sym, day):
-    """(جاما الكول × قائمُه − جاما البوت × قائمُه) ÷ مجموعهما، من أوّل قراءةٍ في اليوم وفيها العقودُ القائمة."""
-    up = dn = 0.0
+    """(جاما الكول × قائمُه − جاما البوت × قائمُه) ÷ مجموعهما لعقود 1–10 أيّامٍ ضمن 2.5٪ من السعر (‏H025).
+
+    القائمُ من لقطة اليوم بآجالها كلِّها (‏D1078)، وإلا فمن أوّل قراءةٍ في السجلّ؛ والتقلّبُ من عروض أوّل قراءةٍ عند السعر، ويُمدّ بجذر الأيّام إلى أجلٍ لا عرضَ له."""
+    D, rows, seen = dt.date.fromisoformat(day), {}, {}
     for x in T.get((sym, day), []):
-        n = (dt.date.fromisoformat(x["e"]) - dt.date.fromisoformat(day)).days
         k0 = min(x["k"], key=lambda r: abs(r[0] - x["S"]))
-        if not 1 <= n <= 10 or len(k0) < 9 or not (k0[1] and k0[2] and k0[4] and k0[5]):
+        if x["e"] > day and x["e"] not in seen and k0[1] and k0[2] and k0[4] and k0[5]:
+            seen[x["e"]] = (k0[1] + k0[2] + k0[4] + k0[5]) / 2 / x["S"] / .7979
+            if len(k0) >= 9:
+                rows[x["e"]] = x["S"], [(r[0], r[7] or 0, r[8] or 0) for r in x["k"]]
+    try:
+        with gzip.open(f"{SN._dir()}/{day}.json.gz", "rt", encoding="utf-8") as f:
+            z = json.load(f)["syms"].get(sym) or {}
+        rows = {e: (z["price"], [(r[0], r[1] or 0, r[2] or 0) for r in ks]) for e, ks in z.get("exp", {}).items()} or rows
+    except (OSError, ValueError, KeyError):
+        pass
+    if not seen:
+        return None
+    age = lambda e: max(int(np.busday_count(day, e)), 1)                                       # noqa: E731
+    up = dn = 0.0
+    for e, (S, ks) in rows.items():
+        if not 1 <= (dt.date.fromisoformat(e) - D).days <= 10:
             continue
-        v = (k0[1] + k0[2] + k0[4] + k0[5]) / 2 / x["S"] / .7979
-        for r in x["k"]:
-            if abs(r[0] / x["S"] - 1) <= .025:
-                g = math.exp(-.5 * (math.log(r[0] / x["S"]) / v) ** 2) / v
-                up, dn = up + g * (r[7] or 0), dn + g * (r[8] or 0)
+        a = e if e in seen else max(seen)
+        v = seen[a] * (age(e) / age(a)) ** .5
+        for k, c, q in ks:
+            if abs(k / S - 1) <= .025:
+                g = math.exp(-.5 * (math.log(k / S) / v) ** 2) / v
+                up, dn = up + g * c, dn + g * q
     return (up - dn) / (up + dn) if up + dn else None
 
 
