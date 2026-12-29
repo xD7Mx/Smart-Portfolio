@@ -153,6 +153,8 @@ if __name__ == "__main__":
         for at in (75, 77):
             m = [{d: (z if u else np.nan) for d, z, u in zip(D[s + old][0], *D[s + old][2][at])} for s in ("SPY", "QQQ")]
             J[at] = {d: (m[0][d] + m[1].get(d, np.nan)) / 2 for d in m[0]}
+        for at, nm in ((77, "الإغلاق"), (75, "15:50")) if old else ():                              # الأيّامُ وحدَها — لتُسعَّر بالعروض المسجَّلة خارج الخادم
+            print(f"أيّامُ الإشارة ({nm}):", " ".join(f"{d:%y%m%d}:{z:.0f}" for d, z in sorted(J[at].items()) if z < 45), flush=True)
         for s in ("QQQ", "SPY"):
             ds, A, _ = D[s + old]
             vx = np.array([V.get(d, np.nan) for d in ds])
