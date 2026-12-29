@@ -130,14 +130,21 @@ def scale(s):
     return K
 
 
-def trade(s, i, h, g, k, nxt, pull, tgt, trail):
+def trade(s, i, h, g, k, nxt, pull, tgt, trail, cash=None, gone=0.):
+    """عائدُ العقد — ومع ‏cash: أقربُ درجةٍ إلى السعر يتّسع لأمرها، والنتيجةُ بالدولار بعد العمولة. ومع ‏gone: يُباع الخاسرُ عند أوّل نصف ساعةٍ ينزل فيها اتّفاقُ الشركات دونه — فقد زال سببُ الشراء."""
     a, j0, k = F[s][i], h - 1, k * DEAR[s][g < 0]
     S, one = float(a[j0, 3]), (k * PREV[i] / 100 / math.sqrt(252) if nxt else 0.)
     j = np.arange(h, 78)
     f = np.maximum(np.sqrt(np.array([fear(s, i, x, k) for x in j]) ** 2 + one ** 2), 1e-6)
-    p = float(bs(S, S, math.hypot(fear(s, i, j0, k), one), g))
-    H, L = (bs(a[j, x], S, f, g) for x in ((1, 2) if g > 0 else (2, 1)))
-    C, e, st, lock, peak = bs(a[j, 3], S, f, g), p, 0, None, 0.
+    X, all_ = S, math.hypot(fear(s, i, j0, k), one)
+    if cash:
+        X = next((x for x in sorted((x for x in range(int(S * .98), int(S * 1.02) + 2) if -.0015 <= g * (x / S - 1) <= .013), key=lambda x: abs(x - S)) if 5 <= 100 * float(bs(S, x, all_, g)) * (1 - pull) <= cash), None)
+        if X is None:
+            return None
+    p = float(bs(S, X, all_, g))
+    out = (lambda x: round(100 * e * x - 1.3, 2)) if cash else (lambda x: x)
+    H, L = (bs(a[j, x], X, f, g) for x in ((1, 2) if g > 0 else (2, 1)))
+    C, e, st, lock, peak = bs(a[j, 3], X, f, g), p, 0, None, 0.
     if pull:
         w_ = np.flatnonzero(L[:24] * 1.012 <= p * (1 - pull))
         if not len(w_) or w_[0] + 1 >= len(j) - 2:
@@ -145,15 +152,52 @@ def trade(s, i, h, g, k, nxt, pull, tgt, trail):
         st, e = w_[0] + 1, p * (1 - pull)
     for n in range(st, len(j)):
         if j[n] >= 76:
-            return (C[n] * .985) / e - 1
+            return out((C[n] * .985) / e - 1)
+        if gone and n > st and j[n] % 6 == 0 and C[n] < e and (SHARE[i, j[n] // 6 - 1] if g > 0 else 1 - SHARE[i, j[n] // 6 - 1]) < gone:
+            return out(C[n] * .985 / e - 1)
         if lock is not None and L[n] <= lock:
-            return min(lock, H[n]) * .985 / e - 1
+            return out(min(lock, H[n]) * .985 / e - 1)
         if tgt and H[n] >= e * (1 + tgt):
-            return tgt - .015
+            return out(tgt - .015)
         peak = max(peak, H[n] / e)
-        if trail and peak >= 1 + trail[0]:
+        if trail and isinstance(trail[0], tuple):
+            for at, keep, part in trail:
+                if peak >= 1 + at:
+                    lock = max(lock or 0, e * (1 + max(keep, part * (peak - 1))))
+        elif trail and peak >= 1 + trail[0]:
             lock = max(lock or 0, e * trail[1], e * peak * (1 - trail[2]))
     return None
+
+
+STEPS = ((.3, .1, 0), (.5, .25, 0), (1., .5, .6))                            # ‏H299: عند ‎+30٪ يُحفظ 10٪، وعند ‎+50٪ يُحفظ 25٪، وعند ‎+100٪ يُحفظ 60٪ من القمّة
+
+
+def daily():
+    """‏H299 — عقدُ الغد يُشترى نهاراً في جهة الشركات بعد تراجع سعره، ويُباع في يومه بوقفٍ متحرّك. جُمّدت على فبراير 2024 → ديسمبر 2026 قبل أن تُسأل
+    السنواتُ التي قبلها: اتّفاقُ 85٪ وتراجعُ 20٪ على QQQ (76 صفقةً نجح منها 74٪ و‎+19٪). وجيرانُها مطبوعون معها — فإن خسروا فهي صدفة.
+    وصيغةٌ ثانيةٌ سُجّلت معها: **البوتُ وحده** — قولُ المالك في اليوم نفسِه: «فطالما أن التدفق ينجح عند الهبوط، فمعناته أن لا ندخل فيه إلا عندما يهبط السوق»؛ وفي سنواتها ‎+39$ للصفقة والكولُ ‎+5$. ومعها محفظةُ 250$ بعقدٍ كامل."""
+    for s in F:
+        K = scale(s)
+        for lim in (.8, .85, .9):
+            S = [z for z in sides(lim) if YR[z[0]] in K and not np.isnan(PREV[z[0]])]
+            for pull in (0, .15, .2, .25, .3):
+                o = []
+                for _, f in ERA:
+                    v = np.array([x for i, h, g in S if f(i) and (x := trade(s, i, h, g, K[YR[i]], 1, pull, None, STEPS)) is not None])
+                    o.append(f"{len(v)} {100 * (v > 0).mean():.0f}٪ {100 * v.mean():+.0f}٪ (t {v.mean() / v.std() * len(v) ** .5:+.1f})" if len(v) > 4 else f"{len(v)}")
+                print(f"{s} {lim:.0%} تراجع {pull:.0%}: " + " ‖ ".join(o))
+        for lim, pull, gone, only in ((.85, .2, 0., 0), (.85, .2, .7, 0), (.85, .2, .7, -1), (.85, .2, .7, 1), (.8, .2, .7, -1), (.9, .2, .7, -1), (.85, .15, .7, -1), (.85, .25, .7, -1), (.9, .2, .7, 0)):          # بعقدٍ واحدٍ كاملٍ لا يزيد أمرُه على 212$، ثمّ محفظةُ 250$ تبدأ من جديدٍ كلَّ سنة
+            S, o, all_ = [z for z in sides(lim) if YR[z[0]] in K and not np.isnan(PREV[z[0]]) and only in (0, z[2])], [], []
+            for y in sorted(K):
+                v = np.array([x for i, h, g in S if YR[i] == y and (x := trade(s, i, h, g, K[y], 1, pull, None, STEPS, 212., gone)) is not None])
+                cash = 250.
+                for i, h, g in S:
+                    cash += (YR[i] == y and trade(s, i, h, g, K[y], 1, pull, None, STEPS, .85 * cash, gone)) or 0
+                all_ += list(v)
+                if len(v):
+                    o.append(f"{y}: {(v > 0).sum()}/{len(v)} ‏{v.sum():+.0f}$ ({cash:.0f})")
+            v = np.array(all_ or [0.])
+            print(f"   {s} {('الجهتان', 'كول', 'بوت')[only]} {lim:.0%} تراجع {pull:.0%} وزوال {gone:.0%}: {len(v)} صفقة نجح {100 * (v > 0).mean():.0f}٪ {v.mean():+.0f}$ للصفقة (t {v.mean() / max(v.std(), 1e-9) * len(v) ** .5:+.1f}) — سنةً سنة (ومحفظة 250$): " + " · ".join(o))
 
 
 if __name__ == "__main__":
@@ -161,6 +205,8 @@ if __name__ == "__main__":
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
+    print("— ‏H299 عقدُ الغد نهاراً: " + " ‖ ".join(n for n, _ in ERA))
+    daily()
     for lim in (.75, .8, .85, .9):
         S = sides(lim)
         for nm, f in ERA:
