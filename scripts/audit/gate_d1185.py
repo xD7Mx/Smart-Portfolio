@@ -45,7 +45,7 @@ from app.services.market_data import market_service as M   # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 DAY = "2026-12-28"
-SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt", "firm", "day", "firm50"}, {"big", "goal", "buy", "buy3", "rng", "dip"}
+SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt", "firm", "firm50"}, {"big", "goal", "buy", "buy3", "rng", "dip"}
 ASKED: set[str] = set()                             # ‏D1220: ما أذن به المالكُ باسمه دون المعيار — ولا يُزاد إلا بكلمةٍ مثلِها. ‏D1229: وأوقف المالكُ وحيدَه (‏firm50)
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 run = asyncio.run
@@ -63,7 +63,7 @@ def at(hm):
 
 
 # ١
-check({k for k in PG.RECORD if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، وما سواها موقوف", sorted(WORKS))
+check({k for k in PG.RECORD if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والسبعُ الباقيةُ موقوفة", sorted(WORKS))
 was, PG.OWNER_OK = PG.OWNER_OK, {}
 check(set(was) == ASKED and {k for k in PG.RECORD if PG.allowed(k)} == WORKS and all(PG.RECORD[k][2] for k in ASKED), "١ وما دون المعيار يُشترى بإذن المالك باسمه وحدَه، وهو رابحٌ في كلّ عهد", was)
 PG.OWNER_OK = {"green": DAY, "firm50": DAY}
@@ -147,7 +147,7 @@ check({k for k, v in got.items() if v} == {"goal", "big", "buy"}, "٣ وبالب
 for step, hm in (("flow", "11:01"), ("cvd", "11:01"), ("seek", "11:01"), ("night", "15:56")):
     run(getattr(SP, step)(at(hm)))
 wrote = {k: len(SP.load(k)["rows"]) + len(SP.load(k).get("pairs") or []) for k in SP.OWNER}
-check(wrote == {"fast": 0, "cvd": 0, "flow": 0, "hunt": 0, "goal": 1, "big": 1, "buy": 1, "firm": 0, "day": 0}, "٣ ودفاترُ محفظة صقر بعد يومٍ كاملٍ كذلك", wrote)
+check(wrote == {"fast": 0, "cvd": 0, "flow": 0, "hunt": 0, "goal": 1, "big": 1, "buy": 1, "firm": 0}, "٣ ودفاترُ محفظة صقر بعد يومٍ كاملٍ كذلك", wrote)
 
 closes = closes[:-12] + [closes[-12] - 9 * i for i in range(12)]       # أسبوعٌ بلا ليلة إشارة: نمطُ النهار في الخطّة المعتمدة
 SIDE["v"] = 1

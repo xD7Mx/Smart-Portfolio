@@ -257,12 +257,6 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
     if now >= clock[1]:
         return
     last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
-    if r.get("steps"):                                            # ‏D1230: عقدُ اليوم — الطلبُ على سعر الصندوق الآن، وربحُه يُحفظ بدرجات
-        from app.services import broker_day as DY
-        bid = (await DY.price(r) or (None,))[0]
-        if DY.leave(r, bid, now, last):
-            await _sell(r, bid, now)
-        return
     bid = await BM._bid(r, own)
     if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
         b["ran"] = now.isoformat()

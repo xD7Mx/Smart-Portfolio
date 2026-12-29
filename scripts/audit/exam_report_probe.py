@@ -37,8 +37,10 @@ def one(r: dict) -> str:
     t = lambda k: r[k][11:19] + "Z" if r.get(k) else NA                          # noqa: E731
     say = "أوقفه المالك" if r.get("halted") else MISS.get(r.get("miss", "price")) if r["state"] == "missed" else STATE.get(r["state"], r["state"])
     late = r.get("after")
+    if r["state"] == "missed" and r.get("miss") == "price" and not r.get("halted"):      # ‏D1231: لا يُقال «السوقُ فوق الحدّ» بلا قراءةٍ تقوله
+        say = "لم يُنفَّذ: لا عرضَ له" if late and late["ask"] is None else f"لم يُنفَّذ: عرضُه {'فوق' if late['ask'] > r['cap'] else 'دون'} حدّه" if late else "لم يُنفَّذ، وعرضُه غير متوفّر"
     said = f"طلبُه وعرضُه دقيقةَ الإرسال {late['bid']} و{late['ask']}" if late else "لا قراءةَ لعرضه"
-    return (f"  {r['date']} · {r['k'] * 10:,.0f} لجلسة {r['exp']} · المحسوب {r['est']} · الحدّ {r['cap']} · المنفَّذ {v('px')} · أُرسل {t('sent_at')} ونُفّذ {t('filled_at')} · عمولةُ التجريبيّ {v('paper_fee', '$')}"
+    return (f"  {r['date']}{' مبكراً' if r.get('early') else ''} · {r['k'] * 10:,.0f} لجلسة {r['exp']} · المحسوب {r['est']} · الحدّ {r['cap']} · المنفَّذ {v('px')} · أُرسل {t('sent_at')} ونُفّذ {t('filled_at')} · عمولةُ التجريبيّ {v('paper_fee', '$')}"
             f" · {said} · التسوية {v('official')} · النتيجة {v('pl', '$')} — {say}" + (f" ({r['err']})" if r.get("err") else "") + (f" · محاولاتٌ رُفضت {len(r['log'])}" if r.get("log") else ""))
 
 

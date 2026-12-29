@@ -48,6 +48,7 @@ KEEP, NIGHT_BUDGET = 3000, 2000
 # ‏D1222 (المالك 2026-12-29: «أن يكون هو وعاءً يحتضن التنبيهات… لا يمنع من دخول الصفقة فقط السعر… ونضع وقفاً متحرّكاً… ويعطيني توقيت آخر تحديث»):
 # جهةُ اليوم من اتفاق الشركات (‏H295): متى كانت ‏AGREE من شركات القائمة على جهةٍ واحدةٍ من سعر افتتاحها بين ‏AGREE_AT أكمل السوقُ يومَه فيها أكثرَ ممّا يعكس
 AGREE, AGREE_AT, AGREE_MIN = 0.85, ("10:25", "13:35"), 30
+ODDS = (57, 635)                                # ‏D1230: كم أصابت الجهةُ عند ‏AGREE بقيّةَ يومها من مئة، وفي كم يوماً (2016–2026، ‏H295) — تُعرض معها
 LEAN = 0.60                                     # ‏D1228: نصيبٌ يُقال عنده إلى أين يميل السوق — والتأكّدُ عند ‏AGREE
 # والوقفُ المتحرّكُ لا يبدأ قبل ربح ‏START (القريبُ يُخرج قبل الحركة)، ثمّ يحفظ ‏FLOOR على الأقلّ ويتبع أعلى سعرٍ بفارق ‏GIVE — على طلب السوق لا آخر صفقة
 START, FLOOR, GIVE = 0.50, 0.20, 0.40
@@ -647,7 +648,7 @@ def today(n: int = 10, cap: float | None = None) -> dict:
     day = max((a["date"] for a in al), default=None)
     x = d.get("side") or {}
     out = {"date": day, "at": d.get("at"), "cap": cap,
-           "side": {"up": x["rows"][-1][1], "n": x["rows"][-1][2], "hit": x.get("hit"), "lean": x.get("lean"), "to": lean(*x["rows"][-1][1:]), "need": round(100 * AGREE),
+           "side": {"up": x["rows"][-1][1], "n": x["rows"][-1][2], "hit": x.get("hit"), "lean": x.get("lean"), "to": lean(*x["rows"][-1][1:]), "need": round(100 * AGREE), "odds": list(ODDS),
                     "wait": _now().astimezone(NY).date().isoformat() == day and _now().astimezone(NY).strftime("%H:%M") <= AGREE_AT[1]} if day and x.get("date") == day and x.get("rows") else None}
     mv = (d.get("own") or {}).get("v") or {} if day and (d.get("own") or {}).get("date") == day else {}
 

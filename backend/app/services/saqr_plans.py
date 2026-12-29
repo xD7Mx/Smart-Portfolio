@@ -18,7 +18,6 @@ from datetime import datetime, timedelta
 from app.services import broker_big as BG
 from app.services import broker_buy as BU
 from app.services import broker_cvd as CV
-from app.services import broker_day as DY
 from app.services import broker_fast as FA
 from app.services import broker_firm as FM
 from app.services import broker_flow as FL
@@ -31,7 +30,7 @@ from app.services import plan_gate as PG
 from app.services import saqr_range as RG
 from app.services import saqr_spread as SS
 
-OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO, "big": BG, "buy": BU, "firm": FM, "day": DY}
+OWNER = {"fast": FA, "cvd": CV, "flow": FL, "hunt": HU, "goal": GO, "big": BG, "buy": BU, "firm": FM}
 LEAD = 5                                                               # بيعُ 15:55 لعقد الصندوق — كما يُودَع عند الوسيط
 _BUSY = asyncio.Lock()
 
@@ -60,10 +59,10 @@ def view(st: dict) -> dict | None:
     if st.get("market", "us") != "us" or BM.acct_of(st) != "paper":
         return None
     from app.services import saqr_trader as T
-    f, c, fl, h, g, b, u, m, y = (load(k) for k in OWNER)
+    f, c, fl, h, g, b, u, m = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u), PL.firm(m), PL.firm(y, DY.KEY)), "weekly": GO.board(g), "big": BG.board(b), "buy": BU.board(u), "firm": PG.seen(FM.board(m), "firm"), "day": PG.seen(DY.board(y), "day"),
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u), PL.firm(m)), "weekly": GO.board(g), "big": BG.board(b), "buy": BU.board(u), "firm": PG.seen(FM.board(m), "firm"),
             "fast": PG.seen(FA.board(f), "fast"), "cvd": PG.seen(CV.board(c), "green", "red"), "flow_put": PG.seen(HU.board(fl), "flow"), "hunt": PG.seen(HU.told(HU.board(h)), "hunt")}      # ‏D1185
 
 
@@ -108,8 +107,6 @@ async def _one(r: dict, now: datetime, clock: tuple | None) -> None:
     from app.services.saqr_trader import FEE
     b, today = r["bk"], RG._today(now)
     live = bool(clock and clock[0] <= now < clock[1])
-    if r.get("steps") and not (r["expiry"] < today or (r["expiry"] == today and clock and now >= clock[1])):
-        return await _steps(r, now, clock, live)
     if b["state"] == "new":
         late = (now - datetime.fromisoformat(r["opened"])).total_seconds() >= BM.UNFILLED_MIN * 60
         ask = (await quote(r))[1] if live and not late else None
@@ -134,21 +131,6 @@ async def _one(r: dict, now: datetime, clock: tuple | None) -> None:
         return _out(b, aim, round(FEE * b["fill_qty"], 2), now)
     if last or (b.get("ran") and await HU._turned(r, now)):
         _out(b, bid, round(FEE * b["fill_qty"], 2), now)
-
-
-async def _steps(r: dict, now: datetime, clock: tuple | None, live: bool) -> None:
-    """‏D1230: عقدُ الراصد — يُشترى متى نزل عرضُه إلى حدّ أمره في ساعتيه، ثمّ يُباع بقاعدة حساب الوسيط نفسِها (‏broker_day.leave)."""
-    from app.services.saqr_trader import FEE
-    b = r["bk"]
-    late = b["state"] == "new" and (now - datetime.fromisoformat(r["opened"])).total_seconds() >= r["wait_min"] * 60
-    q = await DY.price(r) if live and not late else None
-    if b["state"] == "new":
-        if q and q[1] <= r["ask"] + 1e-9:
-            b.update(state="open", fill_px=r["ask"], fill_qty=int(r["qty"]), fee_in=round(FEE * r["qty"], 2), filled=now.isoformat())
-        elif late or not live:
-            b.update(state="unfilled", why="لم ينزل السعر إلى حد الأمر.")
-    elif q and DY.leave(r, q[0], now, HU.due(r, now, clock, LEAD)):
-        _out(b, q[0], round(FEE * b["fill_qty"], 2), now)
 
 
 async def _follow(k: str, now: datetime, clock: tuple | None) -> None:
@@ -216,17 +198,6 @@ async def firm(now: datetime | None = None) -> None:
             FM.note(d, got, RG._today(now))
             save("firm", d)
         await _follow("firm", now, clock)
-
-
-async def day(now: datetime | None = None) -> None:
-    """‏D1230: عقدُ الراصد — القرارُ نفسُه بدفتر محفظة صقر."""
-    now, clock = _now_clock(now)
-    got = await DY.decide(load("day"), now, clock) if _on() else None
-    async with _BUSY:
-        if got is not None and (d := load("day"))["day"] != RG._today(now):
-            DY.note(d, got, now)
-            save("day", d)
-        await _follow("day", now, clock)
 
 
 async def cvd(now: datetime | None = None) -> None:

@@ -78,6 +78,8 @@ class Desk(Account):
         return await super().place(o)
 
     async def quotes(self, legs):
+        if (e := BR.check_quotes({"legs": legs})[1]):                      # ‏D1231: يردّها الجسرُ فوق أربعة — وكانت تُطلب ستّةً فبقيت كلُّها بلا قراءة
+            return None, e
         ASKED.append((self.now, legs))
         return [{"bid": .8, "ask": None if x["strike"] in self.dry else .88, "bid_size": 5, "ask_size": 0 if x["strike"] in self.dry else 7, "type": 3} for x in legs], None
 
@@ -99,7 +101,7 @@ def run(A, start, path, st=None, before=None, clean=True, strong=False):        
             return days.get(d)
         RG.read, RG.close_of = read, close_of
         clock, gone = T.us_clock(at(day, "12:00")), False
-        for m in (*range(-7, 16), 21, 40, 58):
+        for m in (*range(-32, 16), 21, 40, 58):
             now = clock[1] + dt.timedelta(minutes=m)
             A.now, T._now = now, lambda now=now: now
             if before:
@@ -197,13 +199,13 @@ def cut(day, hm):
         seen["cut"] = True
         A.bin = {**A.bin, ("2027-01-05", float(k)): (3, 85.0)}          # وللخطّة عقدان عند الحدّ نفسِه
         BU.save({**BU.load(), "rows": [{"n": 1, "k": k, "w": 0, "qty": 2, "exp": "2027-01-05", "state": "held", "ref": "saqr:buy:2027-01-04:in"}]})
-        A.bin.pop(("2027-01-05", float(k - 1)), None)                     # وهذا لم يُنفَّذ
+        A.bin.pop(("2027-01-05", float(k + 1)), None)                     # وهذا لم يُنفَّذ
     A.down = day == "2027-01-04" and hm >= "15:56"
 
 
 d = run(A, "2027-01-04", [7400.0, 7410.0], before=cut)
 got = {r["k"]: (r["state"], r["qty"]) for r in d["rows"] if r["date"] == "2027-01-04"}
-check(got[k] == ("done", 1) and got[k - 1][0] == "missed" and SS.others("one", "2027-01-05") == [(k, 0, 2)] and not SS.others("test", "2027-01-05"), "٥ انقطعت البوّابةُ فعُرف ما نُفّذ من المركز، وما للخطّة لا يُحسب له", got)
+check(got[k] == ("done", 1) and got[k + 1][0] == "missed" and SS.others("one", "2027-01-05") == [(k, 0, 2)] and not SS.others("test", "2027-01-05"), "٥ انقطعت البوّابةُ فعُرف ما نُفّذ من المركز، وما للخطّة لا يُحسب له", got)
 BU.save({**BU.load(), "rows": []})
 
 # ٦
@@ -213,8 +215,16 @@ A.dry = (float(k),)
 d = run(A, "2027-01-04", [7400.0])
 rows = d["rows"]
 lag = (ASKED[0][0] - dt.datetime.fromisoformat(rows[0]["sent_at"])).total_seconds() / 60 if ASKED else 0
-check(len(ASKED) == 1 and 14 <= lag <= 19 and [(x["strike"], x["right"], x["sym"]) for x in ASKED[0][1]] == [(float(r["k"]), "C", "XSPBW") for r in rows] and rows[0]["after"]["ask"] is None and rows[1]["after"]["ask"] == .88
+check(len(rows) == SI.NIGHT and len(ASKED) == 2 and 14 <= lag <= 19 and [(x["strike"], x["right"], x["sym"]) for q in ASKED for x in q[1]] == [(float(r["k"]), "C", "XSPBW") for r in rows] and all("after" in r for r in rows) and rows[0]["after"]["ask"] is None and rows[1]["after"]["ask"] == .88
       and not any(r["after"]["live"] for r in rows), "٦ طلبُ العقد وعرضُه دقيقةَ الإرسال: ما لا بائعَ له يُعرف", (round(lag, 1), rows[0]["after"]))
+
+# ٦ب ‏D1231 (2026-12-29): خمسةٌ آخرَ الجلسة لم يُنفَّذ منها شيءٌ وعرضُها دون حدّها — فمنها اثنان قبل الإغلاق بنصف ساعة
+left = [(dt.datetime.fromisoformat(r["close"]) - dt.datetime.fromisoformat(r["sent_at"])).total_seconds() / 60 for r in rows]
+check([r["early"] for r in rows] == [True] * 2 + [False] * 4 and all(25 < m <= 30 for m in left[:2]) and all(0 < m <= 5 for m in left[2:]) and rows[0]["k"] == k and len({r["ref"] for r in rows}) == len({r["k"] for r in rows}) == SI.NIGHT, "٦ب اثنان مبكّران أوّلُهما عقدُ الخطّة، والباقي في دقائقها، ولا يتكرّر حدٌّ ولا علامة", [round(m) for m in left])
+SI.save({**SI.load(), "rows": [], "day": None, "early": None})
+T._now = lambda: at("2027-01-04", "15:12")
+asyncio.run(SI.tick(at("2027-01-04", "15:12")))
+check(SI.load()["rows"] == [], "٦ب ولا شيءَ قبل ذلك")
 
 # ٧
 sch = src("backend/app/scheduler/scheduler.py")

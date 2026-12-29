@@ -189,7 +189,7 @@ def soon(per, miss=(), last=()):
     A.own = {k: v for k, v in A.own.items() if v}
 
     def ask(i, m):
-        A.ask = lambda k: 0.97 if k in ((miss, last, ())[min(i, 2)]) else 0.8
+        A.ask = lambda k: 0.97 if k in ((miss, last, ())[min(i, 2)]) else min(0.8, round(RP.ask(731.0, k, 12.0, "C", 1) + .03, 2))      # ‏D1231: والأبعدُ أرخص
     CLOSE.update({x.isoformat(): 7405.0 for x in DAYS[:5]})
     d = run(DAYS[1:4], A, {"clean": 7, "nights": ["2026-12-21", "2026-12-22"], "rows": [dict(r) for r in held], "day": "2026-12-23"}, ask)
     n = {}

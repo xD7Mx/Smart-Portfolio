@@ -15,7 +15,6 @@ from __future__ import annotations
 from app.services import broker_big as BG
 from app.services import broker_buy as BU
 from app.services import broker_cvd as CV
-from app.services import broker_day as DY
 from app.services import broker_fast as FA
 from app.services import broker_firm as FM
 from app.services import broker_firm50 as F5
@@ -68,7 +67,7 @@ def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
 def view() -> dict | None:
     if not BK.configured() or BK.live():
         return None
-    return board(FA.load(), CV.load(), FL.load(), HU.load(), goal(GO.load()), big(BG.load()), buy(BU.load()), firm(FM.load()), firm(F5.load(), F5.KEY), firm(DY.load(), DY.KEY))
+    return board(FA.load(), CV.load(), FL.load(), HU.load(), goal(GO.load()), big(BG.load()), buy(BU.load()), firm(FM.load()), firm(F5.load(), F5.KEY))
 
 
 def goal(d: dict) -> dict:

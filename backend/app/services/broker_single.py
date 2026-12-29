@@ -6,6 +6,8 @@
 - حتى ستّة عقودٍ كلَّ ليلة تداولٍ لجلسة الغد، من كلّ درجةٍ واحد: عند حدّ خطّة عقد الغد (‏broker_buy) ثمّ حوله، بثمنها المحسوب وحدِّ أمرها نفسِهما.
 - بعد أوامر الامتحان والخطط كلِّها في دقائق الشراء نفسِها، فلا تؤخّر أمراً؛ وشراءٌ لا بيعَ فيه، فلا تعترض أمراً.
 - لا تدخل في عدّ الثلاثين ولا في حجمه ولا في رصيد خطّة، ولا تفتح شيئاً: قياسٌ للمراجعة. وتقف عند ‏NEED محسومةٍ في ‏NIGHTS ليالٍ — كشرط المالك للامتحان.
+- ‏D1231 (2026-12-29): أوّلُ ليلةٍ لم يُنفَّذ فيها شيءٌ من خمسة، وعرضُ العقد 0.90 وحدُّنا 0.94 حتى الإغلاق — وقد نُفّذ مثلُه نهاراً في ثوانٍ. فمنها عقدان قبل
+  الإغلاق بنصف ساعة (‏EARLY) والباقي في دقائق الخطّة، فيُعرف أمِن الوقت هو أم من التجريبيّ. وتُقرأ عروضُها أربعةً أربعة: فما فوقها ردّه الجسرُ فبقيت بلا قراءة.
 - وخطواتُ الأمر من إرسالٍ وتنفيذٍ وحسمٍ خطواتُ الخطّة نفسُها (‏broker_fast)، فما يُمتحن هو ما يعمل. وعمولةُ الدفتر عمولةُ الحساب الأساسيّ، وما أُخذ في
   التجريبيّ يُحفظ معها (‏paper_fee).
 """
@@ -24,7 +26,8 @@ from app.services import saqr_spread as SS
 
 KEY = "one"
 NEED, NIGHTS = 30, 5                            # محسومةٌ منفَّذةٌ في لياليها — ثمّ يقف
-NIGHT = 6                                       # عقودُ الليلة: والوسيطُ يقرأ ستّةَ عقودٍ في المرّة
+NIGHT, EARLY, EARLY_M = 6, 2, -30              # عقودُ الليلة · ومنها ما يُشترى مبكراً · ومتى يبدأ من الإغلاق (بالدقائق، حتى دقائق الخطّة)
+READ = 4                                        # عقودٌ يقرأ الجسرُ عروضَها في الطلب الواحد
 STEPS = tuple(zip("abcdefghij", (0, -1, 1, -2, 2, 3, -3, 4, 5, -4)))      # حدُّ الخطّة ثمّ ما حوله بدرجات XSP
 LOW, HIGH = 0.70, 0.94                          # مدى أثمانها: دونه ليس من مدى الخطّة، وفوقه لا يبقى بين الثمن وأعلى حدٍّ ما يُنفَّذ به
 LAG_M, SEE_M = 15, 4                            # البيانُ المتأخّرُ ربعَ ساعةٍ يقول بعدها ما كان عليه العرضُ دقيقةَ الإرسال
@@ -58,8 +61,12 @@ async def tick(now: datetime | None = None) -> None:
         await _follow(d, r, now)
     await _settle(d, now)
     await _seen(d, now)
-    if clock and not d["done"] and d["day"] != RG._today(now) and RG._time(now, clock):
+    if not clock or d["done"] or d["day"] == RG._today(now):
+        return
+    if RG._time(now, clock):
         await _buy(d, now, clock)
+    elif d.get("early") != RG._today(now) and clock[1] + timedelta(minutes=EARLY_M) <= now < clock[1] + timedelta(minutes=RG.FROM_M):
+        await _buy(d, now, clock, early=True)
 
 
 def halted() -> list[str]:
@@ -109,14 +116,15 @@ async def _seen(d: dict, now: datetime) -> None:
     rows = [r for r in d["rows"] if r["date"] == RG._today(now) and "after" not in r and LAG_M - .5 <= age(r) < LAG_M + SEE_M][:NIGHT]
     if not rows:
         return
-    got, _ = await BK.quotes([{"sym": RG.SYM, "expiry": r["exp"].replace("-", ""), "strike": float(r["k"]), "right": "C"} for r in rows])
-    for r, x in zip(rows, got or []):
-        r["after"] = {k: x.get(k) for k in ("bid", "ask", "bid_size", "ask_size", "type")} | {"at": T._now().isoformat(timespec="seconds"), "live": False}
-    if got:
+    for part in (rows[i:i + READ] for i in range(0, len(rows), READ)):
+        got, _ = await BK.quotes([{"sym": RG.SYM, "expiry": r["exp"].replace("-", ""), "strike": float(r["k"]), "right": "C"} for r in part])
+        for r, x in zip(part, got or []):
+            r["after"] = {k: x.get(k) for k in ("bid", "ask", "bid_size", "ask_size", "type")} | {"at": T._now().isoformat(timespec="seconds"), "live": False}
+    if any("after" in r for r in rows):
         save(d)
 
 
-async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:
+async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime], early: bool = False) -> None:
     from app.services import saqr_trader as T
     from app.services.saqr_rebound import _next_day
     if BM.channel(T.load(), "SELL", {"bk": True}) != "broker":    # أوقف المالكُ الأوامر أو فكّ الربط، أو المربوطُ ليس حسابَ هذا الدفتر
@@ -130,13 +138,14 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         return save(d)
     today, px, vol = RG._today(now), x["px"], x["vol"]
     nxt, k = _next_day(date.fromisoformat(today), 1), BU.strike(px, vol)
-    d.update(day=today, why=None)
+    d.update({"early" if early else "day": today, "why": None})
     if RG.far(today, nxt.isoformat()):                            # كالخطّة: لا شراءَ قبل عطلةٍ طويلة
         d["why"] = "لا شراء الليلة: عطلة طويلة قبل الجلسة القادمة."
         return save(d)
-    new = [(i, k + s, *BU.price(px, vol, k + s)) for i, s in STEPS]
-    for i, kk, est, cap in [g for g in new if LOW <= g[2] <= HIGH][:NIGHT]:
-        d["rows"].append(FA.row(d, {"k": kk, "w": 0, "qty": 1, "est": est, "cap": cap}, x, now, nxt, clock, right="C", strong=RG.strong(x["closes"], px), one_fee=BU.FEE, std=BU.FEE,
+    have = {r["k"]: r["id"] for r in d["rows"] if r["date"] == today}      # ما اشتُري مبكراً لا يُعاد، وحرفُه لغيره لا يُعطى
+    new = [(k + s, *BU.price(px, vol, k + s)) for _, s in STEPS if k + s not in have]
+    for i, (kk, est, cap) in zip([i for i, _ in STEPS if i not in have.values()], [g for g in new if LOW <= g[1] <= HIGH][:EARLY if early else NIGHT - len(have)]):
+        d["rows"].append(FA.row(d, {"id": i, "early": early, "k": kk, "w": 0, "qty": 1, "est": est, "cap": cap}, x, now, nxt, clock, right="C", strong=RG.strong(x["closes"], px), one_fee=BU.FEE, std=BU.FEE,
                                 state="retry", ref=BM.ref(KEY, f"{today}-{i}", "in")))
     save(d)                                                       # في الدفتر أوّلاً ثمّ إلى الوسيط
     for r in FA._of(d, "retry"):

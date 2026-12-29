@@ -560,16 +560,6 @@ async def job_firm():
         logger.error(f"عقدُ الشركات بهدف 50٪: {type(e).__name__} {e}")
 
 
-async def job_day():
-    """‏D1230: عقدُ اليوم من الراصد على الحساب التجريبيّ — كلَّ دقيقة: الربحُ يُحفظ بدرجات، والجهةُ تُسأل حتى تظهر."""
-    try:
-        from app.services import broker_day as DY
-        await DY.step()
-    except Exception as e:
-        logger.error(f"عقدُ الراصد: {type(e).__name__} {e}")
-    await _saqr_plans("day")
-
-
 async def job_cvd_day():
     """‏D1160: مسارُ CVD D7M على الحساب التجريبيّ — كلَّ خمس دقائق بعد إغلاق الشمعة، بعد وظيفة التدفّق بثوانٍ فالشموعُ نفسُها في الذاكرة."""
     try:
@@ -1309,7 +1299,6 @@ def start_scheduler():
     # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
     _scheduler.add_job(job_flow_put, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", timezone="America/New_York"), id="flow_put", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1156
     _scheduler.add_job(job_firm, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-16", minute="1-59/5", second=20, timezone="America/New_York"), id="firm", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1218
-    _scheduler.add_job(job_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-16", second=35, timezone="America/New_York"), id="day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1230
     _scheduler.add_job(job_cvd_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", second=20, timezone="America/New_York"), id="cvd_day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1160
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014

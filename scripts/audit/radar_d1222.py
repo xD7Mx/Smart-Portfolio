@@ -228,7 +228,7 @@ names = lambda v, k="best": [x["contract"] for x in v["put"][k]]                
 check(s["side"]["date"] == day and mv["NVDA"] < 0 and "NVDAP10000" in names(was) and "NVDAP10000" not in names(now_) and "NVDAP10000" in names(now_, "rows") and now_["put"]["go"] == was["put"]["go"] - 1 and now_["put"]["fit"] == was["put"]["fit"]
       and next(x["mv"] for x in now_["put"]["rows"] if x["contract"] == "NVDAP10000") == .17 and len(names(old)) == old["put"]["fit"], "٥هـ بيعُ رمزٍ فوق افتتاحه يخرج من الأعلى ويبقى في القائمة، وحركةُ أمسِ لا يُحكم بها", (names(was), names(now_)))
 check(all("mv" in x for x in al.values() if x.get("src", "live") == "live" and x["date"] == day) and al["NVDAP10000"]["mv"] < 0, "٥هـ وحركةُ الرمز ساعةَ التنبيه محفوظةٌ معه ليُقاس عليها", {c: x.get("mv") for c, x in al.items()})
-check([U.lean(8, 37), U.lean(33, 37), U.lean(18, 37), U.lean(23, 37), U.lean(22, 37)] == ["put", "call", None, "call", None] and was["side"]["to"] == "put" and was["side"]["need"] == 85 and was["side"]["wait"] is True, "٥هـ والميلُ يُقال من 60٪ وتأكّدُه عند 85٪", was["side"])
+check([U.lean(8, 37), U.lean(33, 37), U.lean(18, 37), U.lean(23, 37), U.lean(22, 37)] == ["put", "call", None, "call", None] and was["side"]["to"] == "put" and was["side"]["need"] == 85 and was["side"]["odds"] == list(U.ODDS) and was["side"]["wait"] is True, "٥هـ والميلُ يُقال من 60٪ وتأكّدُه عند 85٪", was["side"])
 at("13:36")
 check(U.today()["side"]["wait"] is False, "٥هـ وبعد نافذة التأكّد لا يُنتظر")
 

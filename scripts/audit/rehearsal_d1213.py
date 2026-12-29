@@ -129,6 +129,9 @@ class Market:
         if q["sec"] == "SPR" and any(x["sec"] == "SPR" and (x["low"] == q["strike"] or x["strike"] == q["low"]) for x in self.open.values()):
             self.log.append(("رُدّ", o["ref"], NOW[0], "201"))
             return None, "201"
+        if q["sec"] == "SPR" and q["strike"] - q["low"] == 1 and q["lmt"] >= self.ask(q, NOW[0]) + FAR:      # ‏D1231: كما أسقطها الوسيطُ ليلة 2026-12-29
+            self.log.append(("رُدّ", o["ref"], NOW[0], "202"))
+            return {"ref": o["ref"]}, None
         self.open[o["ref"]] = q
         self.log.append(("أُرسل", o["ref"], NOW[0], q["lmt"]))
         return {"ref": o["ref"]}, None
@@ -187,6 +190,7 @@ def night(px=7440.0, vol=11.0, extra=.01, jump=0.0, rise=0.0, strong=True, real=
     return M, {b: [r for r in m.load()["rows"] if r["date"] == DAY] for b, m in (("exam", BX), ("goal", GO), ("big", BG), ("buy", BU), ("one", SI))}, st
 
 
+FAR = .325                                                                  # أبعدُ ما يعلو به حدُّ الأمر سعرَ السوق عند الوسيط: قالها في ثلاثة أوامر (0.61 · 0.56 · 0.58 وحدودُها 0.935 · 0.885 · 0.905)
 took = lambda M: {f["ref"] for f in M.fills}                                # noqa: E731
 sent = lambda M, p: [x for x in M.log if x[0] == "أُرسل" and x[1].startswith(p)]      # noqa: E731
 PLANS = "goal", "big", "buy"
@@ -235,7 +239,7 @@ o = RG.one(7431.0, 8.0, down=RG.HOT_DOWN)["k"]
 M2, R2, _ = go(vol=8.0, px=7431.0, extra=.01)
 big = next(t for a, ref, t, _ in M2.log if a == "أُرسل" and ref.startswith("saqr:big"))
 late = [t for a, ref, t, _ in M2.log if a == "أُرسل" and ref in last]
-check([r["k"] for r in e] == [o + d for _, d in BX.WAYS[:BX.NIGHT]] and {r["cap"] for s in seen for r in s} == {BX.LIMIT} and {len(s) for s in seen} == {BX.NIGHT} and all(r["qty"] == 1 for s in seen for r in s)
+check([r["k"] for r in e] == [o + d for _, d in BX.WAYS[:BX.NIGHT]] and all(r["cap"] == min(BX.LIMIT, round(r["est"] + BX.ROOM, 2)) for s in seen for r in s) and {len(s) for s in seen} == {BX.NIGHT} and all(r["qty"] == 1 for s in seen for r in s)
       and len(order) == BX.NIGHT and span < 90 and last and order[-len(last):] == last and all(t > big for t in late)
       and not any(R[b] for b in PLANS), "٤ عقودُ الامتحان وعددُها وحدُّها كما كانت، والذي قد لا يُنفَّذ آخرُها، وليلةَ الإشارة بعد أوامر الخطط", [round(span), last, [str(t)[11:19] for t in [big, *late]]])
 
@@ -243,11 +247,14 @@ check([r["k"] for r in e] == [o + d for _, d in BX.WAYS[:BX.NIGHT]] and {r["cap"
 end = T.us_clock(dt.datetime(2026, 12, 29, 17, 0, tzinfo=UTC))[1]
 when = []
 for m, r in ((M, R), (M2, R2)):
-    mine, rest = sent(m, "saqr:one"), [x for x in m.log if x[0] == "أُرسل" and not x[1].startswith("saqr:one") and x[1] not in {e["ref"] for e in r["exam"] if e.get("last")}]      # وما قد لا يُنفَّذ من الامتحان دورُه بعدها
-    when.append((len(r["one"]), len(mine), {x["state"] for x in r["one"]}, all(x[2] > y[2] for x in mine for y in rest), max(x[2] for x in mine) < end - dt.timedelta(minutes=1), len(rest)))
-check(all(n == k >= 3 and st == {"held"} and last and soon for n, k, st, last, soon, _ in when) and when[1][5] > when[0][5] >= BX.NIGHT - 2, "٦ العقودُ المفردةُ آخرُ ما يُرسل، وكلُّها نُفّذ قبل الإغلاق بدقيقة — ليلةَ الإشارة وغيرِها", when)
+    early = {x["ref"] for x in r["one"] if x["early"]}                      # ‏D1231: اثنان خرجا قبل دقائق الخطط
+    mine, rest = [x for x in sent(m, "saqr:one") if x[1] not in early], [x for x in m.log if x[0] == "أُرسل" and not x[1].startswith("saqr:one") and x[1] not in {e["ref"] for e in r["exam"] if e.get("last")}]      # وما قد لا يُنفَّذ من الامتحان دورُه بعدها
+    when.append((len(r["one"]) - len(early), len(mine), {x["state"] for x in r["one"]}, all(x[2] > y[2] for x in mine for y in rest), max(x[2] for x in mine) < end - dt.timedelta(minutes=1), len(rest)))
+check(all(n == k >= 1 and st == {"held"} and last and soon for n, k, st, last, soon, _ in when) and when[1][5] > when[0][5] >= BX.NIGHT - 2, "٦ العقودُ المفردةُ آخرُ ما يُرسل، وكلُّها نُفّذ قبل الإغلاق بدقيقة — ليلةَ الإشارة وغيرِها", when)
 
-# ٥
+# ٥ ومعها ليلةٌ كليلة 2026-12-29: من التسعة عقودٌ رخيصةٌ بعيدةٌ عن الحدّ الأعلى
+cheap = [r["est"] for px, vol in itertools.product((7353.0, 7358.0), (9.0, 11.0)) for r in go(vol=vol, px=px, extra=.04, strong=False)[1]["exam"] if r["est"] < .6]
+check(len(cheap) >= 4 and all(r["state"] == "held" for s in seen[-4:] for r in s if r["est"] < .6), "٥ والرخيصُ من عقود الامتحان يُنفَّذ ولا يُسقطه الوسيط", cheap[:6])
 check(not refused, "٥ لا أمرَ رفضه الوسيطُ لجهتين على عقدٍ ولا ردّته البوّابةُ لحدودها", refused[:3] or f"{len(seen)} ليلة")
 print("\nالنتيجة:", "فيه ما يُصلَح ✖" if fail else "نظيف ✔")
 sys.exit(int(fail))

@@ -16,7 +16,7 @@ import Fold from "./SaqrFold";
 type Kind = "put" | "call";
 type Row = { contract: string; symbol: string; type: Kind; prem: number | null; entry: number; cur: number | null; peak_pct: number | null; now_pct: number | null; at: string; mv?: number | null; tr?: { state: "on" | "out"; pct: number } | null };
 type Side = { n: number; x2: number; rows: Row[]; prem: number; fit: number; go: number; won: [number, number]; best: Row[] };
-type Today = { date: string | null; at: string | null; put: Side; call: Side; cap: number | null; side: { up: number; n: number; hit: [string, Kind, number] | null; lean: number | null; to: Kind | null; need: number; wait: boolean } | null };
+type Today = { date: string | null; at: string | null; put: Side; call: Side; cap: number | null; side: { up: number; n: number; hit: [string, Kind, number] | null; lean: number | null; to: Kind | null; need: number; odds?: [number, number]; wait: boolean } | null };
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const big = (v: number | null) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`);
 const nameOf = (r: Row) => { const o = parseOption(r.contract); return o ? optionTitle(o) : r.symbol; };
@@ -62,7 +62,7 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
         {d.side && <div className="pulse-b" data-role="radar-breadth">
           <div aria-hidden><i style={{ width: `${d.side.up / d.side.n * 100}%` }} /></div>
           <p><span><b dir="ltr">{d.side.up}</b> فوق سعر الافتتاح</span><span><b dir="ltr">{d.side.n - d.side.up}</b> تحته</span></p>
-          {!hit && <p data-role="radar-wait"><span>{d.side.wait ? <>تتأكد الجهة عند <b dir="ltr">{d.side.need}%</b></> : "لم تتأكد الجهة اليوم"}</span></p>}
+          <p data-role="radar-wait">{!hit && <span>{d.side.wait ? "تُسجل الجهة عند " : "لم تبلغ الجهة اليوم "}<b dir="ltr">{d.side.need}%</b></span>}{d.side.odds && <span>أصابت سابقاً في <b dir="ltr">{d.side.odds[0]}%</b> من الأيام</span>}</p>
         </div>}
         <p className="pulse-s"><span>{sv && <><StatusMark status={st} size={9} /> {sv.label}</>}</span><span data-role="radar-at">آخر تحديث <Num v={`${dday(d.at)} ${hhmm(d.at)}`} /></span></p>
       </div>
