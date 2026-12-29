@@ -4,7 +4,7 @@
 #   now    تشغيلٌ فوريٌّ للتجربة خارجَ النافذة
 #   setup  يضع السطرين في جدول المستخدم (‏52 دقيقة 19 و20 UTC، و22 دقيقة 20 و21 — فأحدُ كلٍّ منهما 15:52 و16:22 بنيويورك صيفاً وشتاءً، ‏D1210) · remove يزيلهما
 #   check  هل يُشترى عقدا ليلة القوّة بالسعر الذي حُسبت به؟ (‏pair_price_check.py — قراءةٌ وحدها، ويطبع الخلاصة)
-#   ladder كم يبعد عرضُ العقدين عن وسطهما، وأين نُفّذت أوامرُ الامتحان بينهما؟ (‏pair_ladder.py — قراءةٌ وحدها)
+#   ladder كم يبعد عرضُ العقدين عن وسطهما، وأين نُفّذت أوامرُ الامتحان بينهما؟ (‏pair_ladder.py — قراءةٌ وحدها) · وبكم يُشترى عقدُ الغد (‏binary_ladder.py)
 #   list   الأرشيفُ وسطرُ الجدول · pack يجمعه في ملفٍّ واحدٍ للقياس
 set -u
 MODE="${1:-run}"
@@ -40,6 +40,7 @@ case "$MODE" in
   ladder)
     for f in $(ls "$DIR"/20??-??-??.csv.gz | tail -6); do own "$f" || continue
       zcat "$f" | docker exec -i sp_backend python /app/scripts/ops/pair_ladder.py "$(basename "$f" .csv.gz)" 2>&1 | grep -v "INFO"
+      zcat "$f" | docker exec -i sp_backend python /app/scripts/ops/binary_ladder.py "$(basename "$f" .csv.gz)" 2>&1 | grep -v "INFO"   # ‏H253: وعقدُ الغد في دقائق الإغلاق
     done ;;
   *) echo "وضعٌ غيرُ مقبول: [$MODE]"; exit 2 ;;
 esac

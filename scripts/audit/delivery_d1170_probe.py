@@ -86,6 +86,10 @@ try:
     m = (T.view("us") or {}).get("rng") or {}
     say(True, "مستوى الإشارة القادمة", (m.get("next") or {}).get("line"))
     say(SS.REACH == .05 and SS.market(7400.0, 12.0, 736, 1) == round(RP.ask(740.0, 736, 12.0, "C", 1) + .05, 2), "وحدُّ أمر عقدَي المؤشّر يبلغ سعرَ السوق")
+    from app.services import broker_drill_idx as BX
+    g = {"k": 741, "w": 1, "qty": 2, "cap": .85}
+    say(callable(getattr(BX, "_ahead", None)) and callable(getattr(FA, "_chase", None)) and SS.chase(g, {"px": 7452.0, "vol": 11.0}, 250.0) > SS.chase(g, None, 250.0) == .85,
+        "وما قد لا يُنفَّذ من أوامر الامتحان يخرج آخراً، وحدُّ أوامر الخطط يلحق بالمؤشّر (‏D1213)")
     from app.scheduler import scheduler as S
     say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)), "والخطواتُ في أعمال المجدول")
 except Exception as e:                                           # noqa: BLE001

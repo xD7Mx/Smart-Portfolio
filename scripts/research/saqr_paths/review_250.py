@@ -1,6 +1,6 @@
 """المراجعةُ المستقلّة لمخاطر الحساب الأساسيّ من 250$ — كُتبت من الصفر على عروض السوق المسجَّلة ولا تستورد شيئاً من أبحاث الخطّة ولا من التطبيق.
 
-    python review_250.py /path/e.db [سنتاتٌ تُزاد على ثمن كلّ عقد] [عمولةُ الأمر 2.29]
+    python review_250.py /path/e.db [سنتاتٌ تُزاد على ثمن كلّ عقد] [عمولةُ الأمر 2.29] [بُعدُ الحدّ بالحركة المتوقَّعة 1]
 
 الليلة: ‏S&P 500 يغلق فوق متوسّط 200 يوم وعند أعلى إغلاقٍ في عشرين جلسة، والجلسةُ القادمة دون أربعة أيّام. والعقد: عقدُ الغد على حركةٍ كاملةٍ تحت السعر
 (والحركةُ من ثمن الكول والبوت معاً عند السعر)، وثمنُه من بوتات SPY المسجَّلة وفوقه سنتٌ ونصف، وعمولةُ 2.29$ للأمر الواحد. ومالُ الليلة لا يعود إلا بعد إغلاق الغد.
@@ -15,6 +15,7 @@ import duckdb
 import numpy as np
 
 HERE, MORE, FEE = Path(__file__).parent, float(sys.argv[2]) / 100 if len(sys.argv) > 2 else 0.0, float(sys.argv[3]) if len(sys.argv) > 3 else 2.29
+FAR = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
 
 
 def daily(name: str) -> dict[int, float]:
@@ -42,7 +43,7 @@ for d in np.unique(rows["dd"]):
     if S is None or len(kc) < 8 or len(kp) < 8:
         continue
     move = (np.interp(S, kc, mc) + np.interp(S, kp, mp)) / (0.8 * S)
-    x = px[i] / 10; K = np.floor(x * np.exp(-move)); q = K * S / x
+    x = px[i] / 10; K = np.floor(x * np.exp(-FAR * move)); q = K * S / x
     if not kp[0] + 1 <= q <= kp[-1] - 1:
         continue
     fair = 1 - (np.interp(q + 1, kp, mp) - np.interp(q - 1, kp, mp)) / 2
@@ -83,6 +84,8 @@ g = np.random.default_rng(7)
 for lab, lo, hi in (("2016 – 10/2022", 16800, 19297), ("11/2022 – 12/2025", 19297, 20454)):
     z = np.flatnonzero((day >= lo) & (day < hi)); I = z[ok[z]]; p = 100 * win[I] - 100 * ask[I] - FEE
     print(f"\n{lab}: {len(I)} ليلة من {night[z].sum()} · نجح {100 * win[I].mean():.0f}٪ · ثمنُ العقد الوسيط {100 * np.median(ask[I]):.0f}$ · ربحُ الأمر بعقدٍ واحد {p.mean():+.2f}$ (t {p.mean() / p.std() * len(p) ** .5:+.1f}) · في الأسبوع {len(I) / len(z) * 5:.2f} ليلة")
+    for nm, m in (("نزل مؤشّرُ الخوف عن أمس", ~half[I]), ("وصعد", half[I])):          # ‏H257 بكودٍ مستقلّ
+        print(f" {nm}: {m.sum()} ليلة · نجح {100 * win[I][m].mean():.0f}٪ · ربحُ الأمر {p[m].mean():+.2f}$ (t {p[m].mean() / p[m].std() * m.sum() ** .5:+.1f})")
     for nm, T in (("ثلاثة أشهر", 63), ("سنة", 252)):
         st = g.integers(z[0], z[-1] - 20, (3000, T // 21)); seq = (st[:, :, None] + np.arange(21)).reshape(3000, -1)
         print(f" {nm} — 3,000 ترتيبٍ لأشهرها:")

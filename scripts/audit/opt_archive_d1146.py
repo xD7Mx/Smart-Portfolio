@@ -143,7 +143,7 @@ def main() -> None:
     ok("‏D1210 ١٢ والمرّةُ الثانيةُ تُكمل الملفَّ ولا تُنقصه", seen == [50, 80, 80], str(seen))
     os.replace(pack(7, datetime(2026, 12, 24, 12, 0, tzinfo=P_NY)), os.path.join(home, "ibkr_opt", "2026-12-25.csv.gz"))
     said = shell("ladder") + shell("check")
-    ok("‏D1210 ١٣ وملفُّ عطلةٍ شموعُه من يومٍ قبلها لا يُقاس، ويومُه يُقاس", "2026-12-25" not in said and said.count(ny.strftime("%Y-%m-%d")) == 2, said[-300:])
+    ok("‏D1210 ١٣ وملفُّ عطلةٍ شموعُه من يومٍ قبلها لا يُقاس، ويومُه يُقاس", "2026-12-25" not in said and said.count(ny.strftime("%Y-%m-%d")) == 3, said[-300:])      # السلّمان والمقابلة
     tab = shell("setup") and shell("setup") and open(os.path.join(home, "tab")).read()
     ok("‏D1210 ١٤ والجدولُ سطران لا يتكرّران", re.findall(r"^(\d+ [\d,]+) \* \* 1-5 ", tab, re.M) == ["52 19,20", "22 20,21"], tab)
 
@@ -180,10 +180,38 @@ def main() -> None:
     c, e = (P.morning(dawn(x, t11)["11:00"]["20261222"], v, "11:00") for x in (1.0, .8))
     ok("‏D1153 ٩ وعقدا الصباح يُقابلان بحسابنا عند البُعدين، ولا يختلط أجلُ اليوم بأجل الغد", [r["z"] for r in c] == [-.5, -.8] and all(abs(r["mid"] - r["ours"]) < .004 and abs(r["mid"] - r["pay"] - .01) < 1e-6 for r in c)
        and all(r["ours"] - r["mid"] > .02 for r in e) and dawn(1.0, t) == {}, str(c)[:200])
+    # عقدُ الغد في دقائق الإغلاق (‏binary_ladder): سوقٌ عرضُه سنتٌ فوق وسط SPY يُقال بمقداره، والأغلى بأربعةٍ كذلك، ومؤشّرُ XSP غيرُ سعر SPY
+    import contextlib
+    import io
+
+    import binary_ladder as N
+    m0, x0 = int(datetime(2026, 12, 22, 15, 50, tzinfo=P.NY).timestamp()), 742.4
+
+    def eve(up: float) -> str:
+        q = [["XSP", "", "", "", "TRADES", str(m0 + 300 * i), str(x0), "0", "0", str(x0)] for i in range(2)]
+        for i in range(12):
+            for k in range(724, 745):
+                p = put(k)
+                q += [["SPY", "20261223", str(k), r, "BID_ASK", str(m0 + 60 * i), f"{z - .005}", "0", "0", f"{z + .005}"] for r, z in (("P", p), ("C", p + f - k))]
+            for k in range(729, 747):
+                h = f / x0
+                z = 1 - (put((k + 1) * h) - put((k - 1) * h)) / (2 * h)
+                q += [["XSPBW", "20261223", str(k), "C", "BID_ASK", str(m0 + 60 * i), f"{z - .01}", "0", "0", f"{z + up}"], ["XSPBW", "20261222", str(k), "C", "BID_ASK", str(m0 + 60 * i), "0.01", "0", "0", "0.99"]]
+        old, out = sys.stdin, io.StringIO()
+        sys.stdin = io.StringIO("\n".join(",".join(r) for r in q))
+        try:
+            with contextlib.redirect_stdout(out):
+                N.main("2026-12-22")
+        finally:
+            sys.stdin = old
+        return out.getvalue()
+    said = {up: re.search(r"العرضُ فوق وسط SPY بالمتوسّط ([+-][0-9.]+) سنت", eve(up)) for up in (.01, .04)}
+    ok("‏H253 ١٠ وعقدُ الغد يُقابل عرضُه بوسط SPY في دقيقته، ولا يختلط بعقد اليوم", all(said.values()) and abs(float(said[.01].group(1)) - 1) < .35 and abs(float(said[.04].group(1)) - 4) < .35,
+       str({k: v and v.group(1) for k, v in said.items()}))
     ops = open(os.path.join(ROOT, ".github/workflows/ops.yml"), encoding="utf-8").read()
     took = next((m.group(1).split("|") for m in re.finditer(r"([a-z|]+)\) bash scripts/ops/ibkr_opt_archive\.sh", ops)), [])
     writes = r"\bopen\(.*,\s*(?:mode=)?[\"'](?:[wax]b?\+?|r\+b?|rb\+)[\"']|save_json|json\.dump\(|write_(?:text|bytes)|os\.(?:remove|replace|rename|unlink)"
-    wrote = [f for f in ("pair_price_check.py", "pair_ladder.py") if re.search(writes, open(os.path.join(ROOT, "scripts/ops", f), encoding="utf-8").read())]
+    wrote = [f for f in ("pair_price_check.py", "pair_ladder.py", "binary_ladder.py") if re.search(writes, open(os.path.join(ROOT, "scripts/ops", f), encoding="utf-8").read())]
     assert re.search(writes, 'json.dump(x, open(os.path.join(d, "a.json"), "w", encoding="utf-8"))') and not re.search(writes, 'json.load(open(os.path.join(d, r["w"]), encoding="utf-8"))')
     ok("‏D1146 ٨ والمهمّةُ تقبل ‏check و‏ladder وتقرأ وحدَها", {"setup", "remove", "now", "list", "pack", "check", "ladder"} == set(took) and not wrote, str((took, wrote)))
 
