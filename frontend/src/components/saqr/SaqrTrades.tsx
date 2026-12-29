@@ -127,6 +127,7 @@ export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boo
       {/* المركزُ المفتوحُ أوّلاً متى وُجد، ثمّ العقدُ المرشّح، ثمّ ما يرصده صقر */}
       {held1 && open}
       <Nominee s={s} ses={ses} />
+      <SaqrAlerts s={s} ses={ses} />
       <Watch s={s} ses={ses} />
       <PendingOrders s={s} owner={owner} />
       {!held1 && open}
@@ -145,7 +146,6 @@ export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boo
       </section>
       {s.pick && <Picks p={s.pick} />}
       <SaqrBooks s={s} />
-      <SaqrAlerts s={s} />
       <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
         {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}
       </Fold>

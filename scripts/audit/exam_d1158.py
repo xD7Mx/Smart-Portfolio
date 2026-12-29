@@ -174,6 +174,35 @@ def run(days, A, start=None, before=None, closes=None):
 
 # ١ العدد والليالي
 check((BX.NEED, BX.NIGHTS) == (30, 5), "١ ثلاثون عمليةً في خمس ليالٍ")
+# ‏D1223 (المالك 2026-12-29: «لماذا لا ينتهي الامتحان خلال يوم او يومين»): من حالِه تلك الليلة — سبعٌ في ليلتين وستٌّ تُحسم — تكتمل الثلاثون بليلتَي شراءٍ أخريين
+FAST = BX.NIGHT, BX.SPARE
+held = [{"id": c, "date": "2026-12-23", "exp": "2026-12-24", "close": "2026-12-23T21:00:00+00:00", "end": "2026-12-24T18:00:00+00:00", "k": 724 + i, "right": "P", "qty": 1, "cap": 0.95, "state": "held", "px": 0.8, "paid": None, "fee": 2.3, "ref": f"saqr:test:h-{c}:in", "spx": 7310.0, "vol": 12.0, "strong": True} for i, c in enumerate("abcdef")]
+
+
+def soon(per, miss=(), last=()):
+    """من حال ليلة 28 ديسمبر بليلتَي شراءٍ بعدها: كم اشتُري في كلٍّ منهما وأتمّ العددُ — و‏miss وlast عقودٌ يطلب السوقُ فيها فوق حدّها في الأولى والثانية."""
+    BX.NIGHT, BX.SPARE = per
+    A = Account()
+    for r in held:
+        for k, n in ((r["k"], -1), (r["k"] - 1, 1)):
+            A.own["20261224", k] = A.own.get(("20261224", k), 0) + n
+    A.own = {k: v for k, v in A.own.items() if v}
+
+    def ask(i, m):
+        A.ask = lambda k: 0.97 if k in ((miss, last, ())[min(i, 2)]) else 0.8
+    CLOSE.update({x.isoformat(): 7405.0 for x in DAYS[:5]})
+    d = run(DAYS[1:4], A, {"clean": 7, "nights": ["2026-12-21", "2026-12-22"], "rows": [dict(r) for r in held], "day": "2026-12-23"}, ask)
+    n = {}
+    for r in d["rows"][len(held):]:
+        n[r["date"]] = n.get(r["date"], 0) + 1
+    CLOSE.clear()
+    return d["clean"], len(d["nights"]), bool(d["done"]), list(n.values())
+
+
+got = [soon(FAST), soon(FAST, miss=(730,)), soon(FAST, last=(730,)), soon((5, 0))]
+check(FAST == (9, 1) and got[:3] == [(30, 5, True, [9, 9]), (30, 5, True, [9, 10]), (30, 5, True, [9, 9])] and got[3][0] < 30 and not got[3][2],
+      "١هـ ‏D1223: من سبعٍ في ليلتين وستٍّ تُحسم تكتمل الثلاثون بليلتَي شراءٍ في خمس ليالٍ — ولو لم يُشترَ في إحداهما أمر", got)
+BX.NIGHT, BX.SPARE, BX.WAYS = 5, 0, BX.WAYS[:6]      # وما يلي آليّةُ الامتحان نفسُها بخمسةٍ في الليلة
 A = Account()
 seen = []
 

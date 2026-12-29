@@ -80,7 +80,8 @@ const PAST = (pl, i) => ({ id: `p${i}`, kind: "option", contract: `XSPBW 2026-12
 const BK = mode => ({ linked: true, connected: true, stale: null, err: null, health: { readonly: mode === "stop", live: mode !== "none" && mode !== "both" }, snapshot: { account: "U•••88", paper: mode === "none" || mode === "both", ccy: "USD", at: iso(now - 4e4),
   summary: { NetLiquidation: 213.479, TotalCashValue: 213.479, SettledCash: 213.479 }, pnl: { daily: 0, unreal: 0, real: 0 }, positions: [], orders: [], fills: [] } });
 const row = (sym, t, k, prem, entry, cur, peak) => ({ contract: `${sym}261222${t === "put" ? "P" : "C"}${String(k * 1000).padStart(8, "0")}`, symbol: sym, type: t, strike: k, expiry: "2026-12-22", prem, entry, cur, peak_pct: peak, now_pct: +((cur / entry - 1) * 100).toFixed(1), at: iso(now - 6e6) });
-const AL = { date: new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), at: iso(now - 6e5), put: { n: 370, x2: 19, rows: [row("MSFT", "put", 455, 2.4e6, .61, .9, 157), row("QQQ", "put", 663, 8.1e5, 1.2, .4, 142)] }, call: { n: 331, x2: 0, rows: [row("SPY", "call", 735, 9.9e5, .5, .1, 40)] } };
+const PUT = [row("MSFT", "put", 455, 2.4e6, .61, .9, 157), row("QQQ", "put", 663, 8.1e5, 1.2, .4, 142)], CALL = [row("SPY", "call", 735, 9.9e5, .5, .1, 40)], NO = { n: 0, prem: 0, x2: 0, fit: 0, won: [0, 0], rows: [], best: [] };
+const AL = { date: new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), at: iso(now - 6e5), cap: 2.12, side: { up: 9, n: 37, hit: null, lean: null }, put: { n: 370, prem: 3.21e6, x2: 19, fit: 2, won: [0, 0], rows: PUT, best: PUT }, call: { n: 331, prem: 9.9e5, x2: 0, fit: 1, won: [0, 0], rows: CALL, best: CALL } };
 const browser = await chromium.launch({ executablePath: CHROME });
 const PHONE = { width: 390, height: 844 }, DESK = { width: 1366, height: 900 };
 async function scene({ vp = PHONE, theme = "light", mode, still = false, saved = "", broker = null }, fn) {
@@ -97,7 +98,7 @@ async function scene({ vp = PHONE, theme = "light", mode, still = false, saved =
     if (p === "/market/saqr/capital") { posts.push({ p: "capital", ...b }); cur = "live"; return r.fulfill(body(ST("us", cur, set))); }
     if (p === "/market/saqr/broker") return broker ? broker(r) : r.fulfill(body(BK(cur)));
     if (p === "/market/saqr") return r.fulfill(body(ST(m, cur, set)));
-    if (p === "/market/saqr/alerts") return r.fulfill(body(cur === "stop" ? { date: null, at: null, put: { n: 0, x2: 0, rows: [] }, call: { n: 0, x2: 0, rows: [] } } : AL));
+    if (p === "/market/saqr/alerts") return r.fulfill(body(cur === "stop" ? { date: null, at: null, cap: null, side: null, put: NO, call: NO } : AL));
     if (p === "/market/sessions") return r.fulfill(body(SES));
     if (p === "/auth/me") return r.fulfill(body({ id: 1, username: "owner", is_owner: true, role: "owner" }));
     return r.fulfill(body([]));
@@ -135,11 +136,11 @@ const both = async (vp, theme, l) => scene({ mode: "both", vp, theme, saved: "la
 await both(PHONE, "light", "الجوال · فاتح");
 const board = (vp, theme, l) => scene({ mode: "both", vp, theme }, async ({ page, go, book, shot, errs }) => {
   const read = () => page.evaluate(() => { const f = document.querySelector('[data-role="su-alerts"]'), t = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), w = document.querySelector('[data-idx="UOA"]');
-    return { open: f?.dataset.open, h: Math.round(f?.querySelector(".su-fold-b")?.getBoundingClientRect().height || 0), head: t(f?.querySelector(".su-note")), seg: [...(f?.querySelectorAll("[data-side]") || [])].map(x => t(x) + (x.classList.contains("on") ? "*" : "")).join(), x2: t(f?.querySelector('[data-role="su-alerts-x2"]')),
+    return { open: f?.dataset.open, h: Math.round(f?.querySelector(".su-fold-b")?.getBoundingClientRect().height || 0), head: t(f?.querySelector(".su-note")), seg: [...(f?.querySelectorAll("[data-side]") || [])].map(x => t(x) + (x.classList.contains("on") ? "*" : "")).join(), x2: [...document.querySelectorAll('[data-role="radar-facts"] > div')].map(t).find(x => x.startsWith("بلغ ضعف سعره")) || "",
       rows: [...(f?.querySelectorAll('[data-role="su-alert-row"]') || [])].map(x => [...x.children].filter(c => getComputedStyle(c).display !== "none").map(t).join("|")), day: t(w), why: t(document.querySelector('[data-role="su-uoa-why"]')) }; });
   await go("trade"); const a = await read(); await page.locator('[data-role="su-alerts-open"]').click().catch(() => {}); await sleep(600);
   const b = await read(), f1 = await fit(page); await page.locator('[data-role="su-alerts"]').scrollIntoViewIfNeeded().catch(() => {}); await sleep(250); await shot("alerts"); await page.locator('[data-side="call"]').click().catch(() => {}); await sleep(500); const c = await read();
-  say(a.open === "0" && a.h <= 1 && / · 701$/.test(a.head) && b.open === "1" && b.h > 120 && b.seg === "بيع 370*,شراء 331" && /بلغ ضعف سعره منها 19 /.test(b.x2) && b.rows.length === 2 && /MSFT/.test(b.rows[0]) && /0\.61\|\+47\.5%\|\+157\.0%$/.test(b.rows[0]) && /-66\.7%/.test(b.rows[1])
+  say(a.open === "0" && a.h <= 1 && / · 701$/.test(a.head) && b.open === "1" && b.h > 120 && b.seg === "بيع 370*,شراء 331" && b.x2 === "بلغ ضعف سعره19 من 701" && b.rows.length === 2 && /MSFT/.test(b.rows[0]) && /0\.61\|\+47\.5%\|\+157\.0%$/.test(b.rows[0]) && /-66\.7%/.test(b.rows[1])
     && c.seg === "بيع 370,شراء 331*" && c.rows.length === 1 && /SPY/.test(c.rows[0]) && okFit(f1) && !a.day && !errs.length, `${l}: ٧ «تنبيهات الراصد» مطويّةٌ بعددها، وتُفتح على جهتيها بسعرها الآن وأعلى ما بلغته`, JSON.stringify([a, b, c, f1, errs[0]]));
 });
 await board(PHONE, "dark", "الجوال · داكن");

@@ -2756,9 +2756,12 @@ async def saqr_unusual(limit: int = 200):
 
 @router.get("/saqr/alerts")
 async def saqr_alerts():
-    """‏D1114: تنبيهاتُ الراصد لليوم بجهتيها — أعلاها قيمةً بسعرها الآن وأعلى ما بلغته."""
+    """‏D1114: تنبيهاتُ الراصد لليوم بجهتيها — أعلاها قيمةً بسعرها الآن وأعلى ما بلغته. ‏D1222: وما يتّسع له رصيدُ محفظة صقر بحصّة الصفقة."""
+    from app.services import broker_big as BG
+    from app.services import saqr_trader as T
     from app.services import uoa
-    return success_response(uoa.today())
+    worth = T.equity(T.load("us"))
+    return success_response(uoa.today(cap=round(BG.share(worth) * worth / 100, 2) if worth > 0 else None))
 
 
 @router.get("/saqr/presession")

@@ -64,6 +64,7 @@ fail = 0
 exec(_f[_f.index("def check(ok"):_f.index("def walk(")] + _f[_f.index("class Account:"):_f.index("def run(A,")])       # الحسابُ الوهميُّ وتقويمُه من حارس التدفّق
 check, days_to, at, Account, ledger = (globals()[k] for k in ("check", "days_to", "at", "Account", "ledger"))
 DAY = "2026-12-14"
+SHIPPED, PG.RECORD["firm"] = PG.RECORD["firm"], (86, 96, True, "H281")      # ‏D1221: الخطّةُ موقوفةٌ في البوّابة (‏٨ب) — وهنا آليّتُها، وبها يشتري هدفُ 50٪
 
 
 def walk(seed, last=DAY, n=45, fall=.0, px=600.0):
@@ -358,7 +359,18 @@ check("FM.step()" in job and '_saqr_plans("firm")' in job and 'hour="9-16", minu
 fresh()
 row = next((x for x in PL.board({**SP.load("fast")}, SP.load("cvd"), SP.load("flow"), SP.load("hunt"), PL.firm(FM.load()))["rows"] if x["key"] == "firm"), None)
 rows = {x["id"]: x for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list) for x in v}
-check(row and row["value"] == 250.0 and PG.RECORD["firm"][0] >= 85 and rows["H281"]["status"] == "adopted" and "D1218" in rows["H281"]["ref"], "٨ب وفي لوحة المقارنة، وفرضيّتُه معتمدةٌ في السجلّ", PG.RECORD["firm"][:3])
+PG.RECORD["firm"], keep = SHIPPED, PG.RECORD["firm"]
+A = Account()
+d = go(A, DAY, "15:46", "16:00")
+off, shown = (len(d["rows"]), len(A.log), d["why"]), "firm" in [x["key"] for x in PL.view()["rows"]]
+fresh()
+SP.save("firm", {**SP.load("firm"), "rows": [], "day": None})
+go(A, DAY, "15:46", "15:59", st={**ledger(), "on": True}, who=SP.firm)
+off2 = len(SP.load("firm")["rows"])
+PG.RECORD["firm"] = keep
+check(row and row["value"] == 250.0 and SHIPPED == (76, 88, False, "H281") and off == (0, 0, None) and off2 == 0 and not shown and rows["H281"]["status"] == "rejected" and "D1221" in rows["H281"]["evidence"] and "76" in rows["H281"]["evidence"],
+      "٨ب ‏D1221: موقوفةٌ بفارق السوق الفعليّ — لا تشتري في الموضعين ولا تُعرض، وفرضيّتُها مرفوضةٌ في السجلّ", [SHIPPED, off, off2, shown])
+fresh()
 
 # ٩ ‏D1220: وبهدف ‎+50٪
 atm = FM.contract(ch, 60.0, .025, 4, F5.KIND.deep)

@@ -45,7 +45,7 @@ from app.services.market_data import market_service as M   # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 DAY = "2026-12-28"
-SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt"}, {"big", "goal", "buy", "buy3", "firm", "rng", "dip"}
+SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt", "firm"}, {"big", "goal", "buy", "buy3", "rng", "dip"}
 ASKED = {"firm50"}                                  # ‏D1220: ما أذن به المالكُ باسمه دون المعيار — ولا يُزاد إلا بكلمةٍ مثلِها
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 run = asyncio.run
@@ -63,7 +63,7 @@ def at(hm):
 
 
 # ١
-check({k for k in PG.RECORD if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والخمسُ الباقيةُ موقوفة", sorted(WORKS))
+check({k for k in PG.RECORD if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والستُّ الباقيةُ موقوفة", sorted(WORKS))
 was, PG.OWNER_OK = PG.OWNER_OK, {}
 check(set(was) == ASKED and {k for k in PG.RECORD if PG.allowed(k)} == WORKS and all(PG.RECORD[k][2] for k in ASKED), "١ وما دون المعيار يُشترى بإذن المالك باسمه وحدَه، وهو رابحٌ في كلّ عهد", was)
 PG.OWNER_OK = was
@@ -162,7 +162,7 @@ st = T.load("us")
 v = SP.view(st)
 names = sorted(r["key"] for r in v["plans"]["rows"])
 sl = T._sleeves(st)
-check(names == ["big", "buy", "firm", "goal", "own"] and sorted(r["key"] for r in PL.view()["rows"]) == ["big", "buy", "firm", "firm50", "goal"], "٥ لوحةُ المقارنة للعاملة وحدَها في الموضعين", names)
+check(names == ["big", "buy", "goal", "own"] and sorted(r["key"] for r in PL.view()["rows"]) == ["big", "buy", "firm50", "goal"], "٥ لوحةُ المقارنة للعاملة وحدَها في الموضعين", names)
 check(all(x[k] is None for x in (v, sl) for k in ("fast", "cvd", "flow_put", "hunt")) and all(x[k] for x in (v, sl) for k in ("big", "weekly", "buy")), "٥ ولا لوحةَ لخطّةٍ موقوفةٍ بلا مركز")
 row = {"id": "x", "date": DAY, "contract": "SPY261228P00739000", "symbol": "SPY", "type": "put", "strike": 739.0, "expiry": DAY, "t": None, "qty": 1, "ask": 1.0, "take_x": 0, "stop_x": 0.0, "gat": "15:55", "last_min": 4,
        "opened": at("11:00").isoformat(), "bk": {"state": "open", "fill_px": .9, "fill_qty": 1, "fee_in": 1.2, "filled": at("11:01").isoformat()}}

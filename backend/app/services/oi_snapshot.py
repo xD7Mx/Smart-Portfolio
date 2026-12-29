@@ -73,3 +73,34 @@ async def snap(now: datetime | None = None) -> dict:
         f.write(data)
     os.replace(tmp, path)
     return {"bytes": len(data), "rows": rows, "pruned": prune(today)}
+
+
+def lean(sym: str, day: str, width: dict[str, float]) -> float | None:
+    """‏D1222 · ‏H025: أين تميل العقودُ القائمة قرب السعر — (جاما الكول − جاما البوت) ÷ مجموعهما، لعقود 1–10 أيّامٍ ضمن 2.5٪ من السعر.
+
+    ‏width: الحركةُ المتوقَّعة لكلّ انتهاءٍ من ثمن عقديه عند السعر (نسبةً إليه)، وما لم يُقرأ منها يُمدّ بجذر الأيّام. فوق 0.30 تهدأ الحركة، ودون الصفر تتّسع."""
+    import math
+    from datetime import date
+    try:
+        with gzip.open(os.path.join(_dir(), f"{day}.json.gz"), "rt", encoding="utf-8") as f:
+            z = json.load(f)["syms"].get(sym) or {}
+    except (OSError, ValueError, KeyError):
+        return None
+    width = {e: w for e, w in width.items() if e > day and w > 0}
+    if not width or not z.get("price"):
+        return None
+
+    def age(e: str) -> int:
+        a, b = date.fromisoformat(day), date.fromisoformat(e)
+        return max(1, sum(1 for i in range(1, (b - a).days + 1) if (a + timedelta(days=i)).weekday() < 5))
+    up = dn = 0.0
+    for e, ks in (z.get("exp") or {}).items():
+        if not 1 <= (date.fromisoformat(e) - date.fromisoformat(day)).days <= 10:
+            continue
+        a = e if e in width else max(width)
+        v = width[a] * (age(e) / age(a)) ** .5
+        for k, c, q, *_ in ks:
+            if abs(k / z["price"] - 1) <= .025:
+                g = math.exp(-.5 * (math.log(k / z["price"]) / v) ** 2) / v
+                up, dn = up + g * (c or 0), dn + g * (q or 0)
+    return round((up - dn) / (up + dn), 2) if up + dn else None

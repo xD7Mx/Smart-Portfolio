@@ -48,7 +48,7 @@ NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
 SS.LOOK_S = 0
 REAL = BX.NEED, BX.NIGHTS
-BX.NEED, BX.NIGHTS = 10, 2                            # ‏D1158: العددُ ثلاثون في خمس ليالٍ (‏exam_d1158.py) — وهنا الآليّةُ نفسُها بليلتين
+BX.NEED, BX.NIGHTS, BX.NIGHT, BX.SPARE, BX.WAYS = 10, 2, 5, 0, BX.WAYS[:6]   # ‏D1158 · ‏D1223: العددُ ثلاثون في خمس ليالٍ وتسعةٌ في الليلة (‏exam_d1158.py) — وهنا الآليّةُ نفسُها بليلتين
 fail = 0
 
 

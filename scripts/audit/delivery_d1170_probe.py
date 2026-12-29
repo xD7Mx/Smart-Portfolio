@@ -49,12 +49,12 @@ try:
     st = T.load("own" if T.has_own() else "us")
     v = SP.view(st)
     keys = sorted(r["key"] for r in (v or {"plans": {"rows": []}})["plans"]["rows"])
-    say(keys == ["big", "buy", "firm", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
+    say(keys == ["big", "buy", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
     by = {r["key"]: r for r in (PL.view() or {"rows": []})["rows"]}
     for x in (v or {"plans": {"rows": []}})["plans"]["rows"]:
         print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · عند الوسيط {by[x['key']]['value']:.2f}" if x["key"] in by else f"الرصيد {x['value']:.2f}")
     from app.services import plan_gate as PG
-    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "buy3", "firm", "firm50", "rng", "dip"} and sorted(by) == ["big", "buy", "firm", "firm50", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
+    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "buy3", "firm50", "rng", "dip"} and sorted(by) == ["big", "buy", "firm50", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
     from app.services import broker_cvd as CV
     from app.services import broker_flow as FL
     late = [f"{n}: {len(FL.load()['rows']) if n == 'flow' else len(CV.load()['rows']) + len(CV.load()['pairs'])}" for n in ("flow", "cvd")]

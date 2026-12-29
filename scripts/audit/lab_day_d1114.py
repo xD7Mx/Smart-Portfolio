@@ -151,7 +151,7 @@ B, E = U.today(1), None
 U.load = lambda: {}
 E = U.today()
 check(B["date"] == D and B["put"]["n"] == 2 and B["put"]["x2"] == 2 and [r["symbol"] for r in B["put"]["rows"]] == ["MSFT"] and B["put"]["rows"][0]["now_pct"] == 50.0 and B["call"]["rows"][0]["now_pct"] is None
-      and "ticks" not in B["put"]["rows"][0] and E == {"date": None, "at": None, "put": {"n": 0, "x2": 0, "rows": []}, "call": {"n": 0, "x2": 0, "rows": []}}, "٤د لوحةُ التنبيهات: آخرُ يومٍ حيٍّ بجهتيه والأعلى قيمةً أوّلاً، وبلا تنبيهاتٍ لا رقم", str(B["put"]["rows"])[:200])
+      and "ticks" not in B["put"]["rows"][0] and E["date"] is None and E["at"] is None and E["side"] is None and all(E[k]["n"] == E[k]["x2"] == E[k]["prem"] == 0 and E[k]["rows"] == [] for k in ("put", "call")), "٤د لوحةُ التنبيهات: آخرُ يومٍ حيٍّ بجهتيه والأعلى قيمةً أوّلاً، وبلا تنبيهاتٍ لا رقم", str(B["put"]["rows"])[:200])
 
 # ٥ مهمّةُ البدء والنقطة
 import httpx  # noqa: E402

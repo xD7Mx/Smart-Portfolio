@@ -121,7 +121,7 @@ def shape_chain(res: dict, now: float | None = None) -> dict:
     puts = sorted((_row(o) for o in op.get("puts") or [] if o.get("contractSymbol")), key=lambda r: r["strike"] or 0)
     t0 = op.get("expirationDate")
     return {"symbol": res.get("underlyingSymbol") or q.get("symbol"), "name": q.get("longName") or q.get("shortName"),
-            "price": q.get("regularMarketPrice"), "change_pct": q.get("regularMarketChangePercent"), "currency": q.get("currency") or "USD",
+            "price": q.get("regularMarketPrice"), "open": q.get("regularMarketOpen"), "change_pct": q.get("regularMarketChangePercent"), "currency": q.get("currency") or "USD",
             "expirations": exps, "expiry": int(t0) if isinstance(t0, (int, float)) else (exps[0]["t"] if exps else None),
             "calls": calls, "puts": puts, "delayed": True}
 
