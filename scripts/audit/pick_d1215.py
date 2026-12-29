@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""حارسُ D1215 · D1216 — العقدُ المرشّح يُكتب قبل جلسته ويُحكم عليه بإغلاقها، ومسارُ الجاهزية يُقرأ من دفاتره.
+"""حارسُ D1215 · D1216 — العقدُ المرشّح يُكتب قبل جلسته ويُحكم عليه بإغلاقها، ومسارُ الجاهزية ليس في التطبيق.
 
-المالك 2026-12-29: «كل ما لدينا بيانات سابقة لنتائج تحققت وانتهت للاختبار فقط» · «لنضع له مسار نسبة حتى 100% الجاهزية الكاملة».
+المالك 2026-12-29: «كل ما لدينا بيانات سابقة لنتائج تحققت وانتهت للاختبار فقط». وفيه بعدها: «المسار يكون لدينا هنا وليس في التطبيق».
 
   ١ سطرٌ واحدٌ لكلّ جلسةٍ في دقائق القرار وحدَها، لا يُعدَّل بعد كتابته — ولا ترشيحَ بأثرٍ رجعيّ ولا قبل عطلةٍ طويلة
   ٢ العقدُ عقدُ الخطّة نفسُه: ما اشترته يُرشَّح كما اشترته، ويُنتظر قرارُها حتى دقيقتين قبل الإغلاق
@@ -9,8 +9,7 @@
   ٤ ما يُعرض: حصيلةٌ ممّا حُسم وحدَه، ونجاحُ الاختبار من سجلّ البوّابة، ومع كلّ ترشيحٍ ما اشتُري به
   ٥ والسوقُ مفتوح: ما يُعرض هو ما كان ليُكتب، ومستوى ثالث يومٍ هابطٍ مع مستوى الإشارة
   ٦ لا يشتري ولا يكتب في دفترٍ غير سجلّه، وتعثّرُه لا يكسر اللوحة ولا يعطّل ما بعده في دقائق الإغلاق
-  ٧ الجاهزيةُ متوسّطُ مراحلها، والمرحلةُ متوسّطُ شروطها، ومئةٌ لا تُبلغ إلا باكتمالها كلِّها
-  ٨ وأرقامُها الثابتةُ أرقامُ البوّابة والفرضيات، ولا يفتح الحسابَ الأساسيَّ شيءٌ منها
+  ٧ مسارُ الجاهزية يُقال للمالك في المحادثة ولا يظهر في التطبيق (‏D1216)
 
     python3 scripts/audit/pick_d1215.py
 """
@@ -37,7 +36,6 @@ from app.services import plan_gate as PG            # noqa: E402
 from app.services import saqr_pick as PK            # noqa: E402
 from app.services import saqr_plans as SP           # noqa: E402
 from app.services import saqr_range as RG           # noqa: E402
-from app.services import saqr_ready as RD           # noqa: E402
 from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
 
@@ -209,52 +207,9 @@ us, sa = T._path_view({"market": "us"}), T._path_view({"market": "sa"})
 PK.view = lambda: 1 / 0
 broken = T._path_view({"market": "us"})
 PK.view = keep
-check(set(us) == {"pick", "ready"} and sa == {} and broken == {} and "**_path_view(st)" in src("backend/app/services/saqr_trader.py"), "٦ للأمريكيّ وحدَه، وتعثّرُ قراءته يُسقط لوحتَه لا الشاشة")
+check(set(us) == {"pick"} and sa == {} and broken == {} and "**_path_view(st)" in src("backend/app/services/saqr_trader.py"), "٦ للأمريكيّ وحدَه، وتعثّرُ قراءته يُسقط لوحتَه لا الشاشة")
 
 # ٧
-fresh()
-
-
-def ledger(clean, nights, held):
-    BX.save({**BX.load(), "clean": clean, "nights": nights, "rows": [{"state": "held"}] * held + [{"state": "missed"}]})
-
-
-def picks(n, ok):
-    PK.save({"rows": [{"date": f"2027-01-{i + 1:02d}", "exp": "2027-02-01", "k": 700, "est": .9, "kind": None, "px": 7100.0, "at": "", "end": "", "close": 1.0, "ok": i < ok} for i in range(n)]})
-
-
-ledger(7, [1, 2], 6)
-v = RD.view()
-by = {s["k"]: s for s in v["steps"]}
-items = {i["k"]: i for s in v["steps"] for i in s["items"]}
-check([s["k"] for s in v["steps"]] == ["way", "deal", "exit"] and [s["pct"] for s in v["steps"]] == [58, 48, 41] and v["pct"] == 49, "٧ ليلةَ 2026-12-29: الاتّجاهُ 58 والعقدُ 48 والخروجُ 41، والكلُّ 49٪", [s["pct"] for s in v["steps"]] + [v["pct"]])
-check((items["fill"]["n"], items["paid"]["n"], items["nights"]["n"]) == (13, 7, 2) and items["fill"]["of"] == items["paid"]["of"] == BX.NEED and items["nights"]["of"] == BX.NIGHTS, "٧ وما يتغيّر كلَّ ليلةٍ من دفتر الامتحان نفسِه")
-live = {}
-for n, ok in ((0, 0), (5, 5), (5, 3), (10, 9), (10, 8), (14, 12)):
-    picks(n, ok)
-    live[n, ok] = next(i for i in RD.view()["steps"][0]["items"] if i["k"] == "live")["pct"]
-check(live == {(0, 0): 0, (5, 5): 50, (5, 3): 35, (10, 9): 100, (10, 8): 94, (14, 12): 100}, "٧ والترشيحاتُ بعددها ونجاحها معاً: ما أصاب دون 85٪ ينقص بقدره", live)
-ledger(30, [1, 2, 3, 4, 5], 0)
-picks(12, 11)
-most = RD.view()["pct"]
-old = RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN
-RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN = True, (2, 2), True, (52, 60)
-full = RD.view()["pct"]
-one_less = {}
-for k, v_ in (("ACCEPTS", False), ("REVIEWS", (1, 2)), ("MATCHED", False), ("OFTEN", old[3])):
-    keep = getattr(RD, k)
-    setattr(RD, k, v_)
-    one_less[k] = RD.view()["pct"]
-    setattr(RD, k, keep)
-RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN = old
-check(full == 100 and most < 100 and max(one_less.values()) < 100, "٧ ومئةٌ لا تُبلغ إلا باكتمالها كلِّها: قبولُ الأساسيّ والمراجعةُ والمطابقةُ والانتظامُ معها", (most, one_less, full))
-
-# ٨
-h = {x["id"]: x for x in json.loads(src("docs/saqr_hypotheses.json"))["hypotheses"]}
-test = items["test"]
-check((test["lo"], test["hi"]) == (min(PG.RECORD[k][0] for k in RD.KINDS), max(PG.RECORD[k][1] for k in RD.KINDS)) and test["lo"] >= RD.SURE == 85 and all(PG.allowed(k) for k in RD.KINDS), "٨ نجاحُ الاختبار أضعفُه وأقواه من البوّابة، وأضعفُه لا يقلّ عن معيار المالك", (test["lo"], test["hi"]))
-check(all(f"{x}٪" in h["H277"]["evidence"] for x in RD.OFTEN) and (items["often"]["lo"], items["often"]["pct"]) == (RD.OFTEN[0], round(100 * min(1, RD.OFTEN[0] / RD.HALF))) and h["H276"]["status"] == "rejected" and "‏H276" in src("backend/app/services/saqr_ready.py"), "٨ وانتظامُ الشراء من ‏H277، واتّجاهُ الشركات رُفض في ‏H276 فليس من البنود")
-check("dip" not in RD.KINDS and T.DIP_MAIN == 400 and h["H278"]["status"] == "rejected" and "‏H278" in src("backend/app/services/saqr_ready.py"), "٨ والارتدادُ لا يُحسب للأساسيّ من 250$: لا يعمل فيه دون 400$")
-use = [p.name for p in (ROOT / "backend/app").rglob("*.py") if "saqr_ready" in p.read_text(encoding="utf-8") and p.name not in ("saqr_ready.py", "saqr_pick.py")]
-check(use == ["saqr_trader.py"], "٨ تُعرض ولا يقرؤها غيرُ الشاشة: لا تفتح أمراً ولا حساباً", use)
+gone = [str(p.relative_to(ROOT)) for d in ("backend/app", "frontend/src") for p in (ROOT / d).rglob("*") if p.suffix in (".py", ".ts", ".tsx", ".css") and ("saqr_ready" in (t := p.read_text(encoding="utf-8")) or "الجاهزية للحساب الأساسي" in t)]
+check(not gone, "٧ ومسارُ الجاهزية ليس في التطبيق: يُقال للمالك في المحادثة (‏D1216)", gone)
 sys.exit(1 if fail else 0)

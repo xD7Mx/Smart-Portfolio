@@ -5,7 +5,6 @@ import { Banknote, Check, PieChart, ListChecks, Receipt, Target, Wallet, type Lu
 import type { Session } from "../chart/LiveQuote";
 import { Nominee, TradeDeal } from "./SaqrDeal";
 import { Lead, Plans } from "./SaqrPlans";
-import SaqrReady from "./SaqrReady";
 import { money, smoney, spct, dday, tone, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -113,7 +112,6 @@ export default function SaqrHome({ s, ses, onTrades }: { s: SaqrState; ses?: Ses
         {s.positions.map(p => <TradeDeal key={p.id} p={p} ccy={s.ccy}>{!p.rng && <button type="button" className="su-more" onClick={onTrades} data-role="su-go-manage">إدارة المركز</button>}</TradeDeal>)}
         <Nominee s={s} ses={ses} />
       </div>
-      {s.ready && <SaqrReady r={s.ready} />}
       {s.goals && <Goals g={s.goals} ccy={s.ccy} />}
       <SuCurve pts={s.equity_curve || []} base={s.capital} />
       {s.plans?.big && <Lead d={s.plans.big} m={s.rng} id="su" home usd={usd} susd={susd} />}

@@ -1,10 +1,10 @@
 """‏H269 — ليالٍ أكثرُ بنجاح 85٪ فأكثر (المالك 2026-12-29: «نمط يكتشف عقود ناجحة بنسبة 85%+ … بشرط الاستمرارية»): ليلةُ الإشارة، ومعها الليلةُ التي تلي ثلاثةَ أيّامٍ هابطة.
 
-    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift|rise|bounce]
+    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift|rise|bounce|calm]
 
 ‏nights: كلُّ نوعٍ وحدَه — عقدُ الغد (‏XSPBW) بثمن عرض SPY المسجَّل وفوقه سنتٌ ونصفٌ و2.29$ لكلّ عقد، وعقدا S&P 500 بعرضٍ وطلبٍ مسجَّلين.
 ‏near: الجيران — عددُ الأيّام الهابطة وخطُّ الاتّجاه.   ‏limit: ما يُنفَّذ منها بالسعر الذي يحسبه الخادم وحدِّ أمره.   ‏size: من 250$ في ثلاثة أشهرٍ مخلوطة بحجم الخادم أو بعقدٍ واحد.   ‏shift: كم مرّةً يبلغه المُزاحُ في الزمن.
-‏rise: صعودٌ حادٌّ في يومين دون أعلى إغلاق (‏H279).   ‏bounce: أيّامُ الارتداد بعقد الغد بدل الأسهم (‏H278).
+‏rise: صعودٌ حادٌّ في يومين دون أعلى إغلاق (‏H279).   ‏bounce: أيّامُ الارتداد بعقد الغد بدل الأسهم (‏H278).   ‏calm: حركةُ الغد المتوقَّعةُ من شموع الخمس دقائق أمام المسعَّرة (‏H275).
 المصدر: ‏Philipp D. Dubach، Historic Options Dataset (رخصة MIT). والجاما والمؤسّساتُ من الملفّ العامّ squeezemetrics.com (قراءةُ أمس)."""
 import contextlib
 import csv
@@ -217,5 +217,31 @@ def bounce():
             print(f"{z:+.2f} الارتداد، {nm}: " + " | ".join(cell(one(z)[1], m & ~SIG & ~FAR & e) for _, e in ERA), flush=True)
 
 
+def calm():
+    """يُتوقَّع تقلّبُ الغد من تقلّب اليوم والأسبوع والشهر (انحدارٌ متدحرجٌ على ما سبق وحده)، ثمّ يُقسم على حركة السوق المسعَّرة: أالليلةُ التي يُتوقَّع هدوؤها أنجح؟"""
+    b = pd.read_csv("data/ibkr/SPY.csv.gz")
+    t = pd.to_datetime(b.t, unit="s", utc=True).dt.tz_convert("America/New_York")
+    b = b.assign(d=t.dt.strftime("%Y-%m-%d"), m=t.dt.hour * 60 + t.dt.minute, r=np.log(b.c / b.o) ** 2)
+    b = b[(b.m >= 570) & (b.m < 960)].groupby("d").agg(r=("r", "sum"), o=("o", "first"), c=("c", "last"))
+    tot = (b.r + np.log(b.o / b.c.shift()) ** 2).dropna()
+    Z = np.column_stack([np.ones(len(tot)), np.log(tot), np.log(tot.rolling(5).mean()), np.log(tot.rolling(22).mean()), 100 * np.minimum(np.log(b.c / b.c.shift()), 0).reindex(tot.index).abs()])
+    y, ok, f = np.r_[np.log(tot.to_numpy()[1:]), np.nan], np.isfinite(Z).all(1), np.full(len(tot), np.nan)
+    for i in range(300, len(tot)):
+        if i % 5 == 0:
+            k = np.where(ok[:i - 1] & np.isfinite(y[:i - 1]))[0]
+            w = np.linalg.lstsq(Z[k], y[k], rcond=None)[0]
+            s2 = np.var(y[k] - Z[k] @ w)
+        if ok[i]:
+            f[i] = math.exp((Z[i] @ w + s2 / 2) / 2)
+    see = pd.Series(f, index=tot.index).reindex([str(x) for x in D.d]).to_numpy()
+    paid = np.asarray(L.sg, float) / (1 if np.nanmedian(L.sg) < .05 else 100)
+    size_, rank = pd.Series(np.abs(np.r_[np.log(C[1:] / C[:-1]), np.nan])).rank(), pd.Series(see / paid).rolling(252, min_periods=150).rank(pct=True).to_numpy()
+    print(f"ارتباطُ حركة الغد بتوقّعنا {pd.Series(see).rank().corr(size_):.2f} وبالمسعَّرة {pd.Series(paid).rank().corr(size_):.2f}")
+    rest = ~SIG & ~DIP & ~FAR & HAVE
+    for z in (-1.0, -.75):
+        for a in (0, .2, .4, .6, .8):
+            print(f"{z:+.2f} بقيّةُ الليالي، خُمسُ المتوقَّع إلى المسعَّر {a:.1f}–{a + .2:.1f}: " + " | ".join(cell(one(z)[1], rest & (rank > a) & (rank <= a + .2001) & e) for _, e in ERA[1:]), flush=True)
+
+
 if __name__ == "__main__":
-    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift, "rise": rise, "bounce": bounce, "none": lambda: None}[WHAT]()
+    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift, "rise": rise, "bounce": bounce, "calm": calm, "none": lambda: None}[WHAT]()

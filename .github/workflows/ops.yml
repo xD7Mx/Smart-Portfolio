@@ -510,6 +510,18 @@ jobs:
             ibkr_bars)
               # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم والقياسُ عليه هناك (‏ibkr_measure)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
+              # المالك 2026-12-29 («المضاربُ اليوميّ يحتاج أن يكون القرارُ داخل اليوم نفسِه»): ‏firms-1 إلى ‏firms-4 — شموعُ ثلاث سنواتٍ لأعلى الشركات سيولةً في العقود، سطراً سطراً
+              case "$P" in
+                firms-1) L="NVDA TSLA AAPL AMZN META" ;; firms-2) L="MSFT GOOGL AMD PLTR AVGO" ;; firms-3) L="MSTR COIN NFLX MU INTC" ;; firms-4) L="HOOD ORCL SMCI BABA SOFI" ;; *) L="" ;;
+              esac
+              if [ -n "$L" ]; then
+                mkdir -p "$HOME/ibkr_bars"
+                for S in $L; do
+                  docker exec -i sp_ibgw python - "$S" 3 < scripts/ops/ibkr_bars.py > "$HOME/ibkr_bars/$S.tmp" && [ -s "$HOME/ibkr_bars/$S.tmp" ] && mv "$HOME/ibkr_bars/$S.tmp" "$HOME/ibkr_bars/$S.csv.gz" || { rm -f "$HOME/ibkr_bars/$S.tmp"; echo "✘ $S لم تُقرأ"; }
+                done
+                (cd "$HOME/ibkr_bars" && tar cf "$RUNNER_TEMP/firm-bars.tar" $(for S in $L; do [ -s "$S.csv.gz" ] && echo "$S.csv.gz"; done)) && ls -la "$RUNNER_TEMP/firm-bars.tar"
+                exit 0
+              fi
               # ‏D1098: ‏SPY-old وQQQ-old العشرُ السابقة (2006–2016) — امتحانُ القاعدة على سوقٍ لم تُختَر عليه
               case "$P" in SPY|QQQ|IWM|DIA|TQQQ|SQQQ) END="" ;; SPY-old|QQQ-old) END=2016-12-28 ;; *) echo "رمزٌ غيرُ مقبول: [$P] — SPY · QQQ · IWM · DIA · TQQQ · SQQQ · SPY-old · QQQ-old"; exit 2 ;; esac
               mkdir -p "$HOME/ibkr_bars"
@@ -579,6 +591,14 @@ jobs:
               docker exec "$C" python "/app/scripts/audit/$P" ;;
             *) echo "مهمّةٌ غيرُ معروفة: $T"; exit 2 ;;
           esac
+
+      - name: شموعُ الشركات
+        if: inputs.task == 'ibkr_bars' && startsWith(inputs.probe_name, 'firms-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: firm-bars
+          path: ${{ runner.temp }}/firm-bars.tar
+          retention-days: 1
 
       - name: أرشيفُ العقود
         if: inputs.task == 'ibkr_archive' && inputs.probe_name == 'pack'

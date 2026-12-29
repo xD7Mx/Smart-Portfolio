@@ -40,7 +40,7 @@ if base:
             todo += ["/assets/" + x for x in re.findall(r"[\w\-.]+\.(?:js|css)", body) if re.search(r"-[\w\-]{8}\.(?:js|css)$", x)]
     say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text and "sqb-way" in text and "وتقل الحصة مع نموه" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
-    say(all(x in text for x in ("sj-deal", "su-pick", "الترشيحات قبل الجلسات", "الجاهزية للحساب الأساسي", "بعد ثلاثة أيام هبوط")), "وبطاقةُ العقد بخطواتها ومسارُ الجاهزية في الواجهة المنشورة (‏D1215 · ‏D1216)")
+    say(all(x in text for x in ("sj-deal", "su-pick", "الترشيحات قبل الجلسات", "بعد ثلاثة أيام هبوط")) and "الجاهزية للحساب الأساسي" not in text, "وبطاقةُ العقد بخطواتها في الواجهة المنشورة (‏D1215)، ولا مسارَ جاهزيةٍ فيها (‏D1216)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP
@@ -96,10 +96,8 @@ try:
     from app.scheduler import scheduler as S
     say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)) and callable(getattr(S, "_pick", None)), "والخطواتُ في أعمال المجدول")
     from app.services import saqr_pick as PK
-    from app.services import saqr_ready as RD
-    p, r, seen = PK.view(), RD.view(), T.view("us") or {}
-    say("pick" in seen and "ready" in seen and p["need"] == 10, "العقدُ المرشّحُ يصل الشاشة (‏D1215)", f"كُتب {len(p['rows'])} · حُسم {p['n']} · أصاب {p['ok']}" + (f" · آخرُه {p['rows'][0]['k']} لجلسة {p['rows'][0]['exp']} كُتب {p['rows'][0]['at'][:16]}" if p["rows"] else ""))
-    say(len(r["steps"]) == 3 and 0 < r["pct"] < 100, "ومسارُ الجاهزية (‏D1216)", f"{r['pct']}٪ — " + " · ".join(f"{x['k']} {x['pct']}" for x in r["steps"]))
+    p, seen = PK.view(), T.view("us") or {}
+    say("pick" in seen and p["need"] == 10, "العقدُ المرشّحُ يصل الشاشة (‏D1215)", f"كُتب {len(p['rows'])} · حُسم {p['n']} · أصاب {p['ok']}" + (f" · آخرُه {p['rows'][0]['k']} لجلسة {p['rows'][0]['exp']} كُتب {p['rows'][0]['at'][:16]}" if p["rows"] else ""))
     print("    المستوى الذي دونه ثالثُ يومٍ هابط:", (m.get("next") or {}).get("fall") or "لا")
 except Exception as e:                                           # noqa: BLE001
     say(False, "خططُ محفظة صقر على الخادم", f"{type(e).__name__}: {str(e)[:160]}")

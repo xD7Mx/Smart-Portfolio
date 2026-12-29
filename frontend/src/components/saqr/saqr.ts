@@ -117,7 +117,7 @@ export type SaqrState = {
   replay?: { from: string; to: string; n: number } | null;          // ‏D1120: محفظةُ التجارب على تاريخ السوق
   dip?: DipMeta | null;                                             // ‏D1098
   rng?: RngMeta | null;                                             // ‏D1105
-  pick?: PickView | null; ready?: ReadyView | null;                 // ‏D1215 · ‏D1216
+  pick?: PickView | null;                                           // ‏D1215
   goals?: SGoals | null;
   weeks?: SWeek[];                                                  // ‏D1104
   trend?: TrendMeta | null;
@@ -177,9 +177,6 @@ export type FastView = { n: number; value: number; start: number; goal: number; 
 /* ‏D1215: ترشيحُ كلّ جلسةٍ كما كُتب قبلها وما أغلقت عنده، ومعه أمرُ الخطّة إن اشترته؛ و‏test نجاحُ نوع ليلته في الاختبار (أدنى العهود وأعلاها) */
 export type PickRow = { date: string; exp: string; k: number; px: number; at: string; kind: "strong" | "dip" | null; close: number | null; ok: boolean | null; buy: FastView["rows"][number] | null };
 export type PickView = { n: number; ok: number; need: number; test: Record<"strong" | "dip", [number, number]>; rows: PickRow[] };
-/* ‏D1216: مسارُ الجاهزية للحساب الأساسيّ — ثلاثُ مراحلَ بنسبها، ولكلّ مرحلةٍ شروطُها وما أُنجز منها */
-export type ReadyItem = { k: string; n: number; of: number; pct: number; lo?: number; hi?: number; ok?: number };
-export type ReadyView = { pct: number; steps: { k: "way" | "deal" | "exit"; pct: number; items: ReadyItem[] }[] };
 /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر من بدايته ونتائجُه، ونتيجةُ بوتات الأحمر وحدَها، وآخرُ أوامر اللونين (‏paid ما عاد من الأمر كلِّه بالدولار) */
 export type CvdView = { n: number; start: number; value: number; green: { n: number; wins: number; pl: number }; red: { n: number; wins: number; pl: number }; why: string | null;
   past: { n: number; end: string; value: number | null; how: string }[];

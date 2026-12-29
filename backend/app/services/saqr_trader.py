@@ -2797,13 +2797,12 @@ def _plans(st: dict) -> dict | None:
 
 
 def _path_view(st: dict) -> dict:
-    """‏D1215 · ‏D1216: العقدُ المرشّح ومسارُ الجاهزية — لمحفظة صقر الأمريكية وحدها، وتعثّرُ قراءتهما لا يكسر اللوحة."""
+    """‏D1215: العقدُ المرشّح — لمحفظة صقر الأمريكية وحدها، وتعثّرُ قراءته لا يكسر اللوحة."""
     if st.get("market", "us") != "us":
         return {}
     try:
         from app.services import saqr_pick as PK
-        from app.services import saqr_ready as RD
-        return {"pick": PK.view(), "ready": RD.view()}
+        return {"pick": PK.view()}
     except Exception as e:                                        # noqa: BLE001
         logger.warning("صقر/العقدُ المرشّح: {}", type(e).__name__)
         return {}
