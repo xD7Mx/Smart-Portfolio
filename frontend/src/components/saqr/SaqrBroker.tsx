@@ -11,7 +11,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type DrillIdx, type SleeveAgg } from "./saqr";
+import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type BkEnd, type DrillIdx, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -64,6 +64,28 @@ const tag = (ref: string | null) => {
   const k = r.split(":")[1] || "";
   return <span className="sq-pill s-closed sqb-tag" data-role="sqb-tag">{TAGS[k] ?? "المختبر"}</span>;
 };
+
+/* ‏D1211 (المالك 2026-12-29: «وجدت الخسارة هل هي مقصودة»): العقدُ المنتهي بما دفعه ونتيجتِه — وكان يظهر «بيع 0$» كأنّ أحداً باعه */
+function Ended({ rows, usd, susd }: { rows: BkEnd[]; usd: (v: number) => string; susd: (v: number) => string }) {
+  return (
+    <section className="bk-panel" data-role="sqb-ended">
+      <header className="su-h"><h3>العقود المنتهية</h3></header>
+      <ul className="bk-rows">
+        {rows.map((r, i) => {
+          const d = isoDay(r.expiry), paid = r.pay == null ? <NA /> : r.pay ? <>دفع <Num v={usd(r.pay)} /></> : "لم يدفع";
+          return (
+            <li key={`e-${i}`} className="bk-row">
+              <Idx />
+              <span><b>{title(r.w ? { ...r, sym: "XSPBW", right: "C" } : r)}</b>
+                <small>{r.w ? "عقدان معاً" : isBin(r) ? "عقد نطاق" : "عقد خيار"}{d && <> · {dayMonth(d)}</>}{r.qty > 1 && <> · الكمية <Num v={`${r.qty}`} /></>}</small></span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{paid}</small></> : <><b>{paid}</b>{!!r.pay && r.of != null && r.pay < r.of && <small>من <Num v={usd(r.of)} /></small>}</>}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /* ‏D1071 · ‏D1072: الحصص — نتائجُها من تنفيذات IBKR (حصّةُ صقر بجانب محفظته المقيسة، وحصصُ المختبر بقاعدتها) */
 function Sleeve({ name, a, susd }: { name: string; a: SleeveAgg; susd: (v: number) => string }) {
@@ -264,7 +286,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
             <div data-role="sqb-fig" data-k="cash"><dt>النقد</dt><dd>{fig(cash)}</dd></div>
             <div data-role="sqb-fig" data-k="power"><dt>القوّة الشرائية</dt><dd>{fig(sm?.BuyingPower)}</dd></div>
             <div data-role="sqb-fig" data-k="unreal"><dt>غير المحقّق</dt><dd>{pl(snap.pnl?.unreal ?? sm?.UnrealizedPnL)}</dd></div>
-            <div data-role="sqb-fig" data-k="real"><dt>المحقّق</dt><dd>{pl(snap.pnl?.real ?? sm?.RealizedPnL)}</dd></div>
+            <div data-role="sqb-fig" data-k="real"><dt>المحقّق</dt><dd>{pl(snap.pnl ? snap.pnl.real : sm?.RealizedPnL)}</dd></div>
           </dl>
         </section>
       )}
@@ -320,6 +342,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
             </ul>
           ) : <p className="su-empty">لا توجد أوامر معلّقة حالياً.</p>}
         </section>
+        {!!snap.ended?.length && <Ended rows={snap.ended} usd={usd} susd={susd} />}
         <section className="bk-panel" data-role="sqb-today">
           <header className="su-h"><h3>تنفيذات اليوم</h3></header>
           {snap.fills.length > 0 ? (

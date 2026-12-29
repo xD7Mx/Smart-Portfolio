@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+import time
+
 import httpx
 
 from app.core.config import settings
@@ -147,13 +149,17 @@ async def hold(on: bool) -> tuple[dict | None, str | None]:
 _LAST: dict = {}
 # ‏D1129: والتطبيقُ ينتظر الجوابَ ثلاثين ثانية (‏api.ts) — فاللقطةُ التي تتأخّر عن هذا تُستبدل بآخر قراءةٍ بوقتها قبل أن ينقطع هو
 VIEW_WAIT = 18.0
+ANSWER = 25.0                    # ‏D1211: وما يُقرأ بعد اللقطة من بقيّة الصبر — والجوابُ كلُّه قبل أن ينقطع التطبيق
 
 
 async def view() -> dict:
     """حالُ الربط ولقطةُ الحساب معاً — لصقر الأمريكيّ (‏/market/saqr/broker، للمالك وحده)."""
+    from app.services.broker_ended import settled
+    t0 = time.monotonic()
     h = await health()
     snap, err = (await snapshot(VIEW_WAIT)) if h.get("connected") else (None, h.get("err"))
     if snap is not None:
+        snap = await settled(snap, min(6.0, ANSWER - (time.monotonic() - t0)))   # ‏D1211
         _LAST["snap"] = snap
     stale = None if snap is not None or not h.get("linked") else _LAST.get("snap")
     return {"linked": h.get("linked", False), "connected": bool(h.get("connected")) and snap is not None,

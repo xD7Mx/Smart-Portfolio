@@ -22,6 +22,8 @@ if s.get("paper") and str(s.get("account") or "").startswith("DU"):       # ال
         print("  ينتظر:", o.get("ref"), o.get("side"), o.get("sym"), o.get("sec"), o.get("strike") or "", o.get("right") or "", o.get("expiry") or "", "·", o.get("type"), o.get("lmt"), "·", o.get("status"))
     for f in s.get("fills") or []:
         print("  نُفّذ:", f.get("t"), f.get("ref"), f.get("side"), f.get("qty"), f.get("sym"), f.get("sec"), f.get("strike") or "", f.get("right") or "", "·", f.get("px"), "· العمولة", f.get("fee"))
+    for r in s.get("ended") or []:                                       # ‏D1211: ما انتهى بإغلاق يومه بما دفعه
+        print("  انتهى:", r["expiry"], r["sym"], r["strike"], r["right"], "· العرض", r["w"], "· دفع", r["pay"], "من", r["of"], "· النتيجة", r["pl"])
     for p in s.get("positions") or []:
         print("  يملك:", p.get("qty"), p.get("sym"), p.get("sec"), p.get("strike") or "", p.get("right") or "", p.get("expiry") or "", "· الكلفة", p.get("avg"), "· السعر", p.get("px"))
     from app.services import broker_hunt as HU     # noqa: E402

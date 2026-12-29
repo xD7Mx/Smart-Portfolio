@@ -98,6 +98,8 @@ const SNAP = { account: "DU•••30", paper: true, ccy: "USD", at: iso(now - 
   history: [{ ...OPT, side: "BUY", qty: 2, type: "LMT", lmt: 0.52, status: "Filled", filled: 2, avg: 0.51, ref: "saqr:main:f1:in", t: iso(now - 3600e3) },
     { ...OPT, side: "BUY", qty: 1, type: "LMT", lmt: 0.4, status: "Cancelled", filled: 0, avg: null, ref: "saqr:f0", t: iso(now - 7200e3) },
     { sym: "XSP", sec: "BAG", ccy: "USD", side: "BUY", qty: 1, type: "LMT", lmt: -0.05, status: "Filled", filled: 1, avg: -0.12, ref: "saqr:test:idx-2026-12-22-a:in", t: iso(now - 86400e3) }] };
+const over = (k, o) => ({ sym: "XSP", sec: "OPT", right: "P", strike: k, expiry: "20261228", mult: 100, local: null, qty: 1, w: 1, of: 100, pay: 100, pl: null, ...o });
+const ENDED = [over(737, { sym: "XSPBW", right: "C", w: 0, pl: 27.73 }), over(739), over(741, { w: 6, of: 600, pay: 450 }), over(742, { pay: 0 })];
 const VIEWS = {
   off: { linked: false, connected: false, snapshot: null, stale: null, err: "غير مربوط", health: {} },
   live: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { readonly: true, since: iso(now - 3600e3) } },
@@ -111,6 +113,9 @@ const VIEWS = {
   steady: { linked: true, connected: true, snapshot: SNAP, stale: null, err: null, health: { live: false, readonly: false } },
   miss: { linked: true, connected: false, snapshot: null, stale: SNAP, err: "ReadTimeout", health: { linked: true, connected: false, err: "ReadTimeout" } },
   swing: { linked: true, connected: true, snapshot: { ...SNAP, summary: { ...SNAP.summary, NetLiquidation: 998112.4 }, pnl: { ...SNAP.pnl, daily: -11234.56 } }, stale: null, err: null, health: { readonly: false } },
+  /* ‏D1211: عقودٌ انتهت بإغلاق يومها — ربح، وزوجٌ دُفع كلُّه، وأعرضُ دُفع بعضُه، وزوجٌ لم يدفع؛ ثمّ لم يُعرف إغلاقُها بعد */
+  over: { linked: true, connected: true, snapshot: { ...SNAP, pnl: { daily: 22.51, unreal: -8.24, real: 27.73 }, ended: ENDED }, stale: null, err: null, health: { readonly: false } },
+  unk: { linked: true, connected: true, snapshot: { ...SNAP, pnl: { daily: null, unreal: -8.24, real: null }, ended: [{ ...ENDED[0], pay: null, pl: null }] }, stale: null, err: null, health: { readonly: false } },
   /* ‏D1069: وسيطٌ أقدمُ من ‏D1067 — لقطةٌ بلا سجلٍّ ولا ربحِ يوم */
   old: { linked: true, connected: true, snapshot: (({ pnl, history, ...rest }) => rest)(SNAP), stale: null, err: null, health: { readonly: true } },
 };
@@ -228,6 +233,21 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     empty: !!document.querySelector('[data-role="sqb-history-empty"]'), daily: document.querySelector('[data-role="sqb-pnl"]')?.textContent?.trim() || "" }));
   say(o.na === "سجلّ الأوامر غير متوفّر." && !o.empty && o.daily === "غير متوفّر",
     `${label}: ٥ج ‏D1069 وسيطٌ بلا سجلٍّ ⇒ «غير متوفّر» لا «لا توجد أوامر سابقة»، وربحُ اليوم الغائبُ «غير متوفّر»`, `${o.na} · ${o.daily}`);
+
+  /* ‏D1211 (المالك 2026-12-29: «وجدت الخسارة هل هي مقصودة»): العقدُ المنتهي بما دفعه لا «بيع 0$»، وما لم يُعرف «غير متوفّر» لا صفرٌ من الملخّص */
+  const ended = async m => { await open(m); const f = await see(); await to("trade");
+    return { real: f.figs.real, daily: f.daily, ...await page.evaluate(() => { const c = document.querySelector('[data-role="sqb-ended"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(), z = c ? [...c.querySelectorAll("*")].filter(e => !e.childElementCount && e.textContent.trim()) : [];
+      return { head: c ? t(c.querySelector("header")) : "", rows: c ? [...c.querySelectorAll("li")].map(t) : [], fills: t(document.querySelector('[data-role="sqb-fills"]')), first: !!c && !!(c.compareDocumentPosition(document.querySelector('[data-role="sqb-today"]')) & 4),
+        good: c ? c.querySelector("li b.pos") !== null : false, align: c ? getComputedStyle(c).textAlign : "", font: Math.min(99, ...z.map(e => parseFloat(getComputedStyle(e).fontSize))), over: Math.max(c ? c.scrollWidth - c.clientWidth : 0, document.documentElement.scrollWidth - document.documentElement.clientWidth) }; }) }; };
+  const e1 = await ended("over");
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-ended-${theme}.png` }).catch(() => {});
+  say(e1.head === "العقود المنتهية" && e1.first && e1.rows.length === 4 && /^S&P 500 عند 7,370 فأعلى\s*عقد نطاق · 28 ديسمبر\s*\+\$27\.73\s*دفع \$100\.00$/.test(e1.rows[0]) && /^S&P 500 عند 7,390 فأعلى\s*عقدان معاً · 28 ديسمبر\s*دفع \$100\.00$/.test(e1.rows[1])
+      && /عند 7,410 فأعلى.*دفع \$450\.00\s*من \$600\.00$/.test(e1.rows[2]) && /عند 7,420 فأعلى.*لم يدفع$/.test(e1.rows[3]) && e1.good && !/بيع ·|\$0\.00/.test(e1.fills) && /\+\$27\.73/.test(e1.real) && e1.daily === "+$22.51",
+    `${label}: ٥د ‏D1211 العقدُ المنتهي بما دفعه ونتيجتِه، والمحقّقُ وربحُ اليوم بهما — ولا «بيع 0$»`, `${e1.rows.join(" ‖ ")} · ${e1.real} · ${e1.daily}`);
+  say(e1.align === "right" && e1.font >= 9.5 && e1.over <= 1, `${label}: ٥ه ‏D1211 يمين، ولا فيض، وأصغرُ خطٍّ ≥ 9.5px`, `${e1.align} · ${e1.font} · ${e1.over}`);
+  const e2 = await ended("unk");
+  say(e2.rows.length === 1 && /غير متوفّر$/.test(e2.rows[0]) && !/لم يدفع/.test(e2.rows[0]) && /غير متوفّر/.test(e2.real) && e2.daily === "غير متوفّر",
+    `${label}: ٥و ‏D1211 لم يُعرف إغلاقُه بعد ⇒ «غير متوفّر» في صفّه ورقميه، لا خسارةٌ ولا صفر`, `${e2.rows} · ${e2.real} · ${e2.daily}`);
 
   /* ‏D1071 · ‏D1072: الحصصُ ومفتاحُ الأوامر وعلامةُ صقر */
   await open("live"); await to("trade");

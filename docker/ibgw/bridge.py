@@ -368,6 +368,7 @@ class Link:
         self.one = asyncio.Lock()                      # ‏D1112: أمرٌ بعد أمر — فلا يسبق طلبٌ ثانٍ تسجيلَ الأوّل
         self.ask = asyncio.Lock()                      # ‏D1181: سؤالُ المراكز واحدٌ بعد واحد — فالثاني في ‏ib_async يُضيع جوابَ الأوّل
         self.told = 0.0                                # ‏D1181: متى طُلب ملخّصُ المراكز من جديد
+        self.over: dict = {}                           # ‏D1211: ما انتهى بإغلاق يومه — وما قيّدته IBKR عليه وحده
         self.climbs: list = []                         # ‏D1178: ما يتدرّج سعرُه الآن
         self.moved: dict = {}                          # ‏D1178: ما عُدّل سعرُه من الأوامر، وما طُلب إلغاؤه
         self.cut: set = set()
@@ -396,6 +397,7 @@ class Link:
             self.ib.disconnect()
             return
         self.refused, self.since, self.err = False, time.time(), ""
+        self.over = {}                                  # ‏D1211: اشتراكاتُ الاتّصال السابق انتهت معه
         _drop(ASKED)                                    # ‏D1101: تمّ الدخول — فالإعادةُ بعده في الحال
         try:   # ‏D1067: ربحُ اليوم كما تحسبه IBKR — اشتراكٌ يتحدّث وحده ما دام الاتّصال
             self.pnl = self.ib.reqPnL(self.accts[0])
@@ -703,6 +705,19 @@ class Link:
         await asyncio.sleep(1.0)
         return 200, {"cancelled": n}
 
+    async def _ended(self, fills: list, acct: str) -> dict:
+        """‏D1211 (المالك 2026-12-29: «وجدت الخسارة هل هي مقصودة»): العقدُ المنتهي يخرج بتنفيذٍ سعرُه صفرٌ بلا علامة أمر، وحقُّه يُدفع
+        نقداً خارج ربح اليوم — فيُقال كم قيّدت IBKR عليه وحده: رقمٌ، أو None إن لم يدخل في يومها، ولا يُقال شيءٌ قبل أن يصل جوابُها."""
+        ids = {f.contract.conId for f in fills if f.contract.secType == "OPT" and not f.execution.orderRef and f.execution.price == 0}
+        new = [i for i in ids if i not in self.over]
+        for i in new:
+            self.over[i] = self.ib.reqPnLSingle(acct, "", i)
+        for _ in range(20 if new else 0):              # الجوابُ في أقلَّ من ثانية، وما تأخّر يصل مع اللقطة التالية
+            if all(num(self.over[i].value) is not None for i in new):
+                break
+            await asyncio.sleep(0.1)
+        return {i: num(self.over[i].realizedPnL) for i in ids if num(self.over[i].value) is not None}
+
     async def snapshot(self) -> dict | None:
         if not self.connected():
             return None
@@ -725,13 +740,18 @@ class Link:
         fills = await asyncio.wait_for(ib.reqExecutionsAsync(), 15)
         # ‏D1140: ما يعود به الطلبُ نسخٌ جديدةٌ بعمولةٍ فارغة (صفرٌ بلا معرّف)، والعمولةُ حين تصل تُكتب في التنفيذ المحفوظ وحده — فتُقرأ منه، والفارغةُ لم تصل بعد لا صفر
         seen = {f.execution.execId: f.commissionReport for f in list(ib.fills())}
+        try:
+            over = await self._ended(fills, acct)
+        except Exception:                              # خبرٌ للعرض وحده — لا تسقط به لقطةٌ تُقيَّد منها الأوامر
+            over = {}
         fl = []
         for f in fills:
             e = f.execution
             cr = seen.get(e.execId) or f.commissionReport
             fl.append({**_contract(f.contract), "t": e.time.isoformat() if e.time else None, "side": e.side,
                        "qty": num(e.shares), "px": num(e.price), "ref": e.orderRef or None, "exec": e.execId,
-                       "fee": num(cr.commission) if cr and cr.execId else None})
+                       "fee": num(cr.commission) if cr and cr.execId else None,
+                       **({"rpnl": over[f.contract.conId]} if not e.orderRef and e.price == 0 and f.contract.conId in over else {})})
         pn = self.pnl
         pnl = {"daily": num(getattr(pn, "dailyPnL", None)), "unreal": num(getattr(pn, "unrealizedPnL", None)),
                "real": num(getattr(pn, "realizedPnL", None))}
