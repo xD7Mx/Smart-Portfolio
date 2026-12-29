@@ -5,6 +5,7 @@ import { Check, Radar } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import Fold from "./SaqrFold";
+import { NIGHT, Nights } from "./SaqrDeal";
 import { optionTitle, dayMonth } from "../../lib/options";
 import { money, rngLevels, smoney, spct, tone, type BigView, type CvdView, type FastView, type GoalView, type HuntView, type PlansView, type RngMeta, type SaqrState, type Sleeves } from "./saqr";
 
@@ -14,7 +15,6 @@ export const Idx = () => <CompanyLogo symbol="^GSPC" size={38} />;
 type Cash = { usd: (v: number) => string; susd: (v: number) => string };
 /* ‏D1176: كلُّ خطّةٍ مطويّةٌ على رصيدها في الموضعين، و‏bare لمحفظة صقر: أسعارُها محسوبةٌ لا منفَّذة */
 const Box = ({ role, name, of, children }: { role: string; name: ReactNode; of?: ReactNode; children: ReactNode }) => <Fold title={name} note={of} role={role}><div className="su-plan">{children}</div></Fold>;
-export const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
 
 /* ‏D1131 (المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… يقتنص عقوداً وتنجح بكلّ ثقة»): صيدُ رادارنا على الحساب التجريبيّ — عقدٌ كلَّ يومٍ على شركة، بثمنه وما بِيع به */
 const HUNT: Record<string, string> = { new: "قيد الإرسال", sent: "قيد الشراء", open: "مفتوح", exits: "مفتوح", "open-noexit": "مفتوح", closing: "قيد البيع", unfilled: "لم يُشترَ", skipped: "فات وقته", error: "لم يكتمل" };
@@ -71,21 +71,7 @@ function Cvd({ d, usd, susd, role, bare }: Cash & { d: CvdView; role: string; ba
 
 /* ‏D1154 (المالك 2026-12-24: «شغّل الخطة السريعة على الحساب التجريبي»): مالُ الدورة بين بدايتها وهدفها، وجلساتُها الباقية، وآخرُ أوامرها ونتائجُ ما قبلها */
 const ENDED: Record<string, string> = { goal: "بلغت الهدف", out: "نفد رصيدها", time: "انتهت جلساتها", lost: "انقطع الاتصال" };
-/* أوامرُ عقدَي المؤشّر ليلةً ليلة، ونتائجُ الدورات السابقة — للخطّة السريعة وخطّة الأهداف */
-function Nights({ rows, usd, susd, role, bare }: Cash & { rows: FastView["rows"]; role: string; bare?: boolean }) {
-  return rows.length > 0 ? (
-      <ul className="bk-rows" data-role={`${role}s`}>
-        {rows.map(r => (
-          <li key={r.date + (r.by || "")} className="bk-row" data-state={r.state}>
-            <Idx />
-            <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
-              <small>جلسة {dayMonth(r.exp)}{r.by && <> · إشارة <Num v={r.by} /></>}{r.px != null && <> · {bare ? "الكلفة المحسوبة" : "الكلفة"} <Num v={usd(r.px * 100 * r.qty)} /></>}</small></span>
-            <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
-          </li>
-        ))}
-      </ul>
-  ) : null;
-}
+/* نتائجُ الدورات السابقة — للخطّة السريعة وخطّة الأهداف. وأوامرُها ليلةً ليلةً ببطاقة ‏D1215 */
 function Rounds({ d, usd }: { d: Pick<FastView, "past" | "start">; usd: Cash["usd"] }) {
   return d.past.length > 0 ? (
       <ul className="bk-rows" data-role="sqb-rounds">
@@ -104,7 +90,7 @@ function Fast({ d, usd, susd, role, bare }: Cash & { d: FastView; role: string; 
     <Box role={role} name="الخطة السريعة" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.goal)} /></>}>
       <div className="bk-run" role="img" aria-label={`رصيد الخطة ${usd(d.value)} من هدف ${usd(d.goal)}`}>
         <i style={{ transform: `scaleX(${at})` }} /><em style={{ insetInlineStart: `${(d.start / d.goal) * 100}%` }} /></div>
-      <Nights rows={d.rows} usd={usd} susd={susd} role={role} bare={bare} />
+      <Nights rows={d.rows} usd={usd} susd={susd} role={role} bare={bare} every />
       <Rounds d={d} usd={usd} />
       <p className="su-exit">{d.why || (d.on ? <>الدورة <Num v={`${d.n}`} />: بقيت <Num v={`${d.left}`} /> من <Num v={`${d.days}`} /> جلسة لبلوغ الهدف.</> : <>تبدأ الدورة <Num v={`${d.n}`} /> برصيد <Num v={usd(d.start)} /> قبيل إغلاق الجلسة القادمة.</>)}</p>
     </Box>
@@ -164,9 +150,9 @@ function BigLog({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string;
 function Way({ d, m, usd, role }: { d: BigView; m?: RngMeta | null; usd: Cash["usd"]; role: string }) {
   const r = d.rows[0], at = r?.state === "held" ? 3 : r?.state === "sent" || r?.state === "retry" ? 2 : 1, lv = rngLevels(m), spx = <Num v="S&P 500" />;
   const steps: [string, ReactNode][] = [
-    ["الإشارة", at > 1 ? "تحققت" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : <>{lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="20" /> جلسة</>}{d.lead && <>، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة</>}</>],
-    ["الشراء", at === 3 ? <>عقدان بـ<Num v={usd((r.px || 0) * 100 * r.qty)} /></> : at === 2 ? NIGHT[r.state] : <>عقدان بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر{d.ladder && "، وتقل الحصة مع نموه"}، قبيل إغلاق {lv?.next && lv.day ? <>جلسة {dayMonth(lv.day)}</> : "الجلسة"}{d.lead && <>، وبـ<Num v={`${Math.round(d.lead * 100)}%`} /> نهاراً</>}</>],
-    ["الحسم", at === 3 ? <>ربح كامل عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى، بإغلاق {dayMonth(r.exp)}</> : d.lead ? "بإغلاق الجلسة التالية، والنهاري بإغلاق يومه" : "بإغلاق الجلسة التالية"],
+    ["الترشيح", at > 1 ? "تحققت الإشارة" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : <>{lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="20" /> جلسة</>}{d.lead && <>، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة</>}</>],
+    ["الدخول", at === 3 ? <>عقدان بـ<Num v={usd((r.px || 0) * 100 * r.qty)} /></> : at === 2 ? NIGHT[r.state] : <>عقدان بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر{d.ladder && "، وتقل الحصة مع نموه"}، قبيل إغلاق {lv?.next && lv.day ? <>جلسة {dayMonth(lv.day)}</> : "الجلسة"}{d.lead && <>، وبـ<Num v={`${Math.round(d.lead * 100)}%`} /> نهاراً</>}</>],
+    ["الخروج", at === 3 ? <>ربح كامل عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى، بإغلاق {dayMonth(r.exp)}</> : d.lead ? "بإغلاق الجلسة التالية، والنهاري بإغلاق يومه" : "بإغلاق الجلسة التالية"],
   ];
   return (
     <ol className="sqb-way" data-role={`${role}-way`} data-at={at}>
@@ -207,7 +193,7 @@ function Buy({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
     <Box role={role} name="خطة عقد الغد" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
       <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
-      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتشتري بنصف المبلغ إذا ارتفع مؤشر الخوف <Num v="VIX" /> في ذلك اليوم، وتُحسب بعمولة الحساب الأساسي.</>}</p>
+      <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتشتري بنصف المبلغ إذا ارتفع مؤشر الخوف <Num v="VIX" /> في ذلك اليوم، وعقداً واحداً بعد ثلاثة أيام هبوط متتالية والسوق صاعد. وتُحسب بعمولة الحساب الأساسي.</>}</p>
     </Box>
   );
 }

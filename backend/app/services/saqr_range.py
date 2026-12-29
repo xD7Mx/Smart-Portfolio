@@ -734,6 +734,9 @@ async def look(st: dict, now: datetime) -> None:
     if d and isinstance(d["seen"], (int, float)):
         w = watch(d["closes"])
         meta.update(px=round(float(d["seen"]), 2), line=round(w["line"], 2), avg=round(w["avg"], 2), top=round(w["top"], 2))
+        from app.services import broker_buy as BU                  # ‏D1215: والعقدُ المرشّحُ لو كان القرارُ الآن، وما دونه ثالثُ يومٍ هابط (‏D1214)
+        from app.services import saqr_pick as PK
+        meta.update(soon=PK.soon(d, now), fall=(low := BU.fall(d["closes"])) and round(low, 2))
 
 
 def levels_due(st: dict, now: datetime) -> bool:
@@ -761,9 +764,11 @@ async def levels(now: datetime) -> dict | None:
         need.append(_next_day(need[-1], -1))
     if px is None or len(hist) < SMA_N + 50 or any(x.isoformat() not in hist for x in need):
         return None
-    w = watch([hist[x] for x in sorted(hist)] + [px])
+    from app.services.broker_buy import fall
+    closes = [hist[x] for x in sorted(hist)] + [px]
+    w, low = watch(closes), fall(closes)
     return {"from": last.isoformat(), "date": nxt.isoformat(), "skip": PAIR and far(nxt.isoformat(), _next_day(nxt, 1).isoformat()), "at": (nxt_end + timedelta(minutes=FROM_M)).astimezone(RY).strftime("%H:%M"), "px": round(px, 2),
-            "line": round(w["line"], 2), "avg": round(w["avg"], 2), "top": round(w["top"], 2)}
+            "line": round(w["line"], 2), "avg": round(w["avg"], 2), "top": round(w["top"], 2), "fall": low and round(low, 2)}
 
 
 def view(st: dict) -> dict | None:

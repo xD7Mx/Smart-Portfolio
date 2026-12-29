@@ -45,7 +45,7 @@ from app.services.market_data import market_service as M   # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 DAY = "2026-12-28"
-SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt"}, {"big", "goal", "buy", "rng", "dip"}
+SHIPPED, STOPPED, WORKS = PG.allowed, {"green", "red", "fast", "flow", "hunt"}, {"big", "goal", "buy", "buy3", "rng", "dip"}
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 run = asyncio.run
 fail = 0
@@ -64,6 +64,8 @@ def at(hm):
 # ١
 check({k for k in PG.RECORD if PG.allowed(k)} == WORKS and set(PG.RECORD) == STOPPED | WORKS and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والخمسُ الباقيةُ موقوفة", sorted(WORKS))
 check(not PG.allowed("new-plan") and not PG.allowed(""), "١ وخطّةٌ بلا سجلٍّ لا تشتري")
+new = {k: PG.RECORD[k][0] for k in WORKS - {"big", "goal", "buy", "rng", "dip"}}
+check(new and min(new.values()) >= 85, "١ وما أُضيف منذ 2026-12-29 نجاحُه 85٪ فأكثر في كلّ عهد (معيارُ المالك)", new)
 keys = {"cvd": ("green", "red")}
 need = {x for k in SP.OWNER for x in keys.get(k, (k,))} | {m.group(1) for p in (ROOT / "backend/app/services").glob("broker_*.py") for m in re.finditer(r'"sleeve": "(\w+)"', p.read_text(encoding="utf-8")) if m.group(1) not in ("cvd", "main")}         # ‏main دفترُ محفظة صقر نفسِها، ومساراتُه في السطر التالي
 check(need <= set(PG.RECORD), "١ ولكلّ دفترٍ يشتري في الحسابين سجلُّه", sorted(need - set(PG.RECORD)) or len(need))

@@ -90,7 +90,7 @@ def board(d: dict) -> dict:
 
 def told(rows: list[dict]) -> list[dict]:
     """آخرُ خمسة أوامرَ كما تعرضها الشاشة."""
-    return [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl"), **({"by": r["by"]} if r.get("by") else {})} for r in rows[:-6:-1]]
+    return [{"date": r["date"], "exp": r["exp"], "k": r["k"] * 10, "w": r["w"], "qty": r["qty"], "state": r["state"], "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl"), **{k: r[k] for k in ("by", "kind") if r.get(k)}} for r in rows[:-6:-1]]
 
 
 def halted(me=_ME) -> list[str]:
@@ -277,11 +277,17 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime], me=_ME)
     await _send(d, r, me)
 
 
+def ends(day) -> str:
+    """إغلاقُ تلك الجلسة من تقويمها."""
+    from app.services import saqr_trader as T
+    from app.services.market_session import NY
+    return T.us_clock(datetime.combine(day, datetime.min.time(), NY) + timedelta(hours=12))[1].isoformat()
+
+
 def row(d: dict, g: dict, x: dict, now: datetime, nxt, clock: tuple[datetime, datetime], **more) -> dict:
     """سطرُ أمر الليلة في الدفتر: عقداه وجلستُهما وما قُرئ ساعةَ القرار."""
-    from app.services import saqr_trader as T
     return {**g, "n": d["n"], "date": RG._today(now), "close": clock[1].isoformat(), "exp": nxt.isoformat(), "right": "P", **more,
-            "end": T.us_clock(datetime.combine(nxt, datetime.min.time(), clock[1].tzinfo) + timedelta(hours=12))[1].isoformat(), "spx": round(x["px"], 2), "vol": round(x["vol"], 2)}
+            "end": ends(nxt), "spx": round(x["px"], 2), "vol": round(x["vol"], 2)}
 
 
 def worth_of(d: dict, px: float) -> float:

@@ -508,6 +508,15 @@ async def _saqr_plans(step: str):
         logger.error(f"خططُ محفظة صقر ({step}): {type(e).__name__} {e}")
 
 
+async def _pick():
+    """‏D1215: ترشيحُ الجلسة القادمة يُكتب بعد قرار الخطط، وما انتهت جلستُه يُحكم عليه — في محاولةٍ مستقلّة، ولا يشتري شيئاً."""
+    try:
+        from app.services import saqr_pick as PK
+        await PK.tick()
+    except Exception as e:
+        logger.error(f"العقدُ المرشّح: {type(e).__name__} {e}")
+
+
 async def _hunt(step: str):
     """‏D1131: صيدُ العقود الرخيصة على الحساب التجريبيّ — ‏seek بعد كلّ مسحٍ للرادار و‏tick بعد كلّ دورةٍ لصقر، في محاولةٍ مستقلّة."""
     try:
@@ -614,6 +623,7 @@ async def job_saqr_auction():
     await _big_plan()
     await _buy_plan()
     await _saqr_plans("night")
+    await _pick()
     await _saqr_lab("auction")
     await job_saqr_levels()
 

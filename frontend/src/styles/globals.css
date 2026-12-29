@@ -5762,6 +5762,22 @@ button.in-clear:not(:disabled) { transition: opacity .18s ease, transform .2s cu
 .sj-hold { height: 4px; border-radius: 4px; background: var(--hairline); overflow: hidden; }
 .sj-hold > i { display: block; height: 100%; border-radius: inherit; background: var(--brand-ink); transition: width .6s var(--ease-out); }
 .sj-empty { padding: 18px 14px; font-size: 13px; color: var(--ink-muted); }
+/* ‏D1215: بطاقةُ العقد في محفظة صقر الأمريكية وخططها — الخطواتُ نفسُها داخل بطاقة المركز، والنصُّ يلتفّ ولا يُقصّ */
+.sj-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; } .sj-list:empty { display: none; } .sj-one { white-space: nowrap; } .sj-ln { display: block; }
+.su-pos.sj-deal { padding-bottom: 16px; } .sj-deal > .su-fold { margin-bottom: -16px; } .sj-deal > .su-more { margin: auto 0 -8px; } .sq-pill.s-pick { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); }
+.sj-dh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; } button.sj-dh { grid-template-columns: auto minmax(0, 1fr) auto auto; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; text-align: right; cursor: pointer; }
+button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 4px; } button.sj-dh[aria-expanded="true"] .su-row-i { transform: rotate(180deg); }
+.sj-deal .su-pos-t { min-width: 0; } .sj-deal .su-pos-t b { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 17px; } .sj-deal .su-pl b { font-size: 21px; } .sj-deal .su-pl small { white-space: nowrap; }
+.sj-deal .sj-steps { gap: 10px; } .sj-deal .sj-step::before { inset-inline-end: -10px; } .sj-deal .sj-step:not([data-state="done"])::before { background: var(--track); } .sj-deal .sj-step[data-state="next"] .sj-dot { border-color: color-mix(in srgb, var(--ink-muted) 45%, transparent); } .sj-deal .sj-main { white-space: normal; overflow: visible; line-height: 1.5; font-size: 13.5px; } .sj-deal .sj-sub { font-size: 11.5px; font-weight: 600; }
+.sj-deal .su-det { margin-top: -14px; transition: grid-template-rows .34s cubic-bezier(.2,.8,.2,1), opacity .26s ease, visibility .34s, margin-top .34s cubic-bezier(.2,.8,.2,1); } .sj-deal .su-det[data-open="1"] { margin-top: 0; } .sj-deal .su-det .su-facts { padding: 12px 0 8px; border-top: 1px solid var(--hairline); } .sj-deal .su-det .su-exit { padding-bottom: 0; }
+.sj-nights { list-style: none; margin: 0; padding: 0; } .sj-nights > li + li { border-top: 1px solid var(--hairline); }
+.su-pos.sj-deal.flat { gap: 12px; padding: 14px 0; border: 0; border-radius: 0; background: none; animation: none; } .sj-deal.flat .su-pos-t b { font-size: 15px; } .sj-deal.flat .su-pl b { font-size: 16px; }
+/* ‏D1216: مسارُ الجاهزية — سطرٌ بنسبته وشريطه، ومراحلُه عموداً على الهاتف وثلاثةً على العريض */
+.sr > .su-fold { border-top: 0; } .sr-p { font-size: 17px; font-weight: 900; color: var(--ink); } .sr .su-goal-b > i { background: var(--brand-ink); }
+.sr-in { display: grid; gap: 18px; padding: 18px 0 4px; } .sr-step { min-width: 0; } .sr-step header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 10px; } .sr-step header b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.sr-step ul { list-style: none; margin: 8px 0 0; padding: 0; } .sr-step li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 6px 0; font-size: 13px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .sr-step li b { font-weight: 800; color: var(--ink); text-align: end; }
+.sr-step li > i { width: 18px; height: 18px; margin-top: 1px; display: grid; place-items: center; border: 1.5px solid var(--hairline); border-radius: 50%; } .sr-step li[data-on="1"] > i { border-color: var(--pos-ink); background: var(--pos-ink); color: var(--surface); }
+@media (min-width: 900px) { .sr-in { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
 @media (prefers-reduced-motion: reduce) {
   .sj-card { animation: none; }
   .sj-step::before, .sj-dot, .sj-hold > i { transition: none; }

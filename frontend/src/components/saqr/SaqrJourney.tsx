@@ -3,10 +3,11 @@
    فالتبويبُ الأوّل بطاقةٌ لكلّ صفقةٍ من قاعدة الاتّجاه (‏D1025) بمراحلها الثلاث، وسطرُ حالٍ واحد؛ وما سواه في التبويبات الأخرى كما هو. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Check, Play, Pause } from "lucide-react";
+import { Play, Pause } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { money, smoney, spct, dday, tone, sharesOf, type SaqrState, type SPos, type SClosed, type TrendPick } from "./saqr";
 import { PATH_NAMES, pathOf } from "./SaqrPerf";
+import { Steps, type Step } from "./SaqrDeal";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const EXIT_DTE = 2;      // ‏D1025: الخروجُ قبل الانتهاء بيومين
@@ -15,23 +16,6 @@ const DAY = 86_400_000;
 /** يومُ الخروج المقرَّر: الانتهاءُ ناقصَ يومين */
 const exitDay = (expiry?: string | null) => (expiry ? new Date(new Date(expiry + "T12:00:00Z").getTime() - EXIT_DTE * DAY).toISOString() : null);
 const title = (sym: string, strike: number | null | undefined) => `${sym} ${strike ?? ""}`.trim();
-
-type Step = { k: "pick" | "entry" | "exit"; label: string; state: "done" | "now" | "next"; main: ReactNode; sub?: ReactNode };
-
-function Steps({ steps }: { steps: Step[] }) {
-  return (
-    <ol className="sj-steps" data-role="sj-steps">
-      {steps.map(x => (
-        <li key={x.k} className="sj-step" data-state={x.state} data-step={x.k}>
-          <span className="sj-dot" aria-hidden>{x.state === "done" ? <Check size={12} strokeWidth={3} /> : null}</span>
-          <span className="sj-lab">{x.label}</span>
-          <span className="sj-main">{x.main}</span>
-          {x.sub && <span className="sj-sub">{x.sub}</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function TradeCard({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolean; usd: (v: number | null | undefined, d?: number) => string;
   susd: (v: number | null | undefined, d?: number) => string }) {

@@ -62,7 +62,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
   const busy = !!s?.running?.on || run.isPending;
   const works = ready && !s.stopped && s.on && (["dip", "rng", "trend", "fwd", "gap", "vol", "auto"] as const).some(k => !!(s.settings as any)?.[k]);
   const pane: Record<UsTab, () => ReactNode> = {
-    dash: () => <SaqrHome s={s!} onTrades={() => pick("trade")} />,
+    dash: () => <SaqrHome s={s!} ses={ses} onTrades={() => pick("trade")} />,
     trade: () => <SaqrTrades s={s!} owner={owner} ses={ses} />,
     /* والأساسيُّ لا يعمل فيه إلا العقدُ اليوميُّ والارتداد (‏D1133)، فما يُرفض فيه من خياراتٍ إضافيةٍ لا يُعرض؛ والمتوقّفُ لمخالفة حسابه يبدأ بخطوة حلّه */
     rules: () => {

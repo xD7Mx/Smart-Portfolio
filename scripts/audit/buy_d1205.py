@@ -11,6 +11,7 @@
   ٦ محفظةُ صقر بالقرار نفسِه، وتصل الشاشةَ في الموضعين
   ٧ وأرقامُها أرقامُ الفرضية وملفِّ قياسها
   ٨ ‏D1209: ليلةٌ صعد فيها مؤشّرُ الخوف — أو لم يُقرأ — بنصف المبلغ، والتي لم يصعد فيها بمبلغها، في الدفترين معاً
+  ٩ ‏D1214: ليلةُ ثالثِ إغلاقٍ هابطٍ فأكثر فوق متوسّط 200 يوم بعقدٍ واحدٍ لا غير، بسجلّها وحدَها في البوّابة، في الدفترين معاً
 
     python3 scripts/audit/buy_d1205.py
 """
@@ -109,7 +110,7 @@ STRONG, KEEP = [5000 + i * .5 for i in range(320)], (RG.read, RG.close_of)
 D0 = "2026-12-28"
 
 
-def run(A, start, path, st=None, strong=True, before=None, copy=False, extra=0, fear=-.01):          # noqa: F811
+def run(A, start, path, st=None, strong=True, before=None, copy=False, extra=0, fear=-.01, closes=None):          # noqa: F811
     for f in ("broker_buy.json", "plan_buy.json"):
         if os.path.exists(p := os.path.join(_SB, "saqr", f)):
             os.remove(p)
@@ -123,7 +124,7 @@ def run(A, start, path, st=None, strong=True, before=None, copy=False, extra=0, 
         st["rng_meta"] = {"date": day, "done": True}
 
         async def read(now, end=None, px=px):
-            return {"closes": STRONG if strong else [9000.0] * 320, "px": px + extra, "seen": px, "vol": A.vol, "fear": fear}, ""
+            return {"closes": closes or (STRONG if strong else [9000.0] * 320), "px": px + extra, "seen": px, "vol": A.vol, "fear": fear}, ""
 
         async def close_of(d, end, now):
             return days.get(d)
@@ -165,8 +166,8 @@ for vol in (7.0, 11.0, 16.0, 24.0, 40.0):
                     if err or o["sec"] != "BIN" or o["side"] != "BUY" or o["right"] != "C" or "low" in o:
                         bad.append(("رُدّ", o, err))
 check(not bad and n == 300, f"١ {n} حالة: الحدُّ على حركةٍ كاملةٍ تحت السعر، والعددُ ما تتّسع له الحصّةُ والنقد، وكلُّ أمرٍ شراءٌ واحدُ العقد تقبله البوّابة", bad[:2])
-code = re.sub(r'""".*?"""|#.*', "", src("backend/app/services/broker_buy.py"), flags=re.S)
-check(not re.findall(r"SELL|sell|\"low\"|T\.save|BM\.|telegram|notify", code), "١ ولا بيعَ في ملفّها ولا كتابةَ في محفظة صقر")
+code = re.sub(r'""".*?"""|#[^\n]*', "", src("backend/app/services/broker_buy.py"), flags=re.S)
+check("async def decide(" in code and not re.findall(r"SELL|sell|\"low\"|T\.save|BM\.|telegram|notify", code), "١ ولا بيعَ في ملفّها ولا كتابةَ في محفظة صقر")
 
 # ٢
 A = Account()
@@ -222,7 +223,7 @@ key = lambda b: [(r["date"], r["k"], r["w"], r["qty"], r["fee"]) for r in b["row
 check(key(d) and key(c)[0] == key(d)[0] and os.path.exists(os.path.join(_SB, "saqr", "plan_buy.json")), "٦ نسخةُ محفظة صقر بالقرار والعمولة نفسِهما في دفترها", (key(c)[0], len(key(c)), len(key(d))))
 v, lb = SP.view({**T.load(), "market": "us"}), PL.view()
 b = v["buy"]
-check(b["value"] == BU.total(c) and b["start"] == 250 and b["rate"] == [1.6, 3.0] and any(r["key"] == "buy" for r in v["plans"]["rows"]) and any(r["key"] == "buy" for r in lb["rows"]) and BU.view()["rows"] and "buy" in SP.OWNER, "٦ وسطرُها في لوحتَي المقارنة", {k: b[k] for k in ("value", "share", "week", "pct")})
+check(b["value"] == BU.total(c) and b["start"] == 250 and b["rate"] == [1.4, 3.8] and any(r["key"] == "buy" for r in v["plans"]["rows"]) and any(r["key"] == "buy" for r in lb["rows"]) and BU.view()["rows"] and "buy" in SP.OWNER, "٦ وسطرُها في لوحتَي المقارنة", {k: b[k] for k in ("value", "share", "week", "pct")})
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job, one = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")], sch[sch.index("async def _buy_plan"):sch.index("async def _big_plan")]
@@ -252,6 +253,36 @@ for name, f in (("نزل", -.03), ("صعد", .04), ("لم يُقرأ", None)):
 RG.read, RG.close_of = KEEP
 check(got["نزل"][0] == got["نزل"][2] > got["صعد"][0] == got["صعد"][2] == got["لم يُقرأ"][0] and got["نزل"][1] == 1 and got["صعد"][1] == got["لم يُقرأ"][1] == .5, "٨ وفي الليلة نفسِها ينقص أمرُ الوسيط ونسخةُ محفظة صقر معاً", got)
 fs = src("scripts/research/saqr_paths/fear_size.py")
-check(h["H257"]["status"] == "adopted" and h["H257"]["ref"] == ["D1209"] and all(x in h["H257"]["evidence"] for x in ("‎+1.6 ‖ ‎+3.0٪", "21 ‖ 14٪", "Dubach")) and BU.RATE == (1.6, 3.0) and "BU.HALF" in fs and "fear_size.py" in h["H257"]["path"]
-      and "BU.size" not in src("backend/app/services/broker_big.py") and "إذا ارتفع مؤشر الخوف" in ui, "٨ والرقمُ المعروضُ رقمُ قياسها، والقاعدةُ الأكبر على حالها")
+check(h["H257"]["status"] == "adopted" and h["H257"]["ref"] == ["D1209"] and all(x in h["H257"]["evidence"] for x in ("‎+1.6 ‖ ‎+3.0٪", "21 ‖ 14٪", "Dubach")) and "BU.HALF" in fs and "fear_size.py" in h["H257"]["path"]
+      and "BU.size" not in src("backend/app/services/broker_big.py") and "إذا ارتفع مؤشر الخوف" in ui, "٨ ورقمُها رقمُ قياسها، والقاعدةُ الأكبر على حالها")
+
+# ٩ ‏D1214
+UP = [6000 + 5 * i for i in range(317)]                               # متوسّطُ 200 يومٍ نحو 7,080
+two, one, flat, low = UP + [7560.0, 7520.0, 7480.0], UP + [7520.0, 7560.0, 7480.0], UP + [7560.0, 7480.0, 7480.0], [9000.0] * 317 + [7560.0, 7520.0, 7480.0]
+kinds = {"ثالثُ هابط": (two, 7450.0), "رابعُ هابط": (UP[:-1] + [7600.0] + two[-3:], 7450.0), "لم يهبط اليوم": (two, 7481.0), "كإغلاق أمس": (two, 7480.0), "ثانيه": (one, 7450.0), "يومان متساويان": (flat, 7450.0), "دون متوسّط 200": (low, 7450.0), "نزل دونه اليوم": (two, 7000.0), "ليلةُ إشارة": (UP + [7560.0, 7520.0, 7480.0], 7700.0)}
+said = {k: BU.kind(*v) for k, v in kinds.items()}
+check(said == {"ثالثُ هابط": "dip", "رابعُ هابط": "dip", "ليلةُ إشارة": "strong", **{k: None for k in ("لم يهبط اليوم", "كإغلاق أمس", "ثانيه", "يومان متساويان", "دون متوسّط 200", "نزل دونه اليوم")}}, "٩ نوعُ الليلة: ثالثُ إغلاقٍ هابطٍ على التوالي فأكثر فوق متوسّط 200 يوم، وما سواه لا يُشترى", said)
+check(BU.fall(two) == 7480.0 and BU.fall(one) is BU.fall(flat) is BU.fall(low) is None, "٩ ومستواها الذي يُعرض قبل الجلسة إغلاقُ أمس")
+size1 = []
+for vol in (9.0, 14.0, 22.0):
+    for worth in (95, 250, 990, 3000):
+        g = BU.pick(worth, worth, 7450.0, vol, 0.0, BU.NEAR)
+        size1.append((g["qty"], g["k"] == math.floor(745 * math.exp(-.75 * .9 * vol / 100 / math.sqrt(252)) + 1e-9), g["w"], g["cap"] == min(.96, round(g["est"] + .04, 2))))
+check(set(size1) == {(1, True, 0, True)} and BU.pick(90, 40, 7450.0, 14.0, 0.0, BU.NEAR) is None, "٩ عقدٌ واحدٌ مهما كبر الرصيد، حدُّه على ثلاثة أرباع الحركة، ولا شراءَ بما لا يكفيه النقد")
+A = Account()
+d = run(A, D0, [7450, 7460], closes=two, copy=True, fear=.05)
+r, c = d["rows"][0], SP.load("buy")["rows"][0]
+want = ("dip", 1, False, 0.0, "done")
+check((r["kind"], r["qty"], r["strong"], r["part"], r["state"]) == want == (c["kind"], c["qty"], c["strong"], c["part"], c["state"]) and r["k"] == c["k"] and r["fee"] == 2.29 and len({o["ref"] for o, _ in A.log if o["ref"].startswith("saqr:buy:2026-12-28")}) == 1 and FA.told(d["rows"])[-1]["kind"] == "dip",
+      "٩ تُشترى وتُحسم في حساب الوسيط ومحفظة صقر معاً، ويصل نوعُها الشاشةَ", (r["k"], r["qty"], r["px"], r["paid"], r["pl"]))
+keep, PG.RECORD["buy3"] = PG.RECORD["buy3"], (79, 92, True, "H269")
+A = Account()
+d = run(A, D0, [7450], closes=two, copy=True)
+shut = (len(A.log), d["why"], len(SP.load("buy")["rows"]), BU.kind(UP + [7560.0, 7520.0, 7480.0], 7700.0))
+PG.RECORD["buy3"] = keep
+RG.read, RG.close_of = KEEP
+check(shut == (0, "لا إشارة شراء الليلة.", 0, "strong"), "٩ ونزولُ نجاحها دون حدّ البوّابة يوقفها وحدَها، وليلةُ الإشارة على حالها", shut)
+sn = src("scripts/research/saqr_paths/steady_nights.py")
+check(PG.RECORD["buy3"][3] == "H269" and h["H269"]["status"] == "adopted" and h["H269"]["ref"] == ["D1214"] and all(x in h["H269"]["evidence"] for x in ("‎+1.4 ‖ ‎+3.8٪", "13 · 33 · 44", "Dubach")) and BU.RATE == (1.4, 3.8) and (BU.STREAK, BU.NEAR) == (3, .75)
+      and "(RUN >= 3) & (C > MA) & ~SIG & ~FAR" in sn and "بعد ثلاثة أيام هبوط متتالية" in ui, "٩ وما قيس هو ما يعمل، والرقمُ المعروضُ رقمُ قياسه")
 sys.exit(1 if fail else 0)

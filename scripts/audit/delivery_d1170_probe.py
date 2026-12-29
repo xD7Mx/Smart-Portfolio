@@ -40,6 +40,7 @@ if base:
             todo += ["/assets/" + x for x in re.findall(r"[\w\-.]+\.(?:js|css)", body) if re.search(r"-[\w\-]{8}\.(?:js|css)$", x)]
     say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text and "sqb-way" in text and "وتقل الحصة مع نموه" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
+    say(all(x in text for x in ("sj-deal", "su-pick", "الترشيحات قبل الجلسات", "الجاهزية للحساب الأساسي", "بعد ثلاثة أيام هبوط")), "وبطاقةُ العقد بخطواتها ومسارُ الجاهزية في الواجهة المنشورة (‏D1215 · ‏D1216)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP
@@ -52,7 +53,7 @@ try:
     for x in (v or {"plans": {"rows": []}})["plans"]["rows"]:
         print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · عند الوسيط {by[x['key']]['value']:.2f}" if x["key"] in by else f"الرصيد {x['value']:.2f}")
     from app.services import plan_gate as PG
-    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "rng", "dip"} and sorted(by) == ["big", "buy", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
+    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "buy3", "rng", "dip"} and sorted(by) == ["big", "buy", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
     from app.services import broker_cvd as CV
     from app.services import broker_flow as FL
     late = [f"{n}: {len(FL.load()['rows']) if n == 'flow' else len(CV.load()['rows']) + len(CV.load()['pairs'])}" for n in ("flow", "cvd")]
@@ -70,8 +71,10 @@ try:
     from app.services import broker_buy as BU
     u = BU.view()
     g = BU.pick(250, 250, 7430.93, 11.2)
-    say(bool(u) and u["start"] == 250 and u["rate"] == [1.6, 3.0] and (BU.size(-.01), BU.size(.01), BU.size(None)) == (1.0, .5, .5) and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
+    say(bool(u) and u["start"] == 250 and u["rate"] == [1.4, 3.8] and (BU.size(-.01), BU.size(.01), BU.size(None)) == (1.0, .5, .5) and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
         "خطّةُ عقد الغد (‏D1205): شراءٌ بلا بيع عقد، ونصفُ المبلغ متى صعد مؤشّرُ الخوف (‏D1209) · الوسيط ومحفظة صقر", u and {**g, "الرصيد": u["value"], "السبب": u["why"]})
+    up = [6000 + 5 * i for i in range(317)] + [7560.0, 7520.0, 7480.0]
+    say((BU.kind(up, 7450.0), BU.kind(up, 7490.0), BU.kind(up, 7700.0)) == ("dip", None, "strong") and BU.pick(3000, 3000, 7450.0, 14.0, 0.0, BU.NEAR)["qty"] == 1, "وليلةُ ثالث إغلاقٍ هابطٍ بعقدٍ واحد (‏D1214)")
     say([round(BG.share(w), 2) for w in (250, 500, 1000, 5000, 10000)] == [.85, .6, .4, .2, .1] and len((b or {}).get("ladder") or []) == 5, "وتقلّ الحصّةُ كلّما كبر الرصيد (‏D1186)", b and b["share"])
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)
@@ -91,7 +94,13 @@ try:
     say(callable(getattr(BX, "_ahead", None)) and callable(getattr(FA, "_chase", None)) and SS.chase(g, {"px": 7452.0, "vol": 11.0}, 250.0) > SS.chase(g, None, 250.0) == .85,
         "وما قد لا يُنفَّذ من أوامر الامتحان يخرج آخراً، وحدُّ أوامر الخطط يلحق بالمؤشّر (‏D1213)")
     from app.scheduler import scheduler as S
-    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)), "والخطواتُ في أعمال المجدول")
+    say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)) and callable(getattr(S, "_pick", None)), "والخطواتُ في أعمال المجدول")
+    from app.services import saqr_pick as PK
+    from app.services import saqr_ready as RD
+    p, r, seen = PK.view(), RD.view(), T.view("us") or {}
+    say("pick" in seen and "ready" in seen and p["need"] == 10, "العقدُ المرشّحُ يصل الشاشة (‏D1215)", f"كُتب {len(p['rows'])} · حُسم {p['n']} · أصاب {p['ok']}" + (f" · آخرُه {p['rows'][0]['k']} لجلسة {p['rows'][0]['exp']} كُتب {p['rows'][0]['at'][:16]}" if p["rows"] else ""))
+    say(len(r["steps"]) == 3 and 0 < r["pct"] < 100, "ومسارُ الجاهزية (‏D1216)", f"{r['pct']}٪ — " + " · ".join(f"{x['k']} {x['pct']}" for x in r["steps"]))
+    print("    المستوى الذي دونه ثالثُ يومٍ هابط:", (m.get("next") or {}).get("fall") or "لا")
 except Exception as e:                                           # noqa: BLE001
     say(False, "خططُ محفظة صقر على الخادم", f"{type(e).__name__}: {str(e)[:160]}")
 print("النتيجة:", "سليم" if not bad else f"{bad} لم يجتز")

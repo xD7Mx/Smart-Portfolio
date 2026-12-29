@@ -1,10 +1,12 @@
 /* ══ ‏D1104 «المحفظة» في صقر الأمريكيّ ══ (المالك 2026-12-22: «واجهةٌ بسيطةٌ جديدةٌ ونظيفةٌ وواضحة» و«لا يكاد يمرّ يومٌ أو نهايةُ أسبوعٍ إلا وبنسبةٍ
-   خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ منحناها منذ بدايتها، ثمّ مقياسُ المالك نفسُه: لونُ كلّ أسبوعٍ بعائده، ثمّ ستّةُ أرقامٍ لا غير. */
+   خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ عقودُها ببطاقة ‏D1215 ومسارُ الجاهزية، ثمّ أهدافُها ومنحناها منذ بدايتها، ثمّ مقياسُ المالك نفسُه: لونُ كلّ أسبوعٍ بعائده، ثمّ ستّةُ أرقامٍ لا غير. */
 import { useMemo, type ReactNode } from "react";
-import { Banknote, Check, PieChart, ChevronLeft, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
-import CompanyLogo from "../common/CompanyLogo";
+import { Banknote, Check, PieChart, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
+import type { Session } from "../chart/LiveQuote";
+import { Nominee, TradeDeal } from "./SaqrDeal";
 import { Lead, Plans } from "./SaqrPlans";
-import { money, smoney, spct, dday, tone, sharesOf, SPX, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
+import SaqrReady from "./SaqrReady";
+import { money, smoney, spct, dday, tone, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
@@ -96,7 +98,7 @@ export function Weeks({ rows }: { rows: SWeek[] }) {
 /* ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر أيقوناتٍ مثل محفظة الوسيط لإعطاء هويّةٍ بصريةٍ أجمل»): لكلّ رقمٍ أيقونتُه، ولكلّ مركزٍ شعارُ أصله */
 const Fact = ({ I, k, children }: { I: LucideIcon; k: string; children: ReactNode }) => <div><span className="bk-ic" aria-hidden><I size={18} /></span><dt>{k}</dt><dd>{children}</dd></div>;
 
-export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () => void }) {
+export default function SaqrHome({ s, ses, onTrades }: { s: SaqrState; ses?: Session; onTrades: () => void }) {
   const usd = money(s.ccy), susd = smoney(s.ccy), net = s.equity - s.capital;
   const val = s.positions.reduce((a, p) => a + (p.value || 0), 0);
   return (
@@ -106,15 +108,14 @@ export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () =
         <div className="su-val-n" data-role="su-net"><span className="su-lab">صافي الربح منذ <Num v={dday(s.started)} /></span>
           <b className={tone(net)}><Num v={susd(net)} /> <Num v={spct(s.pl_pct)} className="su-sub" /></b></div>
       </section>
+      {/* ‏D1215 (المالك 2026-12-29: «ويكون شكل العقد بالمحفظة في التطبيق العقد المرشح ثم الدخول ثم الخروج»): ما هو مفتوحٌ وما رُشّح أوّلُ ما يُرى */}
+      <div className="sj-list" data-role="su-contracts">
+        {s.positions.map(p => <TradeDeal key={p.id} p={p} ccy={s.ccy}>{!p.rng && <button type="button" className="su-more" onClick={onTrades} data-role="su-go-manage">إدارة المركز</button>}</TradeDeal>)}
+        <Nominee s={s} ses={ses} />
+      </div>
+      {s.ready && <SaqrReady r={s.ready} />}
       {s.goals && <Goals g={s.goals} ccy={s.ccy} />}
       <SuCurve pts={s.equity_curve || []} base={s.capital} />
-      {s.positions.map(p => (
-        <button key={p.id} type="button" className="su-openrow" onClick={onTrades} data-role="su-openrow">
-          <CompanyLogo symbol={p.rng ? "^GSPC" : p.symbol} size={36} /><b><Num v={p.rng ? SPX : p.symbol} /></b>
-          <span className="su-note">{p.rng ? p.name : p.kind === "stock" ? <>{sharesOf(p.qty)[0] && <><Num v={sharesOf(p.qty)[0]} /> </>}{sharesOf(p.qty)[1]}</> : <><Num v={`${p.qty}`} /> عقد</>} · مركز مفتوح</span>
-          <b className={"su-end " + tone(p.pl)}><Num v={susd(p.pl)} /> <Num v={spct(p.pl_pct)} className="su-sub" /></b><ChevronLeft size={16} aria-hidden className="su-go" />
-        </button>
-      ))}
       {s.plans?.big && <Lead d={s.plans.big} m={s.rng} id="su" home usd={usd} susd={susd} />}
       {s.plans && <Plans d={s.plans.plans} by={s.sleeves?.plans ?? null} usd={usd} susd={susd} role="su-plans" />}
       <Weeks rows={s.weeks || []} />

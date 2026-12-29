@@ -37,7 +37,8 @@ export type DipMeta = { date?: string; at?: string; next_at?: string; err?: stri
 /* ‏D1105: ما ينتظره النطاقُ اليوميّ — إغلاقُ S&P 500 ومستوى شرائه، وما فعله قرارُ الليلة، وأمرُه، ومستوى الجلسة القادمة */
 export type RngMeta = { date?: string; at?: string; err?: string | null; why?: string; done?: boolean;
   do?: "none" | "busy" | "small" | "tired" | "holiday" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
-  next?: { from: string; date: string; skip?: boolean; at: string; px: number; line: number; avg: number; top: number } | null;
+  next?: { from: string; date: string; skip?: boolean; at: string; px: number; line: number; avg: number; top: number; fall?: number | null } | null;
+  soon?: { k: number; est: number; kind: "strong" | "dip" | null } | null; fall?: number | null;   // ‏D1215: ما كان ليُرشَّح لو كان القرارُ الآن · ‏D1214: ما دونه ثالثُ إغلاقٍ هابط
   last?: { date: string; px: number; in: boolean; pl: number; name: string } | null;
   order?: { qty: number; name: string; exp: string; cost: number } | null };
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
@@ -116,6 +117,7 @@ export type SaqrState = {
   replay?: { from: string; to: string; n: number } | null;          // ‏D1120: محفظةُ التجارب على تاريخ السوق
   dip?: DipMeta | null;                                             // ‏D1098
   rng?: RngMeta | null;                                             // ‏D1105
+  pick?: PickView | null; ready?: ReadyView | null;                 // ‏D1215 · ‏D1216
   goals?: SGoals | null;
   weeks?: SWeek[];                                                  // ‏D1104
   trend?: TrendMeta | null;
@@ -171,7 +173,13 @@ export type HuntView = { n: number; wins: number; pl: number; off?: string | nul
 /* ‏D1154: الخطّةُ السريعة — مالُ الدورة وهدفُها وجلساتُها الباقية، وآخرُ أوامرها (العقدان معاً، والثمنُ للعقدين الواحدين)، ونتائجُ ما قبلها */
 export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
   past: { n: number; end: string; value: number | null; how: string }[];
-  rows: { date: string; exp: string; k: number; w: number; qty: number; state: string; px: number | null; paid: number | null; pl: number | null; by?: string }[] };
+  rows: { date: string; exp: string; k: number; w: number; qty: number; state: string; px: number | null; paid: number | null; pl: number | null; by?: string; kind?: "strong" | "dip" }[] };
+/* ‏D1215: ترشيحُ كلّ جلسةٍ كما كُتب قبلها وما أغلقت عنده، ومعه أمرُ الخطّة إن اشترته؛ و‏test نجاحُ نوع ليلته في الاختبار (أدنى العهود وأعلاها) */
+export type PickRow = { date: string; exp: string; k: number; px: number; at: string; kind: "strong" | "dip" | null; close: number | null; ok: boolean | null; buy: FastView["rows"][number] | null };
+export type PickView = { n: number; ok: number; need: number; test: Record<"strong" | "dip", [number, number]>; rows: PickRow[] };
+/* ‏D1216: مسارُ الجاهزية للحساب الأساسيّ — ثلاثُ مراحلَ بنسبها، ولكلّ مرحلةٍ شروطُها وما أُنجز منها */
+export type ReadyItem = { k: string; n: number; of: number; pct: number; lo?: number; hi?: number; ok?: number };
+export type ReadyView = { pct: number; steps: { k: "way" | "deal" | "exit"; pct: number; items: ReadyItem[] }[] };
 /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر من بدايته ونتائجُه، ونتيجةُ بوتات الأحمر وحدَها، وآخرُ أوامر اللونين (‏paid ما عاد من الأمر كلِّه بالدولار) */
 export type CvdView = { n: number; start: number; value: number; green: { n: number; wins: number; pl: number }; red: { n: number; wins: number; pl: number }; why: string | null;
   past: { n: number; end: string; value: number | null; how: string }[];
@@ -253,10 +261,10 @@ export function dipLevels(dm?: DipMeta | null): { idx: Record<string, DipIdx>; a
 }
 /* ‏D1105: مستوى شراء النطاق — للجلسة القادمة متى حُسب بعد الإغلاق، وإلا فقراءةُ اليوم */
 export const rngRuns = (s: SaqrState) => (!!s.on && !!s.settings?.rng) || s.positions.some(p => p.rng);
-export function rngLevels(m?: RngMeta | null): { px: number | null; line: number; avg?: number; at?: string; day?: string; next: boolean; skip: boolean } | null {
+export function rngLevels(m?: RngMeta | null): { px: number | null; line: number; avg?: number; fall?: number | null; at?: string; day?: string; next: boolean; skip: boolean } | null {
   const n = m?.next, skip = !!n?.skip && (!m?.date || n.date >= m.date);   // ‏D1148: ليلةُ عطلةٍ طويلةٍ لا يُشترى فيها — فلا يُعرض لها سعرُ شراء
-  if (n?.line && (!m?.date || n.date > m.date)) return { px: n.px, line: n.line, avg: n.avg, at: n.at, day: n.date, next: true, skip };
-  return m?.line ? { px: m.px ?? null, line: m.line, avg: m.avg, day: m.date, next: false, skip } : null;
+  if (n?.line && (!m?.date || n.date > m.date)) return { px: n.px, line: n.line, avg: n.avg, fall: n.fall, at: n.at, day: n.date, next: true, skip };
+  return m?.line ? { px: m.px ?? null, line: m.line, avg: m.avg, fall: m.fall, day: m.date, next: false, skip } : null;
 }
 export const SPX = "S&P 500";
 export const tone = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "pos" : "neg");

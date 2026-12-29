@@ -3,29 +3,13 @@
    سطرُ حالٍ بزرّه، ثمّ بطاقةٌ لكلّ صفقةٍ مفتوحة، وترشيحاتُ اليوم التي لم تُدخل بسببها، والصفقاتُ المغلقة. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Check, Play, Pause } from "lucide-react";
+import { Play, Pause } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { money, smoney, spct, dday, tone, type SaqrState, type SPos, type SClosed } from "./saqr";
+import { Steps, type Step } from "./SaqrDeal";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const TRAIL = 0.12, HOLD = 40;   // ‏D1060: وقفٌ متحرّكٌ 12٪ · 40 جلسة
-
-type Step = { k: "pick" | "entry" | "exit"; label: string; state: "done" | "now" | "next"; main: ReactNode; sub?: ReactNode };
-
-function Steps({ steps }: { steps: Step[] }) {
-  return (
-    <ol className="sj-steps" data-role="sj-steps">
-      {steps.map(x => (
-        <li key={x.k} className="sj-step" data-state={x.state} data-step={x.k}>
-          <span className="sj-dot" aria-hidden>{x.state === "done" ? <Check size={12} strokeWidth={3} /> : null}</span>
-          <span className="sj-lab">{x.label}</span>
-          <span className="sj-main">{x.main}</span>
-          {x.sub && <span className="sj-sub">{x.sub}</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function Card({ p, closed, usd, susd }: { p: SPos | SClosed; closed: boolean; usd: (v: number | null | undefined, d?: number) => string;
   susd: (v: number | null | undefined, d?: number) => string }) {

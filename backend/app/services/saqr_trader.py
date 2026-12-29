@@ -2796,6 +2796,19 @@ def _plans(st: dict) -> dict | None:
         return None
 
 
+def _path_view(st: dict) -> dict:
+    """‏D1215 · ‏D1216: العقدُ المرشّح ومسارُ الجاهزية — لمحفظة صقر الأمريكية وحدها، وتعثّرُ قراءتهما لا يكسر اللوحة."""
+    if st.get("market", "us") != "us":
+        return {}
+    try:
+        from app.services import saqr_pick as PK
+        from app.services import saqr_ready as RD
+        return {"pick": PK.view(), "ready": RD.view()}
+    except Exception as e:                                        # noqa: BLE001
+        logger.warning("صقر/العقدُ المرشّح: {}", type(e).__name__)
+        return {}
+
+
 def _book_view(st: dict) -> dict:
     """‏D1107: أيُّ حسابٍ هذا الدفتر، وهل للتجارب محفظة ولمحفظة صقر ملفُّها (‏D1133)، وسببُ منع الأوامر وخطوةُ حلّه متى خالف الدفترُ الحسابَ المربوط."""
     if not is_us(st):
@@ -2855,7 +2868,7 @@ def view(market: str = "us") -> dict:
         "rules": _sa_rules() if market == "sa" else _us_rules(st),
         "opps": _opps("us" if is_us(market) else "sa"),                                    # ‏D784: خلاصةُ آخر مسحٍ للرسم (وقتُه وأعدادُه) لعقدة «الفرص»
         "budget_advice": budget_advice(st, eq, seats) if is_us(market) else None,   # ‏D979
-        **_book_view(st),                                         # ‏D1107
+        **_path_view(st), **_book_view(st),                       # ‏D1215 · ‏D1107
     }
 
 
