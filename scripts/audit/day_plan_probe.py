@@ -206,7 +206,7 @@ async def main():
         print("شموعُ السوق غير متوفّرة")
         return
     print("قوّةُ التراجع عند آخر إغلاق (دون 30 ليلةُ شراء):", f"{(strength(*B['SPY']) + strength(*B['QQQ'])) / 2:.0f}")
-    end = max(b[0][-1] for b in B.values())
+    end = max(d for ds_, A in B.values() for i, d in enumerate(ds_) if not np.isnan(A[i, 77, 3]))        # آخرُ يومٍ اكتمل: والسوقُ مفتوحٌ قائمةُ اليوم من إغلاق أمس
     G = {s: f for s, b in B.items() if s not in FUND and (f := feats(*b, end, 78))}
     for nm, g in (("الكول", 1), ("البوت", -1)):
         z = sorted((s for s in G if g * G[s]["mix"] >= 8 and G[s]["d20"] == g), key=lambda s: abs(G[s]["day"]))
