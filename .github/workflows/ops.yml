@@ -62,7 +62,7 @@ on:
           - ibkr_order_test  # ‏D1070: امتحانُ أوامر الحساب التجريبيّ — «place» أو «stop» (زرُّ الإيقاف) والسوقُ مغلق، أو «idx» (‏D1130: أيُقبل أمرُ العقد اليوميّ؟)، أو «exits» والسوقُ مفتوح، في probe_name
           - ibkr_hist        # ‏D1095: قراءةٌ فقط — ما تعطيه بوّابةُ IBKR من تاريخ الأسعار (SPY وعقودُه القائمة والمنتهية) بعميلٍ مستقلّ · shares في probe_name: هل يقبل الحسابُ أسهمَ TQQQ (بلا أمر)
           - ibkr_bars        # ‏D1095: قراءةٌ فقط — شموعُ الخمس دقائق لعشر سنواتٍ من IBKR لرمزٍ في probe_name (SPY · QQQ · IWM · DIA · TQQQ · SQQQ · SPY-old · QQQ-old) تبقى على الخادم
-          - ibkr_measure     # ‏D1098: قراءةٌ فقط — قياسٌ على الشموع المحفوظة في الخادم (noise_live.py · two_engines.py · engines_live.py · rebound_live.py · rebound_close.py · both_old.py · quick.py · cvd_pair.py · dip_day.py في probe_name) يطبع النتيجةَ وحدها
+          - ibkr_measure     # ‏D1098: قراءةٌ فقط — قياسٌ على الشموع المحفوظة في الخادم (noise_live.py · two_engines.py · engines_live.py · rebound_live.py · rebound_close.py · both_old.py · quick.py · cvd_pair.py · dip_day.py · frames_call.py في probe_name) يطبع النتيجةَ وحدها
           - ibkr_archive     # ‏D1095: أرشيفُ أسعار العقود اليوميّ من IBKR — setup · remove · now · list · pack في probe_name · ومعه contracts-setup · contracts-remove · contracts-now · contracts-list لأرشيف عقود الشركات والصناديق (‏D1128)
       probe_name:
         description: >-
@@ -510,9 +510,9 @@ jobs:
             ibkr_bars)
               # ‏D1095 (المالك 2026-12-21: «نعم ابدأ» — الخطّةُ المجّانية): عميلٌ مستقلٌّ للقراءة وحدها داخل حاوية البوّابة؛ والملفُّ يبقى على الخادم والقياسُ عليه هناك (‏ibkr_measure)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              # المالك 2026-12-29 («المضاربُ اليوميّ يحتاج أن يكون القرارُ داخل اليوم نفسِه»): ‏firms-1 إلى ‏firms-4 — شموعُ ثلاث سنواتٍ لأعلى الشركات سيولةً في العقود، سطراً سطراً
+              # المالك 2026-12-29 («المضاربُ اليوميّ يحتاج أن يكون القرارُ داخل اليوم نفسِه»): ‏firms-1 إلى ‏firms-5 — شموعُ ثلاث سنواتٍ لأعلى الشركات سيولةً في العقود، سطراً سطراً
               case "$P" in
-                firms-1) L="NVDA TSLA AAPL AMZN META" ;; firms-2) L="MSFT GOOGL AMD PLTR AVGO" ;; firms-3) L="MSTR COIN NFLX MU INTC" ;; firms-4) L="HOOD ORCL SMCI BABA SOFI" ;; *) L="" ;;
+                firms-1) L="NVDA TSLA AAPL AMZN META" ;; firms-2) L="MSFT GOOGL AMD PLTR AVGO" ;; firms-3) L="MSTR COIN NFLX MU INTC" ;; firms-4) L="HOOD ORCL SMCI BABA SOFI" ;; firms-5) L="LRCX QCOM CRM AMAT ARM" ;; *) L="" ;;
               esac
               if [ -n "$L" ]; then
                 mkdir -p "$HOME/ibkr_bars"
@@ -530,7 +530,7 @@ jobs:
             ibkr_measure)
               # ‏D1098: القياسُ حيث البيانات — حاويةٌ عابرةٌ من صورة البوّابة نفسِها تقرأ الشموعَ المحفوظة للقراءة وحدها وتطبع النتيجةَ لا البيانات
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py|rival_day.py|rival_mix.py|radar_hist.py|flow_iv.py|dip_day.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
+              case "$P" in noise_live.py|two_engines.py|engines_live.py|rebound_live.py|rebound_close.py|both_old.py|quick.py|cvd_pair.py|rival_day.py|rival_mix.py|radar_hist.py|flow_iv.py|dip_day.py|frames_call.py) ;; *) echo "قياسٌ غيرُ مقبول: [$P]"; exit 2 ;; esac
               bash scripts/ops/mem_gate.sh 300 "القياس $P" 60 || exit 1
               docker run --rm -i --network none -m 400m --entrypoint python -v "$HOME/ibkr_bars":/d:ro -v "$PWD/scripts/research/saqr_paths":/r:ro -w /r sp_ibgw:local - < "scripts/research/saqr_paths/$P" ;;
             ibkr_archive)
