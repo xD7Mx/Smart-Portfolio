@@ -18,6 +18,7 @@ import asyncio
 import datetime as dt
 import importlib.util
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -326,7 +327,7 @@ T.load = KEEP[2]
 sl = T._sleeves(ledger())
 check(first == ["saqr", "shares", "idx", "levels"] and sl and "drill" in sl and sl["drill_idx"] == BX.view(), "٨ في عمل الدقيقة نفسِه بعد صقر، وعطلُه لا يمسّ ما بعده — وتقرؤه شاشةُ الوسيط", first)
 RG.read, RG.close_of, T.load, T._now = KEEP
-ui = "".join((ROOT / f"frontend/src/components/saqr/{f}.tsx").read_text(encoding="utf-8") for f in ("SaqrBroker", "SaqrPlans"))
-check('data-role="sqb-drill-idx"' in ui and "sl?.drill_idx" in ui and all(f'{k}: "' in ui for k in ("retry", "sent", "held", "missed", "lost")), "٨ب وشاشتُه تقول حالَ كلّ عقد")
+ui = "".join((ROOT / f"frontend/src/components/saqr/{f}.tsx").read_text(encoding="utf-8") for f in ("SaqrBroker", "SaqrDeal"))      # ‏D1215: أسماءُ الأحوال في بطاقة العقد، وشاشةُ الوسيط تستوردها منها
+check('data-role="sqb-drill-idx"' in ui and "sl?.drill_idx" in ui and re.search(r'import \{[^}]*\bNIGHT\b[^}]*\} from "\./SaqrDeal"', ui) and all(f'{k}: "' in ui for k in ("retry", "sent", "held", "missed", "lost")), "٨ب وشاشتُه تقول حالَ كلّ عقد")
 print("نظيف ✔" if not fail else "✘ أخفق")
 sys.exit(fail)
