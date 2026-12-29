@@ -228,8 +228,8 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
             if got:
                 b.update(state="open", fill_px=f["px"], fill_qty=got, fee_in=round(f["fee"], 2), filled=now.isoformat(), partial=True)
             else:
-                b.update(state="unfilled", why=f"لم يُنفَّذ خلال {wait} دقائق — أُلغي")
-                log(st, "info", f"IBKR ({_sl(sleeve)}): لم يُنفَّذ شراءُ {row['symbol']} {row['strike']:g} خلال {UNFILLED_MIN} دقائق — أُلغي.", row["symbol"])
+                b.update(state="unfilled", why=f"لم يُنفَّذ خلال {wait} {'دقائق' if wait <= 10 else 'دقيقة'} — أُلغي")
+                log(st, "info", f"IBKR ({_sl(sleeve)}): لم يُنفَّذ شراءُ {row['symbol']} {row['strike']:g} خلال {wait} {'دقائق' if wait <= 10 else 'دقيقة'} — أُلغي.", row["symbol"])
         return
     if st_ == "open":
         q, fp = int(b["fill_qty"]), float(b["fill_px"])
@@ -299,7 +299,7 @@ async def _lab_rule(st: dict, row: dict, now: datetime, lab: tuple, c: dict, r_t
 
 
 def _sl(s: str) -> str:
-    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M", "firm": "عقد شركة", "firm50": "عقد شركة بهدف 50%", "one": "امتحان العقد المفرد"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
+    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M", "firm": "عقد شركة", "firm50": "عقد شركة بهدف 50%", "one": "امتحان العقد المفرد", "day": "عقد الراصد"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
 
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══
@@ -572,6 +572,7 @@ async def halt(st: dict) -> list[str]:
     from app.services import broker_big as BG
     from app.services import broker_buy as BU
     from app.services import broker_cvd as CV
+    from app.services import broker_day as DY
     from app.services import broker_drill as BD
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
@@ -582,7 +583,7 @@ async def halt(st: dict) -> list[str]:
     from app.services import broker_hunt as HU
     from app.services import broker_single as SI
     q, g = st.get("dip_q") or {}, st.get("rng_q") or {}
-    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *BU.halted(), *CV.halted(), *FM.halted(), *F5.halted(), *SI.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
+    refs = ["saqr:test", *HU.halted(), *FL.halted(), *FA.halted(), *GO.halted(), *BG.halted(), *BU.halted(), *CV.halted(), *FM.halted(), *F5.halted(), *DY.halted(), *SI.halted()]   # ‏D1131 · ‏D1156 · ‏D1154 · ‏D1160: وشراءُ الصيد والتدفّق والخطّة السريعة وCVD المعلَّق — والبيعُ لما اشتُري باقٍ
     if q.get("ref") and q["side"] == "BUY":
         refs.append(q["ref"])
         q["halted"] = True

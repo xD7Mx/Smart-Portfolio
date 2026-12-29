@@ -204,6 +204,7 @@ const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   goal: { name: "عقدا المؤشر بهدف أسبوعي", ic: <Idx /> },
   big: { name: "عقدا المؤشر", ic: <Idx /> },
   buy: { name: "عقد المؤشر المفرد", ic: <Idx /> },
+  day: { name: "عقد الراصد", ic: <CompanyLogo symbol="QQQ" size={38} /> },
   firm: { name: "عقد شركة", ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
   firm50: { name: <>عقد شركة بهدف <Num v="50%" /></>, ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
@@ -240,10 +241,11 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
 /* ‏D1218: قوّةُ السوق في آخر قراءةٍ وحدُّ الشراء، وسببُ عدم الشراء إن كان */
 const Mood = ({ d }: { d: FirmView }) => <>{d.st != null && <> قوة السوق في آخر قراءة <Num v={d.st.toFixed(0)} />، والشراء دون <Num v={`${d.buy}`} />.</>}{d.why && <> {d.why}</>}</>;
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "firm" | "firm50" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "day" | "firm" | "firm50" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
     {d.buy && <Buy d={d.buy} {...c} role={`${id}-buy`} bare={bare} />}
+    {d.day && <Hunt d={d.day} {...c} role={`${id}-day`} name="عقد الراصد">عقد واحد على <Num v="QQQ" /> ينتهي في الجلسة التالية، في الجهة التي تتفق عليها <Num v="85%" /> من الشركات الكبيرة. يُشترى بعد تراجع سعره <Num v="20%" />، ويُحمى ربحه بوقف متحرك، ويُباع قبل إغلاق يومه.{d.day.why && <> {d.day.why}</>}</Hunt>}
     {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد شركة">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.<Mood d={d.firm} /></Hunt>}
     {d.firm50 && <Hunt d={d.firm50} {...c} role={`${id}-firm50`} name={<>عقد شركة بهدف <Num v="50%" /></>}>عقد كول واحد بسعر تنفيذ عند سعر السهم، على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="50%" />، وإلا قبل إغلاق الجلسة الثالثة. نجاحه في الاختبار من <Num v="59%" /> إلى <Num v="72%" />.<Mood d={d.firm50} /></Hunt>}
     {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
