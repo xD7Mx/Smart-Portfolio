@@ -3381,7 +3381,12 @@ html[dir="ltr"] .exit-anim .mobile-drawer { animation-name: drawerOutL !importan
 @media (max-width: 767px) {
   /* الجوال كتطبيق تريدنق فيو: الإطاراتُ الثلاثةُ الأكثرُ استعمالاً وسهمُ القائمة (‏D782 — كان الجاري وحده)، والقوائمُ بعرض الشريط */
   .pc-top { padding: 5px 6px; }
-  .pc-ident { flex: 1 1 100%; border-inline-end: 0; padding-inline-end: 0; margin-inline-end: 0; }
+  /* ‏D1212 (المالك 2026-12-29: «اجعل العرض من اليمين… حالةُ السوق وسعرُ الشركة ونسبتُها»): الحالُ والسعرُ يمينَ السطر الأوّل، واللقطةُ
+     وملءُ الشاشة في طرفه الأيسر — كان زرُّ ملء الشاشة يسقط وحدَه إلى سطرٍ ثالث — والأدواتُ كلُّها سطرٌ تحته */
+  .pc-ident { flex: 1 1 0; border-inline-end: 0; padding-inline-end: 0; margin-inline-end: 0; }
+  .pc-ident .lq { margin-inline-start: 0; }
+  .pc-top:has(> .pc-ident)::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
+  .pc-top:has(> .pc-ident) > :not(.pc-ident, .pc-end) { order: 2; }
   .pc-btn-txt { display: none; }
   .pc-menu-wrap { position: static; }
   .pc-menu, .pc-menu-wide { inset-inline: 6px; width: auto; }
@@ -4505,11 +4510,11 @@ html.troom-wide-on, html.troom-wide-on body { overflow: hidden; }
 
 /* ‏D782: رأسُ الرسم على الجوال سطران — الاسمُ وحالتُه والسعرُ أوّلاً، ثمّ العقودُ والأحداثُ و«تحليلُ الرسم» — لا صفٌّ يُقصّ طرفاه */
 @media (max-width: 767px) {
-  .pc-ident, .troom-mhead { flex-wrap: wrap; row-gap: 4px; column-gap: 6px; }
-  .pc-ident > .troom-ident, .troom-mhead > .troom-ident { display: contents; }
-  .pc-ident .lq, .troom-mhead .lq { order: 1; margin-inline-start: auto; }
-  .pc-ident::after, .troom-mhead::after { content: ""; order: 2; flex-basis: 100%; height: 0; }
-  .pc-ident .troom-oc, .pc-ident .ee-btn, .troom-mhead .troom-oc, .troom-mhead .ee-btn { order: 3; }
+  .troom-mhead { flex-wrap: wrap; row-gap: 4px; column-gap: 6px; }
+  .troom-mhead > .troom-ident { display: contents; }
+  .troom-mhead .lq { order: 1; margin-inline-start: auto; }
+  .troom-mhead::after { content: ""; order: 2; flex-basis: 100%; height: 0; }
+  .troom-mhead .troom-oc, .troom-mhead .ee-btn { order: 3; }
 }
 
 /* ‏D783: لكلّ متوسّطٍ مفتاحُه ولونُه معاً في الإعدادات */
@@ -6432,7 +6437,7 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 @media (min-width: 640px) { .wealth .wealth-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .wealth .wealth-val { font-size: 44px; } }
 
 /* صفحةُ الشركة والأخبارُ والمفكرة */
-.hero-g { margin: 0; font-size: 14px; font-weight: 600; } .hero-g b { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero-s.hero-s2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; } @media (min-width: 768px) { .hero-s.hero-s2 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.hero-g { margin: 8px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; font-weight: 600; } .hero-g b { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero-s.hero-s2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; } @media (min-width: 768px) { .hero-s.hero-s2 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .card.kf { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; } @media (min-width: 768px) { .card.kf { grid-template-columns: repeat(3, minmax(0, 1fr)); } } .kf .kpi { padding: 0; } .kf .kpi-val { margin: 0; }
 .stat-row, html.light .stat-row { padding: 11px 0; border-color: var(--hairline); font-size: 14px; } .stat-lbl { font-weight: 600; } .stat-val { font-size: 15px; font-weight: 800; }
 .bar-b { height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; } .bar-b i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--brand-a), var(--brand-b)); transition: width .5s cubic-bezier(.2,.8,.2,1); }

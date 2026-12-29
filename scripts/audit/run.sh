@@ -789,6 +789,7 @@ python3 scripts/audit/perf_net_d930.py || _note "$LINENO"   # ‏D930: تاري�
 _node scripts/audit/perf_net_ui_d930.mjs || _note "$LINENO"   # ‏D930: بطاقةُ أداء المحفظة على صافي الربح لا فارق القيمة
 _node scripts/audit/dash_main_d1188.mjs || _note "$LINENO"   # ‏D1188: لوحةُ التحكّم ▸ الرئيسي بهويّة التطبيق — الأرقامُ أرقامُ الخادم، والترتيبُ يُحفظ، والتباينُ في المظهرين
 _node scripts/audit/opt_row_d1208.mjs || _note "$LINENO"   # ‏D1208: صفُّ الرسم مع العقد لا يفيض — لا زرَّ خارج الشاشة ولا وحيداً نازلاً
+_node scripts/audit/co_head_d1212.mjs || _note "$LINENO"   # ‏D1212: صفحةُ الشركة — مسافةُ الشارة، وتُفتح على حركة السعر، ورأسُ الرسم من اليمين في سطرين
 _node scripts/audit/one_price_d1197.mjs || _note "$LINENO"   # ‏D1197: رقمُ القائمة الجانبية هو رقمُ الرسم في كلّ لحظة — سعوديٌّ وأمريكيٌّ وعقد
 _node scripts/audit/date_strip_d1199.mjs || _note "$LINENO"   # ‏D1199: سطرُ تاريخٍ ثانٍ تحت الشموع متى كان تحتها مؤشّر
 _node scripts/audit/search_names_d1198.mjs || _note "$LINENO"   # ‏D1198: من كتب الاسمَ كما يسمعه («ميدغيلف») يجد شركتَه

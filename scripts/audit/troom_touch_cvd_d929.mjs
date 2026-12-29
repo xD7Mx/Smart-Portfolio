@@ -132,7 +132,10 @@ for (const [label, vp] of [["الحاسوب", { width: 1440, height: 900 }], ["�
 {
   /* ٤ب ‏D1037 (المالك 2026-12-15: «الرسمُ في صفحة الشركة ليس به مرونةُ تحريكٍ من عمود السعر، واللمسُ أحياناً يحرّك الصفحةَ لا الشموع»):
      صفحةُ الشركة كالغرفة — الإصبعُ العموديُّ على رسمها يحرّك الأسعارَ لا الصفحة، والرسمُ لا يملأ الشاشة فتُمرَّر الصفحةُ من خارجه */
-  const { ctx, page } = await open({ width: 390, height: 844 }, { sp_stock_view: "chart" }, "/portfolio/17");
+  const { ctx, page } = await open({ width: 390, height: 844 }, {}, "/portfolio/17");
+  await page.getByRole("button", { name: "الرسم البياني", exact: true }).first().click({ timeout: 8000 }).catch(() => {});   // ‏D1212: الصفحةُ تُفتح على «حركة السعر»
+  await page.locator('[data-role="pc-stage"]').first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
   const cdp = await ctx.newCDPSession(page);
   const drag = async (x, y0, y1) => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });
