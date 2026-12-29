@@ -48,12 +48,12 @@ try:
     st = T.load("own" if T.has_own() else "us")
     v = SP.view(st)
     keys = sorted(r["key"] for r in (v or {"plans": {"rows": []}})["plans"]["rows"])
-    say(keys == ["big", "buy", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
+    say(keys == ["big", "buy", "firm", "goal", "own"], "خططُ محفظة صقر على الخادم: الناجحةُ وحدَها (‏D1185)", "تعمل" if st.get("on") else "صقر موقوف")
     by = {r["key"]: r for r in (PL.view() or {"rows": []})["rows"]}
     for x in (v or {"plans": {"rows": []}})["plans"]["rows"]:
         print("   ", x["key"], f"الرصيد {x['value']:.2f} · الربح {x['pl']:+.2f} · رابحة {x['wins']} من {x['n']} · مفتوحة {x['open']} · عند الوسيط {by[x['key']]['value']:.2f}" if x["key"] in by else f"الرصيد {x['value']:.2f}")
     from app.services import plan_gate as PG
-    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "buy3", "rng", "dip"} and sorted(by) == ["big", "buy", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
+    say({k for k in PG.RECORD if PG.allowed(k)} == {"big", "goal", "buy", "buy3", "firm", "rng", "dip"} and sorted(by) == ["big", "buy", "firm", "goal"], "وفي حساب الوسيط كذلك، والموقوفةُ خمس", sorted(by))
     from app.services import broker_cvd as CV
     from app.services import broker_flow as FL
     late = [f"{n}: {len(FL.load()['rows']) if n == 'flow' else len(CV.load()['rows']) + len(CV.load()['pairs'])}" for n in ("flow", "cvd")]
@@ -71,10 +71,11 @@ try:
     from app.services import broker_buy as BU
     u = BU.view()
     g = BU.pick(250, 250, 7430.93, 11.2)
-    say(bool(u) and u["start"] == 250 and u["rate"] == [1.4, 3.8] and (BU.size(-.01), BU.size(.01), BU.size(None)) == (1.0, .5, .5) and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
+    say(bool(u) and u["start"] == 250 and u["rate"] == [1.4, 3.9] and (BU.size(-.01), BU.size(.01), BU.size(None)) == (1.0, .5, .5) and "buy" in SP.OWNER and bool((v or {}).get("buy")) and g and g["w"] == 0 and SS.order({"exp": "2026-12-29"}, {**g, "ref": "saqr:buy:x:in"})["sec"] == "BIN",
         "خطّةُ عقد الغد (‏D1205): شراءٌ بلا بيع عقد، ونصفُ المبلغ متى صعد مؤشّرُ الخوف (‏D1209) · الوسيط ومحفظة صقر", u and {**g, "الرصيد": u["value"], "السبب": u["why"]})
-    up = [6000 + 5 * i for i in range(317)] + [7560.0, 7520.0, 7480.0]
-    say((BU.kind(up, 7450.0), BU.kind(up, 7490.0), BU.kind(up, 7700.0)) == ("dip", None, "strong") and BU.pick(3000, 3000, 7450.0, 14.0, 0.0, BU.NEAR)["qty"] == 1, "وليلةُ ثالث إغلاقٍ هابطٍ بعقدٍ واحد (‏D1214)")
+    up = [6000 + 5 * i for i in range(320)]
+    say((BU.kind(up, 7450.0, 29.9), BU.kind(up, 7450.0, 30.0), BU.kind(up, 7450.0), BU.kind(up, 7700.0, 12.0)) == ("dip", None, None, "strong") and BU.pick(3000, 3000, 7450.0, 14.0, 0.0)["qty"] == 1, "وليلةُ تراجع السوق الصاعد، قوّتُه دون 30، بعقدٍ واحد (‏D1219)",
+        {k: ((T.view("us") or {}).get("rng") or {}).get(k) for k in ("st", "weak")})
     say([round(BG.share(w), 2) for w in (250, 500, 1000, 5000, 10000)] == [.85, .6, .4, .2, .1] and len((b or {}).get("ladder") or []) == 5, "وتقلّ الحصّةُ كلّما كبر الرصيد (‏D1186)", b and b["share"])
     shown = [x and x.get("rate") for x in (b, (v or {}).get("big"))]
     say(shown == [[2.8, 6.7]] * 2, "النموُّ المعروضُ كما قيس مع أمر النهار (‏D1183) في الشاشتين", shown)

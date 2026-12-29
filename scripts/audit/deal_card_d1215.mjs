@@ -50,12 +50,12 @@ const night = (date, exp, k, o = {}) => ({ date, exp, k, w: 0, qty: 1, state: "d
 const row = (date, exp, k, o = {}) => ({ date, exp, k, px: 7418.97, at: `${date}T20:56:00+00:00`, kind: null, close: 7431.2, ok: true, buy: null, ...o });
 const PAST = [row("2026-12-23", "2026-12-24", 7330, { close: 7312.4, ok: false, kind: "dip", buy: night("2026-12-23", "2026-12-24", 7330, { paid: 0, pl: -92.29, kind: "dip" }) }), row("2026-12-22", "2026-12-23", 7280), row("2026-12-21", "2026-12-22", 7260, { kind: "strong", buy: night("2026-12-21", "2026-12-22", 7260) })];
 const TOP = { bought: row(nyDay, day(1), 7360, { close: null, ok: null, kind: "dip", buy: night(nyDay, day(1), 7360, { state: "held", paid: null, pl: null, kind: "dip" }) }), none: row(nyDay, day(1), 7320, { close: null, ok: null }) };
-const PICK = m => ({ n: 3, ok: 2, need: 10, test: { strong: [93, 95], dip: [85, 92] }, rows: [...(TOP[m] ? [TOP[m]] : []), ...PAST] });
+const PICK = m => ({ n: 3, ok: 2, need: 10, test: { strong: [93, 95], dip: [90, 96] }, rows: [...(TOP[m] ? [TOP[m]] : []), ...PAST] });
 const rngM = m => { const b = { date: nyDay, at: iso(now - 3e5), err: null, px: 7412.3, line: 7430.93, avg: 7105.1, top: 7430.93, next: null, last: null, order: null };
-  if (m === "wait" || m === "skip") return { ...b, date: day(-1), next: { from: day(-1), date: nyDay, skip: m === "skip", at: "23:55", px: b.px, line: b.line, avg: b.avg, top: b.top, fall: 7402.6 } };
-  return m === "soon" ? { ...b, soon: { k: 736, est: 0.9, kind: "strong" }, fall: null } : m === "hold" ? { ...b, soon: { k: 733, est: 0.9, kind: null }, fall: 7402.6 } : b; };
+  if (m === "wait" || m === "skip") return { ...b, date: day(-1), next: { from: day(-1), date: nyDay, skip: m === "skip", at: "23:55", px: b.px, line: b.line, avg: b.avg, top: b.top, weak: 30 } };
+  return m === "soon" ? { ...b, soon: { k: 736, est: 0.9, kind: "strong" }, weak: null } : m === "hold" ? { ...b, soon: { k: 733, est: 0.9, kind: null }, weak: 30 } : b; };
 const goal = (pct, was, next, x = {}) => ({ pct, was, next, value: 325, left: 70, ...x });
-const BUY = { n: 1, value: 165.42, start: 250, goal: 1000, share: 0.85, rate: [1.4, 3.8], on: true, why: null, week: -7.8, pct: -33.8, weeks: [], past: [],
+const BUY = { n: 1, value: 165.42, start: 250, goal: 1000, share: 0.85, rate: [1.4, 3.9], on: true, why: null, week: -7.8, pct: -33.8, weeks: [], past: [],
   rows: [TOP.bought.buy, PAST[0].buy, PAST[2].buy, night("2026-12-18", "2026-12-21", 7240, { state: "missed", px: null, paid: null, pl: null })] };
 const plan = (key, value) => ({ key, value, pl: +(value - 250).toFixed(2), n: 1, wins: 1, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0 });
 const ST = m => {
@@ -148,8 +148,8 @@ async function full([label, vp, theme, still]) {
     const p = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-picks"] .bk-row')].map(r => r.dataset.ok + "|" + r.textContent.replace(/\s+/g, " ").trim())), n = await cards(page, '[data-role="sup-buys"] article'), say2 = await page.evaluate(() => document.querySelector('[data-role="sup-buy"] .su-exit').textContent.replace(/\s+/g, " "));
     fits.push(await fit(page)); await shot("picks", '[data-role="su-picks"]'); await shot("nights", '[data-role="sup-buy"]');
     say(f0 === "الترشيحات قبل الجلساتأصاب 2 من 3" && p.length === 3 && /^0\|S&P 500 عند 7,330 فأعلىجلسة 24 ديسمبر · كُتب .+ · اشتراه صقرلم يُصبأغلق 7,312\.40$/.test(p[0]) && /^1\|.*بلا شراءأصابأغلق 7,431\.20$/.test(p[1])
-        && n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|الترشيح|عند 7,360 فأعلى|بعد ثلاثة أيام هبوط" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "بانتظار الحسم"
-        && n[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && n[2].steps[0].endsWith("|ليلة إشارة") && n[2].steps[2].startsWith("done|الخروج|دفع $100.00") && n[3].steps[1] === "next|الدخول|لم يُشترَ|18 ديسمبر" && n[3].checks === "100" && /عقداً واحداً بعد ثلاثة أيام هبوط متتالية والسوق صاعد/.test(say2),
+        && n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|الترشيح|عند 7,360 فأعلى|بعد تراجع السوق" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "بانتظار الحسم"
+        && n[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && n[2].steps[0].endsWith("|ليلة إشارة") && n[2].steps[2].startsWith("done|الخروج|دفع $100.00") && n[3].steps[1] === "next|الدخول|لم يُشترَ|18 ديسمبر" && n[3].checks === "100" && /وعقداً واحداً إذا تراجع السوق الصاعد ونزلت قوته دون 30\./.test(say2),
       `${label}: ٥ أوامرُ الخطّة بالبطاقة نفسِها ونوعُ ليلتها، والترشيحاتُ السابقةُ على حصيلتها`, JSON.stringify({ f0, p, n: n.map(x => [x.checks, x.end, ...x.steps]), say2 }).slice(0, 1900));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-pos")).animationName + getComputedStyle(document.querySelector(".sj-dot")).transitionDuration) : "";
     say(fits.every(okFit) && !errs.length && (!still || rest === "none0s"), `${label}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ولا نصٍّ مقصوص${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ fits, rest, e: errs[0] }));
@@ -158,9 +158,9 @@ async function full([label, vp, theme, still]) {
 /* ٢ */
 const MODES = [
   ["soon", c => c.name === "S&P 500مرشّح" && c.end === "93–95%نجاح الاختبار" && c.steps[0] === "now|الترشيح|عند 7,360 فأعلى|يتبع السعر حتى القرار" && /^next\|الدخول\|القرار \d\d:\d\d\|عند 7,431 فأعلى$/.test(c.steps[1]) && c.steps[2] === "next|الخروج|بإغلاق الجلسة التالية|دون أمر بيع", "والسوقُ مفتوح ⇐ حدُّه يتبع السعر، ومعه نجاحُ نوع ليلته ووقتُ القرار"],
-  ["wait", c => /^يُشترى في جلسة /.test(c.note) && c.end === "" && c.steps[0] === "now|الترشيح|يُحدَّد في الجلسة|" && c.steps[1] === "next|الدخول|القرار 23:55|عند 7,431 فأعلى، أو دون 7,403" && c.name === "S&P 500مرشّح", "والسوقُ مغلق ⇐ وقتُ القرار القادم والسعران اللذان يُشترى عندهما"],
+  ["wait", c => /^يُشترى في جلسة /.test(c.note) && c.end === "" && c.steps[0] === "now|الترشيح|يُحدَّد في الجلسة|" && c.steps[1] === "next|الدخول|القرار 23:55|عند 7,431 فأعلى، أو قوة السوق دون 30" && c.name === "S&P 500مرشّح", "والسوقُ مغلق ⇐ وقتُ القرار القادم وما يُشترى عنده: سعرُ الإشارة وقوّةُ السوق (‏D1219)"],
   ["skip", c => c.steps[0] === "now|الترشيح|لا ترشيح|قبل عطلة طويلة" && c.steps[1] === "next|الدخول|لا شراء|", "قبل عطلةٍ طويلة ⇐ لا ترشيحَ ولا شراء"],
-  ["bought", c => c.state === "held" && c.name === "S&P 500مفتوحة" && c.checks === "110" && c.end === "85–92%نجاح الاختبار" && /^done\|الترشيح\|عند 7,360 فأعلى\|كُتب /.test(c.steps[0]) && c.steps[1] === "done|الدخول|عقد واحد|الكلفة المحسوبة $90.00" && /^now\|الخروج\|بإغلاق .+\|دون أمر بيع$/.test(c.steps[2]), "كُتب واشتُري ⇐ خطوتاه تمّتا وينتظر الإغلاق"],
+  ["bought", c => c.state === "held" && c.name === "S&P 500مفتوحة" && c.checks === "110" && c.end === "90–96%نجاح الاختبار" && /^done\|الترشيح\|عند 7,360 فأعلى\|كُتب /.test(c.steps[0]) && c.steps[1] === "done|الدخول|عقد واحد|الكلفة المحسوبة $90.00" && /^now\|الخروج\|بإغلاق .+\|دون أمر بيع$/.test(c.steps[2]), "كُتب واشتُري ⇐ خطوتاه تمّتا وينتظر الإغلاق"],
   ["none", c => c.state === "none" && c.name === "S&P 500بلا شراء" && c.checks === "100" && c.steps[1] === "next|الدخول|بلا شراء|لا إشارة شراء الليلة" && /\|ويُقاس الترشيح$/.test(c.steps[2]) && c.end === "", "كُتب بلا إشارة ⇐ لا شراء، ويُقاس الترشيح"],
 ];
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };

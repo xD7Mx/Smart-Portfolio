@@ -37,11 +37,10 @@ def save(d: dict) -> None:
     save_json(_path(), {**d, "rows": d["rows"][-KEEP:]})
 
 
-def choose(closes: list[float], px: float, vol: float) -> dict | None:
+def choose(closes: list[float], px: float, vol: float, st: float | None) -> dict | None:
     """عقدُ الليلة كما تختاره الخطّة، ونوعُ ليلته (ولا نوعَ لما لا يُشترى)."""
-    how = BU.kind(closes, px)
-    g = BU.pick(BU.START, BU.START, px, vol, 0.0, BU.NEAR if how == "dip" else BU.DOWN)
-    return {"k": g["k"], "est": g["est"], "kind": how} if g else None
+    g = BU.pick(BU.START, BU.START, px, vol, 0.0)
+    return {"k": g["k"], "est": g["est"], "kind": BU.kind(closes, px, st)} if g else None
 
 
 def _next(today: str) -> date | None:
@@ -51,11 +50,11 @@ def _next(today: str) -> date | None:
     return None if RG.far(today, nxt.isoformat()) else nxt
 
 
-def soon(x: dict, now: datetime) -> dict | None:
+def soon(x: dict, now: datetime, st: float | None) -> dict | None:
     """والسوقُ مفتوح: العقدُ الذي كان ليُرشَّح لو كان القرارُ الآن — للعرض وحده، يتبع السعرَ حتى وقته."""
     if x["vol"] is None or not isinstance(x["seen"], (int, float)) or _next(RG._today(now)) is None:
         return None
-    return choose(x["closes"], float(x["seen"]), x["vol"])
+    return choose(x["closes"], float(x["seen"]), x["vol"], st)
 
 
 def _bought(day: str) -> dict | None:
@@ -75,8 +74,11 @@ async def _write(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> No
         if SP.load("buy")["day"] != today and now < clock[1] - timedelta(minutes=LAST_M):
             return
         x, _ = await RG.read(now, clock[1])
-        if x is None or x["px"] is None or x["vol"] is None or not (g := choose(x["closes"], x["px"], x["vol"])):
+        if x is None or x["px"] is None or x["vol"] is None:
             return                                                # تُعاد في الدقيقة التالية، وما فات وقتُه لا يُكتب
+        seen, st = await BU.mood(x["closes"], x["px"], now)
+        if not (seen or now >= clock[1] - timedelta(minutes=LAST_M)) or not (g := choose(x["closes"], x["px"], x["vol"], st)):
+            return
         px = round(x["px"], 2)
     d["rows"].append({"date": today, "exp": nxt.isoformat(), **g, "px": px, "at": now.isoformat(), "end": FA.ends(nxt), "close": None, "ok": None})
     save(d)

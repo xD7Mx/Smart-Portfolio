@@ -1,10 +1,12 @@
 """‏H277 — كم مرّةً يشتري النمطُ في السنة والأسبوع إن جُمعت ليلةُ الإشارة وما بعد الهبوط الثالث والارتدادُ بالأسهم، وكم ينجح كلٌّ منها؟
 
-    BARS=<مجلّد الشموع> python regular.py
+    BARS=<مجلّد الشموع> python regular.py [weak]        weak: ليلةُ التراجع بقوّة السوق دون 30 (‏H288) بدل ثالث إغلاقٍ هابط؛ ومعه DOLT وPYTHONPATH كما في company_flow/pullback_company.py
 
 إغلاقاتُ المؤشّر اليوميّة ومستوى الحدّ مقدَّرٌ من ‏VIX، والارتدادُ بقاعدته كما تعمل (‏rebound_daily.sim). ونسبُ ليالي العقد من إغلاق المؤشّر لا من ثمن العقد — وثمنُه في ‏steady_nights.py."""
 import datetime as dt
 import math
+import os
+import sys
 
 import numpy as np
 
@@ -22,6 +24,11 @@ for i in range(1, n):
     run[i] = run[i - 1] + 1 if c[i] < c[i - 1] else 0
 SIG = high & (c > ma) & ~far
 DIP = (run >= 3) & (c > ma) & ~SIG & ~far
+if "weak" in sys.argv:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "company_flow"))
+    import pullback_company as PC
+    st = PC.nights()
+    DIP = np.array([st.get((day(x) - dt.date(1970, 1, 1)).days, 99.) < 30 for x in d]) & (c > ma) & ~SIG & ~far
 nxt = np.r_[np.log(c[1:] / c[:-1]), np.nan]
 Q, S = R.prep("QQQ"), R.prep("SPY")
 week = [day(x).isocalendar()[:2] for x in d]

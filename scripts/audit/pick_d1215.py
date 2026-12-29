@@ -7,7 +7,7 @@
   ٢ العقدُ عقدُ الخطّة نفسُه: ما اشترته يُرشَّح كما اشترته، ويُنتظر قرارُها حتى دقيقتين قبل الإغلاق
   ٣ الحكمُ بالإغلاق الرسميّ: عند الحدّ فأعلى أصاب، ودونه لم يُصب، وما قارب حدَّه يُنتظر رقمُه النهائيّ
   ٤ ما يُعرض: حصيلةٌ ممّا حُسم وحدَه، ونجاحُ الاختبار من سجلّ البوّابة، ومع كلّ ترشيحٍ ما اشتُري به
-  ٥ والسوقُ مفتوح: ما يُعرض هو ما كان ليُكتب، ومستوى ثالث يومٍ هابطٍ مع مستوى الإشارة
+  ٥ والسوقُ مفتوح: ما يُعرض هو ما كان ليُكتب، ومعه ما تُشترى الليلةُ دونه من قوّة السوق (‏D1219)
   ٦ لا يشتري ولا يكتب في دفترٍ غير سجلّه، وتعثّرُه لا يكسر اللوحة ولا يعطّل ما بعده في دقائق الإغلاق
   ٧ مسارُ الجاهزية يُقال للمالك في المحادثة ولا يظهر في التطبيق (‏D1216)
 
@@ -32,6 +32,7 @@ os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.services import broker_buy as BU           # noqa: E402
 from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_fast as FA          # noqa: E402
+from app.services import broker_firm as FM          # noqa: E402
 from app.services import plan_gate as PG            # noqa: E402
 from app.services import saqr_pick as PK            # noqa: E402
 from app.services import saqr_plans as SP           # noqa: E402
@@ -57,9 +58,8 @@ def at(day, hm, s=5):
 
 
 FLAT = [6000 + 5 * i for i in range(260)]                             # أعلى إغلاقٍ 7,295
-CALM = FLAT[:-3] + [7290.0, 7280.0, 7288.0]                           # لا إشارةَ ولا ثالثَ هابط
-DIP = FLAT[:-3] + [7290.0, 7280.0, 7270.0]                            # هابطان متتاليان، واليومُ دونهما ثالث
-W = {"px": 7285.0, "closes": CALM, "vol": 11.0, "down": False, "ends": {}, "reads": 0}
+CALM = FLAT[:-3] + [7290.0, 7280.0, 7288.0]                           # لا إشارةَ
+W = {"px": 7285.0, "closes": CALM, "vol": 11.0, "down": False, "ends": {}, "reads": 0, "st": 80.0}
 
 
 async def read(now, end=None):
@@ -72,8 +72,13 @@ async def close_of(day, end, now):
 RG.read, RG.close_of = read, close_of
 
 
+async def mood(now):
+    return W["st"], W["st"] is not None
+FM.mood = mood
+
+
 def fresh(**kw):
-    W.update(px=7285.0, closes=CALM, vol=11.0, down=False, ends={}, reads=0, **kw)
+    W.update(px=7285.0, closes=CALM, vol=11.0, down=False, ends={}, reads=0, st=80.0, **kw)
     for f in (FILE, SP._path("buy") if hasattr(SP, "_path") else os.path.join(_SB, "saqr", "plan_buy.json"), os.path.join(_SB, "saqr", "plan_buy.json")):
         if os.path.exists(f):
             os.remove(f)
@@ -124,10 +129,14 @@ check(json.loads(seen["15:56"]) == [] and len(json.loads(seen["15:57"])) == 1, "
 fresh()
 seen = minutes(D0, "15:50", "16:02", decided=False)
 check(json.loads(seen["15:57"]) == [] and len(json.loads(seen["15:58"])) == 1, "٢ خطّةٌ لم تقرّر بعد يُنتظر قرارُها حتى دقيقتين قبل الإغلاق")
+fresh(); W["st"] = None
+seen = minutes(D0, "15:50", "16:02")
+p = json.loads(seen["15:58"])
+check(json.loads(seen["15:57"]) == [] and len(p) == 1 and p[0]["kind"] is None, "٢ وقوّةُ السوق ما لم تصل تُنتظر حتى الوقت نفسِه، ثمّ يُكتب الترشيحُ بلا نوع")
 bought = {}
-for name, closes, px in (("strong", FLAT, 7310.0), ("dip", DIP, 7260.0)):
+for name, closes, px, st in (("strong", FLAT, 7310.0, 80.0), ("dip", CALM, 7260.0, 12.0)):
     fresh()
-    W.update(closes=closes, px=px)
+    W.update(closes=closes, px=px, st=st)
     d, clock = SP.load("buy"), T.us_clock(at(D0, "15:56"))
     d["day"] = D0
     row = go(BU.decide(d, at(D0, "15:56"), clock))[2]
@@ -178,22 +187,21 @@ check(len(PK.load()["rows"]) == PK.KEEP and PK.load()["rows"][-1]["date"] == f"x
 
 # ٥
 bad = []
-for closes, px in ((CALM, 7285.0), (FLAT, 7310.0), (DIP, 7260.0), (DIP, 7275.0)):
+for closes, px, st in ((CALM, 7285.0, 80.0), (FLAT, 7310.0, 80.0), (CALM, 7260.0, 12.0), (CALM, 7275.0, 30.0), (FLAT, 7310.0, 12.0)):
     fresh()
-    W.update(closes=closes, px=px)
+    W.update(closes=closes, px=px, st=st)
     now = at(D0, "15:55")
     x, _ = go(read(now))
-    a = PK.soon(x, now)
+    a = PK.soon(x, now, st)
     minutes(D0, "15:55", "15:55")
     b = PK.load()["rows"][0]
     if (a["k"], a["kind"]) != (b["k"], b["kind"]):
         bad.append((px, a, b))
 x = {"closes": CALM, "seen": 7285.0, "vol": 11.0}
-check(not bad and PK.soon({**x, "vol": None}, now) is None and PK.soon({**x, "seen": None}, now) is None and PK.soon(x, at("2026-12-31", "12:00")) is None, "٥ ما يُعرض والسوقُ مفتوحٌ هو ما كان ليُكتب الآن، ولا شيءَ بلا قراءةٍ أو قبل عطلةٍ طويلة", bad)
+check(not bad and PK.soon({**x, "vol": None}, now, 80.0) is None and PK.soon({**x, "seen": None}, now, 80.0) is None and PK.soon(x, at("2026-12-31", "12:00"), 80.0) is None, "٥ ما يُعرض والسوقُ مفتوحٌ هو ما كان ليُكتب الآن، ولا شيءَ بلا قراءةٍ أو قبل عطلةٍ طويلة", bad)
 rg, st = src("backend/app/services/saqr_range.py"), {"rng_meta": {}}
-W.update(closes=DIP, px=7265.0)
 look = rg[rg.index("async def look("):rg.index("def levels_due(")]
-check("PK.soon(d, now)" in look and 'BU.fall(d["closes"])' in look and '"fall": low and round(low, 2)' in rg[rg.index("async def levels("):], "٥ ومستوى ثالث يومٍ هابطٍ يصل الشاشةَ مع مستوى الإشارة")
+check("PK.soon(d, now, s)" in look and 'weak=BU.weak(float(d["seen"]), w["avg"])' in look and '"weak": weak(px, w["avg"])' in rg[rg.index("async def levels("):], "٥ وما تُشترى الليلةُ دونه من قوّة السوق يصل الشاشةَ مع مستوى الإشارة")
 
 # ٦
 code = re.sub(r'""".*?"""|#[^\n]*', "", src("backend/app/services/saqr_pick.py"), flags=re.S)

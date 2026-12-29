@@ -11,7 +11,8 @@
   ٦ محفظةُ صقر بالقرار نفسِه، وتصل الشاشةَ في الموضعين
   ٧ وأرقامُها أرقامُ الفرضية وملفِّ قياسها
   ٨ ‏D1209: ليلةٌ صعد فيها مؤشّرُ الخوف — أو لم يُقرأ — بنصف المبلغ، والتي لم يصعد فيها بمبلغها، في الدفترين معاً
-  ٩ ‏D1214: ليلةُ ثالثِ إغلاقٍ هابطٍ فأكثر فوق متوسّط 200 يوم بعقدٍ واحدٍ لا غير، بسجلّها وحدَها في البوّابة، في الدفترين معاً
+  ٩ ‏D1214 · ‏D1219: ليلةُ تراجعِ السوق الصاعد — «قوّةُ السوق» دون 30 — بعقدٍ واحدٍ لا غير، بسجلّها وحدَها في البوّابة، في الدفترين معاً؛ وما لم تُقرأ
+    القوّةُ يُعاد في الدقيقة التالية ولا يُشترى به
 
     python3 scripts/audit/buy_d1205.py
 """
@@ -37,6 +38,7 @@ from app.services import broker_big as BG           # noqa: E402
 from app.services import broker_buy as BU           # noqa: E402
 from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_fast as FA          # noqa: E402
+from app.services import broker_firm as FM          # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import broker_mirror as BM        # noqa: E402
 from app.services import broker_plans as PL         # noqa: E402
@@ -107,6 +109,15 @@ class Account(Base):
 
 
 STRONG, KEEP = [5000 + i * .5 for i in range(320)], (RG.read, RG.close_of)
+MOOD = {"st": 80.0, "over": True, "reads": 0}                          # ‏D1219: قوّةُ السوق كما يقرؤها عقدُ الشركات
+
+
+async def mood(now):
+    MOOD["reads"] += 1
+    if callable(MOOD["st"]):
+        return MOOD["st"](now)
+    return MOOD["st"], MOOD["over"]
+FM.mood = mood
 D0 = "2026-12-28"
 
 
@@ -223,7 +234,7 @@ key = lambda b: [(r["date"], r["k"], r["w"], r["qty"], r["fee"]) for r in b["row
 check(key(d) and key(c)[0] == key(d)[0] and os.path.exists(os.path.join(_SB, "saqr", "plan_buy.json")), "٦ نسخةُ محفظة صقر بالقرار والعمولة نفسِهما في دفترها", (key(c)[0], len(key(c)), len(key(d))))
 v, lb = SP.view({**T.load(), "market": "us"}), PL.view()
 b = v["buy"]
-check(b["value"] == BU.total(c) and b["start"] == 250 and b["rate"] == [1.4, 3.8] and any(r["key"] == "buy" for r in v["plans"]["rows"]) and any(r["key"] == "buy" for r in lb["rows"]) and BU.view()["rows"] and "buy" in SP.OWNER, "٦ وسطرُها في لوحتَي المقارنة", {k: b[k] for k in ("value", "share", "week", "pct")})
+check(b["value"] == BU.total(c) and b["start"] == 250 and b["rate"] == [1.4, 3.9] and any(r["key"] == "buy" for r in v["plans"]["rows"]) and any(r["key"] == "buy" for r in lb["rows"]) and BU.view()["rows"] and "buy" in SP.OWNER, "٦ وسطرُها في لوحتَي المقارنة", {k: b[k] for k in ("value", "share", "week", "pct")})
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job, one = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")], sch[sch.index("async def _buy_plan"):sch.index("async def _big_plan")]
@@ -256,33 +267,51 @@ fs = src("scripts/research/saqr_paths/fear_size.py")
 check(h["H257"]["status"] == "adopted" and h["H257"]["ref"] == ["D1209"] and all(x in h["H257"]["evidence"] for x in ("‎+1.6 ‖ ‎+3.0٪", "21 ‖ 14٪", "Dubach")) and "BU.HALF" in fs and "fear_size.py" in h["H257"]["path"]
       and "BU.size" not in src("backend/app/services/broker_big.py") and "إذا ارتفع مؤشر الخوف" in ui, "٨ ورقمُها رقمُ قياسها، والقاعدةُ الأكبر على حالها")
 
-# ٩ ‏D1214
-UP = [6000 + 5 * i for i in range(317)]                               # متوسّطُ 200 يومٍ نحو 7,080
-two, one, flat, low = UP + [7560.0, 7520.0, 7480.0], UP + [7520.0, 7560.0, 7480.0], UP + [7560.0, 7480.0, 7480.0], [9000.0] * 317 + [7560.0, 7520.0, 7480.0]
-kinds = {"ثالثُ هابط": (two, 7450.0), "رابعُ هابط": (UP[:-1] + [7600.0] + two[-3:], 7450.0), "لم يهبط اليوم": (two, 7481.0), "كإغلاق أمس": (two, 7480.0), "ثانيه": (one, 7450.0), "يومان متساويان": (flat, 7450.0), "دون متوسّط 200": (low, 7450.0), "نزل دونه اليوم": (two, 7000.0), "ليلةُ إشارة": (UP + [7560.0, 7520.0, 7480.0], 7700.0)}
+# ٩ ‏D1214 · ‏D1219
+UP, LOW = [6000 + 5 * i for i in range(320)], [9000.0] * 320          # متوسّطُ 200 يومٍ نحو 7,100 وأعلى إغلاقٍ 7,595
+kinds = {"تراجعٌ قويّ": (UP, 7450.0, 12.0), "دون الحدّ بقليل": (UP, 7450.0, 29.9), "عند الحدّ": (UP, 7450.0, 30.0), "فوقه": (UP, 7450.0, 55.0), "لم تُقرأ": (UP, 7450.0, None),
+         "دون متوسّط 200": (LOW, 7450.0, 12.0), "نزل دونه اليوم": (UP, 7000.0, 12.0), "ليلةُ إشارة": (UP, 7700.0, 12.0)}
 said = {k: BU.kind(*v) for k, v in kinds.items()}
-check(said == {"ثالثُ هابط": "dip", "رابعُ هابط": "dip", "ليلةُ إشارة": "strong", **{k: None for k in ("لم يهبط اليوم", "كإغلاق أمس", "ثانيه", "يومان متساويان", "دون متوسّط 200", "نزل دونه اليوم")}}, "٩ نوعُ الليلة: ثالثُ إغلاقٍ هابطٍ على التوالي فأكثر فوق متوسّط 200 يوم، وما سواه لا يُشترى", said)
-check(BU.fall(two) == 7480.0 and BU.fall(one) is BU.fall(flat) is BU.fall(low) is None, "٩ ومستواها الذي يُعرض قبل الجلسة إغلاقُ أمس")
+check(said == {**{k: None for k in kinds}, "تراجعٌ قويّ": "dip", "دون الحدّ بقليل": "dip", "ليلةُ إشارة": "strong"}, "٩ نوعُ الليلة: قوّةُ السوق دون 30 وS&P 500 فوق متوسّط 200 يوم، وما سواه لا يُشترى", said)
+check((BU.weak(7450.0, 7100.0), BU.weak(7000.0, 7100.0)) == (FM.BUY, None) and FM.BUY == 30, "٩ وحدُّها حدُّ خطّة عقد الشركات نفسُه، وهو ما يُعرض قبل الجلسة")
+now, asks = at(D0, "15:56"), {}
+
+
+def fails(now):
+    raise RuntimeError("لا شموع")
+for name, closes, px, st, over in (("ليلةُ إشارة", UP, 7700.0, 12.0, True), ("تُقرأ", UP, 7450.0, 12.0, True), ("صندوقٌ دون متوسّطه", UP, 7450.0, 12.0, False), ("شموعٌ ناقصة", UP, 7450.0, None, False), ("تعذّر المصدر", UP, 7450.0, fails, True)):
+    MOOD.update(st=st, over=over, reads=0)
+    asks[name] = (asyncio.run(BU.mood(closes, px, now)), MOOD["reads"])
+check(asks == {"ليلةُ إشارة": ((True, None), 0), "تُقرأ": ((True, 12.0), 1), "صندوقٌ دون متوسّطه": ((True, None), 1), "شموعٌ ناقصة": ((False, None), 1), "تعذّر المصدر": ((False, None), 1)}, "٩ وما لم يصل غيرُ ما وصل وليس تراجعاً، وليلةُ الإشارة لا تنتظره", asks)
 size1 = []
 for vol in (9.0, 14.0, 22.0):
     for worth in (95, 250, 990, 3000):
-        g = BU.pick(worth, worth, 7450.0, vol, 0.0, BU.NEAR)
-        size1.append((g["qty"], g["k"] == math.floor(745 * math.exp(-.75 * .9 * vol / 100 / math.sqrt(252)) + 1e-9), g["w"], g["cap"] == min(.96, round(g["est"] + .04, 2))))
-check(set(size1) == {(1, True, 0, True)} and BU.pick(90, 40, 7450.0, 14.0, 0.0, BU.NEAR) is None, "٩ عقدٌ واحدٌ مهما كبر الرصيد، حدُّه على ثلاثة أرباع الحركة، ولا شراءَ بما لا يكفيه النقد")
+        g = BU.pick(worth, worth, 7450.0, vol, 0.0)
+        size1.append((g["qty"], g["k"] == math.floor(745 * math.exp(-.9 * vol / 100 / math.sqrt(252)) + 1e-9), g["w"], g["cap"] == min(.96, round(g["est"] + .04, 2))))
+check(set(size1) == {(1, True, 0, True)} and BU.pick(90, 40, 7450.0, 14.0, 0.0) is None, "٩ عقدٌ واحدٌ مهما كبر الرصيد، حدُّه حدُّ ليلة الإشارة، ولا شراءَ بما لا يكفيه النقد")
+MOOD.update(st=12.0, over=True)
 A = Account()
-d = run(A, D0, [7450, 7460], closes=two, copy=True, fear=.05)
+d = run(A, D0, [7450, 7460], closes=UP, copy=True, fear=.05)
 r, c = d["rows"][0], SP.load("buy")["rows"][0]
-want = ("dip", 1, False, 0.0, "done")
-check((r["kind"], r["qty"], r["strong"], r["part"], r["state"]) == want == (c["kind"], c["qty"], c["strong"], c["part"], c["state"]) and r["k"] == c["k"] and r["fee"] == 2.29 and len({o["ref"] for o, _ in A.log if o["ref"].startswith("saqr:buy:2026-12-28")}) == 1 and FA.told(d["rows"])[-1]["kind"] == "dip",
+want = ("dip", 1, False, 0.0, "done", 12.0)
+check((r["kind"], r["qty"], r["strong"], r["part"], r["state"], r["st"]) == want == (c["kind"], c["qty"], c["strong"], c["part"], c["state"], c["st"]) and r["k"] == c["k"] and r["fee"] == 2.29 and len({o["ref"] for o, _ in A.log if o["ref"].startswith("saqr:buy:2026-12-28")}) == 1 and FA.told(d["rows"])[-1]["kind"] == "dip",
       "٩ تُشترى وتُحسم في حساب الوسيط ومحفظة صقر معاً، ويصل نوعُها الشاشةَ", (r["k"], r["qty"], r["px"], r["paid"], r["pl"]))
-keep, PG.RECORD["buy3"] = PG.RECORD["buy3"], (79, 92, True, "H269")
+got = {}
+for name, st in (("وصلت متأخّرة", lambda t: (12.0, True) if t >= at(D0, "15:57") else (None, False)), ("لم تصل", fails)):
+    MOOD["st"] = st
+    A = Account()
+    d = run(A, D0, [7450], closes=UP, copy=True)
+    got[name] = (len(d["rows"]), len(SP.load("buy")["rows"]), len({o["ref"] for o, _ in A.log}), d["why"] if not d["rows"] else None)
+check(got == {"وصلت متأخّرة": (1, 1, 1, None), "لم تصل": (0, 0, 0, "لم تصل قراءة قوة السوق بعد.")}, "٩ وقراءةٌ تأخّرت دقيقةً لا تُفوّت الليلة، وما لم تصل لا يُشترى بها", got)
+MOOD["st"] = 12.0
+keep, PG.RECORD["buy3"] = PG.RECORD["buy3"], (79, 96, True, "H288")
 A = Account()
-d = run(A, D0, [7450], closes=two, copy=True)
-shut = (len(A.log), d["why"], len(SP.load("buy")["rows"]), BU.kind(UP + [7560.0, 7520.0, 7480.0], 7700.0))
+d = run(A, D0, [7450], closes=UP, copy=True)
+shut = (len(A.log), d["why"], len(SP.load("buy")["rows"]), BU.kind(UP, 7700.0, 12.0), BU.weak(7450.0, 7100.0))
 PG.RECORD["buy3"] = keep
 RG.read, RG.close_of = KEEP
-check(shut == (0, "لا إشارة شراء الليلة.", 0, "strong"), "٩ ونزولُ نجاحها دون حدّ البوّابة يوقفها وحدَها، وليلةُ الإشارة على حالها", shut)
+check(shut == (0, "لا إشارة شراء الليلة.", 0, "strong", None), "٩ ونزولُ نجاحها دون حدّ البوّابة يوقفها وحدَها، وليلةُ الإشارة على حالها", shut)
 sn = src("scripts/research/saqr_paths/steady_nights.py")
-check(PG.RECORD["buy3"][3] == "H269" and h["H269"]["status"] == "adopted" and h["H269"]["ref"] == ["D1214"] and all(x in h["H269"]["evidence"] for x in ("‎+1.4 ‖ ‎+3.8٪", "13 · 33 · 44", "Dubach")) and BU.RATE == (1.4, 3.8) and (BU.STREAK, BU.NEAR) == (3, .75)
-      and "(RUN >= 3) & (C > MA) & ~SIG & ~FAR" in sn and "بعد ثلاثة أيام هبوط متتالية" in ui, "٩ وما قيس هو ما يعمل، والرقمُ المعروضُ رقمُ قياسه")
+check(PG.RECORD["buy3"] == (90, 96, True, "H288") and h["H288"]["status"] == "adopted" and h["H288"]["ref"] == ["D1219"] and all(x in h["H288"]["evidence"] for x in ("‎+1.4 ‖ ‎+3.9٪", "20 · 41 · 71", "Dubach")) and BU.RATE == (1.4, 3.9)
+      and "DIP, LOW = (st < 30) & base, -1.0" in sn and "إذا تراجع السوق الصاعد ونزلت قوته دون" in ui, "٩ وما قيس هو ما يعمل، والرقمُ المعروضُ رقمُ قياسه")
 sys.exit(1 if fail else 0)

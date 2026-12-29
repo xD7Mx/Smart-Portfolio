@@ -106,7 +106,7 @@ export function TradeDeal({ p, ccy, children, ...more }: { p: SPos | SClosed; cc
 
 type Night = FastView["rows"][number];
 export const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
-const WHY = { strong: "ليلة إشارة", dip: "بعد ثلاثة أيام هبوط" } as const;
+const WHY = { strong: "ليلة إشارة", dip: "بعد تراجع السوق" } as const;
 const GOES = new Set(["retry", "sent"]);
 
 /* ‏every: خطّةٌ تشتري كلَّ جلسةٍ (السريعة)، فليلتُها ليست ليلةَ إشارة */
@@ -158,7 +158,7 @@ export function Nominee({ s, ses }: { s: SaqrState; ses?: Session }) {
     {row ? card(row) : (
       <Deal role="su-pick" state="soon" sym="^GSPC" name={<Num v={SPX} />} pill={["s-pick", "مرشّح"]} note={lv?.next && lv.day ? <>يُشترى في جلسة {dayMonth(lv.day)}</> : "للجلسة القادمة"} end={<Test p={p} kind={soon?.kind} />}
         steps={[{ k: "pick", state: "now", main: soon ? <>عند <Num v={n0(soon.k * 10)} /> فأعلى</> : lv?.skip ? "لا ترشيح" : "يُحدَّد في الجلسة", sub: soon ? "يتبع السعر حتى القرار" : lv?.skip ? "قبل عطلة طويلة" : undefined },
-          { k: "entry", state: "next", main: lv?.skip ? "لا شراء" : <>القرار <Num v={at || "—"} /></>, sub: lv && !lv.skip ? <><Ln>عند <Num v={n0(lv.line)} /> فأعلى{lv.fall != null && "،"}</Ln>{lv.fall != null && <> <Ln>أو دون <Num v={n0(lv.fall)} /></Ln></>}</> : undefined },
+          { k: "entry", state: "next", main: lv?.skip ? "لا شراء" : <>القرار <Num v={at || "—"} /></>, sub: lv && !lv.skip ? <><Ln>عند <Num v={n0(lv.line)} /> فأعلى{lv.weak != null && "،"}</Ln>{lv.weak != null && <> <Ln>أو قوة السوق دون <Num v={n0(lv.weak)} /></Ln></>}</> : undefined },
           { k: "exit", state: "next", main: "بإغلاق الجلسة التالية", sub: "دون أمر بيع" }]} />
     )}
   </>;

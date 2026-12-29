@@ -1,6 +1,6 @@
 """‏H269 — ليالٍ أكثرُ بنجاح 85٪ فأكثر (المالك 2026-12-29: «نمط يكتشف عقود ناجحة بنسبة 85%+ … بشرط الاستمرارية»): ليلةُ الإشارة، ومعها الليلةُ التي تلي ثلاثةَ أيّامٍ هابطة.
 
-    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift|rise|bounce|calm]
+    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift|rise|bounce|calm|weak]
 
 ‏nights: كلُّ نوعٍ وحدَه — عقدُ الغد (‏XSPBW) بثمن عرض SPY المسجَّل وفوقه سنتٌ ونصفٌ و2.29$ لكلّ عقد، وعقدا S&P 500 بعرضٍ وطلبٍ مسجَّلين.
 ‏near: الجيران — عددُ الأيّام الهابطة وخطُّ الاتّجاه.   ‏limit: ما يُنفَّذ منها بالسعر الذي يحسبه الخادم وحدِّ أمره.   ‏size: من 250$ في ثلاثة أشهرٍ مخلوطة بحجم الخادم أو بعقدٍ واحد.   ‏shift: كم مرّةً يبلغه المُزاحُ في الزمن.
@@ -51,6 +51,7 @@ from app.services.broker_big import share       # noqa: E402
 FEE = 2.29
 ROSE = np.r_[False, VIX[1:] > VIX[:-1]]
 X3, _, C3 = R.load(OUT, "SPY")
+LOW = -.75                                      # بُعدُ حدّ الليلة الهابطة (‏H269)
 KINDS = {"ليلةُ الإشارة": SIG, "بعد ثلاثةِ أيّامٍ هابطة": DIP, "الجاما والمؤسّسات": GEX, "الإشارةُ والهابطة": SIG | DIP, "الثلاثةُ معاً": SIG | DIP | GEX, "بقيّةُ الليالي": ~(SIG | DIP | GEX) & ~FAR & HAVE}
 
 
@@ -151,23 +152,23 @@ def size(paths=600, seed=11):
 
 def rule(paths=600, seed=11):
     """القاعدةُ كما كُتبت في الخادم (‏D1214): ليلةُ الإشارة على حركةٍ كاملةٍ بحجمها، والهابطةُ على ثلاثة أرباعها بعقدٍ واحد — وبجوارها ما كانت عليه."""
-    P = {z: (guess(z), *one(z)) for z in (-1.0, -.75)}
+    P = {z: (guess(z), *one(z)) for z in {-1.0, LOW}}
     last = np.where(HAVE)[0][-1] - 2
 
     def go(ix, both):
         cash, back, p, g = 250., 0., [250.], []
         for i in ix:
             free, cash = cash, cash + back
-            back, worth, z = 0., cash, -1.0 if SIG[i] else -.75 if both and DIP[i] else None
+            back, worth, z = 0., cash, -1.0 if SIG[i] else LOW if both and DIP[i] else None
             if z and np.isfinite(P[z][0][i] + P[z][1][i]):
                 e, c = P[z][0][i], P[z][1][i]
                 cap = min(BN.TOP, round(e + BN.ROOM, 2))
-                q = 0 if cap < e or z != -1.0 else min(int((.5 if ROSE[i] else 1) * share(worth) * worth / (100 * e + FEE) + 1e-9), int(free / (100 * cap + FEE) + 1e-9), 6)
+                q = 0 if cap < e or not SIG[i] else min(int((.5 if ROSE[i] else 1) * share(worth) * worth / (100 * e + FEE) + 1e-9), int(free / (100 * cap + FEE) + 1e-9), 6)
                 q = q or int(cap >= e)
                 if q and free >= q * (100 * cap + FEE) and c <= 100 * cap + 1e-6:
                     cash -= q * (c + FEE)
                     back = 100. * q * BN.WIN[z][i]
-                    g.append((z, back - q * (c + FEE)))
+                    g.append((bool(SIG[i]), back - q * (c + FEE)))
             p.append(cash + back)
         return p, g
     for lab, e in ERA[1:]:
@@ -178,9 +179,28 @@ def rule(paths=600, seed=11):
             Q = np.array([a[0] for a in A])
             w = Q[:, 5::5] - Q[:, :-5:5][:, :Q[:, 5::5].shape[1]]
             act, m = np.abs(w) > 1e-9, np.median(Q[:, 63])
-            say = " · ".join(f"{nm} {len(t)} أمراً نجح {100 * (t > 0).mean():.0f}٪ {t.mean():+.1f}$" for nm, z in (("الإشارة", -1.0), ("الهابطة", -.75)) if len(t := np.array([x for a in A for k, x in a[1] if k == z])))
+            say = " · ".join(f"{nm} {len(t)} أمراً نجح {100 * (t > 0).mean():.0f}٪ {t.mean():+.1f}$" for nm, z in (("الإشارة", True), ("الهابطة", False)) if len(t := np.array([x for a in A for k, x in a[1] if k == z])))
             print(f"{lab} {'الإشارةُ والهابطة' if both else 'الإشارةُ وحدها'}: وسيطُ ثلاثة أشهر {m:.0f}$ ({100 * ((m / 250) ** (5 / 63) - 1):+.1f}٪ في الأسبوع) والعُشرُ الأدنى {np.quantile(Q[:, 63], .1):.0f}$ · {say} · "
                   f"{sum(len(a[1]) for a in A) / len(A) / 12.6:.2f} في الأسبوع · أسابيعُ فيها شراء {100 * act.mean():.0f}٪ · دون نصف الرصيد {100 * (Q.min(1) < 125).mean():.0f}٪ ودون بدايته في آخرها {100 * (Q[:, 63] < 250).mean():.0f}٪", flush=True)
+
+
+def weak():
+    """‏H288 — ليلةُ «قوّةِ السوق» دون 30 والصندوقان فوق متوسّط 200 يوم (حالُ H281) بدل ثالث يومٍ هابط، بحدٍّ على حركةٍ كاملة: جيرانُها ومُزاحُها وخطّتُها."""
+    global DIP, LOW
+    sys.path.insert(0, "company_flow")
+    import pullback_company as PC
+    st, old = pd.Series(PC.nights()).reindex(DD).to_numpy(), DIP.copy()
+    base = ~SIG & ~FAR
+    for z in (-1.0, -.75):
+        c, a = one(z)
+        e = guess(z)
+        cap = np.minimum(BN.TOP, np.round(e + BN.ROOM, 2))
+        b = np.where((cap >= e) & (c <= 100 * cap + 1e-6), a, np.nan)
+        for nm, m in (*((f"دون {t}", st < t) for t in (25, 30, 35, 40)), ("ثالثُ هابطٍ ودون 30", old & (st < 30)), ("ثالثُ هابطٍ وفوقها", old & (st >= 30)), ("دون 30 وليس ثالثَ هابط", (st < 30) & ~old)):
+            print(f"{z:+.2f} {nm}: " + " | ".join(cell(b, m & base & k) for _, k in ERA), flush=True)
+    DIP, LOW = (st < 30) & base, -1.0
+    shift()
+    rule()
 
 
 def shift(times=3000, seed=5):
@@ -244,4 +264,4 @@ def calm():
 
 
 if __name__ == "__main__":
-    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift, "rise": rise, "bounce": bounce, "calm": calm, "none": lambda: None}[WHAT]()
+    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift, "rise": rise, "bounce": bounce, "calm": calm, "weak": weak, "none": lambda: None}[WHAT]()

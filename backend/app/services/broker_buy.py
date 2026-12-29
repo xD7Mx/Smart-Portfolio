@@ -10,9 +10,10 @@
   ‎+1.7٪ في 2016–2022 و‎+3.1٪ منذ نوفمبر 2022 — دون عقدَي المعتمدة (‎+2.2 و‎+3.8٪)، ونزل الرصيدُ دون نصفه في نحو ربع البدايات.
 - ‏D1209 (المالك 2026-12-28: «لا مانع، الفكرة جميلة وممتازة»): ليلةٌ صعد مؤشّرُ الخوف ‏VIX في يومها أضعفُ في كلّ عهد، فتُشترى بنصف المبلغ — وما لم
   يُقرأ فيها ‏VIX كذلك. النموُّ يكاد لا يتغيّر (‎+1.6 و‎+3.0٪ في الأسبوع) والنزولُ دون نصف الرصيد 21 و14٪ من البدايات بدل 25 و22٪ (‏H257)
-- ‏D1214 (المالك 2026-12-29: «نحاول أن يكون كل يوم أو على الأقل نصف الأسبوع»): وليلةُ ثالثِ إغلاقٍ هابطٍ على التوالي فأكثر والمؤشّرُ فوق متوسّط
-  200 يومٍ تُشترى كذلك — بعقدٍ واحدٍ لا غير، وحدُّه على ثلاثة أرباع الحركة المتوقَّعة. نجح 85–92٪ من أوامرها في ثلاثة عهود، وربحُها قليلٌ موجب
-  (‏H269: ‎+8.0 ثمّ ‎+0.3 ثمّ ‎+6.0$ للعقد)، وبها تصير ليالي الشراء نحو 73 في السنة بدل 58. وسجلُّها في البوّابة وحدَها (‏buy3) فتُوقف وحدَها
+- ‏D1214 (المالك 2026-12-29: «نحاول أن يكون كل يوم أو على الأقل نصف الأسبوع»): وليلةٌ تراجع فيها السوقُ الصاعد تُشترى كذلك — بعقدٍ واحدٍ لا غير،
+  وسجلُّها في البوّابة وحدَها (‏buy3) فتُوقف وحدَها. كانت ليلةَ ثالثِ إغلاقٍ هابط (‏H269)، فصارت بمقياس خطّة عقد الشركات نفسِه (‏D1219 · ‏H288):
+  «قوّةُ السوق» دون 30 والصندوقان فوق متوسّط 200 يوم، وحدُّها حدُّ ليلة الإشارة. نجح 95 ثمّ 90 ثمّ 96٪ من أوامرها بدل 92 و85 و91، على 132 ليلةً
+  بدل 90، وربحُ العقد ‎+5.7 ثمّ ‎+1.3 ثمّ ‎+5.7$
 - عمولتُه في الدفتر عمولةُ الحساب الأساسيّ لكلّ عقد (‏2.29$) لا عمولةُ التجريبيّ (نحو 0.2$): فهي لذاك الحساب، والرصيدُ رصيدُه.
 - خطواتُ الأمر من إرسالٍ وتنفيذٍ وحسمٍ خطواتُ الخطّة السريعة نفسُها (‏broker_fast)، و‏w = 0 في السطر تعني عقداً واحداً لا عقدين (‏saqr_spread).
 """
@@ -35,9 +36,8 @@ START = 250.0
 DOWN = 1.0                                      # بُعدُ الحدّ تحت السعر بالحركة المتوقَّعة
 ROOM, TOP = 0.04, 0.96                          # حدُّ الأمر فوق المحسوب — نفّذ 81–90٪ من لياليه المقيسة — وأعلى ثمنٍ يبقى معه ربح
 FEE = RG.MAIN_FEE
-RATE = 1.4, 3.8                                 # وسيطُ نموّ الأسبوع ٪ في 2016–2022 ومنذ نوفمبر 2022، بليلتَيها ونصف المبلغ (‏H269)
+RATE = 1.4, 3.9                                 # وسيطُ نموّ الأسبوع ٪ في 2016–2022 ومنذ نوفمبر 2022، بليلتَيها ونصف المبلغ (‏H288)
 HALF = 0.5                                      # نصيبُ ليلةٍ صعد فيها ‏VIX من مبلغها (‏H257)
-STREAK, NEAR = 3, 0.75                          # ‏D1214: كم إغلاقاً هابطاً على التوالي، وبُعدُ حدّ ليلتها
 total = BG.total
 
 
@@ -59,29 +59,38 @@ def size(fear: float | None) -> float:
     return 1.0 if fear is not None and fear <= 0 else HALF
 
 
-def fall(closes: list[float]) -> float | None:
-    """الإغلاقُ الذي يصير اليومُ دونه ثالثَ يومٍ هابطٍ على التوالي فأكثر — ولا شيءَ ما لم يسبقه هابطان، أو كان دون متوسّط 200 يوم."""
-    s = closes[-STREAK:]
-    return s[-1] if all(b < a for a, b in zip(s, s[1:])) and s[-1] > RG.watch(closes)["avg"] else None
+def weak(px: float, avg: float) -> float | None:
+    """ما تُشترى الليلةُ دونه من «قوّة السوق» — ولا شيءَ والمؤشّرُ دون متوسّط 200 يومٍ أو نوعُها موقوف."""
+    from app.services.broker_firm import BUY
+    return BUY if PG.allowed("buy3") and px > avg else None
 
 
-def dipped(closes: list[float], px: float) -> bool:
-    """أهذا ثالثُ إغلاقٍ هابطٍ على التوالي فأكثر، والمؤشّرُ فوق متوسّط 200 يوم."""
-    return (last := fall(closes)) is not None and RG.watch(closes)["avg"] < px < last
+def kind(closes: list[float], px: float, st: float | None = None) -> str | None:
+    """نوعُ الليلة: إشارةُ القوّة، أو تراجعُ السوق الصاعد (قوّتُه دون 30)، أو لا شيء."""
+    if RG.strong(closes, px):
+        return "strong"
+    return "dip" if st is not None and st < (weak(px, RG.watch(closes)["avg"]) or 0) else None
 
 
-def kind(closes: list[float], px: float) -> str | None:
-    """نوعُ الليلة: إشارةُ القوّة، أو ثالثُ يومٍ هابطٍ ما أجازته البوّابة، أو لا شيء."""
-    return "strong" if RG.strong(closes, px) else "dip" if PG.allowed("buy3") and dipped(closes, px) else None
+async def mood(closes: list[float], px: float, now: datetime) -> tuple[bool, float | None]:
+    """(أحُسم أمرُ القراءة؟، قوّةُ السوق والصندوقان فوق متوسّط 200 يوم) — ولا تُقرأ ليلةَ الإشارة ولا والنوعُ موقوف."""
+    from app.services import broker_firm as FM
+    if RG.strong(closes, px) or not PG.allowed("buy3"):
+        return True, None
+    try:
+        st, over = await FM.mood(now)
+    except Exception:                                              # noqa: BLE001 — تُعاد في الدقيقة التالية
+        st, over = None, False
+    return st is not None, st if over else None
 
 
-def pick(worth: float, cash: float, px: float, vol: float, part: float = 1.0, down: float = DOWN) -> dict | None:
+def pick(worth: float, cash: float, px: float, vol: float, part: float = 1.0) -> dict | None:
     """عقدُ الغد وعددُه: ما تتّسع له الحصّةُ بنصيب الليلة (وصفرٌ: عقدٌ واحد)، وواحدٌ متى كفاه النقدُ ولم تتّسع له."""
     from app.services.saqr_replay import ask
     if not 4 < vol < 100 or px <= 0:
         return None
     x = px / 10
-    k = math.floor(x * math.exp(-down * RG.VOL_K * vol / 100 / math.sqrt(252)) + 1e-9)
+    k = math.floor(x * math.exp(-DOWN * RG.VOL_K * vol / 100 / math.sqrt(252)) + 1e-9)
     est = ask(x, k, vol, "C")
     cap = min(TOP, round(est + ROOM, 2))
     if cap < est:
@@ -105,14 +114,17 @@ async def decide(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> tu
     nxt, worth = _next_day(date.fromisoformat(today), 1), FA.worth_of(d, x["px"])
     if RG.far(today, nxt.isoformat()):
         return "لا شراء الليلة: عطلة طويلة قبل الجلسة القادمة.", True, None
-    if (how := kind(x["closes"], x["px"])) is None:
+    seen, st = await mood(x["closes"], x["px"], now)
+    if not seen:
+        return "لم تصل قراءة قوة السوق بعد.", False, None
+    if (how := kind(x["closes"], x["px"], st)) is None:
         return "لا إشارة شراء الليلة.", True, None
     dip = how == "dip"
     part = 0.0 if dip else size(x.get("fear"))
-    g = pick(worth, d["cash"], x["px"], x["vol"], part, NEAR if dip else DOWN)
+    g = pick(worth, d["cash"], x["px"], x["vol"], part)
     if g is None:
         return "لا شراء الليلة: الرصيد في صفقة تُحسم بعد الإغلاق." if FA._of(d, "held") else "لا شراء الليلة: لا عقد يناسب رصيد الخطة.", True, None
-    return None, True, FA.row(d, g, x, now, nxt, clock, right="C", strong=not dip, kind=how, worth=round(worth, 2), one_fee=FEE, part=part)
+    return None, True, FA.row(d, g, x, now, nxt, clock, right="C", strong=not dip, kind=how, worth=round(worth, 2), one_fee=FEE, part=part, **({"st": round(st, 1)} if dip else {}))
 
 
 _close = BG._close
