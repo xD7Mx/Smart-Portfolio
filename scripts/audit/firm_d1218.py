@@ -64,6 +64,8 @@ fail = 0
 exec(_f[_f.index("def check(ok"):_f.index("def walk(")] + _f[_f.index("class Account:"):_f.index("def run(A,")])       # الحسابُ الوهميُّ وتقويمُه من حارس التدفّق
 check, days_to, at, Account, ledger = (globals()[k] for k in ("check", "days_to", "at", "Account", "ledger"))
 DAY = "2026-12-14"
+SHIPPED5, PG.RECORD["firm50"] = (PG.RECORD["firm50"], dict(PG.OWNER_OK)), (59, 72, True, "H291")       # ‏D1229: وأوقف المالكُ هدفَ 50٪ (‏٩ز) — وهنا آليّتُه بإذنه الأوّل
+PG.OWNER_OK["firm50"] = "2026-12-29"
 SHIPPED, PG.RECORD["firm"] = PG.RECORD["firm"], (86, 96, True, "H281")      # ‏D1221: الخطّةُ موقوفةٌ في البوّابة (‏٨ب) — وهنا آليّتُها، وبها يشتري هدفُ 50٪
 
 
@@ -455,8 +457,17 @@ asyncio.run(BM.halt(T.load()))
 check(all(x[:2] == (0, 0) for x in none.values()) and none["الأساسي"][2] and hang == [f"saqr:firm50:{DAY}-{bold['s']}:in"] and not A.orders, "٩هـ ولا شراءَ بلا إذن المالك ولا في الأساسيّ ولا وقد أوقف الأوامر، والمعلَّقُ يُلغى معها", {k: x[:2] for k, x in none.items()})
 fresh()
 sl, h = T._sleeves(ledger()), rows["H291"]
-check(PG.OWNER_OK == {"firm50": "2026-12-29"} and "firm50" not in SP.OWNER and "firm50" not in src("backend/app/services/saqr_plans.py") and "firm50" in [x["key"] for x in PL.view()["rows"]] and sl["firm50"]["value"] == 250.0
-      and h["status"] == "adopted" and "D1220" in h["ref"] and "شغّل هدف 50%" in h["evidence"] and job.index("FM.step()") < job.index('_saqr_plans("firm")') < job.index("F5.step()")
+check("firm50" not in SP.OWNER and "firm50" not in src("backend/app/services/saqr_plans.py") and "firm50" in [x["key"] for x in PL.view()["rows"]] and sl["firm50"]["value"] == 250.0
+      and "D1220" in h["ref"] and "شغّل هدف 50%" in h["evidence"] and job.index("FM.step()") < job.index('_saqr_plans("firm")') < job.index("F5.step()")
       and 'role={`${id}-firm50`}' in scr and re.search(r"firm50: \{ name:", scr) is not None, "٩و لحساب الوسيط وحدَه لا لمحفظة صقر، وآخراً في وظيفته، وإذنُ المالك مكتوبٌ في فرضيّته", PG.RECORD["firm50"])
+PG.RECORD["firm50"] = SHIPPED5[0]
+PG.OWNER_OK.clear()
+PG.OWNER_OK.update(SHIPPED5[1])
+fresh()
+A = Account(ask=round(bold["est"], 2))
+go(A, DAY, "15:46", "16:00", who=F5.step)
+gone = (len(F5.load()["rows"]), len(A.log), T._sleeves(ledger())["firm50"], [x["key"] for x in PL.view()["rows"] if x["key"] == "firm50"])
+check(SHIPPED5 == ((57, 67, False, "H291"), {}) and gone == (0, 0, None, []) and h["status"] == "rejected" and "D1229" in h["ref"] and "أوقف خطة الشركة" in h["evidence"], "٩ز ‏D1229: أوقفها المالك — لا تشتري ولا تُعرض، وفرضيّتُها مرفوضةٌ بفارق السوق", (SHIPPED5, gone))
+fresh()
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)
