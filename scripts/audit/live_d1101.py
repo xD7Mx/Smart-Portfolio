@@ -499,6 +499,7 @@ t, asked_ = ask(2.29), list(ASKED)
 twice = ask(4.58)                                                  # ‏D1143: ولو حُسبت لكلّ عقدٍ من العقدين لوقف الفتحُ
 cheap, f_, n, x_, sar, mute = ask(0.35), ask(4.7), ask(2.29, "UPRO"), ask(2.29, "XSP"), ask(2.29, ccy="SAR"), ask(None)
 bare = ask(2.29, ccy=None)
+check(cheap[1].count("كما حُسبت أو أقلّ — صغيرةٌ كالتجريبيّ") == 2 and "صغيرةٌ" not in t[1] + mute[1], "٧ ويقول أصغيرةٌ عمولةُ السهم كالتجريبيّ — بها يعمل الارتدادُ في الأساسيّ من 250$ (‏H278)")
 from app.services import saqr_range as RG, saqr_spread as SS_  # noqa: E402
 
 check(t[0] == cheap[0] == 0 and t[1].count("كما حُسبت") == 3 and "✘" not in t[1] + cheap[1] and f_[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in f_[1] and x_[0] == 1 and "✘ العقدان" in x_[1] and twice[0] == 1 and "✘ عمولةُ هذا الأمر أعلى" in twice[1] and "permission" in x_[1]

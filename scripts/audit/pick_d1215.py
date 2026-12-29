@@ -227,7 +227,7 @@ ledger(7, [1, 2], 6)
 v = RD.view()
 by = {s["k"]: s for s in v["steps"]}
 items = {i["k"]: i for s in v["steps"] for i in s["items"]}
-check([s["k"] for s in v["steps"]] == ["way", "deal", "exit"] and [s["pct"] for s in v["steps"]] == [67, 48, 41] and v["pct"] == 52, "٧ ليلةَ 2026-12-29: الاتّجاهُ 67 والعقدُ 48 والخروجُ 41، والكلُّ 52٪", [s["pct"] for s in v["steps"]] + [v["pct"]])
+check([s["k"] for s in v["steps"]] == ["way", "deal", "exit"] and [s["pct"] for s in v["steps"]] == [58, 48, 41] and v["pct"] == 49, "٧ ليلةَ 2026-12-29: الاتّجاهُ 58 والعقدُ 48 والخروجُ 41، والكلُّ 49٪", [s["pct"] for s in v["steps"]] + [v["pct"]])
 check((items["fill"]["n"], items["paid"]["n"], items["nights"]["n"]) == (13, 7, 2) and items["fill"]["of"] == items["paid"]["of"] == BX.NEED and items["nights"]["of"] == BX.NIGHTS, "٧ وما يتغيّر كلَّ ليلةٍ من دفتر الامتحان نفسِه")
 live = {}
 for n, ok in ((0, 0), (5, 5), (5, 3), (10, 9), (10, 8), (14, 12)):
@@ -237,23 +237,24 @@ check(live == {(0, 0): 0, (5, 5): 50, (5, 3): 35, (10, 9): 100, (10, 8): 94, (14
 ledger(30, [1, 2, 3, 4, 5], 0)
 picks(12, 11)
 most = RD.view()["pct"]
-old = RD.ACCEPTS, RD.REVIEWS, RD.MATCHED
-RD.ACCEPTS, RD.REVIEWS, RD.MATCHED = True, (2, 2), True
+old = RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN
+RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN = True, (2, 2), True, (52, 60)
 full = RD.view()["pct"]
 one_less = {}
-for k, v_ in (("ACCEPTS", False), ("REVIEWS", (1, 2)), ("MATCHED", False)):
+for k, v_ in (("ACCEPTS", False), ("REVIEWS", (1, 2)), ("MATCHED", False), ("OFTEN", old[3])):
     keep = getattr(RD, k)
     setattr(RD, k, v_)
     one_less[k] = RD.view()["pct"]
     setattr(RD, k, keep)
-RD.ACCEPTS, RD.REVIEWS, RD.MATCHED = old
-check(full == 100 and most < 100 and max(one_less.values()) < 100, "٧ ومئةٌ لا تُبلغ إلا باكتمالها كلِّها: قبولُ الأساسيّ والمراجعةُ والمطابقةُ معها", (most, one_less, full))
+RD.ACCEPTS, RD.REVIEWS, RD.MATCHED, RD.OFTEN = old
+check(full == 100 and most < 100 and max(one_less.values()) < 100, "٧ ومئةٌ لا تُبلغ إلا باكتمالها كلِّها: قبولُ الأساسيّ والمراجعةُ والمطابقةُ والانتظامُ معها", (most, one_less, full))
 
 # ٨
 h = {x["id"]: x for x in json.loads(src("docs/saqr_hypotheses.json"))["hypotheses"]}
 test = items["test"]
 check((test["lo"], test["hi"]) == (min(PG.RECORD[k][0] for k in RD.KINDS), max(PG.RECORD[k][1] for k in RD.KINDS)) and test["lo"] >= RD.SURE == 85 and all(PG.allowed(k) for k in RD.KINDS), "٨ نجاحُ الاختبار أضعفُه وأقواه من البوّابة، وأضعفُه لا يقلّ عن معيار المالك", (test["lo"], test["hi"]))
-check(all(f"{x}٪" in h["H277"]["evidence"] for x in RD.OFTEN) and items["often"]["lo"] == RD.OFTEN[0] >= RD.HALF and h["H276"]["status"] == "rejected" and "‏H276" in src("backend/app/services/saqr_ready.py"), "٨ وانتظامُ الشراء من ‏H277، واتّجاهُ الشركات رُفض في ‏H276 فليس من البنود")
+check(all(f"{x}٪" in h["H277"]["evidence"] for x in RD.OFTEN) and (items["often"]["lo"], items["often"]["pct"]) == (RD.OFTEN[0], round(100 * min(1, RD.OFTEN[0] / RD.HALF))) and h["H276"]["status"] == "rejected" and "‏H276" in src("backend/app/services/saqr_ready.py"), "٨ وانتظامُ الشراء من ‏H277، واتّجاهُ الشركات رُفض في ‏H276 فليس من البنود")
+check("dip" not in RD.KINDS and T.DIP_MAIN == 400 and h["H278"]["status"] == "rejected" and "‏H278" in src("backend/app/services/saqr_ready.py"), "٨ والارتدادُ لا يُحسب للأساسيّ من 250$: لا يعمل فيه دون 400$")
 use = [p.name for p in (ROOT / "backend/app").rglob("*.py") if "saqr_ready" in p.read_text(encoding="utf-8") and p.name not in ("saqr_ready.py", "saqr_pick.py")]
 check(use == ["saqr_trader.py"], "٨ تُعرض ولا يقرؤها غيرُ الشاشة: لا تفتح أمراً ولا حساباً", use)
 sys.exit(1 if fail else 0)

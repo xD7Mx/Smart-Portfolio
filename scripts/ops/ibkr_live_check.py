@@ -145,7 +145,7 @@ async def main() -> int:
             bad += must
             print(f"{'✘' if must else '•'} عمولةُ هذا الأمر أعلى ممّا حُسبت به صفقاتُ صقر" + (" — تُراجَع قبل الأمر الأوّل" if must else ""))
         else:
-            print("✔ وعمولةُ أمره كما حُسبت أو أقلّ")
+            print("✔ وعمولةُ أمره كما حُسبت أو أقلّ" + (" — صغيرةٌ كالتجريبيّ" if fee <= SMALL and not must else ""))   # ‏H278: بها يعمل الارتدادُ من 250$، وبـ2.29$ لا يعمل دون 400$
     ib.disconnect()
     return 1 if bad else 0
 

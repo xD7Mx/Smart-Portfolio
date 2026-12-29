@@ -35,5 +35,7 @@ for a, b in (("2016-10", "2022-11"), ("2022-11", "2026"), ("2026", "2027")):
     all_w = {week[i] for i in ix}
     share = lambda f: 100 * len({week[i] for i in ix if f(i)}) / len(all_w)      # noqa: E731
     got = {t[3] for t in T}
+    buy = SIG | DIP
+    open_ = buy | np.r_[False, buy[:-1]]                                         # عقدُ الليلة مركزٌ مفتوحٌ إلى إغلاق الغد
     print(f"{a} إلى {b}: في السنة — إشارة {(k & SIG).sum() / yr:.0f} (فوق الحدّ {ok(k & SIG):.0f}٪) · بعد الهبوط الثالث {(k & DIP).sum() / yr:.0f} ({ok(k & DIP):.0f}٪) · ارتداد {len(T) / yr:.0f} (رابحٌ {100 * np.mean([t[2] > 0 for t in T]):.0f}٪ بمتوسّط {100 * np.mean([t[2] for t in T]):+.1f}٪) · الكلّ {((k & (SIG | DIP)).sum() + len(T)) / yr:.0f}")
-    print(f"    أسابيعُ فيها شراء: الإشارة {share(lambda i: SIG[i]):.0f}٪ · ومعها الهبوطُ الثالث {share(lambda i: SIG[i] or DIP[i]):.0f}٪ · ومعهما الارتداد {share(lambda i: SIG[i] or DIP[i] or d[i] in got):.0f}٪ · أيّامٌ فيها شراءٌ أو مركزٌ مفتوح {100 * np.mean([bool(SIG[i] or DIP[i] or d[i] in on) for i in ix]):.0f}٪")
+    print(f"    أسابيعُ فيها شراء: الإشارة {share(lambda i: SIG[i]):.0f}٪ · ومعها الهبوطُ الثالث {share(lambda i: SIG[i] or DIP[i]):.0f}٪ · ومعهما الارتداد {share(lambda i: SIG[i] or DIP[i] or d[i] in got):.0f}٪ · أيّامٌ فيها شراءٌ أو مركزٌ مفتوح {100 * np.mean([bool(open_[i] or d[i] in on) for i in ix]):.0f}٪، وبالعقود وحدها {100 * open_[ix].mean():.0f}٪ (والإشارةُ وحدها {100 * (SIG | np.r_[False, SIG[:-1]])[ix].mean():.0f}٪)")

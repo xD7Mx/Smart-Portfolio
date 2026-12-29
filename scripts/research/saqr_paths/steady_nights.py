@@ -1,9 +1,10 @@
 """‏H269 — ليالٍ أكثرُ بنجاح 85٪ فأكثر (المالك 2026-12-29: «نمط يكتشف عقود ناجحة بنسبة 85%+ … بشرط الاستمرارية»): ليلةُ الإشارة، ومعها الليلةُ التي تلي ثلاثةَ أيّامٍ هابطة.
 
-    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift]
+    BARS=<مجلّد الشموع> PYTHONPATH=<duckdb>:. python steady_nights.py <e.db> <مجلّد المصفوفات> [nights|near|limit|size|rule|shift|rise|bounce]
 
 ‏nights: كلُّ نوعٍ وحدَه — عقدُ الغد (‏XSPBW) بثمن عرض SPY المسجَّل وفوقه سنتٌ ونصفٌ و2.29$ لكلّ عقد، وعقدا S&P 500 بعرضٍ وطلبٍ مسجَّلين.
 ‏near: الجيران — عددُ الأيّام الهابطة وخطُّ الاتّجاه.   ‏limit: ما يُنفَّذ منها بالسعر الذي يحسبه الخادم وحدِّ أمره.   ‏size: من 250$ في ثلاثة أشهرٍ مخلوطة بحجم الخادم أو بعقدٍ واحد.   ‏shift: كم مرّةً يبلغه المُزاحُ في الزمن.
+‏rise: صعودٌ حادٌّ في يومين دون أعلى إغلاق (‏H279).   ‏bounce: أيّامُ الارتداد بعقد الغد بدل الأسهم (‏H278).
 المصدر: ‏Philipp D. Dubach، Historic Options Dataset (رخصة MIT). والجاما والمؤسّساتُ من الملفّ العامّ squeezemetrics.com (قراءةُ أمس)."""
 import contextlib
 import csv
@@ -192,5 +193,29 @@ def shift(times=3000, seed=5):
         print(f"{z:+.2f}: {int((DIP & base).sum())} ليلة {real:+.2f}$ للعقد · يبلغه المُزاحُ في {100 * (fake >= real).mean():.1f}٪ من {times} مرّة")
 
 
+def rise(times=3000, seed=5):
+    import rebound_daily as RB
+    r2, up = RB.rsi2(C), (C > MA) & ~SIG & ~DIP & ~FAR
+    for z in (-1.0, -.75):
+        g = one(z)[1]
+        for x in (80, 85, 88, 90, 92):
+            print(f"{z:+.2f} ‏RSI(2) فوق {x} بلا إشارة: " + " | ".join(cell(g, up & (r2 > x) & e) for _, e in ERA))
+        base, m = HAVE & up & (DD >= 16800), up & (r2 > 90)
+        real = np.nanmean(g[m & base])
+        fake = [np.nanmean(g[np.roll(m, int(k)) & base]) for k in np.random.default_rng(seed).integers(60, n - 60, times)]
+        print(f"      فوق 90 منذ 2016: {real:+.2f}$ يبلغه المُزاحُ في {100 * np.mean(np.array(fake) >= real):.0f}٪", flush=True)
+
+
+def bounce():
+    import rebound_daily as RB
+    T, day = RB.sim(867, [(RB.prep("QQQ"), 54.), (RB.prep("SPY"), 123.)], "2010", "2026")[1], np.array([str(x) for x in D.d])
+    held = np.zeros(n, bool)
+    for t in T:
+        held |= (day >= t[3]) & (day < t[0])
+    for z in (-1.0, -.75):
+        for nm, m in (("كلُّ لياليه", held), ("ليلةُ الشراء", np.isin(day, [t[3] for t in T]))):
+            print(f"{z:+.2f} الارتداد، {nm}: " + " | ".join(cell(one(z)[1], m & ~SIG & ~FAR & e) for _, e in ERA), flush=True)
+
+
 if __name__ == "__main__":
-    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift}[WHAT]()
+    {"nights": nights, "near": near, "limit": limit, "size": size, "rule": rule, "shift": shift, "rise": rise, "bounce": bounce, "none": lambda: None}[WHAT]()
