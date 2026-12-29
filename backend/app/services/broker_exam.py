@@ -43,7 +43,12 @@ def spread_of(xs: list[float]) -> dict | None:
 def theory(r: dict) -> float | None:
     """ربحُ الأمر لو نُفّذ بالسعر المحسوب — نُفّذ أو لم يُنفَّذ."""
     due = r.get("paid") if r["state"] == "done" else r.get("would")
-    return None if due is None else round(due - 100 * est(r) - SS.FEE, 2)
+    return None if due is None else round(due - 100 * est(r) - _std(r), 2)
+
+
+def _std(r: dict) -> float:
+    """العمولةُ المفروضةُ في الاختبار: لأمر العقدين، وللعقد المفرد عمولتُه المحفوظةُ معه (‏D1227)."""
+    return r.get("std", SS.FEE)
 
 
 def live(r: dict) -> dict | None:
@@ -86,7 +91,7 @@ def report(rows: list[dict]) -> dict:
     by = [night(day) for day in sorted({r["date"] for r in use})]
     over = [b for b in by if b["n"]]
     price = -round(sum(100 * (r["px"] - est(r)) for r in full), 2)
-    fee = -round(sum(r["fee"] - SS.FEE for r in full), 2)
+    fee = -round(sum(r["fee"] - _std(r) for r in full), 2)
     return {"sent": len(use), "filled": len([r for r in use if r["state"] in ("held", "done", "lost")]), "price": count(use, "price"), "refused": count(use, "refused"), "unknown": count(use, "unknown"),
             "lost": sum(1 for r in use if r["state"] == "lost"), "halted": len(rows) - len(use), "tries": sum(len(r.get("log") or []) for r in use), "nights": len(by),
             "all": side(pair), "strong": side([r for r in pair if r.get("strong")]), "dark": len(dark),

@@ -9,6 +9,7 @@
   ٣ والحدُّ لا يُخفَض ولا يجاوز النقد، وبلا قراءةٍ كما هو، والأساسيُّ على حدّه
   ٤ والامتحانُ بعقوده وعددها وحدّه: ليلةً بلا إشارةٍ يخرج كلُّه في دقيقةٍ ونصف، والذي قد لا يُنفَّذ آخرُه
   ٥ ولا أمرَ يرفضه الوسيطُ أو تردّه البوّابة
+  ٦ ‏D1227: وعقودُ الامتحان المفردةُ بعد أوامر الامتحان والخطط كلِّها، وتخرج كلُّها قبل الإغلاق بدقيقة
 
     python3 scripts/audit/rehearsal_d1213.py
 """
@@ -37,6 +38,7 @@ from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_fast as FA          # noqa: E402
 from app.services import broker_goal as GO          # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
+from app.services import broker_single as SI        # noqa: E402
 from app.services import saqr_range as RG           # noqa: E402
 from app.services import saqr_replay as RP          # noqa: E402
 from app.services import saqr_spread as SS          # noqa: E402
@@ -176,13 +178,13 @@ def night(px=7440.0, vol=11.0, extra=.01, jump=0.0, rise=0.0, strong=True, real=
                 if real:                                                # القرارُ بحدّه كما في التجريبيّ، والرفعُ وحدَه ما يُمتحن
                     RG.real = keep if not st.get("rng_q") else (lambda st: True)
                 asyncio.run(RG.step(st, NOW[0], clock))
-            for b in (BX, FA, GO, BG, BU):
+            for b in (BX, FA, GO, BG, BU, SI):
                 asyncio.run(b.tick())
             NOW[0] = NOW[0].replace(second=0, microsecond=0) + dt.timedelta(minutes=1)
             M.step()
     finally:
         RG.real = keep
-    return M, {b: [r for r in m.load()["rows"] if r["date"] == DAY] for b, m in (("exam", BX), ("goal", GO), ("big", BG), ("buy", BU))}, st
+    return M, {b: [r for r in m.load()["rows"] if r["date"] == DAY] for b, m in (("exam", BX), ("goal", GO), ("big", BG), ("buy", BU), ("one", SI))}, st
 
 
 took = lambda M: {f["ref"] for f in M.fills}                                # noqa: E731
@@ -236,6 +238,14 @@ late = [t for a, ref, t, _ in M2.log if a == "أُرسل" and ref in last]
 check([r["k"] for r in e] == [o + d for _, d in BX.WAYS[:BX.NIGHT]] and {r["cap"] for s in seen for r in s} == {BX.LIMIT} and {len(s) for s in seen} == {BX.NIGHT} and all(r["qty"] == 1 for s in seen for r in s)
       and len(order) == BX.NIGHT and span < 90 and last and order[-len(last):] == last and all(t > big for t in late)
       and not any(R[b] for b in PLANS), "٤ عقودُ الامتحان وعددُها وحدُّها كما كانت، والذي قد لا يُنفَّذ آخرُها، وليلةَ الإشارة بعد أوامر الخطط", [round(span), last, [str(t)[11:19] for t in [big, *late]]])
+
+# ٦
+end = T.us_clock(dt.datetime(2026, 12, 29, 17, 0, tzinfo=UTC))[1]
+when = []
+for m, r in ((M, R), (M2, R2)):
+    mine, rest = sent(m, "saqr:one"), [x for x in m.log if x[0] == "أُرسل" and not x[1].startswith("saqr:one") and x[1] not in {e["ref"] for e in r["exam"] if e.get("last")}]      # وما قد لا يُنفَّذ من الامتحان دورُه بعدها
+    when.append((len(r["one"]), len(mine), {x["state"] for x in r["one"]}, all(x[2] > y[2] for x in mine for y in rest), max(x[2] for x in mine) < end - dt.timedelta(minutes=1), len(rest)))
+check(all(n == k >= 3 and st == {"held"} and last and soon for n, k, st, last, soon, _ in when) and when[1][5] > when[0][5] >= BX.NIGHT - 2, "٦ العقودُ المفردةُ آخرُ ما يُرسل، وكلُّها نُفّذ قبل الإغلاق بدقيقة — ليلةَ الإشارة وغيرِها", when)
 
 # ٥
 check(not refused, "٥ لا أمرَ رفضه الوسيطُ لجهتين على عقدٍ ولا ردّته البوّابةُ لحدودها", refused[:3] or f"{len(seen)} ليلة")

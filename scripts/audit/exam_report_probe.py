@@ -8,6 +8,7 @@ sys.path.insert(0, "/app")
 from app.services import broker_drill_idx as BX    # noqa: E402
 from app.services import broker_exam as EX         # noqa: E402
 from app.services import broker_ibkr as BK         # noqa: E402
+from app.services import broker_single as SI        # noqa: E402
 
 NA = "غير متوفّر"
 STATE = {"retry": "لم يصل بعد", "sent": "في السوق", "held": "نُفّذ وبانتظار الحسم", "done": "حُسم", "lost": "ليس في الحساب"}
@@ -28,6 +29,28 @@ def of(r: dict) -> str:
     return (f"  {r['date']} · {r['k'] * 10:,.0f} لجلسة {r['exp']} · {'ليلة قوّة' if r.get('strong') else 'ليلة أخرى' if 'strong' in r else NA} · المحسوب {EX.est(r)} · {quote(r)} · الحدّ {r['cap']} · حدُّ المسار {v('rule')}"
             f" · المنفَّذ {v('px')} · أُرسل {t('sent_at')} ونُفّذ {t('filled_at')} · العمولة {v('fee', '$')}{' (مفروضة)' if r.get('fee_est') else ''} · التسوية {v('official')} · النتيجة {v('pl', '$')} · {say}"
             + (f" ({r['err']})" if r.get("err") else "") + (f" · محاولاتٌ رُفضت {len(r['log'])}: {r['log'][-1]['err']}" if r.get("log") else ""))
+
+
+def one(r: dict) -> str:
+    """‏D1227: العقدُ المفرد — ثمنُه المحسوبُ وحدُّه وما نُفّذ به، وما قاله البيانُ المتأخّرُ عن دقيقة إرساله: أكان له بائع؟"""
+    v = lambda k, u="": f"{r[k]}{u}" if r.get(k) is not None else NA      # noqa: E731
+    t = lambda k: r[k][11:19] + "Z" if r.get(k) else NA                          # noqa: E731
+    say = "أوقفه المالك" if r.get("halted") else MISS.get(r.get("miss", "price")) if r["state"] == "missed" else STATE.get(r["state"], r["state"])
+    late = r.get("after")
+    said = f"طلبُه وعرضُه دقيقةَ الإرسال {late['bid']} و{late['ask']}" if late else "لا قراءةَ لعرضه"
+    return (f"  {r['date']} · {r['k'] * 10:,.0f} لجلسة {r['exp']} · المحسوب {r['est']} · الحدّ {r['cap']} · المنفَّذ {v('px')} · أُرسل {t('sent_at')} ونُفّذ {t('filled_at')} · عمولةُ التجريبيّ {v('paper_fee', '$')}"
+            f" · {said} · التسوية {v('official')} · النتيجة {v('pl', '$')} — {say}" + (f" ({r['err']})" if r.get("err") else "") + (f" · محاولاتٌ رُفضت {len(r['log'])}" if r.get("log") else ""))
+
+
+def singles(d: dict) -> None:
+    done = [r for r in d["rows"] if r["state"] == "done"]
+    print(f"\nالعقدُ المفرد (ما يقبله الحسابُ الأساسيّ، خارجَ عدّ الثلاثين): حُسم {len(done)} في {len({r['date'] for r in done})} ليالٍ" + (f" · اكتمل {d['done'][:16]}" if d["done"] else "") + (f" · {d['why']}" if d["why"] else ""))
+    for r in d["rows"]:
+        print(one(r))
+    if d["rows"]:
+        x = EX.report(d["rows"])
+        print(f"أُرسل {x['sent']} · نُفّذ {x['filled']} · لم يُنفَّذ بحدّه {x['price']} · رُفض {x['refused']} · الثمنُ فوق المحسوب بالدولار {x['dev'] or NA} · ثوانٍ حتى التنفيذ {x['secs'] or NA}")
+        print(f"ما حُسم {x['all']['n']}: ربح {x['all']['won']} · النظريّ {x['all']['theory']}$ · الفعليّ بعمولة الأساسيّ {x['all']['actual']}$")
 
 
 async def main():
@@ -55,6 +78,7 @@ async def main():
               + (f"حُسم {b['n']}: النظريّ {b['theory']}$ · الفعليّ {b['actual']}$" if b["n"] else "بانتظار الحسم"))
     n = x["nightly"]
     print(f"الليالي المحسومة (وهي العيّنةُ المستقلّة لا الأوامر) {n['n']} · الرابحةُ منها {n['won']} · نتيجةُ الليلة {n['actual'] or NA} · متوسّطُ انحراف الليلة {n['dev'] or NA}")
+    singles(SI.load())
 
 
 asyncio.run(main())

@@ -508,6 +508,15 @@ async def _saqr_plans(step: str):
         logger.error(f"خططُ محفظة صقر ({step}): {type(e).__name__} {e}")
 
 
+async def _single_exam():
+    """‏D1227: امتحانُ العقد المفرد — ما يقبله الحسابُ الأساسيّ، بعد أوامر الخطط كلِّها وفي محاولةٍ مستقلّة."""
+    try:
+        from app.services import broker_single as SI
+        await SI.tick()
+    except Exception as e:
+        logger.error(f"امتحانُ العقد المفرد: {type(e).__name__} {e}")
+
+
 async def _pick():
     """‏D1215: ترشيحُ الجلسة القادمة يُكتب بعد قرار الخطط، وما انتهت جلستُه يُحكم عليه — في محاولةٍ مستقلّة، ولا يشتري شيئاً."""
     try:
@@ -638,6 +647,7 @@ async def job_saqr_auction():
     await _big_plan()
     await _buy_plan()
     await _saqr_plans("night")
+    await _single_exam()
     await _pick()
     await _saqr_lab("auction")
     await job_saqr_levels()

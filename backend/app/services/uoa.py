@@ -48,6 +48,7 @@ KEEP, NIGHT_BUDGET = 3000, 2000
 # ‏D1222 (المالك 2026-12-29: «أن يكون هو وعاءً يحتضن التنبيهات… لا يمنع من دخول الصفقة فقط السعر… ونضع وقفاً متحرّكاً… ويعطيني توقيت آخر تحديث»):
 # جهةُ اليوم من اتفاق الشركات (‏H295): متى كانت ‏AGREE من شركات القائمة على جهةٍ واحدةٍ من سعر افتتاحها بين ‏AGREE_AT أكمل السوقُ يومَه فيها أكثرَ ممّا يعكس
 AGREE, AGREE_AT, AGREE_MIN = 0.85, ("10:25", "13:35"), 30
+LEAN = 0.60                                     # ‏D1228: نصيبٌ يُقال عنده إلى أين يميل السوق — والتأكّدُ عند ‏AGREE
 # والوقفُ المتحرّكُ لا يبدأ قبل ربح ‏START (القريبُ يُخرج قبل الحركة)، ثمّ يحفظ ‏FLOOR على الأقلّ ويتبع أعلى سعرٍ بفارق ‏GIVE — على طلب السوق لا آخر صفقة
 START, FLOOR, GIVE = 0.50, 0.20, 0.40
 WIDE_N, ROOM, ROOM_LIVE = 400, 0.75, 0.60   # ‏D1017: أنشطُ ‎400‎ رمزٍ له خيارات — ولا يتجاوز المسحُ ‎75٪‎ من حصّة اليوم (يبقى للتطبيق نصيبُه)
@@ -339,6 +340,32 @@ def agree(d: dict, px: dict[str, tuple], width: dict[str, dict] | None = None) -
     return up, n
 
 
+def own(d: dict, px: dict[str, tuple], alerts: list[dict]) -> None:
+    """‏D1228 (المالك 2026-12-29: «كيو وسباي كلاهما بيع بنفس الاتجاه ولكن أحدهم خسر»): حركةُ كلّ رمزٍ عن افتتاحه في آخر قراءة — كان QQQ فوق افتتاحه 0.17٪
+    وSPY تحته، فخسر بيعُ الأوّل وربح بيعُ الثاني. وتُختم على التنبيه حركةُ رمزه ساعةَ رصده (‏mv) — ليُقاس عليها."""
+    from app.services.market_session import NY
+    v = {s: round(100 * (p / o - 1), 2) for s, (p, o) in px.items() if p and o}
+    if not v:
+        return
+    day = _now().astimezone(NY).date().isoformat()
+    x = d.get("own") or {}
+    d["own"] = {"date": day, "v": {**(x["v"] if x.get("date") == day else {}), **v}}
+    for a in alerts:
+        if a.get("tr") == {} and "mv" not in a and a["symbol"] in v:
+            a["mv"] = v[a["symbol"]]
+
+
+def suits(a: dict, mv: dict[str, float]) -> bool:
+    """أرمزُ العقد نفسُه في اتجاه عقده الآن؟ الشراءُ فوق افتتاحه والبيعُ تحته — وما لم تُقرأ حركتُه لا يُحكم عليه."""
+    m = mv.get(a.get("symbol"))
+    return m is None or (m > 0 if a.get("type") == "call" else m < 0)
+
+
+def lean(up: int, n: int) -> str | None:
+    """الجهةُ التي تميل إليها الشركاتُ قبل أن تتأكّد — ولا جهةَ وهي متقاربة."""
+    return ("call" if up > n - up else "put") if max(up, n - up) >= LEAN * n else None
+
+
 def hist_alerts(sym: str, contract: str, kind: str, strike, expiry: str, bars: list) -> list[dict]:
     """تنبيهٌ من الماضي من شموع عقدٍ يومية: أوّلُ يومٍ فاق حجمُه ضعفَي كلِّ ما تداول قبله (والاهتمامُ لا يزيد عليه)، بمالٍ وأجلٍ في الشرط.
     والدخولُ إغلاقُه، والمسارُ ما بعده. وأوّلُ ثلاث شموعٍ تمهيدٌ لا يُنبَّه فيه (قد يبدأ تاريخُ المصدر بعد إدراج العقد)."""
@@ -507,6 +534,7 @@ async def _cycle(symbols: list[str] | None, wide: bool, light: bool) -> dict:
         for a in alerts:                                      # ونصيبُ الشركات فوق افتتاحها يُختم على ما رُصد في القراءة نفسِها — ليُقاس عليه
             if a.get("tr") == {} and "up" not in a:
                 a["up"] = round(100 * g[0] / g[1])
+    own(d, px, alerts)
     OT.write(tape)
     for a in alerts:
         if a.get("status") != "منتهية":
@@ -611,23 +639,28 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
 def today(n: int = 10, cap: float | None = None) -> dict:
     """‏D1114 (المالك 2026-12-22: «وين التنبيهات وين الراصد»): تنبيهاتُ آخر يومٍ رصده الراصدُ حيّاً — عددُها بجهتيها وكم بلغ الضعفَ منها،
     وأعلاها قيمةً في كلّ جهةٍ بسعر تنبيهه وسعره الآن وأعلى ما بلغه. قراءةٌ خفيفةٌ للوحة «الصفقات».
-    ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وما ربح بالوقف المتحرّك من المحسوم (‏won)."""
+    ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وما ربح بالوقف المتحرّك من المحسوم (‏won).
+    ‏D1228: والأعلى (‏best) ما اتّسع له الرصيدُ ورمزُه نفسُه في اتجاه عقده الآن (‏go)، والجهةُ التي يميل إليها السوقُ قبل أن تتأكّد (‏to)."""
+    from app.services.market_session import NY
     d = load()
     al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("entry") and a.get("date")]
     day = max((a["date"] for a in al), default=None)
     x = d.get("side") or {}
     out = {"date": day, "at": d.get("at"), "cap": cap,
-           "side": {"up": x["rows"][-1][1], "n": x["rows"][-1][2], "hit": x.get("hit"), "lean": x.get("lean")} if day and x.get("date") == day and x.get("rows") else None}
+           "side": {"up": x["rows"][-1][1], "n": x["rows"][-1][2], "hit": x.get("hit"), "lean": x.get("lean"), "to": lean(*x["rows"][-1][1:]), "need": round(100 * AGREE),
+                    "wait": _now().astimezone(NY).date().isoformat() == day and _now().astimezone(NY).strftime("%H:%M") <= AGREE_AT[1]} if day and x.get("date") == day and x.get("rows") else None}
+    mv = (d.get("own") or {}).get("v") or {} if day and (d.get("own") or {}).get("date") == day else {}
 
     def lite(a: dict) -> dict:
         return {**{k: a.get(k) for k in ("contract", "symbol", "type", "strike", "expiry", "prem", "entry", "cur", "peak_pct", "at")},
-                "now_pct": round((a["cur"] / a["entry"] - 1) * 100, 1) if a.get("cur") is not None else None, "tr": trailed(a)}
+                "now_pct": round((a["cur"] / a["entry"] - 1) * 100, 1) if a.get("cur") is not None else None, "tr": trailed(a), "mv": mv.get(a["symbol"])}
     for side in ("put", "call"):
         v = sorted((a for a in al if a["date"] == day and a.get("type") == side), key=lambda a: -(a.get("prem") or 0))
         fit = [a for a in v if cap is None or a["entry"] <= cap]
+        go = [a for a in fit if suits(a, mv)]
         ends = [t["pct"] for a in v if (t := trailed(a)) and t["state"] == "out"]
-        out[side] = {"n": len(v), "prem": sum(a.get("prem") or 0 for a in v), "x2": sum(1 for a in v if (a.get("peak_pct") or 0) >= 100), "fit": len(fit), "won": [sum(p > 0 for p in ends), len(ends)],
-                     "rows": [lite(a) for a in v[:n]], "best": [lite(a) for a in fit[:n]]}
+        out[side] = {"n": len(v), "prem": sum(a.get("prem") or 0 for a in v), "x2": sum(1 for a in v if (a.get("peak_pct") or 0) >= 100), "fit": len(fit), "go": len(go), "won": [sum(p > 0 for p in ends), len(ends)],
+                     "rows": [lite(a) for a in v[:n]], "best": [lite(a) for a in go[:n]]}
     return out
 
 

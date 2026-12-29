@@ -185,14 +185,18 @@ def held(snap: dict, exp: str) -> dict:
 def others(me: str, exp: str) -> list[tuple]:
     """‏D1154: ما لغير هذا الدفتر من عقدَي XSP لجلسةٍ واحدةٍ في الحساب التجريبيّ نفسِه: (الحدّ، العرض، العدد). ‏main محفظةُ صقر · ‏test الامتحان · ‏fast الخطّةُ السريعة · ‏D1160: وعقدا CVD لليوم نفسِه."""
     from app.services import broker_big as BG
+    from app.services import broker_buy as BU
     from app.services import broker_cvd as CV
     from app.services import broker_drill_idx as BX
     from app.services import broker_fast as FA
     from app.services import broker_goal as GO
     from app.services import broker_ibkr as BK
+    from app.services import broker_single as SI
     from app.services import saqr_trader as T
     if BK.live():                                                 # وليس في الأساسيّ غيرُ دفتره
         return []
+    if me in (BU.KEY, SI.KEY):                                    # ‏D1227: والعقدُ المفردُ لا يختلط إلا بمثله في الدفتر الآخر (‏w = 0)
+        return [(r["k"], 0, r["qty"]) for b in (BU, SI) if me != b.KEY for r in b.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out = [] if me == "test" else [(r["k"], WIDE, 1) for r in BX.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out += [(r["k"], r["w"], r["qty"]) for b in (FA, GO, BG) if me != b.KEY for r in b.load()["rows"] if r["exp"] == exp and r["state"] == "held"]
     out += [(r["k"], r["w"], r["qty"]) for r in (*CV.load()["pairs"], *BG.load()["pairs"]) if r["exp"] == exp and r["state"] == "held"]
@@ -205,13 +209,19 @@ def without(snap: dict, exp: str, pairs: list[tuple]) -> dict:
     if not pairs:
         return snap
     more: dict = {}
+    one: dict = {}                                                # ‏D1227: عقودٌ مفردةٌ — رمزُها غيرُ رمز العقدين
     for k, w, n in pairs:
+        if not w:
+            one[float(k)] = one.get(float(k), 0.0) + n
+            continue
         more[float(k)] = more.get(float(k), 0.0) + n
         more[float(k - w)] = more.get(float(k - w), 0.0) - n
     e, pos = exp.replace("-", ""), []
     for x in snap.get("positions") or []:
         if x.get("sym") == SYM and x.get("sec") == "OPT" and x.get("right") == "P" and str(x.get("expiry"))[:8] == e and x.get("strike"):
             x = {**x, "qty": float(x.get("qty") or 0) + more.pop(float(x["strike"]), 0.0)}
+        elif x.get("sym") == RG.SYM and x.get("right") == "C" and str(x.get("expiry"))[:8] == e and x.get("strike"):
+            x = {**x, "qty": float(x.get("qty") or 0) - one.pop(float(x["strike"]), 0.0)}
         if x.get("qty"):
             pos.append(x)
     return {**snap, "positions": pos + [{"sym": SYM, "sec": "OPT", "right": "P", "expiry": e, "strike": k, "qty": n} for k, n in more.items() if n]}

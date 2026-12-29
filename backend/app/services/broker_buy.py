@@ -84,15 +84,24 @@ async def mood(closes: list[float], px: float, now: datetime) -> tuple[bool, flo
     return st is not None, st if over else None
 
 
+def strike(px: float, vol: float) -> int:
+    """حدُّ عقد الليلة: على ‏DOWN من حركة الغد المتوقَّعة تحت السعر."""
+    return math.floor(px / 10 * math.exp(-DOWN * RG.VOL_K * vol / 100 / math.sqrt(252)) + 1e-9)
+
+
+def price(px: float, vol: float, k: float) -> tuple[float, float]:
+    """(ثمنُ العقد المحسوب، حدُّ أمره) — واحدٌ للخطّة ولامتحان تنفيذها (‏D1227)."""
+    from app.services.saqr_replay import ask
+    est = ask(px / 10, k, vol, "C")
+    return est, min(TOP, round(est + ROOM, 2))
+
+
 def pick(worth: float, cash: float, px: float, vol: float, part: float = 1.0) -> dict | None:
     """عقدُ الغد وعددُه: ما تتّسع له الحصّةُ بنصيب الليلة (وصفرٌ: عقدٌ واحد)، وواحدٌ متى كفاه النقدُ ولم تتّسع له."""
-    from app.services.saqr_replay import ask
     if not 4 < vol < 100 or px <= 0:
         return None
-    x = px / 10
-    k = math.floor(x * math.exp(-DOWN * RG.VOL_K * vol / 100 / math.sqrt(252)) + 1e-9)
-    est = ask(x, k, vol, "C")
-    cap = min(TOP, round(est + ROOM, 2))
+    k = strike(px, vol)
+    est, cap = price(px, vol, k)
     if cap < est:
         return None
     one = 100 * cap + FEE
