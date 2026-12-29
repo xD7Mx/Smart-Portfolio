@@ -205,6 +205,10 @@ async def main():
     if not {"SPY", "QQQ"} <= set(B):
         print("شموعُ السوق غير متوفّرة")
         return
+    from app.services.options_chain import _get
+    q = ((((await _get("/v7/finance/options/NVDA")) or {}).get("optionChain") or {}).get("result") or [{}])[0].get("quote") or {}
+    print("ما يصل مع سلسلة العقود من سعر الشركة: السعر", q.get("regularMarketPrice"), "· الافتتاح", q.get("regularMarketOpen"), "· إغلاق أمس", q.get("regularMarketPreviousClose"),
+          "| افتتاحُ أوّل شمعة", round(float(B["NVDA"][1][-1][0, 0]), 2) if "NVDA" in B else "غير متوفّر")
     print("قوّةُ التراجع عند آخر إغلاق (دون 30 ليلةُ شراء):", f"{(strength(*B['SPY']) + strength(*B['QQQ'])) / 2:.0f}")
     end = max(d for ds_, A in B.values() for i, d in enumerate(ds_) if not np.isnan(A[i, 77, 3]))        # آخرُ يومٍ اكتمل: والسوقُ مفتوحٌ قائمةُ اليوم من إغلاق أمس
     G = {s: f for s, b in B.items() if s not in FUND and (f := feats(*b, end, 78))}
