@@ -177,6 +177,56 @@ def path(T, sym, day, side, w, nxt):
     return out
 
 
+def share(Z, k):
+    """حصّةُ الشركات فوق افتتاحها عند نهاية الشمعة (‏H295)."""
+    x = [z[k, 3] > z[0, 0] for s, z in Z.items() if s not in FUND and not np.isnan(z[k, 3])]
+    return sum(x) / max(len(x), 1)
+
+
+def fixed(T, B, d):
+    """‏H296: عقدُ اليوم نفسِه الذي يدفع 100$ متى أغلق المؤشّرُ وراء حدّه، بثمنه **المقروء**: فرقُ درجتين حول الحدّ (خمسُ نقاطٍ من كلّ جهة) من عروض ‎^SPX المسجَّلة،
+    والحدُّ ما كان ثمنُه أقربَ إلى 85 سنتاً — عند 10:30 · 11:30 · 12:30 · 13:30 في كلّ جهة. والمؤشّرُ من تكافؤ الكول والبوت في القراءة نفسها، وإغلاقُه بحركة SPY بعدها."""
+    out, Z = [], {s: b[1][b[0].index(d)] for s, b in B.items() if d in b[0]}
+    L = [(dt.datetime.fromisoformat(x["t"]).replace(tzinfo=UTC) - LATE, x) for x in T.get(("^SPX", d), []) if x["e"] == d]
+    for k, hm in ((11, "10:30"), (23, "11:30"), (35, "12:30"), (47, "13:30")):
+        at = dt.datetime.fromisoformat(f"{d}T{hm}").replace(tzinfo=NY)
+        t, x = min(L, key=lambda z: abs(z[0] - at), default=(None, None))
+        if x is None or abs(t - at) > dt.timedelta(minutes=8) or "SPY" not in Z or np.isnan(Z["SPY"][k, 3]):
+            continue
+        C, P = ({r[0]: (r[i] + r[i + 1]) / 2 for r in x["k"] if r[i] is not None and r[i + 1]} for i in (1, 4))
+        both = [q for q in C if q in P]
+        if not both:
+            continue
+        a = min(both, key=lambda q: abs(C[q] - P[q]))
+        now, end = a + C[a] - P[a], Z["SPY"][77, 3]
+        close = None if np.isnan(end) else now * end / Z["SPY"][k, 3]
+        for g, V in ((1, P), (-1, C)):                            # صعوداً: يدفع إن أغلق عند الحدّ فأعلى · هبوطاً: دونه
+            E = [(1 - g * (V[q + 5] - V[q - 5]) / 10, q) for q in V if q - 5 in V and q + 5 in V and g * (now - q) > 0]
+            c, q = min(E, key=lambda z: abs(z[0] - .85), default=(0, 0))
+            if .75 <= c <= .93:
+                out.append({"d": d, "hm": hm, "up": share(Z, k), "g": g, "k": q, "far": 100 * (q / now - 1), "c": math.ceil(100 * c + 1.5 - 1e-6),
+                            "won": None if close is None else (close >= q) == (g > 0), "near": close is not None and abs(close - q) < 2})
+    return out
+
+
+def fixed_say(R, ds):
+    def cell(L):
+        L = [x for x in L if x["won"] is not None]
+        return f"{len(L)} عقداً نجح {100 * sum(x['won'] for x in L) / len(L):.0f}٪ بثمنٍ {sum(x['c'] for x in L) / len(L):.0f}$ وصافيه {sum(100 * x['won'] - x['c'] - .25 for x in L) / len(L):+.1f}$" if L else "لا شيء بعد"
+    print("\n== عقدُ اليوم الثابتُ الدفعة على S&P 500 بأسعاره المقروءة (‏H296):")
+    for d in ds[-3:]:
+        for hm in ("10:30", "11:30", "12:30", "13:30"):
+            z = [x for x in R if x["d"] == d and x["hm"] == hm]
+            if z:
+                print(f"  {d} {hm} الشركات {100 * z[0]['up']:.0f}٪ |", " · ".join(f"{'صعود' if x['g'] > 0 else 'هبوط'} {x['k']:g} ({x['far']:+.2f}٪) بـ{x['c']}$ {'لم يُغلق' if x['won'] is None else ('نجح' if x['won'] else 'خسر') + (' قريباً' if x['near'] else '')}" for x in z))
+    print("  كلُّ القراءات بلا شرط:", cell(R))
+    hit = {}
+    for x in R:
+        if (x["up"] >= .85 and x["g"] > 0) or (x["up"] <= .15 and x["g"] < 0):
+            hit.setdefault(x["d"], x)
+    print("  في جهة الشركات متى اتّفقت 85٪ (أوّلُ قراءةٍ من اليوم):", cell(list(hit.values())))
+
+
 async def main():
     import httpx
     ds = OT.days()[-6:]
@@ -226,6 +276,7 @@ async def main():
                 w = sum(x) / max(len(x), 1)
                 say.append(f"{(575 + 5 * k) // 60}:{(575 + 5 * k) % 60:02d} {100 * w:.0f}٪{' صعود' if w >= .85 and min(m) > 0 else ' هبوط' if w <= .15 and max(m) < 0 else ''}")
         print(f"الشركاتُ فوق افتتاحها يوم {d}:", " · ".join(say))
+    fixed_say([x for d in ds for x in fixed(T, B, d)], ds)
     for nm, g in (("الكول", 1), ("البوت", -1)):
         z = sorted((s for s in G if g * G[s]["mix"] >= 8 and G[s]["d20"] == g), key=lambda s: abs(G[s]["day"]))
         print(f"قائمةُ {nm} للجلسة القادمة (بإغلاق {end}، الأهدأُ أوّلاً):", " · ".join(f"{s} {G[s]['c']:.2f}" for s in z[:5]) or "لا شيء")

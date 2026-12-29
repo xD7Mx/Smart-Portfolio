@@ -1,0 +1,218 @@
+"""‏H295 — «جهةُ اليوم من اتفاق الشركات» على سنواتٍ لم تُختَر عليها (المالك 2026-12-29: «لأن المشكلة كانت في توقع الاتجاه… فلابد أن نطور المشكلة بدل أن
+نحذف الفكرة»).
+
+القاعدةُ جُمّدت على فبراير 2024 → ديسمبر 2026 ثمّ تُسأل السنواتُ التي قبلها: أوّلُ قراءةٍ (‏10:30 · 11:30 · 12:30 · 13:30 بتوقيت نيويورك) يكون فيها 85٪ من
+أكبر الشركات فأكثر على جهةٍ واحدةٍ من سعر افتتاحها ⇐ جهةُ بقيّة اليوم — كما يقرؤها الراصد (‏uoa.agree).
+
+- الجهة: حركةُ السوق من تلك اللحظة إلى الإغلاق بوحدة معتادها في 60 جلسةً سبقت.
+- العقد: كولٌ أو بوتٌ عند السعر ينتهي اليوم، أو غداً ويُباع في يومه. الثمنُ من مؤشّر الخوف (إغلاقُ أمس بعد أثر حركة اليوم)، ومضروبٌ في كلّ سنةٍ بما يجعل شراءَ
+  الجهتين كلَّ يومٍ يخسر 8٪ — فلا يربح العقدُ من سنةٍ كان الخوفُ فيها أقلَّ من الحركة — ثمّ بما يزيده السوقُ على الثمن في أيّام الاتفاق (‏DEAR). الشراءُ أمرٌ
+  محدَّدٌ دون الثمن خلال ساعتين، والبيعُ بطلب المشتري.
+يعمل على الخادم حيث الشموع (‏ibkr_measure)، ومحلّيّاً بـBARS=<مجلّد الشموع>. ولا يطبع إلا الخلاصة.
+"""
+import glob
+import gzip
+import math
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+BARS = os.environ.get("BARS", "/d")
+HERE = os.path.dirname(os.path.abspath(sys.argv[0])) if os.path.exists(sys.argv[0]) else os.getcwd()
+NY, HRS = ZoneInfo("America/New_York"), (12, 24, 36, 48)                    # نهايةُ شمعة الخمس عند 10:30 · 11:30 · 12:30 · 13:30
+FEW = 18                                                                    # أقلُّ شركاتٍ يُحكم بها على يوم
+LEFT = ([5, 11, 17, 23, 29, 35, 41, 47, 53, 59, 62, 71, 77], [.948, .84, .745, .68, .624, .565, .505, .445, .386, .345, .327, .2, 0.])   # الباقي من تقلّب اليوم (من عروض QQQ المسجَّلة)
+BETA = {"SPY": -6.1, "QQQ": -3.4}
+DEAR = {"SPY": (1.28, 1.38), "QQQ": (1.13, 1.31)}                           # في يوم الاتفاق يسعّر السوقُ عقدَه أغلى من المعتاد بهذا القدر (صعوداً، هبوطاً) — من مؤشّر اليوم الواحد VIX1D لحظتَها، 2024–2026
+
+
+def table(path):
+    with gzip.open(path, "rt") as f:
+        f.readline()
+        a = np.loadtxt(f, delimiter=",", usecols=range(6), ndmin=2)
+    off, out = {}, np.empty((len(a), 2), dtype=int)
+    for u in np.unique(a[:, 0] // 86400).astype(int):
+        off[u] = int(datetime.fromtimestamp(u * 86400 + 54000, timezone.utc).astimezone(NY).utcoffset().total_seconds())
+    loc = a[:, 0].astype(int) + np.array([off[u] for u in (a[:, 0] // 86400).astype(int)])
+    out[:, 0], out[:, 1] = loc // 86400, (loc % 86400) // 60 - 570
+    return a, out
+
+
+def grid(path, step, days):
+    """[يوم][شمعة] ⇐ افتتاحٌ وأعلى وأدنى وإغلاقٌ وحجم؛ والشمعةُ الناقصةُ بإغلاق ما قبلها."""
+    a, w = table(path)
+    n, G = 390 // step, np.full((len(days), 390 // step, 5), np.nan, dtype=np.float32)
+    ix = np.searchsorted(days, w[:, 0])
+    ok = (ix < len(days)) & (w[:, 1] >= 0) & (w[:, 1] < 390)
+    ok[ok] = days[ix[ok]] == w[ok, 0]
+    G[ix[ok], w[ok, 1] // step] = a[ok, 1:6]
+    for k in range(1, n):
+        b = np.isnan(G[:, k, 3]) & ~np.isnan(G[:, k - 1, 3])
+        G[b, k, :4], G[b, k, 4] = G[b, k - 1, 3:4], 0
+    return G
+
+
+a, w = table(os.path.join(BARS, "SPY.csv.gz"))
+d, c = np.unique(w[(w[:, 1] >= 0) & (w[:, 1] < 390), 0], return_counts=True)
+D = d[c >= 76]                                                              # جلساتٌ كاملةٌ وحدَها
+DAY = [(datetime(1970, 1, 1) + timedelta(days=int(x))).date() for x in D]
+YR = np.array([x.year for x in DAY])
+F = {s: grid(os.path.join(BARS, s + ".csv.gz"), 5, D) for s in ("SPY", "QQQ")}
+firms = [grid(p, 30, D) for p in sorted(glob.glob(os.path.join(BARS, "h30", "*.csv.gz")))]
+UP = np.stack([np.where(np.isnan(g[:, :, 3]) | np.isnan(g[:, :1, 0]), np.nan, g[:, :, 3] > g[:, :1, 0]) for g in firms])        # [شركة][يوم][نصفُ ساعة]
+CNT = np.sum(~np.isnan(UP), 0)
+SHARE = np.where(CNT >= FEW, np.nansum(UP, 0) / np.maximum(CNT, 1), np.nan)
+V = {}
+for ln in open(os.path.join(HERE, "vix_close.txt"), encoding="utf-8"):
+    if ln[:1] != "#":
+        y, *v = ln.split()
+        V.update({(int(y), int(x[:2]), int(x[2:4])): float(x[5:]) for x in v})
+VIX = np.array([V.get((x.year, x.month, x.day), np.nan) for x in DAY])
+PREV = np.r_[np.nan, VIX[:-1]]
+
+
+def sides(lim, hrs=HRS):
+    out = []
+    for i in range(60, len(D)):
+        for h in hrs:
+            s = SHARE[i, h // 6 - 1]
+            g = 1 if s >= lim else -1 if s <= 1 - lim else 0
+            if g:
+                out.append((i, h, g))
+                break
+    return out
+
+
+def rest(s, i, h):
+    x = F[s][:, 77, 3] / F[s][:, h - 1, 3] - 1
+    return x[i] / math.sqrt(np.nanmean(x[i - 60:i] ** 2))
+
+
+def stat(x):
+    x = np.asarray(x, float)
+    return f"{len(x):3d} يوماً {100 * (x > 0).mean():.0f}٪ {x.mean():+.2f} (t {x.mean() / x.std() * len(x) ** .5:+.1f})" if len(x) > 4 else f"{len(x):3d} يوماً"
+
+
+COST = {.5: (73.5, 68.5), .75: (80.5, 78.), 1.: (86.5, 85.5), 1.25: (91.5, 91.)}   # ثمنُ العقد ثابت الدفعة (يدفع 100) بهامشه، صعوداً وهبوطاً: من فروق عروض QQQ المسجَّلة في 92 جلسة
+OVER = 3.                                                                   # وفوقه ثلاثُ سنتاتٍ لطلب البائع
+NC = np.vectorize(lambda x: .5 * (1 + math.erf(x / 2 ** .5)), otypes=[float])
+
+
+def bs(S, K, s, g):
+    s = np.maximum(s, 1e-9)
+    q = np.log(S / K) / s + s / 2
+    v = S * NC(q) - K * NC(q - s)
+    return v if g > 0 else v - S + K
+
+
+left = np.interp(np.arange(78), LEFT[0], np.array(LEFT[1]) ** 2) ** .5
+
+
+def fear(s, i, j, k):
+    """تقلّبُ الباقي من اليوم عند الشمعة ‏j: مؤشّرُ الخوف أمسِ وحركةُ اليوم منذ إغلاقه، في حصّة ما بقي."""
+    r = np.log(F[s][i, j, 3] / F[s][i - 1, 77, 3])
+    return k * PREV[i] / 100 / math.sqrt(252) * np.exp(BETA[s] * r) * left[j]
+
+
+def scale(s):
+    """لكلّ سنة: مضروبُ الثمن الذي يجعل شراءَ الجهتين معاً عند 10:30 كلَّ يومٍ يخسر 8٪."""
+    K = {}
+    for y in np.unique(YR):
+        I = [i for i in range(61, len(D)) if YR[i] == y and not np.isnan(PREV[i])]
+        if len(I) < 40:
+            continue
+        got = np.array([abs(F[s][i, 77, 3] / F[s][i, 11, 3] - 1) for i in I])
+        base = np.array([2 * (2 * float(NC(fear(s, i, 11, 1.) / 2)) - 1) for i in I])
+        K[y] = float(np.nanmean(got / base) / .92)                           # الثمنُ خطّيٌّ في التقلّب لما هو عند السعر
+    return K
+
+
+def trade(s, i, h, g, k, nxt, pull, tgt, trail):
+    a, j0, k = F[s][i], h - 1, k * DEAR[s][g < 0]
+    S, one = float(a[j0, 3]), (k * PREV[i] / 100 / math.sqrt(252) if nxt else 0.)
+    j = np.arange(h, 78)
+    f = np.maximum(np.sqrt(np.array([fear(s, i, x, k) for x in j]) ** 2 + one ** 2), 1e-6)
+    p = float(bs(S, S, math.hypot(fear(s, i, j0, k), one), g))
+    H, L = (bs(a[j, x], S, f, g) for x in ((1, 2) if g > 0 else (2, 1)))
+    C, e, st, lock, peak = bs(a[j, 3], S, f, g), p, 0, None, 0.
+    if pull:
+        w_ = np.flatnonzero(L[:24] * 1.012 <= p * (1 - pull))
+        if not len(w_) or w_[0] + 1 >= len(j) - 2:
+            return None
+        st, e = w_[0] + 1, p * (1 - pull)
+    for n in range(st, len(j)):
+        if j[n] >= 76:
+            return (C[n] * .985) / e - 1
+        if lock is not None and L[n] <= lock:
+            return min(lock, H[n]) * .985 / e - 1
+        if tgt and H[n] >= e * (1 + tgt):
+            return tgt - .015
+        peak = max(peak, H[n] / e)
+        if trail and peak >= 1 + trail[0]:
+            lock = max(lock or 0, e * trail[1], e * peak * (1 - trail[2]))
+    return None
+
+
+if __name__ == "__main__":
+    print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
+    def era(a, b):
+        return lambda i: a <= DAY[i].isoformat() < b
+    ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
+    for lim in (.75, .8, .85, .9):
+        S = sides(lim)
+        for nm, f in ERA:
+            Z = [z for z in S if f(z[0])]
+            print(f"{lim:.0%} {nm}: " + " · ".join(f"{s} {stat([g * rest(s, i, h) for i, h, g in Z])}" for s in F))
+            if lim == .85 and len(Z) > 9:
+                print("     كول " + stat([rest("SPY", i, h) for i, h, g in Z if g > 0]) + " · بوت " + stat([-rest("SPY", i, h) for i, h, g in Z if g < 0]))
+                print("     سنةً سنة: " + " · ".join(f"{y} {stat([g * rest('SPY', i, h) for i, h, g in Z if YR[i] == y])}" for y in sorted({YR[i] for i, _, _ in Z})))
+    S = sides(.85, tuple(range(12, 49, 6)))
+    print("بالقراءة كلَّ نصف ساعة: " + " ‖ ".join(f"{nm} " + " · ".join(f"{s} {stat([g * rest(s, i, h) for i, h, g in S if f(i)])}" for s in F) for nm, f in ERA))
+    print(f"— عقدٌ ثابتُ الدفعة لليوم نفسِه في جهة الاتفاق، بهامشٍ من حركة ما بقي (الثمنُ من COST وفوقه {OVER:.0f}$، والعمولةُ 0.25$):")
+    for s in F:
+        K = scale(s)
+        for lim in (.8, .85, .9):
+            for nm, f in ERA:
+                Z = [(i, g, g * (F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / fear(s, i, h - 1, K[YR[i]] * DEAR[s][g < 0])) for i, h, g in sides(lim) if f(i) and YR[i] in K and not np.isnan(PREV[i])]
+                if len(Z) < 10:
+                    continue
+                o = []
+                for m, c in COST.items():
+                    r = np.array([(100. if x > -m else 0.) - c[g < 0] - OVER - .25 for _, g, x in Z])
+                    o.append(f"{m}: نجح {100 * (r > 0).mean():.0f}٪ {r.mean():+.1f}$ (t {r.mean() / r.std() * len(r) ** .5:+.1f}) كول {100 * np.mean([x > -m for _, g, x in Z if g > 0]):.0f} بوت {100 * np.mean([x > -m for _, g, x in Z if g < 0]):.0f}")
+                print(f"{s} {lim:.0%} {nm} {len(Z)} يوماً | " + " · ".join(o))
+                if lim == .85:
+                    print("     بالساعة، هامش 0.75:", " · ".join(f"{9 + (h * 5 + 30) // 60}:30 ‏{100 * np.mean([x > -.75 for x in q]):.0f}٪ ({len(q)})" for h in HRS if (q := [x for (i, g, x), z in zip(Z, [w for w in sides(lim) if f(w[0]) and YR[w[0]] in K and not np.isnan(PREV[w[0]])]) if z[1] == h])))
+                    print("     سنةً سنة بهامش 0.75 و1:", " ".join(f"{y}:{100 * np.mean([x > -.75 for i, _, x in Z if YR[i] == y]):.0f}/{100 * np.mean([x > -1 for i, _, x in Z if YR[i] == y]):.0f}({sum(YR[i] == y for i, _, _ in Z)})" for y in sorted({YR[i] for i, _, _ in Z})))
+    print("— الليلةُ بعد يومٍ اتّفقت فيه الشركات عند 15:30: حركةُ الغد بوحدة مؤشّر الخوف عند الإغلاق (VIX)، ونجاحُ عقد الغد دون السعر بهذا البعد. ومعها كلُّ الليالي للمقارنة:")
+    C = F["SPY"][:, 77, 3].astype(float)
+    nx = np.r_[C[1:] / C[:-1] - 1, np.nan] / (VIX / 100 / math.sqrt(252))
+    cum = np.r_[0, np.cumsum(C)]
+    top = np.array([i >= 200 and C[i] >= C[i - 19:i + 1].max() and C[i] > (cum[i + 1] - cum[i - 199]) / 200 for i in range(len(C))])
+    B = SHARE[:, 11]
+    for nm, f in ERA:
+        E_ = np.array([f(i) for i in range(len(D))]) & ~np.isnan(nx) & ~np.isnan(B)
+        for lab, m in (("كلُّ الليالي", B > -1), ("دون ليالي القوّة", ~top), ("≤10٪", (B <= .10) & ~top), ("≤15٪", (B <= .15) & ~top), ("15–25٪", (B > .15) & (B <= .25) & ~top), ("25–40٪", (B > .25) & (B <= .4) & ~top), ("≥85٪", (B >= .85) & ~top), ("ليالي القوّة", top), *((f"القوّة والحصّةُ {x:.0%}–{y:.0%}", top & (B >= x) & (B < y)) for x, y in ((0, .4), (.4, .5), (.5, .6), (.6, .7), (.7, .8), (.8, 1.01))), ("القوّة والحصّةُ ≥60٪", top & (B >= .6)), ("القوّة والحصّةُ ≥70٪", top & (B >= .7))):
+            z = nx[E_ & m]
+            if len(z) > 7:
+                print(f"   {nm} · {lab}: {len(z)} | وسط {z.mean():+.2f} (t {z.mean() / z.std() * len(z) ** .5:+.1f}) · " + " · ".join(f"−{q}: {100 * (z > -q).mean():.0f}٪" for q in (.2, .4, .6, .8, 1.)) + f" · أسوأ {z.min():.1f}")
+        for y in sorted({YR[i] for i in np.flatnonzero(E_)}):
+            z = nx[E_ & (YR == y) & (B <= .15) & ~top]
+            if len(z):
+                print(f"      {y} ≤15٪: {len(z)} · −0.8 نجح {100 * (z > -.8).mean():.0f}٪ (كلُّ الليالي {100 * (nx[E_ & (YR == y)] > -.8).mean():.0f}٪) وسط {z.mean():+.2f}")
+    print("— العقد (85٪):")
+    S = sides(.85)
+    for s in F:
+        K = scale(s)
+        print(f"{s} مضروبُ الثمن:", " ".join(f"{y}:{v:.2f}" for y, v in K.items()))
+        for nxt, pull, tgt, trail, nm in ((0, 0, None, None, "اليوم فوراً إلى 15:55"), (0, .25, .5, None, "اليوم، دون 25٪، هدف 50"), (0, .25, None, (.5, 1.2, .4), "اليوم، دون 25٪، وقفٌ بعد 50"),
+                                          (1, .15, .3, None, "الغد، دون 15٪، هدف 30"), (1, .15, None, (.3, 1.1, .25), "الغد، دون 15٪، وقفٌ بعد 30"), (1, .15, None, None, "الغد، دون 15٪، إلى 15:55")):
+            o = []
+            for _, f in ERA:
+                v = [trade(s, i, h, g, K[YR[i]], nxt, pull, tgt, trail) for i, h, g in S if f(i) and YR[i] in K and not np.isnan(PREV[i])]
+                v = np.array([x for x in v if x is not None])
+                o.append(f"{len(v)} نجح {100 * (v > 0).mean():.0f}٪ {100 * v.mean():+.0f}٪ (t {v.mean() / v.std() * len(v) ** .5:+.1f})" if len(v) > 4 else f"{len(v)}")
+            print(f"   {nm}: " + " ‖ ".join(o))

@@ -3,6 +3,7 @@
 يُشغَّل داخل حاوية البوّابة (‏sp_ibgw) بعميلٍ مستقلٍّ للقراءة وحدها (لا يمسّ الوسيطَ ولا الأوامر):
     docker exec -i sp_ibgw python - SPY 10 < scripts/ops/ibkr_bars.py > SPY.csv.gz
 شهرٌ في كلّ طلبٍ رجوعاً من اليوم (أو من تاريخٍ ثالثٍ في الأمر: ‏SPY 10 2016-12-28)، وبين الطلبين أربعُ ثوانٍ (حدُّ الستّين طلباً في عشر دقائق لشموع الثواني وحدها)، وما يُرفض يُعاد بعد نصف دقيقة.
+ورابعُ الأمر حجمُ الشمعة بالدقائق: 5 (الافتراضيّ، شهرٌ في الطلب) أو 30 (سنةٌ في الطلب، وما لا يُقبل منها يُطلب أقصر): ‏AAPL 8 2024-03-01 30
 المخرَج CSV مضغوطٌ إلى المخرج القياسيّ: الزمنُ (ثوانٍ UTC لبداية الشمعة) والأسعارُ الأربعة والحجمُ ومتوسّطُ السعر المرجَّح بالحجم.
 وتقدّمُه وأخطاؤه إلى مخرج الأخطاء. لا يُطبع رقمُ الحساب ولا شيءٌ من بيانات الدخول.
 """
@@ -16,6 +17,7 @@ from ib_async import IB, Stock
 SYM = sys.argv[1] if len(sys.argv) > 1 else "SPY"
 YEARS = int(sys.argv[2]) if len(sys.argv) > 2 else 10
 END = sys.argv[3] if len(sys.argv) > 3 else ""
+SIZE, SPANS = {"5": ("5 mins", ["1 M"]), "30": ("30 mins", ["1 Y", "6 M", "3 M"])}[sys.argv[4] if len(sys.argv) > 4 else "5"]
 errs: list = []
 
 
@@ -37,16 +39,18 @@ async def main():
     end = dt.datetime.fromisoformat(END).replace(tzinfo=dt.timezone.utc) if END else dt.datetime.now(dt.timezone.utc)
     stop = end - dt.timedelta(days=365 * YEARS)
     rows: dict = {}
-    n = 0
+    n = k = 0
     while end > stop:
         b = None
-        for _ in range(4):
+        for t in range(4):
+            span = SPANS[min(k + t, len(SPANS) - 1)]
             errs.clear()
             try:
-                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, end, "1 M", "5 mins", "TRADES", True, 2), 120)
+                b = await asyncio.wait_for(ib.reqHistoricalDataAsync(c, end, span, SIZE, "TRADES", True, 2), 120)
             except Exception as e:                               # noqa: BLE001
                 errs.append(("timeout", type(e).__name__))
             if b:
+                k = min(k + t, len(SPANS) - 1)
                 break
             log("  أُعيد الطلب:", end.date(), errs[:2])
             await asyncio.sleep(30)
