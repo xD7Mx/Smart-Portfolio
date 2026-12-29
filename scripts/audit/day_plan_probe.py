@@ -208,6 +208,18 @@ async def main():
     print("قوّةُ التراجع عند آخر إغلاق (دون 30 ليلةُ شراء):", f"{(strength(*B['SPY']) + strength(*B['QQQ'])) / 2:.0f}")
     end = max(d for ds_, A in B.values() for i, d in enumerate(ds_) if not np.isnan(A[i, 77, 3]))        # آخرُ يومٍ اكتمل: والسوقُ مفتوحٌ قائمةُ اليوم من إغلاق أمس
     G = {s: f for s, b in B.items() if s not in FUND and (f := feats(*b, end, 78))}
+    # جهةُ اليوم (‏H295): حصّةُ الشركات فوق افتتاحها. متى بلغت 85٪ في جهةٍ — والصندوقان من متوسّط يومهما معها — مضى اليومُ في جهتها أكثرَ ممّا يعكس
+    for d in ds[-2:]:
+        Z = {s: b[1][b[0].index(d)] for s, b in B.items() if d in b[0]}
+        n = max((k for k in range(78) if not np.isnan(Z["SPY"][k, 3])), default=-1) if "SPY" in Z else -1
+        say = []
+        for k in sorted({11, 17, 23, 35, 47, 59, n}):
+            if 0 <= k <= n:
+                x = [z[k, 3] > z[0, 0] for s, z in Z.items() if s not in FUND and not np.isnan(z[k, 3])]
+                m = [np.sign(z[k, 3] - (z[:k + 1, 1:4].mean(1) * z[:k + 1, 4]).sum() / max(z[:k + 1, 4].sum(), 1)) for z in (Z["SPY"], Z["QQQ"])]
+                w = sum(x) / max(len(x), 1)
+                say.append(f"{(575 + 5 * k) // 60}:{(575 + 5 * k) % 60:02d} {100 * w:.0f}٪{' صعود' if w >= .85 and min(m) > 0 else ' هبوط' if w <= .15 and max(m) < 0 else ''}")
+        print(f"الشركاتُ فوق افتتاحها يوم {d}:", " · ".join(say))
     for nm, g in (("الكول", 1), ("البوت", -1)):
         z = sorted((s for s in G if g * G[s]["mix"] >= 8 and G[s]["d20"] == g), key=lambda s: abs(G[s]["day"]))
         print(f"قائمةُ {nm} للجلسة القادمة (بإغلاق {end}، الأهدأُ أوّلاً):", " · ".join(f"{s} {G[s]['c']:.2f}" for s in z[:5]) or "لا شيء")
