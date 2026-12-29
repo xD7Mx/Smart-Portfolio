@@ -207,6 +207,8 @@ async def main():
         return
     from app.services.options_chain import _get
     q = ((((await _get("/v7/finance/options/NVDA")) or {}).get("optionChain") or {}).get("result") or [{}])[0].get("quote") or {}
+    from app.services import usage_tracker as UT
+    print("حصّةُ المصدر اليوم:", UT.used("yahoo"), "من", UT.limit_for("yahoo"))
     print("ما يصل مع سلسلة العقود من سعر الشركة: السعر", q.get("regularMarketPrice"), "· الافتتاح", q.get("regularMarketOpen"), "· إغلاق أمس", q.get("regularMarketPreviousClose"),
           "| افتتاحُ أوّل شمعة", round(float(B["NVDA"][1][-1][0, 0]), 2) if "NVDA" in B else "غير متوفّر")
     print("قوّةُ التراجع عند آخر إغلاق (دون 30 ليلةُ شراء):", f"{(strength(*B['SPY']) + strength(*B['QQQ'])) / 2:.0f}")
