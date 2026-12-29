@@ -299,7 +299,7 @@ async def _lab_rule(st: dict, row: dict, now: datetime, lab: tuple, c: dict, r_t
 
 
 def _sl(s: str) -> str:
-    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M", "firm": "عقد الشركات", "firm50": "عقد الشركات بهدف 50%"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
+    return {"main": "حصّة صقر", "hunt": "الصيد", "flow": "التدفق المؤكد", "cvd": "CVD D7M", "firm": "عقد شركة", "firm50": "عقد شركة بهدف 50%"}.get(s) or f"المختبر · {LABS.get(s, (s,))[0]}"
 
 
 # ══ ‏D1098: أسهمُ مسار الارتداد — أمرُ المزاد وما نُفّذ منه، وبيعُ ما أغلقه المالك ══

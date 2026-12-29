@@ -101,7 +101,7 @@ function Fast({ d, usd, susd, role, bare }: Cash & { d: FastView; role: string; 
 function Goal({ d, usd, susd, role, bare }: Cash & { d: GoalView; role: string; bare?: boolean }) {
   const m = d.week, at = m.aim > m.base ? Math.max(0, Math.min(1, (d.value - m.base) / (m.aim - m.base))) : 0;
   return (
-    <Box role={role} name="خطة الأهداف" of={<><b><Num v={usd(d.value)} /></b> · <span className={tone(m.pct)}><Num v={spct(m.pct)} /></span> هذا الأسبوع</>}>
+    <Box role={role} name="عقدا المؤشر بهدف أسبوعي" of={<><b><Num v={usd(d.value)} /></b> · <span className={tone(m.pct)}><Num v={spct(m.pct)} /></span> هذا الأسبوع</>}>
       <dl className="su-facts sqb-cvd2" data-role={`${role}-week`} data-n={3}>
         <div><dt>هدف الأسبوع</dt><dd><Num v={usd(m.aim)} /></dd></div>
         <div><dt>{m.hit ? "الحال" : "يبقى"}</dt><dd>{m.hit ? "تحقق الهدف" : <Num v={usd(m.left)} />}</dd></div>
@@ -121,7 +121,7 @@ function Goal({ d, usd, susd, role, bare }: Cash & { d: GoalView; role: string; 
 }
 
 /* ‏D1174 (المالك 2026-12-25: «شغّل القاعدة الأكبر على الحساب التجريبي»): النموُّ أسبوعاً أسبوعاً — فهو المقياسُ المطلوب */
-const Tag = () => <em className="sqb-tag">المعتمدة</em>;
+const Tag = () => <em className="sqb-tag">الخطة المعتمدة</em>;
 function BigFacts({ d, usd, role }: { d: BigView; usd: Cash["usd"]; role: string }) {
   const a = d.aim;                                                // ‏D1179: هدفُ الأسبوع من رصيد أوّله، ومتى تحقّق ارتفع
   return (
@@ -168,7 +168,7 @@ export function Lead({ d, m, id, usd, susd, home }: Cash & { d: BigView; m?: Rng
   const role = `${id}-big`;
   return (
     <section className={home ? "su-sec su-plans" : "bk-panel"} data-role={role}>
-      <header className="su-h"><h3>القاعدة الأكبر <Tag /></h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></span></header>
+      <header className="su-h"><h3>عقدا المؤشر <Tag /></h3><span className="bk-of"><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></span></header>
       <Way d={d} m={m} usd={usd} role={role} />
       <BigFacts d={d} usd={usd} role={role} />
       {!home && <BigLog d={d} usd={usd} susd={susd} role={role} />}
@@ -179,7 +179,7 @@ export function Lead({ d, m, id, usd, susd, home }: Cash & { d: BigView; m?: Rng
 function Big({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; bare?: boolean }) {
   const top = d.ladder?.[d.ladder.length - 1];                   // ‏D1186: آخرُ نقاط السلّم — الرصيدُ وحصّتُه
   return (
-    <Box role={role} name={<>القاعدة الأكبر <Tag /></>} of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
+    <Box role={role} name={<>عقدا المؤشر <Tag /></>} of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
       <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
       <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقدين على <Num v="S&P 500" /> بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر، ويُحسمان بإغلاق الجلسة التالية.{d.lead && <> ونهاراً تشتري عقدين لليوم نفسه بـ<Num v={`${Math.round(d.lead * 100)}%`} /> على الأكثر عند اختراق صاعد في أسبوع بلا إشارة.</>}{top && <> وتقل الحصة مع نمو الرصيد حتى <Num v={`${Math.round(top[1] * 100)}%`} /> عند <Num v={usd(top[0])} />.</>}</>}</p>
@@ -190,7 +190,7 @@ function Big({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
 /* ‏D1205 (المالك 2026-12-28: «بامكانك عمل امرين بدل امر واحد مركب لحل المشكلة»): شراءٌ بلا بيع عقد — الصيغةُ التي يقبلها حسابٌ لا يُسمح فيه بالبيع */
 function Buy({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; bare?: boolean }) {
   return (
-    <Box role={role} name="خطة عقد الغد" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
+    <Box role={role} name="عقد المؤشر المفرد" of={<><b><Num v={usd(d.value)} /></b> من <Num v={usd(d.start)} /></>}>
       <BigFacts d={d} usd={usd} role={role} />
       <BigLog d={d} usd={usd} susd={susd} role={role} bare={bare} />
       <p className="su-exit">{d.why || <>تشتري ليلة الإشارة عقداً يدفع <Num v="100$" /> إذا أغلق <Num v="S&P 500" /> في الجلسة التالية عند مستواه أو أعلى، بلا بيع أي عقد. وتشتري بنصف المبلغ إذا ارتفع مؤشر الخوف <Num v="VIX" /> في ذلك اليوم، وعقداً واحداً إذا تراجع السوق الصاعد ونزلت قوته دون <Num v="30" />. وتُحسب بعمولة الحساب الأساسي.</>}</p>
@@ -201,11 +201,11 @@ function Buy({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string; ba
 /* ‏D1169 (المالك 2026-12-24: «أضف لوحة المقارنة»): كلُّ خطّةٍ من 250$ نحو 1,000$ في سطرٍ — الأربحُ أوّلاً، والشريطُ رصيدُها من هدفها وعلامتُه بدايتُها */
 const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   own: { name: "محفظة صقر", ic: <span className="bk-ic" aria-hidden><SaqrEmblem size={38} /></span> },
-  goal: { name: "خطة الأهداف", ic: <Idx /> },
-  big: { name: "القاعدة الأكبر", ic: <Idx /> },
-  buy: { name: "خطة عقد الغد", ic: <Idx /> },
-  firm: { name: "عقد الشركات", ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
-  firm50: { name: <>عقد الشركات بهدف <Num v="50%" /></>, ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
+  goal: { name: "عقدا المؤشر بهدف أسبوعي", ic: <Idx /> },
+  big: { name: "عقدا المؤشر", ic: <Idx /> },
+  buy: { name: "عقد المؤشر المفرد", ic: <Idx /> },
+  firm: { name: "عقد شركة", ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
+  firm50: { name: <>عقد شركة بهدف <Num v="50%" /></>, ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
   green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
   red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
@@ -244,8 +244,8 @@ export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "week
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
     {d.buy && <Buy d={d.buy} {...c} role={`${id}-buy`} bare={bare} />}
-    {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد الشركات">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.<Mood d={d.firm} /></Hunt>}
-    {d.firm50 && <Hunt d={d.firm50} {...c} role={`${id}-firm50`} name={<>عقد الشركات بهدف <Num v="50%" /></>}>عقد كول واحد بسعر تنفيذ عند سعر السهم، على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="50%" />، وإلا قبل إغلاق الجلسة الثالثة. نجاحه في الاختبار من <Num v="59%" /> إلى <Num v="72%" />.<Mood d={d.firm50} /></Hunt>}
+    {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد شركة">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.<Mood d={d.firm} /></Hunt>}
+    {d.firm50 && <Hunt d={d.firm50} {...c} role={`${id}-firm50`} name={<>عقد شركة بهدف <Num v="50%" /></>}>عقد كول واحد بسعر تنفيذ عند سعر السهم، على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="50%" />، وإلا قبل إغلاق الجلسة الثالثة. نجاحه في الاختبار من <Num v="59%" /> إلى <Num v="72%" />.<Mood d={d.firm50} /></Hunt>}
     {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}

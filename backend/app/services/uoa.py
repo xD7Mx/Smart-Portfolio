@@ -502,11 +502,12 @@ async def _cycle(symbols: list[str] | None, wide: bool, light: bool) -> dict:
                 logger.info("الصفقاتُ غيرُ الاعتيادية: {} تعذّر ({})", sym, type(e).__name__)
 
     await asyncio.gather(*(one(s) for s in syms))
-    OT.write(tape)
     if not wide and (g := agree(d, px, width)):
+        OT.side(tape, *g)                                     # ‏D1226: وتُحفظ مع أسعار العقود في القراءة نفسِها
         for a in alerts:                                      # ونصيبُ الشركات فوق افتتاحها يُختم على ما رُصد في القراءة نفسِها — ليُقاس عليه
             if a.get("tr") == {} and "up" not in a:
                 a["up"] = round(100 * g[0] / g[1])
+    OT.write(tape)
     for a in alerts:
         if a.get("status") != "منتهية":
             refresh(a)

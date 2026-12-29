@@ -239,7 +239,7 @@ RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job, one = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")], sch[sch.index("async def _buy_plan"):sch.index("async def _big_plan")]
 check(job.index("await _big_plan()") < job.index("await _buy_plan()") < job.index('_saqr_plans("night")') and "BU.tick()" in one and one.count("try:") == 1 and '"buy": BU.view()' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
-check('buy: { name: "خطة عقد الغد"' in ui and "d.buy && <Buy" in ui and ts.count("buy?: BigView") == 2, "٦ ولها لوحةٌ في الموضعين")
+check('buy: { name: "عقد المؤشر المفرد"' in ui and "d.buy && <Buy" in ui and ts.count("buy?: BigView") == 2, "٦ ولها لوحةٌ في الموضعين")
 
 # ٧
 h = {x["id"]: x for v_ in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v_, list) for x in v_}

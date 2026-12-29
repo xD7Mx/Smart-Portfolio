@@ -38,10 +38,10 @@ if base:
             body = body.decode("utf-8", "replace")
             text += body
             todo += ["/assets/" + x for x in re.findall(r"[\w\-.]+\.(?:js|css)", body) if re.search(r"-[\w\-]{8}\.(?:js|css)$", x)]
-    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "خطة الأهداف" in text and "القاعدة الأكبر" in text and "sqb-way" in text and "وتقل الحصة مع نموه" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
+    say("su-plans" in text and "su-deals" in text and "su-exec" in text and "عقدا المؤشر بهدف أسبوعي" in text and "عقد المؤشر المفرد" in text and "القاعدة الأكبر" not in text and "sqb-way" in text and "وتقل الحصة مع نموه" in text, "اللوحةُ وتفصيلُ الخطط في الواجهة المنشورة", f"{len(seen)} ملفّاً")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
     say(all(x in text for x in ("sj-deal", "su-pick", "الترشيحات قبل الجلسات", "بعد تراجع السوق")) and "بعد ثلاثة أيام هبوط" not in text and "الجاهزية للحساب الأساسي" not in text, "وبطاقةُ العقد بخطواتها في الواجهة المنشورة (‏D1215)، وليلةُ التراجع باسمها (‏D1219)، ولا مسارَ جاهزيةٍ فيها (‏D1216)")
-    say("عقد الشركات بهدف" in text, "وعقدُ الشركات بهدف 50٪ في شاشة الوسيط (‏D1220)")
+    say("عقد شركة بهدف" in text, "وعقدُ الشركات بهدف 50٪ في شاشة الوسيط (‏D1220)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP

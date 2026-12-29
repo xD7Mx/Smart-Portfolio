@@ -5,7 +5,7 @@
 خفيفتان أوّلَ الجلسة وعند إغلاقها. سجلٌّ يُختبر عليه، لا قرارَ شراءٍ يُبنى فيه. والعروضُ عند المزوّد متأخّرةٌ ربعَ ساعة: يُحسب ذلك عند القراءة.
 
 سطرٌ لكلّ (رمزٍ وانتهاءٍ وقراءة): ‏t وقتُ القراءة (عالميّ) · s الرمز · S سعرُه · e الانتهاء · k درجاتٌ: [الدرجة، طلبُ الكول، عرضُه، حجمُه، طلبُ البوت، عرضُه، حجمُه]،
-ويُزاد عليها في أوّل قراءةٍ من اليوم العقودُ القائمةُ للكول والبوت."""
+ويُزاد عليها في أوّل قراءةٍ من اليوم العقودُ القائمةُ للكول والبوت. ومع كلّ قراءةٍ سطرُ جهةِ السوق: كم شركةً فوق افتتاحها (‏D1226)."""
 from __future__ import annotations
 
 import asyncio
@@ -25,6 +25,7 @@ MOST, MOST_WIDE = 40, 6                                              # أكثر�
 DEEP = {"SPY", "QQQ", "IWM"}                                         # لها انتهاءٌ كلَّ يوم، فتُقرأ أربعةُ انتهاءاتٍ أوّلَ الجلسة وآخرَها
 KEEP_DAYS = 400
 FRESH = 3600                                                         # قراءةُ الإغلاق تلزمها قراءةٌ في الساعة الأخيرة (تمنع العطلَ ونصفَ اليوم)
+SIDE = "#side"                                                       # سطرُ جهة السوق في القراءة نفسها (‏D1226)
 _SEEN: set[tuple[str, str, str]] = set()
 
 
@@ -109,12 +110,26 @@ def days() -> list[str]:
     return sorted(x[:10] for x in os.listdir(folder()) if x.endswith(".jsonl.gz"))
 
 
-def read(day: str):
-    """سطورُ اليوم واحداً واحداً — لا يُحمَّل الملفُّ كلُّه في الذاكرة."""
+def side(buf: list[str], up: int, n: int, now: datetime | None = None) -> None:
+    """‏D1226 · ‏H295: كم شركةً فوق افتتاحها في هذه القراءة — بجوار أسعار عقودها، فيُحكم على «جهة اليوم» بسعرٍ مقروءٍ لا محسوب."""
+    buf.append(json.dumps({"t": (now or _now()).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M"), "s": SIDE, "up": up, "n": n}, separators=(",", ":")))
+
+
+def _lines(day: str):
     with gzip.open(path(day), "rt", encoding="utf-8") as h:
         for x in h:
             if x.strip():
                 yield json.loads(x)
+
+
+def read(day: str):
+    """سطورُ عقود اليوم واحداً واحداً — لا يُحمَّل الملفُّ كلُّه في الذاكرة."""
+    return (x for x in _lines(day) if x["s"] != SIDE)
+
+
+def sides(day: str) -> list[tuple[str, int, int]]:
+    """قراءاتُ جهة اليوم: الوقتُ والشركاتُ فوق افتتاحها وعددُها."""
+    return [(x["t"], x["up"], x["n"]) for x in _lines(day) if x["s"] == SIDE]
 
 
 async def sweep(closing: bool = False) -> dict:

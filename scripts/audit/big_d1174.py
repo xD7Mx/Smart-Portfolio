@@ -262,7 +262,11 @@ sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/compo
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
 one = sch[sch.index("async def _big_plan"):sch.index("async def _goal_plan")]
 check(job.index("await _goal_plan()") < job.index("await _big_plan()") < job.index('_saqr_plans("night")') and "BG.tick()" in one and one.count("try:") == 1 and '"big": BG.view()' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
-check('big: { name: "القاعدة الأكبر"' in ui and "d.big && bare && <Big" in ui and "big?: BigView" in ts and ui.count("القاعدة الأكبر <Tag />") == 2, "٦ واسمُها واحدٌ في الموضعين")
+check('big: { name: "عقدا المؤشر"' in ui and "d.big && bare && <Big" in ui and "big?: BigView" in ts and ui.count("عقدا المؤشر <Tag />") == 2, "٦ واسمُها واحدٌ في الموضعين")
+# ‏D1225 (المالك 2026-12-29: «لا أريد كثرة المسميات»): الخطّةُ تُسمّى بما تشتريه، ولا يبقى اسمٌ خاصٌّ في ما يُقرأ على الشاشة ولا في سجلّ الأوامر
+shown = "".join(re.sub(r"/\*.*?\*/", "", x.read_text(encoding="utf-8"), flags=re.S) for x in sorted((ROOT / "frontend/src/components/saqr").glob("*.tsx"))) + src("backend/app/services/broker_mirror.py")
+old = [w for w in ("القاعدة الأكبر", "خطة الأهداف", "خطة عقد الغد", "عقد الشركات") if w in shown]
+check(not old and all(w in shown for w in ("عقدا المؤشر", "عقد المؤشر المفرد", "عقدا المؤشر بهدف أسبوعي", "عقد شركة بهدف")), "٦ب ‏D1225 كلُّ خطّةٍ باسم ما تشتريه", old)
 home, brk = src("frontend/src/components/saqr/SaqrHome.tsx"), src("frontend/src/components/saqr/SaqrBroker.tsx")
 check(0 < home.index("<Lead ") < home.index("<Plans ") and 0 < brk.index("<Lead ") < brk.index("<Plans ") < brk.index("<PlanBooks ") and "rngLevels(m)" in ui, "٦ ولوحتُها بخطواتها فوق المقارنة في الموضعين، ومستوى إشارتها مستوى صقر نفسُه")
 
