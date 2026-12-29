@@ -95,6 +95,10 @@ try:
     g = {"k": 741, "w": 1, "qty": 2, "cap": .85}
     say(callable(getattr(BX, "_ahead", None)) and callable(getattr(FA, "_chase", None)) and SS.chase(g, {"px": 7452.0, "vol": 11.0}, 250.0) > SS.chase(g, None, 250.0) == .85,
         "وما قد لا يُنفَّذ من أوامر الامتحان يخرج آخراً، وحدُّ أوامر الخطط يلحق بالمؤشّر (‏D1213)")
+    from app.services import broker_single as SI
+    from app.services import uoa as U
+    say(BX.ROOM == .25 and (SI.NIGHT, SI.EARLY, SI.READ) == (6, 2, 4), "وحدُّ أمر الامتحان لا يعلو ثمنَه بأكثر من 25 سنتاً، ومن المفردة اثنان قبل الإغلاق بنصف ساعة (‏D1231)")
+    say(U.ODDS == (57, 635), "وجهةُ الراصد معها نسبةُ صوابها السابقة (‏D1230)", U.ODDS)
     from app.scheduler import scheduler as S
     say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)) and callable(getattr(S, "_pick", None)), "والخطواتُ في أعمال المجدول")
     from app.services import saqr_pick as PK
