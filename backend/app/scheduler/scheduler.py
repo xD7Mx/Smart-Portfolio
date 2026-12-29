@@ -666,6 +666,19 @@ async def job_uoa_wide():
     await _saqr_plans("seek")
 
 
+async def job_opt_tape(closing: bool = False):
+    """‏D1217: سجلُّ أسعار العقود القصيرة — قراءةٌ أوّلَ الجلسة (‏9:52 نيويورك) وقراءةٌ بُعيد الإغلاق (‏16:08)؛ وما بينهما تحفظه دوراتُ المسح نفسُها."""
+    try:
+        from app.services.live_quote import sessions
+        if not closing and ((await sessions()).get("us") or {}).get("state") != "open":
+            return
+        from app.services import opt_tape
+        r = await opt_tape.sweep(closing)
+        logger.info(f"سجلُّ العقود: {r}")
+    except Exception as e:
+        logger.error(f"سجلُّ العقود: {type(e).__name__}")
+
+
 async def job_presession():
     """‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ — الفجوةُ والتدفّقُ غيرُ الاعتياديّ وفرصةُ صقر — قبل الجلسة لا بعدها."""
     try:
@@ -1251,6 +1264,8 @@ def start_scheduler():
     _scheduler.add_job(job_cvd_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", second=20, timezone="America/New_York"), id="cvd_day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1160
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)
     _scheduler.add_job(job_uoa, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="7,37"), id="uoa", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1014
+    _scheduler.add_job(job_opt_tape, CronTrigger(day_of_week=US_TRADING_DAYS, hour=9, minute=52, timezone="America/New_York"), id="opt_tape_open", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1217
+    _scheduler.add_job(job_opt_tape, CronTrigger(day_of_week=US_TRADING_DAYS, hour=16, minute=8, timezone="America/New_York"), args=[True], id="opt_tape_close", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1217
     _scheduler.add_job(job_uoa_wide, CronTrigger(day_of_week=US_TRADING_DAYS, hour="18,22", minute=50), id="uoa_wide", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1017
     _scheduler.add_job(job_presession, CronTrigger(day_of_week=US_TRADING_DAYS, hour="15,16", minute=45), id="presession", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1018
     _scheduler.add_job(job_uoa_night, CronTrigger(hour=1, minute=20), id="uoa_night", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1016

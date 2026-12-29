@@ -347,6 +347,7 @@ def stats(alerts: list[dict], reg: dict | None = None) -> dict:
 async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
     """دورةٌ حيّة: السلسلةُ الأقربُ من الطلب الأوّل نفسِه والأجلُ التالي بطلبٍ ثانٍ — ترصد الجديدَ وتبني شمعةَ اليوم للقائم.
     ‏wide (‏D1017): المجالُ الواسعُ بطلبٍ واحدٍ لكلّ رمز (الأجلُ الأقرب — وفيه أكثرُ النشاط القصير)، محجَّماً بما بقي من الحصّة."""
+    from app.services import opt_tape as OT
     from app.services.options_chain import chain
     if _JOB["on"]:
         return {"busy": True}
@@ -369,6 +370,7 @@ async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
         syms = list(dict.fromkeys(list(watch) + list(open_by_sym)))
     sem = asyncio.Semaphore(4)
     new = 0
+    tape: list[str] = []
 
     async def get(sym, t=None):
         _JOB["calls"] += 1
@@ -396,6 +398,7 @@ async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
                     ch = chs.get(e["t"])
                     if not ch or sym not in watch:
                         continue
+                    OT.add(tape, sym, S, e["date"], ch, wide=wide)    # ‏D1217: ما قُرئ من عروضٍ قرب السعر يُحفظ — بلا طلبٍ زائد
                     for side, rows in (("C", ch.get("calls")), ("P", ch.get("puts"))):
                         for u in unusual(rows or [], side):
                             if (u["contract"], today) in seen:
@@ -419,6 +422,7 @@ async def run(symbols: list[str] | None = None, wide: bool = False) -> dict:
 
     try:
         await asyncio.gather(*(one(s) for s in syms))
+        OT.write(tape)
         for a in alerts:
             if a.get("status") != "منتهية":
                 refresh(a)
