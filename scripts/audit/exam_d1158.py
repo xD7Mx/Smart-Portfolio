@@ -31,8 +31,11 @@ _SB = tempfile.mkdtemp(prefix="sp_d1158_")
 os.environ["SP_STATE_DIR"] = _SB
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.core.config import settings                # noqa: E402
+from app.services import broker_big as BG           # noqa: E402
 from app.services import broker_drill_idx as BX     # noqa: E402
 from app.services import broker_exam as EX          # noqa: E402
+from app.services import broker_fast as FA          # noqa: E402
+from app.services import broker_goal as GO          # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import saqr_range as RG           # noqa: E402
 from app.services import saqr_replay as RP          # noqa: E402
@@ -160,6 +163,8 @@ def run(days, A, start=None, before=None, closes=None):
                 before(i, m)
             if m == -5:
                 st["rng_meta"] = {"date": x.isoformat(), "done": True, "do": "none"}
+                for b in (FA, GO, BG):                            # ‏D1213: والخططُ قرّرت ليلتَها — وترتيبُها مع الامتحان في ‏rehearsal_d1213.py
+                    b.save({**b.load(), "day": x.isoformat()})
             A.trade()
             asyncio.run(BX.tick())
         A.fills, A.orders, A.history = [], [], []
@@ -187,7 +192,7 @@ BX.save({**BX.load(), "rows": [{**d["rows"][0], "ref": str(i)} for i in range(30
 check(len(BX.load()["rows"]) == 300, "١د ولا يسقط من الدفتر أمرٌ قبل التقييم")
 
 # ٢ السجلُّ الكامل
-A = Account(ask=lambda k: 0.97 if k == 726 else 0.8)
+A = Account(ask=lambda k: 0.97 if k == 725 else 0.8)                 # أعمقُها أغلاها — وهو الذي يخرج آخراً (‏D1213)
 CLOSE["2026-12-28"] = 7265.0
 run(DAYS[:1], A, {})
 A.ask = 0.8
@@ -201,7 +206,7 @@ six = [r for r in rows if r["date"] == "2026-12-24"]
 check(len(got) == 9 and not hole and gap == [0.0] * len(rows) and len(six) == 6 and max(x[1] for x in A.reads) <= 6 and all(r["est"] == RP.ask(731.0, r["k"], 12.0, "C", 1) for r in rows)
       and all(EX._secs(r) in (7, 67) for r in got) and not A.crossed and all((r["quote"]["ask"], r["quote"]["bid"], r["fee"]) == (0.84, 0.76, 2.3) and not r["quote"]["live"] for r in got),
       "٢ لكلّ أمرٍ منفَّذٍ حقولُه كلُّها — والعرضُ والطلبُ مقروءان عند إرساله لا بعده، ولستّة أوامر", [hole, gap, len(A.reads)])
-one = rows[1]
+one = rows[3]
 check(one["state"] == "missed" and one["miss"] == "price" and one["quote"]["ask"] == 0.84 and one["official"] == 7310.0 and one["would"] == 100.0 and one["est"] and "pl" not in one and all(r["strong"] for r in rows),
       "٢ب وما لم يُنفَّذ بمثلها: سعرُه المحسوبُ والعرضُ لحظتَه وما كان سيدفعه — ولا نتيجةَ له", {k: one.get(k) for k in ("miss", "quote", "would")})
 weak = run(DAYS[:1], Account(), {}, closes=[7400.0] * 260)["rows"]
@@ -220,7 +225,7 @@ A = Account(kind=1)
 d = run(DAYS[:1], A, {})
 true = EX.report(d["rows"])
 settings.IBKR_LIVE_QUOTES = "no"
-check(lie["live"] == 0 and lie["mid"] is None and true["live"] == 5 and true["mid"]["p50"] == 0.0 and true["wide"]["p50"] == 8.0 and not any("after" in r for r in d["rows"]) and [x[2] for x in A.reads] == [0, 3] and A.early == 0,
+check(lie["live"] == 0 and lie["mid"] is None and true["live"] == 5 and true["mid"]["p50"] == 0.0 and true["wide"]["p50"] == 8.0 and not any("after" in r for r in d["rows"]) and [x[2] for x in A.reads] == [0, 2, 4] and A.early == 0,
       "٢هـ ونوعٌ يقول «لحظيّ» بلا اشتراكٍ معلَنٍ لا يُصدَّق، وباشتراكٍ يُقاس به ويُطلب قبل أوّل أمرٍ ولا يُقرأ بعده", [lie["live"], true["live"], A.reads])
 far = [{**r, "quote": {**r["quote"], "at": (dt.datetime.fromisoformat(r["sent_at"]) + dt.timedelta(seconds=s)).isoformat()}} for r, s in zip(d["rows"], (5, 6, -5, -6, 900))]
 check([EX.live(r) is not None for r in far] == [True, False, True, False, False], "٢هـ٢ ولحظيٌّ قُرئ أبعدَ من خمس ثوانٍ عن الإرسال ليس سعرَ لحظته")
@@ -261,7 +266,7 @@ send, look = A.place, A.quotes
 
 async def stop(o):
     x = await send(o)
-    if len(A.log) == 3:                                           # ضغط المالكُ الإيقافَ بعد ثالثها
+    if len(A.log) == 1:                                           # ضغط المالكُ الإيقافَ بعد أوّلها وجارتُه في الدفعة لم تخرج
         BX.halted()
         A.orders.clear()
     return x
@@ -269,7 +274,7 @@ async def stop(o):
 
 async def press(legs):
     x = await look(legs)
-    if len(legs) > 1 and len(B.log) == 3 and not any(r.get("halted") for r in BX.load()["rows"]):
+    if len(legs) > 1 and len(B.log) == 2 and not any(r.get("halted") for r in BX.load()["rows"]):
         BX.halted()                                               # أو وقراءةُ العرض والطلب لم تصل بعد
         B.orders.clear()
     return x
@@ -278,8 +283,8 @@ d = run(DAYS[:1], A, {"clean": 12, "nights": ["a"], "day": "2026-12-22"})
 B = Account()
 look, B.quotes = B.quotes, press
 d2 = run(DAYS[:1], B, {"clean": 12, "nights": ["a"], "day": "2026-12-22"})
-check(len(A.log) == len(B.log) == 3 and all(r["halted"] and r["state"] == "missed" for r in d["rows"] + d2["rows"]) and len(d["rows"]) == len(d2["rows"]) == 5 and d["clean"] == d2["clean"] == 12 and not d["events"] and EX.report(d["rows"])["halted"] == 5,
-      "٣و وزرُّ الإيقاف في منتصف الإرسال أو القراءة: لا يخرج أمرٌ بعده، ولا تُمحى علامتُه، ولا يُعدّ خطأ", [len(A.log), [(r["state"], r.get("halted")) for r in d["rows"]], [(r["state"], r.get("halted")) for r in d2["rows"]]])
+check([len(A.log), len(B.log)] == [1, 2] and all(r["halted"] and r["state"] == "missed" for r in d["rows"] + d2["rows"]) and len(d["rows"]) == len(d2["rows"]) == 5 and d["clean"] == d2["clean"] == 12 and not d["events"] and EX.report(d["rows"])["halted"] == 5,
+      "٣و وزرُّ الإيقاف في منتصف الإرسال أو القراءة: لا يخرج أمرٌ بعده، ولا تُمحى علامتُه، ولا يُعدّ خطأ", [len(A.log), len(B.log), [(r["state"], r.get("halted")) for r in d["rows"]], [(r["state"], r.get("halted")) for r in d2["rows"]]])
 
 # ٣ز ‏D1166 — ليلةُ 24 ديسمبر: ستّةُ أوامرَ متجاورةٌ خرجت معاً فأسقطت IBKR ثلاثةً منها (الرمز 201)
 base = {"rows": [{**x, "date": "2026-12-22", "state": "missed", "miss": "price", "exp": "2026-12-23", "official": 1.0, "would": 0.0} for x in weak[:1]], "day": "2026-12-22"}
@@ -291,8 +296,7 @@ k0 = was[0]["k"]
 B = Account()
 now6 = run(DAYS[:1], B, base)["rows"][1:]
 check(len(was) == len(now6) == 6 and [r["k"] - k0 for r in was if r.get("miss") == "refused"] == [-1, 1, 3] and len(A.crossed) == 3 and not B.crossed and all(r["state"] in ("held", "done") and "wait" not in r for r in now6)
-      and [o["strike"] - k0 for o in B.log] == [0, -2, 2, -1, 1, 3], "٣ز الأوامرُ المتجاورةُ تخرج دفعتين فتُنفَّذ الستّةُ كلُّها — ومعاً تسقط ثلاثةٌ كما سقطت ليلتَها", [len(A.crossed), [o["strike"] - k0 for o in B.log]])
-from app.services import broker_fast as FA           # noqa: E402
+      and [o["strike"] - k0 for o in B.log] == [0, 2, -1, 1, 3, -2], "٣ز الأوامرُ المتجاورةُ تخرج دفعاتٍ وأغلاها آخرُها فتُنفَّذ الستّةُ كلُّها — ومعاً تسقط ثلاثةٌ كما سقطت ليلتَها", [len(A.crossed), [o["strike"] - k0 for o in B.log]])
 B = Account(ask=0.99)
 run(DAYS[:1], B, {}, before=None)
 exp, row = now6[0]["exp"], {"exp": now6[0]["exp"], "k": k0 + 1, "w": 2, "qty": 1, "cap": 1.5, "ref": "saqr:fast:x:in", "state": "retry", "n": 1, "right": "P"}

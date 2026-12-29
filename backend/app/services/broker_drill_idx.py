@@ -21,6 +21,8 @@
   عقدٍ محفوظٌ لإثباته (‏legs). و‏events سجلٌّ لا يُقصّ: كلُّ تصفيرٍ للعدّاد بسببه وما بلغه، وكلُّ ليلةٍ مرّت بلا أمرٍ وسببُها.
 - ‏D1166 (2026-12-24): العقدُ المشترى في أمرٍ هو المبيعُ في جاره، وIBKR ترفض الأمرين معاً (الرمز 201) فسقطت ثلاثةٌ من ستّة — فتخرج غيرُ المتجاورة أوّلاً، ثمّ ما بينها
   متى نُفّذت (‏saqr_spread.clash)، ولكلّ دفعةٍ قراءتُها عند إرسالها. وما لم يُنفَّذ جارُه حتى الإغلاق لم يُرسل: «لم يُشترَ»، لا خطأ.
+- ‏D1213 (2026-12-29): بروفةُ دقائق الإغلاق بالدفاتر كلِّها أظهرت أنّ أمرَ امتحانٍ يطلب السوقُ فيه فوق حدّه يبقى مفتوحاً فيمنع أمرَ خطّةٍ على العقد نفسِه — فما سعرُه
+  المحسوبُ قريبٌ من الحدّ (‏last) يخرج آخراً: بعد جاره، وليلةَ الإشارة بعد أوامر الخطط (‏_ahead). العقودُ وعددُها وحدُّها كما هي.
 """
 from __future__ import annotations
 
@@ -260,6 +262,19 @@ async def _net(rows: list[dict]) -> dict:
     return out
 
 
+def _ahead(due: list[dict]) -> bool:
+    """‏D1213: ما قد لا يُنفَّذ من أوامر الامتحان (‏last) يخرج بعد غيره: بعد جاره، وليلةَ الإشارة بعد أوامر الخطط — فأمرٌ واقفٌ في السوق يمنع كلَّ أمرٍ يقابله على عقده
+    حتى الإغلاق (قِيس في بروفةٍ على 216 ليلة: فاتت المعتمدةَ 60 منها). ولا يُنتظر شيءٌ متى بقي على الإغلاق دقيقتان."""
+    from app.services import broker_big as BG
+    from app.services import broker_fast as FA
+    from app.services import broker_goal as GO
+    from app.services import saqr_trader as T
+    if not due or (datetime.fromisoformat(due[0]["close"]) - T._now()).total_seconds() <= 60 * FA.WAIT_M:
+        return False
+    return any(not r.get("last") for r in due) or bool(due[0].get("strong")) and any(
+        b["day"] != due[0]["date"] or any(x["state"] == "retry" for x in b["rows"]) for b in (m.load() for m in (FA, GO, BG)))
+
+
 async def _go(d: dict, rows: list[dict], snap: dict | None = None) -> None:
     """‏D1166: ما اشترك مع أمرٍ لم يُنفَّذ في عقدٍ واحدٍ ينتظره — فالمشترى في أمرٍ هو المبيعُ في جاره، وIBKR ترفض الجهتين معاً. فتخرج الأوامرُ دفعتين: غيرُ المتجاورة
     فوراً، ثمّ ما بينها متى نُفّذت؛ وما طال انتظارُه يُعاد في الدقيقة التالية."""
@@ -271,8 +286,11 @@ async def _go(d: dict, rows: list[dict], snap: dict | None = None) -> None:
             snap = (await BK.snapshot())[0]
             save(d)                                               # أوقفها المالكُ وهي تنتظر — فالحفظُ يعيد علامتَه
             due = [r for r in due if not r.get("halted")]
+        turn = [r for r in due if not r.get("last")] if _ahead(due) else due
+        if not turn:
+            break
         part, near = [], [x for x in rows if x["state"] == "sent"] if snap is None else []      # ولا خبرَ من البوّابة ⇐ ما أُرسل ما زال في السوق
-        for r in due:
+        for r in turn:
             if not SS.clash(snap, r["exp"], r["k"], me=r["ref"]) and all(abs(r["k"] - x["k"]) != SS.WIDE for x in part + near):
                 part.append(r)
         if part:
@@ -367,6 +385,8 @@ async def _buy(d: dict, now: datetime, clock: tuple[datetime, datetime]) -> None
         k = o["k"] + far
         new.append({**base, "id": i, "k": k, "cap": LIMIT, "rule": SS.limit(x["px"], x["vol"], k), "ref": BM.ref("test", f"idx-{today}-{i}", "in")})
         new[-1]["est"] = EX.est(new[-1])
+        if round((new[-1]["est"] or 1) + SS.REACH, 2) > LIMIT:    # ‏D1213: قد يطلب السوقُ فيه فوق الحدّ فيقف حتى الإغلاق — فيخرج بعد غيره
+            new[-1]["last"] = True
     if o is None:
         d["why"] = f"قراءة VIX1D ({x['vol']:.2f}) خارج المدى المقيس: لا عقد للجلسة القادمة."
         _event(d, "none", d["why"])

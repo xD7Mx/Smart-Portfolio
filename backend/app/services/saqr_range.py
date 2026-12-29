@@ -483,6 +483,14 @@ def order(q: dict, g: dict) -> dict:
             "kind": "LMT", "lmt": g["cap"]}
 
 
+def _head(q: dict) -> str:
+    return f"أمر شراء على S&P 500 لجلسة {dm(q['exp'])}: {told(q['legs'])}"
+
+
+def _said(q: dict) -> str:
+    return f"{_head(q)}، بكلفة لا تتجاوز {cost_of(q['legs']):,.0f}$."
+
+
 async def _send(st: dict, meta: dict, q: dict) -> None:
     from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
@@ -494,13 +502,12 @@ async def _send(st: dict, meta: dict, q: dict) -> None:
             if res is not None:
                 BM.sent(st, T._now(), 2 if g.get("w") else 1)
     left = [g for g in q["legs"] if not g.get("sent")]
-    head = f"أمر شراء على S&P 500 لجلسة {dm(q['exp'])}: {told(q['legs'])}"
     if left:
         n = held_of(q["legs"])
-        meta["why"] = f"{head}، ولم يؤكَّد وصول {'أحد ' if len(left) < len(q['legs']) else ''}{what(n, True)} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
+        meta["why"] = f"{_head(q)}، ولم يؤكَّد وصول {'أحد ' if len(left) < len(q['legs']) else ''}{what(n, True)} إلى IBKR ({left[0]['err']})، ويُعاد خلال دقيقة."
         return
     q["bk"] = {"state": "sent"}
-    meta["why"] = f"{head}، بكلفة لا تتجاوز {cost_of(q['legs']):,.0f}$."
+    meta["why"] = _said(q)
     T.log(st, "info", f"{NAME}: {meta['why'][:-1]} — المؤشّر قبل الإغلاق عند {q['px']:,.2f}، فوق أعلى إغلاق في {HIGH_N} جلسة ومتوسط 200 يوم.")
 
 
@@ -526,6 +533,19 @@ def filled(snap: dict, q: dict, today: bool) -> dict:
     return out
 
 
+async def _chase(st: dict, meta: dict, q: dict, now: datetime, end: datetime) -> None:
+    """‏D1213: على الحساب التجريبيّ يُرفع حدُّ أمر العقدين القائم مع المؤشّر ما كفى النقد (‏saqr_spread.chase) — والأساسيُّ على حدّه."""
+    from app.services import broker_ibkr as BK
+    d, _ = await read(now, end)
+    cash, up = round(st["cash"] - unsettled(st, q["date"]), 2), False
+    for g in q["legs"]:
+        if g.get("w") and (cap := _pair().chase(g, d, cash)) > g["cap"]:
+            g["cap"], up = cap, True
+            await BK.place(order(q, g))
+    if up:
+        meta["why"] = _said(q)
+
+
 async def follow(st: dict, now: datetime) -> None:
     """أمرُ اليوم حتى يكتمل أو يُغلق السوق — ثمّ يُلغى الباقي ويُسجَّل ما نُفّذ وحده."""
     from app.services import broker_ibkr as BK
@@ -547,6 +567,8 @@ async def follow(st: dict, now: datetime) -> None:
     got = {} if snap is None else filled(snap, q, today)
     full = all(got.get(g["id"], (0,))[0] >= g["qty"] for g in q["legs"])
     if late < CUT_S and not q.get("halted") and (not full or not all(x[2] for x in got.values())):
+        if today and not full and q["bk"]["state"] == "sent" and not real(st):
+            await _chase(st, meta, q, now, end)
         return                                                    # ينتظر التنفيذ — ثمّ العمولةَ، وتصل بعده بلحظات
     if not full and today and not q.get("cut"):
         q["cut"] = True

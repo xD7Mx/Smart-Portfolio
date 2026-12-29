@@ -59,6 +59,11 @@ def lift(legs: list[dict], px: float, vol: float, cash: float) -> list[dict]:
     return [{**g, "cap": max(g["cap"], min(market(px, vol, g["k"], g["w"]), top(g)))} for g in legs]
 
 
+def chase(g: dict, x: dict | None, cash: float) -> float:
+    """‏D1213: حدُّ أمرٍ قائمٍ لم يُنفَّذ بسعر المؤشّر الآن (‏lift): صعد المؤشّرُ بعد القرار فصار العقدُ نفسُه أغلى من حدّه. ولا يُخفَض، وما لم تصل قراءةٌ فكما هو."""
+    return lift([g], x["px"], x["vol"], cash)[0]["cap"] if x and x["px"] is not None and x["vol"] is not None else g["cap"]
+
+
 def one(px: float, vol: float, under: float | None = None, down: float | None = None) -> dict | None:
     """حدُّ العقدين بدرجات XSP (‏saqr_range.one)، وأعلى ما يُدفع لهما عنده."""
     o = RG.one(px, vol, under, down or DOWN)

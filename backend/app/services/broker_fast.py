@@ -173,8 +173,8 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
         got = SS.filled(snap, r["ref"], r["k"], r["w"])
         whole = got is not None and got[0] >= r["qty"]
         if late < RG.CUT_S and not r.get("halted") and not (whole and got[2]):
-            if r["state"] == "sent" and r.get("climb") and not whole and late >= -SS.FULL_S:      # ‏D1178: انقطعت البوّابةُ فوقف سعرُه في الطريق — يُرفع إلى حدّه
-                await BK.place(SS.order(r, {**r, "climb": None}))
+            if r["state"] == "sent" and r["w"] and not whole and (late >= -SS.FULL_S or not r.get("climb")):
+                await _chase(d, r, now, me)
             return
         if not whole and not r.get("cut"):
             r["cut"] = True
@@ -197,6 +197,18 @@ async def _night(d: dict, r: dict, now: datetime, me=_ME) -> None:
         d["why"] = ("أُوقفت الأوامر قبل التنفيذ." if r.get("halted") else f"لم يصل الأمر إلى الوسيط ({r.get('err')})." if r["state"] == "retry" else "لم يُنفَّذ آخر أمر بالسعر المحدد.")
         r["state"] = "missed"
     me.save(d)
+
+
+async def _chase(d: dict, r: dict, now: datetime, me=_ME) -> None:
+    """‏D1213: أمرُ العقدين القائمُ يُرفع حدُّه مع المؤشّر كلَّ دقيقة — وقف أمرُ خطّةٍ دون السوق فمنع أمرَ المعتمدة على العقد نفسِه حتى الإغلاق. والمتدرّجُ في دقيقته
+    الأخيرة وحدها، ومعها ‏D1178: انقطعت البوّابةُ فوقف سعرُه في الطريق فيُرفع إلى حدّه."""
+    cap = SS.chase(r, (await RG.read(now, datetime.fromisoformat(r["close"])))[0], d["cash"])
+    if cap > r["cap"]:
+        r["cap"] = cap
+        me.save(d)
+    elif not r.get("climb"):
+        return
+    await BK.place(SS.order(r, {**r, "climb": None}))
 
 
 def _close(d: dict, day: str, how: str) -> None:
