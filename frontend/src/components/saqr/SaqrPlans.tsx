@@ -7,7 +7,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import Fold from "./SaqrFold";
 import { NIGHT, Nights } from "./SaqrDeal";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { money, rngLevels, smoney, spct, tone, type BigView, type CvdView, type FastView, type GoalView, type HuntView, type PlansView, type RngMeta, type SaqrState, type Sleeves } from "./saqr";
+import { money, rngLevels, smoney, spct, tone, type BigView, type CvdView, type FastView, type FirmView, type GoalView, type HuntView, type PlansView, type RngMeta, type SaqrState, type Sleeves } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -18,7 +18,7 @@ const Box = ({ role, name, of, children }: { role: string; name: ReactNode; of?:
 
 /* ‏D1131 (المالك 2026-12-23: «المنافس أعطانا عقوداً حقيقيّة… يقتنص عقوداً وتنجح بكلّ ثقة»): صيدُ رادارنا على الحساب التجريبيّ — عقدٌ كلَّ يومٍ على شركة، بثمنه وما بِيع به */
 const HUNT: Record<string, string> = { new: "قيد الإرسال", sent: "قيد الشراء", open: "مفتوح", exits: "مفتوح", "open-noexit": "مفتوح", closing: "قيد البيع", unfilled: "لم يُشترَ", skipped: "فات وقته", error: "لم يكتمل" };
-function Hunt({ d, usd, susd, role, name, children }: Cash & { d: HuntView; role: string; name: string; children: ReactNode }) {
+function Hunt({ d, usd, susd, role, name, children }: Cash & { d: HuntView; role: string; name: ReactNode; children: ReactNode }) {
   return (
     <Box role={role} name={name} of={<>{d.off && "موقوف"}{d.off && d.n > 0 && " · "}{d.n > 0 && <><b className={tone(d.pl)}><Num v={susd(d.pl)} /></b> · رابحة <Num v={`${d.wins}`} /> من <Num v={`${d.n}`} /></>}</>}>
       {d.rows.length > 0 && (
@@ -205,6 +205,7 @@ const PLAN: Record<string, { name: ReactNode; ic: ReactNode }> = {
   big: { name: "القاعدة الأكبر", ic: <Idx /> },
   buy: { name: "خطة عقد الغد", ic: <Idx /> },
   firm: { name: "عقد الشركات", ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
+  firm50: { name: <>عقد الشركات بهدف <Num v="50%" /></>, ic: <span className="bk-ic" data-side="in" aria-hidden><Building2 size={18} /></span> },
   fast: { name: "الخطة السريعة", ic: <Idx /> },
   green: { name: <><i className="sqb-hue green" aria-hidden /><Num v="CVD D7M" /> الأخضر</>, ic: <Idx /> },
   red: { name: <><i className="sqb-hue red" aria-hidden /><Num v="CVD D7M" /> الأحمر</>, ic: <CompanyLogo symbol="SPY" size={38} /> },
@@ -236,13 +237,15 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
   );
 }
 
+/* ‏D1218: قوّةُ السوق في آخر قراءةٍ وحدُّ الشراء، وسببُ عدم الشراء إن كان */
+const Mood = ({ d }: { d: FirmView }) => <>{d.st != null && <> قوة السوق في آخر قراءة <Num v={d.st.toFixed(0)} />، والشراء دون <Num v={`${d.buy}`} />.</>}{d.why && <> {d.why}</>}</>;
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
-export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "firm" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
+export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "weekly" | "big" | "buy" | "firm" | "firm50" | "fast" | "cvd" | "flow_put" | "hunt">; id: string; bare?: boolean }) {
   return <>
     {d.big && bare && <Big d={d.big} {...c} role={`${id}-big`} bare />}
     {d.buy && <Buy d={d.buy} {...c} role={`${id}-buy`} bare={bare} />}
-    {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد الشركات">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.
-      {d.firm.st != null && <> قوة السوق في آخر قراءة <Num v={d.firm.st.toFixed(0)} />، والشراء دون <Num v={`${d.firm.buy}`} />.</>}{d.firm.why && <> {d.firm.why}</>}</Hunt>}
+    {d.firm && <Hunt d={d.firm} {...c} role={`${id}-firm`} name="عقد الشركات">عقد كول واحد على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="10%" />، وإلا قبل إغلاق الجلسة الثالثة.<Mood d={d.firm} /></Hunt>}
+    {d.firm50 && <Hunt d={d.firm50} {...c} role={`${id}-firm50`} name={<>عقد الشركات بهدف <Num v="50%" /></>}>عقد كول واحد بسعر تنفيذ عند سعر السهم، على شركة كبيرة صاعدة عندما يتراجع السوق وهو فوق متوسط <Num v="200" /> يوم. يُباع عند ربح <Num v="50%" />، وإلا قبل إغلاق الجلسة الثالثة. نجاحه في الاختبار من <Num v="59%" /> إلى <Num v="72%" />.<Mood d={d.firm50} /></Hunt>}
     {d.weekly && <Goal d={d.weekly} {...c} role={`${id}-goal`} bare={bare} />}
     {d.cvd && <Cvd d={d.cvd} {...c} role={`${id}-cvd`} bare={bare} />}
     {d.fast && <Fast d={d.fast} {...c} role={`${id}-fast`} bare={bare} />}

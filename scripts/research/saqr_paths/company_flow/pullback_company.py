@@ -6,7 +6,7 @@
 التقلّبُ من عروض ‏post-no-preference/options على DoltHub (‏https://www.dolthub.com/repositories/post-no-preference/options، ‏CC BY-SA 4.0) ليلتَها، والسعرُ
 داخل عمر العقد محسوبٌ منه: «قاسٍ» بفارق 4٪ وتقلّبٍ أغلى 3٪، و«مقيس» بفارق 2.5٪. وقبل 2019 لا عروض: التقلّبُ من حركة السهم بنسبتها المقيسة بعدها.
 
-    BARS=<شموع الصندوقين> DOLT=<مجلّد q.db وevents.json> python3 pullback_company.py            (‏--old للسنوات 2007–2018)
+    BARS=<شموع الصندوقين> DOLT=<مجلّد q.db وevents.json> python3 pullback_company.py            (‏--old للسنوات 2007–2018، و‏--purse دفترٌ من 250$ لسنةٍ من كلّ بداية)
 """
 import glob
 import json
@@ -145,8 +145,8 @@ def pick(z, parts):
     return z.sort_values(["dd", "sc"]).groupby("dd").head(1)
 
 
-def book(z, P, EV, mode, cap=None, deep=1.0):
-    r = [(t.s, t.dd, *w) for t in z.itertuples() if (w := trade(P[t.s], t.dd, t.iv, EV.get(t.s, ()), deep=deep, **MODES[mode]))]
+def book(z, P, EV, mode, cap=None, deep=1.0, g=.10):
+    r = [(t.s, t.dd, *w) for t in z.itertuples() if (w := trade(P[t.s], t.dd, t.iv, EV.get(t.s, ()), deep=deep, g=g, **MODES[mode]))]
     y = pd.DataFrame(r, columns=["s", "dd", "a", "p", "q", "j"]).merge(z, on=["s", "dd"])
     return y[[a * S / P[s].close.iloc[-1] <= cap for a, S, s in zip(y.a, y.S, y.s)]] if cap else y
 
@@ -160,6 +160,23 @@ def alone(z, P):
             ix = P[r.s].index.values
             busy = ix[np.searchsorted(ix, r.dd) + r.j]
     return z.loc[o]
+
+
+def purse(z, P, parts, days=365, cash=250.0):
+    """(الرصيدُ الأخير، أدناه) لدفترٍ يبدأ كلَّ خمسة عشر يوماً: كلَّ ليلةٍ أوّلُ ما يكفيه الرصيدُ في الترتيب، وصفقةٌ واحدةٌ مفتوحة."""
+    now = [S / P[s].close.iloc[-1] for S, s in zip(z.S, z.s)]                             # ثمنُه وربحُه بدولار ليلته
+    z = z.assign(cost=z.a * now, pl=z.p * now)
+    G, out = {d: x for d, x in z.groupby("dd")}, []
+    for start in range(int(min(G)), int(max(G)) - days, 15):
+        v, low, busy = cash, cash, -1
+        for d in sorted(x for x in G if start <= x <= start + days):
+            x = G[d][G[d].cost <= min(CAP, v - FEE)] if d >= busy else ()
+            if len(x):
+                r = x.loc[sum(x[p].rank(pct=True, ascending=a) for p, a in parts).sort_values(kind="stable").index[0]]
+                v, ix = v + r.pl, P[r.s].index.values
+                low, busy = min(low, v), ix[np.searchsorted(ix, d) + int(r.j)]
+        out.append((v, low))
+    return np.array(out)
 
 
 def say(z, eras):
@@ -179,7 +196,11 @@ if __name__ == "__main__":
     else:
         U = priced(T[T.dr <= 110])
         U["cheap"], U["dr"] = U.iv / U.sd, U.groupby("dd").dv.rank(ascending=False)
-        U = U[U.dr <= 40]
-        for m, deep in ((m, x) for m in MODES for x in (0, 1.0)):
-            z = alone(pick(book(U, P, EV, m, CAP, deep), (("m6", False), ("cheap", True), ("corr", False))), P)
+        U, best = U[U.dr <= 40], (("m6", False), ("cheap", True), ("corr", False))
+        for g, deep in ((.50, 0), (.10, 1.0)) if "--purse" in sys.argv else ():
+            for m in MODES:
+                a = purse(book(U, P, EV, m, None, deep, g), P, best)
+                print(f"دفترُ 250$ سنةً بهدف {g:+.0%} {m}: {len(a)} بداية · وسيطُ نهايته {np.median(a[:, 0]):.0f}$ (ربعُها الأدنى {np.quantile(a[:, 0], .25):.0f} والأعلى {np.quantile(a[:, 0], .75):.0f}) · فوق البداية {np.mean(a[:, 0] > 250):.0%} · نزل دون 100$ {np.mean(a[:, 1] < 100):.0%}", flush=True)
+        for m, deep in ((m, x) for m in MODES for x in (0, 1.0) if "--purse" not in sys.argv):
+            z = alone(pick(book(U, P, EV, m, CAP, deep), best), P)
             print(m, f"داخل السعر بـ{deep:g} من حركة اليوم", say(z, ((2019, 2020), (2021, 2022), (2023, 2024), (2025, 2026))), "العهدان", say(z, ((2019, 2021), (2022, 2026))), dict(list(z.s.value_counts().items())[:6]), flush=True)

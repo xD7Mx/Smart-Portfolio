@@ -12,6 +12,8 @@
   ٦ لا شراء: فوق 30، أو دون متوسّط 200 يوم، أو نصفُ جلسة، أو أوقفه المالك، أو الأساسيّ — والمعلَّقُ يُلغى
   ٧ محفظةُ صقر بالقرار نفسِه وتبيع عند الهدف وفي الجلسة نفسِها
   ٨ موصولٌ بوظيفته وشاشته وسجلِّه في البوّابة
+  ٩ ‏D1220: وخطّتُه الثانيةُ بهدف ‎+50٪ (المالك 2026-12-29: «شغّل هدف 50%»): العقدُ عند السعر من القراءة نفسِها، بدفترٍ وحدَه، على التجريبيّ وحدَه وبكلمته،
+    ولا يجتمع لهما على عقدٍ واحدٍ أمرُ شراءٍ وأمرُ بيع — فترفضه IBKR (الرمز 201)
 
     python3 scripts/audit/firm_d1218.py
 """
@@ -38,6 +40,7 @@ os.environ["SP_STATE_DIR"] = _SB
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.core.config import settings                # noqa: E402
 from app.services import broker_firm as FM          # noqa: E402
+from app.services import broker_firm50 as F5        # noqa: E402
 from app.services import broker_ibkr as BK          # noqa: E402
 from app.services import broker_mirror as BM        # noqa: E402
 from app.services import broker_plans as PL         # noqa: E402
@@ -188,7 +191,7 @@ def world(day, hm, fall=-.0005, over=True, dead=False):
 
 world(DAY, "15:51")
 field = asyncio.run(FM.field(at(DAY, "15:51")))
-offers = asyncio.run(FM.offers(field, DAY))
+offers = FM.shaped(asyncio.run(FM.offers(field, DAY)))
 have = {r["s"] for r in offers}
 check(len(field) == 40 and field[0]["dv"] >= field[-1]["dv"] and not {"SPY", "AAB", "AAC"} & have and not any(NAMES.index(s) % 7 == 3 for s in have) and len(have) > 20
       and all(r["expiry"] == "2026-12-18" and .5 <= (r["S"] - r["strike"]) / r["S"] / r["iv"] <= 1.5 for r in offers), "٤ج من الأربعين تخرج ذاتُ النتائج القريبة والمجهولة والفارقِ الواسع", len(have))
@@ -196,7 +199,7 @@ check(len(field) == 40 and field[0]["dv"] >= field[-1]["dv"] and not {"SPY", "AA
 
 # ٥ صفقةٌ واحدة
 def fresh():
-    for p in (FM._path(), SP._path("firm")):
+    for p in (FM._path(), F5._path(), SP._path("firm")):
         if os.path.exists(p):
             os.remove(p)
     FM._SEEN.clear()
@@ -356,5 +359,92 @@ fresh()
 row = next((x for x in PL.board({**SP.load("fast")}, SP.load("cvd"), SP.load("flow"), SP.load("hunt"), PL.firm(FM.load()))["rows"] if x["key"] == "firm"), None)
 rows = {x["id"]: x for v in json.loads(src("docs/saqr_hypotheses.json")).values() if isinstance(v, list) for x in v}
 check(row and row["value"] == 250.0 and PG.RECORD["firm"][0] >= 85 and rows["H281"]["status"] == "adopted" and "D1218" in rows["H281"]["ref"], "٨ب وفي لوحة المقارنة، وفرضيّتُه معتمدةٌ في السجلّ", PG.RECORD["firm"][:3])
+
+# ٩ ‏D1220: وبهدف ‎+50٪
+atm = FM.contract(ch, 60.0, .025, 4, F5.KIND.deep)
+near = [FM.contract(ch, 60.0, .025, 4, deep, {c["contract"], atm["contract"]})["strike"] for deep in (FM.MAIN.deep, F5.KIND.deep)]
+trim = FM.around(ch, 60.0, .025)
+check(len(trim["calls"]) < len(ch["calls"]) and all(FM.contract(trim, 60.0, .025, 4, k.deep) == FM.contract(ch, 60.0, .025, 4, k.deep) for k in (FM.MAIN, F5.KIND)), "٩ وما يُحفظ من السلسلة حول السعر يكفي الشكلين", (len(ch["calls"]), len(trim["calls"])))
+check(F5.KIND == ("firm50", 0.0, 1.5) and FM.MAIN == ("firm", 1.0, 1.1) and atm["strike"] == 60.0 and near[0] in (58.0, 59.0) and near[1] in (59.5, 60.5), "٩ عقدُها عند السعر، وما عليه أمرٌ للخطّة الأخرى تُؤخذ الدرجةُ التي تليه", (atm["strike"], near))
+
+
+class Strict(Account):
+    """ولا يقبل أمرين على جهتي عقدٍ واحد."""
+    async def place(self, o):
+        if any(x["side"] != o["side"] and all(x[k] == o[k] for k in ("sym", "expiry", "strike", "right")) for x in self.orders):
+            self.log.append(o)
+            return None, "201"
+        return await super().place(o)
+
+
+async def both():
+    await FM.step()
+    await F5.step()
+
+
+refs = lambda A, side: [o["ref"].split(":")[1] for o in A.log if o["side"] == side]                    # noqa: E731
+fresh()
+MOVE.clear()
+world(DAY, "15:51")
+bold = FM.ranked([r for r in FM.shaped(asyncio.run(FM.offers(field, DAY)), 0.0) if r["est"] * 100 <= 245])[0]
+A, st = Strict(ask=round(bold["est"], 2), bid=round(bold["est"] * .95, 2)), ledger()
+T.load = lambda market="us": st
+BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
+A.now, n = at(DAY, "15:51"), world(DAY, "15:51")
+T._now = lambda: A.now
+asyncio.run(FM.step())
+once = n["calls"]
+asyncio.run(F5.step())
+a, b = FM.load()["rows"], F5.load()["rows"]
+sells = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("lmt"), o.get("gat"), o["tif"]) for o in A.log if o["side"] == "SELL" and ":firm50:" in o["ref"]]
+check(once > 40 and n["calls"] - once <= 1 and refs(A, "BUY") == ["firm", "firm50"] and len(a) == len(b) == 1 and b[0]["symbol"] == bold["s"] and abs(b[0]["strike"] / b[0]["S"] - 1) <= .5 * b[0]["vol"] and a[0]["strike"] < a[0]["S"]
+      and b[0]["qty"] == 1 and b[0]["bk"]["sleeve"] == "firm50" and sells == [("tp", "LMT", BM.tick(b[0]["bk"]["fill_px"] * 1.5), None, "GTC"), ("tx", "MKT", None, "20261217 15:55:00 US/Eastern", "GTC")],
+      "٩ب تشتري بعد سابقتها من القراءة نفسِها بعقدٍ واحد، ومعه أمرُ ‎+50٪ وبيعٌ في الجلسة الثالثة", (b[0]["symbol"], b[0]["strike"], round(b[0]["S"], 2), sells[0][2]))
+A.bid = round(b[0]["bk"]["fill_px"] * 1.2, 2)
+go(A, "2026-12-15", "09:31", "09:40", st=st, who=both)
+mid = (FM.load()["rows"][0]["bk"]["state"], F5.load()["rows"][0]["bk"]["state"])
+A.bid = round(b[0]["bk"]["fill_px"] * 1.5 + .03, 2)
+go(A, "2026-12-16", "09:31", "09:40", st=st, who=both)
+x, v = F5.load()["rows"][0]["bk"], F5.view()
+check(mid == ("closed", "exits") and x["state"] == "closed" and x["pl"] > 30 and v["value"] == round(250 + x["pl"], 2) and FM.view()["value"] == round(250 + FM.load()["rows"][0]["bk"]["pl"], 2) != v["value"], "٩ج ولكلٍّ دفترُه: تلك باعت عند ‎+10٪ وهذه انتظرت ‎+50٪", (mid, x["pl"], v["value"]))
+cross = {}
+for name, first, second, want, deaf in (("لها عقدُ الثانية", FM, F5, bold, False), ("وللثانية عقدُها", F5, FM, fit, False), ("بلا حارسه", F5, FM, fit, True)):
+    fresh()
+    A = Strict(ask=round(want["est"], 2), bid=round(want["est"] * .95, 2))
+    BK.place, BK.cancel, BK.snapshot, A.now = A.place, A.cancel, A.snapshot, at("2026-12-11", "15:51")
+    row = {"id": f"2026-12-11-{want['s']}", "date": "2026-12-11", "contract": want["contract"], "symbol": want["s"], "type": "call", "strike": want["strike"], "expiry": want["expiry"], "t": want["t"], "qty": 1, "ask": want["est"],
+           "take_x": 1.5, "stop_x": 0.0, "leave": want["expiry"], "gat": "15:55", "last_min": 4, "wait_min": 1.5, "opened": A.now.isoformat(),
+           "bk": {"sleeve": first.KEY, "state": "exits", "ref": f"saqr:{first.KEY}:2026-12-11-{want['s']}:in", "fill_px": want["est"], "fill_qty": 1, "fee_in": .65, "filled": A.now.isoformat()}}
+    first.save({**first.load(), "rows": [row]})
+    assert asyncio.run(A.place({**BM.contract_of(row), "ref": f"saqr:{first.KEY}:2026-12-11-{want['s']}:tp", "side": "SELL", "qty": 1, "kind": "LMT", "lmt": 9.0, "tif": "GTC"}))[0] and A.orders
+    held, first.held = first.held, (lambda: set()) if deaf else first.held
+    go(A, DAY, "15:51", "15:56", who=second.step)
+    first.held = held
+    r2 = second.load()["rows"][-1]
+    cross[name] = (r2["contract"] == want["contract"], r2["bk"]["state"])
+check(all(not cross[k][0] and cross[k][1] in ("sent", "exits") for k in ("لها عقدُ الثانية", "وللثانية عقدُها")) and cross["بلا حارسه"] == (True, "error"), "٩د ولا يجتمع لهما على عقدٍ شراءٌ وبيع — يُؤخذ ما يليه", cross)
+none = {}
+for name, kw in (("بلا إذن المالك", {"ok": {}}), ("خسر في عهد", {"rec": (59, 72, False, "H291")}), ("الأساسي", {"live": True}), ("أوقف", {"st": ledger(broker=False)})):
+    fresh()
+    ok, rec, live = dict(PG.OWNER_OK), PG.RECORD["firm50"], BK.live
+    PG.OWNER_OK.clear()
+    PG.OWNER_OK.update(kw.get("ok", ok))
+    PG.RECORD["firm50"], BK.live = kw.get("rec", rec), (lambda: True) if kw.get("live") else live
+    A = Account(ask=round(bold["est"], 2))
+    go(A, DAY, "15:46", "16:00", st=kw.get("st"), who=F5.step)
+    none[name] = (len(F5.load()["rows"]), len(A.log), F5.view() is None)
+    PG.OWNER_OK.update(ok)
+    PG.RECORD["firm50"], BK.live = rec, live
+fresh()
+A = Account(ask=9.0)
+go(A, DAY, "15:51", "15:56", who=F5.step)
+hang = [o["ref"] for o in A.orders]
+asyncio.run(BM.halt(T.load()))
+check(all(x[:2] == (0, 0) for x in none.values()) and none["الأساسي"][2] and hang == [f"saqr:firm50:{DAY}-{bold['s']}:in"] and not A.orders, "٩هـ ولا شراءَ بلا إذن المالك ولا في الأساسيّ ولا وقد أوقف الأوامر، والمعلَّقُ يُلغى معها", {k: x[:2] for k, x in none.items()})
+fresh()
+sl, h = T._sleeves(ledger()), rows["H291"]
+check(PG.OWNER_OK == {"firm50": "2026-12-29"} and "firm50" not in SP.OWNER and "firm50" not in src("backend/app/services/saqr_plans.py") and "firm50" in [x["key"] for x in PL.view()["rows"]] and sl["firm50"]["value"] == 250.0
+      and h["status"] == "adopted" and "D1220" in h["ref"] and "شغّل هدف 50%" in h["evidence"] and job.index("FM.step()") < job.index('_saqr_plans("firm")') < job.index("F5.step()")
+      and 'role={`${id}-firm50`}' in scr and re.search(r"firm50: \{ name:", scr) is not None, "٩و لحساب الوسيط وحدَه لا لمحفظة صقر، وآخراً في وظيفته، وإذنُ المالك مكتوبٌ في فرضيّته", PG.RECORD["firm50"])
 print("\nالنتيجة:", "نظيف ✔" if not fail else "فيها عيب ✘")
 sys.exit(fail)

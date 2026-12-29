@@ -10,6 +10,7 @@
 - العقد: أوّلُ جمعةٍ بعد يومين فأكثر، ودرجتُه دون السعر بحركة يوم، بما يكفيه الرصيدُ ولا يزيد على 245$. وفارقُ عرضه وطلبه 3٪ فأقلّ: قِيست بأوسعَ من ذلك فنزل نجاحُها عن 85٪.
 - الخروج: أمرُ ‎+10٪ مودَعٌ عند IBKR، ومعه بيعٌ قبل إغلاق الجلسة الثالثة بخمس دقائق — أو آخرِ جلسةٍ في عمره إن قصُر — فلا يبلغ عقدٌ انتهاءَه.
 - الطريقُ طريقُ الصيد (‏broker_hunt.follow) وبدفترٍ وحدَه من 250$: صفقةٌ واحدةٌ مفتوحةٌ في كلّ وقت. وللتجريبيّ وحدَه، ويقف بإيقاف المالك الأوامرَ أو فكّ الربط.
+- و‏D1220: القراءةُ والقرارُ هنا لخطّته الثانية أيضاً (‏broker_firm50): الليلةُ نفسُها والشركاتُ نفسُها، وشكلُ العقد وحدَه يختلف (‏Shape).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import asyncio
 import math
 import os
 from datetime import date, datetime, timedelta, timezone
+from typing import NamedTuple
 
 from app.services import broker_flow as FL
 from app.services import broker_hunt as HU
@@ -29,11 +31,21 @@ FRAMES, SPANS = (13, 26, 39), (2, 5, 14)                               # شمو�
 BUY, NEAR = 30.0, 40.0                                                 # الشراءُ دون هذا · والشركاتُ تُقرأ قبل القرار متى اقترب منه
 TOP, POOL = 40, 70                                                     # أكبرُ أربعين بمتوسّط ستّين يوماً، من أوسعَ منها بمتوسّط عشرة
 CAP, WIDE, OVER = 245.0, .03, .03                                      # أقصى ثمنٍ للعقد · أوسعُ فارق · وحدُّ الأمر فوق العرض
-TAKE, HOLD, LAST, WAIT = 1.10, 3, 4, 1.5                               # ‏WAIT: ما لم يُنفَّذ يُلغى في الدورة التالية، فلا يُنفَّذ بعد آخر قراءة
+HOLD, LAST, WAIT = 3, 4, 1.5                                           # ‏WAIT: ما لم يُنفَّذ يُلغى في الدورة التالية، فلا يُنفَّذ بعد آخر قراءة
 FULL, FRESH = 35, timedelta(minutes=11)                                # أقلُّ جلساتٍ كاملةٍ يُقرأ بها RSI، وأقدمُ شمعةٍ يُقرَّر عليها
 EARLY, AT, SHUT = timedelta(minutes=40), timedelta(minutes=11), timedelta(minutes=2)       # قراءةُ الشركات · القرار · وما بعده لا شراء
 AFTER = timedelta(minutes=5)
 _BUSY = asyncio.Lock()
+
+
+class Shape(NamedTuple):
+    """شكلُ العقد في خطّته: كم حركةَ يومٍ درجتُه دون السعر، وعند أيّ مضاعفٍ من ثمنه يُباع."""
+    key: str
+    deep: float
+    take: float
+
+
+MAIN = Shape(KEY, 1.0, 1.10)
 
 
 def _path() -> str:
@@ -194,13 +206,14 @@ def implied(ch: dict, n: int) -> tuple[float, float] | None:
     return S, (x[2] + x[3]) / S / .7979 / math.sqrt(n)
 
 
-def contract(ch: dict, S: float, iv: float, n: int) -> dict | None:
-    """الدرجةُ الأقربُ إلى ما دون السعر بحركة يوم، وثمنُها الآن: عرضُها المقروءُ (متأخّرٌ ربعَ ساعة) محسوباً عليه ما تحرّكه السهمُ بعده."""
+def contract(ch: dict, S: float, iv: float, n: int, deep: float = MAIN.deep, busy: set | tuple = ()) -> dict | None:
+    """الدرجةُ الأقربُ إلى ما دون السعر بـ‏deep من حركة اليوم — وليس عليها أمرٌ للخطّة الأخرى (‏busy) — وثمنُها الآن: عرضُها المقروءُ (متأخّرٌ ربعَ ساعة)
+    محسوباً عليه ما تحرّكه السهمُ بعده."""
     got = implied(ch, n)
-    rows = [r for r in ch.get("calls") or [] if .5 <= (S - r["strike"]) / (S * iv) <= 1.5]
+    rows = [r for r in ch.get("calls") or [] if abs((S - r["strike"]) / (S * iv) - deep) <= .5 and r["contract"] not in busy]
     if not got or not rows:
         return None
-    r = min(rows, key=lambda r: abs(r["strike"] - S * (1 - iv)))
+    r = min(rows, key=lambda r: abs(r["strike"] - S * (1 - deep * iv)))
     b, a = r.get("bid") or 0, r.get("ask") or 0
     if not 0 < b < a or (a - b) / a > WIDE + 1e-9:
         return None
@@ -215,8 +228,18 @@ def ranked(rows: list[dict]) -> list[dict]:
     return [r for _, _, r in sorted(((t, r["s"], r) for t, r in zip(tot, rows)), key=lambda x: x[:2])]
 
 
+def around(ch: dict, S: float, iv: float) -> dict:
+    """من السلسلة ما حول السعر وحدَه: يكفي شكلَي العقد، ولا يبقى في الذاكرة سواه."""
+    return {k: [{x: r.get(x) for x in ("contract", "strike", "bid", "ask")} for r in ch.get(k) or [] if abs(r["strike"] / S - 1) <= 3 * iv] for k in ("calls", "puts")}
+
+
+def shaped(got: list[dict], deep: float = MAIN.deep, busy: set | tuple = ()) -> list[dict]:
+    """لكلّ شركةٍ عقدُها بشكل الخطّة — وما لا عقدَ له يخرج."""
+    return [{**r, **c} for r in got if (c := contract(r["ch"], r["S"], r["iv"], r["n"], deep, busy))]
+
+
 async def offers(rows: list[dict], day: str) -> list[dict]:
-    """لكلّ شركةٍ عقدُها: أجلُه من أوّل جمعةٍ بعد يومين، ورخصُه من أوّل جمعةٍ بعد خمسة كما قيس."""
+    """لكلّ شركةٍ سلسلةُ عقدها: أجلُه من أوّل جمعةٍ بعد يومين، ورخصُه من أوّل جمعةٍ بعد خمسة كما قيس. قراءةٌ واحدةٌ للخطّتين."""
     from app.services.options_chain import chain
     out, sem = [], asyncio.Semaphore(4)
 
@@ -234,8 +257,8 @@ async def offers(rows: list[dict], day: str) -> list[dict]:
                         C[t] = await asyncio.wait_for(chain(r["s"], t), 20) or {}
                 n = len(sessions(day, e["date"]))
                 iv = implied(C[f["t"]], len(sessions(day, f["date"])))
-                if iv and (c := contract(C[e["t"]], float(S), iv[1], n)):
-                    out.append({**r, **c, "S": float(S), "iv": iv[1], "cheap": iv[1] / r["sd"], "expiry": e["date"], "t": e["t"]})
+                if iv:
+                    out.append({**r, "S": float(S), "iv": iv[1], "cheap": iv[1] / r["sd"], "expiry": e["date"], "t": e["t"], "n": n, "ch": around(C[e["t"]], float(S), iv[1])})
             except Exception:                                     # noqa: BLE001 — شركةٌ لا تصل سلسلتُها لا توقف البقيّة
                 return
     await asyncio.gather(*(one(r) for r in rows))
@@ -256,14 +279,14 @@ async def _once(k: str, day: str, make, ok_for: float = 86400.0):
     return v
 
 
-async def decide(d: dict, now: datetime, clock: tuple | None) -> tuple[str | None, bool, dict | None, float | None] | None:
+async def decide(d: dict, now: datetime, clock: tuple | None, kind: Shape = MAIN, busy: set | tuple = ()) -> tuple[str | None, bool, dict | None, float | None] | None:
     """(سببُ عدم الشراء، أهو قرارُ اليوم؟، الصفُّ، قوّةُ السوق) — أو ‏None: لم يحن وقتُه أو قُرِّر. لحساب الوسيط ولمحفظة صقر."""
     from app.services.broker_plans import purse
     from app.services.market_session import NY, _us_day
     from app.services.saqr_range import _today
     from app.services.saqr_trader import FEE
     day = _today(now)
-    if not PG.allowed(KEY) or not clock or d["day"] == day or not clock[1] - EARLY <= now < clock[1] - SHUT:
+    if not PG.allowed(kind.key) or not clock or d["day"] == day or not clock[1] - EARLY <= now < clock[1] - SHUT:
         return None
     if clock[1] - clock[0] < timedelta(hours=6):                  # نصفُ الجلسة لم يُقس
         return "لا شراء في نصف جلسة.", True, None, None
@@ -283,15 +306,16 @@ async def decide(d: dict, now: datetime, clock: tuple | None) -> tuple[str | Non
     rows = await _once("firms", day, lambda: field(now))
     got = await _once("offers", day, lambda: offers(rows, day), 180.0)
     cash = min(CAP, purse(d["rows"], START)["value"] - FEE)
-    fit = ranked([r for r in got if r["est"] * 100 <= cash])
+    mine = shaped(got, kind.deep, busy)
+    fit = ranked([r for r in mine if r["est"] * 100 <= cash])
     if not fit:
-        return ("لا عقد يناسب الرصيد." if got else "لم تصل أسعار العقود."), False, None, st
+        return ("لا عقد يناسب الرصيد." if mine else "لم تصل أسعار العقود."), False, None, st
     r = fit[0]
     leave = sessions(day, r["expiry"])[:HOLD][-1]
     out = (datetime.combine(date.fromisoformat(leave), _us_day(date.fromisoformat(leave))[3], NY) - timedelta(minutes=5)).strftime("%H:%M")
     return None, True, {"id": f"{day}-{r['s']}", "date": day, "at": now.isoformat(), "contract": r["contract"], "symbol": r["s"], "type": "call", "strike": r["strike"], "expiry": r["expiry"], "t": r["t"],
                         "S": r["S"], "vol": round(r["iv"], 5), "st": round(st, 1), "est": r["est"], "wide": r["wide"], "qty": 1, "ask": min(round(r["est"] * (1 + OVER), 2), math.floor(cash) / 100),
-                        "take_x": TAKE, "stop_x": 0.0, "leave": leave, "gat": out, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}, st
+                        "take_x": kind.take, "stop_x": 0.0, "leave": leave, "gat": out, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": kind.key, "state": "new"}}, st
 
 
 def note(d: dict, got: tuple, day: str) -> dict | None:
@@ -303,15 +327,25 @@ def note(d: dict, got: tuple, day: str) -> dict | None:
     return row
 
 
+def held() -> set[str]:
+    """العقودُ التي لهذه الخطّة عليها أمرٌ قائم — فلا تشتريها الأخرى: ترفض IBKR أمرين على جهتي عقدٍ واحد (الرمز 201)."""
+    return {r["contract"] for r in HU._live_rows(load())}
+
+
 async def step(now: datetime | None = None) -> None:
-    """كلَّ خمس دقائق: يُتابَع ما اشتُري، وآخرَ الجلسة يُقرَّر لها مرّة."""
+    from app.services import broker_firm50 as F5
+    await turn(MAIN, load, save, _BUSY, F5.held, now)
+
+
+async def turn(kind: Shape, load, save, busy: asyncio.Lock, other, now: datetime | None = None) -> None:
+    """كلَّ خمس دقائق: يُتابَع ما اشتُري، وآخرَ الجلسة يُقرَّر لها مرّة. و‏other عقودُ الخطّة الأخرى القائمة."""
     from app.services import saqr_trader as T
     from app.services.saqr_range import _today
     now = now or T._now()
-    await HU.follow(load, save, _BUSY, now, AFTER)
-    if not BM.enabled(HU._own()) or (got := await decide(load(), now, T.us_clock(now))) is None:
+    await HU.follow(load, save, busy, now, AFTER)
+    if not BM.enabled(HU._own()) or (got := await decide(load(), now, T.us_clock(now), kind, other())) is None:
         return
-    async with _BUSY:
+    async with busy:
         d = load()
         if d["day"] == _today(now):
             return
@@ -320,4 +354,4 @@ async def step(now: datetime | None = None) -> None:
             row["opened"] = T._now().isoformat()                  # قراءةُ السوق تأخذ دقيقة — فالمهلةُ من وقت القرار
         save(d)
     if row:
-        await HU.follow(load, save, _BUSY)
+        await HU.follow(load, save, busy)

@@ -544,6 +544,11 @@ async def job_firm():
     except Exception as e:
         logger.error(f"عقدُ الشركات: {type(e).__name__} {e}")
     await _saqr_plans("firm")
+    try:                                                          # ‏D1220: وآخراً خطّتُه بهدف ‎+50٪ على التجريبيّ وحدَه — فلا تؤخّر سابقتَيها
+        from app.services import broker_firm50 as F5
+        await F5.step()
+    except Exception as e:
+        logger.error(f"عقدُ الشركات بهدف 50٪: {type(e).__name__} {e}")
 
 
 async def job_cvd_day():

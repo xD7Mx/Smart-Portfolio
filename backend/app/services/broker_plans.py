@@ -17,6 +17,7 @@ from app.services import broker_buy as BU
 from app.services import broker_cvd as CV
 from app.services import broker_fast as FA
 from app.services import broker_firm as FM
+from app.services import broker_firm50 as F5
 from app.services import broker_flow as FL
 from app.services import broker_goal as GO
 from app.services import broker_hunt as HU
@@ -66,7 +67,7 @@ def _cycles(v: dict, d: dict, rows: list[dict], start: float) -> dict:
 def view() -> dict | None:
     if not BK.configured() or BK.live():
         return None
-    return board(FA.load(), CV.load(), FL.load(), HU.load(), goal(GO.load()), big(BG.load()), buy(BU.load()), firm(FM.load()))
+    return board(FA.load(), CV.load(), FL.load(), HU.load(), goal(GO.load()), big(BG.load()), buy(BU.load()), firm(FM.load()), firm(F5.load(), F5.KEY))
 
 
 def goal(d: dict) -> dict:
@@ -84,9 +85,9 @@ def buy(d: dict) -> dict:
     return {"key": BU.KEY, **_cycles(BU.board(d), d, d["rows"], BU.START)}
 
 
-def firm(d: dict) -> dict:
-    """‏D1218: عقدُ الشركات — صفقةٌ واحدةٌ في كلّ وقتٍ من رصيد دفترها."""
-    return {"key": FM.KEY, **purse(d["rows"], FM.START)}
+def firm(d: dict, key: str = FM.KEY) -> dict:
+    """‏D1218: عقدُ الشركات — صفقةٌ واحدةٌ في كلّ وقتٍ من رصيد دفترها. و‏D1220: وخطّتُه الثانيةُ بهدف ‎+50٪، لحساب الوسيط وحدَه."""
+    return {"key": key, **purse(d["rows"], FM.START)}
 
 
 def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:
