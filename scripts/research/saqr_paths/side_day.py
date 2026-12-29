@@ -233,6 +233,27 @@ if __name__ == "__main__":
                 if lim == .85:
                     print("     بالساعة، هامش 0.75:", " · ".join(f"{9 + (h * 5 + 30) // 60}:30 ‏{100 * np.mean([x > -.75 for x in q]):.0f}٪ ({len(q)})" for h in HRS if (q := [x for (i, g, x), z in zip(Z, [w for w in sides(lim) if f(w[0]) and YR[w[0]] in K and not np.isnan(PREV[w[0]])]) if z[1] == h])))
                     print("     سنةً سنة بهامش 0.75 و1:", " ".join(f"{y}:{100 * np.mean([x > -.75 for i, _, x in Z if YR[i] == y]):.0f}/{100 * np.mean([x > -1 for i, _, x in Z if YR[i] == y]):.0f}({sum(YR[i] == y for i, _, _ in Z)})" for y in sorted({YR[i] for i, _, _ in Z})))
+    print("— ضوابطُ العقد الثابت الدفعة: عكسُ الجهة، وثمنٌ بلا غلاء يوم الاتفاق أو بنصفه، والقراءةُ كلَّ نصف ساعة، ومحفظةُ 250$ بعقودٍ صحيحةٍ من 85٪ منها:")
+    for s in F:
+        K = scale(s)
+        for lab, hrs, flip, dear in (("كما هو", HRS, 1, 1.), ("عكسُ الجهة", HRS, -1, 1.), ("نصفُ الغلاء", HRS, 1, .5), ("بلا غلاء", HRS, 1, 0.), ("كلَّ نصف ساعة", tuple(range(12, 49, 6)), 1, 1.)):
+            Z = [(i, h, g * flip) for i, h, g in sides(.85, hrs) if YR[i] in K and not np.isnan(PREV[i])]
+            x = np.array([g * (F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / fear(s, i, h - 1, K[YR[i]] * (1 + dear * (DEAR[s][g * flip < 0] - 1))) for i, h, g in Z])
+            for m in (.75, 1.):
+                c = np.array([COST[m][g < 0] for _, _, g in Z])
+                r, y = (x > -m) * 100. - c - OVER - .25, np.array([YR[i] for i, _, _ in Z])
+                o = [f"{nm}: {f_.sum()} ‏{100 * (r[f_] > 0).mean():.0f}٪ {r[f_].mean():+.1f}$" for nm, f_ in (("2017–19", y < 2020), ("2020–23", (y >= 2020) & (y < 2024)), ("2024–26", y >= 2024)) if f_.sum() > 9]
+                w, end = c + OVER + .25, []
+                for share in (.85, 0.):                                      # كما تفعل القاعدةُ بالرصيد الصغير، ثمّ عقدٌ واحدٌ لا يزيد
+                    got, low = [], 250.
+                    for q in sorted(set(y)):
+                        cash = 250.
+                        for v, k in zip(r[y == q], w[y == q]):
+                            cash += v * (min(int(share * cash // k), 6) if share else int(cash >= k))
+                            low = min(low, cash)
+                        got.append(f"{q % 100}:{cash:.0f}")
+                    end.append(" ".join(got) + f" (أدنى {low:.0f})")
+                print(f"   {s} {lab} هامش {m}: " + " · ".join(o) + f" ‖ كلُّها {r.mean():+.1f}$ (t {r.mean() / r.std() * len(r) ** .5:+.1f}) | 250$ كلَّ سنة، بـ85٪: {end[0]} — بعقدٍ واحد: {end[1]}")
     print("— الليلةُ بعد يومٍ اتّفقت فيه الشركات عند 15:30: حركةُ الغد بوحدة مؤشّر الخوف عند الإغلاق (VIX)، ونجاحُ عقد الغد دون السعر بهذا البعد. ومعها كلُّ الليالي للمقارنة:")
     C = F["SPY"][:, 77, 3].astype(float)
     nx = np.r_[C[1:] / C[:-1] - 1, np.nan] / (VIX / 100 / math.sqrt(252))
