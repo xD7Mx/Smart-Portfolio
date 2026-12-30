@@ -47,7 +47,7 @@ export type RngMeta = { date?: string; at?: string; err?: string | null; why?: s
 export type MktSide = { at: string; today: boolean; word: "call" | "put" | "flat" | "range" | "mixed"; since: string | null; up: number; n: number; spy: number; qqq: number };
 export const SIDE_AR: Record<MktSide["word"], string> = { call: "شراء", put: "بيع", flat: "ركود", range: "عرضي", mixed: "محايد" };
 /* حالُ المضاربة اليومية: أمرُ اليوم متى أُرسل، أو سببُ الامتناع، ووقتُ شرائها */
-export type Daily = { why: string | null; from: string; to: string; buy?: string | null;   // ‏D1258: ‏buy وقتُ الشراء بسعر الوسيط المتأخّر متى ثبتت الجهة
+export type Daily = { why: string | null; from: string; to: string;
   row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; qty?: number; state: string; err?: string | null } | null;
   risk?: { amount: number; size: number; loss: number; loss_pct: number; gain: number | null; gain_pct: number | null; keep: number | null; legs?: [number, number][] | null; auto: Record<string, number> } };   // ‏D1236
 /** ‏D1233: العقودُ بمعدودها وجهتها — «عقد شراء» · «عقدي شراء» · «3 عقود شراء» (‏up للمرفوع: «عقدا شراء») */
@@ -106,7 +106,7 @@ export type SaqrState = {
   market: Book; ccy: "USD" | "SAR"; day?: DayState | null; orders?: SOrder[]; regime?: Regime | null; geo?: Geo | null; pulse?: Pulse | null; settings?: Partial<SaqrSettings>;
   on: boolean; capital: number; goal: number; cash: number; equity: number; pl: number; pl_pct: number | null; progress: number | null;
   started: string; tier: { frac: number; seats: number }; positions: SPos[]; closed: SClosed[]; n_closed: number; wins: number; losses: number;
-  record?: Partial<Record<"dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "flow" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
+  record?: Partial<Record<"dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other", { n: number; wins: number; avg: number; since: string }>>;   // ‏D1055: سجلُّ المسار عبر كلّ محفظة — للقياس لا للعرض
   win_rate: number | null; realized: number; fees: number;
   today: { wins: number; losses: number; realized: number; new: number };
   exposure: { contracts: number; cost: number; value: number; ret: number | null };

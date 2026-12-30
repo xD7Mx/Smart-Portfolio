@@ -210,14 +210,6 @@ def ready(d: dict, now: datetime, frm: str, to: str) -> str | None:
     return got[0] if got else None
 
 
-def past(d: dict, at: datetime) -> dict:
-    """القراءاتُ كما كانت في تلك اللحظة (‏D1258)."""
-    hm = _ny(at).strftime("%H:%M")
-    rows = [r for r in d["rows"] if r[0] <= hm] if d.get("date") == _ny(at).date().isoformat() else []
-    got = steady(rows)
-    return {**d, "rows": rows, "at": moment(d["date"], rows[-1][0]) if rows else None, "since": got[1] if got else d.get("since")}
-
-
 def against(d: dict, side: str, now: datetime) -> bool:
     """أانقلب السوقُ على عقدٍ في هذه الجهة؟"""
     return fresh(d, now) and (d["rows"][-1][3] + d["rows"][-1][4]) * (1 if side == "call" else -1) <= OUT

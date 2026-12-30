@@ -138,16 +138,13 @@ class Account:
             old["stop"] = q["stop"]
             self.trade()
         elif not old and not any(x["ref"] == o["ref"] for x in self.fills):
-            self.orders.append({k: v for k, v in q.items() if k != "with"} | {"born": self.now})
-            self.orders += [{**k, "wait": q["ref"]} for k in q.get("with") or []]      # ‏D1254: أوامرُ خروجٍ مع الشراء — تقوم بتنفيذه وتسقط بسقوطه
+            self.orders.append(dict(q))
             self.trade()
         return {"ref": o["ref"]}, None
 
     def trade(self):
-        late = {o["ref"] for o in self.orders if o.get("ttl") and o.get("born") and self.now and (self.now - o["born"]).total_seconds() >= o["ttl"]}
-        self.orders = [o for o in self.orders if o["ref"] not in late and o.get("wait") not in late]      # ‏D1249: ينقضي عند الوسيط وحدَه، ومعه أوامرُ خروجه
         for o in list(self.orders):
-            if o not in self.orders or o.get("wait"):
+            if o not in self.orders:
                 continue
             if o["kind"] == "TRAIL":                      # ‏D1238: يصعد مع الطلب ولا ينزل
                 o["stop"] = max(o["stop"], round(self.bid * (1 - o["pct"] / 100), 4))
@@ -156,24 +153,13 @@ class Account:
             if px is not None:
                 self.orders = [x for x in self.orders if x is not o and not (o["oca"] and x["oca"] == o["oca"])]
                 self.own += o["qty"] if o["side"] == "BUY" else -o["qty"]
-                for x in self.orders:
-                    if x.get("wait") == o["ref"]:
-                        x["wait"] = None
                 self.fills.append({"sec": "OPT", "sym": o["sym"], "ref": o["ref"], "side": "BOT" if o["side"] == "BUY" else "SLD", "qty": float(o["qty"]), "px": px, "fee": .65})
 
     async def cancel(self, prefix):
         self.cancelled.append(prefix)
         groups = {o["oca"] for o in self.orders if o["ref"].startswith(prefix) and o["oca"]}      # ‏D1252: قِيس في الحساب التجريبيّ — إلغاءُ أمرٍ من مجموعةٍ يُلغيها كلَّها
-        gone = {o["ref"] for o in self.orders if o["ref"].startswith(prefix)}
-        self.orders = [o for o in self.orders if o["ref"] not in gone and o["oca"] not in groups and o.get("wait") not in gone]
+        self.orders = [o for o in self.orders if not o["ref"].startswith(prefix) and o["oca"] not in groups]
         return {"cancelled": 1}, None
-
-    feed = 3                                              # ‏D1253: نوعُ السعر — 1 مباشرٌ باشتراك، و3 متأخّرٌ ربعَ ساعة
-
-    async def quotes(self, legs):
-        got, err = BR.check_quotes({"legs": legs})
-        self.asked = getattr(self, "asked", []) + [legs[0]]
-        return (None, err) if err else ([{**g, "bid": self.bid, "ask": self.ask, "type": self.feed} for g in got], None)
 
     async def snapshot(self, wait=30.0):
         return {"paper": True, "account": "DU•••67", "positions": [], "orders": [{**o, "type": o["kind"], "status": "PreSubmitted"} for o in copy.deepcopy(self.orders)], "fills": copy.deepcopy(self.fills), "history": [], "summary": {}}, None

@@ -237,11 +237,12 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
   );
 }
 
-/* ‏D1232 (المالك 2026-12-30: «تقدمنا السابق يكون بالأرشيف للاستفادة منه ولكن الآن انطلاقة وبداية جديدة»): المحافظُ السابقةُ والخططُ التي أُوقف شراؤها — بنتائجها كما انتهت (وموضعُها «السجل والأرشيف» في «الإعدادات»: ‏D1259) */
+/* ‏D1232 (المالك 2026-12-30: «تقدمنا السابق يكون بالأرشيف للاستفادة منه ولكن الآن انطلاقة وبداية جديدة»): المحافظُ السابقةُ والخططُ التي أُوقف شراؤها — بنتائجها كما انتهت، مطويّةً */
 export function Archive({ runs = [], past = [], usd, susd, role }: Cash & { runs?: SaqrState["runs"]; past?: PlansView["rows"]; role: string }) {
   if (!runs.length && !past.length) return null;
   return (
-      <div className="su-arch" data-role={role}>
+    <Fold title="الأرشيف" note={runs.length && past.length ? "المحافظ والخطط السابقة" : runs.length ? "المحافظ السابقة" : "الخطط السابقة"} role={role}>
+      <div className="su-arch">
         {runs.length > 0 && <>
           <h4 className="su-h4">المحافظ السابقة</h4>
           <ul className="bk-rows" data-role={`${role}-runs`}>
@@ -266,6 +267,7 @@ export function Archive({ runs = [], past = [], usd, susd, role }: Cash & { runs
           </ul>
         </>}
       </div>
+    </Fold>
   );
 }
 

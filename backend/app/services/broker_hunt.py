@@ -306,16 +306,15 @@ async def _one(own: dict, r: dict, F: dict, there: dict, now: datetime, clock: t
         return
     if b["state"] not in ("exits", "open-noexit"):
         return
-    b["sold"] = _sold(r, F)[0]
-    if r.get("steps") and b["sold"] >= int(b["fill_qty"]):        # ‏D1238: باعه وقفُه المحفوظُ لدى IBKR — ويُقيَّد ولو عاد الخادمُ بعد الإغلاق (‏D1255)
-        from app.services import saqr_day as DY
-        b["out"] = DY.way(b, F)
-        return await _again(r, F, there, now)
     if now >= clock[1]:
         return
+    b["sold"] = _sold(r, F)[0]
     last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
     if r.get("steps"):                                            # ‏D1232: المضاربةُ اليومية — ثمنُها على سعر أصلها الآن، وربحُها محفوظ، وجهةُ السوق حارسُها
         from app.services import saqr_day as DY
+        if b["sold"] >= int(b["fill_qty"]):                       # ‏D1238: باعه وقفُه المحفوظُ لدى IBKR
+            b["out"] = DY.way(b, F)
+            return await _again(r, F, there, now)
         return await DY.mind(r, now, last, there)
     bid = await BM._bid(r, own)
     if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
@@ -401,5 +400,5 @@ async def _again(r: dict, F: dict, there: dict, now: datetime) -> None:
             b["tail"] = [round(px, 4), round(fee, 2)]
         return
     b["sold"] = n
-    if b["outs"][-1] not in there and BM._age(b["sent_x"], now) >= (45 if r.get("steps") else BM.AGAIN_S):      # ‏D1256: وصفقةُ اليوم بيعُها السابقُ أسقط أوامرَ خروجها — والبوّابةُ لا تبيع ما ليس في الحساب
+    if b["outs"][-1] not in there and BM._age(b["sent_x"], now) >= BM.AGAIN_S:
         await _sell(r, b.get("trig"), now)

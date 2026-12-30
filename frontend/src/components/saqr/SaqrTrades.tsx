@@ -1,5 +1,5 @@
 /* ══ ‏D1104 «الصفقات» في صقر الأمريكيّ — لوحةٌ واحدة ══ (المالك 2026-12-22: «واجهةُ الصفقات فيها المسارات، اجعلها لوحةً احترافيّة»)
-   ‏D1232 (المالك 2026-12-30): جهةُ السوق أوّلاً، ثمّ الصفقةُ المفتوحةُ ببطاقتها، ثمّ المغلقةُ بالبطاقة نفسِها تُفتح على تفصيلها. ‏D1259: والسجلُّ والأرشيفُ في «الإعدادات». */
+   ‏D1232 (المالك 2026-12-30): جهةُ السوق أوّلاً، ثمّ الصفقةُ المفتوحةُ ببطاقتها، ثمّ المغلقةُ بالبطاقة نفسِها تُفتح على تفصيلها، ثمّ الأرشيفُ والسجلُّ مطويَّين. */
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
@@ -10,8 +10,9 @@ import { money, smoney, spct, px, stamp, held, tone, byBroker, dailyRuns, dipLev
 import { PATH_NAMES, pathOf } from "./SaqrPerf";
 import { Position, PendingOrders } from "./SaqrPortfolio";
 import { legOf } from "./SaqrHeart";
+import SaqrLog from "./SaqrLog";
 import SaqrAlerts from "./SaqrAlerts";
-import { SaqrBooks } from "./SaqrPlans";
+import { Archive, SaqrBooks } from "./SaqrPlans";
 import { TradeDeal } from "./SaqrDeal";
 import Fold from "./SaqrFold";
 
@@ -107,7 +108,7 @@ function ClosedTrade({ c, s }: { c: SClosed; s: SaqrState }) {
 
 const FIRST = 4;   // ما يظهر من الصفقات المغلقة قبل «عرض الكل»
 export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boolean; ses?: Session }) {
-  const nav = useNavigate(), susd = smoney(s.ccy);
+  const nav = useNavigate(), usd = money(s.ccy), susd = smoney(s.ccy);
   const onChart = (c: string) => { try { localStorage.setItem("sp_room_symbol", c); } catch { /* */ } nav("/watchlist"); };
   const [all, setAll] = useState(false);
   const rows = all ? s.closed : s.closed.slice(0, FIRST);
@@ -139,6 +140,10 @@ export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boo
         </> : <p className="su-empty" data-role="su-closed-empty">لا توجد صفقات مغلقة حالياً.</p>}
       </section>
       <SaqrBooks s={s} />
+      <Archive runs={s.runs} past={s.plans?.plans.past} usd={usd} susd={susd} role="su-archive" />
+      <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
+        {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}
+      </Fold>
     </div>
   );
 }

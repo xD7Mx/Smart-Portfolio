@@ -237,7 +237,7 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
         q, fp = int(b["fill_qty"]), float(b["fill_px"])
         tp = None if row.get("take_x") == 0 else tick(min(fp * float(row.get("take_x") or 4.0), 100.0))   # ‏D1160: 0 ⇐ بلا هدف، يبقى إلى وقت بيعه
         t1, e1 = await BK.place({**c, "ref": r_tp, "side": "SELL", "qty": q, "kind": "LMT", "lmt": tp, "oca": oca, "tif": "GTC"}) if tp else ({}, None)
-        t2, e2 = ({}, None) if b.get("shut") else await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row.get("leave") or row["expiry"], row.get("gat") or "15:45"), "oca": oca, "tif": "GTC"})   # ‏D1218: ‏leave آخرُ جلسةٍ له إن سبقت انتهاءَه
+        t2, e2 = await BK.place({**c, "ref": r_tx, "side": "SELL", "qty": q, "kind": "MKT", "gat": gat_of(row.get("leave") or row["expiry"], row.get("gat") or "15:45"), "oca": oca, "tif": "GTC"})   # ‏D1218: ‏leave آخرُ جلسةٍ له إن سبقت انتهاءَه
         if t1 is None or t2 is None:
             _err(st, row, f"تعذّر إيداعُ أمرَي الخروج ({e1 or e2}) — المركزُ عند IBKR بلا خروجٍ مودَع، فأغلقه يدويّاً إن لزم", now)
             b["state"] = "open-noexit"

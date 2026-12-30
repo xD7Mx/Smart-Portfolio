@@ -62,19 +62,13 @@ class Desk(Account):
     no = ()                                                            # أنواعٌ يرفضها
     deaf = False                                                       # يقبل الوقفَ ولا ينفّذه
     left = False                                                       # يترك أمراً لا يُلغى
-    solo = stay = False                                                # يُسقط أوامرَ الخروج المرفقة · ولا يُنهي الشراءَ بمهلته
 
     async def place(self, o):
         if o["kind"] in self.no:
             return None, "رفضه الوسيط"
         if o["side"] == "SELL" and int(o["qty"]) > self.own:
             return None, "بيعٌ يزيد على المملوك"
-        res = await super().place(o)
-        for x in self.orders:
-            if self.stay:
-                x["ttl"] = None
-        self.orders = [x for x in self.orders if not (self.solo and x.get("wait"))]
-        return res
+        return await super().place(o)
 
     def trade(self):
         if self.deaf:
@@ -126,12 +120,12 @@ def trial(how="day", hm="11:00", busy=False, **kw):
         return r
     t.choose, t.asyncio.sleep = choose, sleep
     t.time.monotonic, keep = lambda: mono[0], t.time.monotonic
-    out, real = io.StringIO(), DY.joined
+    out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
             asyncio.run(t.main(how))
     finally:
-        asyncio.sleep, t.time.monotonic, DY.joined = REAL, keep, real
+        asyncio.sleep, t.time.monotonic = REAL, keep
     return out.getvalue(), not t.fail, A
 
 
@@ -145,23 +139,9 @@ bad = {"يرفض الوقف": trial(no=("STP",)), "يرفض المتحرّك": t
 check(all(not z[1] and "✘" in z[0] and z[2].own == 0 for z in bad.values()), "٢ ووسيطٌ يرفض أو لا ينفّذ أو يترك أمراً: لم يجتز، ولا مركزَ باقٍ", {k: (z[1], z[2].own) for k, z in bad.items()})
 off = {"مغلق": trial(hm="08:00"), "آخر الجلسة": trial(hm="15:45"), "صفقةٌ مفتوحة": trial(busy=True), "ليس التجريبيّ": trial(paper=False)}
 check(all(not z[1] and not z[2].log for z in off.values()), "٣ ولا يشتري والسوقُ مغلق، ولا مع صفقةٍ مفتوحة، ولا على غير التجريبيّ", {k: len(z[2].log) for k, z in off.items()})
-# ٤ ‏D1254 الخروجُ مع الشراء نفسِه
-proof = lambda: (DY.joined(), Path(DY._proof()).exists())                # noqa: E731
-p0, w = proof(), trial("with")
-p1 = proof()
-alone = trial("with", solo=True)
-p2 = proof()
-stuck = trial("with", stay=True)
-p3 = proof()
-buy = [o for o in w[2].log if o["side"] == "BUY"]
-check(p0 == (False, False) and w[1] and p1 == (True, True) and [sorted(k["kind"] for k in o["with"]) for o in buy] == [["MKT", "STP"]] * 2 and buy[0]["ttl"] == 60 and not w[2].orders and w[2].own == 0 and w[0].count("✔") >= 17,
-      "٤ وسيطٌ يقبل الخروجَ مع الشراء: يجتاز فيُعتمد، والشراءُ الذي لا يُنفَّذ ينقضي وحدَه بأوامره", (p0, p1, w[0][-1500:] if not w[1] else len(buy)))
-check(not alone[1] and p2 == (False, True) and "✘ ٠أ" in alone[0] and not stuck[1] and p3 == (False, True) and "✘ ٠ب" in stuck[0] and all(not z[2].orders and z[2].own == 0 for z in (alone, stuck)),
-      "٤ب ووسيطٌ يُسقط أوامرَ الخروج أو يترك الشراءَ بعد وقته: لا يُعتمد، ولا يبقى بعده شيء", (p2, p3, alone[0][-600:], stuck[0][-600:]))
-os.remove(DY._proof())
 y = src(".github/workflows/ops.yml")
 trial("day")
-check("DY.save" not in src("scripts/ops/ibkr_day_test.py") and DY.load()["rows"] == before["rows"] == [] and 'ibkr_day_test.py "$P"' in y and "climb|day|trail|with)" in y, "٣ب ولا يكتب دفترَ المضاربة، ومهمّتُه في الخادم")
+check("DY.save" not in src("scripts/ops/ibkr_day_test.py") and DY.load()["rows"] == before["rows"] == [] and 'ibkr_day_test.py "$P"' in y and "climb|day|trail)" in y, "٣ب ولا يكتب دفترَ المضاربة، ومهمّتُه في الخادم")
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "✖ عيوب")
 sys.exit(fail)

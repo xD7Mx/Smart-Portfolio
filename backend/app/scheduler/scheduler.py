@@ -1307,7 +1307,7 @@ def start_scheduler():
     _scheduler.add_job(job_saqr_cycle, CronTrigger(day_of_week=US_TRADING_DAYS, hour="16-23", minute="*/5"), id="saqr_cycle", replace_existing=True, max_instances=1, coalesce=True)
     # ‏D1098: مزادُ الإغلاق بتوقيت نيويورك (16:00 — و13:00 في الأيّام القصيرة): كلَّ دقيقةٍ قبله وبعده
     _scheduler.add_job(job_flow_put, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", timezone="America/New_York"), id="flow_put", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1156
-    _scheduler.add_job(job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-19", minute="*", second=35, timezone="America/New_York"), id="day_trade", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1232
+    _scheduler.add_job(job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-16", minute="*", second=35, timezone="America/New_York"), id="day_trade", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1232
     _scheduler.add_job(job_firm, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-16", minute="1-59/5", second=20, timezone="America/New_York"), id="firm", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1218
     _scheduler.add_job(job_cvd_day, CronTrigger(day_of_week=US_TRADING_DAYS, hour="9-15", minute="1-59/5", second=20, timezone="America/New_York"), id="cvd_day", replace_existing=True, max_instances=1, coalesce=True)   # ‏D1160
     _scheduler.add_job(job_saqr_auction, CronTrigger(day_of_week=US_TRADING_DAYS, hour="12,13,15,16", minute="*", timezone="America/New_York"), id="saqr_auction", replace_existing=True, max_instances=1, coalesce=True)

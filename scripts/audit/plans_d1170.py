@@ -278,5 +278,5 @@ SP.tick = keep
 check(ok and all(callable(getattr(SP, s, None)) for *_, s in (*order, ("seek",))), "٨ وعطلُها لا يوقف غيرَها")
 ui, home, tr, br = (src(f"frontend/src/components/saqr/{n}.tsx") for n in ("SaqrPlans", "SaqrHome", "SaqrTrades", "SaqrBroker"))
 names = ui[ui.index("const PLAN:"):ui.index("function Plans(")]
-check(all(re.search(rf"^  {k}: \{{ name:", names, re.M) for k in keys) and "<Plans" not in home and "<SaqrBooks s={s} />" in tr and "past = s.plans?.plans.past" in (rec := src("frontend/src/components/saqr/SaqrRecords.tsx")) and "<Archive" in rec and "<Archive" not in tr and "past={sl.plans.past}" in br and "<Plans d={sl.plans}" in br and "<PlanBooks d={sl}" in br and "function Plans" not in br and "IBKR" not in ui, "٨ وصفقاتُها وأرشيفُها بلوحةٍ واحدةٍ للموضعين، ولكلّ خطّةٍ اسمُها (‏D1232: ولا مقارنةَ في «المحفظة»)")
+check(all(re.search(rf"^  {k}: \{{ name:", names, re.M) for k in keys) and "<Plans" not in home and "<SaqrBooks s={s} />" in tr and "past={s.plans?.plans.past}" in tr and "past={sl?.plans?.past}" in br and "<Plans d={sl.plans}" in br and "<PlanBooks d={sl}" in br and "function Plans" not in br and "IBKR" not in ui, "٨ وصفقاتُها وأرشيفُها بلوحةٍ واحدةٍ للموضعين، ولكلّ خطّةٍ اسمُها (‏D1232: ولا مقارنةَ في «المحفظة»)")
 sys.exit(fail)

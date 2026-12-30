@@ -8,7 +8,6 @@
   ٣ التطبيق: يُعاد الشراءُ بأعلى ما يقبله الوسيطُ ما دام يبلغ ثمنَ العقد، وإلا انتهى من فوره
   ٤ ولا يُحسب ذلك من محاولات اليوم، ويُنتظر حتى يلحق سعرُ الوسيط، ثمّ يُشترى
   ٥ وما ردّه بعد قبوله يُعرف في الدورة التالية، وما أُلغي في تطبيقه لا يُعاد شراؤه، وما لم يُعرف وصولُه يُتابَع حتى يُودَع وقفُه
-  ٧ ‏D1256: وردُّه يُعرف بأيّ ترتيبٍ وصل نصُّه، ولو لم يصل
   ٦ ‏D1252: إلغاءُ أمرٍ من مجموعةٍ يُلغيها كلَّها عند الوسيط — فالرفعُ لا يُلغي شيئاً، وبعد كلّ تغييرٍ تعود الأوامرُ كلُّها: الوقفان وبيعُ آخر اليوم
 """
 from pathlib import Path
@@ -204,73 +203,6 @@ n0 = len(A.cancelled)
 asyncio.run(T.manual_close(st["positions"][0]["id"], "us"))
 go(A, "11:20", "11:22", st)
 check(A.own == 0 and not A.orders and len(A.cancelled) - n0 <= 2 and st["closed"][0]["reason"] == "manual" and len(DY.load()["rows"][0]["bk"]["refs"]) >= 6, "٦ج ومهما كثر ما أُودع فإلغاؤه قبل البيع بطلبٍ واحد، فلا يتأخّر البيع", (A.cancelled[n0:], len(DY.load()["rows"][0]["bk"]["refs"])))
-
-# ٧ ‏D1256 ترتيبُ الردّ: «أُلغي» قبل نصّ الرفض — فالمكتبةُ لا تحفظ النصّ
-async def late_word(code, msg, status="Cancelled", cut=(), warn=None):
-    keep, was = asyncio.sleep, (BR.orders_on, BR.freed_at)
-    BR.orders_on, BR.freed_at = lambda: True, lambda: None
-    ib = Desk(0.0)
-    ln = BR.Link(ib)
-    ln.accts, ln.cut = ["DU1234567"], set(cut)
-
-    async def nap(_s):
-        for t in ib.t:
-            t.orderStatus.status = status                              # بلا سطرٍ في سجلّ الأمر
-            for c, m_ in ((warn, "x"), (code, msg)):
-                if c:
-                    ln._hear(t.order.orderId, c, m_)
-        await keep(0)
-    BR.asyncio.sleep = nap
-    try:
-        return await ln.place(IN), await ln.place(IN)
-    finally:
-        BR.asyncio.sleep, (BR.orders_on, BR.freed_at) = keep, was
-
-
-w = {k: asyncio.run(late_word(*a, **kw)) for k, (a, kw) in {"نصّ": ((202, MSG), {}), "بلا نصّ": ((None, ""), {}), "طلبناه": ((202, "x"), {"cut": [1]}), "رفض": ((201, "x"), {}), "تنبيه": ((None, ""), {"status": "Submitted", "warn": 399}), "معلّق": ((None, ""), {"status": "Inactive"})}.items()}
-got = {k: [(c, bool(b_.get("dropped")), b_.get("cap")) for c, b_ in v] for k, v in w.items()}
-check(got == {"نصّ": [(200, True, 1.81)] * 2, "بلا نصّ": [(200, True, None)] * 2, "طلبناه": [(200, False, None)] * 2, "رفض": [(422, False, None)] * 2, "تنبيه": [(200, False, None)] * 2, "معلّق": [(200, False, None)] * 2}
-      and "self.ib.errorEvent += self._hear" in src("docker/ibgw/bridge.py"), "٧ ‏D1256 ردُّ الوسيط يُعرف بأيّ ترتيبٍ وصل، وبلا نصٍّ أيضاً، ولا يُعدّ التنبيهُ ردّاً", got)
-
-
-class Shy(Account):
-    """يردّ أوّلَ أمرٍ من النوع بعد قبوله (بلا نصّ)."""
-    kind, n = "STP", 1
-
-    async def place(self, o):
-        if o["kind"] == self.kind and self.n and o["side"] == "SELL" and (self.kind != "MKT" or "15:50" not in o["gat"]):
-            self.n -= 1
-            self.log.append(o)
-            return {"ref": o["ref"], "dropped": True, "cap": None}, None
-        return await super().place(o)
-
-
-def shy(kind, until):
-    fresh_all()
-    SPOT.update(SPY=[700.0, 700.0], QQQ=[600.0, 600.0])
-    radar()
-    A, st = Shy(ask=99.0), book(250.0)
-    A.kind = kind
-    d = go(A, "10:30", "10:41", st)
-    A.ask, A.bid = d["rows"][0]["est"], round(d["rows"][0]["est"] * .98, 2)
-    return A, st, go(A, "10:41", until, st)
-
-
-A, st, d = shy("STP", "10:42")
-b = d["rows"][0]["bk"]
-one = (b["rest"]["stop"]["ok"], b.get("kept"))
-d = go(A, "10:42", "10:44", st)
-b = d["rows"][0]["bk"]
-stps = [o["ref"].split(":")[2][-3:] for o in A.log if o["kind"] == "STP"]
-check(one == (False, None) and b["rest"]["stop"]["ok"] and len(set(stps)) == 2 and any(o["kind"] == "STP" for o in A.orders), "٧ب ووقفٌ ردّه الوسيطُ لا يُقال «محفوظ»، ويُعاد في الدقيقة التالية بعلامةٍ جديدة", (one, stps))
-A, st, d = shy("MKT", "10:44")
-T.save(st)
-DY_side, SIDE["rows"] = SIDE["rows"], lambda hm: (5, 40, -5, -5)
-d = go(A, "10:44", "11:00", st)
-SIDE["rows"] = DY_side
-b = d["rows"][0]["bk"]
-sells = [o for o in A.log if o["kind"] == "MKT" and "15:50" not in o["gat"]]
-check(b["state"] == "closed" and b["out"] == "flip" and len(sells) == 2 and A.own == 0 and not A.orders, "٧ج وبيعٌ ردّه الوسيطُ يُعاد في الدقيقة التالية لا بعد أربع", (b["state"], b.get("out"), len(sells), A.own))
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "✖ عيوب")
 sys.exit(fail)

@@ -84,7 +84,6 @@ SPR = os.environ.get("IBKR_SPR", "XSP")
 SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
 LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
 CLIMB_S, CLIMB_MAX = int(os.environ.get("IBKR_CLIMB_S", "15")), 240      # ‏D1178: سعرُ العقدين المتدرّج: ثوانٍ بين كلّ خطوةٍ وأختها، وأطولُ ما يدوم
-MILD = frozenset({105, 110, 165, 321, 329, 399, 404, 434, 492, 10167})      # تنبيهاتٌ والأمرُ قائم (كما تعدّها ‏ib_async)
 SHUT = ("Filled", "Cancelled", "ApiCancelled", "PendingCancel", "Inactive")      # أمرٌ انتهى أو في طريقه إلى الإلغاء — لا يُعدَّل
 TELL_S = 60                                              # ‏D1181: بين طلبين لملخّص المراكز
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
@@ -232,20 +231,11 @@ def is_plain(o: dict) -> bool:
     return o.get("sym") == SPR and re.fullmatch(r"\d{8}", str(o.get("expiry") or "")) is not None and o.get("right") == "P" and strike is not None and strike > 0 and strike == int(strike)
 
 
-def is_stock_opt(o: dict) -> bool:
-    """‏D1253: عقدُ سهمٍ أو صندوقٍ أمريكيّ — ما يشتريه مسارُ المضاربة اليومية، لا عقودُ المؤشّرات."""
-    strike, sym = num(o.get("strike")), str(o.get("sym") or "")
-    return re.fullmatch(r"[A-Z]{1,6}", sym) is not None and not sym.startswith(("SPX", "XSP", "NDX", "RUT", "VIX")) and re.fullmatch(r"\d{8}", str(o.get("expiry") or "")) is not None \
-        and o.get("right") in ("P", "C") and strike is not None and strike > 0
-
-
 def check_quotes(o) -> tuple[list[dict] | None, str | None]:
     """‏D1107: عقودٌ تُقرأ أسعارُها بلا أمر — العقدُ الثنائيُّ وحده، وأربعةٌ على الأكثر في الطلب. ‏D1137: أو بوتُ XSP العاديّ، وستّةٌ على الأكثر."""
     legs = o.get("legs") if isinstance(o, dict) else None
     if isinstance(legs, list) and 1 <= len(legs) <= 6 and all(isinstance(g, dict) and is_plain(g) for g in legs):
         return [{"sym": SPR, "expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": "P"} for g in legs], None
-    if isinstance(legs, list) and 1 <= len(legs) <= 2 and all(isinstance(g, dict) and is_stock_opt(g) for g in legs):
-        return [{"sym": g["sym"], "expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": g["right"]} for g in legs], None
     if not isinstance(legs, list) or not 1 <= len(legs) <= 4 or not all(isinstance(g, dict) and is_binary(g) for g in legs):
         return None, "العقدُ غيرُ مفهوم"
     return [{"expiry": str(g["expiry"]), "strike": num(g["strike"]), "right": g["right"]} for g in legs], None
@@ -295,23 +285,6 @@ def check_spread(o: dict) -> tuple[dict | None, str | None]:
         start = round(start, 2)
     return {"sec": "SPR", "ref": ref, "sym": SPR, "expiry": str(o["expiry"]), "strike": hi, "low": lo, "right": "P", "side": "BUY", "qty": qty, "kind": "LMT", "lmt": round(lmt, 2),
             "gat": None, "oca": None, "tif": "DAY", "start": start, "secs": secs}, None
-
-
-def check_kids(o: dict) -> tuple[list[dict], str | None]:
-    """‏D1254: أوامرُ خروجٍ تُرسَل مع الشراء نفسِه وتعمل عند IBKR ساعةَ تنفيذه — ولو انقطع الخادمُ بينهما. للعقد نفسِه وعددِه ومجموعةٍ واحدة: وقفٌ، وبيعٌ مؤجَّل."""
-    kids = o.get("with")
-    if not kids:
-        return [], None
-    bad = [], "أوامرُ الخروج المرفقة غيرُ مقبولة"
-    if o.get("side") != "BUY" or not isinstance(kids, list) or len(kids) > 2 or not all(isinstance(k, dict) and not k.get("with") for k in kids):
-        return bad
-    same = ("sym", "expiry", "strike", "right", "qty")
-    if any(k.get("side") != "SELL" or k.get("kind") not in ("STP", "MKT") or not k.get("oca") or any(k.get(x) != o.get(x) for x in same) for k in kids):
-        return bad
-    if len({k["oca"] for k in kids}) != 1 or len({k["kind"] for k in kids}) != len(kids) or len({str(k.get("ref")) for k in kids} | {str(o.get("ref"))}) != len(kids) + 1:
-        return bad
-    out = [check_order(k) for k in kids]
-    return ([], next(e for _, e in out if e)) if any(e for _, e in out) else ([q for q, _ in out], None)
 
 
 def check_order(o) -> tuple[dict | None, str | None]:
@@ -366,14 +339,11 @@ def check_order(o) -> tuple[dict | None, str | None]:
     tif = o.get("tif", "DAY")
     if tif not in ("DAY", "GTC") or (tif == "GTC" and side != "SELL"):
         return None, "مدّةُ الأمر غيرُ مقبولة (الشراءُ لليوم وحده)"
-    kids, err = check_kids(o)
-    if err:
-        return None, err
     ttl = o.get("ttl")                              # ‏D1249: شراءٌ ينقضي عند IBKR وحدَه بعد مهلته — فلا يُنفَّذ والخادمُ منقطعٌ فيبقى بلا وقف
     if ttl is not None and (side != "BUY" or not isinstance(ttl, int) or not 60 <= ttl <= 900):
         return None, "مهلةُ الأمر غيرُ مقبولة (للشراء وحده، بين دقيقةٍ وربع ساعة)"
     return {"ref": ref, "sym": sym, "expiry": exp, "strike": strike, "right": o["right"], "side": side, "qty": qty,
-            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif, "ttl": ttl, "with": kids, **guard}, None
+            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif, "ttl": ttl, **guard}, None
 
 
 def num(x):
@@ -414,17 +384,8 @@ class Link:
         self.climbs: list = []                         # ‏D1178: ما يتدرّج سعرُه الآن
         self.moved: dict = {}                          # ‏D1178: ما عُدّل سعرُه من الأوامر، وما طُلب إلغاؤه
         self.cut: set = set()
-        self.heard: dict = {}                          # ‏D1256: ما قالته IBKR عن كلّ أمر (الرمزُ ونصُّه) كما وصل
-        self.hears = False
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
-
-    def _hear(self, oid, code, msg, contract=None) -> None:
-        """‏D1256 (اختبارُ الأوامر 2026-12-30): متى سبق «أُلغي» نصَّ الرفض أسقطت المكتبةُ النصَّ (الأمرُ عندها انتهى)، فلم يُعرف أنّ IBKR ردّته ولا كم تقبل."""
-        if oid and oid > 0 and code not in MILD and not 2100 <= code < 2200:
-            self.heard[oid] = (code, str(msg))
-            if len(self.heard) > 500:
-                self.heard.pop(next(iter(self.heard)))
 
     def connected(self) -> bool:
         # ‏D1110: أثناء إعادة الاتّصال يكون المقبسُ موصولاً قبل أن تُحمَّل الأوامرُ والمراكز — فأمرٌ يُعاد إرسالُه حينها قد يخرج مرّتين
@@ -432,9 +393,6 @@ class Link:
 
     async def connect_once(self) -> None:
         self.loading = True
-        if not self.hears and getattr(self.ib, "errorEvent", None) is not None:
-            self.ib.errorEvent += self._hear
-            self.hears = True
         try:
             await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
@@ -620,29 +578,13 @@ class Link:
             busy = loose + sum(groups.values())
             if held < q["qty"] + busy:
                 return 422, {"error": f"البيعُ يتجاوز ما يملكه الحسابُ من {'السهم' if stk else 'العقد'} مع أوامر البيع المعلّقة — لا بيعَ على المكشوف (يملك {held:g} ويُباع {busy:g})"}
-        if q.get("with") and any(self._by_ref(k["ref"]) for k in q["with"]):
-            return 422, {"error": "علامةُ أمر خروجٍ مرفقٍ أُرسلت من قبل"}
         od = MarketOrder(q["side"], q["qty"]) if q["kind"] == "MKT" else LimitOrder(q["side"], q["qty"], q["lmt"])
         if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
             od.orderType = "LOC"
         if q["kind"] in ("STP", "TRAIL"):               # ‏D1238: يُحفظ عند IBKR ويعمل فيها ولو انقطع الخادم — والمتحرّكُ يصعد مع السعر عندها
-            od = self._stop(q)
+            from ib_async import Order
+            od = Order(action=q["side"], totalQuantity=q["qty"], orderType=q["kind"], **({"auxPrice": q["stop"]} if q["kind"] == "STP" else {"trailStopPrice": q["stop"], "trailingPercent": q["pct"]}))
         return await self._go(c, od, q, today)
-
-    @staticmethod
-    def _stop(q: dict):
-        from ib_async import Order
-        return Order(action=q["side"], totalQuantity=q["qty"], orderType=q["kind"], **({"auxPrice": q["stop"]} if q["kind"] == "STP" else {"trailStopPrice": q["stop"], "trailingPercent": q["pct"]}))
-
-    def _dress(self, od, q: dict) -> None:
-        """علامةُ الأمر ومدّتُه وحسابُه ووقتُه ومجموعتُه."""
-        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], self.accts[0], False
-        if q.get("ttl"):
-            od.tif, od.goodTillDate = "GTD", (et_now() + dt.timedelta(seconds=q["ttl"])).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"      # بصيغة المؤجَّل المجرَّبة
-        if q["gat"]:
-            od.goodAfterTime = q["gat"]
-        if q["oca"]:
-            od.ocaGroup, od.ocaType = q["oca"], 1
 
     def _lift(self, t, q: dict, px: float) -> bool:
         """‏D1178: يُرفع سعرُ أمر العقدين القائمِ نفسِه — تعديلٌ لا أمرٌ ثانٍ، فلا يُشترى مرّتين. ولا يُخفَض، ولا يُمسّ ما انتهى أو طُلب إلغاؤه، ولا الحسابُ الأساسيّ."""
@@ -722,18 +664,14 @@ class Link:
 
     async def _go(self, c, od, q: dict, today: str) -> tuple[int, dict]:
         """البابُ الواحدُ إلى IBKR — بعلامة الأمر ومدّته وحسابه."""
-        from ib_async import MarketOrder
-        self._dress(od, q)
-        kids = q.get("with") or []
-        if kids:                                        # ‏D1254: لا يعمل الشراءُ عند IBKR حتى يصلها آخرُ أوامر خروجه — فتُقبل معاً، وتقوم بتنفيذه وتسقط بسقوطه
-            od.orderId, od.transmit = self.ib.client.getReqId(), False
+        od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], self.accts[0], False
+        if q.get("ttl"):
+            od.tif, od.goodTillDate = "GTD", (et_now() + dt.timedelta(seconds=q["ttl"])).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"      # بصيغة المؤجَّل المجرَّبة
+        if q["gat"]:
+            od.goodAfterTime = q["gat"]
+        if q["oca"]:
+            od.ocaGroup, od.ocaType = q["oca"], 1
         t = self.ib.placeOrder(c, od)
-        for i, k in enumerate(kids):
-            x = MarketOrder(k["side"], k["qty"]) if k["kind"] == "MKT" else self._stop(k)
-            self._dress(x, k)
-            x.parentId, x.transmit = od.orderId, i == len(kids) - 1
-            self.ib.placeOrder(c, x)
-            self.out[today] = self.out.get(today, 0) + 1
         n = self.out if od.action == "SELL" else self.day
         n[today] = n.get(today, 0) + 1
         await asyncio.sleep(1.5)
@@ -742,16 +680,14 @@ class Link:
     def _said(self, t, ref: str, again: bool) -> tuple[int, dict]:
         """حالُ الأمر عند IBKR — وما رفضته ولم يُنفَّذ منه شيءٌ رفضٌ برمزه لا «أُرسل» (‏D1098)؛ ونصُّ الرفض في سجلّ الحاوية."""
         bad = next((e for e in reversed(getattr(t, "log", None) or []) if getattr(e, "errorCode", 0)), None)
-        oid, st = t.order.orderId, t.orderStatus.status
-        code, msg = (bad.errorCode, str(bad.message)) if bad is not None else self.heard.get(oid, (0, ""))
-        if st in ("Cancelled", "ApiCancelled", "Inactive") and (code or st != "Inactive") and not num(getattr(t.orderStatus, "filled", 0)):      # ‏D1256: وما أُلغي بلا نصٍّ ولم نطلبه فهو ردٌّ أيضاً
+        if bad is not None and t.orderStatus.status in ("Cancelled", "ApiCancelled", "Inactive") and not num(getattr(t.orderStatus, "filled", 0)):
             if not again:
-                print(f"• رفضت IBKR الأمرَ {ref}: {code} {msg[:300]}", flush=True)
-            if code not in (0, 202):                    # ‏202 إلغاءٌ طلبناه
-                return 422, {"error": f"رفضته IBKR (الرمز {code})"}
-            if oid not in self.cut:         # ‏D1249 (قِيس 2026-12-30): أو لم نطلبه — حدُّ السعر فوق ما تقبله عن سعرها (وهو متأخّرٌ ربعَ ساعة)، ويُقال كم تقبل؛ أو أُلغي في تطبيقها
-                cap, mkt = (re.search(rf"{w} (\d+(?:\.\d+)?)", msg) for w in ("aggressive than", "market price of"))
-                return 200, {"ref": ref, "id": oid, "perm": t.order.permId, "status": st, "again": again, "dropped": True,
+                print(f"• رفضت IBKR الأمرَ {ref}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
+            if bad.errorCode != 202:                    # ‏202 إلغاءٌ طلبناه
+                return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
+            if t.order.orderId not in self.cut:         # ‏D1249 (قِيس 2026-12-30): أو لم نطلبه — حدُّ السعر فوق ما تقبله عن سعرها (وهو متأخّرٌ ربعَ ساعة)، ويُقال كم تقبل؛ أو أُلغي في تطبيقها
+                cap, mkt = (re.search(rf"{w} (\d+(?:\.\d+)?)", str(bad.message)) for w in ("aggressive than", "market price of"))
+                return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again, "dropped": True,
                              "cap": float(cap[1]) if cap else None, "mkt": float(mkt[1]) if mkt else None}
         return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again}
 
@@ -763,8 +699,7 @@ class Link:
         if not self.connected():
             return 503, {"error": "البوّابةُ غيرُ متّصلة"}
         from ib_async import Option
-        cs = [Option(g["sym"], g["expiry"], g["strike"], g["right"], "SMART", multiplier="100", currency="USD") if is_stock_opt(g) else
-              Option(g.get("sym") or BIN, g["expiry"], g["strike"], g["right"], "CBOE", multiplier="100", currency="USD", tradingClass=g.get("sym") or BIN) for g in legs]
+        cs = [Option(g.get("sym") or BIN, g["expiry"], g["strike"], g["right"], "CBOE", multiplier="100", currency="USD", tradingClass=g.get("sym") or BIN) for g in legs]
         await asyncio.wait_for(self.ib.qualifyContractsAsync(*cs), 12)
         if not all(getattr(c, "conId", 0) for c in cs):
             return 422, {"error": "العقدُ غيرُ موجودٍ عند IBKR"}
