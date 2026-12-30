@@ -29,10 +29,14 @@ async def tape(c, contract: str, day: str) -> list[tuple]:
     return [(t, lo, hi, v or 0) for t, lo, hi, v in zip(r.get("timestamp") or [], q.get("low") or [], q.get("high") or [], q.get("volume") or []) if lo and hi]
 
 
-def around(rows: list[tuple], t: float) -> tuple[float, float, int] | None:
-    """مدى ما تُداول في الدقيقة وجارتيها."""
-    got = [x for x in rows if abs(x[0] + 30 - t) <= 90]
-    return (min(x[1] for x in got), max(x[2] for x in got), sum(x[3] for x in got)) if got else None
+def around(rows: list[tuple], t: float) -> tuple[float, float, int, str] | None:
+    """مدى ما تُداول في الدقيقة وجارتيها — وعقدٌ قليلُ التداول فبين آخر صفقةٍ قبلها وأوّل صفقةٍ بعدها في عشر دقائق، ويُقال وقتُهما."""
+    got, far = [x for x in rows if abs(x[0] + 30 - t) <= 90], ""
+    if not got:
+        near = [x for x in rows if abs(x[0] + 30 - t) <= 660]
+        got = [x for x in near if x[0] + 30 <= t][-1:] + [x for x in near if x[0] + 30 > t][:1]
+        far = " (أقربُ تداول: " + " و".join(dt.datetime.fromtimestamp(x[0], NY).strftime("%H:%M") for x in got) + ")"
+    return (min(x[1] for x in got), max(x[2] for x in got), sum(x[3] for x in got), far) if got else None
 
 
 async def main() -> None:
@@ -52,7 +56,7 @@ async def main() -> None:
                     m = around(seen, t - back)
                     mid[back].append((m[0] + m[1]) / 2 if m else None)
                     hm = dt.datetime.fromtimestamp(t - back, NY).strftime("%H:%M")
-                    print(f"  {word} {px:g} · السوقُ {hm}{' (قبل ربع ساعة)' if back else ''}: " + (f"{m[0]:g}–{m[1]:g} بحجم {m[2]} · {'فيه' if m[0] - .02 <= px <= m[1] + .02 else 'خارجه'}" if m else "لا تداول"))
+                    print(f"  {word} {px:g} · السوقُ {hm}{' (قبل ربع ساعة)' if back else ''}: " + (f"{m[0]:.2f}–{m[1]:.2f} بحجم {m[2]}{m[3]} · {'فيه' if m[0] - .02 <= px <= m[1] + .02 else 'خارجه'}" if m else "لا تداول"))
             fee = float(b.get("fee_in") or 0) + float(b.get("fee_out") or 0)
             for back, word in ((0, "بسعر السوق في وقته"), (LATE, "بسعر السوق قبل ربع ساعة")):
                 x = mid[back]
