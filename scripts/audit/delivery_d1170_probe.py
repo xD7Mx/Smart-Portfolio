@@ -41,6 +41,7 @@ if base:
     say(all(x in text for x in ("su-side", "su-archive", "sqb-archive", "sj-deal", "المضاربة اليومية", "تنبيهات الراصد")) and not any(x in text for x in ("su-pick", "الترشيحات قبل الجلسات", "راصد العقود", "الجاهزية للحساب الأساسي")),
         "محفظةُ صقر الجديدةُ في الواجهة المنشورة: جهةُ السوق، وبطاقةُ الصفقة المشتراة وحدَها، والأرشيف (‏D1232)")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
+    say("عدد العقود في الصفقة" in text and "sq-lots" in text, "وخيارُ عدد العقود في الواجهة المنشورة (‏D1233)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP
@@ -73,6 +74,8 @@ try:
     from app.services import uoa as U
     say(BX.ROOM == .25 and (SI.NIGHT, SI.EARLY, SI.READ) == (6, 2, 4), "وحدُّ أمر الامتحان لا يعلو ثمنَه بأكثر من 25 سنتاً، ومن المفردة اثنان قبل الإغلاق بنصف ساعة (‏D1231)")
     say(set(U.today()) >= {"side", "call", "put"} and "pick" not in (T.view("us") or {}) and "daily" in (T.view("us") or {}), "وجهةُ السوق وحالُ المضاربة اليومية يصلان الشاشة (‏D1232)", U.today()["side"])
+    n = ((T.view("us") or {}).get("settings") or {}).get("lots", "غائب")
+    say(n is None or n in range(1, 7), "وعددُ العقود في إعدادات محفظة صقر (‏D1233)", "تلقائي" if n is None else n)
     from app.scheduler import scheduler as S
     say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)) and callable(getattr(S, "_pick", None)), "والخطواتُ في أعمال المجدول")
     say(callable(getattr(S, "job_day_trade", None)), "ومهمّةُ المضاربة اليومية في المجدول")

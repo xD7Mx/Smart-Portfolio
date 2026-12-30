@@ -27,7 +27,7 @@ from app.services.saqr_rebound import _next_day  # noqa: E402
 now, AR = T._now(), {"call": "شراء", "put": "بيع", None: "لا جهة"}
 d, st, m = DY.load(), T.load("us"), MS.load()
 R = m["rows"]
-print("١ البوّابة", "مفتوحة" if PG.allowed(DY.KEY) else "مغلقة", "· المسار", bool(T.cfg(st).get("fwd")), "· صقر", "يعمل" if st.get("on") else "موقوف", "· يوم القراءات", m["date"] or "—", "· عددُها", len(R), "· من", R[0][0] if R else "—", "إلى", R[-1][0] if R else "—")
+print("١ البوّابة", "مفتوحة" if PG.allowed(DY.KEY) else "مغلقة", "· المسار", bool(T.cfg(st).get("fwd")), "· صقر", "يعمل" if st.get("on") else "موقوف", "· عددُ العقود", T.cfg(st).get("lots") or "تلقائي", "· يوم القراءات", m["date"] or "—", "· عددُها", len(R), "· من", R[0][0] if R else "—", "إلى", R[-1][0] if R else "—")
 if R:
     print("   اتّفقت في", sum(bool(r[5]) for r in R), "قراءة:", dict(Counter(AR[r[5]] for r in R)), "· الآن", MS.word(m), "منذ", m["since"])
     last, say = None, []
@@ -41,7 +41,7 @@ if R:
 print("   آخرُ سببٍ لعدم الشراء:", d.get("at"), d["why"] or "—", "· المانعُ الآن:", DY.why_not(d, st, now, T.us_clock(now)) or "لا مانع")
 for r in d["rows"][-8:]:
     b, c = r["bk"], next((x for x in st["closed"] if x.get("day") == r["id"]), None) or next((x for x in st["positions"] if x.get("day") == r["id"]), None)
-    print("٢", r["id"], AR[r["type"]], f"{r['strike']:g}", r["expiry"], r["from"], "منذ", r["since"], "·", b["state"], "حدّ", r["ask"], "محسوب", r["est"], "نُفّذ", b.get("fill_px"), "أعلى", b.get("hi"), "محفوظ", b.get("lock"), "خرج", b.get("exit_px"), b.get("out"), "نتيجة", b.get("pl"), b.get("err") or "")
+    print("٢", r["id"], AR[r["type"]], f"{r['strike']:g}", r["expiry"], r["from"], "منذ", r["since"], "·", b["state"], "عدد", b.get("fill_qty") or r["qty"], f"(طُلب {r['want']})" if r.get("want") else "(تلقائي)", "حدّ", r["ask"], "محسوب", r["est"], "نُفّذ", b.get("fill_px"), "أعلى", b.get("hi"), "محفوظ", b.get("lock"), "خرج", b.get("exit_px"), b.get("out"), "نتيجة", b.get("pl"), b.get("err") or "")
     if b.get("fill_px"):
         same = c and c.get("entry_px") == b["fill_px"] and (b["state"] != "closed" or (c.get("exit_px") == b["exit_px"] and abs(c["pl"] - b["pl"]) < .011))
         print("٣  محفظةُ صقر:", "مطابقة ✔" if same else "غيرُ مطابقة ✘" if c else "لم تُكتب ✘", c and {k: c.get(k) for k in ("entry_px", "exit_px", "pl", "reason")})
@@ -57,7 +57,7 @@ async def look():
     print("٤ قراءةُ هذه اللحظة:", got[0] if got else "لم تكتمل (قبل أوّل نصف ساعةٍ أو لم يصل السعر)")
     day = _today(now)
     for side in ("call", "put"):
-        c, seen = await DY.pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), DY.money(st, now))
-        print("  ", AR[side], "· من الراصد", len(DY.listed(side, day, _next_day(date.fromisoformat(day), 1).isoformat())), "·", c and {k: c.get(k) for k in ("symbol", "strike", "expiry", "px", "lmt", "wide", "delta", "from")} or ("لا عقدَ يناسب" if seen else "لم تصل الأسعار"))
+        c, seen = await DY.pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), DY.money(st, now), T.cfg(st).get("lots") or 1)
+        print("  ", AR[side], "· من الراصد", len(DY.listed(side, day, _next_day(date.fromisoformat(day), 1).isoformat())), "·", c and {k: c.get(k) for k in ("symbol", "strike", "expiry", "px", "lmt", "n", "wide", "delta", "from")} or ("لا عقدَ يناسب" if seen else "لم تصل الأسعار"))
 asyncio.run(look())
 print("قُرئ", datetime.now().strftime("%H:%M:%S"))
