@@ -209,6 +209,11 @@ for ln in open(os.path.join(HERE, "iv_next.txt"), encoding="utf-8"):
 ISO = [x.isoformat() for x in DAY]
 
 
+# ما بقي من ثمن العقد داخل اليوم إلى ثمنه عند إغلاق أمس: من عروض QQQ في 34 جلسةً (Ayman Amarouche، 0DTE_QQQ_OPTIONS)، ويوافقه ما بقي من الحركة الفعليّة في عشر سنوات.
+# و‏LEFT السابقُ (‏.84 عند 10:30) كان يشتري العقدَ أغلى من سعره صباحاً ثمّ يخصم الفرقَ خسارةً على الفكرة
+LEFT2 = np.interp(np.arange(78), [0, 5, 11, 17, 29, 41, 53, 62, 71, 77], np.array([.8, .72, .655, .6, .515, .43, .375, .31, .2, 0.]) ** 2) ** .5
+
+
 def real(s, i):
     """(تقلّبُ باقي اليوم من عقدٍ ينتهي اليوم سُجّل أمس، تقلّبُ عقد الغد عند الإغلاق، نصفُ فارقه) — ولا يُقدَّر الناقصُ منها إلا الأوّل."""
     if i + 1 >= len(D):
@@ -229,7 +234,7 @@ def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None):
     rc = math.log(a[77, 3] / F[s][i - 1, 77, 3])
     def vol(j, S):                                                          # تقلّبُ العقد عند الشمعة ‏j: يرتفع كلّما نزل المؤشّر، ومُعايَرٌ على السعرين المسجَّلين
         r = np.log(S / F[s][i - 1, 77, 3])
-        return np.sqrt((sa * np.exp(BETA[s] * r) * left[j]) ** 2 + (sb * np.exp(BETA[s] * (r - rc))) ** 2)
+        return np.sqrt((sa * np.exp(BETA[s] * r) * LEFT2[j]) ** 2 + (sb * np.exp(BETA[s] * (r - rc))) ** 2)
     j0, S = h - 1, float(a[h - 1, 3])
     v0 = float(vol(j0, S))
     X = S
@@ -245,7 +250,7 @@ def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None):
     if hold and i + 1 < len(D):                                             # ومن الغد: العقدُ في يومه الأخير
         n = np.arange(0, 78)
         b = F[s][i + 1]
-        v1 = sb * np.exp(BETA[s] * np.log(b[n, 3] / a[77, 3])) * left[n]
+        v1 = sb * np.exp(BETA[s] * np.log(b[n, 3] / a[77, 3])) * LEFT2[n]
         H, L, C = (np.r_[q, bs(b[n, x], X, v1, g)] for q, x in ((H, hi), (L, lo), (C, 3)))
     st, e = 0, p * (1 + w)
     if pull:
