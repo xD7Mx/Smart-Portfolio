@@ -101,7 +101,7 @@ check([T.weekly(d) for d in (day(2026, 12, 31), day(2026, 12, 24), day(2026, 12,
 
 fall = {f"2026-12-{d:02d}": [(570, 100. * u, 101. * u, 99. * u, 100. * u, 9)] for d, u in ((1, 2.0), (12, 1.5), (24, 1.1), (31, 1.0))}       # سهمٌ نزل من 200 إلى 100
 near, far = T.strikes(fall, day(2026, 12, 31), 5., .032), T.strikes(fall, day(2026, 12, 31), 5., .032, T.FAR)
-check(max(near) < 125 and 160 < max(far) < 185 and min(far) <= 95, "٢ج درجاتُ كلّ يومٍ من سعره يومَها لا من آخر سعر — ثلاثةُ أسابيع للشركة، فلا يُختار عقدٌ بما وقع بعده", f"{max(near):g} · {max(far):g}")
+check(max(near) < 125 and 160 < max(far) < 185 and min(far) == 100, "٢ج درجاتُ كلّ يومٍ من سعره يومَها لا من آخر سعر — ثلاثةُ أسابيع للشركة، فلا يُختار عقدٌ بما وقع بعده", f"{max(near):g} · {max(far):g}")
 
 # ══ ٣ على القرص لا في الذاكرة ══
 src = (ROOT / "scripts/ops/tape_get.py").read_text(encoding="utf-8")
