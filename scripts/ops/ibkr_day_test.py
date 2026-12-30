@@ -120,7 +120,8 @@ async def trade(r: dict, how: str) -> None:
         t = await until(lambda: b["state"] in ("exits", "open-noexit", "unfilled", "skipped", "error"), 150)
         if not (b.get("late") or b["state"] == "unfilled"):
             break
-        print(f"• ردّ الوسيطُ سعرَ الشراء: يقبل دون {b.get('cap')} وسعرُ السوق عنده {b.get('mkt')}، والمحسوبُ {r['est']} — يُعاد بعد دقيقة", flush=True)
+        print(f"• ردّ الوسيطُ سعرَ الشراء: يقبل دون {b.get('cap')} وسعرُ السوق عنده {b.get('mkt')}، والمحسوبُ {r['est']} — يُعاد بعد دقيقة" if b.get("late") else
+              f"• لم يُنفَّذ خلال مهلته بحدّ {r['ask']} — يُعاد بعد دقيقة", flush=True)
         await asyncio.sleep(60)
         new = await choose()
         if new:
@@ -171,7 +172,8 @@ async def trade(r: dict, how: str) -> None:
 
     async def gone() -> bool:
         return bool(BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")))
-    t = await until(gone, 90, None)
+    # قِيس مرّتين (2026-12-30): التجريبيُّ يفحص الوقفَ عند الثانية 59 من كلّ دقيقة، ويبيع في ثاني فحصٍ يجده بلغه — 91 و93 ثانية
+    t = await until(gone, 150, None)
     f = BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")) or {}
     say(t is not None, f"٦ وباع الوسيطُ الثانيَ وحدَه بوقف{'ه المتحرّك' if how == 'trail' else ' الخسارة'}، وصقرُ متوقّف", f"سعرُ الأمر {x.get('px')} · نُفّذ {f.get('px')} والطلبُ قبله {seen} · بعد {t} ث · {x.get('err') or ''}")
     b["fill_px"] = paid
