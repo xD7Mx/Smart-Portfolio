@@ -8,7 +8,9 @@
   ٢ وتبقى له وقد أُوقف، ومع محفظةٍ جديدة، ولو تجاوزت المغلقةُ ما يُعرض منها
   ٣ وما بِيع من عقود الصفقة على دفعاتٍ صفقةٌ واحدةٌ بنتيجتها كلِّها
   ٤ وتنبيهاتُ التدفّق السابقةُ ليست للمضاربة اليومية
-  ٥ الواجهة: السجلُّ والأرشيفُ سطرٌ واحدٌ مطويٌّ في «الإعدادات» عند الحسابين، ولا أثرَ لهما في «الصفقات»
+  ٥ ولا يُحسب إلا ما نُفّذ وبِيع في الحساب: لا تنبيهٌ رُصد، ولا أمرٌ لم يُنفَّذ، ولا صفقةٌ ما زالت مفتوحة
+    («واقصد بالنسبة العقود التي تم تنفيذها وليس التي رصدها»)
+  ٦ الواجهة: السجلُّ والأرشيفُ سطرٌ واحدٌ مطويٌّ في «الإعدادات» عند الحسابين، ولا أثرَ لهما في «الصفقات»
 
     python3 scripts/audit/path_record_d1259.py
 """
@@ -76,12 +78,28 @@ T.save(st)
 r = T.view("us")["record"]
 check(r["fwd"]["n"] == 1 and r["fwd"]["avg"] == 12.0 and r["flow"]["n"] == 1 and r["flow"]["avg"] == 213.8, "٤ وتنبيهاتُ التدفّق السابقةُ ليست للمضاربة اليومية: سجلُّها محفوظٌ باسمها", r)
 
-# ٥ الواجهة
+# ٥ المنفَّذُ وحده
+st = T.load("us")
+was = T.view("us")["record"]
+st["positions"] = [{**won(9, 50, fwd=True, day="2027-01-06-F"), "id": "open1", "contract": "SPY270108C00600000", "strike": 600.0, "expiry": "2027-01-08", "entry_px": 1.0, "bid": 1.5, "cost": 100.65}]
+st["signals"] = [{"contract": f"SPY270108C00{600 + i}000", "symbol": "SPY", "type": "call", "peak_pct": 90, "now_pct": 60, "fwd": True} for i in range(9)]
+st["orders"] = [{"id": "o1", "symbol": "QQQ", "type": "put", "fwd": True, "state": "cancelled"}]
+T.save(st)
+(Path(_SB) / "saqr").mkdir(exist_ok=True)
+import json                                          # noqa: E402
+(Path(_SB) / "saqr" / "broker_day.json").write_text(json.dumps({"rows": [{"id": "2027-01-07-G", "opened": "2027-01-07T16:00:00+00:00", "contract": "QQQ270108P00600000", "bk": {"state": "unfilled"}}]}), encoding="utf-8")
+v = T.view("us")
+check(len(v["positions"]) == 1 and v["record"] == was and was["fwd"]["n"] == 1, "٥ ولا يُحسب إلا ما نُفّذ وبِيع في الحساب: لا تنبيهٌ رُصد، ولا أمرٌ لم يُنفَّذ، ولا صفقةٌ ما زالت مفتوحة", (len(v["positions"]), was, v["record"]))
+import inspect                                       # noqa: E402
+src = inspect.getsource(T.path_record) + inspect.getsource(T._rec_row)
+check("uoa" not in src and "signals" not in src and "alerts" not in src and src.count('st.get("') == 2, "٥ب ومصدرُه صفقاتُ المحفظة المغلقةُ وما نُقل منها وحدَهما", src.count('st.get("'))
+
+# ٦ الواجهة
 F = lambda n: (ROOT / f"frontend/src/components/saqr/{n}.tsx").read_text(encoding="utf-8")      # noqa: E731
 us, tr, br, pa, rec = (F(n) for n in ("SaqrUs", "SaqrTrades", "SaqrBroker", "SaqrPaths", "SaqrRecords"))
 rules = br[br.index("    rules: () =>"):]
 check("SaqrLog" not in tr and "Archive" not in tr and "<SaqrRecords" in us and "<Fold" in rec and "open=" not in rec and "<SaqrRecords" in rules and 'role="sqb-records"' in rules and br.count("<Archive") == 1 and rules.count("<Archive") == 1
-      and 's.record?.[p.k]' in pa and 'data-role="sqx-win"' in pa, "٥ السجلُّ والأرشيفُ سطرٌ واحدٌ مطويٌّ في «الإعدادات» عند الحسابين، ونسبةُ الفوز أمام كلّ مسارٍ من سجلّه في الخادم")
+      and 's.record?.[p.k]' in pa and 'data-role="sqx-win"' in pa, "٦ السجلُّ والأرشيفُ سطرٌ واحدٌ مطويٌّ في «الإعدادات» عند الحسابين، ونسبةُ الفوز أمام كلّ مسارٍ من سجلّه في الخادم")
 
 print("\nالنتيجة:", "عطب ✖" if fail else "نظيف ✔")
 sys.exit(fail)

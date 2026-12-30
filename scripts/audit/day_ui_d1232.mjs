@@ -68,7 +68,7 @@ const ST = (m, set) => {
     win_rate: closed.length ? 50 : null, realized: 0, fees: 2.4, today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-30T07:00", 250], ["2026-12-30T17:00", 262.4], ["2026-12-30T20:00", eq]], signals: [], gates: [], log: [{ at: iso(now - 70 * M), kind: "buy", text: "شراء عقد SPY." }],
     settings: { per_trade: 250, mode: "balanced", auto: true, dip: false, rng: false, fwd: true, broker: true, ...set }, orders: [], day: null, session: null, last_cycle: iso(now - M), last_check: iso(now - M), health: {}, broker: { linked: true, name: "IBKR" }, running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
     record: { fwd: { n: 45, wins: 32, avg: 12.4, since: "2026-12-30" }, dip: { n: 3, wins: 1, avg: -4.1, since: "2026-12-21" } },      // ‏D1259
-    runs: [{ started: "2026-12-17T18:59:00+00:00", ended: "2026-12-30T07:00:00+00:00", capital: 1000, equity: 866.7, trades: 4 }], rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [1, 8], tiers: [[500, 0.5, 2]] }, path_caps: { fwd: { full: 800, mode: "scale" } },
+    runs: [{ started: "2026-12-17T18:59:00+00:00", ended: "2026-12-30T07:00:00+00:00", capital: 1000, equity: 866.7, trades: 4 }], rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [1, 8], tiers: [[500, 0.5, 2]] }, path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" }, gap: { full: 800, mode: "scale" }, vol: { full: 1000, mode: "gate" }, trend: { full: 6000, mode: "gate" } },
     dip: null, rng: null, side: SIDE[m], daily: { ...DAILY(m), risk: RISK(eq, set, pos[0]?.qty) }, weeks: [{ from: "2026-12-28", to: "2027-01-01", pct: 1.8, pl: 4.6, now: true }], goals: { aims: AIMS(set.aims), week: goal, month: goal },
     plans: { plans: { start: 250, goal: 1000, rows: [], past: [plan("buy", 19.42, 2, 2), plan("goal", 20.9, 2, 2), plan("flow", -65.3, 1, 0)] }, big: null, buy: null, weekly: null, fast: null, cvd: null, flow_put: null, hunt: null } };
 };
@@ -79,8 +79,8 @@ const AL = m => (["none", "dawn"].includes(m) ? { date: null, at: null, cap: 2.1
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
-async function scene({ vp, theme, mode, still = false, dpr = 1 }, fn) {
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : dpr, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
+async function scene({ vp, theme, mode, still = false, dpr = 1, own }, fn) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS && !own ? 2 : dpr, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
   const page = await ctx.newPage(), errs = [], posts = [];
   let set = {};
   page.setDefaultTimeout(8000);
@@ -185,8 +185,8 @@ async function full([label, vp, theme, mode, still]) {
     await page.locator('[data-role="su-records"] [data-v="arch"]').first().click(); await sleep(500); const R2 = await rec(), ar = await seeAr(); f.push(await fit(page)); await shot(mode + "-archive"); await page.locator('[data-role="su-records-open"]').click(); await sleep(500); const R3 = await rec();
     say(R0.open === "0" && R0.h <= 1 && R0.title === "السجل والأرشيف" && R0.folds === "su-stmt,su-records,su-extra" && R1.open === "1" && R1.h > 40 && R1.v === "log" && R2.v === "arch" && R2.rows === 0 && R3.h <= 1, `${label}: ٥ج السجلُّ والأرشيفُ سطرٌ واحدٌ مطويٌّ في «الإعدادات» يُبدَّل بينهما داخله`, JSON.stringify([R0, R1, R2, R3]));
     say(ar.runs.length === 1 && /^17\/12 – 30\/12بدأت بـ\$1,000\.00 · الصفقات 4\$866\.70-\$133\.30$/.test(ar.runs[0]) && ar.plans.length === 3 && ar.plans[0].startsWith("buy|") && /رابحة 2 من 2\+\$19\.42$/.test(ar.plans[0]), `${label}: ٥ الأرشيفُ: المحافظُ والخططُ السابقةُ بنتائجها`, JSON.stringify(ar));
-    const win = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="sqx-path"]')].map(e => [e.dataset.path, e.querySelector('[data-role="sqx-win"]')?.textContent.replace(/\s+/g, " ").trim()])));
-    say(win.fwd === "نسبة الفوز 71% · 32 من 45" && win.dip === "نسبة الفوز 33% · 1 من 3" && win.rng === "لا صفقات" && Object.keys(win).length === 6, `${label}: ٥د ونسبةُ الفوز أمام كلّ مسارٍ من سجلّه، وما لم يدخل صفقةً يُقال`, JSON.stringify(win));
+    const win = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="sqx-path"]')].map(e => { const T = x => (x?.textContent || "").replace(/\s+/g, " ").trim(); return [e.dataset.path, `${T(e.querySelector('[data-role="sqx-win"]'))}|${/\$/.test(T(e.querySelector(".sqx-head")))}|${T(e.querySelector('[data-role="sqx-rec"] dd'))}`]; })));
+    say(win.fwd === "71%|false|رابحة 32 من 45 · متوسط الصفقة +12.4% · منذ 30/12/2026" && win.dip === "33%|false|رابحة 1 من 3 · متوسط الصفقة -4.1% · منذ 21/12/2026" && win.rng === "|false|لا صفقات" && Object.keys(win).length === 6 && Object.values(win).every(x => x.includes("|false|")), `${label}: ٥د ونسبةُ الفوز مجرّدةً أمام كلّ مسارٍ من سجلّه بلا مبلغٍ بجانبها، وتفصيلُها داخلَه`, JSON.stringify(win));
     /* ‏D1236 · ‏D1241 (المالك: «اجعل الخيارات قابلة لتغير الرقم أو النسبة بزر أفضل من نشرها جانبياً»، «زر بسهم للأعلى أو للأسفل مع خيار التعديل اليدوي طبعاً بجانب التلقائي»): سطرٌ لكلّ إعداد، وما ضُغط متتابعاً يُحفظ مرّةً */
     const risk = () => page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), b = document.querySelector('[data-role="sq-risk"]'), row = r => { const B = [...r.children].filter(e => !e.matches(".sq-each")), t = B.map(e => e.getBoundingClientRect());
         return { name: T(B[0]), on: r.querySelector(".sq-auto")?.getAttribute("aria-pressed") === "true", v: T(r.querySelector(".stp-v")), one: Math.max(...t.map(x => x.top + x.height / 2)) - Math.min(...t.map(x => x.top + x.height / 2)) < 3, seq: B.map(e => e.className || "name").join() }; };
@@ -255,7 +255,7 @@ const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.f
 /* الفحصُ نفسُه على النمط السابق: الأحمرُ خلفيةُ الشريط كلِّه ⇐ يرى الخطَّ فوق الأخضر، فإن لم يره فهو أعمى */
 const WAS = ".pulse-b > div { display: block !important; background: var(--neg-bar) !important; } .pulse-b i { display: block !important; height: 100% !important; } .pulse-b > div::after { display: none !important; }";
 await pool(4, [
-  ...(!ONLY || ONLY === "bar" ? ["", WAS] : []).map(css => () => scene({ vp: PHONE, theme: "light", mode: "shut", dpr: 3 }, async ({ page, go }) => {
+  ...(!ONLY || ONLY === "bar" ? ["", WAS] : []).map(css => () => scene({ vp: PHONE, theme: "light", mode: "shut", dpr: 3, own: true /* حدُّ القياس بهذه الدقّة، ولو حُفظت الصور */ }, async ({ page, go }) => {
     if (css) await page.addStyleTag({ content: css }); await go("trade"); const n = await bar(page);
     say(n.green >= 20 && (css ? n.red > 0 : n.red === 0), css ? "٨و والفحصُ يرى الخطَّ على النمط السابق" : "٨و شريطُ الجهتين على شاشة الجوال: أخضرُ بلا خطٍّ أحمرَ فوقه", JSON.stringify(n));
   })),

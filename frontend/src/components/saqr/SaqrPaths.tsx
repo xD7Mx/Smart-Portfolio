@@ -89,17 +89,19 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
         const cap = capOf(s, p.k, usd);
         const isOpen = open === p.k;
         const bid = `sqx-b-${market}-${p.k}`, I = ICON[p.k];
-        /* ‏D1259 (المالك 2026-12-30: «احفظ حقوق المسار المفعل، الصفقة التي يدخلها مسار معين تسجل نسبة الفوز أمام كل مسار في الإعدادات»): من سجلّ المسار في الخادم — يبقى له ولو أُوقف أو بدأت محفظةٌ جديدة */
-        const w = s.record?.[p.k], rate = w && <>نسبة الفوز <Num v={`${Math.round((w.wins / w.n) * 100)}%`} /></>;
+        /* ‏D1259 (المالك 2026-12-30: «احفظ حقوق المسار المفعل، الصفقة التي يدخلها مسار معين تسجل نسبة الفوز أمام كل مسار في الإعدادات»): من سجلّ المسار في الخادم — يبقى له ولو أُوقف أو بدأت محفظةٌ جديدة.
+           و«ضع نسبة الفوز مجردة وخلي الشكل نظيف»: النسبةُ وحدَها في السطر، وعددُها ومبلغُ البداية داخلَه */
+        const w = s.record?.[p.k];
         return (
           <article key={p.k} className="sqx-card card" data-role="sqx-path" data-path={p.k} data-on={on ? "1" : "0"} data-open={isOpen ? "1" : "0"}>
             <header className="sqx-head">
               <button type="button" className="sqx-sum" onClick={() => setOpen(isOpen ? null : p.k)} aria-expanded={isOpen} aria-controls={bid} data-role="sqx-open">
                 <ChevronDown size={16} className="sqx-ic" aria-hidden />
                 {only && <span className="bk-ic" data-side={on ? "in" : undefined} aria-hidden><I size={18} /></span>}
-                {only ? <span className="sqx-n"><b className="sqx-name">{p.name}</b><small data-role="sqx-win" data-n={w?.n ?? 0}>{w ? <>{rate} · <Num v={`${w.wins}`} /> من <Num v={`${w.n}`} /></> : on ? "لا صفقات بعد" : "لا صفقات"}</small></span> : <b className="sqx-name">{p.name}</b>}
+                <b className="sqx-name">{p.name}</b>
+                {only && w && <b className="sqx-pc"><span className="sr-only">نسبة الفوز </span><bdi dir="ltr" className="tabular-nums" data-role="sqx-win">{Math.round((w.wins / w.n) * 100)}%</bdi></b>}
                 {!only && <span className={"sq-pill " + (on ? "s-open" : "s-closed")}>{on ? "مفعَّل" : "موقوف"}</span>}
-                {cap && !(only && cap.full) && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{cap.at && !cap.full && <> <Num v={cap.at} /></>}</span>}
+                {cap && !only && <span className={"sq-pill " + (cap.full ? "s-open" : "s-pre")} data-role="sqx-cap" data-full={cap.full ? "1" : "0"}>{cap.pill}{cap.at && !cap.full && <> <Num v={cap.at} /></>}</span>}
               </button>
               {only ? <span data-role="sqx-toggle"><Toggle checked={on} onChange={v => set.mutate({ [p.k]: v })} disabled={!owner || set.isPending || (s.acct === "live" && !!cap && !cap.full && !on)} label={<span className="sr-only">{p.name}</span>} /></span> : owner && (
                 <button type="button" className={(on ? "btn-ghost" : "btn-primary") + " sq-btn"} onClick={() => set.mutate({ [p.k]: !on })} disabled={set.isPending}
@@ -111,7 +113,7 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
             <div className="sqx-body" id={bid} data-role="sqx-body">
               <div>
                 <dl className="sqx-rows">
-                  {only && w && <div data-role="sqx-rec"><dt>نتائجه</dt><dd>متوسط الصفقة <Num v={`${w.avg > 0 ? "+" : ""}${w.avg}%`} /> منذ <Num v={w.since.split("-").reverse().join("/")} /></dd></div>}
+                  {only && <div data-role="sqx-rec"><dt>نتائجه</dt><dd>{w ? <>رابحة <Num v={`${w.wins}`} /> من <Num v={`${w.n}`} /> · متوسط الصفقة <Num v={`${w.avg > 0 ? "+" : ""}${w.avg}%`} /> · منذ <Num v={w.since.split("-").reverse().join("/")} /></> : on ? "لا صفقات بعد" : "لا صفقات"}</dd></div>}
                   <div><dt>القاعدة</dt><dd>{tx.rule}</dd></div>
                   <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
                   <div><dt>القياس</dt><dd>{tx.proof}</dd></div>

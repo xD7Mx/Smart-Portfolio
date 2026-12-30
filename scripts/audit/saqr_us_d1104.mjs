@@ -229,7 +229,7 @@ async function main([label, vp, theme]) {
     /* ‏D1259: السجلُّ في «الإعدادات» مطويٌّ يُفتح، وبلا أرشيفٍ لا يُذكر */
     const lg = () => page.evaluate(() => { const b = document.querySelector('[data-role="su-records"]'); return [b?.dataset.open, b?.querySelector(".su-fold-h b")?.textContent, b?.querySelectorAll('[data-role="sq-log-row"]').length, Math.round(b?.querySelector(".su-fold-b").getBoundingClientRect().height ?? -1) > 20].join("|"); });
     const l0 = await lg(); await page.locator('[data-role="su-records-open"]').click().catch(() => {}); await sleep(550); const l1 = await lg(); fits.push(await fit(page)); await page.locator('[data-role="su-records-open"]').click().catch(() => {}); await sleep(450);
-    say(l0 === "0|السجل والأرشيف|2|false" && l1 === "1|السجل والأرشيف|2|true", `${label}: ٥ب ‏D1259 السجلُّ مطويٌّ في «الإعدادات» ويُفتح`, `${l0} · ${l1}`);
+    say(l0 === "0|السجل|2|false" && l1 === "1|السجل|2|true", `${label}: ٥ب ‏D1259 السجلُّ مطويٌّ في «الإعدادات» ويُفتح`, `${l0} · ${l1}`);
     await page.locator('[data-role="su-extra-open"]').click().catch(() => {}); await sleep(600);
     fits.push(await fit(page));
     say(st0.live === "fwd,dip,rng | extra:gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",
