@@ -334,13 +334,37 @@ def only_skip(g, d):
     return g not in (0, d)
 
 
+def fixed(ERAS):
+    """العقدُ ثابتُ الدفعة لليوم نفسِه في جهة الاتفاق، بهامشٍ من الحركة المسعَّرة (الأثمانُ المسجَّلة لا المحسوبة). والضابطُ: كلُّ الأيّام بالجهتين — يجب أن يخسر الفارقَ وحدَه."""
+    for s in F:
+        def far(i, h, g):                                                   # بُعدُ الإغلاق في جهتنا بوحدة الحركة المسعَّرة لحظةَ الشراء
+            z = real(s, i)
+            if z is None:
+                return None
+            r = math.log(F[s][i, h - 1, 3] / F[s][i - 1, 77, 3])
+            return g * (F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / (z[0] * math.exp(BETA[s] * r) * LEFT2[h - 1] * RICH[g])
+        allday = [(i, h, g) for i in range(60, len(D)) for h in (12, 36) for g in (1, -1) if not np.isnan(SHARE[i, h // 6 - 1])]
+        for nm, Z in (("كلُّ الأيّام بالجهتين (ضابط)", allday),) + tuple((f"اتفاق {l:.0%}", sides(l)) for l in (.75, .8, .85, .9)) + (("عكسُ اتفاق 85٪", [(i, h, -g) for i, h, g in sides(.85)]),):
+            W = [(i, g, x) for i, h, g in Z if (x := far(i, h, g)) is not None]
+            for m, c in COST.items():
+                o = []
+                for _, f in ERAS:
+                    r = np.array([(100. if x > -m else 0.) - c[g < 0] - OVER - .25 for i, g, x in W if f(i)])
+                    o.append(f"{len(r)} {100 * (r > 0).mean():.0f}٪ {r.mean():+.1f}$ (t {r.mean() / r.std() * len(r) ** .5:+.1f})" if len(r) > 9 else f"{len(r)}")
+                two = [np.array([(100. if x > -m else 0.) - c[q < 0] - OVER - .25 for _, g, x in W if g == q] or [0.]) for q in (1, -1)]
+                yr = " ".join(f"{y % 100}:{100 * np.mean(v):.0f}" for y in np.unique(YR) if len(v := [x > -m for i, g, x in W if YR[i] == y]) > 4) if "85" in nm else ""
+                print(f"{s} دفعةٌ ثابتة · {nm} هامش {m}: " + " ‖ ".join(o) + f" · صعود {100 * (two[0] > 0).mean():.0f}٪ {two[0].mean():+.1f}$ هبوط {100 * (two[1] > 0).mean():.0f}٪ {two[1].mean():+.1f}$ {yr}")
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
     print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
-    near(ERA)
+    fixed(ERA)
+    if "near" in sys.argv[1:] or "all" in sys.argv[1:]:
+        near(ERA)
     if "all" in sys.argv[1:]:
         report(ERA)
     if "all" not in sys.argv[1:]:                                           # وما بعده بالأثمان المحسوبة: ‏python side_day.py all
