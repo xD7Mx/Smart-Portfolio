@@ -564,7 +564,8 @@ jobs:
               case "$P" in
                 setup|remove|now|list|pack|check|ladder) bash scripts/ops/ibkr_opt_archive.sh "$P" ;;
                 contracts-setup|contracts-remove|contracts-now|contracts-list) bash scripts/ops/contracts_archive.sh "${P#contracts-}" ;;   # ‏D1128: أيّامُ عقود الشركات والصناديق من المصدر العامّ
-                *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack · check · ladder · contracts-setup · contracts-remove · contracts-now · contracts-list"; exit 2 ;;
+                tape-setup|tape-remove|tape-now|tape-list) bash scripts/ops/tape_archive.sh "${P#tape-}" ;;   # ‏D1235: أسعارُ تداول العقود كلَّ دقيقتين على القرص لمحاكي الوسيط
+                *) echo "وضعٌ غيرُ مقبول: [$P] — setup · remove · now · list · pack · check · ladder · contracts-setup · contracts-remove · contracts-now · contracts-list · tape-setup · tape-remove · tape-now · tape-list"; exit 2 ;;
               esac ;;
             saqr_auto)
               # ‏D1023 (المالك 2026-12-11: «حتى تثبت القاعدةُ الرابحة»): عبر واجهة التطبيق نفسِها كزرّ «أوقف التداول الآليّ»
