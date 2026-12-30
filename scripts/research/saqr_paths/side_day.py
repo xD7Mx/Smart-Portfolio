@@ -62,6 +62,9 @@ DAY = [(datetime(1970, 1, 1) + timedelta(days=int(x))).date() for x in D]
 YR = np.array([x.year for x in DAY])
 F = {s: grid(os.path.join(BARS, s + ".csv.gz"), 5, D) for s in ("SPY", "QQQ")}
 firms = [grid(p, 30, D) for p in sorted(glob.glob(os.path.join(BARS, "h30", "*.csv.gz")))]
+for q, p in enumerate(sorted(glob.glob(os.path.join(BARS, "h30", "*.csv.gz")))):         # ‏H302: وسنواتُ 2024–2026 من IBKR في مجلّدها، للشركات نفسِها
+    if os.path.exists(p := os.path.join(BARS, "h30new", os.path.basename(p))):
+        firms[q] = np.where(np.isnan(firms[q]), grid(p, 30, D), firms[q])
 UP = np.stack([np.where(np.isnan(g[:, :, 3]) | np.isnan(g[:, :1, 0]), np.nan, g[:, :, 3] > g[:, :1, 0]) for g in firms])        # [شركة][يوم][نصفُ ساعة]
 CNT = np.sum(~np.isnan(UP), 0)
 SHARE = np.where(CNT >= FEW, np.nansum(UP, 0) / np.maximum(CNT, 1), np.nan)
@@ -214,11 +217,22 @@ ISO = [x.isoformat() for x in DAY]
 LEFT2 = np.interp(np.arange(78), [0, 5, 11, 17, 29, 41, 53, 62, 71, 77], np.array([.8, .72, .655, .6, .515, .43, .375, .31, .2, 0.]) ** 2) ** .5
 
 
+EST = {}
+for _s in F:
+    _q = {}
+    for _i in range(1, len(D) - 1):
+        if YR[_i] in (2024, 2025) and (_b := IV.get((_s, ISO[_i]), {}).get(ISO[_i + 1])) and VIX[_i] > 0:
+            _q.setdefault(DAY[_i].weekday(), []).append(_b[0] / VIX[_i])
+    EST[_s] = {k: float(np.median(v)) for k, v in _q.items()} if len(_q) == 5 else None
+
+
 def real(s, i):
     """(تقلّبُ باقي اليوم من عقدٍ ينتهي اليوم سُجّل أمس، تقلّبُ عقد الغد عند الإغلاق، نصفُ فارقه) — ولا يُقدَّر الناقصُ منها إلا الأوّل."""
     if i + 1 >= len(D):
         return None
     b = IV.get((s, ISO[i]), {}).get(ISO[i + 1])
+    if not b and YR[i] >= 2026 and EST[s] and not np.isnan(PREV[i]) and not np.isnan(VIX[i]):      # ‏2026 بلا سجلّ: نسبةُ العقد إلى مؤشّر الخوف في 2024–2025 بحسب يوم الأسبوع
+        return EST[s][DAY[i - 1].weekday()] * PREV[i], EST[s][DAY[i].weekday()] * VIX[i], .004
     if not b:
         return None
     a = IV.get((s, ISO[i - 1]), {}).get(ISO[i])
@@ -374,42 +388,23 @@ def down(ERAS):
 
 
 def broad():
-    """الهبوطُ الواسع سنةً سنة: حدُّ الغلاء الذي يكفي، والقراءةُ كلَّ نصف ساعة، ومحفظةُ 250$، والبديلُ الأبسط (هبوطُ المؤشّر وحدَه)."""
+    """الهبوطُ الواسع سنةً سنة: حدُّ الغلاء الذي يكفي، والقراءةُ كلَّ نصف ساعة (رأسُ الساعة ونصفُها)، والبديلُ الأبسط (هبوطُ المؤشّر وحدَه)."""
     half = tuple(range(12, 55, 6))
     def x_(s, i, h, rich):
         return -(F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / (real(s, i)[0] * math.exp(BETA[s] * math.log(F[s][i, h - 1, 3] / F[s][i - 1, 77, 3])) * LEFT2[h - 1] * rich)
     def st(r):
         return f"{len(r)} ‏{100 * (r > 0).mean():.0f}٪ {r.mean():+.1f}$ (t {r.mean() / max(r.std(), 1e-9) * len(r) ** .5:+.1f})" if len(r) > 3 else f"{len(r)}"
-    def fell(s, k, hrs):                                                    # هبوطُ المؤشّر منذ الافتتاح بقدر ‏k من حركة يومٍ يتوقّعها مؤشّرُ الخوف
-        out = []
-        for i in range(60, len(D)):
-            for h in hrs:
-                if F[s][i, h - 1, 3] / F[s][i, 0, 0] - 1 < -k * PREV[i] / 1600:
-                    out.append((i, h))
-                    break
-        return out
+    era = (("17–19", 2017, 2019), ("20–21", 2020, 2021), ("22–23", 2022, 2023), ("24–26", 2024, 2026))
     for s in F:
-        for nm, Z in (("شركات 90٪", [(i, h) for i, h, g in sides(.9) if g < 0]), ("شركات 87.5٪", [(i, h) for i, h, g in sides(.875) if g < 0]), ("شركات 90٪ كلَّ نصف ساعة", [(i, h) for i, h, g in sides(.9, half) if g < 0]),
-                      ("شركات 87.5٪ كلَّ نصف ساعة", [(i, h) for i, h, g in sides(.875, half) if g < 0]), ("المؤشّرُ وحدَه ‏−0.5", fell(s, .5, HRS)), ("المؤشّرُ وحدَه ‏−0.75", fell(s, .75, HRS)), ("المؤشّرُ وحدَه ‏−1", fell(s, 1., HRS))):
-            Z = [z for z in Z if real(s, z[0])]
+        for nm, l, hrs in (("90٪ كلَّ نصف ساعة", .9, half), ("87.5٪ كلَّ نصف ساعة", .875, half), ("85٪ كلَّ نصف ساعة", .85, half), ("90٪ عند 10:30 و11:30…", .9, HRS), ("90٪ عند 11:00 و12:00…", .9, half[1::2]), ("95٪ كلَّ نصف ساعة", .95, half)):
+            Z = [(i, h) for i, h, g in sides(l, hrs) if g < 0 and real(s, i)]
             y = np.array([YR[i] for i, _ in Z])
             for m in (.5, .75, 1.):
-                R_ = {c: (np.array([x_(s, i, h, c) for i, h in Z]) > -m) * 100. - COST[m][1] - OVER - .25 for c in (1., 1.1, 1.2, 1.35)}
-                print(f"{s} {nm} هامش {m}: " + " · ".join(f"غلاء {c}: {st(r)}" for c, r in R_.items()))
+                R_ = {c: (np.array([x_(s, i, h, c) for i, h in Z]) > -m) * 100. - COST[m][1] - OVER - .25 for c in (1., 1.2, 1.35)}
+                print(f"{s} {nm} هامش {m}: " + " ‖ ".join(f"غلاء {c}: {st(r)} · " + " · ".join(f"{n} {st(r[(y >= a) & (y <= b)])}" for n, a, b in era) for c, r in R_.items()))
                 r = R_[1.2]
                 if m == .75 and len(r):
                     print("     بغلاء 1.2 سنةً سنة:", " ".join(f"{q % 100}:{(y == q).sum()}/{100 * (r[y == q] > 0).mean():.0f}" for q in sorted(set(y))), "| بالساعة:", " ".join(f"{9 + (h * 5 + 30) // 60}:{(h * 5 + 30) % 60:02d} ‏{len(v)}/{100 * np.mean(v):.0f}" for h in half if (v := [a > 0 for a, (_, k) in zip(r, Z) if k == h])))
-                    w, cash, low, one = COST[m][1] + OVER + .25, 250., 250., []
-                    for q in sorted(set(y)):
-                        c, lo = 250., 250.
-                        for a in r[y == q]:
-                            c += a * min(int(.85 * c // w), 6)
-                            lo = min(lo, c)
-                        one.append(f"{q % 100}:{c:.0f}/{lo:.0f}")
-                    for a in r:
-                        cash += a * min(int(.85 * cash // w), 6)
-                        low = min(low, cash)
-                    print("     محفظةُ 250$ كلَّ سنةٍ بـ85٪ وحتى 6 عقود (الختامُ/الأدنى):", " ".join(one), f"| متّصلةً {cash:.0f} وأدناها {low:.0f}")
 
 
 if __name__ == "__main__":

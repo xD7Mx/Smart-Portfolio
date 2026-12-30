@@ -519,6 +519,18 @@ jobs:
               case "$P" in
                 old-1) O="AAPL NVDA TSLA AMD META MSFT AMZN GOOGL NFLX ORCL AVGO SMCI MU INTC" ;; old-2) O="BABA SHOP CRM ADBE DIS BA JPM XOM LULU COST WMT PYPL TSM MSTR" ;; *) O="" ;;
               esac
+              # ‏H302: ‏new-1 وnew-2 — الشركاتُ نفسُها من 2024 إلى اليوم في مجلّدٍ مستقلّ: ليُقاس نصفُ الساعة كلُّه في السنوات الأخيرة لا رأسُه وحدَه
+              case "$P" in
+                new-1) N="AAPL NVDA TSLA AMD META MSFT AMZN GOOGL NFLX ORCL AVGO SMCI MU INTC" ;; new-2) N="BABA SHOP CRM ADBE DIS BA JPM XOM LULU COST WMT PYPL TSM MSTR" ;; *) N="" ;;
+              esac
+              if [ -n "$N" ]; then
+                D="$HOME/ibkr_bars/h30new"; mkdir -p "$D"
+                for S in $N; do
+                  [ -s "$D/$S.csv.gz" ] && { echo "✔ $S محفوظة"; continue; }
+                  docker exec -i sp_ibgw python - "$S" 3 2026-12-30 30 < scripts/ops/ibkr_bars.py > "$D/$S.tmp" && [ -s "$D/$S.tmp" ] && mv "$D/$S.tmp" "$D/$S.csv.gz" || { rm -f "$D/$S.tmp"; echo "✘ $S لم تُقرأ"; }
+                done
+                ls -la "$D"; exit 0
+              fi
               if [ -n "$O" ]; then
                 D="$HOME/ibkr_bars/h30"; mkdir -p "$D"
                 for S in $O; do
