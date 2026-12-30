@@ -26,11 +26,13 @@ FUNDS = ("SPY", "QQQ", "IWM")
 NAME = re.compile(r"^([A-Z]+)(\d{6})([CP])(\d{8})$")
 
 
+# نصفُ الفارق بين الطلب والعرض من ثمن العقد — وسيطُه في سجلّ الخادم داخل جلسة 2026-12-29 (‏sim_spread_probe)، لعقودٍ بـ0.30 إلى 2.60$ تُداول منها 500
+HALF = {"SPY": .006, "QQQ": .007, "NVDA": .009, "IWM": .010, "AAPL": .011, "MSTR": .013, "INTC": .014, "TSLA": .015, "AVGO": .016, "META": .019, "AMZN": .023, "MU": .023,
+        "NFLX": .024, "PLTR": .024, "HOOD": .029, "ORCL": .031, "GOOGL": .031, "SMCI": .041, "MSFT": .043, "AMD": .047, "COIN": .057, "TSM": .063}
+
+
 def half(sym, px):
-    """نصفُ الفارق بين الطلب والعرض — من قراءات الخادم داخل الجلسة."""
-    if sym in FUNDS:
-        return .005 if px < 3 else .01
-    return max(.01, .02 * px)
+    return max(.005, HALF.get(sym, .04) * px)
 
 
 class Book:
@@ -136,7 +138,7 @@ class Desk:
             o, h, lo, cl, v = g[k]
             if np.isnan(cl) or v * PART < qty:
                 continue
-            ask = max(o, cl) + half(sym, cl)                           # يُشترى بأغلى طرفَي الشمعة فوقه نصفُ الفارق
+            ask = o + half(sym, o)                                     # أوّلُ تداولٍ بعد وصول الأمر، وفوقه نصفُ الفارق
             if ask > lmt + 1e-9:
                 if lo + half(sym, lo) > lmt:
                     continue
@@ -172,7 +174,7 @@ class Desk:
             if tgt and h - w >= px * (1 + tgt) and h > px * (1 + tgt):
                 return (k, round(px * (1 + tgt), 2)), "الهدف"
             if k >= last or (flip and flip(k + 1)):
-                return (k, max(0., round(min(o, cl) - w - .004, 2))), "الوقت" if k >= last else "انقلب"
+                return (k, max(0., round(o - w - .004, 2))), "الوقت" if k >= last else "انقلب"
             peak = max(peak, cl - w)
             for up, keep, part in steps or ():
                 if peak >= px * (1 + up):

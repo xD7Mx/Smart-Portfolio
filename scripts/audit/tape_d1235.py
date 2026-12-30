@@ -172,7 +172,7 @@ c.k = 31
 hid = c.last(NAME) == 1.0 and len(c.bars("SPY")) == 31 and len(c.bars(NAME)) == 31 and c.hm == "10:32" and c.close("SPY") == stock[-1][4]
 desk = S.Desk(250., 2.29)
 t = desk.play(c, NAME, 1.15, 1, (((.30, .10, 0.), (.50, .25, 0.)), None, None, "15:50"))
-want = 1.13                                                            # أغلى طرفَي الشمعة 1.12 ونصفُ فارقٍ إلى السنت الأعلى
+want = 1.11                                                            # أوّلُ تداولٍ في الشمعة التالية 1.10 ونصفُ فارقٍ إلى السنت الأعلى
 sold = 1.08                                                            # حُفظ 25٪ ⇐ 1.41، وفُتحت الشمعةُ عند 1.10 فبِيع بأوّل طلبٍ بعدها
 check(hid and t and t["px"] == want and t["in"] == "10:34" and t["sold"] <= 1.10 and abs(t["sold"] - sold) < .011 and t["why"] == "حُفظ الربح"
       and abs(t["net"] - round((t["sold"] - want) * 100 - 4.58, 2)) < .011,
