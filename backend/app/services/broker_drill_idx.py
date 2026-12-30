@@ -77,7 +77,7 @@ def view() -> dict | None:
         return None
     d = load()
     return {"clean": d["clean"], "need": NEED, "nights": len(d["nights"]), "need_nights": NIGHTS, "done": bool(d["done"]), "why": d["why"], "cmp": EX.brief(d["rows"]),
-            "rows": [{"k": r["k"] * 10, "exp": r["exp"], "state": "refused" if r["state"] == "missed" and r.get("miss") == "refused" else r["state"], "est": EX.est(r), "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"]) if r["date"] == d["rows"][-1]["date"]]}
+            "rows": [{"k": r["k"] * 10, "date": r["date"], "exp": r["exp"], "state": "refused" if r["state"] == "missed" and r.get("miss") == "refused" else r["state"], "est": EX.est(r), "px": r.get("px"), "paid": r.get("paid"), "pl": r.get("pl")} for r in reversed(d["rows"]) if r["date"] == d["rows"][-1]["date"]]}
 
 
 def _open(d: dict) -> list[dict]:

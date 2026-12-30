@@ -179,7 +179,7 @@ export type Sleeves = { on: boolean; paused: boolean; why: string | null; last_e
 export type DrillIdx = { clean: number; need: number; nights: number; need_nights: number; done: boolean; why: string | null;
   cmp: { sent: number; filled: number; refused: number; unfilled: number; settled: number; theory: number; actual: number; fee: number; live: number; late: number;
     dev: { mean: number; p50: number; p90: number } | null; by: { date: string; sent: number; filled: number; done: boolean; theory: number; actual: number; dev: number | null }[] } | null;
-  rows: { k: number; exp: string; state: string; est: number; px: number | null; paid: number | null; pl: number | null }[] };
+  rows: { k: number; date?: string; exp: string; state: string; est: number; px: number | null; paid: number | null; pl: number | null }[] };
 /* ‏D1131: صيدُ العقود الرخيصة بالرادار — ما أُغلق وما ربح منه وبكم، وآخرُ العقود: ثمنُها وما بِيعت به للسهم الواحد */
 export type HuntView = { n: number; wins: number; pl: number; off?: string | null;   // ‏D1175: يومَ أُوقف شراؤه
   rows: { date: string; sym: string; type: string; strike: number; expiry: string; state: string; px: number | null; out: number | null; end?: boolean; pl: number | null }[] };

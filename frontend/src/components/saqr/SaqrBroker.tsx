@@ -129,7 +129,7 @@ function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: n
         {c.by.map(b => (
           <li key={b.date} className="bk-row flat">
             <span><b>{dayMonth(b.date)}</b><small>نُفّذ <Num v={`${b.filled}`} /> من <Num v={`${b.sent}`} />{b.dev != null && <> · متوسط الانحراف <Num v={susd(b.dev)} /></>}</small></span>
-            <span className="e">{b.done ? <><b className={tone(b.actual)}><Num v={susd(b.actual)} /></b><small>النظري <Num v={susd(b.theory)} /></small></> : <small>بانتظار الحسم</small>}</span>
+            <span className="e">{b.done ? <><b className={tone(b.actual)}><Num v={susd(b.actual)} /></b><small>النظري <Num v={susd(b.theory)} /></small></> : <small>النتيجة بعد إغلاق الجلسة</small>}</span>
           </li>
         ))}
       </ul>
@@ -139,23 +139,25 @@ function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: n
 function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <section className="bk-panel" data-role="sqb-drill-idx">
-      <header className="su-h"><h3>امتحان العقد اليومي</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
+      <header className="su-h"><h3>امتحان عقود المؤشر</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
       <ol className="su-steps bk-steps many" aria-hidden>{Array.from({ length: d.need }, (_, i) => <li key={i} className={i < d.clean ? "on" : ""} />)}</ol>
       <p className="su-note" data-role="sqb-nights-n">الليالي المكتملة <Num v={`${d.nights}`} /> من <Num v={`${d.need_nights}`} /></p>
-      {d.rows.length > 0 && (
+      {d.rows.length > 0 && <>
+        {/* ‏D1260: أوامرُ أيّ ليلةٍ هي، فلا تلتبس بصفقة اليوم */}
+        {d.rows[0].date && <h4 className="su-h4" data-role="sqb-nights-h">أوامر مساء {dayMonth(d.rows[0].date)}</h4>}
         <ul className="bk-rows" data-role="sqb-nights">
           {d.rows.map(r => (
             <li key={`${r.exp}-${r.k}`} className="bk-row" data-state={r.state}>
               <Idx />
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
                 <small>جلسة {dayMonth(r.exp)}</small>{r.px != null && <small>الكلفة <Num v={usd(r.px * 100)} /> والمحسوبة <Num v={usd(r.est * 100)} /></small>}</span>
-              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : r.state === "held" ? <><b className="bk-st">اشتُري</b><small>{NIGHT.held}</small></> : <small>{NIGHT[r.state]}</small>}</span>
             </li>
           ))}
         </ul>
-      )}
+      </>}
       {d.cmp && <Compare c={d.cmp} usd={usd} susd={susd} />}
-      <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
+      <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "أوامر تجريبية قبيل كل إغلاق، مستقلة عن المضاربة اليومية. في كل أمر عقدان على S&P 500، وتُعرف نتيجته بعد إغلاق الجلسة التالية."}</p>
     </section>
   );
 }

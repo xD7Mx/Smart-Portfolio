@@ -105,7 +105,8 @@ export function TradeDeal({ p, ccy, children, ...more }: { p: SPos | SClosed; cc
 /* ══ أوامرُ الخطط ليلةً ليلة ══ */
 
 type Night = FastView["rows"][number];
-export const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "بانتظار الحسم", missed: "لم يُشترَ", refused: "رُفض", lost: "ليس في الحساب", done: "حُسم" };
+/* ‏D1260 (المالك 2026-12-30: «وجدت البعض رفض والبعض بانتظار الحسم ولا أعرف ماذا يقصد»): ما حدث وما يُنتظر، بلا مصطلح */
+export const NIGHT: Record<string, string> = { retry: "قيد الإرسال", sent: "في السوق", held: "نتيجته بعد الإغلاق", missed: "لم يُشترَ", refused: "رفضه الوسيط", lost: "ليس في الحساب", done: "حُسم" };
 const WHY = { strong: "ليلة إشارة", dip: "بعد تراجع السوق" } as const;
 const GOES = new Set(["retry", "sent"]);
 
