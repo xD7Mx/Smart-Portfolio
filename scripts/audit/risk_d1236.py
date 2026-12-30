@@ -9,7 +9,7 @@
   ٣ الوقفُ يبيع عنده لا قبله ولو ثبتت الجهة، والمتحرّكُ والهدفُ كذلك، والنتيجةُ واحدةٌ في الموضعين
   ٤ وما اشتُري يُباع بما كان عليه إعدادُه عند شرائه، وصفقةٌ من قبلها بلا وقفٍ لا يبيعها وقف
   ٥ الإعدادُ: ما يُقبل وما يُرفض، ويبقى مع محفظةٍ جديدة، ولا يقرؤه الامتحان
-  ٦ الأهدافُ الثلاثةُ ومحطّاتُها، ومتى بُلغ هدفٌ ظهر ما بعده
+  ٦ الأهدافُ الثلاثةُ ومحطّاتُها — و‏D1237 (المالك: «احذف هدف الأسبوع وهدف اليوم وهدف الشهر وخلي تبويب الأهداف… قابلاً لتعديل الاسم والرقم»): اسمُ كلّ هدفٍ ورقمُه بيده
 """
 import asyncio
 import copy  # noqa: F401 — يقرؤه الحسابُ الوهميُّ
@@ -147,15 +147,31 @@ exam = src("backend/app/services/broker_drill_idx.py") + src("backend/app/servic
 check(not bad and who == ["saqr_day.py", "saqr_trader.py"] and "saqr_day" not in exam, "٥ب وهو لمحفظة صقر المتّصلة بالحساب التجريبيّ وحدَها، ولا يقرؤه الامتحان", (bad, who))
 
 # ٦ الأهداف
-got = {x: T.marks(x) for x in (250.0, 9999.0, 10000.0, 250000.0, 5e6)}
-g = T.goals(book(250.0))["total"]
-check([v["n"] for v in got.values()] == [1, 1, 2, 3, 3] and got[250.0]["marks"] == [3000, 5000, 10000] and got[10000.0]["marks"] == [30000, 50000, 100000] and got[5e6]["marks"] == [300000, 500000, 1000000]
-      and g["n"] == 1 and g["marks"] == [3000, 5000, 10000] and (g["next"], g["value"]) == (30, 325.0), "٦ الأوّلُ 10,000 ثمّ 100,000 ثمّ 1,000,000$ بمحطّتين قبل كلٍّ منها، وأقربُ درجةٍ معها", got)
+st, bad = book(250.0), []
+own = T.goals(st)["aims"]
+said = T.apply_settings(st, {"aims": [{"name": "  سيارة   جديدة ", "amount": "5000"}, {"name": "", "amount": 20000}, {"name": "بيت", "amount": 300000}]})
+mine = T.goals(st)["aims"]
+for x in ([], [{"name": "أ", "amount": 5000}], "x", [{"name": "أ" * 25, "amount": 50}] * 3, *([{"name": "أ", "amount": n}] * 3 for n in (9, -5, 0, None, True, "x", 1.5, 10**9 + 1, "٥٠٠"))):
+    try:
+        T.apply_settings(st, {"aims": x})
+        bad.append(x)
+    except ValueError:
+        pass
+kept = T.goals(st)["aims"] == mine
+back, sa = T.apply_settings(st, {"aims": None}) and T.goals(st)["aims"] == own, T.fresh(1000.0, True, "sa")
+try:
+    T.apply_settings(sa, {"aims": None})
+    bad.append("sa")
+except ValueError:
+    pass
+check([(a["name"], a["amount"], a["marks"]) for a in own] == [("الهدف الأول", 10000, [3000, 5000, 10000]), ("الهدف الثاني", 100000, [30000, 50000, 100000]), ("الهدف الثالث", 1000000, [300000, 500000, 1000000])], "٦ أهدافُ كشفه الثلاثةُ معاً، بمحطّتين قبل كلٍّ منها", own)
+check([(a["name"], a["amount"], a["marks"][0]) for a in mine] == [("سيارة جديدة", 5000, 1500), ("الهدف الثاني", 20000, 6000), ("بيت", 300000, 90000)] and said == ["الأهداف: سيارة جديدة 5,000$، الهدف الثاني 20,000$، بيت 300,000$"] and not bad and kept and back,
+      "٦ب ‏D1237 وكلُّ هدفٍ يُعدَّل اسمُه ورقمُه، والمرفوضُ لا يغيّر شيئاً، وتعود إلى أصلها", (mine, bad, kept, back))
 
 # ٧ الواجهة
 ui, us, br, home = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrSettings", "SaqrUs", "SaqrBroker", "SaqrHome"))
 opts = [f"opts: {[n for n in x if n]}" for x in (DY.SIZES, DY.CUTS, DY.TRAILS, DY.AIMS)]
-check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and "opts: [1, 2, 3, 4, 5, 6]" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "t.marks" in home,
+check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and "opts: [1, 2, 3, 4, 5, 6]" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "الأسبوع" not in home[home.index("function Aim("):home.index("export function Weeks")] and "edit={owner}" in home,
       "٧ بطاقةٌ واحدةٌ في إعدادات محفظة صقر وحساب الوسيط، بخيارات الخادم نفسِها", opts)
 
 print("\n" + ("✘ سقط الحارس" if fail else "✔ إدارةُ المخاطر: تلقائيّةٌ وتُعدَّل، ومبلغُ الصفقة وخسارتُها وهدفُها كما في كشف المالك، والوقفُ والمتحرّكُ والهدفُ تبيع عندها، والأهدافُ الثلاثةُ بمحطّاتها."))

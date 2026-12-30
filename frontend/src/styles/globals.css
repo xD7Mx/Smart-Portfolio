@@ -6007,7 +6007,6 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-val { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; }
 .su-val-m, .su-val-n { display: flex; flex-direction: column; gap: 1px; }
 .su-val-m b { font-size: 40px; font-weight: 900; color: var(--ink); line-height: 1.12; } .su-val-n b { font-size: 19px; font-weight: 800; color: var(--ink); }
-/* سلّمُ الأهداف: الدرجةُ التالية تمتلئ وما بعدها ينتظر، وآخرُه يذوب لأنّه لا ينتهي */
 /* ‏D1106: كشفُ الحساب — الفترةُ بضغطة، وما صدر منه صفوفٌ تُفتح */
 .su-st { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 18px; } .su-st-p { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 2px; }
 .su-st-p button { min-height: 40px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 11px; background: none; font-size: 13.5px; font-weight: 700; color: var(--ink-muted); cursor: pointer; transition: border-color .24s ease, color .24s ease, background-color .24s ease; }
@@ -6019,15 +6018,18 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-st-r span { min-width: 0; } .su-st-r b { font-size: 14.5px; font-weight: 800; } .su-st-r small { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); } .su-st-r > svg { color: var(--ink-muted); transition: transform .24s ease; } .su-st-r:hover > svg { transform: translateX(-3px); }
 @media (min-width: 640px) { .su-st-p { grid-template-columns: repeat(4, minmax(0, 1fr)); } .su-st-n, .su-st-f { max-width: 460px; } .su-st-go { align-self: flex-start; min-width: 190px; } }
 @media (prefers-reduced-motion: reduce) { .su-st-r { animation: none; } .su-st-p button, .su-st-r > svg { transition: none; } }
-.su-goals { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; } .su-goals .su-note { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+/* ‏D1236 · ‏D1237: أهدافُ المالك — اسمُه ورقمُه، والقلمُ يفتح حقليه، ومحطّاتُه تمتلئ */
+.su-goals { display: flex; flex-direction: column; gap: 22px; padding-bottom: 18px; } .su-aim { display: flex; flex-direction: column; min-width: 0; }
+.su-aim header { display: flex; align-items: center; gap: 4px; min-height: 34px; margin-bottom: 6px; color: var(--ink); } .su-aim h4 { font-size: 15px; font-weight: 900; min-width: 0; overflow-wrap: anywhere; } .su-aim header > b { margin-inline-start: auto; font-size: 15px; font-weight: 900; }
+.su-aim-p { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--ink-muted); cursor: pointer; transition: color .24s ease, background-color .24s ease; } .su-aim-p:hover, .su-aim[data-edit="1"] .su-aim-p { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 10%, transparent); } .su-aim-p:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.su-aim-f { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.22,.8,.26,1); } .su-aim[data-edit="1"] .su-aim-f { grid-template-rows: 1fr; } .su-aim-f > div { min-height: 0; overflow: hidden; visibility: hidden; opacity: 0; transition: visibility .32s, opacity .28s ease; } .su-aim[data-edit="1"] .su-aim-f > div { visibility: inherit; opacity: 1; }
+.su-aim-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 3px 3px 14px; } .su-aim-g label { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .su-aim-g .sp-in { width: 100%; min-height: 40px; text-align: right; } .su-aim-g > span, .su-aim-g > p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .su-rungs { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.su-aim { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; color: var(--ink); } .su-aim b { font-weight: 900; } .su-rungs li[data-done] b { color: var(--pos-ink); }   /* ‏D1236 */
-.su-rungs li { display: flex; flex-direction: column; gap: 6px; text-align: right; min-width: 0; } .su-rungs li > i, .su-goal-b { display: block; height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; }
-.su-rungs li > i > i, .su-goal-b > i { display: block; height: 100%; border-radius: inherit; background: var(--pos-ink); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
-.su-rungs b { font-size: 13px; font-weight: 700; color: var(--ink-muted); } .su-rungs li[data-next] b { font-size: 17px; font-weight: 900; color: var(--ink); line-height: 1.15; } .su-rungs li { justify-content: flex-start; }
-.su-goals2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin-top: 4px; } .su-goals2 [data-k="day"] { grid-column: 1 / -1; }
-.su-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; align-content: start; gap: 6px 10px; min-width: 0; } .su-goal-t { font-size: 15px; font-weight: 900; color: var(--ink); }
-.su-goal-b { grid-column: 1 / -1; height: 6px; } .su-goal-n { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .su-goal-n b { font-weight: 800; color: var(--ink); } .su-goal-n b.pos { color: var(--pos-ink); } .su-goal-n b.neg { color: var(--neg-ink); }
+.su-rungs li { display: flex; flex-direction: column; gap: 6px; text-align: right; min-width: 0; } .su-rungs li > i { display: block; height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; }
+.su-rungs li > i > i { display: block; height: 100%; border-radius: inherit; background: var(--pos-ink); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.su-rungs b { font-size: 13px; font-weight: 700; color: var(--ink-muted); } .su-rungs li[data-next] b { font-size: 15px; font-weight: 900; color: var(--ink); line-height: 1.3; } .su-rungs li[data-done] b, .su-aim[data-done] header > b { color: var(--pos-ink); }
+@media (min-width: 640px) { .su-aim-g { max-width: 460px; } }
+@media (prefers-reduced-motion: reduce) { .su-aim-f, .su-aim-f > div, .su-aim-p { transition: none; } }
 .su-hit { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; color: var(--pos-ink); }
 /* ‏D1179: ما تحقّق من هدف الأسبوع وما بقي — لا يُفصل لفظٌ عن مبلغه حين يضيق السطر */
 .sqb-cvd2 dd .sqb-aim { display: flex; flex-wrap: wrap; gap: 0 8px; }
@@ -6118,7 +6120,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 @media (prefers-reduced-motion: reduce) {
   .su-stamp, .su-stop, .su-waves circle, .su-tip .halo, .su-say, .su-core::before, .su-mini i, .su-strip-t, .su-pane, .su-curve-b svg, .su-curve .end, .su-weeks .bar i, .su-pos,
   .su-heart .sqe.rich.live .sqe-heart, .su-heart .sqe.rich.live .sqe-aura, .su-heart .sqe.rich.live[data-beat] .sqe-heart { animation: none; }
-  .duo-i, .su-fill, .su-tip, .su-gem, .su-core, .su-hw-f, .su-hw-s, .su-ink, .su-fold-i, .su-row-i, .su-fold-b, .su-det, .su-away > i > i, .su-goal-b > i, .su-rungs li > i > i, .su-nav button, .su-ib, .su-openrow .su-go { transition: none; }
+  .duo-i, .su-fill, .su-tip, .su-gem, .su-core, .su-hw-f, .su-hw-s, .su-ink, .su-fold-i, .su-row-i, .su-fold-b, .su-det, .su-away > i > i, .su-rungs li > i > i, .su-nav button, .su-ib, .su-openrow .su-go { transition: none; }
 }
 
 /* ══ ‏D1127 حسابُ الوسيط ══ (المالك 2026-12-23: «شاشة الوسيط غير جميلة، أعد تصميمها بشكل احترافي وجميل»)

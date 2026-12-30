@@ -1,11 +1,14 @@
 /* ══ ‏D1104 «المحفظة» في صقر الأمريكيّ ══ (المالك 2026-12-22: «واجهةٌ بسيطةٌ جديدةٌ ونظيفةٌ وواضحة» و«لا يكاد يمرّ يومٌ أو نهايةُ أسبوعٍ إلا وبنسبةٍ
    خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ صفقةُ اليوم ببطاقتها، ثمّ منحناها ولونُ كلّ أسبوعٍ بعائده.
    ‏D1232 (المالك 2026-12-30: «أعد تصميم محفظة صقر وخليها محفظة بواجهة أبسط»): والأهدافُ والأرقامُ مطويّتان، ومقارنةُ الخطط خرجت إلى الأرشيف. */
-import { useMemo, type ReactNode } from "react";
-import { Banknote, Check, PieChart, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banknote, Check, Pencil, PieChart, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
 import { TradeDeal } from "./SaqrDeal";
 import Fold from "./SaqrFold";
-import { money, smoney, spct, dday, nyDay, tone, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
+import { marketApi } from "../../services/api";
+import { latin } from "../../lib/symbols";
+import { money, smoney, spct, dday, nyDay, tone, type SaqrState, type SAim, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
@@ -36,40 +39,41 @@ export function SuCurve({ pts, base }: { pts: [string, number][]; base: number }
   );
 }
 
-const up = (v: number) => `+${v.toLocaleString("en-US")}%`;
-/** نصيبُ ما تحقّق بين آخر درجةٍ بُلغت والتي تليها */
-const filled = (g: SGoal) => (g.pct == null ? 0 : Math.max(0, Math.min(1, (g.pct - g.was) / (g.next - g.was))) * 100);
-const Hit = ({ v }: { v: number }) => <span className="su-hit"><Check size={13} aria-hidden /> تحقّق <Num v={up(v)} /></span>;
-
-const NTH = ["الهدف الأول", "الهدف الثاني", "الهدف الثالث"];
-/** سلّمُ الأهداف: أقربُ درجةٍ (المالك 2026-12-22: «تبدأ من ‎+30٪…») ثمّ محطّاتُ هدفه بالدولار من كشفه (‏D1236: ‏10,000 ثمّ 100,000 ثمّ 1,000,000$)، وتحته هدفا أسبوعها
-    وشهرها (‏D1144) وهدفُ صفقة يومها. ومتى بُلغ هدفٌ ظهر الذي بعده وحدَه */
-export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
-  const usd = money(ccy), t = g.total;
-  const one = (k: "week" | "month" | "day", x: SGoal, name: string, txt: ReactNode) => (
-    <div className="su-goal" data-role="su-goal" data-k={k} data-was={x.was}>
-      <span className="su-lab">{name}</span><b className="su-goal-t"><Num v={x.value != null ? usd(x.value) : up(x.next)} /></b>
-      <i className="su-goal-b" aria-hidden><i style={{ width: `${filled(x)}%` }} /></i>
-      <span className="su-goal-n">{txt}{x.left != null && <span>يبقى <Num v={usd(x.left)} /></span>}{x.was > 0 && <Hit v={x.was} />}</span>
-    </div>
-  );
-  const eq = t.value != null && t.left != null ? t.value - t.left : null, marks = (t.marks || []).map(v => ({ v, at: eq == null ? 0 : Math.min(1, eq / v) * 100 }));
-  const near = t.value != null && !(marks.some(m => m.at < 100 && m.v <= t.value!)) ? [{ v: t.value, at: filled(t) }] : [], next = near.length ? near[0].v : marks.find(m => m.at < 100)?.v;
-  const now = (x: SGoal, of: string) => <span><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b> {of}</span>;
+/* ‏D1237 (المالك 2026-12-30): «احذف هدف الأسبوع وهدف اليوم وهدف الشهر، وخلي تبويب الأهداف بنفس التصميم قابلاً لتعديل الاسم والرقم، ولم أجد فيه إلا الهدف الأول» —
+   أهدافُه الثلاثةُ معاً، لكلٍّ اسمُه ورقمُه ومحطّتان قبله، والقلمُ يفتح حقليه تحت عنوانه */
+function Aim({ a, eq, next, usd, put }: { a: SAim; eq: number; next?: number; usd: (v: number) => string; put?: (x: { name: string; amount: string }) => Promise<unknown> }) {
+  const [open, setOpen] = useState(false), [name, setName] = useState(a.name), [num, setNum] = useState(`${a.amount}`);
+  const save = useMutation({ mutationFn: () => put!({ name, amount: num }), onSuccess: () => setOpen(false) });
+  const toggle = () => { if (!open) { setName(a.name); setNum(`${a.amount}`); save.reset(); } setOpen(!open); };
   return (
-    <Fold title="الأهداف" role="su-aims" note={<span data-role="su-goal-left">{t.was > 0 && <Hit v={t.was} />}{eq != null && next != null && <>يبقى <Num v={usd(next - eq)} /> حتى <Num v={usd(next)} /></>}</span>}>
-      <div className="su-goals" data-role="su-goals" data-was={t.was}>
-      {t.n != null && marks.length > 0 && <header className="su-aim" data-role="su-aim" data-n={t.n}><b>{NTH[t.n - 1]}</b><b><Num v={usd(marks[marks.length - 1].v, 0)} /></b></header>}
-      <ol className="su-rungs" data-role="su-rungs" aria-label="محطات الهدف">
-        {[...near, ...marks].sort((a, b) => a.v - b.v).map(x => <li key={x.v} data-role="su-rung" data-next={x.v === next ? "1" : undefined} data-done={x.at >= 100 ? "1" : undefined}>
-          <i aria-hidden><i style={{ width: `${x.at}%` }} /></i><b><Num v={usd(x.v, 0)} /></b></li>)}
+    <section className="su-aim" data-role="su-aim" data-edit={open ? "1" : "0"} data-done={eq >= a.amount ? "1" : undefined}>
+      <header><h4>{a.name}</h4>
+        {put && <button type="button" className="su-aim-p" aria-label={`تعديل ${a.name}`} aria-expanded={open} onClick={toggle} data-role="su-aim-edit"><Pencil size={15} aria-hidden /></button>}
+        <b data-role="su-aim-v"><Num v={usd(a.amount)} /></b></header>
+      {put && <form className="su-aim-f" onSubmit={e => { e.preventDefault(); if (open && num && !save.isPending) save.mutate(); }} data-role="su-aim-form"><div><div className="su-aim-g">
+        <label><span className="su-lab">الاسم</span><input className="sp-in" type="text" dir="auto" maxLength={24} value={name} onChange={e => setName(e.target.value)} data-role="su-aim-name" /></label>
+        <label><span className="su-lab">الرقم</span><input className="sp-in" type="text" inputMode="numeric" dir="ltr" value={num} onChange={e => setNum(latin(e.target.value).replace(/\D/g, "").slice(0, 10))} data-role="su-aim-num" /></label>
+        <span><button type="submit" className="btn-primary sq-btn" disabled={save.isPending || !num} data-role="su-aim-save"><Check size={14} aria-hidden /> حفظ</button>
+          <button type="button" className="btn-ghost sq-btn" onClick={toggle} data-role="su-aim-no">إلغاء</button></span>
+        {save.isError && <p className="sp-err" role="alert" data-role="su-aim-err">{(save.error as any)?.response?.data?.detail || "تعذّر الحفظ، والهدف كما كان."}</p>}
+      </div></div></form>}
+      <ol className="su-rungs" data-role="su-rungs" aria-label={`محطات ${a.name}`}>
+        {a.marks.map((v, k) => <li key={k} data-role="su-rung" data-next={v === next ? "1" : undefined} data-done={eq >= v ? "1" : undefined}>
+          <i aria-hidden><i style={{ width: `${Math.max(0, Math.min(1, eq / v)) * 100}%` }} /></i><b><Num v={usd(v)} /></b></li>)}
       </ol>
-      <div className="su-goals2">
-        {one("week", g.week, "هدف الأسبوع", now(g.week, "هذا الأسبوع"))}
-        {g.month && one("month", g.month, "هدف الشهر", now(g.month, "هذا الشهر"))}
-        {one("day", g.day, "هدف اليوم", g.day.n ? now(g.day, g.day.open ? "على المركز المفتوح" : "على صفقة اليوم") : <span>لا توجد صفقة اليوم</span>)}
-      </div>
-      </div>
+    </section>
+  );
+}
+
+export function Goals({ aims, eq, ccy, edit }: { aims: SAim[]; eq: number; ccy: string; edit?: boolean }) {
+  const qc = useQueryClient(), usd = (v: number) => money(ccy)(v, 0), next = aims.flatMap(a => a.marks).filter(v => v > eq).sort((a, b) => a - b)[0];
+  const put = (i: number) => async (x: { name: string; amount: string }) => {
+    const r = await marketApi.saqrSettings({ aims: aims.map((a, k) => (k === i ? x : { name: a.name, amount: a.amount })) }, "us");
+    qc.setQueryData(["saqr", "us"], r.data.data);
+  };
+  return (
+    <Fold title="الأهداف" role="su-aims" note={next != null && <span data-role="su-goal-left">يبقى <Num v={usd(next - eq)} /> حتى <Num v={usd(next)} /></span>}>
+      <div className="su-goals" data-role="su-goals">{aims.map((a, i) => <Aim key={i} a={a} eq={eq} next={next} usd={usd} put={edit ? put(i) : undefined} />)}</div>
     </Fold>
   );
 }
@@ -102,7 +106,7 @@ export function Weeks({ rows }: { rows: SWeek[] }) {
 /* ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر أيقوناتٍ مثل محفظة الوسيط لإعطاء هويّةٍ بصريةٍ أجمل»): لكلّ رقمٍ أيقونتُه، ولكلّ مركزٍ شعارُ أصله */
 const Fact = ({ I, k, children }: { I: LucideIcon; k: string; children: ReactNode }) => <div><span className="bk-ic" aria-hidden><I size={18} /></span><dt>{k}</dt><dd>{children}</dd></div>;
 
-export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () => void }) {
+export default function SaqrHome({ s, onTrades, owner }: { s: SaqrState; onTrades: () => void; owner?: boolean }) {
   const usd = money(s.ccy), susd = smoney(s.ccy), net = s.equity - s.capital;
   const val = s.positions.reduce((a, p) => a + (p.value || 0), 0), day = nyDay(), sold = s.closed.filter(c => c.day?.startsWith(day));
   return (
@@ -120,7 +124,7 @@ export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () =
       <SuCurve pts={s.equity_curve || []} base={s.capital} />
       <Weeks rows={s.weeks || []} />
       <div className="su-folds">
-        {s.goals && <Goals g={s.goals} ccy={s.ccy} />}
+        {!!s.goals?.aims?.length && <Goals aims={s.goals.aims} eq={s.equity} ccy={s.ccy} edit={owner} />}
         <Fold title="أرقام المحفظة" note={<>النقد <Num v={usd(s.cash)} /></>} role="su-figs">
           <dl className="su-facts su-fic" data-role="su-facts">
             <Fact I={Banknote} k="النقد"><Num v={usd(s.cash)} /></Fact>

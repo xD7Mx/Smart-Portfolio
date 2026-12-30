@@ -55,8 +55,8 @@ export const lotsAr = (n: number, type: "call" | "put", up?: boolean): [string, 
 export const dailyRuns = (s: SaqrState) => !!s.daily && !!s.settings?.fwd && s.acct !== "live" && !s.replay;
 export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
-export type SGoal = { pct: number | null; was: number; next: number; value?: number | null; left?: number | null; steps?: number[]; n?: number; open?: boolean; marks?: number[] };
-export type SGoals = { total: SGoal; week: SGoal; month?: SGoal; day: SGoal };
+export type SAim = { name: string; amount: number; marks: number[] };        // ‏D1237
+export type SGoals = { aims?: SAim[] };
 /* ‏D1104: عائدُ كلّ أسبوعٍ من عمر المحفظة كما يحسبه الخادم (بلا أثر الإيداع والسحب) */
 export type SWeek = { from: string; to: string; pct: number | null; pl: number; now?: boolean };
 /* ‏D1026: بطاقةُ ترشيحٍ من قاعدة الاتّجاه — دُخلت أو كانت فوق حدّ الصفقة */

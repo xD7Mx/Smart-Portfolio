@@ -41,7 +41,7 @@ if base:
     say(all(x in text for x in ("su-side", "su-archive", "sqb-archive", "sj-deal", "المضاربة اليومية", "تنبيهات الراصد")) and not any(x in text for x in ("su-pick", "الترشيحات قبل الجلسات", "راصد العقود", "الجاهزية للحساب الأساسي")),
         "محفظةُ صقر الجديدةُ في الواجهة المنشورة: جهةُ السوق، وبطاقةُ الصفقة المشتراة وحدَها، والأرشيف (‏D1232)")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
-    say(all(x in text for x in ("إدارة المخاطر", "الوقف المتحرك", "عدد العقود", "sq-risk", "su-aim")), "وإدارةُ المخاطر بعدد العقود، والأهدافُ الثلاثة في الواجهة المنشورة (‏D1233 · ‏D1236)")
+    say(all(x in text for x in ("إدارة المخاطر", "الوقف المتحرك", "عدد العقود", "sq-risk", "su-aim-edit")) and "su-goals2" not in text, "وإدارةُ المخاطر بعدد العقود، والأهدافُ الثلاثةُ تُعدَّل في الواجهة المنشورة (‏D1233 · ‏D1236 · ‏D1237)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP
@@ -77,7 +77,7 @@ try:
     n = ((T.view("us") or {}).get("settings") or {}).get("lots", "غائب")
     say(n is None or n in range(1, 7), "وعددُ العقود في إعدادات محفظة صقر (‏D1233)", "تلقائي" if n is None else n)
     k = (T.view("us") or {}).get("daily", {}).get("risk") or {}
-    say(k.get("amount", 0) > 0 and k.get("loss", 0) > 0 and set(k.get("auto") or {}) == {"size", "cut", "trail"} and len(((T.view("us") or {}).get("goals") or {}).get("total", {}).get("marks") or []) == 3, "وحاسبةُ الصفقة ومحطّاتُ الهدف تصلان الشاشة (‏D1236)", k)
+    say(k.get("amount", 0) > 0 and k.get("loss", 0) > 0 and set(k.get("auto") or {}) == {"size", "cut", "trail"} and len(((T.view("us") or {}).get("goals") or {}).get("aims") or []) == 3, "وحاسبةُ الصفقة والأهدافُ الثلاثة تصلان الشاشة (‏D1236 · ‏D1237)", k)
     from app.scheduler import scheduler as S
     say(callable(getattr(S, "_saqr_plans", None)) and callable(getattr(S, "_goal_plan", None)) and callable(getattr(S, "_big_plan", None)) and callable(getattr(S, "_buy_plan", None)) and callable(getattr(S, "_pick", None)), "والخطواتُ في أعمال المجدول")
     say(callable(getattr(S, "job_day_trade", None)), "ومهمّةُ المضاربة اليومية في المجدول")

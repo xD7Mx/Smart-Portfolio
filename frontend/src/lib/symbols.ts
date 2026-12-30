@@ -5,7 +5,7 @@
 import { toOcc } from "./options";
 
 const AR_DIGITS = /[٠-٩]/g;
-const latin = (s: string) => s.replace(AR_DIGITS, d => String(d.charCodeAt(0) - 0x0660));
+export const latin = (s: string) => s.replace(AR_DIGITS, d => String(d.charCodeAt(0) - 0x0660));
 
 export function normalizeSymbol(raw: string): string | null {
   let s = latin(String(raw || "")).trim();

@@ -104,7 +104,7 @@ PROFILES = {
 }
 # ‏D771 (المالك 2026-11-20): «لا نختار إلا طويلَ المدى… أبغاه يشتغل مثل السكرتير يطلع لي العقود وأنا أختار… وزرٌ أوقف التداولَ الآليّ… بالميزانية
 # التي نحدّدها 150»: فالأمريكيُّ متوازنٌ طويلُ الأجل، وميزانيةُ العقد 150، والتداولُ الآليُّ موقوفٌ حتى يشغّله المالك (وإن شغّله فمن القائمة وحدها)
-US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None, "size": None, "cut": None, "trail": None, "aim": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
+US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None, "size": None, "cut": None, "trail": None, "aim": None, "aims": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
 _LOCK = asyncio.Lock()
 _JOB = {"on": False, "msg": "", "at": None}
 
@@ -415,6 +415,11 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
                 new[k] = n if n is None else int(n)
                 done.append(f"{name}: {say(new[k])}")
         c.update(new)
+    if "aims" in upd:                                                # ‏D1237 (المالك 2026-12-30: «وخلي تبويب الأهداف بنفس التصميم قابل لتعديل الاسم والرقم»)
+        if st.get("market", "us") != "us":
+            raise ValueError("الأهداف في محفظة صقر الأمريكية.")
+        c["aims"] = _aims_in(upd["aims"])
+        done.append("الأهداف: " + "، ".join(f"{n} {a:,}$" for n, a in c["aims"] or AIMS))
     if upd.get("day") is not None:                           # ‏D1114: اتّجاهُ اليوم — تجربةٌ لمحفظة التجارب وحدها
         if st.get("market") != "lab":
             raise ValueError("اتجاه اليوم تجربةٌ في محفظة التجارب وحدها.")
@@ -2760,13 +2765,31 @@ def rung(pct: float | None, n: int = 1, first: tuple = ()) -> tuple[int, list[in
                 return was, up
 
 
-MARKS, AIMED = (3000, 5000, 10000), 3                       # ‏D1236 (كشفُ المالك 2026-12-30): الهدفُ الأوّل 10,000$ والثاني 100,000$ والثالث 1,000,000$، ومحطّتان قبل كلٍّ منها
+# ‏D1236 · ‏D1237 (كشفُ المالك 2026-12-30، ثمّ: «قابل لتعديل الاسم والرقم»): أهدافُه الثلاثةُ حتى يغيّرها، ومحطّتان قبل كلٍّ منها كما في كشفه (3,000 و5,000 من 10,000)
+AIMS, STOPS = (("الهدف الأول", 10_000), ("الهدف الثاني", 100_000), ("الهدف الثالث", 1_000_000)), (30, 50, 100)
+AIM_NAME, AIM_FROM, AIM_TO = 24, 10, 1_000_000_000
 
 
-def marks(eq: float) -> dict:
-    """هدفُ المالك الذي تسير إليه المحفظة الآن ومحطّاتُه بالدولار — ومتى بُلغ ظهر الذي بعده."""
-    n = next((i for i in range(AIMED) if eq < MARKS[-1] * 10 ** i), AIMED - 1)
-    return {"n": n + 1, "marks": [x * 10 ** n for x in MARKS]}
+def aims(st: dict) -> list[dict]:
+    """أهدافُ المالك باسمها ورقمها، ومحطّاتُ كلٍّ منها بالدولار."""
+    return [{"name": n, "amount": a, "marks": [round(a * x / 100) for x in STOPS]} for n, a in plain(st).get("aims") or AIMS]
+
+
+def _aims_in(rows) -> list | None:
+    """ما كتبه المالك من أهدافه — والاسمُ الفارغُ يعود إلى أصله، و‏None يعيدها كلَّها."""
+    if rows is None:
+        return None
+    if not isinstance(rows, list) or len(rows) != len(AIMS) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError(f"الأهداف {len(AIMS)}: لكلٍّ اسمٌ ورقم.")
+    out = []
+    for r, (own, _) in zip(rows, AIMS):
+        name, n = " ".join("".join(x if x.isprintable() else " " for x in str(r.get("name") or "")).split()) or own, r.get("amount")
+        if len(name) > AIM_NAME:
+            raise ValueError(f"اسم الهدف حتى {AIM_NAME} حرفاً.")
+        if isinstance(n, bool) or not (str(n).isascii() and str(n).isdigit()) or not AIM_FROM <= int(n) <= AIM_TO:
+            raise ValueError(f"رقم الهدف بين {AIM_FROM}$ و{AIM_TO:,}$.")
+        out.append([name, int(n)])
+    return out
 
 
 def week_goal(pct: float | None) -> tuple[float, float]:
@@ -2795,7 +2818,7 @@ def goals(st: dict, now: datetime | None = None) -> dict:
     done = [c for c in st.get("closed") or [] if c.get("cost") and datetime.fromisoformat(c["closed"]).astimezone(NY).date() == today]
     rows = done or [{"pl": mark_of(p) - p["cost"], "cost": p["cost"]} for p in st["positions"] if p.get("cost")]
     was, up = rung(d := round(sum(x["pl"] for x in rows) / sum(x["cost"] for x in rows) * 100, 2) if rows else None)
-    return {"total": {**line(twr(st) or 0.0, 6), **marks(eq)}, "week": line(wk[-1]["pct"] if wk else 0.0, week=True), "month": line(weeks(st, now, monthly=True)[0]["pct"], 1, MONTH_FIRST),
+    return {"aims": aims(st), "total": line(twr(st) or 0.0, 6), "week": line(wk[-1]["pct"] if wk else 0.0, week=True), "month": line(weeks(st, now, monthly=True)[0]["pct"], 1, MONTH_FIRST),
             "day": {"pct": d, "was": was, "next": up[0], "n": len(rows), "open": bool(rows) and not done}}
 
 

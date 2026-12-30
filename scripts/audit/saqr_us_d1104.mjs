@@ -69,8 +69,8 @@ const ST = (m, mode, set) => {
   if (m === "sa") return { ...base, positions: [], closed: [], n_closed: 0, settings: { hi52: true }, path_caps: { hi52: { full: 10000, mode: "scale" } } };
   return { ...base, dip: dipM(mode), rng: rngM(mode), sleeves: { on: true, paused: false, why: null, last_err: null, main: { sent: 0, filled: 0, unfilled: 0, closed: 0, wins: 0, pl: 0, open: 0, slip: [] }, labs: {}, drill: { clean: 0, need: 10, done: false, why: null }, plans: EXEC }, plans: mode === "gated" ? GATED : PLANS,
     weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: -13.33, pl: -133.3 }, { from: "2026-12-21", to: "2026-12-25", pct: many ? 59.9 : 0, pl: 0, now: true }],
-    goals: many ? { total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000], n: 1, marks: [3000, 5000, 10000] }), week: goal(30.2, 21, 33.1, { value: 1416.9, left: 30.9 }), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
-      : { total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500], value: 1300, left: 433.3, n: 1, marks: [3000, 5000, 10000] }), week: goal(0, 0, 10, { value: 953.37, left: 86.67 }), month: goal(-13.33, 0, 8, { value: 1080, left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
+    goals: many ? { aims: [["الهدف الأول", 10000], ["الهدف الثاني", 100000], ["الهدف الثالث", 1000000]].map(([name, amount]) => ({ name, amount, marks: [.3, .5, 1].map(x => amount * x) })), total: goal(38.6, 30, 50, { value: 1500, left: 114, steps: [50, 100, 200, 300, 500, 1000] }), week: goal(30.2, 21, 33.1, { value: 1416.9, left: 30.9 }), month: goal(9.2, 8, 15), day: { pct: 33.1, was: 30, next: 50, n: 1, open: false } }
+      : { aims: [["الهدف الأول", 10000], ["الهدف الثاني", 100000], ["الهدف الثالث", 1000000]].map(([name, amount]) => ({ name, amount, marks: [.3, .5, 1].map(x => amount * x) })), total: goal(-13.33, 0, 30, { steps: [30, 50, 100, 200, 300, 500], value: 1300, left: 433.3 }), week: goal(0, 0, 10, { value: 953.37, left: 86.67 }), month: goal(-13.33, 0, 8, { value: 1080, left: 213.3 }), day: rh ? { pct: 7.03, was: 0, next: 30, n: 1, open: true } : { pct: null, was: 0, next: 30, n: 0, open: false } } };
 };
 /* ‏D1170: خططُ محفظة صقر بسعر السوق، ورصيدُها عند الوسيط متى تداول بها */
 const plan = (key, value, n = 0, wins = 0, o = {}) => ({ key, value, pl: +(value - 250).toFixed(2), n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0, ...o });
@@ -177,11 +177,10 @@ async function main([label, vp, theme]) {
     const q = await inside(page);
     say(q.far <= 126 && q.w >= 0.62 && q.clear >= 6, `${label}: ٢أ الفونيكسُ كلُّه داخل الدائرة بمسافةٍ تسع رفرفتَه، وذيلُه فوق وقت القرار`, JSON.stringify(q));
     const home = await page.evaluate(() => ({ rungs: [...document.querySelectorAll('[data-role="su-rung"]')].map(r => r.textContent.trim() + (r.dataset.next ? "*" : "")).join(" "), left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(),
-      one: [...document.querySelectorAll('[data-role="su-goal"] > .su-lab')].every(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length === 1; }),
-      goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(g => g.dataset.k + ":" + g.textContent.replace(/\s+/g, " ").trim()), wk: [...document.querySelectorAll('[data-role="su-week"]')].map(w => w.dataset.tone).join(), wn: document.querySelector('[data-role="su-weeks-n"]')?.textContent.replace(/\s+/g, " ").trim(),
+      goals: [...document.querySelectorAll('[data-role="su-aim"]')].map(g => g.querySelector("h4").textContent + g.querySelector('[data-role="su-aim-v"]').textContent.trim()).join(), old: document.querySelectorAll('[data-role="su-goal"]').length, wk: [...document.querySelectorAll('[data-role="su-week"]')].map(w => w.dataset.tone).join(), wn: document.querySelector('[data-role="su-weeks-n"]')?.textContent.replace(/\s+/g, " ").trim(),
       facts: document.querySelectorAll('[data-role="su-facts"] > div').length, eq: document.querySelector('[data-role="su-equity"]')?.textContent, net: document.querySelector('[data-role="su-net"] b')?.textContent.trim(), curve: document.querySelector('[data-role="su-curve"]')?.dataset.up }));
-    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "$1,300* $3,000 $5,000 $10,000" && home.left === "يبقى $433.30 حتى $1,300.00" && /^week:هدف الأسبوع\$953\.37\s*0\.0% هذا الأسبوع\s*يبقى \$86\.67/.test(home.goals[0]) && /^month:هدف الشهر\$1,080\.00\s*-13\.3% هذا الشهر\s*يبقى \$213\.30/.test(home.goals[1]) && /^day:هدف اليوم\+30%لا توجد صفقة اليوم/.test(home.goals[2]) && home.wk === "neg,flat"
-        && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0" && home.one, `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، والأهدافُ: أقربُ درجةٍ ثمّ محطّاتُ الهدف الأوّل (‏D1236)، وهدفا الأسبوع والشهر بالدولار وعنوانُ كلٍّ في سطر، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
+    say(home.eq === "$866.70" && home.net === "-$133.30 -13.3%" && home.rungs === "$3,000* $5,000 $10,000 $30,000 $50,000 $100,000 $300,000 $500,000 $1,000,000" && home.left === "يبقى $2,133 حتى $3,000" && home.goals === "الهدف الأول$10,000,الهدف الثاني$100,000,الهدف الثالث$1,000,000" && home.old === 0 && home.wk === "neg,flat"
+        && home.wn === "رابحة 0 · خاسرة 1 · هادئة 1" && home.facts === 6 && home.curve === "0", `${label}: ٣ «المحفظة»: القيمةُ وصافي الربح، والأهدافُ الثلاثةُ بمحطّاتها (‏D1237) بلا هدفِ أسبوعٍ ولا شهرٍ ولا يوم، والأسابيعُ بألوانها، وستّةُ أرقام`, JSON.stringify(home));
     const fits = [await fit(page)];
     await shot("dash");
     /* ‏D1168 */
@@ -292,9 +291,9 @@ await pool(3, [
   })),
   () => scene({ vp: PHONE, theme: "light", mode: "many" }, async ({ page, T, shot }) => {
     const g = await page.evaluate(() => ({ left: document.querySelector('[data-role="su-goal-left"]')?.textContent.replace(/\s+/g, " ").trim(), next: document.querySelector('[data-role="su-rung"][data-next]')?.textContent.trim(), w: +document.querySelector('[data-role="su-rung"][data-next] i i').style.width.replace("%", ""),
-      goals: [...document.querySelectorAll('[data-role="su-goal"]')].map(x => x.dataset.was).join() }));
+      done: document.querySelectorAll('[data-role="su-rung"][data-done]').length }));
     await shot("many");
-    say(/^تحقّق \+30%\s*يبقى \$114\.00 حتى \$1,500\.00$/.test(g.left) && g.next === "$1,500" && Math.abs(g.w - 43) < 0.5 && g.goals === "21,8,30", "٣ب درجةٌ بُلغت ⇐ «تحقّق ‎+30٪» وتظهر التي تليها، ولكلّ هدفٍ درجتُه", JSON.stringify(g));
+    say(g.left === "يبقى $1,614 حتى $3,000" && g.next === "$3,000" && Math.abs(g.w - 46.2) < 0.5 && g.done === 0, "٣ب والمحطّةُ التاليةُ تمتلئ بنصيب ما بلغته المحفظةُ منها (‏D1237)", JSON.stringify(g));
   }),
   /* ‏D1185 (المالك 2026-12-26): «لا نريد أن نجرب إلا الأنماط الناجحة والرابحة» — والموقوفةُ تصل فارغةً */
   ...[[PHONE, "light"], [DESK, "dark"]].map(([vp, theme]) => () => scene({ vp, theme, mode: "gated" }, async ({ page, T, go, errs }) => {
