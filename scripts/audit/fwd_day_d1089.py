@@ -39,8 +39,8 @@ check("left = max(0.0, budget - spent)" in src and "qty = path_qty(st, ask, left
 paths = (ROOT / "frontend/src/components/saqr/SaqrPaths.tsx").read_text(encoding="utf-8")
 H = {h["id"]: h for h in json.loads((ROOT / "docs/saqr_hypotheses.json").read_text(encoding="utf-8"))["hypotheses"]}
 h = H.get("H037") or {}
-check("(s.equity || 0) * 0.03" in paths and 'limit: dayLimit, limLab: "حدّ اليوم"' in paths
+check("(s.equity || 0) * 0.03" in paths and paths.count("limit: dayLimit") == 1 and '"fwd", name: "المضاربة اليومية"' in paths
       and h.get("status") == "adopted" and "D1089" in (h.get("ref") or []) and h.get("source") == "المالك",
-      "٣ «المسارات» تعرض «حدّ اليوم» للتدفّق بالقاعدة نفسِها، و‏H037 معتمدةٌ بقرار المالك")
+      "٣ «المسارات» تعرض الحدَّ بالقاعدة نفسِها للفجوة، ومكانُ التدفّق المضاربةُ اليومية بحصّتها (‏D1232)، و‏H037 معتمدةٌ بقرار المالك")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))
 sys.exit(fail)

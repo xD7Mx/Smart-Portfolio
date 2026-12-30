@@ -161,7 +161,7 @@ T.save(st4, "us") if "market" in T.save.__code__.co_varnames else T.save(st4)
 asyncio.run(T.settings({"fwd": True}, "us"))
 c4 = T.cfg(T.load("us"))
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-check(c4.get("fwd") is True and c4.get("auto") is False and 'cfg(st).get("fwd"):' in src and "pos = (await _fwd_hunt(st, now)) or pos" in src
+check(c4.get("fwd") is True and c4.get("auto") is False and 'if flow:' in src and "pos = (await _fwd_hunt(st, now)) or pos" in src
       and src.index("_fwd_hunt(st, now)") < src.index("pos = await _hunt(st, now)"),
       "٥ «الاختبارُ الأماميّ» يوقف الصيدَ المعتاد، والدورةُ تختاره بدلَه", str({k: c4.get(k) for k in ("fwd", "auto")}))
 

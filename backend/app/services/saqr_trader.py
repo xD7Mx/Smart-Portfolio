@@ -2793,7 +2793,8 @@ def path_caps(st: dict) -> dict:
     from app.services.saqr_range import START as RNG_START
     dip = {"full": DIP_MAIN, "mode": "gate", "wait": not drilled()} if main_book(st) else {"full": DIP_FULL, "mode": "scale"}   # ‏D1133
     return {"dip": dip, "rng": {"full": RNG_START, "mode": "gate"},            # ‏D1098 · ‏D1105 · ‏D1115
-            "fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}, "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
+            **({"fwd": {"full": FWD_BUDGET * 4, "mode": "scale"}} if st.get("market") == "lab" else {}),   # ‏D1232: ومضاربةُ محفظة صقر اليوميةُ بحصّةٍ من رصيدها، فلا رأسَ مالٍ تنتظره
+            "gap": {"full": FWD_BUDGET * 4, "mode": "scale"},
             "vol": {"full": VOL_BUDGET * 4, "mode": "gate"}, "trend": {"full": float(cfg(st).get("per_trade") or 200) * 4, "mode": "gate"}}
 
 

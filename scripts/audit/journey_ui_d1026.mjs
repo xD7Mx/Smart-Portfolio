@@ -86,8 +86,8 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
     steps: [...c.querySelectorAll(".sj-step")].map(s => s.getAttribute("data-step") + ":" + s.getAttribute("data-state")), txt: c.textContent.replace(/\s+/g, " ") })));
   const o = cards.find(c => c.state === "open" && /XLF/.test(c.sym)), c = cards.find(c => c.state === "closed"), k = cards.find(c => c.role === "sj-pick");
   const fc = cards.find(c => /AAPL 327\.5/.test(c.sym));
-  say(fc && /مسار التدفّق/.test(fc.txt) && /عند 1\.56/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
-    `${label}: ٨ ‏D1030 بطاقةُ مسار التدفّق (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند ثلاثة أضعاف (1.56 — ‏D1034) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
+  say(fc && /المضاربة اليومية/.test(fc.txt) && /عند 1\.56/.test(fc.txt) && /\+109\.0%/.test(fc.pl) && !cards.some(c => /MSFT/.test(c.sym)),
+    `${label}: ٨ ‏D1030 · ‏D1232 بطاقةُ المضاربة اليومية (‏AAPL 327.5 بيع) باسم مسارها وخروجِها عند ثلاثة أضعاف (1.56 — ‏D1034) — والمركزُ خارج المسارين لا بطاقةَ له`, JSON.stringify(fc || {}).slice(0, 300));
   /* ‏D1098: مسارُ الارتداد أوّلاً — سطرُه بما ينتظره ووقتِ قراره وزرُّه، وبطاقتُه بمؤشّره وأسهمه ودفعته وخروجه بلا شريطِ أجل */
   const dc = cards.find(c => /TQQQ/.test(c.sym));
   const bars = () => page.locator('[data-role="sj"] .sj-bar').evaluateAll(bs => bs.map(b => b.getAttribute("data-role")));
