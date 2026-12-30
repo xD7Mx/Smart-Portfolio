@@ -326,8 +326,10 @@ async def order_scenario():
     out["cancel_bad"] = (await BR.route(ln, "POST", "/cancel", H, json.dumps({"prefix": "manual"}).encode()))[0]
     out["cancel"] = await BR.route(ln, "POST", "/cancel", H, json.dumps({"prefix": "saqr:main:p1"}).encode())
     out["cancelled"] = list(ln.ib.cancelled)
-    BR.MAX_DAY, ln.day = 2, {BR.dt.date.today().isoformat(): 2}
+    BR.MAX_DAY, ln.day, ln.out = 2, {BR.dt.date.today().isoformat(): 2}, {}
     out["day"] = (await BR.route(ln, "POST", "/order", H, json.dumps({**O, "ref": "saqr:main:p9:in"}).encode()))[0]
+    leave = lambda k: json.dumps({**O, "ref": f"saqr:day:q{k}:out", "side": "SELL", "lmt": 0.3, "oca": "saqr:day:q:x"}).encode()      # noqa: E731
+    out["leave"] = [(await BR.route(ln, "POST", "/order", H, leave(k)))[0] for k in range(BR.MAX_DAY * BR.MAX_OUT + 1)], dict(ln.day), dict(ln.out)
     BR.MAX_DAY = 60
 
     # ‏D1138: القائمةُ المحفوظةُ لم تصل عند الاتّصال فبقيت فارغة — والعقدُ في الحساب
@@ -376,6 +378,8 @@ check(Q["cancel_bad"] == 422 and Q["cancel"][0] == 200 and "manual-owner" not in
       and set(Q["cancelled"]) == {"saqr:main:p1:in", "saqr:main:p1:tx", "saqr:main:p1:tp"},
       "١٠و الإلغاءُ لأوامر صقر ببادئتها وحدها — وأمرُ المالك لا يُمسّ", str(Q["cancelled"]))
 check(Q["day"] == 429, "١٠ز سقفُ أوامر اليوم", str(Q["day"]))
+check(Q["leave"][0] == [200] * 8 + [429] and set(Q["leave"][1].values()) == {2} and set(Q["leave"][2].values()) == {8},
+      "١٠ز٢ ‏D1248 ومتى امتلأ حدُّ الشراء بقي البيعُ مقبولاً حتى أربعة أمثاله، ولا يُعدّ من الشراء", str(Q["leave"]))
 check([Q["held"][k][::2] for k in ("قالتها", "سكتت")] == [(200, 1)] * 2 and all(Q["held"][k][0] == 422 and Q["held"][k][2] == 0 and "(يملك 0 ويُباع 0)" in Q["held"][k][1] for k in ("لحسابٍ آخر", "سكتت ولا شيء", "بِيع"))
       and "ib.positions(" not in src, "١٠ح ‏D1138 ما يملكه الحسابُ يُسأل عنه لحظةَ البيع — فقائمةٌ لم تصل عند الاتّصال لا تمنع بيعَ ما فيه، وما بِيع أو كان لحسابٍ آخر لا يُباع", str(Q["held"]))
 
@@ -570,9 +574,9 @@ check(bool(out) and "X999111" not in out.upper() and "ABCUSER9" not in out.upper
 
 # ١١ ‏D1070: امتحانُ الأوامر مهمّةٌ مستقلّة بوضعَين لا غير، وأوامرُه بعلامة ‏saqr:test — وخطّةُ الحساب الأساسيّ مكتوبةٌ قبل البدء به
 tst, plan = rd("scripts/ops/ibkr_order_test.py"), (ROOT / "docs/IBKR_LIVE_PLAN.md")
-check('case "$P" in place|stop|exits|idx|next|spread|climb) ;;' in ops and "RG.order({" in tst and "python /app/scripts/ops/ibkr_order_test.py" in ops
+check('case "$P" in place|stop|exits|idx|next|spread|climb|day|trail) ;;' in ops and 'python /app/scripts/ops/ibkr_day_test.py "$P"' in ops and "RG.order({" in tst and "python /app/scripts/ops/ibkr_order_test.py" in ops
       and all(r.startswith("saqr:test:") for r in re.findall(r'f"(saqr:[^"{]*)', tst)) and 'base = f"saqr:test:' in tst,
-      "١١ امتحانُ الأوامر بأوضاعه (‏place · stop · exits · idx · next) وبعلامة saqr:test وحدها")
+      "١١ امتحانُ الأوامر بأوضاعه (‏place · stop · exits · idx · next · day · trail) وبعلامة saqr:test وحدها")
 pl = plan.read_text(encoding="utf-8") if plan.exists() else ""
 check(all(k in pl for k in ("بوّابة التنفيذ", "مستخدمٌ مخصّص", "IB Key", "الممارسة التلقائية", "PDT", "أقصى خسارةٍ يومية",
                             "بوّابةٌ واحدة في كلّ وقت", "حصص المختبر لا تعمل على الحساب الحقيقي أبداً")),

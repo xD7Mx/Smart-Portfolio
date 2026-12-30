@@ -72,6 +72,7 @@ def et_now() -> dt.datetime:
 MAX_QTY = int(os.environ.get("IBKR_MAX_QTY", "6"))
 MAX_NOTIONAL = float(os.environ.get("IBKR_MAX_NOTIONAL", "1500"))
 MAX_DAY = int(os.environ.get("IBKR_MAX_ORDERS_DAY", "60"))
+MAX_OUT = 4                                            # ‏D1248: وأوامرُ البيع تُعدّ وحدَها حتى أربعة أمثاله — فلا يمنع حدُّ الشراء خروجاً، ولا تأخذ أوامرُ الحماية من عدد الشراء
 # ‏D1098: صندوقا مسار الارتداد وبورصةُ إدراج كلٍّ منهما — وما سواهما من الأسهم مرفوض
 STK = dict(x.split(":", 1) for x in os.environ.get("IBKR_STK", "TQQQ:NASDAQ,UPRO:ARCA").split(",") if ":" in x)
 MAX_SHARES = int(os.environ.get("IBKR_MAX_SHARES", "300"))
@@ -371,7 +372,8 @@ class Link:
         self.refused = False
         self.loading = False                           # ‏D1110: الاتّصالُ يُحمِّل الأوامرَ والمراكز ولم يكتمل
         self.pnl = None
-        self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر كلّ يوم
+        self.day: dict[str, int] = {}                 # ‏D1070: عددُ أوامر الشراء كلَّ يوم
+        self.out: dict[str, int] = {}                 # ‏D1248: وعددُ أوامر البيع
         self.one = asyncio.Lock()                      # ‏D1112: أمرٌ بعد أمر — فلا يسبق طلبٌ ثانٍ تسجيلَ الأوّل
         self.ask = asyncio.Lock()                      # ‏D1181: سؤالُ المراكز واحدٌ بعد واحد — فالثاني في ‏ib_async يُضيع جوابَ الأوّل
         self.told = 0.0                                # ‏D1181: متى طُلب ملخّصُ المراكز من جديد
@@ -527,8 +529,9 @@ class Link:
         if any((getattr(f.execution, "orderRef", "") or "") == q["ref"] for f in list(self.ib.fills())):
             return 200, {"ref": q["ref"], "id": None, "perm": None, "status": "Filled", "again": True}      # ‏D1098: نُفّذ قبل أن يُعاد الاتّصال فلا أمرَ له في الذاكرة
         today = dt.date.today().isoformat()
-        if self.day.get(today, 0) >= MAX_DAY:
-            return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({MAX_DAY})"}
+        n, top = (self.out, MAX_DAY * MAX_OUT) if q["side"] == "SELL" else (self.day, MAX_DAY)
+        if n.get(today, 0) >= top:
+            return 429, {"error": f"بلغت أوامرُ اليوم حدَّها ({top})"}
         if live() and q["side"] == "BUY" and q["qty"] * q["lmt"] * (1 if q.get("sec") == "STK" else 100) + self._pending() > (await self.settled() or 0) - await self.reserve():   # ‏D1133: وسعرُ العقد لكلّ واحدٍ من مئة
             return 422, {"error": "مبلغُ الأمر مع المشتريات المعلّقة فوق النقد المسوّى في الحساب"}
         from ib_async import LimitOrder, MarketOrder, Option, Stock
@@ -644,7 +647,8 @@ class Link:
         if q["oca"]:
             od.ocaGroup, od.ocaType = q["oca"], 1
         t = self.ib.placeOrder(c, od)
-        self.day[today] = self.day.get(today, 0) + 1
+        n = self.out if od.action == "SELL" else self.day
+        n[today] = n.get(today, 0) + 1
         await asyncio.sleep(1.5)
         return self._said(t, q["ref"], False)
 

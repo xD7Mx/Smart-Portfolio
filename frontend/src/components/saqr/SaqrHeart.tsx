@@ -38,7 +38,7 @@ type Pulse = { mode: Mode; beat: number; title: ReactNode; sub: ReactNode; tag?:
     ‏D1234: ‏tag كلمةُ الحال وحدَها تحت جهة السوق، و‏note ما يُقال في بطاقة الجهة متى كان له سببٌ لا يُقرأ في غيرها */
 function dailyOf(s: SaqrState, open: boolean): Pulse {
   const d = s.daily!, m = s.side?.today ? s.side : null, r = d.row, rest = open ? 2.6 : 4.8, p = s.positions.find(x => x.day), t = Date.now(), done = s.closed.find(c => c.day?.startsWith(nyDay()));
-  if (p) return { mode: "hold", beat: rest, tag: "صفقة مفتوحة", title: <>يحتفظ {p.qty > 2 ? "بـ" : "ب"}{lots(p.qty, p.type as "call" | "put")} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه قبل إغلاق اليوم" };
+  if (p) return { mode: "hold", beat: rest, tag: "صفقة مفتوحة", title: <>يحتفظ {p.qty > 2 ? "بـ" : "ب"}{lots(p.qty, p.type as "call" | "put")} على <Num v={p.symbol} /></>, sub: p.kept ? <>الربح المحفوظ <Num v={susd(p.kept.pl)} /></> : "يبيعه قبل إغلاق اليوم" };
   if (!s.on) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات", note: "صقر متوقف. لا مشتريات جديدة حتى يُفعَّل من الإعدادات." };
   if (r && (r.state === "new" || r.state === "sent")) {
     const what = <>{lots(r.qty || 1, r.type, true)} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100 * (r.qty || 1))} /></>;

@@ -207,12 +207,15 @@ async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None, af
             if not _live_rows(d) or (snap := (await BK.snapshot())[0]) is None:
                 return
             F, was = BM._fills(snap), [r["bk"]["state"] for r in d["rows"]]
-            there = {o.get("ref") for o in snap.get("orders") or []}
+            live = {o.get("ref"): o for o in snap.get("orders") or []}   # أوامرُنا القائمةُ لدى IBKR بحالها وسعرها
+            for r in _live_rows(d):
+                await outside(r, snap, F)
+            there = set(live)
             for r in _live_rows(d):
                 if _gone(r, snap, F, there, now):
                     r["bk"].update(state="error", err="خرج ولم يصل خبر سعره")
                 else:
-                    await _one(own, r, F, there, now, clock)
+                    await _one(own, r, F, live, now, clock)
                 save(d)
             if [r["bk"]["state"] for r in d["rows"]] == was or not any(r["bk"]["state"] in ("sent", "open", "closing") for r in _live_rows(d)):
                 return
@@ -242,7 +245,35 @@ def due(r: dict, now: datetime, clock: tuple, lead: int) -> bool:
     return day < today or (day == today and now >= clock[1] - timedelta(minutes=lead))
 
 
-async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tuple) -> None:
+async def outside(r: dict, snap: dict, F: dict) -> None:
+    """‏D1245: ما باعه المالكُ من عقود صفقة اليوم بنفسه في تطبيق الوسيط — تنفيذُ بيعٍ على عقدها بعد شرائها بلا علامة صقر. يُحسب من بيعها بسعره وعمولته، وتُلغى
+    أوامرُ خروجها: إلغاؤها المتبادلُ بينها وحدَها، فلو بقي وقفٌ منها لباع ما لم يعد لدينا. وما بقي من العقود تُودَع أوامرُه بعدده (‏saqr_day.rest)."""
+    b, c = r["bk"], BM.contract_of(r)
+    if not r.get("steps") or not b.get("filled"):
+        return
+    for f in snap.get("fills") or []:
+        if f.get("sec") != "OPT" or f.get("side") != "SLD" or not f.get("exec") or str(f.get("ref") or "").startswith("saqr:") or not f.get("t") or datetime.fromisoformat(f["t"]) < datetime.fromisoformat(r["opened"]) \
+                or (f.get("sym"), str(f.get("expiry")).replace("-", ""), f.get("strike"), f.get("right")) != (c["sym"], c["expiry"], c["strike"], c["right"]):
+            continue
+        k, was = f"ext:{f['exec']}", b.setdefault("ext", {})
+        if k not in was:
+            was[k] = min(int(f["qty"]), max(int(b["fill_qty"]) - _sold(r, F)[0], 0))
+            if not was[k]:
+                continue
+            F[k] = {"qty": float(was[k]), "px": float(f["px"]), "fee": float(f.get("fee") or 0)}
+            for x in exits(r):
+                await BK.cancel(x)
+            if _sold(r, F)[0] >= int(b["fill_qty"]):
+                b["out"] = "manual"
+            else:
+                from app.services.saqr_day import left
+                b.setdefault("parts", []).append({"ref": k, "who": left(r)[-was[k]:], "at": f["t"], "px": f["px"], "fee": round(F[k]["fee"], 2), "done": f["t"], "why": "manual"})
+                b.update(rest={}, shut=True, kept=None)
+        elif was[k]:
+            F[k] = {"qty": float(was[k]), "px": float(f["px"]), "fee": float(f.get("fee") or 0)}
+
+
+async def _one(own: dict, r: dict, F: dict, there: dict, now: datetime, clock: tuple) -> None:
     from app.services.saqr_range import _today
     b = r["bk"]
     if b.get("parts"):                                            # ‏D1240: ما بِيع من عقودها بهدفه وحدَه
@@ -320,7 +351,7 @@ async def _turned(r: dict, now: datetime) -> bool:
 def _sold(r: dict, F: dict, but: set = frozenset()) -> tuple[int, float | None, float]:
     """‏D1233: ما بِيع من العقود بأوامر خروجها كلِّها — (العدد، متوسّطُ سعره، عمولتُه): فالأمرُ الواحد قد يُنفَّذ بعضُه ويُباع الباقي بأمرٍ بعده."""
     b = r["bk"]
-    got = [f for k in [*(b.get("outs") or []), *exits(r)] if k not in but and (f := F.get(k)) and f["qty"]]
+    got = [f for k in [*(b.get("outs") or []), *(b.get("ext") or {}), *exits(r)] if k not in but and (f := F.get(k)) and f["qty"]]
     n = sum(f["qty"] for f in got)
     return int(n), sum(f["px"] * f["qty"] for f in got) / n if n else None, sum(f["fee"] for f in got)
 
@@ -346,7 +377,7 @@ async def _sell(r: dict, bid: float | None, now: datetime) -> None:
     b.update(state="closing", trig=bid, sent_x=now.isoformat(), err=None if res is not None else err)
 
 
-async def _again(r: dict, F: dict, there: set, now: datetime) -> None:
+async def _again(r: dict, F: dict, there: dict, now: datetime) -> None:
     """بيعٌ أُرسل: يُسجَّل متى نُفّذ — أيَّ أوامر الخروج نُفّذ — ولا يُعاد إلا إن لم يعد عند IBKR (رُفض أو انقضى يومُه)."""
     b = r["bk"]
     n, px, fee = _sold(r, F)

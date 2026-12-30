@@ -3,7 +3,7 @@
 // بدل كلمة راصد العقود ضع جملة جهة السوق، واحذف جملة التأكيد وأصابت سابقاً… بدلاً 10 فوق خليها 10 شراء 27 بيع»، و«عند عدم الاتفاق يذكر محايد أو أيام العرضية أو الركود»):
 //  ١ بطاقةٌ واحدة: كلمةُ السوق وصندوقا المؤشّر بسهميهما وشريطٌ بعدد الشراء والبيع، وحالُ السوق ووقتُ آخر تحديث — لا نسبةَ ولا جملةَ تأكيد
 //  ٢ وتحتها أبرزُ ثلاثة عقودٍ في جهتها وحدَها ممّا يتّسع له الرصيد — وبلا جهةٍ لا عقود
-//  ٣ والأرقامُ والقائمةُ كاملةً مطويّةٌ تُفتح على جهة السوق وعلى المناسب للرصيد، و«عرض الكل» يزيد ما فوقه، وعقدُ البيع الرابحُ أخضر، والوقفُ المتحرّك «محفوظ» أو «خرج»
+//  ٣ والأرقامُ والقائمةُ كاملةً مطويّةٌ تُفتح على جهة السوق وعلى المناسب للرصيد، و«عرض الكل» يزيد ما فوقه، وعقدُ البيع الرابحُ أخضر، والوقفُ المتحرّك «وقفه» أو «خرج»
 //  ٤ أحوالُها: محايد · عرضي · ركود · لا عقدَ يناسب الرصيد والسوقُ مغلق · بلا قراءة
 //  ٥ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ تسكن مع تقليلها
 //    node scripts/audit/radar_ui_d1222.mjs        (‏SHOTS=مجلّد لحفظ الصور)
@@ -117,14 +117,14 @@ async function full([label, vp, theme, still]) {
     await page.locator('[data-role="su-alerts-fit"]').click(); await sleep(400);
     const c = await look(page); await page.locator('[data-role="su-alerts"] [data-side="call"]').click(); await sleep(500);
     const d = await look(page); f.push(await fit(page));
-    say(a.fold === "0" && /186$/.test(a.note) && b.fold === "1" && b.facts.join(" · ") === "قيمة عقود الشراء=$9.5M · قيمة عقود البيع=$18.0M · المناسب للرصيد=7 حتى $212 للعقد · ربح بالوقف المتحرك=8 من 13" && b.on === "put" && b.rows.length === 3 && b.fit === "عرض الكل (121)" && b.tr.join() === "محفوظ +20.0%" && /\+29\.2%\|pos$/.test(b.rows[0]) && c.rows.length === 5 && /676/.test(c.rows[0]) && c.fit === "عرض المناسب (3)" && c.tr.join() === "محفوظ +20.0%,محفوظ +20.0%,خرج +24.4%" && d.on === "call" && d.rows.length === 3 && d.rows.every(r => /\|neg$/.test(r)),
-      `${label}: ٣ القائمةُ المطويّةُ على جهة السوق وعلى المناسب للرصيد، و«عرض الكل» يزيد ما فوقه، والوقفُ المتحرّك «محفوظ» أو «خرج»`, JSON.stringify({ fold: [a.fold, b.fold], note: a.note, facts: b.facts, b: b.rows, bf: b.fit, tr: b.tr, c: [c.rows.length, c.fit, c.tr], d: d.rows }));
+    say(a.fold === "0" && /186$/.test(a.note) && b.fold === "1" && b.facts.join(" · ") === "قيمة عقود الشراء=$9.5M · قيمة عقود البيع=$18.0M · المناسب للرصيد=7 حتى $212 للعقد · عقود شراء رابحة=1 من 4 · عقود بيع رابحة=7 من 9" && b.on === "put" && b.rows.length === 3 && b.fit === "عرض الكل (121)" && b.tr.join() === "وقفه +20.0%" && /\+29\.2%\|pos$/.test(b.rows[0]) && c.rows.length === 5 && /676/.test(c.rows[0]) && c.fit === "عرض المناسب (3)" && c.tr.join() === "وقفه +20.0%,وقفه +20.0%,خرج +24.4%" && d.on === "call" && d.rows.length === 3 && d.rows.every(r => /\|neg$/.test(r)),
+      `${label}: ٣ القائمةُ المطويّةُ على جهة السوق وعلى المناسب للرصيد، و«عرض الكل» يزيد ما فوقه، والوقفُ المتحرّك «وقفه» أو «خرج»`, JSON.stringify({ fold: [a.fold, b.fold], note: a.note, facts: b.facts, b: b.rows, bf: b.fit, tr: b.tr, c: [c.rows.length, c.fit, c.tr], d: d.rows }));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-radar")).animationName + getComputedStyle(document.querySelector(".su-al-seg > i")).transitionDuration + getComputedStyle(document.querySelector(".su-ms .hero-n")).animationName) : "";
     say(f.every(okFit) && a.right === "rightrtl" && !errs.length && (!still || rest === "none0snone"), `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ومحاذاةُ اليمين${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ f, right: a.right, rest, e: errs[0] }));
   });
 }
 const MODES = [
-  ["mixed", a => a.side === "محايد" && a.funds.join() === "SPY:up,QQQ:flat" && a.breadth === "18 شراء19 بيع" && !a.tops.length && a.on === "put" && a.facts.includes("ربح بالوقف المتحرك=لم يُحسم عقد بعد"), "بلا اتفاق ⇐ «محايد» بلا عقودٍ مختارة، ولا يُقال ربحٌ قبل أن يُحسم عقد"],
+  ["mixed", a => a.side === "محايد" && a.funds.join() === "SPY:up,QQQ:flat" && a.breadth === "18 شراء19 بيع" && !a.tops.length && a.on === "put" && a.facts.includes("عقود بيع رابحة=لم تصل أسعارها بعد"), "بلا اتفاق ⇐ «محايد» بلا عقودٍ مختارة، ولا يُقال ربحٌ قبل أن يُحسم عقد"],
   ["range", a => a.side === "عرضي" && !a.tops.length, "داخل النطاق ⇐ «عرضي»"],
   ["flat", a => a.side === "ركود" && !a.tops.length, "حركةٌ وتداولٌ دون المعتاد ⇐ «ركود»"],
   ["nofit", a => a.side === "شراء" && a.funds.join() === "SPY:up,QQQ:up" && !a.tops.length && a.facts.includes("المناسب للرصيد=0 حتى $10 للعقد") && a.nofit === "لا يوجد عقد يناسب الرصيد." && a.st === "السوق مغلق" && /^آخر تحديث \d\d\/\d\d \d\d:\d\d$/.test(a.at), "جهةُ جلسةٍ مضت والسوقُ مغلق ⇐ بيومها ووقتها، ولا عقودَ تحتها"],

@@ -25,7 +25,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
   replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
-  day?: string; lock?: number | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
+  day?: string; lock?: number | null; kept?: { px: number; pl: number } | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number; w?: number }[]; win?: number; loss?: number; close?: string };
 /* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */

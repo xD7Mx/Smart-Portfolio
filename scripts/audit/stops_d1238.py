@@ -8,8 +8,10 @@
   ٢ وقفُ الخسارة يُودَع مع الشراء، والمتحرّكُ متى بلغ العقدُ سعرَ بدئه لا قبله، وفي مجموعة إلغاءٍ واحدة مع بيع آخر اليوم
   ٣ ويبيع الوسيطُ ولو توقّف الخادم، ثمّ تُقيَّد النتيجةُ بسببها وسعرها في الموضعين
   ٤ وما رفضه الوسيطُ يحرسه صقر كما كان، وما حفظه ولم ينفّذه يبيعه صقر في الدقيقة الثالثة
+  ٤ب ‏D1245: وما أسقطه الوسيطُ بعد قبوله يُودَع من جديد، وما باعه المالكُ بنفسه في تطبيق الوسيط يُقيَّد وتُلغى أوامرُه
   ٥ والخروجُ بأيّ سببٍ آخر لا يترك أمراً بعده
   ٦ وتغييرُ الإعداد يتبعه المفتوح: بطاقتُه ساعتَه، وأمرُه لدى الوسيط في الدقيقة التالية بعلامةٍ جديدة
+  ٨ ‏D1244 («أريده عندما تظهر كلمة محفوظ أن يكون صادقاً»): لا تُقال إلا لأمر بيعٍ قائمٍ لدى الوسيط الآن، بسعره هو
   ٧ ‏D1242 («الخروج لم يخرج بالرغم أنه وصل لأعلى من 20% ثم نزل… لا يكون معلقاً أو بطيء التصرف»): متى بلغ الربحُ خُمسَ الثمن حُفظ نصفُه، ويُباع من دقيقته
 """
 import asyncio
@@ -195,6 +197,69 @@ for cls in (Refuse, Deaf):
     when[cls.__name__] = (n, tries, A.own, A.orders, st["closed"][0]["reason"])
 check(when == {"Refuse": (1, 3, 0, [], "stop"), "Deaf": (3, 1, 0, [], "stop")}, "٤ ما رفضه الوسيطُ يبيعه صقر من دقيقته ولا يُعاد إرسالُه فوق ثلاث، وما حفظه ولم ينفّذه يبيعه صقر في الثالثة", when)
 
+# ٤ب ‏D1245: قبله ثمّ أسقطه
+class Drop(Account):
+    """يقبل الوقفَ ثمّ يُسقطه: أوّلَ ‏lose مرّاتٍ."""
+    lose = 1
+
+    def trade(self):
+        super().trade()
+        gone = [o for o in self.orders if o["kind"] == "STP"]
+        if gone and self.lose:
+            self.lose -= 1
+            self.orders = [o for o in self.orders if o not in gone]
+
+
+back = {}
+for k in (1, 9):
+    Drop.lose, was, globals()["Account"] = k, Account, Drop
+    A, st = opened()
+    globals()["Account"] = was
+    go(A, "10:44", "10:56", st)
+    refs = [o["ref"] for o in A.log if o["kind"] == "STP"]
+    here = [o["ref"] for o in A.orders if o["kind"] == "STP"]
+    move(A, .45)
+    go(A, "11:00", "11:03", st)
+    back[k] = (len(refs), len(set(refs)), here == refs[-1:], A.own, len(A.orders), st["closed"][0]["reason"])
+check(back == {1: (2, 2, True, 0, 0, "stop"), 9: (4, 4, False, 0, 0, "stop")}, "٤ب ‏D1245 وما أسقطه الوسيطُ بعد قبوله يُودَع من جديدٍ بعلامةٍ جديدة، ثلاثاً على الأكثر، ثمّ يحرسه صقر", back)
+
+
+# ٤ج ‏D1245: باعه المالكُ بنفسه في تطبيق الوسيط
+def byhand(A, st, n, hm, px, ref=None, old=False):
+    """بيعٌ من خارج صقر على العقد نفسِه — ولا يعرف الوسيطُ أنّ أوامرَ صقر له."""
+    c = next(o for o in A.log if o["side"] == "BUY")
+    A.own -= n
+    A.fills.append({"sec": "OPT", "sym": c["sym"], "expiry": c["expiry"], "strike": c["strike"], "right": c["right"], "ref": ref, "side": "SLD", "qty": float(n), "px": px, "fee": .7, "exec": f"e{len(A.fills)}", "t": at(DAY, "09:40" if old else hm).isoformat()})
+
+
+A, st = opened()
+fp, cash = DY.load()["rows"][0]["bk"]["fill_px"], st["cash"]
+move(A, 1.3)
+go(A, "11:00", "11:03", st)
+had = len(A.orders)
+byhand(A, st, 1, "11:03", 2.0)
+go(A, "11:03", "11:04", st)
+c, sent = st["closed"][0], len(A.log)
+one = (had, A.orders, A.own, c["reason"], c["exit_px"], c["fee_out"], round(st["cash"] - cash, 2), st["positions"])
+go(A, "11:04", "11:30", st)
+A2, st2 = opened(3000.0, lots=3)
+move(A2, 1.3)
+go(A2, "11:00", "11:03", st2)
+byhand(A2, st2, 1, "11:03", 2.0)
+go(A2, "11:03", "11:05", st2)
+p, c = st2["positions"][0], st2["closed"][0]
+two = (p["qty"], c["qty"], c["reason"], c["exit_px"], sorted({o["qty"] for o in A2.orders}), sorted(o["kind"] for o in A2.orders), p["kept"] and p["kept"]["px"] > p["entry_px"])
+A2.bid = .3
+A2.trade()
+go(A2, "11:05", "11:08", st2)
+two += (A2.own, len(A2.orders), len(st2["positions"]), sum(x["qty"] for x in st2["closed"]))
+A3, st3 = opened()
+byhand(A3, st3, 0, "11:00", 2.0, old=True)
+A3.fills[-1]["qty"] = 1.0
+go(A3, "11:00", "11:03", st3)
+check(one == (3, [], 0, "manual", 2.0, .7, 199.3, []) and len(A.log) == sent and two == (2, 1, "manual", 2.0, [2], ["MKT", "STP", "TRAIL"], True, 0, 0, 0, 3) and len(st3["positions"]) == 1,
+      "٤ج ‏D1245 وما باعه المالكُ بنفسه في تطبيق الوسيط: يُقيَّد بسعره وعمولته وتُلغى أوامرُ خروجه، وما بقي من عقودها تُودَع أوامرُه بعدده — وبيعٌ سبق شراءَها ليس منها", (one, len(A.log) - sent, two, len(st3["positions"])))
+
 # ٥ الخروجُ بغيرهما
 left = {}
 for name in ("manual", "eod", "flip", "lmt"):
@@ -283,9 +348,49 @@ own = (rests(A), st["positions"][0]["lock"], " ".join(DY.reason(DY.load()["rows"
 check(b["state"] in ("closing", "closed") and b["out"] == "lock" and gat == ["20261214 11:01:10 US/Eastern"], "٧ج وما لم يحفظه الوسيطُ يبيعه صقر من دقيقته، ووقتُ أمره بعد ثوانٍ لا بعد دقيقة", (b["state"], b.get("out"), gat))
 check(own[0]["STP"][0] == int(fp * 50) / 100 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": T.cfg(st).get("trail") is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
 
-# ٨ الواجهة
+# ٨ «محفوظ» صادقة
+class Odd(Account):
+    """يقبل الوقفَ ثمّ يُظهره بحالٍ آخر، أو بكميّةٍ أقلّ."""
+    how: dict = {}
+
+    async def snapshot(self, *a, **k):
+        d, e = await super().snapshot(*a, **k)
+        return {**d, "orders": [{**o, **(self.how if o["type"] in ("STP", "TRAIL") else {})} for o in d["orders"]]}, e
+
+
+def saved(x=1.23, cls=Account, **how):
+    """(بعد دقيقةٍ من بلوغه، بعد دقيقتين) كما على البطاقة — ثمّ الحسابُ والمحفظة."""
+    was, globals()["Account"], Odd.how = Account, cls, how
+    A, st = opened()
+    globals()["Account"] = was
+    move(A, x)
+    out = []
+    for a, b in (("11:00", "11:01"), ("11:01", "11:02")):
+        go(A, a, b, st)
+        out.append(st["positions"][0].get("kept"))
+    return *out, A, st
+
+
+one, two, A, st = saved()
+stp = next(o for o in A.orders if o["kind"] == "STP")
+A.bid = stp["stop"]
+A.trade()
+go(A, "11:02", "11:04", st)
+real_pl = st["closed"][0]["pl"]
+odd = {n: saved(1.23, c, **h)[1] for n, c, h in (("رفضٌ", Refuse, {}), ("ملغى", Odd, {"status": "Cancelled"}), ("معطَّل", Odd, {"status": "Inactive"}), ("لم يصل", Odd, {"status": "PendingSubmit"}), ("بلا سعر", Odd, {"stop": None}))}
+low = saved(1.1)[1]
+_, k1, A, st = saved()
+T.apply_settings(st, {"trail": 0})
+k2 = st["positions"][0]["kept"]
+go(A, "11:02", "11:04", st)
+k3 = st["positions"][0]["kept"]
+check(one is None and two and two["px"] == stp["stop"] and abs(two["pl"] - real_pl) <= .02 and real_pl > 0, "٨ لا يُقال «محفوظ» حتى يُرى الأمرُ قائماً في قائمة الوسيط، وبسعره هو، والمبلغُ ما يدخل المحفظةَ إن بِيع به بعد العمولة", (one, two, real_pl))
+check(all(v is None for v in odd.values()) and low is None, "٨ب وما رُفض أو أُلغي أو لم يستقرّ لدى الوسيط، أو كان دون كلفة الصفقة، لا يُقال عنه محفوظ", (odd, low))
+check(k1 and k2 is None and k3 is None, "٨ج ومتى غُيّر الإعدادُ سقطت الكلمةُ ساعتَها حتى يؤكّد الوسيطُ الأمرَ الجديد", (k1, k2, k3))
+
+# ٩ الواجهة
 deal, br = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrDeal", "SaqrBroker"))
-check('"بلا وقف"' in deal and "حفظ الربح من <Num v={px(p.arm)} />" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٨ البطاقةُ تقول «بلا وقف» وسعرَ بدء حفظ الربح، وقائمةُ الأوامر تعرض سعرَ الوقف")
+check('"بلا وقف"' in deal and "الوقف المتحرك من <Num v={px(p.arm)} />" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٩ البطاقةُ تقول «بلا وقف» وسعرَ بدء الوقف المتحرّك، وقائمةُ الأوامر تعرض سعرَ الوقف")
 
 print("نظيف ✔" if not fail else f"عطبٌ في {fail} ✖")
 sys.exit(1 if fail else 0)

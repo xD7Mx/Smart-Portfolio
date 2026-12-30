@@ -59,7 +59,7 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
   const d = q.data, ok = !!d?.put && !!d?.call && d.put.n + d.call.n > 0, m = s.side ?? d?.side, now = m?.today && (m.word === "call" || m.word === "put") ? m.word : null;
   if (!ok) return <section className="su-radar" data-role="su-radar"><Board s={s} m={m} ses={ses} /></section>;
   const side = pick || now || (d.call.n > d.put.n ? "call" : "put"), v = d[side], fits = d.cap != null, rows = all ? v.rows : v.best, top = now ? d[now].best.slice(0, 3) : [];
-  const mine = new Set([...s.positions, ...s.closed].map(p => p.contract)), won = [0, 1].map(i => d.put.won[i] + d.call.won[i]);
+  const mine = new Set([...s.positions, ...s.closed].map(p => p.contract));
   return (
     <section className="su-radar" data-role="su-radar">
       <Board s={s} m={m} ses={ses} />
@@ -71,7 +71,7 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
           <div><dt>قيمة عقود الشراء</dt><dd><b><Num v={big(d.call.prem)} /></b></dd></div>
           <div><dt>قيمة عقود البيع</dt><dd><b><Num v={big(d.put.prem)} /></b></dd></div>
           {fits && <div><dt>المناسب للرصيد</dt><dd><b><Num v={String(d.call.fit + d.put.fit)} /></b> حتى <Num v={`$${Math.round(d.cap! * 100)}`} /> للعقد</dd></div>}
-          <div><dt>ربح بالوقف المتحرك</dt><dd>{won[1] ? <><b><Num v={String(won[0])} /></b> من <Num v={String(won[1])} /></> : "لم يُحسم عقد بعد"}</dd></div>
+          {(["call", "put"] as const).map(k => <div key={k}><dt>عقود {NAME[k]} رابحة</dt><dd>{d[k].won[1] ? <><b><Num v={String(d[k].won[0])} /></b> من <Num v={String(d[k].won[1])} /></> : "لم تصل أسعارها بعد"}</dd></div>)}
         </dl>
         <div className="su-al-seg" role="tablist" aria-label="جهة التنبيهات" data-value={side}>
           <i aria-hidden />
@@ -86,7 +86,7 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
               <span role="cell" className="su-wide"><Num v={big(r.prem)} /></span>
               <span role="cell"><Num v={px(r.entry)} /></span>
               <span role="cell" className={"su-res " + tone(r.now_pct)}><b><Num v={spct(r.now_pct)} /></b></span>
-              <span role="cell" className={"su-res " + tone(r.peak_pct)}><b><Num v={spct(r.peak_pct)} /></b>{r.tr && <small data-role="su-alert-tr" data-state={r.tr.state}>{r.tr.state === "out" ? "خرج " : "محفوظ "}<Num v={spct(r.tr.pct)} /></small>}</span>
+              <span role="cell" className={"su-res " + tone(r.peak_pct)}><b><Num v={spct(r.peak_pct)} /></b>{r.tr && <small data-role="su-alert-tr" data-state={r.tr.state}>{r.tr.state === "out" ? "خرج " : "وقفه "}<Num v={spct(r.tr.pct)} /></small>}</span>
             </div>
           ))}
         </div> : <p className="su-empty" data-role="su-alerts-none">{none(v)}</p>}

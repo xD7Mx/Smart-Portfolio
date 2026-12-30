@@ -157,7 +157,7 @@ class Account:
         return {"cancelled": 1}, None
 
     async def snapshot(self, wait=30.0):
-        return {"paper": True, "account": "DU•••67", "positions": [], "orders": copy.deepcopy(self.orders), "fills": copy.deepcopy(self.fills), "history": [], "summary": {}}, None
+        return {"paper": True, "account": "DU•••67", "positions": [], "orders": [{**o, "type": o["kind"], "status": "PreSubmitted"} for o in copy.deepcopy(self.orders)], "fills": copy.deepcopy(self.fills), "history": [], "summary": {}}, None
 
 
 def ledger(**kw):

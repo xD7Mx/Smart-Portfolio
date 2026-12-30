@@ -310,6 +310,12 @@ def trailed(a: dict) -> dict | None:
     return {"state": "on", "pct": round((max(e * (1 + FLOOR), hi * (1 - GIVE)) / e - 1) * 100, 1)} if hi >= e * (1 + START) else None
 
 
+def result(a: dict) -> float | None:
+    """‏D1246: نتيجةُ التنبيه ٪ — بيعُه بالوقف المتحرّك إن بِيع، وإلا فطلبُ السوق الآن. فالعدُّ على التنبيهات كلِّها: المحسومُ وحدَه رابحٌ أكثرُه بتعريفه، والخاسرُ لا يُحسم حتى ينتهي."""
+    t, x, e = trailed(a), a.get("tr") or {}, a.get("entry") or 0
+    return t["pct"] if t and t["state"] == "out" else round((x["now"] / e - 1) * 100, 1) if e and x.get("now") is not None else None
+
+
 def _width(ch: dict, S) -> float | None:
     """ثمنُ عقدَي السعر معاً نسبةً إليه — الحركةُ المتوقَّعة حتى الانتهاء (‏0.8 منها انحرافٌ معياريّ)."""
     c, p = ({r["strike"]: r for r in ch.get(k) or [] if r.get("strike") and r.get("bid") and r.get("ask")} for k in ("calls", "puts"))
@@ -640,7 +646,7 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
 def today(n: int = 10, cap: float | None = None) -> dict:
     """‏D1114 (المالك 2026-12-22: «وين التنبيهات وين الراصد»): تنبيهاتُ آخر يومٍ رصده الراصدُ حيّاً — عددُها بجهتيها وكم بلغ الضعفَ منها،
     وأعلاها قيمةً في كلّ جهةٍ بسعر تنبيهه وسعره الآن وأعلى ما بلغه. قراءةٌ خفيفةٌ للوحة «الصفقات».
-    ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وما ربح بالوقف المتحرّك من المحسوم (‏won).
+    ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وكم تنبيهاً رابحٌ من كلّ تنبيهات الجهة (‏won).
     ‏D1228: والأعلى (‏best) ما اتّسع له الرصيدُ ورمزُه نفسُه في اتجاه عقده الآن (‏go).
     ‏D1232 (المالك 2026-12-30): والجهةُ (‏side) من قارئ جهة السوق كلَّ دقيقة (‏market_side) — وقراءةُ الشركات وحدها (‏agree) تبقى في الدفتر للقياس."""
     from app.services import market_side as MS
@@ -658,7 +664,7 @@ def today(n: int = 10, cap: float | None = None) -> dict:
         v = sorted((a for a in al if a["date"] == day and a.get("type") == side), key=lambda a: -(a.get("prem") or 0))
         fit = [a for a in v if cap is None or a["entry"] <= cap]
         go = [a for a in fit if suits(a, mv)]
-        ends = [t["pct"] for a in v if (t := trailed(a)) and t["state"] == "out"]
+        ends = [p for a in v if (p := result(a)) is not None]
         out[side] = {"n": len(v), "prem": sum(a.get("prem") or 0 for a in v), "x2": sum(1 for a in v if (a.get("peak_pct") or 0) >= 100), "fit": len(fit), "go": len(go), "won": [sum(p > 0 for p in ends), len(ends)],
                      "rows": [lite(a) for a in v[:n]], "best": [lite(a) for a in go[:n]]}
     return out

@@ -117,7 +117,7 @@ go(A, "11:00", "11:02", st)
 A.bid = round(spot_for(DY.load()["rows"][0], .3), 2)
 kept = go(A, "11:02", "11:06", st)["rows"][0]["bk"]
 old = {"type": "call", "bk": {"fill_px": 2.0}}
-check((was, p["cut"], p["aim"]) == (.25, 0, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر، وحفظ نصف الربح متى بلغ 20%." in w for w in why) and kept["state"] == "exits" and A.own == 1 and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما في الإعدادات الآن ولو تغيّر بعد شرائها (‏D1239)، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
+check((was, p["cut"], p["aim"]) == (.25, 0, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر، ورفع الوقف إلى نصف الربح متى بلغ 20%." in w for w in why) and kept["state"] == "exits" and A.own == 1 and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما في الإعدادات الآن ولو تغيّر بعد شرائها (‏D1239)، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
 
 # ٥ الإعداد
 st, bad = book(), []

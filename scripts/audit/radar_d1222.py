@@ -209,8 +209,10 @@ check(v["date"] == "2026-12-29" and v["at"] == U.load()["at"] and U._now().strft
       "٥ وقتُ آخر قراءةٍ، وجهةُ السوق كما تقرؤها ‏market_side — واتفاقُ الشركات يبقى مسجَّلاً للقياس", {k: v[k] for k in ("date", "at", "cap", "side")})
 want = sorted((c for c in ("NVDAP10000", "TSLAP10010", "METAP10001")), key=lambda c: -al[c]["prem"])
 check([x["contract"] for x in v["put"]["rows"]] == want and v["put"]["n"] == 3 and [x["contract"] for x in v["put"]["best"]] == ["NVDAP10000"] and v["put"]["fit"] == 1 and v["call"]["fit"] == 1 and v["put"]["prem"] == sum(al[c]["prem"] for c in want)
-      and v["put"]["won"] == [1, 1] and v["put"]["best"][0]["tr"] == {"state": "out", "pct": round((1.2 / al["NVDAP10000"]["entry"] - 1) * 100, 1)}, "٥ب المناسبُ ما ثمنُه في الحدّ وحدَه، والأعلى قيمةً أوّلاً، والمحسومُ بالوقف يُعدّ", v["put"])
+      and v["put"]["won"] == [1, 3] and v["put"]["best"][0]["tr"] == {"state": "out", "pct": round((1.2 / al["NVDAP10000"]["entry"] - 1) * 100, 1)}, "٥ب المناسبُ ما ثمنُه في الحدّ وحدَه، والأعلى قيمةً أوّلاً، و‏D1246 الرابحُ يُعدّ من التنبيهات كلِّها لا من المحسوم", v["put"])
 free = U.today()
+check([U.result(x) for x in ({"entry": 1.0, "tr": {"hi": 2.0, "now": .4, "out": 1.2}}, {"entry": 1.0, "tr": {"hi": 1.1, "now": .4}}, {"entry": 1.0, "tr": {"hi": 1.3, "now": 1.1}}, {"entry": 1.0, "tr": {}}, {"entry": 1.0})] == [20.0, -60.0, 10.0, None, None],
+      "٥هـ ‏D1246 ما بِيع بنتيجة بيعه، وما بقي بطلب السوق الآن رابحاً أو خاسراً، وما لم يُقرأ لا يُعدّ")
 check(free["put"]["fit"] == 3 and free["cap"] is None and U.today(1, cap=.01)["put"]["best"] == [], "٥ج وبلا رصيدٍ يُعرض الكلّ، وبحدٍّ لا يكفي لا شيء")
 s = U.load()
 check(U.today()["side"] is None, "٥د وما لم تُقرأ الجهةُ فلا كلمةَ مختلَقة")
@@ -269,7 +271,7 @@ every = sorted(mins("job_uoa") | mins("job_uoa_light"))
 check(len(every) == 6 and all(b - a == 10 for a, b in zip(every, every[1:])) and not mins("job_uoa") & mins("job_uoa_light") and '"open"' in job and "uoa.run(light=True)" in job, "٧ قراءةٌ كلَّ عشر دقائق في الجلسة الأمريكية بين دورتَي الراصد", every)
 end = ep[ep.index("async def saqr_alerts"):ep.index('@router.get("/saqr/presession")')]
 check("BG.share(worth) * worth / 100" in end and "T.equity(T.load(\"us\"))" in end and BG.share(250.0) == .85 and BG.share(10000.0) == .10, "٧ب والحدُّ من رصيد محفظة صقر بحصّة الصفقة: 85٪ عند 250$ و10٪ عند 10,000$", (BG.share(250.0), BG.share(10000.0)))
-check(all(x in ui for x in ('data-role="radar"', "آخر تحديث", "<h2>جهة السوق</h2>", "المناسب للرصيد", "ربح بالوقف المتحرك", 'className="pulse-b"')) and '"open": q.get("regularMarketOpen")' in src("backend/app/services/options_chain.py") and OT is not None,
+check(all(x in ui for x in ('data-role="radar"', "آخر تحديث", "<h2>جهة السوق</h2>", "المناسب للرصيد", "عقود {NAME[k]} رابحة", 'className="pulse-b"')) and '"open": q.get("regularMarketOpen")' in src("backend/app/services/options_chain.py") and OT is not None,
       "٧ج واللوحةُ بأصناف «نبض السوق» وسعرُ الافتتاح من السلسلة نفسِها")
 print("\nالنتيجة:", "فيه ما يُصلَح ✖" if fail else "نظيف ✔")
 sys.exit(int(fail))

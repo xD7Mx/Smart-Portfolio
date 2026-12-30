@@ -69,7 +69,7 @@ export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
         {r && <dl aria-live="polite">
           <div data-role="sq-risk-amount"><dt>مبلغ الصفقة</dt><dd><Num v={usd(r.amount)} /></dd><small><Num v={`${r.size}%`} /> من الرصيد</small></div>
           <div data-role="sq-risk-loss"><dt>الخسارة عند الوقف</dt><dd className="neg"><Num v={`-${usd(r.loss)}`} /></dd><small><Num v={`${r.loss_pct}%`} /> من الرصيد</small></div>
-          <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>يُحفظ من <Num v={`+${r.keep}%`} /></> : "حتى آخر اليوم"}</small></>}</div>
+          <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>وقف متحرك من <Num v={`+${r.keep}%`} /></> : "حتى آخر اليوم"}</small></>}</div>
         </dl>}
         <div className="sq-risk-l">
           {RISK.map(({ k, name, none, ...x }) => { const v = own[k] ?? null, now = v ?? (k === "aim" ? 0 : k === "lots" ? null : r?.auto[k] ?? null), many = k === "aim" && mixed; return (
