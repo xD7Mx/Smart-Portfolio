@@ -225,7 +225,7 @@ def real(s, i):
     return (a[0] if a else b[0]), b[0], b[1]
 
 
-def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None):
+def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None, dear=1., day=1):
     z = real(s, i)
     if z is None:
         return None
@@ -234,7 +234,7 @@ def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None):
     rc = math.log(a[77, 3] / F[s][i - 1, 77, 3])
     def vol(j, S):                                                          # تقلّبُ العقد عند الشمعة ‏j: يرتفع كلّما نزل المؤشّر، ومُعايَرٌ على السعرين المسجَّلين
         r = np.log(S / F[s][i - 1, 77, 3])
-        return np.sqrt((sa * np.exp(BETA[s] * r) * LEFT2[j]) ** 2 + (sb * np.exp(BETA[s] * (r - rc))) ** 2)
+        return dear * np.sqrt((sa * np.exp(BETA[s] * r) * LEFT2[j]) ** 2 + day * (sb * np.exp(BETA[s] * (r - rc))) ** 2)
     j0, S = h - 1, float(a[h - 1, 3])
     v0 = float(vol(j0, S))
     X = S
@@ -297,13 +297,52 @@ def report(ERAS, lims=(.85,)):
                     print(f"   {s} {('الجهتان', 'كول', 'بوت')[only]} {nm} حتى 212$: {len(v)} نجح {100 * (q > 0).mean():.0f}٪ {q.mean():+.0f}$ (t {q.mean() / max(q.std(), 1e-9) * len(q) ** .5:+.1f}) · " + " ".join(f"{y}:{sum(x > 0 for z, x in v if z == y)}/{sum(z == y for z, _ in v)} {sum(x for z, x in v if z == y):+.0f}$" for y in sorted({z for z, _ in v})))
 
 
+# ثمنُ العقد المنفَّذ يومَ الاتفاق إلى حسابنا: بوتٌ أغلى 8–11٪، والكولُ لا يُخفَّض ثمنُه وإن بدا أرخص (8 أيّامٍ لا تكفي)
+RICH = {1: 1., -1: 1.10}
+
+
+def near(ERAS):
+    """‏H302: الشراءُ فوراً بوقفٍ متحرّك على حدودٍ مجاورةٍ وضوابطَ، وبغلاء البوت المقيس، ومحفظةُ 250$."""
+    def st(v):
+        v = np.array(v, float)
+        return f"{len(v)} {100 * (v > 0).mean():.0f}٪ {100 * v.mean():+.0f}٪ (t {v.mean() / max(v.std(), 1e-9) * len(v) ** .5:+.1f})" if len(v) > 4 else f"{len(v)}"
+    for s in F:
+        def run(lim, hrs=HRS, only=0, flip=1, **k):
+            return [(i, x) for i, h, g in sides(lim, hrs) if only in (0, g) and (x := rtrade(s, i, h, g * flip, 0, k.get("tgt"), k.get("trail", STEPS), 0, None, None, RICH[g * flip], k.get("day", 1))) is not None]
+        for nm, a, k in (("75٪", (.75,), {}), ("80٪", (.8,), {}), ("85٪", (.85,), {}), ("90٪", (.9,), {}), ("85٪ عكسُ الجهة", (.85, HRS, 0, -1), {}), ("85٪ كلَّ نصف ساعة", (.85, tuple(range(12, 49, 6))), {}),
+                         ("85٪ إلى 15:55", (.85,), {"trail": None}), ("85٪ عقدُ اليوم نفسِه", (.85,), {"day": 0}), ("85٪ عقدُ اليوم إلى 15:55", (.85,), {"day": 0, "trail": None})):
+            for g in (0, 1, -1):
+                z = run(*a[:1], a[1] if len(a) > 1 else HRS, g, a[3] if len(a) > 3 else 1, **k)
+                print(f"{s} {nm} {('الجهتان', 'كول', 'بوت')[g]}: " + " ‖ ".join(st([x for i, x in z if f(i)]) for _, f in ERAS))
+        for g in (0, 1, -1):
+            got, low, n = [], 250., 0
+            for y in np.unique(YR):
+                cash = 250.
+                for i, h, d in sides(.85):
+                    if YR[i] != y or only_skip(g, d):
+                        continue
+                    x = rtrade(s, i, h, d, 0, None, STEPS, 0, .85 * cash, None, RICH[d])
+                    if x is not None:
+                        cash += x
+                        n += 1
+                        low = min(low, cash)
+                got.append(f"{y % 100}:{cash:.0f}")
+            print(f"   {s} {('الجهتان', 'كول', 'بوت')[g]} محفظةُ 250$ كلَّ سنة، عقدٌ واحدٌ بـ85٪: {n} صفقةً · " + " ".join(got) + f" (أدنى {low:.0f})")
+
+
+def only_skip(g, d):
+    return g not in (0, d)
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
     print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
-    report(ERA)
+    near(ERA)
+    if "all" in sys.argv[1:]:
+        report(ERA)
     if "all" not in sys.argv[1:]:                                           # وما بعده بالأثمان المحسوبة: ‏python side_day.py all
         sys.exit()
     print("— ‏H299 عقدُ الغد نهاراً: " + " ‖ ".join(n for n, _ in ERA))
