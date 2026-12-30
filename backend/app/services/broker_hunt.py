@@ -227,6 +227,13 @@ def exits(r: dict) -> list[str]:
     return [*(BM.ref(r["bk"]["sleeve"], r["id"], k) for k in ("tp", "tx")), *(ref for ref, _ in r["bk"].get("refs") or [])]
 
 
+async def clear(r: dict) -> None:
+    """تُلغى أوامرُ الخروج المودَعة قبل بيعٍ أو تبديل. و‏D1252: لصفقة اليوم بطلبٍ واحدٍ لأوامرها كلِّها — كانت تُلغى علامةً علامة، ثانيةٌ لكلّ ما أُودع منذ شرائها، فيتأخّر البيعُ بها."""
+    b = r["bk"]
+    for k in [*([] if b.get("shut") else [BM.ref(b["sleeve"], r["id"], "tx")]), BM.ref(b["sleeve"], r["id"] + "-s", "x")[:-2]] if r.get("steps") else exits(r):
+        await BK.cancel(k)
+
+
 def _gone(r: dict, snap: dict, F: dict, there: set, now: datetime) -> bool:
     """‏D1218: أخرج في جلسةٍ مضت ولم يُقرأ تنفيذُه؟ لا أمرَ خروجٍ له عند IBKR ولا مركزَ في قائمةٍ كاملة — فبيعُه الآن بيعُ ما لا نملك."""
     from app.services.saqr_range import _today
@@ -261,8 +268,7 @@ async def outside(r: dict, snap: dict, F: dict) -> None:
             if not was[k]:
                 continue
             F[k] = {"qty": float(was[k]), "px": float(f["px"]), "fee": float(f.get("fee") or 0)}
-            for x in exits(r):
-                await BK.cancel(x)
+            await clear(r)
             if _sold(r, F)[0] >= int(b["fill_qty"]):
                 b["out"] = "manual"
             else:
@@ -288,7 +294,11 @@ async def _one(own: dict, r: dict, F: dict, there: dict, now: datetime, clock: t
         return await _again(r, F, there, now)
     if b["state"] == "open-noexit":                               # أمرا الخروج بعلامتيهما نفسيهما — فإعادتُهما لا تنشئ ثانياً
         b["state"] = "open"
-    await BM._step(own, r, F, now, None)
+    if r.get("steps") and b["state"] in ("new", "sent"):          # ‏D1249: شراءُ المضاربة اليومية — وما رفضه الوسيطُ يُعرف من فوره
+        from app.services import saqr_day as DY
+        await DY.enter(own, r, F, there, now)
+    else:
+        await BM._step(own, r, F, now, None)
     if b["state"] == "unfilled":                                  # نُفّذ بين اللقطة والإلغاء؟ — فلا يبقى مركزٌ بلا خروج
         await asyncio.sleep(BM.LOOK_S)
         if f := BM._fills((await BK.snapshot())[0] or {}).get(b["ref"]):
@@ -371,8 +381,9 @@ async def _out(r: dict, n: int, now: datetime) -> tuple:
 async def _sell(r: dict, bid: float | None, now: datetime) -> None:
     """يُلغى الهدفُ والبيعُ المؤجَّل وما لم يُنفَّذ من بيع بعضها، ويُباع الباقي بسعر السوق."""
     b = r["bk"]
-    for k in [*exits(r), *(x["ref"] for x in b.get("parts") or [] if not x.get("px"))]:
-        await BK.cancel(k)
+    await clear(r)
+    for x in [x for x in b.get("parts") or [] if not x.get("px")]:
+        await BK.cancel(x["ref"])
     _, res, err = await _out(r, int(b["fill_qty"]) - int(b.get("sold") or 0), now)
     b.update(state="closing", trig=bid, sent_x=now.isoformat(), err=None if res is not None else err)
 

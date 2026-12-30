@@ -133,7 +133,11 @@ class Account:
         q, err = BR.check_order(o)
         if err:
             return None, err
-        if not any(x["ref"] == o["ref"] for x in self.orders + self.fills):
+        old = next((x for x in self.orders if x["ref"] == o["ref"]), None)
+        if old and o["kind"] == "STP" and q["stop"] > old["stop"]:      # ‏D1252: العلامةُ نفسُها بسعرٍ أعلى ترفع الأمرَ نفسَه
+            old["stop"] = q["stop"]
+            self.trade()
+        elif not old and not any(x["ref"] == o["ref"] for x in self.fills):
             self.orders.append(dict(q))
             self.trade()
         return {"ref": o["ref"]}, None
@@ -153,7 +157,8 @@ class Account:
 
     async def cancel(self, prefix):
         self.cancelled.append(prefix)
-        self.orders = [o for o in self.orders if not o["ref"].startswith(prefix)]
+        groups = {o["oca"] for o in self.orders if o["ref"].startswith(prefix) and o["oca"]}      # ‏D1252: قِيس في الحساب التجريبيّ — إلغاءُ أمرٍ من مجموعةٍ يُلغيها كلَّها
+        self.orders = [o for o in self.orders if not o["ref"].startswith(prefix) and o["oca"] not in groups]
         return {"cancelled": 1}, None
 
     async def snapshot(self, wait=30.0):

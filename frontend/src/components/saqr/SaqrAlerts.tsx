@@ -16,7 +16,7 @@ import { Mini, pulseOf } from "./SaqrHeart";
 import Fold from "./SaqrFold";
 
 type Kind = "put" | "call";
-type Row = { contract: string; symbol: string; type: Kind; prem: number | null; entry: number; cur: number | null; peak_pct: number | null; now_pct: number | null; at: string; mv?: number | null; tr?: { state: "on" | "out"; pct: number } | null };
+type Row = { contract: string; symbol: string; type: Kind; prem: number | null; entry: number; cur: number | null; peak_pct: number | null; now_pct: number | null; at: string; go?: boolean; mv?: number | null; tr?: { state: "on" | "out"; pct: number } | null };
 type Side = { n: number; x2: number; rows: Row[]; prem: number; fit: number; go: number; won: [number, number]; best: Row[] };
 type Today = { date: string | null; at: string | null; put: Side; call: Side; cap: number | null; side: MktSide | null };
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -55,10 +55,12 @@ function Board({ s, m, ses }: { s: SaqrState; m: MktSide | null | undefined; ses
 
 export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) {
   const q = useQuery({ queryKey: ["saqr-alerts"], queryFn: () => marketApi.saqrAlerts().then(r => r.data.data as Today), staleTime: 30_000, refetchInterval: 60_000 });
-  const [pick, setPick] = useState<Kind | null>(null), [all, setAll] = useState(false);
-  const d = q.data, ok = !!d?.put && !!d?.call && d.put.n + d.call.n > 0, m = s.side ?? d?.side, now = m?.today && (m.word === "call" || m.word === "put") ? m.word : null;
+  const [pick, setPick] = useState<Kind | null>(null), [all, setAll] = useState(false), [open, setOpen] = useState(false);
+  /* ‏D1250 (المالك 2026-12-30: «لا أستطيع تمرير القائمة، تظهر فقط أول كم تنبيه وليس الكل»): العشرةُ الأولى للوحة، والقائمةُ كلُّها متى فُتحت */
+  const f = useQuery({ queryKey: ["saqr-alerts", "full"], queryFn: () => marketApi.saqrAlerts(true).then(r => r.data.data as Today), staleTime: 30_000, refetchInterval: 60_000, enabled: open });
+  const d = f.data?.date === q.data?.date && f.data ? f.data : q.data, ok = !!d?.put && !!d?.call && d.put.n + d.call.n > 0, m = s.side ?? d?.side, now = m?.today && (m.word === "call" || m.word === "put") ? m.word : null;
   if (!ok) return <section className="su-radar" data-role="su-radar"><Board s={s} m={m} ses={ses} /></section>;
-  const side = pick || now || (d.call.n > d.put.n ? "call" : "put"), v = d[side], fits = d.cap != null, rows = all ? v.rows : v.best, top = now ? d[now].best.slice(0, 3) : [];
+  const side = pick || now || (d.call.n > d.put.n ? "call" : "put"), v = d[side], fits = d.cap != null, rows = all ? v.rows : v.rows.length >= v.n ? v.rows.filter(r => r.go) : v.best, top = now ? d[now].best.slice(0, 3) : [];
   const mine = new Set([...s.positions, ...s.closed].map(p => p.contract));
   return (
     <section className="su-radar" data-role="su-radar">
@@ -66,19 +68,19 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
       {top.length > 0 && <div className="pulse-two one" data-role="radar-tops"><div><h3>أبرز عقود ال{NAME[now!]}</h3><ul>
         {top.map(r => <li key={r.contract} data-role="radar-top"><CompanyLogo symbol={r.symbol} size={24} /><span><Num v={nameOf(r)} /> <Num v={`$${Math.round(r.entry * 100)}`} className="su-rd-px" /></span><b className={tone(r.now_pct)} dir="ltr">{spct(r.now_pct)}</b></li>)}
       </ul></div></div>}
-      <Fold title="تنبيهات الراصد" note={<><Num v={dday(d.date + "T12:00:00Z")} /> · <Num v={String(d.put.n + d.call.n)} /></>} role="su-alerts">
+      <Fold title="تنبيهات الراصد" note={<><Num v={dday(d.date + "T12:00:00Z")} /> · <Num v={String(d.put.n + d.call.n)} /></>} role="su-alerts" onOpen={() => setOpen(true)}>
         <dl className="pulse-sec su-rd-facts" data-role="radar-facts">
           <div><dt>قيمة عقود الشراء</dt><dd><b><Num v={big(d.call.prem)} /></b></dd></div>
           <div><dt>قيمة عقود البيع</dt><dd><b><Num v={big(d.put.prem)} /></b></dd></div>
+          {(["call", "put"] as const).map(k => <div key={k}><dt>عقود {NAME[k]} رابحة</dt><dd>{d[k].won[1] ? <><b><Num v={String(d[k].won[0])} /></b> من <Num v={String(d[k].won[1])} /><Num className="su-rd-pc" v={`${Math.round((d[k].won[0] / d[k].won[1]) * 100)}%`} /></> : "لم تصل أسعارها بعد"}</dd></div>)}
           {fits && <div><dt>المناسب للرصيد</dt><dd><b><Num v={String(d.call.fit + d.put.fit)} /></b> حتى <Num v={`$${Math.round(d.cap! * 100)}`} /> للعقد</dd></div>}
-          {(["call", "put"] as const).map(k => <div key={k}><dt>عقود {NAME[k]} رابحة</dt><dd>{d[k].won[1] ? <><b><Num v={String(d[k].won[0])} /></b> من <Num v={String(d[k].won[1])} /></> : "لم تصل أسعارها بعد"}</dd></div>)}
         </dl>
         <div className="su-al-seg" role="tablist" aria-label="جهة التنبيهات" data-value={side}>
           <i aria-hidden />
           {(["put", "call"] as const).map(k => <button key={k} type="button" role="tab" aria-selected={side === k} className={side === k ? "on" : ""} onClick={() => setPick(k)} data-side={k}>{NAME[k]} <Num v={String(d[k].n)} /></button>)}
         </div>
         {v.go < v.n && <button type="button" className="su-al-fit" aria-pressed={all} onClick={() => setAll(x => !x)} data-role="su-alerts-fit">{all ? <>عرض المناسب (<Num v={String(v.go)} />)</> : <>عرض الكل (<Num v={String(v.n)} />)</>}</button>}
-        {rows.length ? <div className="su-tb su-al" key={side + (all ? "a" : "f")} role="table" aria-label="تنبيهات الراصد">
+        {rows.length ? <div className="su-tb su-al" key={side + (all ? "a" : "f")} role="table" aria-label="تنبيهات الراصد" data-role="su-alerts-list" tabIndex={0}>
           <div className="su-tr hd" role="row"><span role="columnheader">العقد</span><span role="columnheader" className="su-wide">القيمة</span><span role="columnheader">سعر التنبيه</span><span role="columnheader">الآن</span><span role="columnheader">أعلى ما بلغ</span></div>
           {rows.map(r => (
             <div key={r.contract} className="su-tr" role="row" data-role="su-alert-row">

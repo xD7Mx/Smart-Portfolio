@@ -373,7 +373,7 @@ export const marketApi = {
   /* ‏D1014: الصفقاتُ غير الاعتيادية — الذروةُ والمحقَّقُ بقاعدةٍ معلنة */
   /* ‏D1018: خطّةُ ما قبل الافتتاح الأمريكيّ */
   saqrPresession: () => api.get<APIResponse>("/market/saqr/presession"),
-  saqrAlerts: () => api.get<APIResponse>("/market/saqr/alerts"),   // ‏D1114
+  saqrAlerts: (full?: boolean) => api.get<APIResponse>("/market/saqr/alerts", full ? { params: { full: true } } : undefined),   // ‏D1114 · ‏D1250: كلُّها متى فُتحت القائمة
   saqrUnusual: (limit = 200) => api.get<APIResponse>("/market/saqr/unusual", { params: { limit } }),
   /* ‏D778: طلبُ العقد وعرضُه الآن — رأسُ تذكرة الأمر */
   saqrQuote: (contract: string) => api.get<APIResponse>(`/market/saqr/quote/${encodeURIComponent(contract)}`),

@@ -643,7 +643,7 @@ async def backfill(budget: int = NIGHT_BUDGET, symbols: list[str] | None = None)
         _BF["on"] = False
 
 
-def today(n: int = 10, cap: float | None = None) -> dict:
+def today(n: int | None = 10, cap: float | None = None) -> dict:
     """‏D1114 (المالك 2026-12-22: «وين التنبيهات وين الراصد»): تنبيهاتُ آخر يومٍ رصده الراصدُ حيّاً — عددُها بجهتيها وكم بلغ الضعفَ منها،
     وأعلاها قيمةً في كلّ جهةٍ بسعر تنبيهه وسعره الآن وأعلى ما بلغه. قراءةٌ خفيفةٌ للوحة «الصفقات».
     ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وكم تنبيهاً رابحٌ من كلّ تنبيهات الجهة (‏won).
@@ -651,6 +651,7 @@ def today(n: int = 10, cap: float | None = None) -> dict:
     ‏D1232 (المالك 2026-12-30): والجهةُ (‏side) من قارئ جهة السوق كلَّ دقيقة (‏market_side) — وقراءةُ الشركات وحدها (‏agree) تبقى في الدفتر للقياس."""
     from app.services import market_side as MS
     from app.services.market_session import NY
+    # ‏D1250 (المالك 2026-12-30: «تظهر فقط أول كم تنبيه وليس الكل»): وبلا ‏n فكلُّها، وما يناسب منها بعلامته (‏go) — تُطلب متى فُتحت القائمة
     d = load()
     al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("entry") and a.get("date")]
     day = max((a["date"] for a in al), default=None)
@@ -664,9 +665,10 @@ def today(n: int = 10, cap: float | None = None) -> dict:
         v = sorted((a for a in al if a["date"] == day and a.get("type") == side), key=lambda a: -(a.get("prem") or 0))
         fit = [a for a in v if cap is None or a["entry"] <= cap]
         go = [a for a in fit if suits(a, mv)]
+        fine = {id(a) for a in go}
         ends = [p for a in v if (p := result(a)) is not None]
         out[side] = {"n": len(v), "prem": sum(a.get("prem") or 0 for a in v), "x2": sum(1 for a in v if (a.get("peak_pct") or 0) >= 100), "fit": len(fit), "go": len(go), "won": [sum(p > 0 for p in ends), len(ends)],
-                     "rows": [lite(a) for a in v[:n]], "best": [lite(a) for a in go[:n]]}
+                     "rows": [lite(a) | {"go": id(a) in fine} for a in v[:n]], "best": [lite(a) for a in go[:n or 10]]}
     return out
 
 

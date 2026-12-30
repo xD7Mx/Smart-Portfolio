@@ -213,6 +213,9 @@ check([x["contract"] for x in v["put"]["rows"]] == want and v["put"]["n"] == 3 a
 free = U.today()
 check([U.result(x) for x in ({"entry": 1.0, "tr": {"hi": 2.0, "now": .4, "out": 1.2}}, {"entry": 1.0, "tr": {"hi": 1.1, "now": .4}}, {"entry": 1.0, "tr": {"hi": 1.3, "now": 1.1}}, {"entry": 1.0, "tr": {}}, {"entry": 1.0})] == [20.0, -60.0, 10.0, None, None],
       "٥هـ ‏D1246 ما بِيع بنتيجة بيعه، وما بقي بطلب السوق الآن رابحاً أو خاسراً، وما لم يُقرأ لا يُعدّ")
+whole = U.today(None, 1.10)
+check(len(whole["put"]["rows"]) == whole["put"]["n"] and [r["contract"] for r in whole["put"]["rows"] if r["go"]] == [r["contract"] for r in whole["put"]["best"]] and len(U.today(1, 1.10)["put"]["rows"]) == 1,
+      "٥و ‏D1250 وبلا عددٍ فالتنبيهاتُ كلُّها، والمناسبُ منها بعلامته", [len(whole[k]["rows"]) for k in ("put", "call")])
 check(free["put"]["fit"] == 3 and free["cap"] is None and U.today(1, cap=.01)["put"]["best"] == [], "٥ج وبلا رصيدٍ يُعرض الكلّ، وبحدٍّ لا يكفي لا شيء")
 s = U.load()
 check(U.today()["side"] is None, "٥د وما لم تُقرأ الجهةُ فلا كلمةَ مختلَقة")

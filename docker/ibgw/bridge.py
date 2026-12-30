@@ -339,8 +339,11 @@ def check_order(o) -> tuple[dict | None, str | None]:
     tif = o.get("tif", "DAY")
     if tif not in ("DAY", "GTC") or (tif == "GTC" and side != "SELL"):
         return None, "مدّةُ الأمر غيرُ مقبولة (الشراءُ لليوم وحده)"
+    ttl = o.get("ttl")                              # ‏D1249: شراءٌ ينقضي عند IBKR وحدَه بعد مهلته — فلا يُنفَّذ والخادمُ منقطعٌ فيبقى بلا وقف
+    if ttl is not None and (side != "BUY" or not isinstance(ttl, int) or not 60 <= ttl <= 900):
+        return None, "مهلةُ الأمر غيرُ مقبولة (للشراء وحده، بين دقيقةٍ وربع ساعة)"
     return {"ref": ref, "sym": sym, "expiry": exp, "strike": strike, "right": o["right"], "side": side, "qty": qty,
-            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif, **guard}, None
+            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif, "ttl": ttl, **guard}, None
 
 
 def num(x):
@@ -525,6 +528,8 @@ class Link:
         if old is not None:
             if q.get("sec") == "SPR" and q["start"] is None:      # ‏D1178: العلامةُ نفسُها بحدّها الكامل — فما وقف سعرُه في الطريق يُرفع إليه
                 self._lift(old, q, q["lmt"])
+            if q["kind"] == "STP":
+                return await self._raise(old, q)
             return self._said(old, q["ref"], True)
         if any((getattr(f.execution, "orderRef", "") or "") == q["ref"] for f in list(self.ib.fills())):
             return 200, {"ref": q["ref"], "id": None, "perm": None, "status": "Filled", "again": True}      # ‏D1098: نُفّذ قبل أن يُعاد الاتّصال فلا أمرَ له في الذاكرة
@@ -595,6 +600,24 @@ class Link:
             self.ib.placeOrder(t.contract, od)
         return True
 
+    async def _raise(self, t, q: dict) -> tuple[int, dict]:
+        """‏D1252 (اختبارُ الأوامر 2026-12-30): إلغاءُ وقفٍ يُلغي عند IBKR كلَّ ما في مجموعته — فسقط معه البيعُ قبل الإغلاق. فالوقفُ يُرفع في أمره
+        نفسِه بعلامته: لا لحظةَ بلا وقف، ولا يُخفَض. وما ردّته IBKR فالأمرُ على سعره قبله، ويُقال رفضُه."""
+        od, was = t.order, num(t.order.auxPrice)
+        if t.orderStatus.status in SHUT or od.orderId in self.cut or was is None or q["stop"] <= was + 1e-9:
+            return self._said(t, q["ref"], True)
+        n = len(getattr(t, "log", None) or [])
+        od.auxPrice = q["stop"]
+        self.moved[od.orderId] = t
+        self.ib.placeOrder(t.contract, od)
+        await asyncio.sleep(1.5)
+        bad = next((e for e in list(getattr(t, "log", None) or [])[n:] if getattr(e, "errorCode", 0)), None)
+        if bad is not None and t.orderStatus.status != "Filled":
+            od.auxPrice = was
+            print(f"• ردّت IBKR رفعَ الوقف {q['ref']}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
+            return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
+        return self._said(t, q["ref"], True)
+
     async def _climb(self, q: dict) -> None:
         """‏D1178 (المالك 2026-12-25: «جرّب الشراء بسعر أفضل على الحساب التجريبيّ»): سعرُ الأمر من ‏start إلى حدّه ‏lmt بخطىً متساويةٍ في ‏secs ثانية — ويقف متى نُفّذ أو أُلغي."""
         n = max(1, q["secs"] // CLIMB_S)
@@ -642,6 +665,8 @@ class Link:
     async def _go(self, c, od, q: dict, today: str) -> tuple[int, dict]:
         """البابُ الواحدُ إلى IBKR — بعلامة الأمر ومدّته وحسابه."""
         od.orderRef, od.tif, od.account, od.outsideRth = q["ref"], q["tif"], self.accts[0], False
+        if q.get("ttl"):
+            od.tif, od.goodTillDate = "GTD", (et_now() + dt.timedelta(seconds=q["ttl"])).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"      # بصيغة المؤجَّل المجرَّبة
         if q["gat"]:
             od.goodAfterTime = q["gat"]
         if q["oca"]:
@@ -660,6 +685,10 @@ class Link:
                 print(f"• رفضت IBKR الأمرَ {ref}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
             if bad.errorCode != 202:                    # ‏202 إلغاءٌ طلبناه
                 return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
+            if t.order.orderId not in self.cut:         # ‏D1249 (قِيس 2026-12-30): أو لم نطلبه — حدُّ السعر فوق ما تقبله عن سعرها (وهو متأخّرٌ ربعَ ساعة)، ويُقال كم تقبل؛ أو أُلغي في تطبيقها
+                cap, mkt = (re.search(rf"{w} (\d+(?:\.\d+)?)", str(bad.message)) for w in ("aggressive than", "market price of"))
+                return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again, "dropped": True,
+                             "cap": float(cap[1]) if cap else None, "mkt": float(mkt[1]) if mkt else None}
         return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again}
 
     async def quotes(self, o) -> tuple[int, dict]:

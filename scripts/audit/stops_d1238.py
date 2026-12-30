@@ -142,7 +142,7 @@ near = rests(A)
 move(A, (arm + .03) / fp)
 go(A, "11:02", "11:04", st)
 armed, hi = rests(A), DY.load()["rows"][0]["bk"]["hi"]
-check([DY.arm(1.74, .15), DY.arm(1.0, .3), DY.arm(2.0, 0)] == [2.09, 1.48, None] and first == near == {"STP": (int(fp * 50) / 100, None, "s1", True)} and set(armed) == {"STP", "TRAIL"} and armed["TRAIL"][1:] == (15.0, "s3", True) and armed["STP"] == (int(100 * DY.step_up(fp, hi) + 1e-6) / 100, None, "s2", True) and abs(armed["TRAIL"][0] - .85 * hi) <= .011 and armed["TRAIL"][0] >= fp + .02
+check([DY.arm(1.74, .15), DY.arm(1.0, .3), DY.arm(2.0, 0)] == [2.09, 1.48, None] and first == near == {"STP": (int(fp * 50) / 100, None, "s1", True)} and set(armed) == {"STP", "TRAIL"} and armed["TRAIL"][1:] == (15.0, "s2", True) and armed["STP"] == (int(100 * DY.step_up(fp, hi) + 1e-6) / 100, None, "s1", True) and abs(armed["TRAIL"][0] - .85 * hi) <= .011 and armed["TRAIL"][0] >= fp + .02
       and sum(o["kind"] == "MKT" for o in A.orders) == 1, "٢ وقفُ الخسارة مع الشراء، والمتحرّكُ متى بلغ سعرَ بدئه المكتوبَ على بطاقته، ومعهما بيعُ آخر اليوم في مجموعةٍ واحدة", (first, near, armed, arm, hi))
 
 # ٣ والخادمُ متوقّف
@@ -298,8 +298,8 @@ T.apply_settings(st, {"trail": 30})
 now3 = p["lock"]
 wide = step("11:04", "11:06")
 refs = [o["ref"] for o in A.log if o["kind"] in ("STP", "TRAIL")]
-check(now0 == (0, True, True) and off == {} and "وقف الخسارة" not in said and "الوقف المتحرك 15%" in said and now1 == (.25, None) and tight == {"STP": (int(fp * 75 + 1e-6) / 100, None, "s2", True)} and now2 == (.5, .5, True) and back["STP"][2] == "s3" and back["TRAIL"][1:3] == (10.0, "s4")
-      and now3 is None and set(wide) == {"STP"} and wide["STP"][2] == "s3" and len(refs) == len(set(refs)) == 4 and A.own == 1 and st["closed"] == [],
+check(now0 == (0, True, True) and off == {} and "وقف الخسارة" not in said and "الوقف المتحرك 15%" in said and now1 == (.25, None) and tight == {"STP": (int(fp * 75 + 1e-6) / 100, None, "s3", True)} and now2 == (.5, .5, True) and back["STP"][2] == "s4" and back["TRAIL"][1:3] == (10.0, "s5")
+      and now3 is None and set(wide) == {"STP"} and wide["STP"][2] == "s7" and len(refs) == len(set(refs)) == 5 and [o["ref"].split(":")[2][-2:] for o in A.orders if o["kind"] == "MKT"] == ["s8"] and A.own == 1 and st["closed"] == [],
       "٦ «بلا وقف» وكلُّ تغييرٍ يظهر على بطاقة المفتوح ساعتَه، ويتبعه أمرُه لدى الوسيط في الدقيقة التالية، ولا يُباع به", (now0, off, now1, tight, now2, back, now3, wide, refs))
 move(A, 1.6)
 b = go(A, "11:10", "11:13", st)["rows"][0]["bk"]
@@ -320,7 +320,7 @@ for x in (1.15, 1.23, 1.235, 1.30, 1.27, 1.5):
     b = go(A, "11:00", "11:01", st)["rows"][0]["bk"]
     levels.append((round(b["hi"] / fp, 2), rests(A)["STP"][0], rests(A)["STP"][2], sum(o["kind"] == "STP" for o in A.orders)))
 want = [round(int(100 * (fp + .5 * (x * fp - fp)) + 1e-6) / 100, 2) for x in (1.23, 1.30)]
-check([v and round(v, 3) for v in fl] == [None, None, 1.939, 2.07, 2.55, 1.817, None] and [v[2] for v in levels] == ["s1", "s2", "s2", "s4", "s4", "s4"] and [v[3] for v in levels] == [1] * 6 and abs(levels[1][1] - want[0]) <= .011 and abs(levels[3][1] - want[1]) <= .011 and A.own == 1 and p["lock"] and abs(p["lock"] - .85 * b["hi"]) < .01,
+check([v and round(v, 3) for v in fl] == [None, None, 1.939, 2.07, 2.55, 1.817, None] and [v[2] for v in levels] == ["s1"] * 6 and [v[3] for v in levels] == [1] * 6 and abs(levels[1][1] - want[0]) <= .011 and abs(levels[3][1] - want[1]) <= .011 and A.own == 1 and p["lock"] and abs(p["lock"] - .85 * b["hi"]) < .01,
       "٧ من 20٪ يُرفع وقفُه إلى نصف الربح ثمّ يصعد معه ولا ينزل، ومتى علا المتحرّكُ فوقه فالعملُ له، وأمرُ وقفٍ واحدٌ في كلّ حين", (fl, levels, want, p["lock"], b["hi"]))
 A, st = opened()
 move(A, 1.23)

@@ -196,6 +196,8 @@ async def _step(st: dict, row: dict, F: dict, now: datetime, lab: tuple | None) 
     c = contract_of(row)
     r_in, r_tp, r_tx, r_out, oca = (ref(sleeve, pid, k) for k in ("in", "tp", "tx", "out", "x"))
     st_ = b.get("state")
+    if st_ == "sent":
+        r_in = b.get("ref") or r_in                               # ‏D1249: وما أُعيد إرسالُه بسعرٍ قبله الوسيط فبعلامته الجديدة
     if st_ == "new":
         if not enabled(st):
             b.update(state="skipped", why="الإرسالُ موقوف")

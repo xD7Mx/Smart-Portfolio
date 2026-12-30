@@ -38,6 +38,7 @@ OVER, WAIT, TRIES = .03, 5, 3                                          # الح�
 AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
 LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
+LATES, SEEN = 25, 8                                                    # ‏D1249: ما يُحتمل من ردّ الوسيط سعرَ الشراء في اليوم · ومتى يُسأل عن أمرٍ ليس عنده بالثواني
 MOST, CAP = 6, 1500.0                                                  # حدّا البوّابة للأمر الواحد (‏bridge): عقودُه، وثمنُها بالدولار
 SPAN = {"size": (5, 100), "cut": (10, 90), "trail": (5, 50), "aim": (10, 500)}      # ‏D1236 · ‏D1241: نصيبُ الصفقة من الرصيد · ووقفُها من ثمن العقد · والمتحرّكُ دون أعلاه · وهدفُها — ٪، أيُّ رقمٍ بين الحدّين (و0 بلاه، إلا الحجم)
 AUTO, COVER = {"cut": 50, "trail": 15, "aim": 0}, .03                   # ما يختاره صقر · وما يغطّي عمولةَ الشراء والبيع من ثمن العقد
@@ -118,7 +119,7 @@ def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
     if not q or (r.get("volume") or 0) < LIQ or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
         return None
     lmt = BM.tick(q[1] * (1 + OVER))
-    return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2), "n": n} if (n := most(lmt, cash)) else None
+    return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "raw": round((r["bid"] + r["ask"]) / 2, 3), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2), "n": n} if (n := most(lmt, cash)) else None
 
 
 def near(ch: dict, g: int, cash: float, n: int = 1) -> dict | None:
@@ -210,8 +211,78 @@ def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None
         return "خارج وقت المضاربة."
     if HU._live_rows(d) or any(p.get("day") for p in st["positions"]):
         return "صفقة مفتوحة."
-    mine = [r["bk"] for r in d["rows"] if r["date"] == _today(now)]        # صفقةٌ واحدةٌ في اليوم، وما لم يُنفَّذ أمرُه يُعاد
-    return "انتهت صفقة اليوم." if len(mine) >= TRIES or any(b["state"] != "unfilled" for b in mine) else None
+    mine = [r["bk"] for r in d["rows"] if r["date"] == _today(now)]        # صفقةٌ واحدةٌ في اليوم، وما لم يُنفَّذ أمرُه يُعاد — وما ردّ الوسيطُ سعرَه لا يُعدّ منها (‏D1249)
+    return "انتهت صفقة اليوم." if sum(not b.get("late") for b in mine) >= TRIES or len(mine) >= TRIES + LATES or any(b["state"] != "unfilled" for b in mine) else None
+
+
+def high(d: dict, c: dict, now: datetime) -> bool:
+    """‏D1249: أيردّ الوسيطُ حدَّ السعر لو أُرسل الآن؟ يقيسه على سعرٍ متأخّرٍ ربعَ ساعة ويقبل فوقه مقداراً عُرف من ردّه السابق — وسعرُ السلسلة متأخّرٌ مثلَه.
+    فيُنتظر حتى يلحق، ويُجرَّب كلَّ خمس دقائق على الأكثر لئلّا يُنتظر ظنٌّ."""
+    from app.services.saqr_range import _today
+    late = [r for r in d["rows"] if r["date"] == _today(now) and r["bk"].get("late") and r["bk"].get("mkt")]
+    if not late or BM._age(late[-1]["opened"], now) >= 300:
+        return False
+    b = late[-1]["bk"]
+    return c["raw"] + (b["cap"] - b["mkt"]) <= c["px"]
+
+
+def under(cap: float) -> float:
+    """أعلى حدٍّ دون ما ردّه الوسيط، على درجة العقد."""
+    t = .05 if cap > 3 else .01
+    return round((math.ceil(cap / t - 1e-6) - 1) * t, 2)
+
+
+async def enter(own: dict, r: dict, F: dict, there: dict, now: datetime) -> None:
+    """‏D1249 (اختبارُ الأوامر 2026-12-30: ردّ الوسيطُ أمرَ الشراء «حدُّ السعر فوق 1.81 وسعرُ السوق 1.56» وسعرُ العقد وقتَها 1.94، فانتظر صقر مهلتَه كلَّها ولم يعلم):
+    الردُّ يُقرأ ساعةَ يقع — فيُعاد الأمرُ بأعلى ما يقبله ما دام يبلغ ثمنَ العقد الآن، وإلا انتهى من فوره وأُعيد الاختيارُ في الدقيقة التالية. وما لم يُعرف وصولُه
+    يُعدّ مرسَلاً ويُسأل عنه بعلامته، فلا يبقى شراءٌ لا يتابعه أحد. وما أُلغي في تطبيق الوسيط لا يُعاد شراؤه."""
+    b = r["bk"]
+    if b["state"] == "new" and BM.enabled(own) and BM._age(r["opened"], now) <= WAIT * 60:
+        return await _send(own, r, now, BM.tick(float(r["ask"])))
+    if b["state"] == "sent" and b["ref"] not in there and b["ref"] not in F and SEEN <= BM._age(b["sent"], now) < r["wait_min"] * 60:
+        res, err = await BK.place(_want(r, b["lmt"], b["ref"]))    # العلامةُ نفسُها: يعود بحال الأمر عنده، ولا يُنشئ ثانياً
+        if res is None:
+            return None if str(err).startswith((BK.AWAY, BK.OFF)) else BM._err(own, r, f"تعذّر إرسالُ الشراء ({err})", now)
+        if res.get("dropped"):
+            if res.get("cap"):
+                return await _again(own, r, now, res)
+            b.update(state="skipped", why="أُلغي أمر الشراء لدى الوسيط.")
+        return None
+    await BM._step(own, r, F, now, None)
+
+
+def _want(r: dict, lmt: float, ref: str) -> dict:
+    return {**BM.contract_of(r), "ref": ref, "side": "BUY", "qty": int(r["qty"]), "kind": "LMT", "lmt": lmt, "ttl": (int(r["wait_min"]) + 1) * 60}
+
+
+def _end(own: dict, r: dict, why: str | None, **more) -> None:
+    from app.services.saqr_trader import log
+    r["bk"].update(state="unfilled", why=why, **more)
+    log(own, "info", f"لم يُقبل شراء {r['symbol']} {r['strike']:g}: {why}", r["symbol"])
+
+
+async def _send(own: dict, r: dict, now: datetime, lmt: float) -> None:
+    from app.services.saqr_trader import log
+    b = r["bk"]
+    b["sends"] = (b.get("sends") or 0) + 1
+    ref = BM.ref(b["sleeve"], r["id"] + (f"-b{b['sends']}" if b["sends"] > 1 else ""), "in")
+    b["ref"] = ref
+    res, err = await BK.place(_want(r, lmt, ref))
+    if res is None and str(err).startswith(BK.OFF):
+        return _end(own, r, "الوسيط غير متصل.")
+    if res is None and not str(err).startswith(BK.AWAY):
+        return BM._err(own, r, f"تعذّر إرسالُ الشراء ({err})", now)
+    if res and res.get("dropped"):
+        return await _again(own, r, now, res)
+    b.update(state="sent", sent=now.isoformat(), lmt=lmt, err=err)
+    log(own, "info", f"أُرسل شراء {r['qty']} × {r['symbol']} {r['strike']:g} بسعر محدد {lmt:.2f}.", r["symbol"])
+
+
+async def _again(own: dict, r: dict, now: datetime, res: dict) -> None:
+    b, cap = r["bk"], res.get("cap")
+    if cap and (b.get("sends") or 0) < 2 and (px := under(cap)) >= r["est"]:
+        return await _send(own, r, now, px)
+    _end(own, r, "لم يقبل الوسيط سعر الشراء بعد.", late=True, cap=cap, mkt=res.get("mkt"))
 
 
 def part(st: dict) -> float:
@@ -285,6 +356,8 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1)
     if not c:
         return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None
+    if high(d, c, now):
+        return "لم يقبل الوسيط سعر الشراء بعد.", None
     r = m["rows"][-1]
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
@@ -368,8 +441,7 @@ async def part_out(r: dict, who: list[int], now: datetime) -> None:
     b = r["bk"]
     if (b.get("miss") or 0) >= SENDS:
         return
-    for k in HU.exits(r):
-        await BK.cancel(k)
+    await HU.clear(r)
     b.update(rest={}, shut=True)
     ref, res, err = await HU._out(r, len(who), now)
     if res is None:
@@ -421,40 +493,61 @@ def way(b: dict, F: dict) -> str:
 
 
 async def rest(r: dict, there: dict | None = None, now: datetime | None = None) -> None:
-    """يُودَع وقفا الصفقة لدى IBKR كما إعدادُهما وعددُ عقودها الآن — وما تغيّر يُلغى ويُودَع بعلامةٍ جديدة، فالملغى لا يُعاد إرسالُه. وبيعُ آخر اليوم معهما متى بِيع بعضُها."""
-    b, q = r["bk"], len(left(r))
-    for x in [] if there is None else (b.get("rest") or {}).values():      # ‏D1245: قبله الوسيطُ ثمّ لم يعد عنده (أسقطه، أو أُلغي في تطبيقه) — يُودَع من جديد، ثلاثاً على الأكثر، ثمّ يحرسه صقر
-        if x["ok"] and x["ref"] not in there and BM._age(x["t"], now) >= DROP:
+    """يُودَع وقفا الصفقة لدى IBKR كما إعدادُهما وعددُ عقودها الآن، ومعهما بيعُ آخر اليوم. وما رفضته البوّابةُ يُعاد ثلاثاً، ثمّ يتولّاه صقر كلَّ دقيقة.
+    ‏D1252 (اختبارُ الأوامر 2026-12-30): إلغاءُ أمرٍ من مجموعةٍ يُلغي عند IBKR كلَّ ما فيها — رُفع الوقفُ فسقط البيعُ قبل الإغلاق، وتغيّر الإعدادُ فسقط الوقفُ الجديد. فالوقفُ يُرفع
+    في أمره نفسِه بلا إلغاء، وما تغيّر سواه تُلغى له المجموعةُ كلُّها وتُودَع من جديدٍ بعلاماتٍ جديدة: الوقفان ثمّ بيعُ آخر اليوم."""
+    b, q, at = r["bk"], len(left(r)), now or datetime.now().astimezone()
+    live, refs, tx = b.setdefault("rest", {}), b.setdefault("refs", []), BM.ref(b["sleeve"], r["id"], "tx")
+    for why, x in [] if there is None else live.items():               # ‏D1245: قبله الوسيطُ ثمّ لم يعد عنده (أسقطه، أو أُلغي في تطبيقه) — يُودَع من جديد، ثلاثاً على الأكثر، ثمّ يتولّاه صقر
+        if o := there.get(x["ref"]):
+            x["px"] = o.get("stop") or x["px"] if why == "stop" else x["px"]
+        elif x["ok"] and BM._age(x["t"], at) >= DROP:
             b["drops"] = (b.get("drops") or 0) + 1
             x.update(ok=False, n=SENDS if b["drops"] > SENDS else 0, ref=None)
-    live, refs = b.setdefault("rest", {}), b.setdefault("refs", [])
+    if there is not None and not b.get("shut") and tx not in there and b.get("filled") and BM._age(b["filled"], at) >= DROP:
+        b["shut"] = True                                                # وكذلك البيعُ المودَعُ ساعةَ الشراء
     fp = float(b["fill_px"])
     trail = floor(fp, b.get("hi") or 0, r.get("trail") or 0)
     up = step_up(fp, b.get("hi") or 0) if r.get("half") else 0           # ‏D1242: ونصفُ الربح يحفظه وقفٌ ثابتٌ يُرفع كلّما ارتفع، ما دام فوق المتحرّك
     up = up if up > (trail or 0) else 0
-    for why, kind, n, px in (("eod", "MKT", b.get("shut"), None), ("stop", "STP", 1 if up else r.get("cut"), up or fp * (1 - (r.get("cut") or 0))), ("lock", "TRAIL", r.get("trail"), trail)):
+    plan = []
+    for why, kind, n, px in (("stop", "STP", 1 if up else r.get("cut"), up or fp * (1 - (r.get("cut") or 0))), ("lock", "TRAIL", r.get("trail"), trail), ("eod", "MKT", b.get("shut"), None)):
         x = live.get(why)
         if x and x.get("up") and r.get("half") and x["at"][1] == q:     # المرفوعُ لا يُخفض، ولا يُبدَّل بأقلَّ من ‏RAISE
-            stale, n, px = px > x["px"] * RAISE, 1, max(px, x["px"])
-        else:
-            stale = bool(x) and x["at"] != [n, q]
-        if stale:
-            if x["ref"]:
-                await BK.cancel(x["ref"])
-            x = live.pop(why) and None
-        if not n or not q or (kind != "MKT" and not px) or (x and (x["ok"] or x["n"] >= SENDS)):
-            continue
+            n, px = 1, px if px > x["px"] * RAISE else x["px"]
         if px:
             t = .05 if px >= 3 else .01
             px = round(math.floor(px / t + 1e-6) * t, 2)
+        plan.append((why, kind, n, px))
+        if x and why == "stop" and x["ok"] and n and x["at"][1] == q and px > x["px"]:
+            res, err = await BK.place(_exit(r, x["ref"], kind, q, px, n))
+            if res is None or res.get("dropped"):
+                x["err"] = err                                          # بقي على سعره قبله — ويُعاد في الدقيقة التالية
+                x["at"] = [n, q]
+            else:
+                x.update(px=px, at=[n, q], up=bool(up), err=None, t=at.isoformat())
+                refs[next(i for i, v in enumerate(refs) if v[0] == x["ref"])][1] = "lock" if up else "stop"
+    if any((x := live.get(why)) and x["at"] != [n, q] for why, _, n, _ in plan):
+        await HU.clear(r)
+        live.clear()
+        b["shut"] = True
+        plan = [(why, kind, True if why == "eod" else n, px) for why, kind, n, px in plan]
+    for why, kind, n, px in plan:
+        x = live.get(why)
+        if not n or not q or (kind != "MKT" and not px) or (x and (x["ok"] or x["n"] >= SENDS)):
+            continue
         if not x:
             x = live[why] = {"ref": None, "at": [n, q], "n": 0, "up": why == "stop" and bool(up)}
         if not x["ref"]:
             x["ref"] = BM.ref(b["sleeve"], f"{r['id']}-s{len(refs) + 1}", "out")
             refs.append([x["ref"], "lock" if x["up"] else why])
-        how = {"gat": BM.gat_of(r["leave"], r["gat"]), "tif": "GTC"} if why == "eod" else {"stop": px} | ({"pct": round(100 * n, 2)} if why == "lock" else {})
-        res, err = await BK.place({**BM.contract_of(r), "ref": x["ref"], "side": "SELL", "qty": q, "kind": kind, "oca": BM.ref(b["sleeve"], r["id"], "x"), **how})
-        x.update(n=x["n"] + 1, px=px, ok=res is not None, err=err, t=(now or datetime.now().astimezone()).isoformat())
+        res, err = await BK.place(_exit(r, x["ref"], kind, q, px, n))
+        x.update(n=x["n"] + 1, px=px, ok=res is not None, err=err, t=at.isoformat())
+
+
+def _exit(r: dict, ref: str, kind: str, q: int, px: float | None, n: float) -> dict:
+    how = {"gat": BM.gat_of(r["leave"], r["gat"]), "tif": "GTC"} if kind == "MKT" else {"stop": px} | ({"pct": round(100 * n, 2)} if kind == "TRAIL" else {})
+    return {**BM.contract_of(r), "ref": ref, "side": "SELL", "qty": q, "kind": kind, "oca": BM.ref(r["bk"]["sleeve"], r["id"], "x"), **how}
 
 
 def tune(d: dict, st: dict) -> bool:

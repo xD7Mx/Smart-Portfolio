@@ -95,7 +95,17 @@ async def choose() -> dict | None:
 async def trade(r: dict, how: str) -> None:
     b, was = r["bk"], await own(r)
     print(f"• {r['symbol']} {'شراء' if r['type'] == 'call' else 'بيع'} {r['strike']:g} · ينتهي {r['expiry']} · العرضُ المحسوب {r['est']} · حدُّ الأمر {r['ask']}", flush=True)
-    t = await until(lambda: b["state"] in ("exits", "open-noexit", "unfilled", "skipped", "error"), 150)
+    for _ in range(12):                                            # ‏D1249: سعرُ الوسيط في التجريبيّ متأخّرٌ ربعَ ساعة — وما ردّه يُعاد كما يعيده صقر
+        t = await until(lambda: b["state"] in ("exits", "open-noexit", "unfilled", "skipped", "error"), 150)
+        if not b.get("late"):
+            break
+        print(f"• ردّ الوسيطُ سعرَ الشراء: يقبل دون {b.get('cap')} وسعرُ السوق عنده {b.get('mkt')}، والمحسوبُ {r['est']} — يُعاد بعد دقيقة", flush=True)
+        await asyncio.sleep(60)
+        new = await choose()
+        if new:
+            r.clear()
+            r.update(new)
+            b = r["bk"]
     if not say(b["state"] == "exits", "١ الشراء: أُرسل ونُفّذ عقدان بحدّه", f"{b.get('fill_qty')} بسعر {b.get('fill_px')} بعد {t} ث · {b.get('why') or b.get('err') or ''}"):
         return
     paid, h = float(b["fill_px"]), await held(r)
@@ -108,7 +118,7 @@ async def trade(r: dict, how: str) -> None:
     ok = lambda: (b.get("rest") or {}).get("stop", {}).get("up") and (b["rest"].get("lock") or {}).get("ok")          # noqa: E731
     t, h = await until(ok, 60), await held(r)
     x = b.get("rest") or {}
-    say(t is not None and there(h, "STP", 2, x["stop"]["px"]) and h["STP"][3] != first and x["stop"]["px"] > b["fill_px"] and there(h, "TRAIL", 2), "٣ وعند ربح 30٪: رُفع الوقفُ إلى نصف الربح وأُودع المتحرّك 15٪",
+    say(t is not None and there(h, "STP", 2, x["stop"]["px"]) and h["STP"][3] == first and x["stop"]["px"] > b["fill_px"] and there(h, "TRAIL", 2) and there(h, "MKT", 2), "٣ وعند ربح 30٪: رُفع الوقفُ في أمره نفسِه إلى نصف الربح وأُودع المتحرّك 15٪، والبيعُ قبل الإغلاق باقٍ",
         f"ثمنُ الشراء المفترض {b['fill_px']} · الطلب {b['bid']} · {h}")
     if hasattr(DY, "kept"):
         t, h = await until(lambda: b.get("kept"), 30), await held(r)

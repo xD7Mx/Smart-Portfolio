@@ -50,6 +50,10 @@ def ours(d) -> bool:
     return isinstance(d, dict) and d.get("paper") is False and str(d.get("account") or "").startswith("U")
 
 
+AWAY = "تعذّر الوصولُ إلى وسيط IBKR"      # ‏D1249: لم يُعرف أوصل الأمرُ أم لا
+OFF = "البوّابةُ غيرُ متّصلة"              # وهذه من البوّابة نفسِها: لم يصل — وما سواهما رفضٌ صريح
+
+
 async def _get(path: str, timeout: float):
     if not configured():
         return None, "غير مربوط"
@@ -58,7 +62,7 @@ async def _get(path: str, timeout: float):
         async with httpx.AsyncClient(timeout=timeout) as c:
             r = await c.get(url, headers={"X-Bridge-Token": settings.IBKR_BRIDGE_TOKEN or ""})
     except Exception as e:
-        return None, f"تعذّر الوصولُ إلى وسيط IBKR ({type(e).__name__})"
+        return None, f"{AWAY} ({type(e).__name__})"
     try:
         body = r.json()
     except ValueError:
@@ -101,7 +105,7 @@ async def _post(path: str, payload: dict, timeout: float = 30.0):
         async with httpx.AsyncClient(timeout=timeout) as c:
             r = await c.post(url, json=payload, headers={"X-Bridge-Token": settings.IBKR_BRIDGE_TOKEN or ""})
     except Exception as e:
-        return None, f"تعذّر الوصولُ إلى وسيط IBKR ({type(e).__name__})"
+        return None, f"{AWAY} ({type(e).__name__})"
     try:
         body = r.json()
     except ValueError:

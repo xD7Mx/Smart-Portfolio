@@ -6076,6 +6076,10 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-tc button.su-tr { cursor: pointer; } .su-tc button.su-tr small bdi { font-weight: 600; } .su-res small { color: inherit !important; opacity: .9; }
 /* ‏D1114: تنبيهاتُ الراصد — جهتان بمؤشّرٍ ينزلق بينهما، والقائمةُ بأسعارها الآن وأعلى ما بلغته */
 .su-al .su-tr { grid-template-columns: minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .9fr); min-height: 50px; } .su-al { animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+.su-rd-pc { display: inline-block; min-width: 38px; margin-right: 14px; font-weight: 800; color: var(--ink); text-align: right; }   /* ‏D1251 النسبةُ مجرّدةً بجانب العدد */
+/* ‏D1250 القائمةُ كلُّها في إطارٍ يُمرَّر ورأسُه ثابت */
+.su-al { max-height: min(62vh, 560px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; } .su-al:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.su-al > .su-tr.hd { position: sticky; top: 0; z-index: 1; background: var(--bg); } .su-al > .su-tr:not(.hd) { content-visibility: auto; contain-intrinsic-size: auto 58px; flex: none; }
 .su-al-seg { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 300px); margin: 2px 0 8px; border-bottom: 1px solid var(--hairline); }
 .su-al-seg > i { position: absolute; bottom: -1px; inset-inline-start: 0; width: 50%; height: 2px; background: var(--brand-ink); transition: transform .32s cubic-bezier(.22,.8,.24,1); } .su-al-seg[data-value="call"] > i { transform: translateX(-100%); }
 .su-al-seg button { min-height: 40px; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--ink-muted); cursor: pointer; transition: color .2s; } .su-al-seg button.on { color: var(--ink); font-weight: 900; }

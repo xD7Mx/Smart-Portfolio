@@ -46,6 +46,8 @@ const part = (rows, cap, n, won) => { rows = rows.map(r => ({ ...r, mv: r.symbol
 const AL = m => { const cap = m === "nofit" ? .1 : 2.12, sd = (word, up, spy, qqq, o = {}) => ({ at: iso(now - 4 * 60e3), today: true, word, since: null, up, n: 37, spy, qqq, ...o });
   const side = { put: sd("put", 10, -5, -5), mixed: sd("mixed", 18, 1, 0), range: sd("range", 20, 0, 0), flat: sd("flat", 19, -1, 1), nofit: sd("call", 33, 5, 5, { today: false, at: iso(now - 20 * H) }) }[m] || null, dry = m === "mixed";
   return m === "empty" ? { date: null, at: null, cap, side, put: part([], cap, 0, [0, 0]), call: part([], cap, 0, [0, 0]) } : { date: ny, at: iso(now - 4 * 60e3), cap, side, put: part(PUT, cap, 121, dry ? [0, 0] : [7, 9]), call: part(CALL, cap, 65, dry ? [0, 0] : [1, 4]) }; };
+/* ‏D1250: 121 عقدَ بيعٍ يُعطى منها عشرةٌ للوحة، وكلُّها متى طُلبت — والمناسبُ منها 60 بعلامته */
+const LONG = whole => { const d = AL("put"), v = Array.from({ length: 121 }, (_, i) => ({ ...row(["SPY", "QQQ", "MU", "NIO"][i % 4], "put", 300 + i, 9e6 - i * 5e4, i % 2 ? 1.5 : 4.2, i % 3 ? 1.9 : 1.1, 60), mv: -.4, go: i % 2 === 1 })), b = v.filter(r => r.go); return { ...d, put: { ...d.put, n: 121, fit: 60, go: 60, rows: whole ? v : v.slice(0, 10), best: b.slice(0, 10) } }; };
 const goal = { pct: 5, was: 0, next: 10, value: 275, left: 12 };
 const ST = () => ({ market: "us", ccy: "USD", on: true, capital: 250, goal: 100000, cash: 262.4, equity: 262.4, pl: 12.4, pl_pct: 5, progress: 1, started: "2026-12-17T18:59:17+00:00", positions: [], closed: [], n_closed: 0, wins: 0, losses: 0, win_rate: 0, realized: 0, fees: 0,
   today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-17T19:00", 250], ["2026-12-28T20:00", 262.4]], signals: [], gates: [], log: [], settings: { per_trade: 250, mode: "balanced", auto: false, dip: true, rng: true, broker: true }, orders: [], day: null, session: null,
@@ -56,7 +58,7 @@ const browser = await chromium.launch({ executablePath: CHROME });
 const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
 async function scene({ vp, theme, mode, still = false }, fn) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
-  const page = await ctx.newPage(), errs = [];
+  const page = await ctx.newPage(), errs = [], asked = [];
   page.setDefaultTimeout(8000);
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(([th]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } }, [theme]);
@@ -64,7 +66,7 @@ async function scene({ vp, theme, mode, still = false }, fn) {
   await page.route("**/api/v1/**", async r => {
     const p = new URL(r.request().url()).pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr") return r.fulfill(body(ST()));
-    if (p === "/market/saqr/alerts") return r.fulfill(body(AL(mode)));
+    if (p === "/market/saqr/alerts") { const whole = new URL(r.request().url()).searchParams.get("full") === "true"; asked.push(whole); return r.fulfill(body(mode === "long" ? LONG(whole) : AL(mode))); }
     if (p === "/market/saqr/broker") return r.fulfill(body({ linked: false, connected: false, snapshot: null, stale: null, err: null, health: {} }));
     if (p === "/market/sessions") return r.fulfill(body(SES(mode)));
     if (p === "/auth/me") return r.fulfill(body({ id: 1, username: "owner", is_owner: true, role: "owner" }));
@@ -78,7 +80,7 @@ async function scene({ vp, theme, mode, still = false }, fn) {
   await page.waitForSelector('[data-role="su-radar"]', { timeout: 9000 }).catch(() => {});
   await sleep(800);
   const shot = async (n, sel = '[data-role="su-radar"]') => { if (!SHOTS) return; await page.setViewportSize({ width: vp.width, height: 1900 }); await sleep(250); await page.locator(sel).first().screenshot({ path: `${SHOTS}/radar-${n}-${vp.width}-${theme}.png` }).catch(() => {}); await page.setViewportSize(vp); await sleep(150); };
-  try { await fn({ page, shot, errs }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }
+  try { await fn({ page, shot, errs, asked }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }
   await ctx.close();
 }
 const fit = page => page.evaluate(() => {
@@ -117,7 +119,7 @@ async function full([label, vp, theme, still]) {
     await page.locator('[data-role="su-alerts-fit"]').click(); await sleep(400);
     const c = await look(page); await page.locator('[data-role="su-alerts"] [data-side="call"]').click(); await sleep(500);
     const d = await look(page); f.push(await fit(page));
-    say(a.fold === "0" && /186$/.test(a.note) && b.fold === "1" && b.facts.join(" · ") === "قيمة عقود الشراء=$9.5M · قيمة عقود البيع=$18.0M · المناسب للرصيد=7 حتى $212 للعقد · عقود شراء رابحة=1 من 4 · عقود بيع رابحة=7 من 9" && b.on === "put" && b.rows.length === 3 && b.fit === "عرض الكل (121)" && b.tr.join() === "وقفه +20.0%" && /\+29\.2%\|pos$/.test(b.rows[0]) && c.rows.length === 5 && /676/.test(c.rows[0]) && c.fit === "عرض المناسب (3)" && c.tr.join() === "وقفه +20.0%,وقفه +20.0%,خرج +24.4%" && d.on === "call" && d.rows.length === 3 && d.rows.every(r => /\|neg$/.test(r)),
+    say(a.fold === "0" && /186$/.test(a.note) && b.fold === "1" && b.facts.join(" · ") === "قيمة عقود الشراء=$9.5M · قيمة عقود البيع=$18.0M · عقود شراء رابحة=1 من 425% · عقود بيع رابحة=7 من 978% · المناسب للرصيد=7 حتى $212 للعقد" && b.on === "put" && b.rows.length === 3 && b.fit === "عرض الكل (121)" && b.tr.join() === "وقفه +20.0%" && /\+29\.2%\|pos$/.test(b.rows[0]) && c.rows.length === 5 && /676/.test(c.rows[0]) && c.fit === "عرض المناسب (3)" && c.tr.join() === "وقفه +20.0%,وقفه +20.0%,خرج +24.4%" && d.on === "call" && d.rows.length === 3 && d.rows.every(r => /\|neg$/.test(r)),
       `${label}: ٣ القائمةُ المطويّةُ على جهة السوق وعلى المناسب للرصيد، و«عرض الكل» يزيد ما فوقه، والوقفُ المتحرّك «وقفه» أو «خرج»`, JSON.stringify({ fold: [a.fold, b.fold], note: a.note, facts: b.facts, b: b.rows, bf: b.fit, tr: b.tr, c: [c.rows.length, c.fit, c.tr], d: d.rows }));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-radar")).animationName + getComputedStyle(document.querySelector(".su-al-seg > i")).transitionDuration + getComputedStyle(document.querySelector(".su-ms .hero-n")).animationName) : "";
     say(f.every(okFit) && a.right === "rightrtl" && !errs.length && (!still || rest === "none0snone"), `${label}: ٥ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ومحاذاةُ اليمين${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ f, right: a.right, rest, e: errs[0] }));
@@ -130,10 +132,23 @@ const MODES = [
   ["nofit", a => a.side === "شراء" && a.funds.join() === "SPY:up,QQQ:up" && !a.tops.length && a.facts.includes("المناسب للرصيد=0 حتى $10 للعقد") && a.nofit === "لا يوجد عقد يناسب الرصيد." && a.st === "السوق مغلق" && /^آخر تحديث \d\d\/\d\d \d\d:\d\d$/.test(a.at), "جهةُ جلسةٍ مضت والسوقُ مغلق ⇐ بيومها ووقتها، ولا عقودَ تحتها"],
   ["empty", a => a.title === "جهة السوق" && a.none === "تظهر الجهة بعد نصف ساعة من افتتاح السوق الأمريكي." && a.fold === null && a.breadth === "", "بلا قراءة ⇐ متى تظهر، لا رقمَ مختلَق"],
 ];
+/* ‏D1250 (المالك 2026-12-30: «تنبيهات الراصد لا أستطيع تمرير القائمة، تظهر فقط أول كم تنبيه وليس الكل») */
+const roll = page => page.evaluate(async () => { const L = document.querySelector('[data-role="su-alerts-list"]'), rows = [...L.querySelectorAll('[data-role="su-alert-row"]')], box = () => L.getBoundingClientRect(), last = rows.at(-1), y0 = scrollY;
+  const had = last.getBoundingClientRect().top < box().bottom; L.scrollTop = 1e6; await new Promise(r => setTimeout(r, 250)); L.scrollTop = 1e6; await new Promise(r => setTimeout(r, 250)); const h = L.querySelector(".hd").getBoundingClientRect(), z = last.getBoundingClientRect();
+  return { n: rows.length, had, seen: z.bottom <= box().bottom + 1 && z.top >= box().top, last: last.querySelector("b").textContent, head: Math.abs(h.top - box().top) < 2, h: Math.round(box().height), vh: innerHeight, page: scrollY === y0 }; });
+const whole = ([label, vp, theme]) => scene({ vp, theme, mode: "long" }, async ({ page, shot, errs, asked }) => {
+  await sleep(300); const before = [...asked]; await page.locator('[data-role="su-alerts-open"]').click(); await page.waitForFunction(() => document.querySelectorAll('[data-role="su-alert-row"]').length > 10, null, { timeout: 4000 }).catch(() => {}); await sleep(400);
+  const a = await roll(page); await page.locator('[data-role="su-alerts-fit"]').click(); await sleep(500); const b = await roll(page), m = await fit(page); await shot("whole");
+  const pc = await page.evaluate(() => [...document.querySelectorAll(".su-rd-pc")].map(e => { const w = e.previousElementSibling.getBoundingClientRect(), z = e.getBoundingClientRect(); return { t: e.textContent, gap: Math.round(w.left - z.right), row: Math.abs(w.top - z.top) < 6 }; }));
+  say(pc.map(x => x.t).join() === "25%,78%" && pc.every(x => x.gap >= 10 && x.gap <= 40 && x.row), `${label}: ٧ ‏D1251 النسبةُ مجرّدةً بجانب «7 من 9» في سطره وبمسافةٍ ظاهرة`, JSON.stringify(pc));
+  const okRoll = (x, n, k) => x.n === n && !x.had && x.seen && x.head && x.page && x.h <= x.vh * .63 && x.last.includes(k);
+  say(before.every(x => !x) && asked.includes(true) && okRoll(a, 60, "419") && okRoll(b, 121, "420") && okFit(m) && !errs.length, `${label}: ٦ ‏D1250 القائمةُ كلُّها تُجلب متى فُتحت، وتُمرَّر حتى آخرها ورأسُها ثابت: المناسبُ 60 والكلُّ 121`, JSON.stringify({ before, asked, a, b, m, e: errs[0] }).slice(0, 900));
+});
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
 await full(["الجوال · داكن", PHONE, "dark"]);
 await pool(3, [
   () => full(["الحاسوب · فاتح", DESK, "light"]), () => full(["الجوال · فاتح", SMALL, "light", true]), () => full(["الحاسوب · داكن", DESK, "dark"]),
+  () => whole(["الجوال · داكن", PHONE, "dark"]), () => whole(["الحاسوب · فاتح", DESK, "light"]),
   ...MODES.map(([mode, ok, l], i) => () => scene({ vp: i % 2 ? SMALL : PHONE, theme: i % 2 ? "dark" : "light", mode }, async ({ page, shot, errs }) => {
     if (mode !== "empty") { await page.locator('[data-role="su-alerts-open"]').click(); await sleep(500); }
     const a = await look(page), m = await fit(page); await shot(mode);
