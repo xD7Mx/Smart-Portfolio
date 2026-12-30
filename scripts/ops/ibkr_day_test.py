@@ -15,7 +15,10 @@
 ولأنّ الربحَ لا يُصنع عند الطلب، يُفترض في الخطوات ٣–٦ ثمنُ شراءٍ أقلّ من الحقيقيّ (‏fill_px في دفتر الامتحان وحدَه) فتبلغ الصفقةُ حدودَها بسعر السوق كما هو؛
 والأوامرُ وأسعارُها وتنفيذُها حقيقيّة. ولا يمسّ محفظةَ صقر ولا دفترَ المضاربة. للتجريبيّ وحدَه، والسوقُ مفتوح، ولا صفقةَ يوميّةً مفتوحة.
 
-    python /app/scripts/ops/ibkr_day_test.py day|trail
+‏with (‏D1254): الخروجُ يُرسَل مع الشراء نفسِه — شراءٌ لا يُنفَّذ ينقضي وحدَه وتسقط أوامرُه، ثمّ شراءٌ يُنفَّذ فتقوم أوامرُ خروجه عند الوسيط وصقرُ لم
+يعمل بعد، ثمّ الخطواتُ كلُّها. وما اجتاز اعتُمد في المضاربة اليومية من فوره (‏saqr_day.prove)، وما لم يجتز بقي على ما كان.
+
+    python /app/scripts/ops/ibkr_day_test.py day|trail|with
 """
 import asyncio
 import sys
@@ -93,9 +96,15 @@ async def choose() -> dict | None:
 
 
 async def trade(r: dict, how: str) -> None:
-    b, was = r["bk"], await own(r)
+    b, was, alone = r["bk"], await own(r), None
+
+    async def bought() -> bool:
+        return (BM._fills((await BK.snapshot())[0] or {}).get(b.get("ref")) or {}).get("qty") == 2
     print(f"• {r['symbol']} {'شراء' if r['type'] == 'call' else 'بيع'} {r['strike']:g} · ينتهي {r['expiry']} · العرضُ المحسوب {r['est']} · حدُّ الأمر {r['ask']}", flush=True)
     for _ in range(12):                                            # ‏D1249: سعرُ الوسيط في التجريبيّ متأخّرٌ ربعَ ساعة — وما ردّه يُعاد كما يعيده صقر
+        if DY.joined():                                            # ‏D1254: يُرسَل ثمّ يُترك — فما يقوم عند الوسيط بعد التنفيذ قام وحدَه
+            await DY.enter(T.load("us"), r, {}, {}, T._now())
+            alone = b["state"] == "sent" and await until(bought, 110, None) is not None and await held(r)
         t = await until(lambda: b["state"] in ("exits", "open-noexit", "unfilled", "skipped", "error"), 150)
         if not b.get("late"):
             break
@@ -108,6 +117,8 @@ async def trade(r: dict, how: str) -> None:
             b = r["bk"]
     if not say(b["state"] == "exits", "١ الشراء: أُرسل ونُفّذ عقدان بحدّه", f"{b.get('fill_qty')} بسعر {b.get('fill_px')} بعد {t} ث · {b.get('why') or b.get('err') or ''}"):
         return
+    if DY.joined():
+        say(alone and there(alone, "STP", 2) and there(alone, "MKT", 2), "١ب وقام وقفُ الخسارة والبيعُ قبل الإغلاق عند الوسيط مع التنفيذ، وصقرُ لم يعمل بعد", alone)
     paid, h = float(b["fill_px"]), await held(r)
     say(there(h, "STP", 2, DY.math.floor(paid * 50 + 1e-6) / 100 if paid < 3 else None) and there(h, "MKT", 2), "٢ ومعه لدى الوسيط: وقفُ الخسارة 50٪ والبيعُ قبل الإغلاق، لعقدين", h)
 
@@ -158,6 +169,26 @@ async def trade(r: dict, how: str) -> None:
     say(b["state"] == "closed" and b.get("out") == ("lock" if how == "trail" else "stop"), "٧ ودفترُ صقر: أُغلقت بسببها وسعرها من التنفيذ", f"{b.get('out')} · متوسّطُ البيع {b.get('exit_px')} · النتيجة {b.get('pl')}$ بعمولةٍ {round((b.get('fee_in') or 0) + (b.get('fee_out') or 0), 2)}$")
 
 
+async def lapse(r: dict) -> None:
+    """‏D1254 · ‏D1249: شراءٌ بحدٍّ بعيدٍ ومعه خروجُه — ينقضي عند الوسيط بعد دقيقته، وتسقط معه أوامرُه، وصقرُ متوقّف."""
+    was, x = await own(r), {**r, "id": r["id"] + "0", "bk": {"sleeve": "test", "state": "new"}}
+    DY._join(x, T._now())
+    ref = BM.ref("test", x["id"], "in")
+    res, err = await BK.place({**DY._want(x, BM.tick(float(r["est"]) * .5), ref), "ttl": 60})
+    if not say(res is not None and not res.get("dropped"), "٠ شراءٌ بحدٍّ بعيدٍ ومعه خروجُه: قبله الوسيط", err or res.get("status")):
+        return
+    await asyncio.sleep(4)
+    h = await held(x)
+    say(there(h, "LMT", 2) and there(h, "STP", 2) and there(h, "MKT", 2), "٠أ وأوامرُه الثلاثة لديه، والخروجُ ينتظر التنفيذ", h)
+
+    async def none() -> bool:
+        return not await held(x)
+    t = await until(none, 110, None)
+    say(t is not None and await own(r) == was, "٠ب وانقضى وحدَه وسقطت معه أوامرُ الخروج، ولم يُشترَ شيء", f"بعد {t} ث · {await held(x)}")
+    if t is None:
+        await BK.cancel(ref)
+
+
 async def close(r: dict, was: int) -> None:
     """لا يُترك بعده شيء: يُلغى ما بقي ويُباع."""
     b = r["bk"]
@@ -191,16 +222,22 @@ async def main(how: str) -> None:
         return
     was = await own(r)
     D["rows"].append(r)
+    if how == "with":
+        DY.joined = lambda: True
     try:
+        if how == "with":
+            await lapse(r)
         await trade(r, how)
     finally:
         await close(r, was)
+        if how == "with":
+            DY.prove(not fail, T._now())
 
 
 if __name__ == "__main__":
     mode = (sys.argv[1] if len(sys.argv) > 1 else "day").strip()
-    if mode not in ("day", "trail"):
-        print("✘ وضعٌ غيرُ مقبول — day أو trail")
+    if mode not in ("day", "trail", "with"):
+        print("✘ وضعٌ غيرُ مقبول — day أو trail أو with")
         sys.exit(2)
     asyncio.run(main(mode))
     print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))

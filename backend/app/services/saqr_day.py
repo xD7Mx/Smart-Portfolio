@@ -14,6 +14,7 @@
   ‏D1242 (المالك: «لم يخرج بالرغم أنه وصل لأعلى من 20% ثم نزل»): ومتى بلغ الربحُ خُمسَ الثمن حُفظ نصفُ أعلاه على الأقلّ — فلا يعود ربحٌ كبيرٌ إلى قرب الصفر.
 - هدفُ كلّ عقد (‏D1240 — المالك: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): ما بلغ هدفَه يُباع وحدَه، والباقي يبقى بوقفيه وهدفِه.
 - الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
+  ‏D1253: ومتى فُعّل اشتراكُ الأسعار المباشرة لدى الوسيط عرفه صقر قبل الشراء من كلّ يوم، فاشترى وتابع بسعر العقد المباشر — وما لم يصل فبالمحسوب.
 - الخروج في يومه: عند الوقف، أو المتحرّك، أو الهدف إن حُدّد، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
 - الطريقُ طريقُ الصيد (‏broker_hunt.follow) بدفتر أوامره، ومحفظةُ صقر تكتب ما نُفّذ بسعره وعمولته ووقته: صفقةٌ واحدةٌ في الموضعين.
 - للتجريبيّ وحدَه وبإذن المالك باسمها (‏plan_gate.OWNER_RUN)، وتقف بإيقافه صقراً أو المسارَ أو الأوامرَ أو فكّه الربط.
@@ -38,6 +39,7 @@ OVER, WAIT, TRIES = .03, 5, 3                                          # الح�
 AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
 LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
+LATE = 4                                                               # ‏D1255: ساعاتٌ بعد الإغلاق يُسأل فيها الوسيطُ عن صفقةٍ لم تُعرف نتيجتُها (باعها والخادمُ منقطع) — وتنفيذاتُ اليوم لا تعود غداً
 LATES, SEEN = 25, 8                                                    # ‏D1249: ما يُحتمل من ردّ الوسيط سعرَ الشراء في اليوم · ومتى يُسأل عن أمرٍ ليس عنده بالثواني
 MOST, CAP = 6, 1500.0                                                  # حدّا البوّابة للأمر الواحد (‏bridge): عقودُه، وثمنُها بالدولار
 SPAN = {"size": (5, 100), "cut": (10, 90), "trail": (5, 50), "aim": (10, 500)}      # ‏D1236 · ‏D1241: نصيبُ الصفقة من الرصيد · ووقفُها من ثمن العقد · والمتحرّكُ دون أعلاه · وهدفُها — ٪، أيُّ رقمٍ بين الحدّين (و0 بلاه، إلا الحجم)
@@ -45,6 +47,7 @@ AUTO, COVER = {"cut": 50, "trail": 15, "aim": 0}, .03                   # ما �
 HALF = .20, .50                                                        # ‏D1242: من أيّ ربحٍ يُحفظ · ونصيبُ ما يُحفظ من أعلاه — للتلقائيّ (قياسُه ‏H307)
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
+ASK_FROM = 20                                                          # ‏D1253: بعد كم دقيقةٍ من الافتتاح يُسأل الوسيطُ أمباشرةٌ أسعارُه
 _BUSY = asyncio.Lock()
 
 
@@ -215,6 +218,44 @@ def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None
     return "انتهت صفقة اليوم." if sum(not b.get("late") for b in mine) >= TRIES or len(mine) >= TRIES + LATES or any(b["state"] != "unfilled" for b in mine) else None
 
 
+async def quote(c: dict) -> tuple[float, float] | None:
+    """‏D1253: (الطلب، العرض) للعقد الآن من الوسيط — أو ‏None: سعرُه متأخّرٌ أو لم يصل."""
+    got, _ = await BK.quotes([BM.contract_of(c)])
+    q = got[0] if got else {}
+    return (float(q["bid"]), float(q["ask"])) if q.get("type") == 1 and 0 < (q.get("bid") or 0) <= (q.get("ask") or 0) else None
+
+
+async def feed(now: datetime, clock: tuple) -> None:
+    """‏D1253 (المالك 2026-12-30: «لو اشتركت بالأسعار المباشرة هل سيتعرف عليها صقر ويستفيد منها»): يُسأل الوسيطُ مرّةً كلَّ يومٍ قبل وقت الشراء
+    عن عقد SPY عند سعره: أمباشرٌ سعرُه؟ وما لم يُجب يُعاد سؤالُه في الدقيقة التالية حتى وقت الشراء."""
+    from app.services.saqr_range import _today
+    d, day = load(), _today(now)
+    if (d.get("feed") or {}).get("day") == day or not clock[0] + timedelta(minutes=ASK_FROM) <= now < datetime.fromisoformat(MS.moment(day, FROM)):
+        return
+    ch = await _chain("SPY")
+    rows, S = ch.get("calls") or [], ch.get("price")
+    e = next((x for x in ch.get("expirations") or [] if x["t"] == ch.get("expiry")), None)
+    if not rows or not S or not e:
+        return
+    got, _ = await BK.quotes([BM.contract_of({"symbol": "SPY", "expiry": e["date"], "strike": min((r["strike"] for r in rows), key=lambda k: abs(k - S)), "type": "call"})])
+    if got:
+        async with _BUSY:
+            save(load() | {"feed": {"day": day, "live": got[0].get("type") == 1 and bool(got[0].get("ask"))}})
+
+
+async def fresh(d: dict, c: dict, side: str, day: str, cash: float) -> str | None:
+    """‏D1253: ثمنُ العقد المختار من الوسيط مباشرةً متى كانت أسعارُه مباشرة، والأمرُ بحدّه — أو سببُ ألّا يُشترى الآن."""
+    if (d.get("feed") or {}) != {"day": day, "live": True} or not (q := await quote({**c, "type": side})):
+        return None                                                    # وما لم يصل فالمحسوبُ على سعر أصله
+    lmt = BM.tick(q[1] * (1 + OVER))
+    if (wide := (q[1] - q[0]) / q[1]) > WIDE:
+        return "الفارق بين الطلب والعرض واسع."
+    if not (n := most(lmt, cash)):
+        return "لا عقد يناسب الرصيد في جهة السوق."
+    c.update(px=round(q[1], 2), raw=round(sum(q) / 2, 3), lmt=lmt, wide=round(wide, 4), n=n, live=True)
+    return None
+
+
 def high(d: dict, c: dict, now: datetime) -> bool:
     """‏D1249: أيردّ الوسيطُ حدَّ السعر لو أُرسل الآن؟ يقيسه على سعرٍ متأخّرٍ ربعَ ساعة ويقبل فوقه مقداراً عُرف من ردّه السابق — وسعرُ السلسلة متأخّرٌ مثلَه.
     فيُنتظر حتى يلحق، ويُجرَّب كلَّ خمس دقائق على الأكثر لئلّا يُنتظر ظنٌّ."""
@@ -252,7 +293,38 @@ async def enter(own: dict, r: dict, F: dict, there: dict, now: datetime) -> None
 
 
 def _want(r: dict, lmt: float, ref: str) -> dict:
-    return {**BM.contract_of(r), "ref": ref, "side": "BUY", "qty": int(r["qty"]), "kind": "LMT", "lmt": lmt, "ttl": (int(r["wait_min"]) + 1) * 60}
+    kids = [_exit(r, x["ref"], "STP" if why == "stop" else "MKT", int(r["qty"]), x["px"], x["at"][0]) for why, x in (r["bk"].get("rest") or {}).items()]
+    return {**BM.contract_of(r), "ref": ref, "side": "BUY", "qty": int(r["qty"]), "kind": "LMT", "lmt": lmt, "ttl": (int(r["wait_min"]) + 1) * 60, **({"with": kids} if kids else {})}
+
+
+def _proof() -> str:
+    return os.path.join(os.path.dirname(_path()), "broker_orders.json")
+
+
+def joined() -> bool:
+    """‏D1254: أأثبت الاختبارُ الحقيقيُّ (‏ibkr_day_test) أنّ الوسيطَ يقبل أوامرَ الخروج مع الشراء نفسِه وتعمل عنده؟ وما لم يُثبَت فكما كان: تُودَع بعد تنفيذه."""
+    from app.core.state_file import load_json
+    return bool((load_json(_proof()) or {}).get("with"))
+
+
+def prove(on: bool, now: datetime) -> None:
+    """يكتبه الاختبارُ وحدَه بنتيجته."""
+    from app.core.state_file import save_json
+    save_json(_proof(), {"with": on, "at": now.isoformat()})
+
+
+def _join(r: dict, now: datetime) -> None:
+    """‏D1254: وقفُ الخسارة والبيعُ قبل الإغلاق يُرسَلان مع الشراء ويقومان عند IBKR ساعةَ تنفيذه — فلا عقدَ بلا وقفٍ ولو انقطع الخادمُ بعد الإرسال. والوقفُ دون
+    موضعه قليلاً حتى يُعرف ثمنُ التنفيذ فيُرفع إليه في أمره نفسِه."""
+    b, q, cut = r["bk"], int(r["qty"]), r.get("cut") or 0
+    refs = b.setdefault("refs", [])
+    b["rest"], b["shut"] = {}, True
+    for why, n in (("stop", cut), ("eod", True)):
+        if n:
+            px = r["est"] * (1 - OVER) * (1 - cut) if why == "stop" else None
+            t = .05 if px and px >= 3 else .01
+            refs.append([BM.ref(b["sleeve"], f"{r['id']}-s{len(refs) + 1}", "out"), why])
+            b["rest"][why] = {"ref": refs[-1][0], "at": [n, q], "n": 1, "up": False, "px": px and max(t, round(math.floor(px / t + 1e-6) * t, 2)), "ok": True, "err": None, "t": now.isoformat()}
 
 
 def _end(own: dict, r: dict, why: str | None, **more) -> None:
@@ -267,6 +339,8 @@ async def _send(own: dict, r: dict, now: datetime, lmt: float) -> None:
     b["sends"] = (b.get("sends") or 0) + 1
     ref = BM.ref(b["sleeve"], r["id"] + (f"-b{b['sends']}" if b["sends"] > 1 else ""), "in")
     b["ref"] = ref
+    if joined():
+        _join(r, now)
     res, err = await BK.place(_want(r, lmt, ref))
     if res is None and str(err).startswith(BK.OFF):
         return _end(own, r, "الوسيط غير متصل.")
@@ -356,13 +430,15 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1)
     if not c:
         return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None
+    if no := await fresh(d, c, side, day, money(st, now)):
+        return no, None
     if high(d, c, now):
         return "لم يقبل الوسيط سعر الشراء بعد.", None
     r = m["rows"][-1]
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
                   "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": min(c["n"], want or MOST), "want": want, "ask": c["lmt"],
-                  "take_x": 0, "stop_x": 0.0, **setup(st), "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
+                  "take_x": 0, "stop_x": 0.0, **setup(st), "steps": True, "live": bool(c.get("live")), "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
 
 
 # ══ الخروج ══
@@ -396,7 +472,9 @@ def reach(r: dict, bid: float) -> list[int]:
 
 
 async def price(r: dict) -> tuple[float, float, float] | None:
-    """(الطلب، العرض، الميل) للعقد على سعر أصله الآن."""
+    """(الطلب، العرض، الميل) للعقد الآن: من الوسيط لما اشتُري بسعره المباشر (‏D1253)، وإلا أو إن لم يصل فعلى سعر أصله."""
+    if r.get("live") and (q := await quote(r)):
+        return *q, r.get("delta") or 0.0
     ch = await _chain(r["symbol"], r["t"])
     row = next((x for x in ch.get("calls" if r["type"] == "call" else "puts") or [] if x["contract"] == r["contract"]), None)
     return at_spot(ch, row, 1 if r["type"] == "call" else -1) if row else None
@@ -687,13 +765,15 @@ async def step(now: datetime | None = None) -> None:
     from app.services.saqr_range import _today
     now = now or T._now()
     clock = T.us_clock(now)
-    if not clock or not clock[0] <= now < clock[1] + timedelta(minutes=5):
+    after = timedelta(hours=LATE) if HU._live_rows(load()) else timedelta(minutes=5)
+    if not clock or not clock[0] <= now < clock[1] + after:
         return
     m = await MS.tick(now, clock)
+    await feed(now, clock)
     async with _BUSY:
         if HU._live_rows(d := load()) and tune(d, T.load("us")):
             save(d)
-    await HU.follow(load, save, _BUSY, now, timedelta(minutes=5))
+    await HU.follow(load, save, _BUSY, now, after)
     st = T.load("us")
     if (got := await decide(load(), st, m, now, clock)) is not None:
         async with _BUSY:
