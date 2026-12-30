@@ -240,15 +240,15 @@ held = (d["rows"][0]["bk"]["state"], round(d["rows"][0]["bk"]["lock"] / fp, 2), 
 A.bid = round(spot_for(d["rows"][0], 1.2), 2)
 d = go(A, "11:10", "11:13", st)
 b, c = d["rows"][0]["bk"], (st["closed"] or [{}])[0]
-check(held == ("exits", 1.25, True) and b["state"] == "closed" and b["out"] == "lock" and A.own == 0 and not A.orders and c.get("exit_px") == b["exit_px"] and round(c["pl"], 2) == round(b["pl"], 2) > 0 and st["positions"] == []
-      and round(st["cash"], 2) == round(250 + b["pl"], 2) and T.REASON_AR["lock"] in c["reason_ar"], "٤ج بلغ ‎+55٪ فحُفظ 25٪، ونزل إليه فبِيع، والنتيجةُ واحدةٌ في الموضعين", (held, b["pl"], c.get("pl"), st["cash"]))
+check(held[0::2] == ("exits", True) and abs(held[1] - .85 * 1.55) <= .02 and b["state"] == "closed" and b["out"] == "lock" and A.own == 0 and not A.orders and c.get("exit_px") == b["exit_px"] and round(c["pl"], 2) == round(b["pl"], 2) > 0 and st["positions"] == []
+      and round(st["cash"], 2) == round(250 + b["pl"], 2) and T.REASON_AR["lock"] in c["reason_ar"], "٤ج بلغ ‎+55٪ فصعد الوقفُ المتحرّكُ معه، ونزل إليه فبِيع، والنتيجةُ واحدةٌ في الموضعين", (held, b["pl"], c.get("pl"), st["cash"]))
 n = len(A.log)
 d = go(A, "11:15", "14:50", st, each=5)
 check(len(d["rows"]) == 1 and len(A.log) == n and len(st["closed"]) == 1 and {x for _, x in READS} == {"yahoo_live"}, "٤د ولا ثانيةَ في يومه، وقراءاتُه على حصّة السعر الحيّ", len(d["rows"]))
 
 # ٥ الخروج
-got = [DY.floor(1.0, x) for x in (1.29, 1.30, 1.49, 1.5, 1.9, 2.0, 3.0)]
-check(got[0] is None and [round(x, 2) for x in got[1:]] == [1.1, 1.1, 1.25, 1.25, 1.6, 2.2], "٥ عند 30 يُحفظ 10، وعند 50 يُحفظ 25، وعند الضعف 60٪ من أعلى ربح", got)
+got = [DY.floor(1.0, x, .15) for x in (1.0, 1.2, 1.22, 1.5, 2.0, 3.0)] + [DY.floor(1.0, 3.0, 0)]
+check(got[:2] == [None, None] == got[6:] + [None] and [round(x, 3) for x in got[2:6]] == [1.037, 1.275, 1.7, 2.55], "٥ الوقفُ المتحرّكُ دون أعلى ثمنٍ بـ15٪، ولا يبدأ قبل أن يغطّي الشراءَ وعمولتَه (‏D1236)", got)
 
 
 def opened(side="call", rows=None):
@@ -360,7 +360,7 @@ check(shut == ["day"] and PG.ARCHIVED == PG.OWNER_RUN["day"] == "2026-12-30" and
 check(callable(getattr(T, "set_capital", None)) and new["capital"] == 250.0 and new["positions"] == [] and "_d1232" in new, "٨ب ومحفظةُ صقر تبدأ برأس مالها بلا مركز")
 sch, tr, mk = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/saqr_trader.py"), src("backend/app/services/uoa.py")
 job = sch[sch.index("async def job_day_trade"):sch.index("async def job_flow_put")]
-check("DY.step()" in job and "except Exception" in job and 'job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-16", minute="*", second=35, timezone="America/New_York"), id="day_trade"' in sch and '"side": MS.view(' in mk and '"side": MS.view(' in tr and '"daily": DY.view(' in tr
+check("DY.step()" in job and "except Exception" in job and 'job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-16", minute="*", second=35, timezone="America/New_York"), id="day_trade"' in sch and '"side": MS.view(' in mk and '"side": MS.view(' in tr and '"daily": {**DY.view(' in tr
       and "DY.halted()" in src("backend/app/services/broker_mirror.py"), "٨ج وظيفتُه وحدَها كلَّ دقيقة، ولوحةُ الراصد ومحفظةُ صقر بالجهة نفسِها، ويوقفها المالك")
 print("\n" + ("✘ سقط الحارس" if fail else "✔ المضاربةُ اليومية: تُشترى في جهة السوق، ويُحمى ربحُها، وتُباع في يومها، وصفقتُها واحدةٌ في الموضعين"))
 sys.exit(fail)

@@ -81,11 +81,12 @@ export function tradeSteps(p: SPos | SClosed, ccy: string): Step[] {
     { k: "entry", state: "done", main: at, sub: <>{cost}{p.mode === "calm" && !p.owner && <> <Ln>الدفعة <Num v={`${p.n ?? 1}`} /> من <Num v="4" /></Ln></>}</> },
     sold || { k: "exit", state: "now", main: p.owner ? "بأوامرك" : "عند الارتداد", sub: p.owner ? "على المركز" : p.mode === "panic" ? <>أول يوم رابح، أو بعد <Num v="10" /> جلسات</> : "والمركز رابح" },
   ];
+  const at_ = (k: number) => px(p.entry_px * (1 + k));
   const mine = p.owner || pathOf(p) === "other", kept = p.day && p.lock != null ? (p.lock / p.entry_px - 1) * 100 : null;
   return [
     { k: "pick", state: "done", main: p.kind === "stock" ? <>سهم <Num v={p.symbol} /></> : <>عقد {p.type === "put" ? "بيع" : "شراء"} <Num v={`${p.strike ?? "—"}`} /></>, sub: p.expiry ? <>الانتهاء {dayMonth(p.expiry)}</> : undefined },
     { k: "entry", state: "done", main: at, sub: cost },
-    sold || (p.day ? { k: "exit", state: "now", main: kept != null ? <>ربح محفوظ <Num v={spct(kept, 0)} /></> : "قبل إغلاق اليوم", sub: kept != null ? "يُباع إن نزل إليه" : "أو متى انقلبت الجهة" }
+    sold || (p.day ? { k: "exit", state: "now", main: kept != null ? <>ربح محفوظ <Num v={spct(kept, 0)} /></> : p.cut ? <>وقف <Num v={at_(-p.cut)} /></> : "قبل إغلاق اليوم", sub: p.aim ? <>الهدف <Num v={at_(p.aim)} /></> : kept != null ? "يُباع إن نزل إليه" : p.cut ? "أو قبل إغلاق اليوم" : "أو متى انقلبت الجهة" }
       : { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : undefined }),
   ];
 }

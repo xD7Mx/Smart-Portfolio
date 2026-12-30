@@ -6,7 +6,7 @@
 //  ٣ القلب: جناحاه نصيبا الشراء والبيع بلونيهما وبينهما كلمةُ السوق — وأحوالُه كلُّها: محايد · عرضي · ركود · شراء · بيع · أمر · مفتوحة · انتهت · تعذّر · توقّف · مغلق · بلا قراءة · فات الوقت
 //  ٤ البطاقةُ للعقد المشترى وحدَه: العقدُ ثمّ الدخولُ ثمّ الخروج، وفي الخروج ما حُفظ من الربح
 //  ٥ الأرشيف: المحافظُ والخططُ السابقةُ بنتائجها — والمضاربةُ اليومية أوّلُ المسارات في «الإعدادات»
-//  ٧ ‏D1233 «الإعدادات»: عددُ العقود — تلقائيٌّ افتراضاً، ويُحفظ بضغطته وحدَه، وما يرفضه الخادمُ يُقال سببُه ويعود العدد، والصبغةُ تنزلق
+//  ٧ ‏D1233 · ‏D1236 «الإعدادات»: إدارةُ المخاطر — تلقائيّةٌ كلُّها، وكلُّ خيارٍ يُحفظ بضغطته وحدَه، وما يرفضه الخادمُ يُقال سببُه ويعود كما كان، والصبغةُ تنزلق
 //  ٨ ‏D1234 (المالك 2026-12-30: «ضع فونيكس صقر البطاقة البنفسجية في تبويب الصفقات والغِ الصفَّ فوقها»، و«احذف الاثنين… ونكتفي بالحالة فقط»، و«احذف كلمة صافي الربح 30/12»):
 //    الفينيكسُ في رأس بطاقة «جهة السوق» بلا صفٍّ فوقها، وسببُ ما لم يُشترَ سطرٌ فيها؛ وتحت القلب كلمةُ الحال وحدَها؛ وصافي الربح رقمٌ بلا عبارة؛ و«ألاحظ خطاً أحمر فوق الأخضر»: لا نقطةَ حمراءَ في نصيب الأخضر من الشريط، نقطةً نقطةً على شاشة الجوال
 //  ٦ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ تسكن مع تقليلها
@@ -53,6 +53,8 @@ const POS = m => ({ id: "x1", kind: "option", contract: C, symbol: "SPY", type: 
 const DONE = { ...POS("lock"), lock: null, exit_px: 2.05, proceeds: 203.8, closed: iso(now - 12 * M), pl: 38.6, pl_pct: 23.4, fee_in: 1.2, fee_out: 1.2, reason: "lock", reason_ar: "بِيع بالربح المحفوظ" };
 const CUT = { ...DONE, id: "x0", contract: occ("QQQ", "call", 603), symbol: "QQQ", type: "call", strike: 603, day: `${ny(now - 864e5 * 2)}#1`, opened: iso(now - 50 * H), closed: iso(now - 47 * H), exit_px: 1.12, pl: -54.4, pl_pct: -33, reason: "flip", reason_ar: "انقلبت جهة السوق" };
 const goal = { pct: 5, was: 0, next: 10, value: 275, left: 12 };
+const RISK = (eq, s) => { const n = s.size ?? 85, cut = s.cut ?? 50, tr = s.trail ?? 15, x = eq * n / 100, r = v => +v.toFixed(2), p = v => +(100 * v / eq).toFixed(1), lose = x * (cut || 100) / 100, win = s.aim ? x * s.aim / 100 : null;
+  return { amount: r(x), size: n, loss: r(lose), loss_pct: p(lose), gain: win && r(win), gain_pct: win && p(win), keep: tr ? Math.round(100 / (1 - tr / 100) - 100) : null, auto: { size: 85, cut: 50, trail: 15 } }; };
 const plan = (key, pl, n, wins) => ({ key, value: 250 + pl, pl, n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0 });
 const ST = (m, set) => {
   const pos = ["hold", "lock", "hold2"].includes(m) ? [POS(m)] : [], closed = m === "done" ? [DONE, CUT] : ["mixed", "lock"].includes(m) ? [CUT] : [], cash = 250 + closed.reduce((a, c) => a + c.pl, 0) - (pos.length ? 165.2 : 0), eq = +(cash + pos.reduce((a, p) => a + p.value, 0)).toFixed(2);
@@ -60,7 +62,7 @@ const ST = (m, set) => {
     win_rate: closed.length ? 50 : null, realized: 0, fees: 2.4, today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-30T07:00", 250], ["2026-12-30T17:00", 262.4], ["2026-12-30T20:00", eq]], signals: [], gates: [], log: [{ at: iso(now - 70 * M), kind: "buy", text: "شراء عقد SPY." }],
     settings: { per_trade: 250, mode: "balanced", auto: true, dip: false, rng: false, fwd: true, broker: true, ...set }, orders: [], day: null, session: null, last_cycle: iso(now - M), last_check: iso(now - M), health: {}, broker: { linked: true, name: "IBKR" }, running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
     runs: [{ started: "2026-12-17T18:59:00+00:00", ended: "2026-12-30T07:00:00+00:00", capital: 1000, equity: 866.7, trades: 4 }], rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [1, 8], tiers: [[500, 0.5, 2]] }, path_caps: { fwd: { full: 800, mode: "scale" } },
-    dip: null, rng: null, side: SIDE[m], daily: DAILY(m), weeks: [{ from: "2026-12-28", to: "2027-01-01", pct: 1.8, pl: 4.6, now: true }], goals: { total: { ...goal, steps: [30, 50, 100] }, week: goal, month: goal, day: { pct: null, was: 0, next: 30, n: 0, open: false } },
+    dip: null, rng: null, side: SIDE[m], daily: { ...DAILY(m), risk: RISK(eq, set) }, weeks: [{ from: "2026-12-28", to: "2027-01-01", pct: 1.8, pl: 4.6, now: true }], goals: { total: { ...goal, next: 30, value: 325, left: 75, steps: [30, 50, 100], n: 1, marks: [3000, 5000, 10000] }, week: goal, month: goal, day: { pct: null, was: 0, next: 30, n: 0, open: false } },
     plans: { plans: { start: 250, goal: 1000, rows: [], past: [plan("buy", 19.42, 2, 2), plan("goal", 20.9, 2, 2), plan("flow", -65.3, 1, 0)] }, big: null, buy: null, weekly: null, fast: null, cvd: null, flow_put: null, hunt: null } };
 };
 const arow = (symbol, type, strike, entry, cur, mv, tr = null) => ({ contract: occ(symbol, type, strike), symbol, type, prem: 3.1e6, entry, cur, peak_pct: 40, now_pct: +((cur / entry - 1) * 100).toFixed(1), at: iso(now - H), mv, tr });
@@ -142,6 +144,8 @@ async function full([label, vp, theme, mode, still]) {
     say(h.join() === (held ? "su-val,su-contracts,su-curve,su-weeks,su-folds" : "su-val,su-curve,su-weeks,su-folds") && folds.join() === "su-aims:0,su-figs:0" && (!held || (c.length === 1 && c[0].name === "SPY 702 بيعمفتوحة" && c[0].end === "+45.3%+$74.80")),
       `${label}: ١ «المحفظة»: القيمةُ${held ? " ثمّ صفقةُ اليوم" : ""} ثمّ المنحنى والأسابيع، والباقي مطويّ`, JSON.stringify({ h, folds, c }));
     await page.locator('[data-role="su-aims-open"]').click(); await page.locator('[data-role="su-figs-open"]').click(); await sleep(500); f.push(await fit(page));
+    const aim = await page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(); return { left: T(document.querySelector('[data-role="su-goal-left"]')), head: T(document.querySelector('[data-role="su-aim"]')), rungs: [...document.querySelectorAll('[data-role="su-rung"]')].map(e => T(e) + (e.dataset.next ? "*" : "")).join(" ") }; });
+    say(aim.head === "الهدف الأول$10,000" && aim.rungs === "$325* $3,000 $5,000 $10,000" && aim.left === "يبقى $75.00 حتى $325.00", `${label}: ٩ الأهداف: هدفُ المالك الأوّل بمحطّاته، وأقربُ درجةٍ قبلها`, JSON.stringify(aim));
     if (held) say(c[0].cut === 0 && c[0].steps[0].startsWith("done|العقد|عقد بيع 702|الانتهاء ") && c[0].steps[1].startsWith("done|الدخول|عقد واحد بسعر 1.64|") && c[0].steps[2] === "now|الخروج|ربح محفوظ +25%|يُباع إن نزل إليه", `${label}: ٤ البطاقةُ: العقدُ ثمّ الدخولُ ثمّ الخروج بما حُفظ`, JSON.stringify(c[0].steps));
     await go("trade");
     const B = await board(page), wide = vp.width >= 1024;
@@ -157,11 +161,21 @@ async function full([label, vp, theme, mode, still]) {
     await go("rules"); f.push(await fit(page)); await shot(mode + "-rules");
     const first = await page.evaluate(() => { const b = document.querySelector('[data-role="su-pane"] [role="switch"]'), r = b?.closest("li, article, [data-k], [data-role]"); return (r?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60); });
     say(first.startsWith("المضاربة اليومية"), `${label}: ٥ب والمضاربةُ اليومية أوّلُ المسارات بمفتاحها`, first);
-    const lots = () => page.evaluate(() => { const b = document.querySelector('[data-role="sq-lots"]'), on = b.querySelector('[aria-pressed="true"]'), th = b.querySelector(".seg-thumb").getBoundingClientRect(), r = on.getBoundingClientRect(); return { n: b.dataset.n, on: on.textContent.trim(), all: [...b.querySelectorAll('[data-role="sq-lots-b"]')].map(e => e.textContent.trim()).join(), note: b.querySelector('[data-role="sq-lots-note"]').textContent.trim(), err: b.querySelector('[data-role="sq-lots-err"]')?.textContent || "", at: Math.abs(th.left - r.left) < 2 && Math.abs(th.width - r.width) < 2 }; });
-    const press = async n => { await page.locator(`[data-role="sq-lots-b"][data-n="${n}"]`).click(); await sleep(700); return lots(); };
-    const L = [await lots(), await press(3), await press(6), await press("auto")]; await press(2); f.push(await fit(page)); await shot(mode + "-lots");
-    say(L[0].n === "auto" && L[0].on === "تلقائي" && L[0].all === "تلقائي,1,2,3,4,5,6" && L[0].note.startsWith("يحدده صقر") && L[1].n === "3" && L[1].note.startsWith("يختار صقر عقداً") && L[2].n === "3" && L[2].err === "عدد العقود بين 1 و6، أو تلقائي." && L[3].n === "auto" && !L[3].err && L.every(x => x.at)
-      && JSON.stringify(posts.filter(x => "lots" in x)) === '[{"lots":3},{"lots":6},{"lots":null},{"lots":2}]', `${label}: ٧ عددُ العقود: تلقائيٌّ افتراضاً، ويُحفظ بضغطته، والمرفوضُ بسببه`, JSON.stringify({ L, posts }));
+    /* ‏D1236: بطاقةُ إدارة المخاطر — تلقائيّةٌ كلُّها، وكلُّ خيارٍ يُحفظ بضغطته، والمبالغُ تتبعه */
+    const risk = () => page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), b = document.querySelector('[data-role="sq-risk"]'), row = k => { const r = b.querySelector(`[data-role="sq-${k}"]`), on = r.querySelector('[aria-pressed="true"]'), th = r.querySelector(".seg-thumb").getBoundingClientRect(), o = on.getBoundingClientRect(), B = [...r.querySelectorAll(`[data-role="sq-${k}-b"]`)];
+        return { n: r.dataset.n, name: T(r.querySelector("span")), on: T(on), all: B.map(T).join(), at: Math.abs(th.left - o.left) < 2 && Math.abs(th.width - o.width) < 2, one: new Set(B.map(e => Math.round(e.getBoundingClientRect().top))).size === 1 }; };
+      return { ...Object.fromEntries(["size", "cut", "trail", "aim", "lots"].map(k => [k, row(k)])), dl: [...b.querySelectorAll("dl > div")].map(T), low: T(b.querySelector('[data-role="sq-risk-low"]')), err: T(b.querySelector('[data-role="sq-risk-err"]')), order: [...b.querySelectorAll(".sq-risk-r")].map(e => e.dataset.role).join() }; });
+    const press = async (k, n) => { await page.locator(`[data-role="sq-${k}-b"][data-n="${n}"]`).click(); await sleep(700); return risk(); };
+    const L = [await risk(), await press("lots", 3), await press("lots", 6), await press("lots", "auto")], K = ["size", "cut", "trail", "aim", "lots"];
+    await shot(mode + "-risk");
+    say(K.every(k => L[0][k].n === "auto" && L[0][k].on === "تلقائي" && L[0][k].one) && L[0].order === "sq-size,sq-cut,sq-trail,sq-aim,sq-lots" && K.map(k => L[0][k].name).join() === "حجم الصفقة 85%,وقف الخسارة 50%,الوقف المتحرك 15%,الهدف,عدد العقود"
+      && K.map(k => L[0][k].all).join("|") === "تلقائي,10%,20%,30%,50%|تلقائي,25%,35%,50%,بلا|تلقائي,10%,20%,30%,بلا|تلقائي,50%,100%|تلقائي,1,2,3,4,5,6" && /^مبلغ الصفقة\$[\d.]+\s*85% من الرصيد$/.test(L[0].dl[0]) && /^الخسارة عند الوقف-\$[\d.]+\s*42\.5% من الرصيد$/.test(L[0].dl[1]) && /^الربح عند الهدفمفتوح\s*يُحفظ من \+18%$/.test(L[0].dl[2]) && !L[0].low,
+      `${label}: ٧ إدارةُ المخاطر: تلقائيّةٌ كلُّها وما اختاره التلقائيُّ بجانبها، والمبلغُ والخسارةُ والهدفُ فوقها`, JSON.stringify(L[0]));
+    say(L[1].lots.n === "3" && L[2].lots.n === "3" && L[2].err === "عدد العقود بين 1 و6، أو تلقائي." && L[3].lots.n === "auto" && !L[3].err && L.every(x => K.every(k => x[k].at)) && JSON.stringify(posts.filter(x => "lots" in x)) === '[{"lots":3},{"lots":6},{"lots":null}]',
+      `${label}: ٧ب وكلُّ خيارٍ يُحفظ بضغطته، والمرفوضُ بسببه`, JSON.stringify(posts));
+    await press("size", 20); await press("cut", 25); await press("trail", 0); const M2 = await press("aim", 50); f.push(await fit(page)); await shot(mode + "-risk2");
+    say(/^مبلغ الصفقة\$[\d.]+\s*20% من الرصيد$/.test(M2.dl[0]) && /5% من الرصيد$/.test(M2.dl[1]) && /^الربح عند الهدف\+\$[\d.]+\s*10% من الرصيد$/.test(M2.dl[2]) && M2.trail.on === "بلا" && M2.size.name === "حجم الصفقة" && M2.low === "قد لا يتوفر عقد بهذا المبلغ." && JSON.stringify(posts.slice(-4)) === '[{"size":20},{"cut":25},{"trail":0},{"aim":50}]',
+      `${label}: ٧ج وبأرقام كشف المالك ‏20 و25 و50٪: خسارةُ 5٪ من الرصيد وهدفُ 10٪`, JSON.stringify({ dl: M2.dl, low: M2.low, posts: posts.slice(-4) }));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-fill")).transitionDuration + getComputedStyle(document.querySelector('[data-role="su-pane"]')).animationName) : "";
     say(f.every(okFit) && !errs.length && (!still || rest === "0snone"), `${label}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ f, rest, e: errs[0] }));
   });
@@ -179,7 +193,7 @@ const MODES = [
   ["order", h => h.mode === "order" && h.title === "أمر شراء قيد التنفيذ" && h.sub === "عقد بيع SPY 702 بحدّ $168.00", "أمرٌ قائم ⇐ عقدُه وحدُّه"],
   ["order3", h => h.mode === "order" && h.sub === "3 عقود بيع SPY 702 بحدّ $504.00", "أمرٌ بثلاثة عقودٍ ⇐ عددُها وحدُّه كلُّه"],
   ["hold2", h => h.mode === "hold" && h.title === "يحتفظ بعقدي بيع على SPY", "عقدان ⇐ بمعدودهما"],
-  ["hold", h => h.mode === "hold" && h.tone === "neg" && h.title === "يحتفظ بعقد بيع على SPY" && h.sub === "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" && h.base.startsWith("سعر الشراء1.64خسارته الآن-8.6%") && h.fill.join() === "100,100", "صفقةٌ مفتوحة ⇐ متى تُباع، وخسارتُها الآن"],
+  ["hold", h => h.mode === "hold" && h.tone === "neg" && h.title === "يحتفظ بعقد بيع على SPY" && h.sub === "يبيعه قبل إغلاق اليوم" && h.base.startsWith("سعر الشراء1.64خسارته الآن-8.6%") && h.fill.join() === "100,100", "صفقةٌ مفتوحة ⇐ متى تُباع، وخسارتُها الآن"],
   ["lock", h => h.mode === "hold" && h.tone === "pos" && h.sub === "الربح المحفوظ +25%", "ربحٌ حُفظ ⇐ يُقال كم"],
   ["done", h => h.mode === "wait" && h.title === "انتهت صفقة اليوم" && h.sub === "النتيجة +$38.60", "بِيعت ⇐ نتيجتُها"],
   ["error", h => h.title === "لم يُنفَّذ شراء اليوم" && h.sub === "رفض الوسيط الأمر.", "رفضٌ ⇐ سببُه"],

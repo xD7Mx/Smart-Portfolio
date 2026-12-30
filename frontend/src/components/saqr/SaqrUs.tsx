@@ -23,7 +23,7 @@ import SaqrStatement from "./SaqrStatement";
 import Fold from "./SaqrFold";
 import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
-import Settings, { Lots } from "./SaqrSettings";
+import Settings, { Risk } from "./SaqrSettings";
 import { ManualTools } from "./SaqrPortfolio";
 
 export type UsTab = "dash" | "trade" | "rules";
@@ -70,7 +70,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       /* ‏D1155 (المالك 2026-12-24: «كشف حساب خليه في الإعدادات ولا يزاحم الصفحة») */
       const stmt = owner && <SaqrStatement key={`stmt-${book}`} s={s!} />;
       return <div className="su-set">{s!.stopped ? [value, paths, stmt]
-        : [paths, owner && dailyRuns(s!) && <Lots key="lots" s={s!} />, value, stmt, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+        : [paths, owner && dailyRuns(s!) && <Risk key="risk" s={s!} />, value, stmt, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
   /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — وقراءةُ السوق في زاوية قلب صقر، والحالُ تحت وقت القرار (‏D1155) */

@@ -41,8 +41,9 @@ const up = (v: number) => `+${v.toLocaleString("en-US")}%`;
 const filled = (g: SGoal) => (g.pct == null ? 0 : Math.max(0, Math.min(1, (g.pct - g.was) / (g.next - g.was))) * 100);
 const Hit = ({ v }: { v: number }) => <span className="su-hit"><Check size={13} aria-hidden /> تحقّق <Num v={up(v)} /></span>;
 
-/** سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪… وبلا حدودٍ للنسبة العليا») — سلّمُ المحفظة كلِّها، وتحته هدفا أسبوعها وشهرها (‏D1144) وهدفُ صفقة يومها.
-    كلُّ درجةٍ تُبلغ تظهر التي تليها وحدها، ولا درجةَ أخيرة */
+const NTH = ["الهدف الأول", "الهدف الثاني", "الهدف الثالث"];
+/** سلّمُ الأهداف: أقربُ درجةٍ (المالك 2026-12-22: «تبدأ من ‎+30٪…») ثمّ محطّاتُ هدفه بالدولار من كشفه (‏D1236: ‏10,000 ثمّ 100,000 ثمّ 1,000,000$)، وتحته هدفا أسبوعها
+    وشهرها (‏D1144) وهدفُ صفقة يومها. ومتى بُلغ هدفٌ ظهر الذي بعده وحدَه */
 export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
   const usd = money(ccy), t = g.total;
   const one = (k: "week" | "month" | "day", x: SGoal, name: string, txt: ReactNode) => (
@@ -52,12 +53,16 @@ export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
       <span className="su-goal-n">{txt}{x.left != null && <span>يبقى <Num v={usd(x.left)} /></span>}{x.was > 0 && <Hit v={x.was} />}</span>
     </div>
   );
+  const eq = t.value != null && t.left != null ? t.value - t.left : null, marks = (t.marks || []).map(v => ({ v, at: eq == null ? 0 : Math.min(1, eq / v) * 100 }));
+  const near = t.value != null && !(marks.some(m => m.at < 100 && m.v <= t.value!)) ? [{ v: t.value, at: filled(t) }] : [], next = near.length ? near[0].v : marks.find(m => m.at < 100)?.v;
   const now = (x: SGoal, of: string) => <span><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b> {of}</span>;
   return (
-    <Fold title="الأهداف" role="su-aims" note={<span data-role="su-goal-left">{t.was > 0 && <Hit v={t.was} />}{t.left != null && t.value != null && <>يبقى <Num v={usd(t.left)} /> حتى <Num v={usd(t.value)} /></>}</span>}>
+    <Fold title="الأهداف" role="su-aims" note={<span data-role="su-goal-left">{t.was > 0 && <Hit v={t.was} />}{eq != null && next != null && <>يبقى <Num v={usd(next - eq)} /> حتى <Num v={usd(next)} /></>}</span>}>
       <div className="su-goals" data-role="su-goals" data-was={t.was}>
-      <ol className="su-rungs" data-role="su-rungs" aria-label="سلّم أهداف المحفظة">
-        {(t.steps || [t.next]).map((x, i) => <li key={x} data-role="su-rung" data-next={i ? undefined : "1"}><i aria-hidden><i style={{ width: `${i ? 0 : filled(t)}%` }} /></i><b><Num v={up(x)} /></b></li>)}
+      {t.n != null && marks.length > 0 && <header className="su-aim" data-role="su-aim" data-n={t.n}><b>{NTH[t.n - 1]}</b><b><Num v={usd(marks[marks.length - 1].v, 0)} /></b></header>}
+      <ol className="su-rungs" data-role="su-rungs" aria-label="محطات الهدف">
+        {[...near, ...marks].sort((a, b) => a.v - b.v).map(x => <li key={x.v} data-role="su-rung" data-next={x.v === next ? "1" : undefined} data-done={x.at >= 100 ? "1" : undefined}>
+          <i aria-hidden><i style={{ width: `${x.at}%` }} /></i><b><Num v={usd(x.v, 0)} /></b></li>)}
       </ol>
       <div className="su-goals2">
         {one("week", g.week, "هدف الأسبوع", now(g.week, "هذا الأسبوع"))}

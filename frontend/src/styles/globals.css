@@ -4122,12 +4122,15 @@ html.light .sqe-aura { background: radial-gradient(closest-side, color-mix(in sr
 
 /* ══ ‏D767: أوامرُ المالك لصقر، ونبضُ السوق السعوديّ ══ */
 .sq-set { gap: 12px; }
-/* ‏D1233: عددُ العقود — نصُّه ومبدّلُه في سطرٍ على العريض، وتحته كاملَ العرض على الجوّال */
-.sq-lots { display: grid; gap: 12px; } .sq-lots h3, .sq-lots h4 { margin: 0; font-size: 16px; font-weight: 900; line-height: 1.5; color: var(--ink); }
-.sq-lots p { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); animation: fadeUp .3s ease both; }
-.sq-lots .seg { display: flex; } .sq-lots .seg-btn { min-width: 34px; min-height: 40px; padding: 6px 2px; font-size: 14px; } .sq-lots .seg-btn[data-n="auto"] { flex: 2 1 0; }
-@media (min-width: 768px) { .sq-lots { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } }
-@media (prefers-reduced-motion: reduce) { .sq-lots p { animation: none; } }
+/* ‏D1236: إدارةُ المخاطر — مبالغُها الثلاثة، ثمّ كلُّ إعدادٍ ومبدّلُه في سطرٍ على العريض، وتحته كاملَ العرض على الجوّال */
+.sq-risk { display: grid; gap: 14px; } .sq-risk h3, .sq-risk h4 { margin: 0; font-size: 16px; font-weight: 900; line-height: 1.5; color: var(--ink); }
+.sq-risk dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--hairline); }
+.sq-risk dl > div { min-width: 0; display: grid; align-content: start; } .sq-risk dt { font-size: 12px; font-weight: 600; color: var(--ink-muted); } .sq-risk dd { margin: 0; font-size: 18px; font-weight: 900; line-height: 1.6; color: var(--ink); }
+.sq-risk dd.pos { color: var(--pos-ink); } .sq-risk dd.neg { color: var(--neg-ink); } .sq-risk small { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.sq-risk-r { display: grid; gap: 6px; } .sq-risk-r > span { font-size: 13.5px; font-weight: 700; color: var(--ink); } .sq-risk .seg { display: flex; } .sq-risk .seg-btn { min-width: 34px; min-height: 40px; padding: 6px 2px; font-size: 14px; } .sq-risk .seg-btn[data-n="auto"] { flex: 1.6 1 0; }
+.sq-risk p { margin: 0; font-size: 13px; font-weight: 700; color: var(--warn-ink); animation: fadeUp .3s ease both; }
+@media (min-width: 768px) { .sq-risk-r { grid-template-columns: minmax(0, 1fr) 420px; align-items: center; } }
+@media (prefers-reduced-motion: reduce) { .sq-risk p { animation: none; } }
 .sq-set-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .sq-set-row label, .sq-set-grid label { display: flex; flex-direction: column; gap: 4px; }
 .sq-set-row small, .sq-set-grid small { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
@@ -6017,12 +6020,13 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 @media (min-width: 640px) { .su-st-p { grid-template-columns: repeat(4, minmax(0, 1fr)); } .su-st-n, .su-st-f { max-width: 460px; } .su-st-go { align-self: flex-start; min-width: 190px; } }
 @media (prefers-reduced-motion: reduce) { .su-st-r { animation: none; } .su-st-p button, .su-st-r > svg { transition: none; } }
 .su-goals { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; } .su-goals .su-note { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
-.su-rungs { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; mask-image: linear-gradient(to left, #000 68%, transparent 102%); -webkit-mask-image: linear-gradient(to left, #000 68%, transparent 102%); }
-.su-rungs li { display: flex; flex-direction: column; gap: 6px; text-align: center; min-width: 0; } .su-rungs li > i, .su-goal-b { display: block; height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; }
+.su-rungs { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.su-aim { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; color: var(--ink); } .su-aim b { font-weight: 900; } .su-rungs li[data-done] b { color: var(--pos-ink); }   /* ‏D1236 */
+.su-rungs li { display: flex; flex-direction: column; gap: 6px; text-align: right; min-width: 0; } .su-rungs li > i, .su-goal-b { display: block; height: 8px; border-radius: 8px; background: var(--track); overflow: hidden; }
 .su-rungs li > i > i, .su-goal-b > i { display: block; height: 100%; border-radius: inherit; background: var(--pos-ink); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
 .su-rungs b { font-size: 13px; font-weight: 700; color: var(--ink-muted); } .su-rungs li[data-next] b { font-size: 17px; font-weight: 900; color: var(--ink); line-height: 1.15; } .su-rungs li { justify-content: flex-start; }
 .su-goals2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin-top: 4px; } .su-goals2 [data-k="day"] { grid-column: 1 / -1; }
-.su-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 10px; min-width: 0; } .su-goal-t { font-size: 15px; font-weight: 900; color: var(--ink); }
+.su-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; align-content: start; gap: 6px 10px; min-width: 0; } .su-goal-t { font-size: 15px; font-weight: 900; color: var(--ink); }
 .su-goal-b { grid-column: 1 / -1; height: 6px; } .su-goal-n { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .su-goal-n b { font-weight: 800; color: var(--ink); } .su-goal-n b.pos { color: var(--pos-ink); } .su-goal-n b.neg { color: var(--neg-ink); }
 .su-hit { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; color: var(--pos-ink); }
 /* ‏D1179: ما تحقّق من هدف الأسبوع وما بقي — لا يُفصل لفظٌ عن مبلغه حين يضيق السطر */

@@ -40,27 +40,44 @@ function StartMain({ s, owner, onStarted }: { s: SaqrState; owner: boolean; onSt
   );
 }
 
-/** ‏D1233 (المالك 2026-12-30: «ضع خيار لعدد العقود استطيع التحكم به وصقر يتحكم به للوسيط في الاعدادات كاعداد افتراضي»): تلقائيٌّ ما لم يحدّده المالك،
-    ويُحفظ بضغطته — إعدادٌ واحدٌ يُعرض في «الإعدادات» لمحفظة صقر ولحساب الوسيط، فأمرُه واحدٌ في الموضعين */
-const LOTS = [0, 1, 2, 3, 4, 5, 6];
-export function Lots({ s, panel }: { s: SaqrState; panel?: boolean }) {
-  const qc = useQueryClient(), [err, setErr] = useState("");
+/** ‏D1236 (المالك 2026-12-30، وكشفُه «حساب حجم الصفقة»: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر… بنظافة في الواجهة بدون كلام زيادة»، و«بإمكانك تغيير الأرقام لأنها
+    متغيرة بحسب رأس المال وهدف المضارب»، ثمّ «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل») — ومعها عددُ العقود (‏D1233). كلُّ خيارٍ يُحفظ بضغطته، والمبالغُ من الخادم على الرصيد الآن؛ وهي واحدةٌ في محفظة صقر وحساب الوسيط */
+type RiskKey = "size" | "cut" | "trail" | "aim" | "lots";
+const RISK: { k: RiskKey; name: string; opts: number[]; none?: boolean; pct?: boolean }[] = [
+  { k: "size", name: "حجم الصفقة", opts: [10, 20, 30, 50], pct: true },
+  { k: "cut", name: "وقف الخسارة", opts: [25, 35, 50], pct: true, none: true },
+  { k: "trail", name: "الوقف المتحرك", opts: [10, 20, 30], pct: true, none: true },
+  { k: "aim", name: "الهدف", opts: [50, 100], pct: true },
+  { k: "lots", name: "عدد العقود", opts: [1, 2, 3, 4, 5, 6] },
+];
+export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
+  const qc = useQueryClient(), [err, setErr] = useState(""), usd = money("USD"), r = s.daily?.risk;
   const save = useMutation({
-    mutationFn: (n: number) => marketApi.saqrSettings({ lots: n || null }, "us"), onMutate: () => setErr(""),
+    mutationFn: (x: Partial<Record<RiskKey, number | null>>) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
     onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
-    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والعدد كما كان."),
+    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والإعداد كما كان."),
   });
-  const n = save.isPending ? save.variables! : s.settings?.lots || 0, H = panel ? "h3" : "h4";
+  const at = (k: RiskKey) => (save.isPending && k in save.variables! ? save.variables![k] : s.settings?.[k]) ?? null, H = panel ? "h3" : "h4";
   return (
-    <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-lots" data-n={n || "auto"}>
-      <div className="sq-lots">
-        <div><H>عدد العقود في الصفقة</H>
-          <p key={n ? "fix" : "auto"} data-role="sq-lots-note">{n ? "يختار صقر عقداً يتسع الرصيد لهذا العدد منه، فإن لم يجد اشترى أقرب عددٍ إليه." : "يحدده صقر بما يتسع له الرصيد في كل صفقة."}</p></div>
-        <Seg className="seg" role="group" aria-label="عدد العقود في الصفقة">
-          {LOTS.map(k => <button key={k} type="button" className={"seg-btn" + (k === n ? " on" : "")} aria-pressed={k === n} disabled={save.isPending} onClick={() => k !== n && save.mutate(k)} data-role="sq-lots-b" data-n={k || "auto"}>{k ? <Num v={String(k)} /> : "تلقائي"}</button>)}
-        </Seg>
+    <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-risk">
+      <div className="sq-risk">
+        <H>إدارة المخاطر</H>
+        {r && <dl aria-live="polite">
+          <div data-role="sq-risk-amount"><dt>مبلغ الصفقة</dt><dd><Num v={usd(r.amount)} /></dd><small><Num v={`${r.size}%`} /> من الرصيد</small></div>
+          <div data-role="sq-risk-loss"><dt>الخسارة عند الوقف</dt><dd className="neg"><Num v={`-${usd(r.loss)}`} /></dd><small><Num v={`${r.loss_pct}%`} /> من الرصيد</small></div>
+          <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>يُحفظ من <Num v={`+${r.keep}%`} /></> : "حتى آخر اليوم"}</small></>}</div>
+        </dl>}
+        {RISK.map(({ k, name, opts, none, pct }) => { const n = at(k), own = r?.auto[k]; return (
+          <div key={k} className="sq-risk-r" data-role={`sq-${k}`} data-n={n ?? "auto"}>
+            <span id={`sq-risk-${k}`}>{name}{n == null && own != null && <small> <Num v={`${own}%`} /></small>}</span>
+            <Seg className="seg" role="group" aria-labelledby={`sq-risk-${k}`}>
+              {[null, ...opts, ...(none ? [0] : [])].map(v => <button key={`${v}`} type="button" className={"seg-btn" + (v === n ? " on" : "")} aria-pressed={v === n} disabled={save.isPending} onClick={() => v !== n && save.mutate({ [k]: v })}
+                data-role={`sq-${k}-b`} data-n={v ?? "auto"}>{v == null ? "تلقائي" : v ? <Num v={pct ? `${v}%` : `${v}`} /> : "بلا"}</button>)}
+            </Seg>
+          </div>); })}
+        {r && r.amount < 100 && <p data-role="sq-risk-low">قد لا يتوفر عقد بهذا المبلغ.</p>}
       </div>
-      {err && <span className="sp-err" role="alert" data-role="sq-lots-err">{err}</span>}
+      {err && <span className="sp-err" role="alert" data-role="sq-risk-err">{err}</span>}
     </section>
   );
 }

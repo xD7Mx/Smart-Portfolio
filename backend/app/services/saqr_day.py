@@ -8,8 +8,11 @@
   ينتهي الجلسةَ القادمة فأبعد، فلا يبلغ انتهاءَه. وإن لم يكن فيها ما يناسب فعقدُ الجلسة القادمة عند سعر SPY ثمّ QQQ.
 - عددُ العقود (‏D1233 — المالك: «ضع خياراً لعدد العقود أستطيع التحكم به وصقر يتحكم به»): تلقائيٌّ ما لم يحدّده المالك — ما يسعه نصيبُ الصفقة من الرصيد؛
   وما حدّده يُختار له عقدٌ يسع الرصيدُ عددَه، وإلا فأقربُ عددٍ إليه. والنصيبُ واحدٌ في الحالين، فلا يزيد العددُ ما يُخاطَر به.
+- إدارةُ المخاطر (‏D1236 — المالك وكشفُه «حساب حجم الصفقة»: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر»، و«بإمكانك تغيير الأرقام لأنها متغيرة بحسب رأس المال وهدف المضارب»):
+  نصيبُ الصفقة من الرصيد، ووقفُ الخسارة، والوقفُ المتحرّك، والهدف — «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل». والتلقائيُّ (‏AUTO، وقياسُه ‏H307):
+  نصيبُ القاعدة الذي يصغر كلّما كبر الرصيد (‏broker_big.share)، ووقفٌ عند نصف الثمن، ومتحرّكٌ دون أعلى ثمنٍ بـ15٪ متى غطّى الشراءَ وعمولتَه، ولا سقفَ للربح.
 - الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
-- الخروج في يومه: عند ربح 30٪ يُحفظ 10٪، وعند 50٪ يُحفظ 25٪، وعند 100٪ يُحفظ 60٪ من أعلى ما بلغ، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
+- الخروج في يومه: عند الوقف، أو المتحرّك، أو الهدف إن حُدّد، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
 - الطريقُ طريقُ الصيد (‏broker_hunt.follow) بدفتر أوامره، ومحفظةُ صقر تكتب ما نُفّذ بسعره وعمولته ووقته: صفقةٌ واحدةٌ في الموضعين.
 - للتجريبيّ وحدَه وبإذن المالك باسمها (‏plan_gate.OWNER_RUN)، وتقف بإيقافه صقراً أو المسارَ أو الأوامرَ أو فكّه الربط.
 """
@@ -28,12 +31,13 @@ from app.services import plan_gate as PG
 
 KEY = "day"
 FROM, TO = "10:30", "14:30"
-STEPS = (.30, .10, 0.0), (.50, .25, 0.0), (1.0, .50, .60)              # (عند ربح، يُحفظ ربح، أو نصيبٌ من أعلى ربح)
 OVER, WAIT, TRIES = .03, 5, 3                                          # الحدُّ فوق الثمن الآن · ومهلةُ الأمر بالدقائق · وأوامرُ اليوم على الأكثر
 AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
 LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
 MOST, CAP = 6, 1500.0                                                  # حدّا البوّابة للأمر الواحد (‏bridge): عقودُه، وثمنُها بالدولار
+SIZES, CUTS, TRAILS, AIMS = (10, 20, 30, 50), (0, 25, 35, 50), (0, 10, 20, 30), (50, 100)      # ‏D1236: نصيبُ الصفقة من الرصيد · ووقفُها من ثمن العقد · والمتحرّكُ دون أعلاه · وهدفُها — ٪ (‏0 بلا وقف)
+AUTO, COVER = {"cut": 50, "trail": 15, "aim": 0}, .03                   # ما يختاره صقر · وما يغطّي عمولةَ الشراء والبيع من ثمن العقد
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
 _BUSY = asyncio.Lock()
@@ -202,13 +206,38 @@ def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None
     return "انتهت صفقة اليوم." if len(mine) >= TRIES or any(b["state"] != "unfilled" for b in mine) else None
 
 
-def money(st: dict, now: datetime) -> float:
-    """ما يدخل الصفقةَ من رصيد محفظة صقر: حصّةُ القاعدة منه، ولا يجاوز نقدَها المسوّى مع العمولة."""
+def part(st: dict) -> float:
+    """نصيبُ الصفقة من الرصيد: ما حدّده المالك (‏D1236)، أو حصّةُ القاعدة."""
     from app.services import broker_big as BG
     from app.services import saqr_trader as T
+    n = T.cfg(st).get("size")
+    return n / 100 if n else BG.share(T.equity(st))
+
+
+def money(st: dict, now: datetime) -> float:
+    """ما يدخل الصفقةَ من رصيد محفظة صقر: نصيبُها منه، ولا يجاوز نقدَها المسوّى مع العمولة."""
+    from app.services import saqr_trader as T
     from app.services.saqr_range import _today, unsettled
-    eq = T.equity(st)
-    return min(BG.share(eq) * eq, st["cash"] - unsettled(st, _today(now))) - T.FEE
+    return min(part(st) * T.equity(st), st["cash"] - unsettled(st, _today(now))) - T.FEE
+
+
+def rule(st: dict) -> dict:
+    """وقفُ الصفقة ومتحرّكُها وهدفُها ٪: ما حدّده المالك، وما لم يحدّده فالتلقائيّ."""
+    from app.services import saqr_trader as T
+    c = T.cfg(st)
+    return {k: v if c.get(k) is None else c[k] for k, v in AUTO.items()}
+
+
+def risk(st: dict) -> dict:
+    """‏D1236: حاسبةُ الصفقة كما في كشف المالك — مبلغُها، وما يُخسر عند الوقف، وما يُربح عند الهدف، ونصيبُ كلٍّ من الرصيد، والربحُ الذي يبدأ عنده حفظُه، وما اختاره التلقائيّ."""
+    from app.services import broker_big as BG
+    from app.services import saqr_trader as T
+    eq, c = T.equity(st), rule(st)
+    x = min(part(st) * eq, CAP)
+    lose, win = x * (c["cut"] or 100) / 100, x * c["aim"] / 100 if c["aim"] else None
+    pct = lambda v: round(100 * v / eq, 1) if eq > 0 else None         # noqa: E731
+    return {"amount": round(x, 2), "size": pct(x), "loss": round(lose, 2), "loss_pct": pct(lose), "gain": win and round(win, 2), "gain_pct": win and pct(win),
+            "keep": round(100 / (1 - c["trail"] / 100) - 100) if c["trail"] else None, "auto": {"size": round(100 * BG.share(eq)), "cut": AUTO["cut"], "trail": AUTO["trail"]}}
 
 
 async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None) -> tuple[str | None, dict | None] | None:
@@ -234,16 +263,15 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
                   "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": min(c["n"], want or MOST), "want": want, "ask": c["lmt"],
-                  "take_x": 0, "stop_x": 0.0, "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
+                  "take_x": 0, "stop_x": 0.0, **{k: v / 100 for k, v in rule(st).items()}, "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
 
 
 # ══ الخروج ══
 
-def floor(fp: float, hi: float) -> float | None:
-    """الحدُّ الذي يُباع عنده بعد أعلى طلبٍ بلغه — أو ‏None ما لم يبلغ أوّلَ درجة."""
-    up = hi / fp - 1
-    got = [fp * (1 + max(keep, part * up)) for at, keep, part in STEPS if up >= at - 1e-9]
-    return max(got) if got else None
+def floor(fp: float, hi: float, trail: float) -> float | None:
+    """الوقفُ المتحرّك: دون أعلى طلبٍ بلغه بـ‏trail — أو ‏None ما لم يغطِّ ثمنَ الشراء وعمولتَه."""
+    x = hi * (1 - trail)
+    return x if trail and x >= fp + COVER - 1e-9 else None
 
 
 async def price(r: dict) -> tuple[float, float, float] | None:
@@ -254,17 +282,21 @@ async def price(r: dict) -> tuple[float, float, float] | None:
 
 
 def leave(r: dict, bid: float | None, now: datetime, last: bool) -> str | None:
-    """سببُ البيع الآن — أو ‏None: أمرُ المالك، ثمّ آخرُ وقته، ثمّ الربحُ المحفوظ، ثمّ انقلابُ الجهة."""
+    """سببُ البيع الآن — أو ‏None: أمرُ المالك، ثمّ آخرُ وقته، ثمّ الهدفُ والوقفُ كما كانا عند شرائه (‏D1236)، ثمّ الربحُ المحفوظ، ثمّ انقلابُ الجهة."""
     b = r["bk"]
     if bid:
         b.update(bid=round(bid, 4), marked=now.isoformat(), hi=max(b.get("hi") or 0.0, bid))
-        b["lock"] = floor(float(b["fill_px"]), b["hi"])
+        b["lock"] = floor(float(b["fill_px"]), b["hi"], r.get("trail") or 0)
     if b.get("ask"):
         return b["ask"]
     if bid and b.get("ask_px") and bid >= b["ask_px"]:
         return "lmt"
     if last:
         return "eod"
+    if bid and r.get("aim") and bid >= float(b["fill_px"]) * (1 + r["aim"]) - 1e-9:
+        return "take"
+    if bid and r.get("cut") and bid <= float(b["fill_px"]) * (1 - r["cut"]) + 1e-9:
+        return "stop"
     if bid and b.get("lock") and bid <= b["lock"]:
         return "lock"
     return "flip" if MS.against(MS.load(), r["type"], now) else None
@@ -300,7 +332,7 @@ def post(st: dict, d: dict) -> list[str]:
         if not p and not done and b["state"] in FILLED and b.get("fill_px"):
             p = T.buy(st, {k: r.get(k) for k in ("contract", "symbol", "type", "strike", "expiry", "t", "delta")} | {"stop": 0.0, "take_x": None, "bid": b.get("bid") or b["fill_px"], "ask": r["est"], "price": r["S"]},
                       int(b["fill_qty"]), reason(r), src="fwd", px=float(b["fill_px"]), fee=float(b.get("fee_in") or 0), at=b.get("filled"))
-            p.update(auto=True, fwd=True, managed=True, day=r["id"], bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
+            p.update(auto=True, fwd=True, managed=True, day=r["id"], cut=r.get("cut"), aim=r.get("aim"), bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
             T._roll_day(st, T._now())
             st["day"]["new"] = (st["day"].get("new") or 0) + 1
             said.append(f"المضاربة اليومية: شراء {T._title(p)} بسعر {p['entry_px']:.2f} بتنفيذ الحساب التجريبي. العدد: {count(p['qty'])}.")
@@ -329,7 +361,10 @@ def reason(r: dict) -> list[str]:
         out.append(f"من تنبيهات الراصد بقيمة {(r.get('prem') or 0) / 1e6:.1f} مليون دولار.")
     if r.get("want") and int(r["bk"].get("fill_qty") or r["qty"]) < r["want"]:
         out.append(f"العدد المحدد في الإعدادات: {count(r['want'])}. والمشترى: {count(int(r['bk'].get('fill_qty') or r['qty']))}، بما اتسع له الرصيد ونُفّذ.")
-    return [*out, "الخروج في يومه: يُحفظ الربح كلما ارتفع، ويُباع متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق."]
+    got = [f"{name} {r[k]:.0%}{of}" for k, name, of in (("cut", "وقف الخسارة", " من سعر الشراء"), ("trail", "الوقف المتحرك", " دون أعلى سعر"), ("aim", "الهدف", "")) if r.get(k)]
+    if got:
+        out.append("، و".join(got) + ".")
+    return [*out, "الخروج في يومه: عند أحدها، أو متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق." if got else "الخروج في يومه: متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق."]
 
 
 async def ask_out(p: dict, why: str | None, px: float | None = None) -> bool:

@@ -27,7 +27,7 @@ from app.services.saqr_rebound import _next_day  # noqa: E402
 now, AR = T._now(), {"call": "شراء", "put": "بيع", None: "لا جهة"}
 d, st, m = DY.load(), T.load("us"), MS.load()
 R = m["rows"]
-print("١ البوّابة", "مفتوحة" if PG.allowed(DY.KEY) else "مغلقة", "· المسار", bool(T.cfg(st).get("fwd")), "· صقر", "يعمل" if st.get("on") else "موقوف", "· عددُ العقود", T.cfg(st).get("lots") or "تلقائي", "· يوم القراءات", m["date"] or "—", "· عددُها", len(R), "· من", R[0][0] if R else "—", "إلى", R[-1][0] if R else "—")
+print("١ البوّابة", "مفتوحة" if PG.allowed(DY.KEY) else "مغلقة", "· المسار", bool(T.cfg(st).get("fwd")), "· صقر", "يعمل" if st.get("on") else "موقوف", "· عددُ العقود", T.cfg(st).get("lots") or "تلقائي", "· المخاطر", {k: T.cfg(st).get(k) for k in ("size", *DY.AUTO)}, DY.rule(st), "· يوم القراءات", m["date"] or "—", "· عددُها", len(R), "· من", R[0][0] if R else "—", "إلى", R[-1][0] if R else "—")
 if R:
     print("   اتّفقت في", sum(bool(r[5]) for r in R), "قراءة:", dict(Counter(AR[r[5]] for r in R)), "· الآن", MS.word(m), "منذ", m["since"])
     last, say = None, []
