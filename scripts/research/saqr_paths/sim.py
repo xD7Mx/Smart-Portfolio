@@ -23,6 +23,8 @@ NY = ZoneInfo("America/New_York")
 FEE = 2.29                                                             # عمولةُ الأمر في الحساب الأساسيّ
 WAIT, PART = 2, .10                                                    # شمعتان مهلةُ الأمر · ونصيبُنا من حجم الشمعة
 FUNDS = ("SPY", "QQQ", "IWM")
+NEAR, FAR = 9, 21                                                      # أبعدُ انتهاءٍ يُشترى للصندوقين وللشركات: الأرشيفُ يحوي درجاتِ ما قاربه السعرُ في هذه المدّة وحدَها،
+#                                                                        وما قبلها لا يبقى منه إلا ما اقترب منه السعرُ لاحقاً — فيبدو رابحاً وهو اختيارٌ بما وقع بعده
 NAME = re.compile(r"^([A-Z]+)(\d{6})([CP])(\d{8})$")
 
 
@@ -109,6 +111,7 @@ class Clock:
 
     def alive(self, s, g, lo, hi):
         """عقودُ الرمز في الجهة، ينتهي بعد ‏lo إلى ‏hi يوماً: ‏(العقد، الانتهاء، الدرجة، سعرُه الآن، حجمُ يومه)."""
+        hi = min(hi, NEAR if s in FUNDS else FAR)
         for n, e, w, k in self.b.of.get(s, ()):
             if w == g and lo <= (e - self.day).days <= hi and (p := self.last(n)):
                 yield n, e, k, p, self.volume(n)
@@ -118,19 +121,17 @@ class Desk:
     """حسابُ الوسيط: نقدٌ وعقودٌ وأوامر."""
 
     def __init__(self, cash=250., fee=FEE):
-        self.cash, self.due, self.fee = cash, 0., fee
-        self.pos, self.done, self.missed = None, [], 0
+        self.cash, self.due, self.fee = cash, [], fee
+        self.busy, self.done, self.missed = None, [], 0                # ‏busy: جلسةُ بيع آخر صفقة
         self.start = cash
 
-    @property
-    def free(self):
-        return self.cash
+    def dawn(self, day=None):
+        """افتتاحُ جلسة: ما بِيع قبلها صار نقداً يُشترى به."""
+        self.cash += sum(x for d, x in self.due if not day or d < day)
+        self.due = [(d, x) for d, x in self.due if day and d >= day]
 
-    def dawn(self):
-        self.cash, self.due = self.cash + self.due, 0.
-
-    def play(self, c, name, lmt, qty, out, flip=None):
-        """يُرسل الشراءُ عند ‏c.k، ثمّ يُدار الخروجُ إلى آخر الجلسة. ‏out: ‏(steps, tgt, stop, at)."""
+    def play(self, c, name, lmt, qty, out, flip=None, days=0):
+        """يُرسل الشراءُ عند ‏c.k، ثمّ يُدار الخروجُ إلى آخر الجلسة، أو إلى ‏days جلسةً بعدها. ‏out: ‏(steps, tgt, stop, at)."""
         sym = NAME.match(name)[1]
         g = c.b.px[name][c.day]
         got = None
@@ -150,36 +151,45 @@ class Desk:
             return None
         k0, px = got
         self.cash -= px * 100 * qty + self.fee
-        end, why = self._leave(c, g, sym, k0, px, out, flip)
+        i, top = c.b.days.index(c.day), px
+        run = [(d, c.b.px[name][d], c.b.size(d)) for d in c.b.days[i:i + 1 + days] if d in c.b.px[name]]
+        d1, end, why = self._leave(run, len(run) <= days, sym, k0, px, out, flip)
+        for j, (_, x, m) in enumerate(run):                            # أعلى ما بلغه في المدّة كلِّها، بِيع قبله أم بعده
+            top = max(top, np.nanmax(x[k0 + 1 if j == 0 else 0:m, 1], initial=0.))
         back = end[1] * 100 * qty - (self.fee if end[1] > 0 else 0.)
-        self.due += back
+        self.due.append((d1, back))
+        self.busy = d1
         net = back - px * 100 * qty - self.fee
-        t = {"day": c.day, "name": name, "in": hm(k0 + 1), "px": px, "out": hm(end[0] + 1), "sold": end[1], "why": why, "net": round(net, 2), "ret": net / (px * 100 * qty + self.fee),
-             "peak": float(np.nanmax(g[k0 + 1:c.n, 1], initial=0.)) / px - 1, "qty": qty}
+        t = {"day": c.day, "name": name, "in": hm(k0 + 1), "px": px, "left": d1, "out": hm(end[0] + 1), "sold": end[1], "why": why, "net": round(net, 2), "ret": net / (px * 100 * qty + self.fee),
+             "peak": float(top) / px - 1, "qty": qty}
         self.done.append(t)
         return t
 
     @staticmethod
-    def _leave(c, g, sym, k0, px, out, flip):
+    def _leave(run, short, sym, k0, px, out, flip):
+        """من الشمعة التالية للشراء إلى آخر المدّة — ‏(جلسةُ البيع، (شمعتُه، ثمنُه)، سببُه). ‏short: انتهت الأسعارُ قبل المدّة."""
         steps, tgt, stop, at = out
-        last = min(int((int(at[:2]) * 60 + int(at[3:]) - 570) // 2), c.n - 3)
         lock, peak, seen = px * (1 - stop) if stop else None, px, px
-        for k in range(k0 + 1, c.n):
-            o, h, lo, cl, v = g[k]
-            if np.isnan(cl):
-                continue
-            seen, w = cl, half(sym, cl)
-            if lock is not None and lo - w <= lock:                    # الوقف: أمرُ سوقٍ متى لُمس — بأوّل طلبٍ بعده، ودونه سنتٌ انزلاقاً
-                return (k, max(0., round(min(lock, o - w) - .01, 2))), "وقف" if lock < px else "حُفظ الربح"
-            if tgt and h - w >= px * (1 + tgt) and h > px * (1 + tgt):
-                return (k, round(px * (1 + tgt), 2)), "الهدف"
-            if k >= last or (flip and flip(k + 1)):
-                return (k, max(0., round(o - w - .004, 2))), "الوقت" if k >= last else "انقلب"
-            peak = max(peak, cl - w)
-            for up, keep, part in steps or ():
-                if peak >= px * (1 + up):
-                    lock = max(lock or 0., px * (1 + max(keep, part * (peak / px - 1))))
-        return (c.n - 1, max(0., round(seen - half(sym, seen), 2))), "الإغلاق"
+        for q, (d, g, n) in enumerate(run):
+            final = q == len(run) - 1
+            last = min(int((int(at[:2]) * 60 + int(at[3:]) - 570) // 2), n - 3)
+            for k in range(k0 + 1 if q == 0 else 0, n):
+                o, h, lo, cl, v = g[k]
+                if np.isnan(cl):
+                    continue
+                w = half(sym, cl)
+                if lock is not None and lo - w <= lock:                # الوقف: أمرُ سوقٍ متى لُمس — بأوّل طلبٍ بعده، ودونه سنتٌ انزلاقاً
+                    return d, (k, max(0., round(min(lock, o - w) - .01, 2))), "وقف" if lock < px else "حُفظ الربح"
+                late = final and k >= last
+                if late or (flip and q == 0 and flip(k)):              # يُقرَّر بما أُغلق قبل هذه الشمعة ويُباع بأوّل تداولٍ فيها
+                    return d, (k, max(0., round(o - w - .004, 2))), ("نفدت الأسعار" if short else "الوقت") if late else "انقلب"
+                if tgt and h - w >= px * (1 + tgt) and h > px * (1 + tgt):
+                    return d, (k, round(px * (1 + tgt), 2)), "الهدف"
+                seen, peak = cl, max(peak, cl - w)
+                for up, keep, part in steps or ():
+                    if peak >= px * (1 + up):
+                        lock = max(lock or 0., px * (1 + max(keep, part * (peak / px - 1))))
+        return run[-1][0], (run[-1][2] - 1, max(0., round(seen - half(sym, seen), 2))), "الإغلاق"
 
 
 def hm(k):
@@ -240,8 +250,9 @@ def walk(book, idea, until=None, cash=250., fresh=False):
         return T
     k = Desk(cash)
     for d in ds:
-        k.dawn()
-        idea(Clock(book, d), k)
+        k.dawn(d)
+        if not k.busy or k.busy < d:                                   # مركزٌ واحدٌ في المرّة
+            idea(Clock(book, d), k)
     k.dawn()
     return k
 

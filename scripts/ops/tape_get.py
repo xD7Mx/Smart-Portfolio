@@ -25,7 +25,8 @@ PAUSE, KEEP = 2.0, 37                                                  # ثوا�
 DAILY = {"SPY": (1., .011), "QQQ": (1., .015)}                         # لها انتهاءٌ كلَّ يوم: (الدرجة، مدى أسبوعها)
 WEEKLY = "NVDA TSLA AAPL AMD META MSFT AMZN GOOGL COIN MSTR MU PLTR AVGO QCOM LRCX NFLX INTC ORCL SMCI HOOD TSM".split()
 SIDE = "BABA NIO SOFI UBER SHOP CRM ADBE DIS BA JPM XOM SNOW ARM RIVN LULU COST WMT PYPL".split()      # أسهمُها وحدَها: لجهة السوق
-WIDE, NEAR = .032, 9                                                   # مدى الشركة في أسبوع · ومن أيّ بُعدٍ بالأيّام تُؤخذ الدرجات
+WIDE = .032                                                            # مدى الشركة في أسبوع
+NEAR, FAR = 9, 21                                                      # من أيّ بُعدٍ بالأيّام تُؤخذ الدرجات: للصندوقين · وللشركات. وما قبله ناقصٌ فلا يُختبر عليه
 _LAST = [0.0]
 
 
@@ -70,12 +71,12 @@ def step(px: float) -> float:
     return 1. if px < 60 else 2.5 if px < 200 else 5. if px < 700 else 10.
 
 
-def strikes(D: dict, end: dt.date, gap: float, wide: float) -> list[float]:
+def strikes(D: dict, end: dt.date, gap: float, wide: float, near: int = NEAR) -> list[float]:
     """الدرجاتُ التي قاربها السعرُ في الأيّام الأخيرة قبل الانتهاء، بمدىً يضيق كلّما قرب."""
     lo, hi = 1e12, 0.
     for d, b in D.items():
         left = (end - dt.date.fromisoformat(d)).days
-        if 0 <= left <= NEAR:
+        if 0 <= left <= near:
             r = wide * max(left * 5 / 7, .6) ** .5
             lo, hi = min(lo, min(x[3] for x in b) * (1 - r)), max(hi, max(x[2] for x in b) * (1 + r))
     k, out = -(-lo // gap) * gap, []
@@ -122,7 +123,7 @@ def fetch(folder: str, end: dt.date, stocks: dict, get=bars) -> tuple[int, int]:
             D = stocks[s]
             if not D:
                 continue
-            for k in strikes(D, end, gap or step(D[max(D)][-1][4]), wide):
+            for k in strikes(D, end, gap or step(D[max(D)][-1][4]), wide, NEAR if gap else FAR):
                 for p in "CP":
                     asked += 1
                     got = split(get(f"{s}{end:%y%m%d}{p}{round(k * 1000):08d}"))

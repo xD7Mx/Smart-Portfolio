@@ -9,6 +9,7 @@
   ٥ المحاكي لا يرى ما بعد لحظته، ويشتري بالعرض في الشمعة التالية ويبيع بالطلب، وبعمولة الأمرين
   ٦ ولا يشتري بما لم يُسوَّ من بيعِ يومه، ولا يُنفَّذ أمرٌ في شمعةٍ لا حجمَ فيها يكفيه، والوقفُ لا يُباع بأفضلَ من سعر الشمعة
   ٧ ويقرأ الأرشيفَ كما كُتب
+  ٨ والانقلابُ يُباع بعد أن يُرى، والعقدُ يُمسك أكثرَ من جلسةٍ متى طُلب
 """
 import datetime as dt
 import gzip
@@ -98,6 +99,10 @@ check([T.weekly(d) for d in (day(2026, 12, 31), day(2026, 12, 24), day(2026, 12,
       and day(2026, 4, 3) in T.shut(2026) and day(2027, 1, 1) in T.shut(2027) and day(2021, 12, 31) not in T.shut(2022),
       "٢ب عقودُ الشركات ليلةَ انتهاء الأسبوع — الجمعة، أو الخميسُ قبل جمعةِ عطلة")
 
+fall = {f"2026-12-{d:02d}": [(570, 100. * u, 101. * u, 99. * u, 100. * u, 9)] for d, u in ((1, 2.0), (12, 1.5), (24, 1.1), (31, 1.0))}       # سهمٌ نزل من 200 إلى 100
+near, far = T.strikes(fall, day(2026, 12, 31), 5., .032), T.strikes(fall, day(2026, 12, 31), 5., .032, T.FAR)
+check(max(near) < 125 and 160 < max(far) < 185 and min(far) <= 95, "٢ج درجاتُ كلّ يومٍ من سعره يومَها لا من آخر سعر — ثلاثةُ أسابيع للشركة، فلا يُختار عقدٌ بما وقع بعده", f"{max(near):g} · {max(far):g}")
+
 # ══ ٣ على القرص لا في الذاكرة ══
 src = (ROOT / "scripts/ops/tape_get.py").read_text(encoding="utf-8")
 sh = (ROOT / "scripts/ops/tape_archive.sh").read_text(encoding="utf-8")
@@ -170,6 +175,9 @@ check(g.shape == (195, 5) and g[31, 1] == 1.12 and g[40, 3] == 1.60 and B.days =
 c = S.Clock(B, d)
 c.k = 31
 hid = c.last(NAME) == 1.0 and len(c.bars("SPY")) == 31 and len(c.bars(NAME)) == 31 and c.hm == "10:32" and c.close("SPY") == stock[-1][4]
+old = S.Clock(B, dt.date(2026, 12, 28))
+old.day = dt.date(2026, 12, 20)
+check((S.NEAR, S.FAR) == (T.NEAR, T.FAR) and [*S.Clock.alive(old, "SPY", 1, 0, 40)] == [] and len([*c.alive("SPY", 1, 0, 40)]) == 2, "٥ب ولا يُعرض على الفكرة عقدٌ أبعدُ ممّا جُمعت درجاتُه كلُّها")
 desk = S.Desk(250., 2.29)
 t = desk.play(c, NAME, 1.15, 1, (((.30, .10, 0.), (.50, .25, 0.)), None, None, "15:50"))
 want = 1.11                                                            # أوّلُ تداولٍ في الشمعة التالية 1.10 ونصفُ فارقٍ إلى السنت الأعلى
@@ -196,4 +204,26 @@ two = desk2.play(c, NAME, 1.05, 1, (None, None, None, "15:50"))        # نقد�
 desk2.dawn()
 check(none is None and thin.missed == 1 and over is None and one and two is None and desk2.cash > 100 and (low is None or low["px"] <= 1.05),
       "٦ لا يُشترى بثمنِ بيعٍ لم يُسوَّ، ولا في شمعةٍ بلا حجمٍ يكفيه، ولا فوق حدّ الأمر", f"نقدٌ بعد الشراء {spent:.2f}")
+
+# ══ ٨ الانقلابُ والإمساكُ أكثرَ من جلسة ══
+with tempfile.TemporaryDirectory() as tmp:
+    bar = lambda x: [(570 + 2 * i, x, x, x, x, 500) for i in range(195)]                      # noqa: E731
+    slide = bar(1.0)
+    slide[80:] = [(570 + 2 * i, .80, .80, .80, .80, 500) for i in range(80, 195)]             # هبط في الشمعة 80، والانقلابُ يُرى بعد إغلاقها
+    for x, o in (("2026-12-28", slide), ("2026-12-29", bar(1.5))):
+        with gzip.open(os.path.join(tmp, f"stocks-{x}.csv.gz"), "wt", encoding="utf-8") as f:
+            f.write(T.line("SPY", "S", "", x, stock))
+    with gzip.open(os.path.join(tmp, "2026-12-30.csv.gz"), "wt", encoding="utf-8") as f:
+        f.writelines([T.line("SPY", "C", "100", "2026-12-28", slide), T.line("SPY", "C", "100", "2026-12-29", bar(1.5))])
+    B2 = S.Book(tmp)
+c2, d1, d2, seen = S.Clock(B2, dt.date(2026, 12, 28)), S.Desk(250.), S.Desk(250.), []
+c2.k = 31
+turn = d1.play(c2, NAME, 1.1, 1, (None, None, None, "15:50"), lambda k: seen.append(k) or k > 80)
+held = d2.play(c2, NAME, 1.1, 1, (None, .40, None, "15:50"), None, 2)
+cash = d2.cash
+d2.dawn(dt.date(2026, 12, 29))
+same = d2.cash == cash
+d2.dawn(dt.date(2026, 12, 30))
+check(turn["why"] == "انقلب" and turn["out"] == "12:14" and turn["sold"] == .79 and held["why"] == "الهدف" and held["left"] == dt.date(2026, 12, 29) and held["sold"] == 1.41 and same and d2.cash > cash + 130,
+      "٨ الانقلابُ يُباع بعد أن يُرى لا قبله، والعقدُ يُمسك إلى الجلسة التالية ولا يُسوَّى ثمنُه قبل ليلتها", f"{turn['out']} بـ{turn['sold']} · {held['left']} بـ{held['sold']}")
 sys.exit(int(fail))
