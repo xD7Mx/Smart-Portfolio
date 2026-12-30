@@ -2,7 +2,7 @@
    بدلاً 10 فوق خليها 10 شراء 27 بيع»، و«عند عدم الاتفاق يذكر محايد أو أيام العرضية أو الركود»)
    الكلمةُ والعددان وصندوقا المؤشّر ووقتُ آخر قراءة — كلَّ دقيقةٍ من الخادم (‏market_side). وتحتها أبرزُ عقود الجهة وحدَها، والباقي كلُّه مطويّ:
    أرقامُ الراصد وتنبيهاتُه كاملةً (‏D1114 · ‏D1222). والأعلى الذي بلغه العقدُ ليس سعرَ خروج، فيُعرض معه ما يحفظه الوقفُ المتحرّك أو ما خرج به. */
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { marketApi } from "../../services/api";
@@ -11,7 +11,8 @@ import StatusMark from "../common/StatusMark";
 import type { Session } from "../chart/LiveQuote";
 import { statusView } from "../../lib/marketStatus";
 import { optionTitle, parseOption } from "../../lib/options";
-import { hhmm, px, spct, tone, dday, SIDE_AR, type MktSide, type SaqrState } from "./saqr";
+import { dailyRuns, hhmm, px, spct, tone, dday, SIDE_AR, type MktSide, type SaqrState } from "./saqr";
+import { Mini, pulseOf } from "./SaqrHeart";
 import Fold from "./SaqrFold";
 
 type Kind = "put" | "call";
@@ -31,11 +32,13 @@ function Fund({ sym, v }: { sym: string; v: number }) {
   return <span className="su-ms-f" data-role="radar-fund" data-idx={sym} data-t={v > 0 ? "up" : v < 0 ? "dn" : "flat"} aria-label={`${sym} ${v > 0 ? "صاعد" : v < 0 ? "هابط" : "متردد"}`}><I size={14} strokeWidth={3} aria-hidden /><Num v={sym} /></span>;
 }
 
-function Board({ m, ses }: { m: MktSide | null | undefined; ses?: Session }) {
+/* ‏D1234 (المالك 2026-12-30: «ضع فونيكس صقر البطاقة البنفسجية في تبويب الصفقات والغِ الصفَّ فوقها حتى تُدمج بشكلٍ أنظف»): نابضاً بحاله، وسببُ ما لم يُشترَ سطرٌ واحدٌ متى وُجد */
+function Board({ s, m, ses }: { s: SaqrState; m: MktSide | null | undefined; ses?: Session }) {
+  const p = dailyRuns(s) ? pulseOf(s, ses?.state === "open", [], null) : null;
   const st = !ses ? null : ses.state === "open" || ses.state === "pre" || ses.state === "holiday" ? ses.state : "closed", sv = statusView(st);
   return (
-    <div className="hero su-ms" data-role="radar" data-side={m?.word || "none"}>
-      <header className="hero-h"><h2>جهة السوق</h2>{sv && <span className="su-ms-s"><StatusMark status={st} size={9} /> {sv.label}</span>}</header>
+    <div className="hero su-ms" data-role="radar" data-side={m?.word || "none"} data-beat={p?.beat || undefined} style={p ? { "--beat": `${p.beat || 4.8}s` } as CSSProperties : undefined}>
+      <header className="hero-h">{p && <Mini size={64} live={p.beat > 0} />}<h2>جهة السوق</h2>{sv && <span className="su-ms-s"><StatusMark status={st} size={9} /> {sv.label}</span>}</header>
       {m ? <>
         <div className="pulse-n"><span className="hero-n" data-role="radar-side" key={m.word}>{SIDE_AR[m.word]}</span>
           <span className="su-ms-fs"><Fund sym="SPY" v={m.spy} /><Fund sym="QQQ" v={m.qqq} /></span></div>
@@ -45,6 +48,7 @@ function Board({ m, ses }: { m: MktSide | null | undefined; ses?: Session }) {
         </div>
         <p className="pulse-s"><span data-role="radar-at">آخر تحديث <Num v={m.today ? hhmm(m.at) : `${dday(m.at)} ${hhmm(m.at)}`} /></span></p>
       </> : <p data-role="radar-none">تظهر الجهة بعد نصف ساعة من افتتاح السوق الأمريكي.</p>}
+      {p?.note && <p className="su-ms-w" data-role="radar-note" key={p.mode}>{p.note}</p>}
     </div>
   );
 }
@@ -53,12 +57,12 @@ export default function SaqrAlerts({ s, ses }: { s: SaqrState; ses?: Session }) 
   const q = useQuery({ queryKey: ["saqr-alerts"], queryFn: () => marketApi.saqrAlerts().then(r => r.data.data as Today), staleTime: 30_000, refetchInterval: 60_000 });
   const [pick, setPick] = useState<Kind | null>(null), [all, setAll] = useState(false);
   const d = q.data, ok = !!d?.put && !!d?.call && d.put.n + d.call.n > 0, m = s.side ?? d?.side, now = m?.today && (m.word === "call" || m.word === "put") ? m.word : null;
-  if (!ok) return <section className="su-radar" data-role="su-radar"><Board m={m} ses={ses} /></section>;
+  if (!ok) return <section className="su-radar" data-role="su-radar"><Board s={s} m={m} ses={ses} /></section>;
   const side = pick || now || (d.call.n > d.put.n ? "call" : "put"), v = d[side], fits = d.cap != null, rows = all ? v.rows : v.best, top = now ? d[now].best.slice(0, 3) : [];
   const mine = new Set([...s.positions, ...s.closed].map(p => p.contract)), won = [0, 1].map(i => d.put.won[i] + d.call.won[i]);
   return (
     <section className="su-radar" data-role="su-radar">
-      <Board m={m} ses={ses} />
+      <Board s={s} m={m} ses={ses} />
       {top.length > 0 && <div className="pulse-two one" data-role="radar-tops"><div><h3>أبرز عقود ال{NAME[now!]}</h3><ul>
         {top.map(r => <li key={r.contract} data-role="radar-top"><CompanyLogo symbol={r.symbol} size={24} /><span><Num v={nameOf(r)} /> <Num v={`$${Math.round(r.entry * 100)}`} className="su-rd-px" /></span><b className={tone(r.now_pct)} dir="ltr">{spct(r.now_pct)}</b></li>)}
       </ul></div></div>}

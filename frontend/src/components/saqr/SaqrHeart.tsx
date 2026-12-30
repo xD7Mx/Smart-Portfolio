@@ -33,26 +33,31 @@ const byAway = (l: Leg[]) => l.filter(x => x.away != null).sort((a, b) => a.away
 
 const LATE = 6 * 60_000;                      // قراءةُ الجهة كلَّ دقيقة: فما تأخّر عن هذا والسوقُ مفتوحٌ قيل انقطاعُه
 const lots = (n: number, type: "call" | "put", up?: boolean) => { const [k, t] = lotsAr(n, type, up); return <>{k && <><Num v={k} /> </>}{t}</>; };   // ‏D1233
-/** ‏D1232: حالُ المضاربة اليومية — الصفقةُ أوّلاً، ثمّ أمرُها، ثمّ جهةُ السوق وما ينتظره منها */
-function dailyOf(s: SaqrState, open: boolean): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
+type Pulse = { mode: Mode; beat: number; title: ReactNode; sub: ReactNode; tag?: string; note?: ReactNode };
+/** ‏D1232: حالُ المضاربة اليومية — الصفقةُ أوّلاً، ثمّ أمرُها، ثمّ جهةُ السوق وما ينتظره منها.
+    ‏D1234: ‏tag كلمةُ الحال وحدَها تحت جهة السوق، و‏note ما يُقال في بطاقة الجهة متى كان له سببٌ لا يُقرأ في غيرها */
+function dailyOf(s: SaqrState, open: boolean): Pulse {
   const d = s.daily!, m = s.side?.today ? s.side : null, r = d.row, rest = open ? 2.6 : 4.8, p = s.positions.find(x => x.day), t = Date.now(), done = s.closed.find(c => c.day?.startsWith(nyDay()));
-  if (p) return { mode: "hold", beat: rest, title: <>يحتفظ {p.qty > 2 ? "بـ" : "ب"}{lots(p.qty, p.type as "call" | "put")} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" };
-  if (!s.on) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات" };
-  if (r && (r.state === "new" || r.state === "sent")) return { mode: "order", beat: 1.3, title: "أمر شراء قيد التنفيذ", sub: <>{lots(r.qty || 1, r.type, true)} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100 * (r.qty || 1))} /></> };
+  if (p) return { mode: "hold", beat: rest, tag: "صفقة مفتوحة", title: <>يحتفظ {p.qty > 2 ? "بـ" : "ب"}{lots(p.qty, p.type as "call" | "put")} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" };
+  if (!s.on) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات", note: "صقر متوقف. لا مشتريات جديدة حتى يُفعَّل من الإعدادات." };
+  if (r && (r.state === "new" || r.state === "sent")) {
+    const what = <>{lots(r.qty || 1, r.type, true)} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100 * (r.qty || 1))} /></>;
+    return { mode: "order", beat: 1.3, title: "أمر شراء قيد التنفيذ", sub: what, note: <>أمر شراء قيد التنفيذ: {what}</> };
+  }
   if (done) return { mode: "wait", beat: rest, title: "انتهت صفقة اليوم", sub: <>النتيجة <Num v={susd(done.pl)} className={tone(done.pl)} /></> };
-  if (r?.state === "error") return { mode: "wait", beat: rest, title: "لم يُنفَّذ شراء اليوم", sub: r.err || "" };
-  if (!open) return { mode: "wait", beat: rest, title: "ينتظر الجلسة القادمة", sub: "يقرأ جهة السوق بعد نصف ساعة من الافتتاح" };
+  if (r?.state === "error") return { mode: "wait", beat: rest, title: "لم يُنفَّذ شراء اليوم", sub: r.err || "", note: <>لم يُنفَّذ شراء اليوم. {r.err}</> };
+  if (!open) return { mode: "wait", beat: rest, title: "ينتظر الجلسة", sub: "يقرأ جهة السوق بعد نصف ساعة من الافتتاح" };
   if (!m) return { mode: "idle", beat: rest, title: "ينتظر أول قراءة", sub: "تظهر جهة السوق بعد نصف ساعة من الافتتاح" };
-  if (t - new Date(m.at).getTime() > LATE) return { mode: "fault", beat: 0, title: "تعذّرت قراءة السوق", sub: <>آخر قراءة <Num v={hhmm(m.at)} />، وتُعاد تلقائياً</> };
-  if (t > new Date(d.to).getTime()) return { mode: "wait", beat: rest, title: "انتهى وقت الشراء اليوم", sub: r ? "لم يُنفَّذ الأمر بالسعر المحدد" : "لم تثبت جهة السوق في وقته" };
+  if (t - new Date(m.at).getTime() > LATE) return { mode: "fault", beat: 0, title: "تعذّرت قراءة السوق", sub: <>آخر قراءة <Num v={hhmm(m.at)} />، وتُعاد تلقائياً</>, note: "تعذّرت قراءة السوق، وتُعاد تلقائياً." };
+  if (t > new Date(d.to).getTime()) return { mode: "wait", beat: rest, title: "انتهى وقت الشراء اليوم", sub: r ? "لم يُنفَّذ الأمر بالسعر المحدد" : "لم تثبت جهة السوق في وقته", note: r ? "انتهى وقت الشراء اليوم، ولم يُنفَّذ الأمر بالسعر المحدد." : "انتهى وقت الشراء اليوم، ولم تثبت جهة السوق في وقته." };
   /* كلمةُ السوق فوقه، فلا تُعاد هنا: ما يفعله صقرٌ بها */
-  if (m.word === "call" || m.word === "put") return d.why ? { mode: "near", beat: 1.3, title: "ينتظر عقداً مناسباً", sub: d.why }
+  if (m.word === "call" || m.word === "put") return d.why ? { mode: "near", beat: 1.3, title: "ينتظر عقداً مناسباً", sub: d.why, note: d.why }
     : t < new Date(d.from).getTime() ? { mode: "near", beat: 1.3, title: <>يبدأ الشراء <Num v={hhmm(d.from)} /></>, sub: "إن بقيت الجهة ثابتة" } : { mode: "near", beat: 1.3, title: "يختار العقد", sub: "من تنبيهات الراصد بما يتسع له الرصيد" };
   return { mode: "wait", beat: rest, title: "لا شراء الآن", sub: "ينتظر اتفاق السوق على جهة" };
 }
 
 /** ما يعيشه صقرٌ الآن: حالُه وجملتُه وسرعةُ نبضه — من حال الخادم وحدها */
-export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number | null): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
+export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number | null): Pulse {
   const dm = s.dip, rm = s.rng, dip = !!s.settings?.dip, rng = !!s.settings?.rng, pos = s.positions.find(p => p.rng) || s.positions.find(p => p.dip);
   const rest = open ? 2.6 : 4.8, spx = <Num v={SPX} />;
   if (s.stopped) return { mode: "off", beat: 0, title: "أوامر صقر متوقفة", sub: "الحساب المربوط الآن غير حساب هذه المحفظة" };   // ‏D1107: ولا يُقال «يحتفظ» أو «ينتظر» ولا أمرَ يخرج
@@ -117,7 +122,11 @@ const dayOf = (d?: string) => {
 };
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
-export default function SaqrHeart({ s, ses, compact, corners, state }: { s: SaqrState; ses: Session | undefined; compact?: boolean; corners?: ReactNode; state?: ReactNode }) {
+/** الفينيكسُ الصغيرُ بقلبه النابض — في الشريط وفي بطاقة «جهة السوق» (‏D1234)؛ وسرعةُ نبضه من ‎--beat‎ في حاويته */
+export const Mini = ({ size, live }: { size: number; live: boolean }) => <span className="su-mini" data-role="su-mini"><SaqrEmblem size={size} live={live} /><i aria-hidden /></span>;
+const PILL: Record<Mode, string> = { off: "s-closed", fault: "s-closed", idle: "s-pre", wait: "s-pre", near: "s-open", order: "s-open", hold: "s-open" };
+
+export default function SaqrHeart({ s, ses, compact, merged, corners, state: said }: { s: SaqrState; ses: Session | undefined; compact?: boolean; merged?: boolean; corners?: ReactNode; state?: ReactNode }) {
   const open = ses?.state === "open" && !s.replay, dipOn = !s.stopped && dipRuns(s), rngOn = !s.stopped && rngRuns(s), lv = dipOn ? dipLevels(s.dip) : null, rl = rngOn ? rngLevels(s.rng) : null, toClose = useToClose(ses), left = s.replay ? null : toClose;
   /* في الجلسة يتحرّك القوسُ مع السعر الحيّ، وخارجها آخرُ إغلاق — لا سعرَ ما قبل الافتتاح */
   const live: Record<string, number | null | undefined> = { QQQ: useLive(open ? "QQQ" : null).data?.price, SPY: useLive(open ? "SPY" : null).data?.price, "^GSPC": useLive(open && rngOn ? "^GSPC" : null).data?.price };
@@ -128,6 +137,8 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
   const p = pulseOf(s, open, legs, mins);
   const pos = p.mode === "hold" ? s.positions.find(x => x.rng) || s.positions.find(x => x.dip) || s.positions.find(x => x.day) : null;
   const daily = dailyRuns(s) && !pos, m = daily ? s.side : null, up = m ? m.up / m.n : 0;   // ‏D1232
+  /* ‏D1234 (المالك 2026-12-30: «احذف الاثنين… ونكتفي بالحالة فقط الموجودة باللون البرتقالي»): المضاربةُ اليومية بكلمة حالها وحدَها، وما فيها من سببٍ في بطاقة الجهة */
+  const lean = dailyRuns(s) && !s.stopped && (daily || !!pos?.day), state = lean ? <span className={"sq-pill " + PILL[p.mode]} data-role="sq-state" key={p.mode}>{p.tag ?? p.title}</span> : said;
   const alive = p.beat > 0, past = !!s.replay && !pos;   // ‏D1125: على الماضي وحده — نموُّها مكانَ سعر الشراء ووقتِ القرار
   const [ready, setReady] = useState(false);            // القوسان يرتفعان من القاعدة عند الظهور
   useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
@@ -141,7 +152,7 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
   const say = <><b data-role="su-title">{p.title}</b>{p.sub && <span data-role="su-sub">{p.sub}</span>}</>;
   const mark = { "data-mode": p.mode, "data-tone": pos ? tone(pos.pl) || "flat" : undefined, "data-beat": p.beat || undefined, style: { "--beat": `${p.beat || 4.8}s` } as CSSProperties };
   return (
-    <div className="su-hw" data-role="su-hw" data-compact={compact ? "1" : "0"}>
+    <div className="su-hw" data-role="su-hw" data-compact={compact ? "1" : "0"} data-merged={merged ? "1" : "0"}>
       <div className="su-hw-f"><div>
         <figure className="su-heart" data-role="su-heart" {...mark}>
           {corners}
@@ -179,12 +190,12 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
               {leg(legs[1])}
             </>}
           </div>
-          <figcaption className="su-say" data-role="su-say" key={p.mode}>{say}</figcaption>
+          {!lean && <figcaption className="su-say" data-role="su-say" key={p.mode}>{say}</figcaption>}
         </figure>
       </div></div>
-      <div className="su-hw-s" aria-hidden={!compact}><div>
+      <div className="su-hw-s" aria-hidden={!compact || !!merged}><div>
         <div className="su-strip" data-role="su-strip" {...mark}>
-          <span className="su-mini"><SaqrEmblem size={58} live={alive} /><i aria-hidden /></span>
+          <Mini size={58} live={alive} />
           <span className="su-strip-t" key={p.mode}>{say}</span>
           {pos ? <span className="su-strip-n"><b className={tone(pos.pl)}><Num v={spct(pos.pl_pct)} /></b><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small></span>
             : past ? <span className="su-strip-n"><b className={tone(s.pl)}><Num v={spct(s.pl_pct)} /></b><small>النمو</small></span>

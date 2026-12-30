@@ -7,6 +7,8 @@
 //  ٤ البطاقةُ للعقد المشترى وحدَه: العقدُ ثمّ الدخولُ ثمّ الخروج، وفي الخروج ما حُفظ من الربح
 //  ٥ الأرشيف: المحافظُ والخططُ السابقةُ بنتائجها — والمضاربةُ اليومية أوّلُ المسارات في «الإعدادات»
 //  ٧ ‏D1233 «الإعدادات»: عددُ العقود — تلقائيٌّ افتراضاً، ويُحفظ بضغطته وحدَه، وما يرفضه الخادمُ يُقال سببُه ويعود العدد، والصبغةُ تنزلق
+//  ٨ ‏D1234 (المالك 2026-12-30: «ضع فونيكس صقر البطاقة البنفسجية في تبويب الصفقات والغِ الصفَّ فوقها»، و«احذف الاثنين… ونكتفي بالحالة فقط»، و«احذف كلمة صافي الربح 30/12»):
+//    الفينيكسُ في رأس بطاقة «جهة السوق» بلا صفٍّ فوقها، وسببُ ما لم يُشترَ سطرٌ فيها؛ وتحت القلب كلمةُ الحال وحدَها؛ وصافي الربح رقمٌ بلا عبارة؛ و«ألاحظ خطاً أحمر فوق الأخضر»: لا نقطةَ حمراءَ في نصيب الأخضر من الشريط، نقطةً نقطةً على شاشة الجوال
 //  ٦ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ تسكن مع تقليلها
 //    node scripts/audit/day_ui_d1232.mjs        (‏SHOTS=مجلّد لحفظ الصور · ‏ONLY=حالٌ واحدة)
 // ─────────────────────────────────────────────────────────────────────────
@@ -68,8 +70,8 @@ const AL = m => (["none", "dawn"].includes(m) ? { date: null, at: null, cap: 2.1
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
-async function scene({ vp, theme, mode, still = false }, fn) {
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
+async function scene({ vp, theme, mode, still = false, dpr = 1 }, fn) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : dpr, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
   const page = await ctx.newPage(), errs = [], posts = [];
   let set = {};
   page.setDefaultTimeout(8000);
@@ -114,23 +116,38 @@ const fit = page => page.evaluate(() => {
 });
 const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !m.low.length && m.align === "rtl";
 
-const heart = page => page.evaluate(() => { const h = document.querySelector('[data-role="su-heart"]'), t = s => (h?.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = [...h.querySelectorAll(".su-side")], pick = n => { const e = document.createElement("i"); e.style.color = `var(${n})`; h.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }, name = { [pick("--pos-ink")]: "pos", [pick("--neg-ink")]: "neg" };
-  return { mode: h.dataset.mode, beat: h.dataset.beat || "", tone: h.dataset.tone || "", title: t('[data-role="su-title"]'), sub: t('[data-role="su-sub"]'), base: t('[data-role="su-base"]'), word: h.querySelector('[data-role="su-side"]')?.dataset.side || "", gem: t(".su-gem-t"), ph: !!h.querySelector(".sqe"),
+const heart = page => page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), S = q => T(document.querySelector(`[data-role="su-strip"] ${q}`)), h = document.querySelector('[data-role="su-heart"]'), t = s => (h?.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = [...h.querySelectorAll(".su-side")], pick = n => { const e = document.createElement("i"); e.style.color = `var(${n})`; h.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }, name = { [pick("--pos-ink")]: "pos", [pick("--neg-ink")]: "neg" };
+  return { mode: h.dataset.mode, beat: h.dataset.beat || "", tone: h.dataset.tone || "", title: S('[data-role="su-title"]'), sub: S('[data-role="su-sub"]'), chip: t('[data-role="sq-state"]'), chips: document.querySelectorAll('[data-role="sq-state"]').length, say: h.querySelectorAll('figcaption, [data-role="su-title"], [data-role="su-sub"]').length, base: t('[data-role="su-base"]'), word: h.querySelector('[data-role="su-side"]')?.dataset.side || "", gem: t(".su-gem-t"), ph: !!h.querySelector(".sqe"),
     fill: w.map(x => Math.round(parseFloat(x.querySelector(".su-fill").style.strokeDasharray))), ink: w.map(x => name[getComputedStyle(x.querySelector(".su-fill")).stroke] || "") }; });
+/* ‏D1234: البطاقةُ وما فوقها — ارتفاعُ الشريط صفرٌ متى دُمج */
+const board = page => page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), b = document.querySelector('[data-role="radar"]'), m = b?.querySelector('[data-role="su-mini"]'), r = m?.getBoundingClientRect(), nav = document.querySelector('[data-role="sq-nav-main"]').getBoundingClientRect(), st = document.querySelector('.su-hw-s').getBoundingClientRect();
+  return { ph: Math.round(r?.width || 0), inHead: !!m?.closest(".hero-h"), beat: b?.dataset.beat || "", note: T(b?.querySelector('[data-role="radar-note"]')), strip: Math.round(st.height), top: b && b.getBoundingClientRect().top - nav.bottom > 40 ? "بعيدة" : "" }; });
+/* نقاطُ الشريط كما رُسمت على الشاشة: كم صفّاً أحمرَ في نصيب الأخضر، وكم أخضر — بلا تغييرٍ في الصفحة، فإعادةُ رسمها تُخفي الخطّ */
+const bar = async page => {
+  const c = await page.evaluate(() => { const p = document.querySelector('[data-role="radar-breadth"]'), r = p.querySelector("div").getBoundingClientRect(), i = p.querySelector("i").getBoundingClientRect(); return { x: i.right - i.width / 2, y: r.top - 4, h: r.height + 8 }; });
+  const b = (await page.screenshot()).toString("base64");
+  return page.evaluate(async ([d, c]) => { const im = new Image(); im.src = "data:image/png;base64," + d; await im.decode(); const z = im.width / innerWidth, k = document.createElement("canvas"); k.width = 1; k.height = Math.round(c.h * z); const x = k.getContext("2d"); x.drawImage(im, -Math.round(c.x * z), -Math.round(c.y * z)); const o = { red: 0, green: 0 };
+    for (let j = 0; j < k.height; j++) { const [R, G, B] = x.getImageData(0, j, 1, 1).data; if (R > 150 && G < 90 && B < 90) o.red++; if (G > 110 && R < 90 && B < 130) o.green++; } return o; }, [b, c]); };
 const kids = (page, role) => page.evaluate(r => [...document.querySelector(`[data-role="${r}"]`).children].map(e => e.dataset.role || e.className), role);
 const cards = (page, sel) => page.evaluate(q => [...document.querySelectorAll(q)].map(c => { const t = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), li = [...c.querySelectorAll('[data-role="sj-steps"] > li')]; return { name: t(c.querySelector(".su-pos-t b")), end: t(c.querySelector(".su-pl")), cut: li.flatMap(e => [...e.querySelectorAll(".sj-main, .sj-sub")]).filter(e => e.scrollWidth > e.clientWidth + 1).length,
   steps: li.map(e => `${e.dataset.state}|${t(e.querySelector(".sj-lab"))}|${t(e.querySelector(".sj-main"))}|${t(e.querySelector(".sj-sub"))}`) }; }), sel);
 const txt = page => page.evaluate(() => document.querySelector('[data-role="su-pane"]').textContent.replace(/\s+/g, " "));
 
 async function full([label, vp, theme, mode, still]) {
-  await scene({ vp, theme, mode, still }, async ({ page, go, shot, errs, posts }) => {
+  await scene({ vp, theme, mode, still, dpr: vp.width < 1024 ? 3 : 1 }, async ({ page, go, shot, errs, posts }) => {
     const held = mode === "lock", h = await kids(page, "su-home"), c = await cards(page, '[data-role="su-contracts"] > article'), f = [await fit(page)], folds = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-home"] .su-fold')].map(e => e.dataset.role + ":" + e.dataset.open));
     await shot(mode + "-home");
+    const val = await page.evaluate(() => { const T = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), n = document.querySelector('[data-role="su-net"]'), a = document.querySelector('[data-role="su-equity"]').getBoundingClientRect(), b = n.getBoundingClientRect(); return { net: T(n), aria: n.getAttribute("aria-label"), low: Math.round(Math.abs(a.bottom - b.bottom)), x: T(document.querySelector(".su-curve-x")) }; });
+    say(/^[+-]?\$[\d.,]+ [+-]?[\d.]+%$/.test(val.net) && val.aria === "صافي الربح" && val.low <= 12 && /^[\d/]+$/.test(val.x), `${label}: ٨ج صافي الربح رقمٌ بلا عبارة، وعلى خطّ القيمة، ولا حاشيةَ تحت المنحنى`, JSON.stringify(val));
     say(h.join() === (held ? "su-val,su-contracts,su-curve,su-weeks,su-folds" : "su-val,su-curve,su-weeks,su-folds") && folds.join() === "su-aims:0,su-figs:0" && (!held || (c.length === 1 && c[0].name === "SPY 702 بيعمفتوحة" && c[0].end === "+45.3%+$74.80")),
       `${label}: ١ «المحفظة»: القيمةُ${held ? " ثمّ صفقةُ اليوم" : ""} ثمّ المنحنى والأسابيع، والباقي مطويّ`, JSON.stringify({ h, folds, c }));
     await page.locator('[data-role="su-aims-open"]').click(); await page.locator('[data-role="su-figs-open"]').click(); await sleep(500); f.push(await fit(page));
     if (held) say(c[0].cut === 0 && c[0].steps[0].startsWith("done|العقد|عقد بيع 702|الانتهاء ") && c[0].steps[1].startsWith("done|الدخول|عقد واحد بسعر 1.64|") && c[0].steps[2] === "now|الخروج|ربح محفوظ +25%|يُباع إن نزل إليه", `${label}: ٤ البطاقةُ: العقدُ ثمّ الدخولُ ثمّ الخروج بما حُفظ`, JSON.stringify(c[0].steps));
     await go("trade");
+    const B = await board(page), wide = vp.width >= 1024;
+    say(wide ? B.ph === 0 && B.strip === 0 : B.ph >= 56 && B.inHead && !B.top && B.strip === 0, `${label}: ٨د ${wide ? "القلبُ الكاملُ بجانب البطاقة فلا يتكرّر فيها" : "الفينيكسُ في البطاقة أوّلَ الشاشة"}`, JSON.stringify(B));
+    await page.evaluate(() => document.querySelector('[data-role="radar"]').scrollIntoView({ block: "center" })); await sleep(300);
+    const px1 = await bar(page); say(px1.red === 0 && px1.green >= 8, `${label}: ٨هـ لا خطَّ أحمرَ فوق الأخضر في شريط الجهتين`, JSON.stringify(px1));
     const k = await kids(page, "su-trades"), t = await txt(page), cl = await cards(page, '[data-role="su-closed"] article');
     await page.locator('[data-role="su-archive-open"]').click(); await page.locator('[data-role="su-alerts-open"]').click(); await sleep(600); f.push(await fit(page)); await shot(mode + "-trade");
     const ar = await page.evaluate(() => ({ runs: [...document.querySelectorAll('[data-role="su-archive-runs"] li')].map(e => e.textContent.replace(/\s+/g, " ").trim()), plans: [...document.querySelectorAll('[data-role="su-archive-plans"] li')].map(e => e.dataset.key + "|" + e.textContent.replace(/\s+/g, " ").trim()) }));
@@ -150,6 +167,8 @@ async function full([label, vp, theme, mode, still]) {
   });
 }
 /* ٣ أحوالُ القلب: ما يُقرأ فيه وسرعةُ نبضه */
+/* ما يُقال في بطاقة «جهة السوق» متى كان له سبب — وما عداها بلا سطر */
+const NOTE = { no: "لا يوجد عقد يتسع له الرصيد الآن.", order: "أمر شراء قيد التنفيذ: عقد بيع SPY 702 بحدّ $168.00", order3: "أمر شراء قيد التنفيذ: 3 عقود بيع SPY 702 بحدّ $504.00", error: "لم يُنفَّذ شراء اليوم. رفض الوسيط الأمر.", late: "انتهى وقت الشراء اليوم، ولم يُنفَّذ الأمر بالسعر المحدد.", fault: "تعذّرت قراءة السوق، وتُعاد تلقائياً.", off: "صقر متوقف. لا مشتريات جديدة حتى يُفعَّل من الإعدادات." };
 const MODES = [
   ["mixed", h => h.mode === "wait" && h.word === "mixed" && h.base.startsWith("شراء18جهة السوقمحايد") && h.base.endsWith("بيع19") && h.title === "لا شراء الآن" && h.fill.join() === "49,51" && h.ink.join() === "pos,neg" && !h.gem, "بلا اتفاق ⇐ «محايد» وجناحاه نصيبا الجهتين بلونيهما"],
   ["range", h => h.word === "range" && h.base.includes("عرضي") && h.title === "لا شراء الآن", "صندوقا المؤشّر داخل نطاق أوّل نصف ساعة ⇐ «عرضي»"],
@@ -167,16 +186,24 @@ const MODES = [
   ["late", h => h.title === "انتهى وقت الشراء اليوم" && h.sub === "لم يُنفَّذ الأمر بالسعر المحدد", "فات وقتُ الشراء ⇐ يُقال لماذا لم يُشترَ"],
   ["fault", h => h.mode === "fault" && h.beat === "" && h.title === "تعذّرت قراءة السوق" && /^آخر قراءة \d\d:\d\d، وتُعاد تلقائياً$/.test(h.sub), "قراءةٌ متأخّرة ⇐ لا تُعرض جهةً حيّة"],
   ["off", h => h.mode === "off" && h.beat === "" && h.title === "صقر متوقف", "أوقفه المالك ⇐ يسكن"],
-  ["shut", h => h.title === "ينتظر الجلسة القادمة" && h.sub === "يقرأ جهة السوق بعد نصف ساعة من الافتتاح", "السوقُ مغلق ⇐ متى يُقرأ"],
+  ["shut", h => h.title === "ينتظر الجلسة" && h.sub === "يقرأ جهة السوق بعد نصف ساعة من الافتتاح", "السوقُ مغلق ⇐ متى يُقرأ"],
   ["none", h => h.mode === "idle" && h.title === "ينتظر أول قراءة" && h.base.startsWith("شراء—") && h.fill.join() === "0,0", "مفتوحٌ بلا قراءة ⇐ لا رقمَ مختلَق"],
 ];
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
+/* الفحصُ نفسُه على النمط السابق: الأحمرُ خلفيةُ الشريط كلِّه ⇐ يرى الخطَّ فوق الأخضر، فإن لم يره فهو أعمى */
+const WAS = ".pulse-b > div { display: block !important; background: var(--neg-bar) !important; } .pulse-b i { display: block !important; height: 100% !important; } .pulse-b > div::after { display: none !important; }";
 await pool(4, [
+  ...(!ONLY || ONLY === "bar" ? ["", WAS] : []).map(css => () => scene({ vp: PHONE, theme: "light", mode: "shut", dpr: 3 }, async ({ page, go }) => {
+    if (css) await page.addStyleTag({ content: css }); await go("trade"); const n = await bar(page);
+    say(n.green >= 20 && (css ? n.red > 0 : n.red === 0), css ? "٨و والفحصُ يرى الخطَّ على النمط السابق" : "٨و شريطُ الجهتين على شاشة الجوال: أخضرُ بلا خطٍّ أحمرَ فوقه", JSON.stringify(n));
+  })),
   ...[["الجوال · داكن", PHONE, "dark", "mixed"], ["الحاسوب · فاتح", DESK, "light", "lock"], ["الجوال · فاتح", SMALL, "light", "lock", true], ["الحاسوب · داكن", DESK, "dark", "mixed"]].filter(x => !ONLY || ONLY === "full").map(x => () => full(x)),
   ...MODES.filter(([m]) => !ONLY || ONLY === m).map(([mode, ok, l], i) => () => scene({ vp: i % 2 ? SMALL : PHONE, theme: i % 3 ? "dark" : "light", mode }, async ({ page, go, shot, errs }) => {
-    const h = await heart(page), f = [await fit(page)]; await go("trade"); f.push(await fit(page));
-    const strip = await page.evaluate(() => [document.querySelector('[data-role="su-strip"] .su-strip-t')?.textContent, document.querySelector('[data-role="su-strip"] .su-strip-n')?.textContent ?? null].join("|"));
-    say(h.ph && ok(h) && strip.startsWith(h.title) && f.every(okFit) && !errs.length, `٣ «${mode}»: ${l}`, JSON.stringify({ h, strip, f: f.filter(x => !okFit(x)), e: errs[0] }));
+    const h = await heart(page), f = [await fit(page)]; await shot(mode + "-m-home"); await go("trade"); f.push(await fit(page)); await shot(mode + "-m-trade");
+    const b = await board(page), tag = mode.startsWith("hold") || mode === "lock" ? "صفقة مفتوحة" : h.title;
+    say(h.ph && ok(h) && f.every(okFit) && !errs.length, `٣ «${mode}»: ${l}`, JSON.stringify({ h, f: f.filter(x => !okFit(x)), e: errs[0] }));
+    say(h.say === 0 && h.chips === 1 && h.chip === tag && b.top === "" && b.ph >= 56 && b.inHead && b.strip === 0 && b.note === (NOTE[mode] || "") && b.beat === h.beat, `٨ «${mode}»: كلمةُ الحال وحدَها تحت القلب، والفينيكسُ في البطاقة بلا صفٍّ فوقها${NOTE[mode] ? "، وسببُها فيها" : ""}`, JSON.stringify({ chip: h.chip, say: h.say, b }));
+    await go("rules"); const again = await board(page); say(again.strip >= 60, `٨ب «${mode}»: وشريطُه في «الإعدادات» كما كان`, String(again.strip));
   })),
 ]);
 await browser.close(); stop();

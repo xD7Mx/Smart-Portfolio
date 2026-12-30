@@ -31,7 +31,7 @@ export function SuCurve({ pts, base }: { pts: [string, number][]; base: number }
         </svg>
         <i className="end" style={{ left: `${g.ex}%`, top: `${g.ey}%` }} aria-hidden />
       </div>
-      <div className="su-curve-x" dir="ltr"><Num v={dday(g.from)} /><span dir="rtl">الخط المتقطّع رأس المال</span><Num v={dday(g.to)} /></div>
+      <div className="su-curve-x" dir="ltr"><Num v={dday(g.from)} /><Num v={dday(g.to)} /></div>
     </div>
   );
 }
@@ -104,8 +104,8 @@ export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () =
     <div className="su-home" data-role="su-home">
       <section className="su-val" data-role="su-val">
         <div className="su-val-m"><span className="su-lab">قيمة المحفظة</span><b data-role="su-equity"><Num v={usd(s.equity)} /></b></div>
-        <div className="su-val-n" data-role="su-net"><span className="su-lab">صافي الربح منذ <Num v={dday(s.started)} /></span>
-          <b className={tone(net)}><Num v={susd(net)} /> <Num v={spct(s.pl_pct)} className="su-sub" /></b></div>
+        {/* ‏D1234 (المالك 2026-12-30: «احذف كلمة صافي الربح 30/12 لا أريدها»): الرقمُ وحدَه بلونه، واسمُه لقارئ الشاشة */}
+        <div className="su-val-n" data-role="su-net" role="group" aria-label="صافي الربح"><b className={tone(net)}><Num v={susd(net)} /> <Num v={spct(s.pl_pct)} className="su-sub" /></b></div>
       </section>
       {/* ‏D1232 (المالك 2026-12-30: «بطاقة الترشيح هذه تكون للصفقات وليس للخطط عندما نشتري صفقة»): المفتوحُ، وما بِيع اليومَ حتى آخر يومه — وبلا صفقةٍ لا بطاقة */}
       {s.positions.length + sold.length > 0 && <div className="sj-list" data-role="su-contracts">

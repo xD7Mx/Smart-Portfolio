@@ -99,7 +99,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       </div>}
       <div className="su-body">
         {nav}
-        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} corners={corners} state={state} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
+        {ready ? <SaqrHeart key={book} s={s} ses={ses} compact={tab !== "dash"} merged={tab === "trade" && dailyRuns(s)} corners={corners} state={state} /> : <div className="su-hw"><div className="su-wait skeleton" aria-hidden /></div>}
         <div key={`${book}-${tab}`} className="su-pane" role="tabpanel" aria-label={NAMES[tab]} data-role="su-pane" data-tab={tab}>
           {ready ? pane[tab]() : <div className="h-60 skeleton rounded-xl" />}
         </div>

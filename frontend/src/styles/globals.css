@@ -5905,7 +5905,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-hw { min-width: 0; }
 .su-hw-f, .su-hw-s { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .42s cubic-bezier(.2,.8,.2,1), opacity .3s ease, visibility .42s; }
 .su-hw-f > div, .su-hw-s > div { min-height: 0; min-width: 0; overflow: hidden; }
-.su-hw[data-compact="1"] .su-hw-f, .su-hw[data-compact="0"] .su-hw-s { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.su-hw[data-compact="1"] .su-hw-f, .su-hw[data-compact="0"] .su-hw-s, .su-hw[data-merged="1"] .su-hw-s { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 .su-wait { width: min(100%, 300px); aspect-ratio: 1; margin: 20px auto; border-radius: 50%; }
 .su-c-e { position: absolute; z-index: 1; top: 3px; inset-inline-end: 0; }
 .su-heart { position: relative; margin: 0; padding: 12px 0 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -5963,7 +5963,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-mini { position: relative; display: block; line-height: 0; } .su-strip .sqe.live img { animation: none; }
 .su-mini i { position: absolute; left: 50%; top: 52%; width: 26%; height: 26%; border-radius: 50%; transform: translate(-50%, -50%); animation: suBeat var(--beat, 4.8s) ease-in-out infinite;
   background: radial-gradient(circle, var(--sq-core) 0 16%, color-mix(in srgb, var(--sq-ember) 60%, transparent) 42%, transparent 70%); }
-.su-strip:not([data-beat]) .su-mini { filter: grayscale(.9); opacity: .6; } .su-strip:not([data-beat]) .su-mini i { animation: none; opacity: 0; }
+:is(.su-strip, .su-ms):not([data-beat]) .su-mini { filter: grayscale(.9); opacity: .6; } :is(.su-strip, .su-ms):not([data-beat]) .su-mini i { animation: none; opacity: 0; }
 .su-strip-t { min-width: 0; display: flex; flex-direction: column; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; } .su-strip-t b { font-size: 16px; font-weight: 900; color: var(--ink); line-height: 1.4; } .su-strip-t span { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); line-height: 1.6; }
 .su-strip-n { text-align: center; } .su-strip-n b { display: block; font-size: 21px; font-weight: 900; color: var(--ink); line-height: 1.2; } .su-strip-n small { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
 
@@ -6071,6 +6071,9 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-al-fit { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 700; color: var(--brand-ink); text-align: right; cursor: pointer; transition: opacity .2s; } .su-al-fit:hover { opacity: .8; } .su-al-fit:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 6px; }
 /* ‏D1232: لوحةُ جهة السوق — الكلمةُ والعددان وصندوقا المؤشّر، ثمّ أبرزُ عقود جهتها */
 .su-ms-s { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; } .su-ms .hero-n { animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+/* ‏D1234: الفينيكسُ في رأس البطاقة — وعلى الشاشة العريضة قلبُه الكاملُ بجانبها فلا يتكرّر */
+.su-ms .su-mini { flex: none; margin: -4px 0; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; } .su-ms .su-mini ~ h2 { margin-inline-end: auto; } .su-ms .su-ms-w { font-size: 13.5px; font-weight: 700; line-height: 1.7; padding-top: 12px; border-top: 1px solid var(--glass); animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; }
+@media (min-width: 1024px) { .su-ms .su-mini { display: none; } }
 .su-ms .pulse-n { align-items: center; } .su-ms-fs { display: inline-flex; gap: 8px; }
 .su-ms-f { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px; border-radius: 10px; font-size: 13.5px; font-weight: 800; color: white; background: var(--glass); transition: background .3s ease; }
 .su-ms-f[data-t="up"] { background: var(--pos-chip); } .su-ms-f[data-t="dn"] { background: var(--neg-chip); }
@@ -6078,7 +6081,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-radar .su-fold .su-rd-facts { padding-top: 2px; margin-bottom: 12px; border-top: 0; }
 .su-al-seg button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; border-radius: 8px; }
 @media (max-width: 640px) { .su-al .su-tr { grid-template-columns: minmax(0, 1.9fr) minmax(0, .85fr) minmax(0, .95fr) minmax(0, .95fr); } }
-@media (prefers-reduced-motion: reduce) { .su-al, .su-radar, .su-ms .hero-n { animation: none; } .su-ms-f { transition: none; } .su-al-seg > i, .su-al-seg button, .su-al-fit { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .su-al, .su-radar, .su-ms .hero-n, .su-ms .su-mini, .su-ms .su-ms-w { animation: none; } .su-ms-f { transition: none; } .su-al-seg > i, .su-al-seg button, .su-al-fit { transition: none; } }
 .su-det .su-facts { padding: 6px 0 10px; } .su-det .su-exit { padding-bottom: 14px; }
 @media (max-width: 640px) { .su-fic { grid-template-columns: repeat(2, minmax(0, 1fr)); } .su-tr > .su-co { grid-template-columns: 26px minmax(0, 1fr); gap: 7px; } .su-co > .co-logo { width: 26px !important; height: 26px !important; } }
 @media (max-width: 640px) { .su-weeks li:nth-last-child(n + 9) { display: none; } .su-wide { display: none; } .su-tc .su-tr { grid-template-columns: minmax(0, 1.5fr) minmax(0, .85fr) minmax(0, .85fr) minmax(0, 1.05fr) 16px; } }
@@ -6439,7 +6442,8 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 
 /* نبضُ السوق */
 .hero > p { margin: 0; } .pulse-n { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; } .pulse-n > b { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; } .hero .hero-n { margin: 0; padding: 0; color: var(--on); }
-.pulse-b > div { height: 10px; border-radius: 10px; background: var(--neg-bar); overflow: hidden; } .pulse-b i { display: block; height: 100%; background: var(--pos-bar); transition: width .5s cubic-bezier(.2,.8,.2,1); } .pulse-b p { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; } .pulse-b p b { font-weight: 900; }
+/* ‏D1234 (المالك 2026-12-30: «ألاحظ خطاً أحمر فوق الأخضر»): كان الأحمرُ خلفيةَ الشريط كلِّه فيظهر طرفُه فوق الأخضر — فصار بجانبه لا خلفه */
+.pulse-b > div { height: 10px; border-radius: 10px; display: flex; overflow: hidden; } .pulse-b i { flex: none; background: var(--pos-bar); transition: width .5s cubic-bezier(.2,.8,.2,1); } .pulse-b > div::after { content: ""; flex: 1; background: var(--neg-bar); } .pulse-b p { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; } .pulse-b p b { font-weight: 900; }
 .pulse-s { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 700; } .pulse-s span { display: inline-flex; align-items: center; gap: 7px; }
 .pulse-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; } .pulse-two h3, .pulse-ai h3 { margin: 0 0 4px; font-size: 15px; font-weight: 900; color: var(--ink); } .pulse-two ul { margin: 0; padding: 0; list-style: none; } .pulse-two li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 9px; padding: 9px 0; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--ink); } .pulse-two li + li { border-top: 1px solid var(--hairline); } .pulse-two li > :nth-child(3) { grid-column: 2; justify-self: start; margin: 0; padding: 0; font-weight: 900; direction: ltr; } .pulse-two li > :first-child:last-child { grid-column: 1 / -1; }
 @media (min-width: 640px) { .pulse-two li { grid-template-columns: 24px minmax(0, 1fr) auto; } .pulse-two li > :nth-child(3) { grid-column: 3; } }
