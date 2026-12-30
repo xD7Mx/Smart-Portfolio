@@ -407,12 +407,31 @@ def broad():
                     print("     بغلاء 1.2 سنةً سنة:", " ".join(f"{q % 100}:{(y == q).sum()}/{100 * (r[y == q] > 0).mean():.0f}" for q in sorted(set(y))), "| بالساعة:", " ".join(f"{9 + (h * 5 + 30) // 60}:{(h * 5 + 30) % 60:02d} ‏{len(v)}/{100 * np.mean(v):.0f}" for h in half if (v := [a > 0 for a, (_, k) in zip(r, Z) if k == h])))
 
 
+def dist():
+    """‏H304: نجاحُ عقد الهبوط ببُعدٍ يُحسب من مؤشّر الخوف عند إغلاق أمس وحدَه — بلا أيّ ثمنٍ مفترض؛ والثمنُ يحسمه سقفُ الأمر. (البُعدُ بوحدة حركة ما بقي المتوقَّعة)"""
+    half = tuple(range(12, 55, 6))
+    era = (("17–19", 2017, 2019), ("20–21", 2020, 2021), ("22–23", 2022, 2023), ("24–26", 2024, 2026))
+    mid = {s: float(np.median(list(EST[s].values()))) if EST[s] else (.0615 if s == "SPY" else .079) / 100 for s in F}
+    for s in F:
+        print(f"{s} نسبةُ حركة الغد إلى مؤشّر الخوف: {mid[s] * 1600:.2f}")
+        def x_(i, h):
+            r = math.log(F[s][i, h - 1, 3] / F[s][i - 1, 77, 3])
+            return -(F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / (mid[s] * PREV[i] * math.exp(BETA[s] * r) * LEFT2[h - 1])
+        for nm, l, hrs in (("90٪ كلَّ نصف ساعة", .9, half), ("90٪ عند 10:30 و11:30…", .9, HRS), ("90٪ عند 11:00 و12:00…", .9, half[1::2]), ("87.5٪ كلَّ نصف ساعة", .875, half), ("85٪ كلَّ نصف ساعة", .85, half), ("95٪ كلَّ نصف ساعة", .95, half), ("كلُّ الأيّام 10:30", None, None), ("كلُّ الأيّام 12:30", None, None)):
+            Z = [(i, h) for i, h, g in sides(l, hrs) if g < 0 and not np.isnan(PREV[i])] if l else [(i, 12 if "10:30" in nm else 36) for i in range(60, len(D)) if not np.isnan(PREV[i])]
+            x, y = np.array([x_(i, h) for i, h in Z]), np.array([YR[i] for i, _ in Z])
+            print(f"{s} {nm}: " + " ‖ ".join(f"بُعد {m}: {len(x)} نجح {100 * (x > -m).mean():.0f}٪ (" + " · ".join(f"{100 * (x[q] > -m).mean():.0f}" for _, a, b in era if (q := (y >= a) & (y <= b)).sum() > 3) + ")" for m in (.7, .85, 1., 1.15, 1.3)))
+            if l == .9:
+                print("     ببُعد 1 سنةً سنة:", " ".join(f"{q % 100}:{(y == q).sum()}/{100 * (x[y == q] > -1).mean():.0f}" for q in sorted(set(y))), "| بالساعة:", " ".join(f"{9 + (h * 5 + 30) // 60}:{(h * 5 + 30) % 60:02d} ‏{len(v)}/{100 * np.mean(v):.0f}" for h in half if (v := [a > -1 for a, (_, k) in zip(x, Z) if k == h])))
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
     print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
+    dist()
     broad()
     if "all" in sys.argv[1:]:
         down(ERA)
