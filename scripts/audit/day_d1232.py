@@ -89,13 +89,16 @@ SPOT = {"SPY": [700.0, 700.0], "QQQ": [600.0, 600.0], "NVDA": [180.0, 180.0], "s
 READS: list = []
 
 
+VOL: dict[int, int] = {}                                               # ما تُداول من درجةٍ بعينها
+
+
 def series(sym, S, S0, s, e, w=.012):
     """عروضٌ بسعر الأصل قبل ربع ساعة ‏S0، والسعرُ الحيُّ ‏S."""
     C, P = [], []
     for k in range(int(S * .95), int(S * 1.05)):
         for L, g, right in ((C, 1, "C"), (P, -1, "P")):
             x = DY.worth(S0, float(k), s, g)
-            L.append({"contract": f"{sym}{e[2:].replace('-', '')}{right}{k * 1000:08d}", "strike": float(k), "bid": round(x * (1 - w / 2), 4), "ask": round(x * (1 + w / 2), 4)})
+            L.append({"contract": f"{sym}{e[2:].replace('-', '')}{right}{k * 1000:08d}", "strike": float(k), "bid": round(x * (1 - w / 2), 4), "ask": round(x * (1 + w / 2), 4), "volume": VOL.get(k, 2000)})
     return {"calls": C, "puts": P, "price": S}
 
 
@@ -182,6 +185,15 @@ fund, put = asyncio.run(DY.pick("call", DAY, NEXT, 212.0))[0], asyncio.run(DY.pi
 none = asyncio.run(DY.pick("call", DAY, NEXT, 5.0))
 check(late["from"] == "fund" and fund["symbol"] == "SPY" and fund["expiry"] == NEXT and fund["strike"] > 700 and put["strike"] == 700.0 and put["contract"][9] == "P" and none == (None, True) and all(100 * x["lmt"] <= 900 for x in (fund, put)),
       "٣ب وما ارتفع بعد تنبيهه لا يُلاحق، وبلا تنبيهٍ مناسبٍ فأقربُ درجةٍ يتّسع لها الرصيدُ في عقد الجلسة القادمة", (late["strike"], fund["strike"], put["strike"]))
+VOL.update({701: 499})
+thin, call_ = asyncio.run(DY.pick("put", DAY, NEXT, 900.0))[0], asyncio.run(DY.pick("call", DAY, NEXT, 212.0))[0]
+VOL.update({k: 0 for k in range(500, 800)})
+dry = asyncio.run(DY.pick("call", DAY, NEXT, 212.0))
+radar(alert("QQQ", 602, "call", round(qqq, 2), 3e6), own={"QQQ": .5})
+dry2 = asyncio.run(DY.pick("call", DAY, NEXT, 212.0))
+VOL.clear()
+radar()
+check(fund["strike"] == 701 != call_["strike"] and thin["strike"] == 700 and dry == dry2 == (None, True), "٣ب والسيولةُ شرطٌ في العقد نفسِه: ما لم يُتداول منه 500 عقدٍ في يومه لا يُشترى، من الراصد كان أو من عقد الجلسة القادمة", (fund["strike"], call_["strike"], call_["symbol"]))
 SPOT["SPY"] = [703.0, 700.0]
 c = series("SPY", 703.0, 700.0, .008, NEXT)
 r0 = next(r for r in c["calls"] if r["strike"] == 703)

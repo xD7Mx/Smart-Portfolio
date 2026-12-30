@@ -30,6 +30,7 @@ STEPS = (.30, .10, 0.0), (.50, .25, 0.0), (1.0, .50, .60)              # (عند
 OVER, WAIT, TRIES = .03, 5, 3                                          # الحدُّ فوق الثمن الآن · ومهلةُ الأمر بالدقائق · وأوامرُ اليوم على الأكثر
 AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
+LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
 _BUSY = asyncio.Lock()
@@ -90,9 +91,10 @@ def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
 
 
 def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
-    """العقدُ بثمنه الآن وأمرِه إن استوفى: ثمنٌ لا يقلّ عن ‏LOW ويكفيه الرصيد، وميلٌ بين الحدّين، وفارقٌ لا يتجاوز عُشرَه."""
+    """العقدُ بثمنه الآن وأمرِه إن استوفى: سيولةٌ في العقد نفسِه (المالك 2026-12-30: «طالما تحقق أن الاتجاه صحيح والعقد مناسب والسيولة موجودة للعقد نفسه»)،
+    وثمنٌ لا يقلّ عن ‏LOW ويكفيه الرصيد، وميلٌ بين الحدّين، وفارقٌ لا يتجاوز عُشرَه."""
     q = at_spot(ch, r, g)
-    if not q or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
+    if not q or (r.get("volume") or 0) < LIQ or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
         return None
     lmt = BM.tick(q[1] * (1 + OVER))
     return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2)} if 100 * lmt <= cash else None
