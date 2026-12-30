@@ -25,7 +25,7 @@ import asyncio
 import math
 import os
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from app.services import broker_hunt as HU
 from app.services import broker_ibkr as BK
@@ -86,6 +86,20 @@ def worth(S: float, K: float, s: float, g: int) -> float:
     return c if g > 0 else c - S + K
 
 
+# ‏D1257 (اختبارُ الأوامر 2026-12-30: عرضُ الكول المحسوبُ 1.95 وتداولُه 2.11، والبوت 1.99 وتداولُه 1.86): فائدةُ السنة المسعَّرةُ في العقود
+RATE = .045
+
+
+def carry(ch: dict) -> float:
+    """كلفةُ التمويل في سعر العقد حتى تسوية انتهائه: من تسوية اليوم (الجلسة التالية) إلى تسوية يوم الانتهاء — فالخميسُ إلى الجمعة ثلاثةُ أيّامٍ لا يوم.
+    قِيست من صفقات SPY الدقيقة (الكول − البوت + الدرجة − السهم): يومٌ 0.10 (والمحسوب 0.09)، وأربعةٌ 0.39 (0.36)، وخمسةٌ 0.45 (0.46)."""
+    from app.services.market_session import NY
+    from app.services.saqr_rebound import _next_day
+    from app.services.saqr_trader import _now
+    day, exp = _now().astimezone(NY).date(), datetime.fromtimestamp(ch.get("expiry") or 0, timezone.utc).date()
+    return float(ch.get("price") or 0) * RATE * (_next_day(exp, 1) - _next_day(day, 1)).days / 360 if day < exp <= day + timedelta(days=40) else 0.0
+
+
 def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
     """(الطلب، العرض، ميلُه) للعقد ‏r على سعر أصله الآن: عروضُ السلسلة متأخّرة، فيُقرأ سعرُ ساعتها من تساوي الكول والبوت ثمّ يُحرَّك العقدُ إلى السعر الحيّ."""
     from app.services.broker_firm import implied
@@ -93,7 +107,8 @@ def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
     got = implied(ch, 1)
     if not 0 < b < a or not S or not got:
         return None
-    was, mid, K = got[0], (a + b) / 2, r["strike"]
+    was, mid, K = got[0], (a + b) / 2, r["strike"]                      # التساوي يعطي السعرَ ومعه كلفةُ التمويل —
+    S += carry(ch)                                                      # ‏D1257: فتُضاف إلى سعر الآن أيضاً، وإلا عُدّت هبوطاً في السهم
     lo, hi = 1e-6, .5
     if worth(was, K, lo, g) >= mid:                                    # دون قيمته الذاتيّة: لا تقلّبَ يُقرأ منه، فيتحرّك مع السعر كاملاً
         now, d = max(.01, mid + g * (S - was)), 1.0
