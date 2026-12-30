@@ -76,15 +76,25 @@ RULE = {"الشركات وحدها 60%": opn(.6), "الشركات وحدها 85%
         "الصندوقان 10 + الاثنتان 60%": both(both(fund(10), opn(.6)), avg(.6))}
 if __name__ == "__main__":
     print(f"{N} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة")
-    for nm, slots in (("كلَّ نصف ساعة", SLOT[::6]), ("كلَّ خمس دقائق", SLOT)):
+    for nm, slots in (("كلَّ نصف ساعة", SLOT[::6]), ("كلَّ خمس دقائق", SLOT)) if "all" in sys.argv[1:] else ():
         print("══", nm)
         for n, f in RULE.items():
             R, G = first(f, slots)
             ok = ~np.isnan(R) & (YR >= 2017)
             print(f"{n}: " + " ‖ ".join(f"{e} {say(R[m & ok])}" for e, m in ERA.items()) + f" ‖ الكل {say(R[ok])} ‖ شراء {say(R[ok & (G > 0)])} · بيع {say(R[ok & (G < 0)])}")
-    print("══ والخروجُ متى انقلب الصندوقان (5 من 10 ضدَّها)")
-    for n in ("الصندوقان 10 + الشركات 60%", "الصندوقان 10 + الاثنتان 60%"):
-        R, G = first(RULE[n], SLOT, fund(5))
+    print("══ والجهةُ ثابتةٌ قبل الدخول (الصندوقان 10 + الشركات 60%، تُقرأ كلَّ خمس دقائق)")
+    base = RULE["الصندوقان 10 + الشركات 60%"]
+    trend = np.full(N, np.nan)
+    day = c["SPY"][:, -1]
+    for i in range(20, N):
+        trend[i] = np.sign(day[i - 1] - day[i - 20:i].mean())
+    still = lambda k: lambda h: np.where(np.abs(sum(base(h - j) for j in range(k))) == k, base(h), 0)                           # noqa: E731
+    for k in (1, 2, 3, 4, 6):
+        R, G = first(still(k), [h for h in SLOT if h - k + 1 >= 12])
         ok = ~np.isnan(R) & (YR >= 2017)
-        print(f"{n}: " + " ‖ ".join(f"{e} {say(R[m & ok])}" for e, m in ERA.items()) + f" ‖ الكل {say(R[ok])}")
+        print(f"{k * 5 - 5} دقيقة: " + " ‖ ".join(f"{e} {say(R[m & ok])}" for e, m in ERA.items()) + f" ‖ الكل {say(R[ok])} ‖ مع اتجاه 20 يوماً {say(R[ok & (G == trend)])} · عكسَه {say(R[ok & (G == -trend)])}")
+    for a, b in ((12, 24), (12, 36), (24, 36), (36, 60)):
+        R, G = first(still(2), [h for h in range(a, b + 1)])
+        ok = ~np.isnan(R) & (YR >= 2017)
+        print(f"الدخولُ من {9 + (30 + a * 5) // 60}:{(30 + a * 5) % 60:02d} إلى {9 + (30 + b * 5) // 60}:{(30 + b * 5) % 60:02d}: " + " ‖ ".join(f"{e} {say(R[m & ok])}" for e, m in ERA.items()) + f" ‖ الكل {say(R[ok])}")
     sys.exit()
