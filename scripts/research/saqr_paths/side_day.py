@@ -425,12 +425,32 @@ def dist():
                 print("     ببُعد 1 سنةً سنة:", " ".join(f"{q % 100}:{(y == q).sum()}/{100 * (x[y == q] > -1).mean():.0f}" for q in sorted(set(y))), "| بالساعة:", " ".join(f"{9 + (h * 5 + 30) // 60}:{(h * 5 + 30) % 60:02d} ‏{len(v)}/{100 * np.mean(v):.0f}" for h in half if (v := [a > -1 for a, (_, k) in zip(x, Z) if k == h])))
 
 
+def dear():
+    """كم غلّى السوقُ عقدَه يومَ الهبوط الواسع في كلّ عهد: عقدُ الغد كما سُجّل عند إغلاق ذلك اليوم إلى مثله عند إغلاق أمس (Dubach، رخصة MIT)،
+    بعد أثر يوم الأسبوع ونزولِ المؤشّر نفسِه — وضابطُه كلُّ الأيّام (‏1.00). فيُعرف أيَّ عهدٍ يصدق عليه غلاءُ 2024–2026 المقيسُ داخل اليوم."""
+    half = tuple(range(12, 55, 6))
+    era = (("17–19", 2017, 2019), ("20–21", 2020, 2021), ("22–23", 2022, 2023), ("24–25", 2024, 2025))
+    for s in F:
+        q = {i: real(s, i)[0] / PREV[i] for i in range(60, len(D)) if real(s, i) and not np.isnan(PREV[i])}
+        md = {k: float(np.median(v)) for k in {(YR[i], DAY[i].weekday()) for i in q} if len(v := [x for i, x in q.items() if (YR[i], DAY[i].weekday()) == k]) > 5}
+        def r_(i):
+            a, b = (YR[i], DAY[i].weekday()), (YR[i + 1], DAY[i + 1].weekday())
+            if i not in q or i + 1 not in q or a not in md or b not in md:
+                return None
+            return (real(s, i + 1)[0] / md[b]) / (real(s, i)[0] / md[a]) / math.exp(BETA[s] * math.log(F[s][i, 77, 3] / F[s][i - 1, 77, 3]))
+        allv = [(YR[i], v) for i in range(60, len(D) - 1) if (v := r_(i)) is not None]
+        for l in (.85, .9, .95):
+            Z = [(YR[i], v) for i, h, g in sides(l, half) if g < 0 and i + 1 < len(D) and (v := r_(i)) is not None]
+            print(f"{s} غلاءُ عقد الغد مساءَ هبوط {l:.0%}: " + " · ".join(f"{n} {len(v)} وسيط {np.median(v):.2f} (ربعاه {np.percentile(v, 25):.2f}–{np.percentile(v, 75):.2f})" for n, a, b in era if len(v := [x for y, x in Z if a <= y <= b]) > 2) + " | كلُّ الأيّام " + " · ".join(f"{np.median([x for y, x in allv if a <= y <= b]):.2f}" for _, a, b in era if any(a <= y <= b for y, _ in allv)))
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
     print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
+    dear()
     dist()
     broad()
     if "all" in sys.argv[1:]:
