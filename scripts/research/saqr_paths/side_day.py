@@ -297,8 +297,8 @@ def report(ERAS, lims=(.85,)):
                     print(f"   {s} {('الجهتان', 'كول', 'بوت')[only]} {nm} حتى 212$: {len(v)} نجح {100 * (q > 0).mean():.0f}٪ {q.mean():+.0f}$ (t {q.mean() / max(q.std(), 1e-9) * len(q) ** .5:+.1f}) · " + " ".join(f"{y}:{sum(x > 0 for z, x in v if z == y)}/{sum(z == y for z, _ in v)} {sum(x for z, x in v if z == y):+.0f}$" for y in sorted({z for z, _ in v})))
 
 
-# ثمنُ العقد المنفَّذ يومَ الاتفاق إلى حسابنا: بوتٌ أغلى 8–11٪، والكولُ لا يُخفَّض ثمنُه وإن بدا أرخص (8 أيّامٍ لا تكفي)
-RICH = {1: 1., -1: 1.10}
+# ثمنُ العقد المنفَّذ يومَ الاتفاق إلى المعتاد، من عروض QQQ بعد 10:30: في اتفاق الهبوط ‏1.45 (9 أيّام) و‏1.21 عند 75٪، والكولُ لا يُخفَّض ثمنُه وإن بدا أرخص (8 أيّام)
+RICH = {1: 1., -1: 1.35}
 
 
 def near(ERAS):
@@ -356,13 +356,32 @@ def fixed(ERAS):
                 print(f"{s} دفعةٌ ثابتة · {nm} هامش {m}: " + " ‖ ".join(o) + f" · صعود {100 * (two[0] > 0).mean():.0f}٪ {two[0].mean():+.1f}$ هبوط {100 * (two[1] > 0).mean():.0f}٪ {two[1].mean():+.1f}$ {yr}")
 
 
+def down(ERAS):
+    """الهبوطُ الواسع: عقدُ اليوم الثابتُ الدفعة الذي يربح ما لم يرتدّ المؤشّر بقدر هامشه — بحدودٍ مجاورةٍ وثلاثة مستوياتٍ لغلاء اليوم."""
+    for s in F:
+        for lab, g, lims in (("هبوط", -1, (.8, .85, .875, .9, .925, .95)), ("صعود", 1, (.85, .9, .95))):
+            for l in lims:
+                Z = [(i, h) for i, h, q in sides(l) if q == g and real(s, i)]
+                for rich in ((1.1, 1.35, 1.5) if g < 0 else (1., 1.2)):
+                    o = []
+                    X = np.array([g * (F[s][i, 77, 3] / F[s][i, h - 1, 3] - 1) / (real(s, i)[0] * math.exp(BETA[s] * math.log(F[s][i, h - 1, 3] / F[s][i - 1, 77, 3])) * LEFT2[h - 1] * rich) for i, h in Z])
+                    Y = np.array([YR[i] for i, _ in Z])
+                    for m in (.5, .75, 1.):
+                        r = (X > -m) * 100. - COST[m][g < 0] - OVER - .25
+                        e = " ".join(f"{n}:{f_.sum()}/{100 * (r[f_] > 0).mean():.0f}/{r[f_].mean():+.1f}$" for n, f_ in (("17-19", Y < 2020), ("20-21", (Y >= 2020) & (Y < 2022)), ("22-23", (Y >= 2022) & (Y < 2024)), ("24-26", Y >= 2024)) if f_.sum() > 3)
+                        o.append(f"هامش {m} {len(r)} نجح {100 * (r > 0).mean():.0f}٪ {r.mean():+.1f}$ (t {r.mean() / max(r.std(), 1e-9) * len(r) ** .5:+.1f}) {e}")
+                    print(f"{s} {lab} {l:.1%} غلاء {rich}: " + " ‖ ".join(o))
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
     print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
-    fixed(ERA)
+    down(ERA)
+    if "all" in sys.argv[1:]:
+        fixed(ERA)
     if "near" in sys.argv[1:] or "all" in sys.argv[1:]:
         near(ERA)
     if "all" in sys.argv[1:]:
