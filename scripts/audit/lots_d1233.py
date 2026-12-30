@@ -108,11 +108,11 @@ def held(n=3, cls=Account, cap=700.0):
 
 
 A, st, d = held()
-r, p, tx = d["rows"][0], st["positions"][0], [o for o in A.log if o["side"] == "SELL"]
+r, p, tx = d["rows"][0], st["positions"][0], [o for o in A.log if o["side"] == "SELL" and o["kind"] == "MKT"]
 fp = r["bk"]["fill_px"]
 check((r["qty"], r["bk"]["fill_qty"], p["qty"], A.own) == (3, 3, 3, 3) and [o["qty"] for o in tx] == [3] and round(st["cash"], 2) == round(700 - 300 * fp - r["bk"]["fee_in"], 2) and "العدد: 3 عقود." in st["log"][0]["text"],
       "٣ ثلاثةُ عقودٍ تُشترى ويُودع بيعُها ثلاثةً، وتُقيَّد ثلاثةً بنقدها", (st["cash"], st["log"][0]["text"]))
-spot_for(r, 1.6)
+A.bid = round(spot_for(r, 1.6), 2)
 go(A, "11:00", "11:02", st)
 A.bid = round(spot_for(r, 1.2), 2)
 b, c = go(A, "11:10", "11:13", st)["rows"][0]["bk"], (st["closed"] or [{}])[0]
@@ -144,7 +144,7 @@ class Part(Account):
             if o["side"] == "BUY":
                 if self.ask <= o["lmt"] and not mine:
                     self.hit(o, 1, self.ask)
-            elif self.now.astimezone(NY).strftime("%Y%m%d %H:%M:%S") >= o["gat"][:17]:
+            elif o["gat"] and self.now.astimezone(NY).strftime("%Y%m%d %H:%M:%S") >= o["gat"][:17]:
                 if o["ref"].endswith(":tx"):
                     if not mine:
                         self.hit(o, 1, self.bid)
@@ -163,11 +163,11 @@ A, st, d = held(cls=Part)
 mid = (d["rows"][0]["bk"]["state"], len(st["positions"]))
 d = go(A, "10:44", "10:50", st)
 r, p = d["rows"][0], (st["positions"] or [{}])[0]
-check(mid == ("sent", 0) and A.own == 2 and r["bk"]["state"] == "exits" and r["bk"]["fill_qty"] == p.get("qty") == 2 and [o["qty"] for o in A.log if o["side"] == "SELL"] == [2] and "والمشترى: عقدان" in " ".join(p["why"]),
+check(mid == ("sent", 0) and A.own == 2 and r["bk"]["state"] == "exits" and r["bk"]["fill_qty"] == p.get("qty") == 2 and [o["qty"] for o in A.log if o["side"] == "SELL"] == [2, 2] and "والمشترى: عقدان" in " ".join(p["why"]),
       "٤ نُفّذ واحدٌ، وثانٍ بين اللقطة والإلغاء: العقدان في الدفتر ويُودع بيعُهما معاً", (mid, A.own, r["bk"].get("fill_qty")))
 A.bid = 1.0
 d = go(A, "15:49", "15:57", st)
-b, c, outs = d["rows"][0]["bk"], (st["closed"] or [{}])[0], [(o["ref"].rsplit(":", 1)[1], o["qty"], o.get("refused", False)) for o in A.log if o["side"] == "SELL"]
+b, c, outs = d["rows"][0]["bk"], (st["closed"] or [{}])[0], [(o["ref"].rsplit(":", 1)[1], o["qty"], o.get("refused", False)) for o in A.log if o["kind"] == "MKT"]
 check(b["state"] == "closed" and A.own == 0 and outs == [("tx", 2, False), ("out", 1, False)] and b["exit_px"] == .95 and c.get("qty") == 2 and round(c["pl"], 2) == round(b["pl"], 2), "٤ب بِيع واحدٌ بالأمر المودَع والباقي بأمرٍ بعده، ولا يُطلب بيعُ ما بِيع، والسعرُ متوسّطُهما",
       (b["state"], outs, b.get("exit_px"), c.get("pl"), b.get("pl")))
 

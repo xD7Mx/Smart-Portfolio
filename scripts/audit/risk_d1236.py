@@ -7,7 +7,7 @@
   ١ حاسبةُ كشفه: 3,000$ بنصيب 20٪ ووقف 25٪ ⇐ مبلغٌ 600 وخسارةٌ 150 وهدفٌ 300 — والتلقائيُّ نصيبُ القاعدة ووقفٌ عند النصف
   ٢ والنصيبُ يحكم الشراء: لا أمرَ فوقه، ولا شراءَ بما لا يسع عقداً
   ٣ الوقفُ يبيع عنده لا قبله ولو ثبتت الجهة، والمتحرّكُ والهدفُ كذلك، والنتيجةُ واحدةٌ في الموضعين
-  ٤ وما اشتُري يُباع بما كان عليه إعدادُه عند شرائه، وصفقةٌ من قبلها بلا وقفٍ لا يبيعها وقف
+  ٤ وما اشتُري يتبع إعداداتِ الخروج إن تغيّرت (‏D1239)، وصفقةٌ من قبلها بلا وقفٍ لا يبيعها وقف
   ٥ الإعدادُ: ما يُقبل وما يُرفض، ويبقى مع محفظةٍ جديدة، ولا يقرؤه الامتحان
   ٦ الأهدافُ الثلاثةُ ومحطّاتُها — و‏D1237 (المالك: «احذف هدف الأسبوع وهدف اليوم وهدف الشهر وخلي تبويب الأهداف… قابلاً لتعديل الاسم والرقم»): اسمُ كلّ هدفٍ ورقمُه بيده
 """
@@ -57,7 +57,7 @@ SIDE["rows"] = lambda hm: (32, 40, 5, 5)
 sheet, auto = DY.risk(book(3000.0, size=20, cut=25, aim=50)), DY.risk(book(250.0))
 main = lambda x: {k: v for k, v in x.items() if k not in ("auto", "keep")}      # noqa: E731
 check(main(sheet) == {"amount": 600.0, "size": 20.0, "loss": 150.0, "loss_pct": 5.0, "gain": 300.0, "gain_pct": 10.0}, "١ كشفُ المالك: 3,000$ ونصيبُ 20٪ ووقفُ 25٪ ⇐ ‏600 و150 (5٪ من الرصيد) و300", sheet)
-check(main(auto) == {"amount": 212.5, "size": 85.0, "loss": 106.25, "loss_pct": 42.5, "gain": None, "gain_pct": None} and (auto["keep"], auto["auto"]) == (18, {"size": 85, "cut": 50, "trail": 15})
+check(main(auto) == {"amount": 212.5, "size": 85.0, "loss": 106.25, "loss_pct": 42.5, "gain": None, "gain_pct": None} and (auto["keep"], auto["auto"]) == (20, {"size": 85, "cut": 50, "trail": 15})
       and {k: T.cfg(T.fresh(250.0, True, "us"))[k] for k in ("size", "cut", "trail", "aim")} == dict.fromkeys(("size", "cut", "trail", "aim")) and DY.risk(book(250.0, trail=0))["keep"] is None
       and [DY.risk(book(x))["amount"] for x in (1000.0, 5000.0)] == [round(BG.share(x) * x, 2) for x in (1000.0, 5000.0)], "١ب والافتراضيُّ تلقائيٌّ كلُّه: نصيبُ القاعدة يصغر كلّما كبر الرصيد، ووقفٌ عند نصف الثمن، ومتحرّكٌ بـ15٪", auto)
 none, cap = DY.risk(book(1000.0, size=30, cut=0)), DY.risk(book(9000.0, size=50))
@@ -110,12 +110,14 @@ check(free == ["exits", "exits"] and st["positions"][0]["lock"] is None, "٣ب �
 
 # ٤ إعدادُه عند شرائه
 A, st = opened(cut=25)
-p = st["positions"][0]
-st["settings"]["cut"] = 0
-A.bid = round(spot_for(DY.load()["rows"][0], .7), 2)
-kept = go(A, "11:00", "11:03", st)["rows"][0]["bk"].get("out")
+p, was = st["positions"][0], st["positions"][0]["cut"]
+why = list(p["why"])
+T.apply_settings(st, {"cut": 0})
+go(A, "11:00", "11:02", st)
+A.bid = round(spot_for(DY.load()["rows"][0], .3), 2)
+kept = go(A, "11:02", "11:06", st)["rows"][0]["bk"]
 old = {"type": "call", "bk": {"fill_px": 2.0}}
-check((p["cut"], p["aim"]) == (.25, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر." in w for w in p["why"]) and kept == "stop" and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما كان عند شرائها، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
+check((was, p["cut"], p["aim"]) == (.25, 0, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر." in w for w in why) and kept["state"] == "exits" and A.own == 1 and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما في الإعدادات الآن ولو تغيّر بعد شرائها (‏D1239)، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
 
 # ٥ الإعداد
 st, bad = book(), []

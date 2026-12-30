@@ -41,7 +41,7 @@ if R:
 print("   آخرُ سببٍ لعدم الشراء:", d.get("at"), d["why"] or "—", "· المانعُ الآن:", DY.why_not(d, st, now, T.us_clock(now)) or "لا مانع")
 for r in d["rows"][-8:]:
     b, c = r["bk"], next((x for x in st["closed"] if x.get("day") == r["id"]), None) or next((x for x in st["positions"] if x.get("day") == r["id"]), None)
-    print("٢", r["id"], AR[r["type"]], f"{r['strike']:g}", r["expiry"], r["from"], "منذ", r["since"], "·", b["state"], "عدد", b.get("fill_qty") or r["qty"], f"(طُلب {r['want']})" if r.get("want") else "(تلقائي)", "حدّ", r["ask"], "محسوب", r["est"], "نُفّذ", b.get("fill_px"), "أعلى", b.get("hi"), "محفوظ", b.get("lock"), "خرج", b.get("exit_px"), b.get("out"), "نتيجة", b.get("pl"), b.get("err") or "")
+    print("٢", r["id"], AR[r["type"]], f"{r['strike']:g}", r["expiry"], r["from"], "منذ", r["since"], "·", b["state"], "عدد", b.get("fill_qty") or r["qty"], f"(طُلب {r['want']})" if r.get("want") else "(تلقائي)", "حدّ", r["ask"], "محسوب", r["est"], "نُفّذ", b.get("fill_px"), "أعلى", b.get("hi"), "محفوظ", b.get("lock"), "لدى الوسيط", b.get("rest"), "خرج", b.get("exit_px"), b.get("out"), "نتيجة", b.get("pl"), b.get("err") or "")
     if b.get("fill_px"):
         same = c and c.get("entry_px") == b["fill_px"] and (b["state"] != "closed" or (c.get("exit_px") == b["exit_px"] and abs(c["pl"] - b["pl"]) < .011))
         print("٣  محفظةُ صقر:", "مطابقة ✔" if same else "غيرُ مطابقة ✘" if c else "لم تُكتب ✘", c and {k: c.get(k) for k in ("entry_px", "exit_px", "pl", "reason")})

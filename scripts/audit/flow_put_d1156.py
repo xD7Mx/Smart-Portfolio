@@ -142,7 +142,9 @@ class Account:
         for o in list(self.orders):
             if o not in self.orders:
                 continue
-            px = self.ask if o["side"] == "BUY" and self.ask <= o["lmt"] else max(self.bid, o["lmt"]) if o["side"] == "SELL" and o["kind"] == "LMT" and self.bid >= o["lmt"] \
+            if o["kind"] == "TRAIL":                      # ‏D1238: يصعد مع الطلب ولا ينزل
+                o["stop"] = max(o["stop"], round(self.bid * (1 - o["pct"] / 100), 4))
+            px = self.bid if o["kind"] in ("STP", "TRAIL") and self.bid <= o["stop"] else self.ask if o["side"] == "BUY" and self.ask <= o["lmt"] else max(self.bid, o["lmt"]) if o["side"] == "SELL" and o["kind"] == "LMT" and self.bid >= o["lmt"] \
                 else self.bid if o["kind"] == "MKT" and self.now.astimezone(NY).strftime("%Y%m%d %H:%M:%S") >= o["gat"][:17] else None
             if px is not None:
                 self.orders = [x for x in self.orders if x is not o and not (o["oca"] and x["oca"] == o["oca"])]

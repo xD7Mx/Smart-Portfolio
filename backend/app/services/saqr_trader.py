@@ -476,6 +476,9 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             c[k] = upd[k]
             done.append(f"{LABEL_AR[k]}: {VALUE_AR.get(c[k], c[k])}")
     st["settings"] = c
+    if {"cut", "trail", "aim"} & upd.keys():                         # ‏D1239: وصفقةُ اليوم المفتوحةُ تتبعها
+        from app.services.saqr_day import shown
+        shown(st)
     return done
 
 

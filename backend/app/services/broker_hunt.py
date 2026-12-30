@@ -218,13 +218,18 @@ async def follow(load, save, busy: asyncio.Lock, now: datetime | None = None, af
             await asyncio.sleep(BM.LOOK_S)
 
 
+def exits(r: dict) -> list[str]:
+    """علاماتُ أوامر الخروج المودَعة لدى IBKR: الهدفُ والمؤجَّل — ولصفقة اليوم وقفاها (‏D1238)."""
+    return [*(BM.ref(r["bk"]["sleeve"], r["id"], k) for k in ("tp", "tx")), *(ref for ref, _ in r["bk"].get("refs") or [])]
+
+
 def _gone(r: dict, snap: dict, F: dict, there: set, now: datetime) -> bool:
     """‏D1218: أخرج في جلسةٍ مضت ولم يُقرأ تنفيذُه؟ لا أمرَ خروجٍ له عند IBKR ولا مركزَ في قائمةٍ كاملة — فبيعُه الآن بيعُ ما لا نملك."""
     from app.services.saqr_range import _today
     b, c = r["bk"], BM.contract_of(r)
     if snap.get("full") is not True or b["state"] not in ("exits", "open-noexit", "closing") or not b.get("filled") or _today(datetime.fromisoformat(b["filled"])) >= _today(now):
         return False
-    refs = {*(BM.ref(b["sleeve"], r["id"], k) for k in ("tp", "tx")), *(b.get("outs") or [])}
+    refs = {*exits(r), *(b.get("outs") or [])}
     return not refs & (there | set(F)) and not any(x.get("sec") == "OPT" and x.get("qty") and (x["sym"], str(x.get("expiry")).replace("-", ""), x.get("strike"), x.get("right")) == (c["sym"], c["expiry"], c["strike"], c["right"])
                                                    for x in snap.get("positions") or [])
 
@@ -262,7 +267,10 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
     last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
     if r.get("steps"):                                            # ‏D1232: المضاربةُ اليومية — ثمنُها على سعر أصلها الآن، وربحُها محفوظ، وجهةُ السوق حارسُها
         from app.services import saqr_day as DY
-        return await DY.mind(r, now, last)
+        if b["sold"] >= int(b["fill_qty"]):                       # ‏D1238: باعه وقفُه المحفوظُ لدى IBKR
+            b["out"] = DY.way(b, F)
+            return await _again(r, F, there, now)
+        return await DY.mind(r, now, last, there)
     bid = await BM._bid(r, own)
     if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
         b["ran"] = now.isoformat()
@@ -308,7 +316,7 @@ async def _turned(r: dict, now: datetime) -> bool:
 def _sold(r: dict, F: dict) -> tuple[int, float | None, float]:
     """‏D1233: ما بِيع من العقود بأوامر خروجها كلِّها — (العدد، متوسّطُ سعره، عمولتُه): فالأمرُ الواحد قد يُنفَّذ بعضُه ويُباع الباقي بأمرٍ بعده."""
     b = r["bk"]
-    got = [f for k in [*(b.get("outs") or []), *(BM.ref(b["sleeve"], r["id"], x) for x in ("tp", "tx"))] if (f := F.get(k)) and f["qty"]]
+    got = [f for k in [*(b.get("outs") or []), *exits(r)] if (f := F.get(k)) and f["qty"]]
     n = sum(f["qty"] for f in got)
     return int(n), round(sum(f["px"] * f["qty"] for f in got) / n, 4) if n else None, sum(f["fee"] for f in got)
 
@@ -317,8 +325,8 @@ async def _sell(r: dict, bid: float | None, now: datetime) -> None:
     """يُلغى الهدفُ والبيعُ المؤجَّل، ويُباع بسعر السوق بعد دقيقة — فلا يُعاد إرسالُه كلّما تحرّك السعر. وبعلامةٍ جديدةٍ كلَّ مرّة، فالملغى لا يُعاد بعلامته."""
     from app.services.market_session import NY
     b, outs = r["bk"], r["bk"].setdefault("outs", [])
-    for k in ("tp", "tx"):
-        await BK.cancel(BM.ref(b["sleeve"], r["id"], k))
+    for k in exits(r):
+        await BK.cancel(k)
     outs.append(BM.ref(b["sleeve"], f"{r['id']}-x{len(outs) + 1}", "out"))
     at = (now + timedelta(minutes=1)).astimezone(NY).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"
     res, err = await BK.place({**BM.contract_of(r), "ref": outs[-1], "side": "SELL", "qty": int(b["fill_qty"]) - int(b.get("sold") or 0), "kind": "MKT", "gat": at})

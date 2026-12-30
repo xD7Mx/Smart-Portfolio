@@ -337,7 +337,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
                 <li key={`o-${i}`} className="bk-row">
                   <Side s={o.side} />
                   <span><b>{SIDE[o.side] || o.side} · {title(o)} {tag(o.ref)}</b>
-                    <small>{LIMIT[o.type] && o.lmt != null ? got(o, o.lmt) ? <>بتحصيل <Num v={usd(-o.lmt)} /> فأكثر</> : <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : OTYPE[o.type] || o.type}</small></span>
+                    <small>{LIMIT[o.type] && o.lmt != null ? got(o, o.lmt) ? <>بتحصيل <Num v={usd(-o.lmt)} /> فأكثر</> : <>{LIMIT[o.type]} <Num v={usd(o.lmt)} /></> : <>{OTYPE[o.type] || o.type}{o.stop != null && <> عند <Num v={usd(o.stop)} /></>}</>}</small></span>
                   <span className="e"><b>الكمية <Num v={`${o.qty ?? "—"}`} /></b><small>{STATUS[o.status] || o.status}</small></span>
                 </li>
               ))}

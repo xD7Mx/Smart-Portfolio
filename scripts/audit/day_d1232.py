@@ -216,9 +216,9 @@ check(before == (0, 0, None) and len(buy) == 1 and buy[0]["ref"] == f"saqr:day:{
 A.ask, A.bid = r["ask"], round(r["ask"] * .98, 2)
 d = go(A, "10:47", "10:49", st)
 fp, p = d["rows"][0]["bk"]["fill_px"], (st["positions"] or [{}])[0]
-sells = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("gat"), o["tif"]) for o in A.log if o["side"] == "SELL"]
-check(sells == [("tx", "MKT", "20261214 15:50:00 US/Eastern", "GTC")] and A.own == 1 and p.get("entry_px") == fp and p.get("day") == r["id"] and p.get("fwd") and round(st["cash"], 2) == round(250 - 100 * fp - .65, 2) and p["bk"]["fill_px"] == fp,
-      "٤ب ومتى نُفّذ أُودع بيعُه 15:50 من يومه، وكُتب في محفظة صقر بسعر التنفيذ وعمولته", (sells, p.get("entry_px"), st["cash"]))
+sells = [(o["ref"].rsplit(":", 1)[1], o["kind"], o.get("gat"), o.get("tif")) for o in A.log if o["side"] == "SELL"]
+check(sells == [("tx", "MKT", "20261214 15:50:00 US/Eastern", "GTC"), ("out", "STP", None, None)] and A.own == 1 and p.get("entry_px") == fp and p.get("day") == r["id"] and p.get("fwd") and round(st["cash"], 2) == round(250 - 100 * fp - .65, 2) and p["bk"]["fill_px"] == fp,
+      "٤ب ومتى نُفّذ أُودع بيعُه 15:50 من يومه ومعه وقفُ خسارته (‏D1238)، وكُتب في محفظة صقر بسعر التنفيذ وعمولته", (sells, p.get("entry_px"), st["cash"]))
 
 
 def spot_for(row, x, g=1):
@@ -235,6 +235,7 @@ def spot_for(row, x, g=1):
 
 
 spot_for(r | {"bk": d["rows"][0]["bk"]}, 1.55)
+A.bid = round(asyncio.run(DY.price(r))[0], 2)
 d = go(A, "11:00", "11:02", st)
 held = (d["rows"][0]["bk"]["state"], round(d["rows"][0]["bk"]["lock"] / fp, 2), abs(st["positions"][0]["bid"] / fp - 1.55) < .02)
 A.bid = round(spot_for(d["rows"][0], 1.2), 2)

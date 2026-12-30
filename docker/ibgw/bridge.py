@@ -17,6 +17,7 @@
   بعلامة ‏saqr:main وحدها، ولا شراءَ فوق النقد المسوّى بالدولار.
 - ‏D1105: وعقدُ النطاق اليوميّ الثنائيّ (‏XSPBW) — شراءً بسعرٍ محدَّدٍ دون الدولار الذي يدفعه، ويُحسم عند انتهائه بلا أمرِ بيع. ‏D1133: وعلى الأساسيّ عقدُ صعودٍ واحدٌ وحده.
 - ‏D1137: وعقدا XSP العاديّان معاً في أمرٍ واحد (‏SPR) للتجريبيّ وحده — يُباع بوتُ الحدّ ويُشترى الذي تحته: ربحُه ربحُ العقد اليوميّ نفسُه، وله بائعٌ لجلسة الغد.
+- ‏D1238 (المالك 2026-12-30: «هل الوسيط جاهز لتنفيذ الوقف المتحرك كما نريده نحن؟»): ووقفا البيع يُحفظان عند IBKR على التجريبيّ — وقفُ الخسارة (‏STP) والوقفُ المتحرّك (‏TRAIL).
 - ‏D1178: ويقبل على التجريبيّ أن يبدأ سعرُهما دون حدّه (‏start) ويرتفع إليه في ‏secs ثانية: الأمرُ نفسُه يُعدَّل سعرُه، فلا أمرَ ثانياً.
 """
 from __future__ import annotations
@@ -312,13 +313,19 @@ def check_order(o) -> tuple[dict | None, str | None]:
         return None, "سعرُ التنفيذ غيرُ مفهوم"
     if not isinstance(qty, int) or isinstance(qty, bool) or not 1 <= qty <= MAX_QTY:
         return None, f"الكميّةُ خارج حدّها (1–{MAX_QTY})"
-    if side not in ("BUY", "SELL") or kind not in ("LMT", "MKT") or strike <= 0:
+    if side not in ("BUY", "SELL") or kind not in ("LMT", "MKT", "STP", "TRAIL") or strike <= 0:
         return None, "نوعُ الأمر غيرُ مقبول"
     lmt = num(o.get("lmt")) if kind == "LMT" else None
     if kind == "LMT" and (lmt is None or not 0 < lmt <= 100):
         return None, "السعرُ المحدَّد غيرُ مقبول"
     if kind == "MKT" and (side != "SELL" or not o.get("gat")):
         return None, "أمرُ السوق للبيع المؤجَّل وحده (البيعُ قبل الإغلاق)"
+    guard = {}
+    if kind in ("STP", "TRAIL"):                    # ‏D1238: وقفٌ لما يُملك، مع أخيه في مجموعةٍ واحدة — فلا يُباع العقدُ مرّتين
+        stop, pct = num(o.get("stop")), num(o.get("pct"))
+        if side != "SELL" or not o.get("oca") or o.get("gat") or stop is None or not 0 < stop <= 100 or (kind == "TRAIL" and (pct is None or not 5 <= pct <= 50)):
+            return None, "الوقفُ غيرُ مقبول: للبيع وحده، بسعره ومجموعة إلغائه"
+        guard = {"stop": round(stop, 2), "pct": pct if kind == "TRAIL" else None}
     if side == "BUY" and qty * lmt * 100 > MAX_NOTIONAL:
         return None, f"مبلغُ الأمر فوق حدّه ({MAX_NOTIONAL:,.0f}$)"
     gat = o.get("gat")
@@ -332,7 +339,7 @@ def check_order(o) -> tuple[dict | None, str | None]:
     if tif not in ("DAY", "GTC") or (tif == "GTC" and side != "SELL"):
         return None, "مدّةُ الأمر غيرُ مقبولة (الشراءُ لليوم وحده)"
     return {"ref": ref, "sym": sym, "expiry": exp, "strike": strike, "right": o["right"], "side": side, "qty": qty,
-            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif}, None
+            "kind": kind, "lmt": lmt, "gat": gat, "oca": oca, "tif": tif, **guard}, None
 
 
 def num(x):
@@ -566,6 +573,9 @@ class Link:
         od = MarketOrder(q["side"], q["qty"]) if q["kind"] == "MKT" else LimitOrder(q["side"], q["qty"], q["lmt"])
         if q["kind"] == "LOC":                          # ‏D1098: محدَّدٌ في مزاد الإغلاق — ينفَّذ بسعر الإغلاق الرسميّ إن وافق حدَّه
             od.orderType = "LOC"
+        if q["kind"] in ("STP", "TRAIL"):               # ‏D1238: يُحفظ عند IBKR ويعمل فيها ولو انقطع الخادم — والمتحرّكُ يصعد مع السعر عندها
+            from ib_async import Order
+            od = Order(action=q["side"], totalQuantity=q["qty"], orderType=q["kind"], **({"auxPrice": q["stop"]} if q["kind"] == "STP" else {"trailStopPrice": q["stop"], "trailingPercent": q["pct"]}))
         return await self._go(c, od, q, today)
 
     def _lift(self, t, q: dict, px: float) -> bool:
@@ -736,6 +746,7 @@ class Link:
         orders = [{**_contract(t.contract), "id": t.order.orderId, "perm": t.order.permId,
                    "ref": t.order.orderRef or None, "side": t.order.action, "qty": num(t.order.totalQuantity),
                    "type": t.order.orderType, "lmt": num(t.order.lmtPrice), "status": t.orderStatus.status,
+                   "stop": num(t.order.trailStopPrice if t.order.orderType == "TRAIL" else t.order.auxPrice) if t.order.orderType in ("STP", "TRAIL") else None,
                    "filled": num(t.orderStatus.filled)} for t in ib.openTrades()]
         fills = await asyncio.wait_for(ib.reqExecutionsAsync(), 15)
         # ‏D1140: ما يعود به الطلبُ نسخٌ جديدةٌ بعمولةٍ فارغة (صفرٌ بلا معرّف)، والعمولةُ حين تصل تُكتب في التنفيذ المحفوظ وحده — فتُقرأ منه، والفارغةُ لم تصل بعد لا صفر

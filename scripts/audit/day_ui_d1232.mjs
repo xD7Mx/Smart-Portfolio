@@ -54,11 +54,13 @@ const DONE = { ...POS("lock"), lock: null, exit_px: 2.05, proceeds: 203.8, close
 const CUT = { ...DONE, id: "x0", contract: occ("QQQ", "call", 603), symbol: "QQQ", type: "call", strike: 603, day: `${ny(now - 864e5 * 2)}#1`, opened: iso(now - 50 * H), closed: iso(now - 47 * H), exit_px: 1.12, pl: -54.4, pl_pct: -33, reason: "flip", reason_ar: "انقلبت جهة السوق" };
 const goal = { pct: 5, was: 0, next: 10, value: 275, left: 12 };
 const AIMS = own => (own || [{ name: "الهدف الأول", amount: 10000 }, { name: "الهدف الثاني", amount: 100000 }, { name: "الهدف الثالث", amount: 1000000 }]).map(a => ({ name: a.name, amount: +a.amount, marks: [30, 50, 100].map(x => Math.round(a.amount * x / 100)) }));   // ‏D1237
+/* ‏D1239: المفتوحُ يتبع إعداداتِ الخروج، كما في الخادم */
+const EXIT = (p, m, s) => { const cut = (s.cut ?? 50) / 100, tr = (s.trail ?? 15) / 100, aim = (s.aim ?? 0) / 100, fl = p.peak * (1 - tr); return { ...p, cut, aim, arm: tr ? Math.ceil(100 * (1.64 + .03) / (1 - tr)) / 100 : null, lock: !tr || fl < 1.67 ? null : m === "lock" && tr === .15 ? p.lock : fl }; };
 const RISK = (eq, s) => { const n = s.size ?? 85, cut = s.cut ?? 50, tr = s.trail ?? 15, x = eq * n / 100, r = v => +v.toFixed(2), p = v => +(100 * v / eq).toFixed(1), lose = x * (cut || 100) / 100, win = s.aim ? x * s.aim / 100 : null;
-  return { amount: r(x), size: n, loss: r(lose), loss_pct: p(lose), gain: win && r(win), gain_pct: win && p(win), keep: tr ? Math.round(100 / (1 - tr / 100) - 100) : null, auto: { size: 85, cut: 50, trail: 15 } }; };
+  return { amount: r(x), size: n, loss: r(lose), loss_pct: p(lose), gain: win && r(win), gain_pct: win && p(win), keep: tr ? Math.ceil(100 * (x / 100 + .03) / (1 - tr / 100) / (x / 100) - 100) : null, auto: { size: 85, cut: 50, trail: 15 } }; };
 const plan = (key, pl, n, wins) => ({ key, value: 250 + pl, pl, n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0 });
 const ST = (m, set) => {
-  const pos = ["hold", "lock", "hold2"].includes(m) ? [POS(m)] : [], closed = m === "done" ? [DONE, CUT] : ["mixed", "lock"].includes(m) ? [CUT] : [], cash = 250 + closed.reduce((a, c) => a + c.pl, 0) - (pos.length ? 165.2 : 0), eq = +(cash + pos.reduce((a, p) => a + p.value, 0)).toFixed(2);
+  const pos = ["hold", "lock", "hold2"].includes(m) ? [EXIT(POS(m), m, set)] : [], closed = m === "done" ? [DONE, CUT] : ["mixed", "lock"].includes(m) ? [CUT] : [], cash = 250 + closed.reduce((a, c) => a + c.pl, 0) - (pos.length ? 165.2 : 0), eq = +(cash + pos.reduce((a, p) => a + p.value, 0)).toFixed(2);
   return { market: "us", ccy: "USD", on: m !== "off", capital: 250, goal: 100000, cash, equity: eq, pl: +(eq - 250).toFixed(2), pl_pct: +((eq / 250 - 1) * 100).toFixed(1), progress: 1, started: "2026-12-30T07:00:00+00:00", positions: pos, closed, n_closed: closed.length, wins: closed.filter(c => c.pl > 0).length, losses: closed.filter(c => c.pl <= 0).length,
     win_rate: closed.length ? 50 : null, realized: 0, fees: 2.4, today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-30T07:00", 250], ["2026-12-30T17:00", 262.4], ["2026-12-30T20:00", eq]], signals: [], gates: [], log: [{ at: iso(now - 70 * M), kind: "buy", text: "شراء عقد SPY." }],
     settings: { per_trade: 250, mode: "balanced", auto: true, dip: false, rng: false, fwd: true, broker: true, ...set }, orders: [], day: null, session: null, last_cycle: iso(now - M), last_check: iso(now - M), health: {}, broker: { linked: true, name: "IBKR" }, running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
@@ -180,13 +182,19 @@ async function full([label, vp, theme, mode, still]) {
     const L = [await risk(), await press("lots", 3), await press("lots", 6), await press("lots", "auto")], K = ["size", "cut", "trail", "aim", "lots"];
     await shot(mode + "-risk");
     say(K.every(k => L[0][k].n === "auto" && L[0][k].on === "تلقائي" && L[0][k].one) && L[0].order === "sq-size,sq-cut,sq-trail,sq-aim,sq-lots" && K.map(k => L[0][k].name).join() === "حجم الصفقة 85%,وقف الخسارة 50%,الوقف المتحرك 15%,الهدف,عدد العقود"
-      && K.map(k => L[0][k].all).join("|") === "تلقائي,10%,20%,30%,50%|تلقائي,25%,35%,50%,بلا|تلقائي,10%,20%,30%,بلا|تلقائي,50%,100%|تلقائي,1,2,3,4,5,6" && /^مبلغ الصفقة\$[\d.]+\s*85% من الرصيد$/.test(L[0].dl[0]) && /^الخسارة عند الوقف-\$[\d.]+\s*42\.5% من الرصيد$/.test(L[0].dl[1]) && /^الربح عند الهدفمفتوح\s*يُحفظ من \+18%$/.test(L[0].dl[2]) && !L[0].low,
+      && K.map(k => L[0][k].all).join("|") === "تلقائي,10%,20%,30%,50%|تلقائي,25%,35%,50%,بلا|تلقائي,10%,20%,30%,بلا|تلقائي,50%,100%|تلقائي,1,2,3,4,5,6" && /^مبلغ الصفقة\$[\d.]+\s*85% من الرصيد$/.test(L[0].dl[0]) && /^الخسارة عند الوقف-\$[\d.]+\s*42\.5% من الرصيد$/.test(L[0].dl[1]) && /^الربح عند الهدفمفتوح\s*يُحفظ من \+(19|20)%$/.test(L[0].dl[2]) && !L[0].low,
       `${label}: ٧ إدارةُ المخاطر: تلقائيّةٌ كلُّها وما اختاره التلقائيُّ بجانبها، والمبلغُ والخسارةُ والهدفُ فوقها`, JSON.stringify(L[0]));
     say(L[1].lots.n === "3" && L[2].lots.n === "3" && L[2].err === "عدد العقود بين 1 و6، أو تلقائي." && L[3].lots.n === "auto" && !L[3].err && L.every(x => K.every(k => x[k].at)) && JSON.stringify(posts.filter(x => "lots" in x)) === '[{"lots":3},{"lots":6},{"lots":null}]',
       `${label}: ٧ب وكلُّ خيارٍ يُحفظ بضغطته، والمرفوضُ بسببه`, JSON.stringify(posts));
     await press("size", 20); await press("cut", 25); await press("trail", 0); const M2 = await press("aim", 50); f.push(await fit(page)); await shot(mode + "-risk2");
     say(/^مبلغ الصفقة\$[\d.]+\s*20% من الرصيد$/.test(M2.dl[0]) && /5% من الرصيد$/.test(M2.dl[1]) && /^الربح عند الهدف\+\$[\d.]+\s*10% من الرصيد$/.test(M2.dl[2]) && M2.trail.on === "بلا" && M2.size.name === "حجم الصفقة" && M2.low === "قد لا يتوفر عقد بهذا المبلغ." && JSON.stringify(posts.slice(-4)) === '[{"size":20},{"cut":25},{"trail":0},{"aim":50}]',
       `${label}: ٧ج وبأرقام كشف المالك ‏20 و25 و50٪: خسارةُ 5٪ من الرصيد وهدفُ 10٪`, JSON.stringify({ dl: M2.dl, low: M2.low, posts: posts.slice(-4) }));
+    /* ‏D1239 (المالك 2026-12-30): «عند وضع العقد مثلاً بلا وقف هل تسجل البطاقة بلا وقف» */
+    if (held) {
+      const out = async () => { await go("dash"); const x = (await cards(page, '[data-role="su-contracts"] > article'))[0]; return x.steps[2] + (x.cut ? " مقطوع" : ""); };
+      const o1 = await out(); f.push(await fit(page)); await go("rules"); await press("aim", "auto"); await press("cut", 0); const o2 = await out(); await shot(mode + "-nostop"); await go("rules"); await press("cut", "auto"); await press("trail", "auto"); const o3 = await out();
+      say(o1 === "now|الخروج|وقف 1.23|الهدف 2.46" && o2 === "now|الخروج|بلا وقف|يُباع قبل إغلاق اليوم" && o3 === "now|الخروج|ربح محفوظ +25%|يُباع إن نزل إليه", `${label}: ٧د وما يُغيَّر من الخروج يظهر على بطاقة الصفقة المفتوحة ساعتَه`, JSON.stringify([o1, o2, o3]));
+    }
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-fill")).transitionDuration + getComputedStyle(document.querySelector('[data-role="su-pane"]')).animationName) : "";
     say(f.every(okFit) && !errs.length && (!still || rest === "0snone"), `${label}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ f, rest, e: errs[0] }));
   });
@@ -228,6 +236,7 @@ await pool(4, [
     const b = await board(page), tag = mode.startsWith("hold") || mode === "lock" ? "صفقة مفتوحة" : h.title;
     say(h.ph && ok(h) && f.every(okFit) && !errs.length, `٣ «${mode}»: ${l}`, JSON.stringify({ h, f: f.filter(x => !okFit(x)), e: errs[0] }));
     say(h.say === 0 && h.chips === 1 && h.chip === tag && b.top === "" && b.ph >= 56 && b.inHead && b.strip === 0 && b.note === (NOTE[mode] || "") && b.beat === h.beat, `٨ «${mode}»: كلمةُ الحال وحدَها تحت القلب، والفينيكسُ في البطاقة بلا صفٍّ فوقها${NOTE[mode] ? "، وسببُها فيها" : ""}`, JSON.stringify({ chip: h.chip, say: h.say, b }));
+    if (mode === "hold") { await go("dash"); const x = (await cards(page, '[data-role="su-contracts"] > article'))[0]; await shot("hold-arm"); say(x.steps[2] === "now|الخروج|وقف 0.82|حفظ الربح من 1.97" && !x.cut, "٤ب والبطاقةُ تقول الوقفَ والسعرَ الذي يبدأ عنده حفظُ الربح (‏D1238)", JSON.stringify(x.steps)); }
     await go("rules"); const again = await board(page); say(again.strip >= 60, `٨ب «${mode}»: وشريطُه في «الإعدادات» كما كان`, String(again.strip));
   })),
 ]);
