@@ -2,9 +2,10 @@
    كانت داخل ‏SaqrDesk، ونُقلت كما هي في ‏D1104 لتقرأها لوحةُ الأمريكيّ الجديدة والسعوديّ معاً. */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import Seg from "../common/Seg";
+import Stepper from "../common/Stepper";
 import { money, useBook, useBroker, type Market, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -43,21 +44,24 @@ function StartMain({ s, owner, onStarted }: { s: SaqrState; owner: boolean; onSt
 /** ‏D1236 (المالك 2026-12-30، وكشفُه «حساب حجم الصفقة»: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر… بنظافة في الواجهة بدون كلام زيادة»، و«بإمكانك تغيير الأرقام لأنها
     متغيرة بحسب رأس المال وهدف المضارب»، ثمّ «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل») — ومعها عددُ العقود (‏D1233). كلُّ خيارٍ يُحفظ بضغطته، والمبالغُ من الخادم على الرصيد الآن؛ وهي واحدةٌ في محفظة صقر وحساب الوسيط */
 type RiskKey = "size" | "cut" | "trail" | "aim" | "lots";
-const RISK: { k: RiskKey; name: string; opts: number[]; none?: boolean; pct?: boolean }[] = [
-  { k: "size", name: "حجم الصفقة", opts: [10, 20, 30, 50], pct: true },
-  { k: "cut", name: "وقف الخسارة", opts: [25, 35, 50], pct: true, none: true },
-  { k: "trail", name: "الوقف المتحرك", opts: [10, 20, 30], pct: true, none: true },
-  { k: "aim", name: "الهدف", opts: [50, 100], pct: true },
-  { k: "lots", name: "عدد العقود", opts: [1, 2, 3, 4, 5, 6] },
+/* ‏D1241 (المالك 2026-12-30): كلُّ إعدادٍ في سطره — «تلقائي» وبجانبه الرقمُ بسهميه، ويُكتب باليد. وحدودُها حدودُ الخادم (‏saqr_day.SPAN) */
+const RISK: { k: RiskKey; name: string; min: number; max: number; step: number; unit?: string; none?: string }[] = [
+  { k: "size", name: "حجم الصفقة", min: 5, max: 100, step: 5, unit: "%" },
+  { k: "cut", name: "وقف الخسارة", min: 10, max: 90, step: 5, unit: "%", none: "بلا" },
+  { k: "trail", name: "الوقف المتحرك", min: 5, max: 50, step: 5, unit: "%", none: "بلا" },
+  { k: "aim", name: "الهدف", min: 10, max: 500, step: 10, unit: "%", none: "مفتوح" },
+  { k: "lots", name: "عدد العقود", min: 1, max: 6, step: 1 },
 ];
 export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
-  const qc = useQueryClient(), [err, setErr] = useState(""), usd = money("USD"), r = s.daily?.risk;
+  const qc = useQueryClient(), [err, setErr] = useState(""), [each, setEach] = useState(false), usd = money("USD"), r = s.daily?.risk, own = s.settings || {};
   const save = useMutation({
-    mutationFn: (x: Partial<Record<RiskKey, number | null>>) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
+    mutationFn: (x: Partial<Record<RiskKey, number | null>> & { legs?: number[] }) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
     onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
     onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والإعداد كما كان."),
   });
-  const at = (k: RiskKey) => (save.isPending && k in save.variables! ? save.variables![k] : s.settings?.[k]) ?? null, H = panel ? "h3" : "h4";
+  const H = panel ? "h3" : "h4", legs = r?.legs || null, mixed = !!legs && legs.some(x => x[1] !== legs[0][1]), open = !!legs && (each || mixed);
+  /* ‏D1240 (المالك 2026-12-30: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): لكلّ عقدٍ هدفُه */
+  const leg = (i: number, v: number) => save.mutateAsync({ legs: Array.from({ length: Math.max(own.legs?.length || 0, ...legs!.map(x => x[0])) }, (_, k) => (k === i - 1 ? v : own.legs?.[k] ?? own.aim ?? 0)) });
   return (
     <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-risk">
       <div className="sq-risk">
@@ -67,14 +71,21 @@ export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
           <div data-role="sq-risk-loss"><dt>الخسارة عند الوقف</dt><dd className="neg"><Num v={`-${usd(r.loss)}`} /></dd><small><Num v={`${r.loss_pct}%`} /> من الرصيد</small></div>
           <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>يُحفظ من <Num v={`+${r.keep}%`} /></> : "حتى آخر اليوم"}</small></>}</div>
         </dl>}
-        {RISK.map(({ k, name, opts, none, pct }) => { const n = at(k), own = r?.auto[k]; return (
-          <div key={k} className="sq-risk-r" data-role={`sq-${k}`} data-n={n ?? "auto"}>
-            <span id={`sq-risk-${k}`}>{name}{n == null && own != null && <small> <Num v={`${own}%`} /></small>}</span>
-            <Seg className="seg" role="group" aria-labelledby={`sq-risk-${k}`}>
-              {[null, ...opts, ...(none ? [0] : [])].map(v => <button key={`${v}`} type="button" className={"seg-btn" + (v === n ? " on" : "")} aria-pressed={v === n} disabled={save.isPending} onClick={() => v !== n && save.mutate({ [k]: v })}
-                data-role={`sq-${k}-b`} data-n={v ?? "auto"}>{v == null ? "تلقائي" : v ? <Num v={pct ? `${v}%` : `${v}`} /> : "بلا"}</button>)}
-            </Seg>
-          </div>); })}
+        <div className="sq-risk-l">
+          {RISK.map(({ k, name, none, ...x }) => { const v = own[k] ?? null, now = v ?? (k === "aim" ? 0 : k === "lots" ? null : r?.auto[k] ?? null), many = k === "aim" && mixed; return (
+            <div key={k} className="sq-risk-r" data-role={`sq-${k}`}>
+              <span>{name}</span>
+              <button type="button" className="sq-auto" aria-pressed={v == null && !many} disabled={save.isPending} onClick={() => (v != null || many) && save.mutate({ [k]: null })} data-role={`sq-${k}-auto`}>تلقائي</button>
+              <Stepper {...x} value={now} none={!!none} label={name} text={many ? "متفاوت" : now === 0 ? none : undefined} role={`sq-${k}-n`} onSave={n => save.mutateAsync({ [k]: k === "aim" && !n ? null : n })} />
+              {k === "aim" && legs && <div className="sq-each" data-open={open ? "1" : "0"} data-role="sq-each">
+                <button type="button" className="sq-each-b" onClick={() => setEach(o => !o)} aria-expanded={open} disabled={mixed} data-role="sq-each-b">هدف كل عقد <ChevronDown size={15} aria-hidden /></button>
+                <div aria-hidden={!open}><div>{legs.map(([i, n]) => <div key={i} className="sq-risk-r" data-role="sq-leg" data-i={i}>
+                  <span>العقد <Num v={`${i}`} /></span>
+                  <Stepper {...x} value={n} none label={`هدف العقد ${i}`} text={n ? undefined : none} role="sq-leg-n" onSave={n => leg(i, n)} />
+                </div>)}</div></div>
+              </div>}
+            </div>); })}
+        </div>
         {r && r.amount < 100 && <p data-role="sq-risk-low">قد لا يتوفر عقد بهذا المبلغ.</p>}
       </div>
       {err && <span className="sp-err" role="alert" data-role="sq-risk-err">{err}</span>}

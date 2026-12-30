@@ -315,7 +315,7 @@ def drop(hm):
 
 rows = run(day, A, [alert()], before=drop)
 b, outs = rows[0]["bk"], [o for o in A.log if o["ref"].endswith(":out")]
-check(b["state"] == "closed" and b["exit_px"] == 0.55 and b["pl"] == round((0.55 - 1.25) * 100 - 1.3, 2) and [(o["ref"], o["kind"], o["gat"]) for o in outs] == [("saqr:hunt:2026-12-28-QCOM-x1:out", "MKT", "20261228 11:31:05 US/Eastern")]
+check(b["state"] == "closed" and b["exit_px"] == 0.55 and b["pl"] == round((0.55 - 1.25) * 100 - 1.3, 2) and [(o["ref"], o["kind"], o["gat"]) for o in outs] == [("saqr:hunt:2026-12-28-QCOM-x1:out", "MKT", "20261228 11:30:10 US/Eastern")]
       and dt.datetime.fromisoformat(b["closed"]).astimezone(NY).strftime("%H:%M") <= "11:32" and not A.orders and HU.view()["wins"] == 0, "٤ وما اشتُري بالقاعدة السابقة يُباع عند نصف ثمنه بسعر السوق في دقيقتين ويُلغى هدفُه", b)
 
 

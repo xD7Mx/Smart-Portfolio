@@ -10,6 +10,7 @@
   ٤ وما رفضه الوسيطُ يحرسه صقر كما كان، وما حفظه ولم ينفّذه يبيعه صقر في الدقيقة الثالثة
   ٥ والخروجُ بأيّ سببٍ آخر لا يترك أمراً بعده
   ٦ وتغييرُ الإعداد يتبعه المفتوح: بطاقتُه ساعتَه، وأمرُه لدى الوسيط في الدقيقة التالية بعلامةٍ جديدة
+  ٧ ‏D1242 («الخروج لم يخرج بالرغم أنه وصل لأعلى من 20% ثم نزل… لا يكون معلقاً أو بطيء التصرف»): متى بلغ الربحُ خُمسَ الثمن حُفظ نصفُه، ويُباع من دقيقته
 """
 import asyncio
 import copy  # noqa: F401 — يقرؤه الحسابُ الوهميُّ
@@ -139,7 +140,7 @@ near = rests(A)
 move(A, (arm + .03) / fp)
 go(A, "11:02", "11:04", st)
 armed, hi = rests(A), DY.load()["rows"][0]["bk"]["hi"]
-check([DY.arm(1.74, .15), DY.arm(1.0, .3), DY.arm(2.0, 0)] == [2.09, 1.48, None] and first == near == {"STP": (int(fp * 50) / 100, None, "s1", True)} and set(armed) == {"STP", "TRAIL"} and armed["TRAIL"][1:] == (15.0, "s2", True) and abs(armed["TRAIL"][0] - .85 * hi) <= .011 and armed["TRAIL"][0] >= fp + .02
+check([DY.arm(1.74, .15), DY.arm(1.0, .3), DY.arm(2.0, 0)] == [2.09, 1.48, None] and first == near == {"STP": (int(fp * 50) / 100, None, "s1", True)} and set(armed) == {"STP", "TRAIL"} and armed["TRAIL"][1:] == (15.0, "s3", True) and armed["STP"] == (int(100 * DY.step_up(fp, hi) + 1e-6) / 100, None, "s2", True) and abs(armed["TRAIL"][0] - .85 * hi) <= .011 and armed["TRAIL"][0] >= fp + .02
       and sum(o["kind"] == "MKT" for o in A.orders) == 1, "٢ وقفُ الخسارة مع الشراء، والمتحرّكُ متى بلغ سعرَ بدئه المكتوبَ على بطاقته، ومعهما بيعُ آخر اليوم في مجموعةٍ واحدة", (first, near, armed, arm, hi))
 
 # ٣ والخادمُ متوقّف
@@ -244,9 +245,47 @@ T.apply_settings(st, {"size": 20, "lots": 2})
 go(A, "11:00", "11:02", st)
 check([p.get(k) for p in st["positions"] for k in ("cut", "arm")] == was and DY.load()["rows"][0]["qty"] == 1 and A.own == 1, "٦ج وحجمُ الصفقة وعددُ العقود للصفقة القادمة وحدَها", was)
 
-# ٧ الواجهة
+# ٧ نصفُ الربح
+fl = [DY.floor(1.74, x, .15, True) for x in (2.0, 2.0467, 2.1378, 2.4, 3.0)] + [DY.floor(1.74, 2.1378, .15), DY.floor(1.74, 2.1378, 0, True)]
+A, st = opened()
+p = st["positions"][0]
+levels = []
+for x in (1.15, 1.23, 1.235, 1.30, 1.27, 1.5):
+    move(A, x)
+    b = go(A, "11:00", "11:01", st)["rows"][0]["bk"]
+    levels.append((round(b["hi"] / fp, 2), rests(A)["STP"][0], rests(A)["STP"][2], sum(o["kind"] == "STP" for o in A.orders)))
+want = [round(int(100 * (fp + .5 * (x * fp - fp)) + 1e-6) / 100, 2) for x in (1.23, 1.30)]
+check([v and round(v, 3) for v in fl] == [None, None, 1.939, 2.07, 2.55, 1.817, None] and [v[2] for v in levels] == ["s1", "s2", "s2", "s4", "s4", "s4"] and [v[3] for v in levels] == [1] * 6 and abs(levels[1][1] - want[0]) <= .011 and abs(levels[3][1] - want[1]) <= .011 and A.own == 1 and p["lock"] and abs(p["lock"] - .85 * b["hi"]) < .01,
+      "٧ من 20٪ يُرفع وقفُه إلى نصف الربح ثمّ يصعد معه ولا ينزل، ومتى علا المتحرّكُ فوقه فالعملُ له، وأمرُ وقفٍ واحدٌ في كلّ حين", (fl, levels, want, p["lock"], b["hi"]))
+A, st = opened()
+move(A, 1.23)
+go(A, "11:00", "11:01", st)
+up = rests(A)["STP"][0]
+A.bid = round(up - .01, 2)
+A.trade()                                                              # والخادمُ متوقّف
+sold = A.own
+b, c = go(A, "11:20", "11:22", st)["rows"][0]["bk"], (st["closed"] or [{}])[0]
+check(sold == 0 and b["out"] == c.get("reason") == "lock" and c["pl"] > 0 and c["exit_px"] >= fp + .4 * .23 * fp - .02 and not A.orders, "٧ب وما بلغ 23٪ ثمّ نزل يبيعه الوسيطُ عند نصف ربحه ولو توقّف الخادم، وبسببه في الموضعين", (up, b.get("out"), c.get("pl"), c.get("exit_px")))
+was, globals()["Account"] = Account, Refuse
+A, st = opened()
+globals()["Account"] = was
+move(A, 1.23)
+go(A, "11:00", "11:01", st)
+move(A, 1.10)
+b = go(A, "11:01", "11:02", st)["rows"][0]["bk"]
+gat = [o["gat"] for o in A.log if o["kind"] == "MKT" and "-x" in o["ref"]]
+A, st = opened()
+move(A, 1.23)
+go(A, "11:00", "11:01", st)
+T.apply_settings(st, {"trail": 15})
+go(A, "11:01", "11:02", st)
+own = (rests(A), st["positions"][0]["lock"], " ".join(DY.reason(DY.load()["rows"][0])))
+check(b["state"] in ("closing", "closed") and b["out"] == "lock" and gat == ["20261214 11:01:10 US/Eastern"], "٧ج وما لم يحفظه الوسيطُ يبيعه صقر من دقيقته، ووقتُ أمره بعد ثوانٍ لا بعد دقيقة", (b["state"], b.get("out"), gat))
+check(own[0]["STP"][0] == int(fp * 50) / 100 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": T.cfg(st).get("trail") is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
+
+# ٨ الواجهة
 deal, br = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrDeal", "SaqrBroker"))
-check('"بلا وقف"' in deal and "حفظ الربح من <Num v={px(p.arm)} />" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٧ البطاقةُ تقول «بلا وقف» وسعرَ بدء حفظ الربح، وقائمةُ الأوامر تعرض سعرَ الوقف")
+check('"بلا وقف"' in deal and "حفظ الربح من <Num v={px(p.arm)} />" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٨ البطاقةُ تقول «بلا وقف» وسعرَ بدء حفظ الربح، وقائمةُ الأوامر تعرض سعرَ الوقف")
 
 print("نظيف ✔" if not fail else f"عطبٌ في {fail} ✖")
 sys.exit(1 if fail else 0)

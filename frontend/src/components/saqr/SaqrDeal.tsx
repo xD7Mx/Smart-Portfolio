@@ -1,6 +1,6 @@
 /* ══ ‏D1215 · ‏D1232 بطاقةُ الصفقة: ١ العقد ٢ الدخول ٣ الخروج ══ (المالك 2026-12-30: «بطاقة الترشيح هذه تكون للصفقات وليس للخطط عندما نشتري صفقة»)
    شكلٌ واحدٌ للمركز المفتوح والصفقة المغلقة وأوامر الحساب — ولا بطاقةَ قبل الشراء. */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import { dayMonth, optionTitle, parseOption } from "../../lib/options";
@@ -82,11 +82,13 @@ export function tradeSteps(p: SPos | SClosed, ccy: string): Step[] {
     sold || { k: "exit", state: "now", main: p.owner ? "بأوامرك" : "عند الارتداد", sub: p.owner ? "على المركز" : p.mode === "panic" ? <>أول يوم رابح، أو بعد <Num v="10" /> جلسات</> : "والمركز رابح" },
   ];
   const at_ = (k: number) => px(p.entry_px * (1 + k));
+  /* ‏D1240: لكلّ عقدٍ هدفُه — ما اتّفق منها في سطر، والمفتوحُ يُحفظ ربحُه */
+  const legs = (p.day && p.aim == null && p.legs) || [], some_ = [...new Set(legs.map(x => x[1]))].filter(Boolean).sort((a, b) => a - b).map(a => [a, legs.filter(x => x[1] === a).length] as const), open_ = legs.some(x => !x[1]);
   const mine = p.owner || pathOf(p) === "other", kept = p.day && p.lock != null ? (p.lock / p.entry_px - 1) * 100 : null;
   return [
     { k: "pick", state: "done", main: p.kind === "stock" ? <>سهم <Num v={p.symbol} /></> : <>عقد {p.type === "put" ? "بيع" : "شراء"} <Num v={`${p.strike ?? "—"}`} /></>, sub: p.expiry ? <>الانتهاء {dayMonth(p.expiry)}</> : undefined },
     { k: "entry", state: "done", main: at, sub: cost },
-    sold || (p.day ? { k: "exit", state: "now", main: kept != null ? <>ربح محفوظ <Num v={spct(kept, 0)} /></> : p.cut ? <>وقف <Num v={at_(-p.cut)} /></> : "بلا وقف", sub: p.aim ? <>الهدف <Num v={at_(p.aim)} /></> : kept != null ? "يُباع إن نزل إليه" : p.arm ? <>حفظ الربح من <Num v={px(p.arm)} /></> : p.cut ? "أو قبل إغلاق اليوم" : "يُباع قبل إغلاق اليوم" }
+    sold || (p.day ? { k: "exit", state: "now", main: kept != null ? <>ربح محفوظ <Num v={spct(kept, 0)} /></> : p.cut ? <>وقف <Num v={at_(-p.cut)} /></> : "بلا وقف", sub: p.aim ? <>الهدف <Num v={at_(p.aim)} /></> : some_.length ? <>{some_.map(([a, n]) => <Fragment key={a}><Ln>{some(n, "عقد واحد", "عقدان", "عقود", "عقداً")} عند <Num v={at_(a)} /></Ln> </Fragment>)}{open_ && kept == null && p.arm ? <Ln>حفظ الربح من <Num v={px(p.arm)} /></Ln> : null}</> : kept != null ? "يُباع إن نزل إليه" : p.arm ? <>حفظ الربح من <Num v={px(p.arm)} /></> : p.cut ? "أو قبل إغلاق اليوم" : "يُباع قبل إغلاق اليوم" }
       : { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : undefined }),
   ];
 }

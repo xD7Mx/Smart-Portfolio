@@ -25,7 +25,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
   replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
-  day?: string; lock?: number | null; cut?: number | null; aim?: number | null; arm?: number | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
+  day?: string; lock?: number | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number; w?: number }[]; win?: number; loss?: number; close?: string };
 /* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */
@@ -49,7 +49,7 @@ export const SIDE_AR: Record<MktSide["word"], string> = { call: "شراء", put:
 /* حالُ المضاربة اليومية: أمرُ اليوم متى أُرسل، أو سببُ الامتناع، ووقتُ شرائها */
 export type Daily = { why: string | null; from: string; to: string;
   row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; qty?: number; state: string; err?: string | null } | null;
-  risk?: { amount: number; size: number; loss: number; loss_pct: number; gain: number | null; gain_pct: number | null; keep: number | null; auto: Record<string, number> } };   // ‏D1236
+  risk?: { amount: number; size: number; loss: number; loss_pct: number; gain: number | null; gain_pct: number | null; keep: number | null; legs?: [number, number][] | null; auto: Record<string, number> } };   // ‏D1236
 /** ‏D1233: العقودُ بمعدودها وجهتها — «عقد شراء» · «عقدي شراء» · «3 عقود شراء» (‏up للمرفوع: «عقدا شراء») */
 export const lotsAr = (n: number, type: "call" | "put", up?: boolean): [string, string] => { const s = SIDE_AR[type]; return n > 2 ? [String(n), `عقود ${s}`] : ["", `${n === 2 ? (up ? "عقدا" : "عقدي") : "عقد"} ${s}`]; };
 export const dailyRuns = (s: SaqrState) => !!s.daily && !!s.settings?.fwd && s.acct !== "live" && !s.replay;
@@ -92,7 +92,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean; lots?: number | null; size?: number | null; cut?: number | null; trail?: number | null; aim?: number | null };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean; lots?: number | null; size?: number | null; cut?: number | null; trail?: number | null; aim?: number | null; legs?: number[] | null };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;

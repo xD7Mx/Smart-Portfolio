@@ -4,13 +4,15 @@
 و«خلي التدفق يعرف وجهة السوق من خلالها حتى لا يختار اتجاهاً خاطئاً»، و«أريد تطابقاً بين محفظة صقر والحساب التجريبي حتى يكون العمل موحداً».
 
 - متى: جهةُ السوق (‏market_side) ثابتةٌ عشرَ دقائق بين 10:30 و14:30. وإلا فلا عقدَ في يومه.
-- العقد: من تنبيهات الراصد في تلك الجهة ما يتّسع له الرصيد — صندوقا SPY وQQQ أوّلاً ثمّ الشركاتُ بالأعلى قيمة، ورمزُه نفسُه في جهته —
-  ينتهي الجلسةَ القادمة فأبعد، فلا يبلغ انتهاءَه. وإن لم يكن فيها ما يناسب فعقدُ الجلسة القادمة عند سعر SPY ثمّ QQQ.
+- العقد (‏D1243 — المالك: «لماذا تم اختيار هذا العقد دون غيره فقد ربح سباي نسبة ضخمة»): الجهةُ تُقرأ من SPY وQQQ فالعقدُ عليهما أوّلاً: تنبيهُ الراصد على أحدهما إن وُجد ما يناسب،
+  وإلا فعقدُ الجلسة القادمة عند سعر SPY ثمّ QQQ. والشركةُ من تنبيهات الراصد متى لم يتّسع الرصيدُ لهما أو لعددهما. وينتهي الجلسةَ القادمة فأبعد، فلا يبلغ انتهاءَه.
 - عددُ العقود (‏D1233 — المالك: «ضع خياراً لعدد العقود أستطيع التحكم به وصقر يتحكم به»): تلقائيٌّ ما لم يحدّده المالك — ما يسعه نصيبُ الصفقة من الرصيد؛
   وما حدّده يُختار له عقدٌ يسع الرصيدُ عددَه، وإلا فأقربُ عددٍ إليه. والنصيبُ واحدٌ في الحالين، فلا يزيد العددُ ما يُخاطَر به.
 - إدارةُ المخاطر (‏D1236 — المالك وكشفُه «حساب حجم الصفقة»: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر»، و«بإمكانك تغيير الأرقام لأنها متغيرة بحسب رأس المال وهدف المضارب»):
   نصيبُ الصفقة من الرصيد، ووقفُ الخسارة، والوقفُ المتحرّك، والهدف — «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل». والتلقائيُّ (‏AUTO، وقياسُه ‏H307):
   نصيبُ القاعدة الذي يصغر كلّما كبر الرصيد (‏broker_big.share)، ووقفٌ عند نصف الثمن، ومتحرّكٌ دون أعلى ثمنٍ بـ15٪ متى غطّى الشراءَ وعمولتَه، ولا سقفَ للربح.
+  ‏D1242 (المالك: «لم يخرج بالرغم أنه وصل لأعلى من 20% ثم نزل»): ومتى بلغ الربحُ خُمسَ الثمن حُفظ نصفُ أعلاه على الأقلّ — فلا يعود ربحٌ كبيرٌ إلى قرب الصفر.
+- هدفُ كلّ عقد (‏D1240 — المالك: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): ما بلغ هدفَه يُباع وحدَه، والباقي يبقى بوقفيه وهدفِه.
 - الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
 - الخروج في يومه: عند الوقف، أو المتحرّك، أو الهدف إن حُدّد، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
 - الطريقُ طريقُ الصيد (‏broker_hunt.follow) بدفتر أوامره، ومحفظةُ صقر تكتب ما نُفّذ بسعره وعمولته ووقته: صفقةٌ واحدةٌ في الموضعين.
@@ -37,8 +39,9 @@ AT, LAST = "15:50", 9                                                  # الب�
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
 LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
 MOST, CAP = 6, 1500.0                                                  # حدّا البوّابة للأمر الواحد (‏bridge): عقودُه، وثمنُها بالدولار
-SIZES, CUTS, TRAILS, AIMS = (10, 20, 30, 50), (0, 25, 35, 50), (0, 10, 20, 30), (50, 100)      # ‏D1236: نصيبُ الصفقة من الرصيد · ووقفُها من ثمن العقد · والمتحرّكُ دون أعلاه · وهدفُها — ٪ (‏0 بلا وقف)
+SPAN = {"size": (5, 100), "cut": (10, 90), "trail": (5, 50), "aim": (10, 500)}      # ‏D1236 · ‏D1241: نصيبُ الصفقة من الرصيد · ووقفُها من ثمن العقد · والمتحرّكُ دون أعلاه · وهدفُها — ٪، أيُّ رقمٍ بين الحدّين (و0 بلاه، إلا الحجم)
 AUTO, COVER = {"cut": 50, "trail": 15, "aim": 0}, .03                   # ما يختاره صقر · وما يغطّي عمولةَ الشراء والبيع من ثمن العقد
+HALF = .20, .50                                                        # ‏D1242: من أيّ ربحٍ يُحفظ · ونصيبُ ما يُحفظ من أعلاه — للتلقائيّ (قياسُه ‏H307)
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
 _BUSY = asyncio.Lock()
@@ -160,33 +163,37 @@ def listed(side: str, day: str, next_: str) -> list[dict]:
 
 
 async def pick(side: str, day: str, next_: str, cash: float, n: int = 1) -> tuple[dict | None, bool]:
-    """(العقدُ المختار، أوصل سعرٌ): أوّلُ ما يسع المبلغُ ‏n منه، وإلا فما يسع أكثرَه."""
-    g, seen, asked, best = (1 if side == "call" else -1), False, 0, None
+    """(العقدُ المختار، أوصل سعرٌ): أوّلُ ما يسع المبلغُ ‏n منه، وإلا فما يسع أكثرَه — تنبيهُ الصندوقين، ثمّ عقدُهما عند السعر، ثمّ الشركات."""
+    g, seen, best = (1 if side == "call" else -1), False, None
+    al = listed(side, day, next_)
+    for get in (_radar(al, True, g, cash, n), _funds(next_, g, cash, n), _radar(al, False, g, cash, n)):
+        async for c, got in get:
+            seen |= got
+            if c and c["n"] >= n:
+                return c, True
+            best = c if c and (not best or c["n"] > best["n"]) else best
+    return best, seen
+
+
+async def _radar(al: list[dict], funds: bool, g: int, cash: float, n: int):
+    """تنبيهاتُ الصندوقين أو الشركات بأثمانها الآن."""
     room = lambda a: min(n, int(cash * CHASE // (100 * (a.get("cur") or a["entry"]))))       # noqa: E731
-    for a in sorted(listed(side, day, next_), key=lambda a: -room(a)):
-        if not room(a) or asked >= TRY:
-            break
-        asked += 1
+    for a in [a for a in sorted((a for a in al if (a["symbol"] in MS.FUNDS) == funds), key=lambda a: -room(a)) if room(a)][:TRY]:
         ch = await _chain(a["symbol"], a["t"])
         r = next((x for x in ch.get("calls" if g > 0 else "puts") or [] if x.get("contract") == a["contract"]), None)
-        seen |= bool(r)
         c = fits(ch, r, g, cash) if r else None
-        if c and c["px"] <= a["entry"] * CHASE:
-            c |= {"symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")}
-            if c["n"] >= n:
-                return c, True
-            best = c if not best or c["n"] > best["n"] else best
+        ok = c and c["px"] <= a["entry"] * CHASE
+        yield ok and c | {"symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")} or None, bool(r)
+
+
+async def _funds(next_: str, g: int, cash: float, n: int):
+    """عقدُ الجلسة القادمة عند السعر: SPY ثمّ QQQ."""
     for sym in MS.FUNDS:
         base = await _chain(sym)
         e = next((x for x in base.get("expirations") or [] if x["date"] == next_), None)
         ch = (base if base.get("expiry") == e["t"] else await _chain(sym, e["t"])) if e else {}
-        seen |= bool(ch.get("calls"))
-        if ch and (c := near({**ch, "price": base.get("price") or ch.get("price")}, g, cash, n)):
-            c |= {"symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}
-            if c["n"] >= n:
-                return c, True
-            best = c if not best or c["n"] > best["n"] else best
-    return best, seen
+        c = near({**ch, "price": base.get("price") or ch.get("price")}, g, cash, n) if ch else None
+        yield c and c | {"symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}, bool(ch.get("calls"))
 
 
 def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None:
@@ -229,17 +236,34 @@ def rule(st: dict) -> dict:
     return {k: v if c.get(k) is None else c[k] for k, v in AUTO.items()}
 
 
+def setup(st: dict) -> dict:
+    """إعداداتُ الخروج كسوراً — ومعها هدفُ كلّ عقدٍ إن حُدّد (‏D1240)."""
+    from app.services import saqr_trader as T
+    own = T.cfg(st).get("legs")
+    return {**{k: v / 100 for k, v in rule(st).items()}, "half": T.cfg(st).get("trail") is None, "legs": own and [v / 100 for v in own]}
+
+
+def aims(c: dict, n: int) -> list:
+    """هدفُ كلّ عقدٍ من ‏n: ما حُدّد له وحدَه، وإلا فهدفُ الصفقة — والعقدُ الواحدُ بهدفها."""
+    own = (c.get("legs") or []) if n > 1 else []
+    return [own[i] if i < len(own) else c.get("aim") or 0 for i in range(n)]
+
+
 def risk(st: dict) -> dict:
     """‏D1236: حاسبةُ الصفقة كما في كشف المالك — مبلغُها، وما يُخسر عند الوقف، وما يُربح عند الهدف، ونصيبُ كلٍّ من الرصيد، والربحُ الذي يبدأ عنده حفظُه، وما اختاره التلقائيّ."""
     from app.services import broker_big as BG
     from app.services import saqr_trader as T
     eq, c = T.equity(st), rule(st)
     x = min(part(st) * eq, CAP)
-    px = round(x / 100 / (T.cfg(st).get("lots") or 1), 2)              # ثمنُ العقد الذي يسعه المبلغ
-    lose, win = x * (c["cut"] or 100) / 100, x * c["aim"] / 100 if c["aim"] else None
+    p = next((p for p in st["positions"] if p.get("day")), {})
+    n = p.get("n") or T.cfg(st).get("lots") or 1                       # عقودُ المفتوح، أو ما حدّده المالك للقادم
+    px = round(x / 100 / n, 2)                                         # ثمنُ العقد الذي يسعه المبلغ
+    each = aims({**c, "legs": T.cfg(st).get("legs")}, n)
+    lose, win = x * (c["cut"] or 100) / 100, x * sum(each) / n / 100 or None
     pct = lambda v: round(100 * v / eq, 1) if eq > 0 else None         # noqa: E731
     return {"amount": round(x, 2), "size": pct(x), "loss": round(lose, 2), "loss_pct": pct(lose), "gain": win and round(win, 2), "gain_pct": win and pct(win),
-            "keep": math.ceil(100 * arm(px, c["trail"] / 100) / px - 100) if c["trail"] and px else None, "auto": {"size": round(100 * BG.share(eq)), "cut": AUTO["cut"], "trail": AUTO["trail"]}}
+            "keep": math.ceil(100 * arm(px, c["trail"] / 100) / px - 100) if c["trail"] and px else None,
+            "legs": [[i, each[i - 1]] for i in ([i for i, _ in p["legs"]] if p.get("legs") else range(1, n + 1))] if n > 1 else None, "auto": {"size": round(100 * BG.share(eq)), "cut": AUTO["cut"], "trail": AUTO["trail"]}}
 
 
 async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None) -> tuple[str | None, dict | None] | None:
@@ -265,20 +289,37 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
                   "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": min(c["n"], want or MOST), "want": want, "ask": c["lmt"],
-                  "take_x": 0, "stop_x": 0.0, **{k: v / 100 for k, v in rule(st).items()}, "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
+                  "take_x": 0, "stop_x": 0.0, **setup(st), "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
 
 
 # ══ الخروج ══
 
-def floor(fp: float, hi: float, trail: float) -> float | None:
-    """الوقفُ المتحرّك: دون أعلى طلبٍ بلغه بـ‏trail — أو ‏None ما لم يغطِّ ثمنَ الشراء وعمولتَه."""
-    x = hi * (1 - trail)
+def floor(fp: float, hi: float, trail: float, half: bool = False) -> float | None:
+    """الوقفُ المتحرّك: دون أعلى طلبٍ بلغه بـ‏trail — أو ‏None ما لم يغطِّ ثمنَ الشراء وعمولتَه. و‏half: لا يقلّ عن نصف الربح متى بلغ خُمسَ الثمن."""
+    x = max(hi * (1 - trail), step_up(fp, hi) if half else 0)
     return x if trail and x >= fp + COVER - 1e-9 else None
+
+
+def step_up(fp: float, hi: float) -> float:
+    return fp + HALF[1] * (hi - fp) if hi >= fp * (1 + HALF[0]) - 1e-9 else 0.0
 
 
 def arm(fp: float, trail: float) -> float | None:
     """السعرُ الذي يبدأ عنده الوقفُ المتحرّك."""
     return math.ceil(100 * (fp + COVER) / (1 - trail) - 1e-6) / 100 if trail else None
+
+
+def left(r: dict) -> list[int]:
+    """عقودُ الصفقة التي لم تُبع بهدفها — بأرقامها من صفر."""
+    b = r["bk"]
+    gone = {i for x in b.get("parts") or [] for i in x["who"]}
+    return [i for i in range(int(b.get("fill_qty") or r.get("qty") or 1)) if i not in gone]
+
+
+def reach(r: dict, bid: float) -> list[int]:
+    """وما بلغ هدفَه منها."""
+    g = aims(r, int(r["bk"].get("fill_qty") or r.get("qty") or 1))
+    return [i for i in left(r) if g[i] and bid >= float(r["bk"]["fill_px"]) * (1 + g[i]) - 1e-9]
 
 
 async def price(r: dict) -> tuple[float, float, float] | None:
@@ -293,14 +334,14 @@ def leave(r: dict, bid: float | None, now: datetime, last: bool, held: tuple = (
     b = r["bk"]
     if bid:
         b.update(bid=round(bid, 4), marked=now.isoformat(), hi=max(b.get("hi") or 0.0, bid))
-        b["lock"] = floor(float(b["fill_px"]), b["hi"], r.get("trail") or 0)
+        b["lock"] = floor(float(b["fill_px"]), b["hi"], r.get("trail") or 0, r.get("half"))
     if b.get("ask"):
         return b["ask"]
     if bid and b.get("ask_px") and bid >= b["ask_px"]:
         return "lmt"
     if last:
         return "eod"
-    if bid and r.get("aim") and bid >= float(b["fill_px"]) * (1 + r["aim"]) - 1e-9:
+    if bid and (due := reach(r, bid)) and due == left(r):              # وما بلغه بعضُها يُباع وحدَه (‏part)
         return "take"
     why = "stop" if bid and r.get("cut") and bid <= float(b["fill_px"]) * (1 - r["cut"]) + 1e-9 else "lock" if bid and b.get("lock") and bid <= b["lock"] else None
     b["under"] = (b.get("under") or 0) + 1 if why else 0
@@ -312,15 +353,56 @@ def leave(r: dict, bid: float | None, now: datetime, last: bool, held: tuple = (
 async def mind(r: dict, now: datetime, last: bool, there: set = frozenset()) -> None:
     """من ‏broker_hunt كلَّ دقيقةٍ وهو مفتوح: يُقرأ ثمنُه الآن ويُباع إن وجب، وإلا حُفظ وقفاه لدى IBKR."""
     q, b = await price(r), r["bk"]
-    if why := leave(r, q and q[0], now, last, tuple(k for k, x in (b.get("rest") or {}).items() if x["ref"] in there)):
+    if why := leave(r, q and q[0], now, last, _held(r, there)):
         b["out"] = why
         return await HU._sell(r, b.get("bid"), now)
     if b["state"] == "exits":                                          # وما لم يُودَع بيعُه المؤجَّل فعلى مراقبة صقر
+        if q and (due := reach(r, q[0])):
+            await part_out(r, due, now)
         await rest(r)
 
 
+async def part_out(r: dict, who: list[int], now: datetime) -> None:
+    """‏D1240: تُباع العقودُ التي بلغت هدفَها، ويُعاد إيداعُ وقفَي الباقي وبيعِه المؤجَّل بعدده (‏rest)."""
+    b = r["bk"]
+    if (b.get("miss") or 0) >= SENDS:
+        return
+    for k in HU.exits(r):
+        await BK.cancel(k)
+    b.update(rest={}, shut=True)
+    ref, res, err = await HU._out(r, len(who), now)
+    if res is None:
+        b.update(miss=(b.get("miss") or 0) + 1, err=err)
+        return
+    b.setdefault("parts", []).append({"ref": ref, "who": who, "at": now.isoformat()})
+
+
+def parts(r: dict, F: dict, there: set, now: datetime) -> None:
+    """ما نُفّذ من بيع بعضها بسعره وعمولته — وما سقط أمرُه قبل تنفيذه يعود عقدُه إلى الصفقة."""
+    b = r["bk"]
+    for x in [x for x in b.get("parts") or [] if not x.get("px")]:
+        f = F.get(x["ref"])
+        got = int(f["qty"]) if f else 0
+        if got < len(x["who"]):
+            if x["ref"] in there or BM._age(x["at"], now) < BM.AGAIN_S:
+                continue
+            x["who"] = x["who"][:got]
+        if got:
+            x.update(px=f["px"], fee=round(f["fee"], 2), done=now.isoformat())
+        else:
+            b["parts"].remove(x)
+
+
 # ‏D1238 (المالك 2026-12-30: «هل الوسيط جاهز لتنفيذ الوقف المتحرك كما نريده نحن؟»): الوقفُ أمرٌ محفوظٌ لدى IBKR يعمل ولو توقّف الخادم — وقفُ الخسارة من لحظة الشراء، والمتحرّكُ متى غطّى الربحُ ثمنَ الشراء وعمولتَه
-GRACE, SENDS = 3, 3
+GRACE, SENDS, RAISE = 3, 3, 1.02                                       # ويُرفع وقفُ الربح متى علا 2٪
+
+
+def _held(r: dict, there: set) -> tuple:
+    """أيُّ السببين محفوظٌ أمرُه لدى IBKR: وقفُ الخسارة، والربحُ متى كان الوقفُ المرفوعُ أو المتحرّكُ عند سعره."""
+    b = r["bk"]
+    x = {k: v for k, v in (b.get("rest") or {}).items() if v["ref"] in there}
+    at = max(x["stop"].get("px") or 0 if "stop" in x else 0, (b.get("hi") or 0) * (1 - (r.get("trail") or 0)) if "lock" in x else 0)
+    return *(("stop",) if "stop" in x else ()), *(("lock",) if at and at * RAISE + .05 >= (b.get("lock") or 0) else ())
 
 
 def way(b: dict, F: dict) -> str:
@@ -329,28 +411,38 @@ def way(b: dict, F: dict) -> str:
 
 
 async def rest(r: dict) -> None:
-    """يُودَع وقفا الصفقة لدى IBKR كما إعدادُهما الآن — وما تغيّر يُلغى ويُودَع بعلامةٍ جديدة، فالملغى لا يُعاد إرسالُه."""
-    b = r["bk"]
+    """يُودَع وقفا الصفقة لدى IBKR كما إعدادُهما وعددُ عقودها الآن — وما تغيّر يُلغى ويُودَع بعلامةٍ جديدة، فالملغى لا يُعاد إرسالُه. وبيعُ آخر اليوم معهما متى بِيع بعضُها."""
+    b, q = r["bk"], len(left(r))
     live, refs = b.setdefault("rest", {}), b.setdefault("refs", [])
-    for why, kind, n, px in (("stop", "STP", r.get("cut"), float(b["fill_px"]) * (1 - (r.get("cut") or 0))), ("lock", "TRAIL", r.get("trail"), b.get("lock"))):
+    fp = float(b["fill_px"])
+    trail = floor(fp, b.get("hi") or 0, r.get("trail") or 0)
+    up = step_up(fp, b.get("hi") or 0) if r.get("half") else 0           # ‏D1242: ونصفُ الربح يحفظه وقفٌ ثابتٌ يُرفع كلّما ارتفع، ما دام فوق المتحرّك
+    up = up if up > (trail or 0) else 0
+    for why, kind, n, px in (("eod", "MKT", b.get("shut"), None), ("stop", "STP", 1 if up else r.get("cut"), up or fp * (1 - (r.get("cut") or 0))), ("lock", "TRAIL", r.get("trail"), trail)):
         x = live.get(why)
-        if x and x["at"] != n:
+        if x and x.get("up") and r.get("half") and x["at"][1] == q:     # المرفوعُ لا يُخفض، ولا يُبدَّل بأقلَّ من ‏RAISE
+            stale, n, px = px > x["px"] * RAISE, 1, max(px, x["px"])
+        else:
+            stale = bool(x) and x["at"] != [n, q]
+        if stale:
             await BK.cancel(x["ref"])
             x = live.pop(why) and None
-        if not n or not px or (x and (x["ok"] or x["n"] >= SENDS)):
+        if not n or not q or (kind != "MKT" and not px) or (x and (x["ok"] or x["n"] >= SENDS)):
             continue
-        t = .05 if px >= 3 else .01
-        px = round(math.floor(px / t + 1e-6) * t, 2)
+        if px:
+            t = .05 if px >= 3 else .01
+            px = round(math.floor(px / t + 1e-6) * t, 2)
         if not x:
-            x = live[why] = {"ref": BM.ref(b["sleeve"], f"{r['id']}-s{len(refs) + 1}", "out"), "at": n, "n": 0}
-            refs.append([x["ref"], why])
-        res, err = await BK.place({**BM.contract_of(r), "ref": x["ref"], "side": "SELL", "qty": int(b["fill_qty"]), "kind": kind, "stop": px, "oca": BM.ref(b["sleeve"], r["id"], "x"), **({"pct": round(100 * n, 2)} if why == "lock" else {})})
+            x = live[why] = {"ref": BM.ref(b["sleeve"], f"{r['id']}-s{len(refs) + 1}", "out"), "at": [n, q], "n": 0, "up": why == "stop" and bool(up)}
+            refs.append([x["ref"], "lock" if x["up"] else why])
+        how = {"gat": BM.gat_of(r["leave"], r["gat"]), "tif": "GTC"} if why == "eod" else {"stop": px} | ({"pct": round(100 * n, 2)} if why == "lock" else {})
+        res, err = await BK.place({**BM.contract_of(r), "ref": x["ref"], "side": "SELL", "qty": q, "kind": kind, "oca": BM.ref(b["sleeve"], r["id"], "x"), **how})
         x.update(n=x["n"] + 1, px=px, ok=res is not None, err=err)
 
 
 def tune(d: dict, st: dict) -> bool:
     """‏D1239 (المالك 2026-12-30: «ماذا لو أردت التعديل على الخروج والإعدادات هل تتزامن»): الصفقةُ المفتوحة تتبع إعداداتِ الخروج الآن — ويعود بـTrue إن تغيّر شيء."""
-    want, hit = {k: v / 100 for k, v in rule(st).items()}, False
+    want, hit = setup(st), False
     for r in d["rows"][-3:]:
         if r.get("steps") and r["bk"]["state"] in ("new", "sent", "open", "exits", "open-noexit") and any(r.get(k) != v for k, v in want.items()):
             r.update(want)
@@ -360,11 +452,34 @@ def tune(d: dict, st: dict) -> bool:
 
 def shown(st: dict) -> None:
     """وبطاقتُها كذلك ساعةَ يُحفظ الإعداد."""
-    c = {k: v / 100 for k, v in rule(st).items()}
+    c = setup(st)
     for p in st["positions"]:
         if p.get("day"):
             fp = float(p["entry_px"])
-            p.update(cut=c["cut"], aim=c["aim"], arm=arm(fp, c["trail"]), lock=floor(fp, p.get("peak") or 0, c["trail"]))
+            p.update(cut=c["cut"], arm=arm(fp, c["trail"]), lock=floor(fp, p.get("peak") or 0, c["trail"], c["half"]), **face(c, p.get("n") or p["qty"], [i - 1 for i, _ in p["legs"]] if p.get("legs") else None))
+
+
+def face(c: dict, n: int, who: list[int] | None = None) -> dict:
+    """هدفُ ما بقي من العقود على بطاقتها: واحداً متى اتّفقت، وإلا فلكلّ عقدٍ برقمه."""
+    g = aims(c, n)
+    own = [[i + 1, g[i]] for i in (range(n) if who is None else who)]
+    return {"n": n, "aim": own[0][1] if len({a for _, a in own}) == 1 else None, "legs": own if n > 1 else None}
+
+
+def carve(st: dict, p: dict, k: int) -> dict:
+    """‏D1240: ما بِيع وحدَه من عقود الصفقة — مركزٌ بنصيبه من كلفتها وعمولتها، والباقي في مركزه."""
+    n = p["qty"]
+    q = {**p, "id": f"{p['id']}-{n}", "qty": k, "cost": round(p["cost"] * k / n, 2), "fee_in": round(p["fee_in"] * k / n, 2)}
+    p.update(qty=n - k, cost=round(p["cost"] - q["cost"], 2), fee_in=round(p["fee_in"] - q["fee_in"], 2))
+    for x in (q, p):
+        x["bk"] = {**x["bk"], "fill_qty": x["qty"], "fee_in": x["fee_in"]}
+    st["positions"].append(q)
+    return q
+
+
+def _wrote(st: dict, id_: str) -> bool:
+    """أكُتب إغلاقُ الصفقة كلِّها؟"""
+    return any(c.get("day") == id_ and not c.get("leg") for c in st["closed"][:60])
 
 
 # ══ محفظةُ صقر تكتب ما نُفّذ ══
@@ -385,11 +500,11 @@ def post(st: dict, d: dict) -> list[str]:
     for r in _since(st, d):
         b = r["bk"]
         p = next((p for p in st["positions"] if p.get("day") == r["id"]), None)
-        done = any(c.get("day") == r["id"] for c in st["closed"][:60])
+        done = _wrote(st, r["id"])
         if not p and not done and b["state"] in FILLED and b.get("fill_px"):
             p = T.buy(st, {k: r.get(k) for k in ("contract", "symbol", "type", "strike", "expiry", "t", "delta")} | {"stop": 0.0, "take_x": None, "bid": b.get("bid") or b["fill_px"], "ask": r["est"], "price": r["S"]},
                       int(b["fill_qty"]), reason(r), src="fwd", px=float(b["fill_px"]), fee=float(b.get("fee_in") or 0), at=b.get("filled"))
-            p.update(auto=True, fwd=True, managed=True, day=r["id"], cut=r.get("cut"), aim=r.get("aim"), bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
+            p.update(auto=True, fwd=True, managed=True, day=r["id"], cut=r.get("cut"), **face(r, int(b["fill_qty"])), bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
             T._roll_day(st, T._now())
             st["day"]["new"] = (st["day"].get("new") or 0) + 1
             said.append(f"المضاربة اليومية: شراء {T._title(p)} بسعر {p['entry_px']:.2f} بتنفيذ الحساب التجريبي. العدد: {count(p['qty'])}.")
@@ -399,14 +514,23 @@ def post(st: dict, d: dict) -> list[str]:
         if b.get("bid"):
             p.update(bid=b["bid"], marked=b.get("marked"), peak=max(p.get("peak") or 0, b.get("hi") or 0), lock=b.get("lock"))
         if r.get("steps") and b["state"] != "closed":
-            p.update(cut=r.get("cut"), aim=r.get("aim"), arm=arm(float(b["fill_px"]), r.get("trail") or 0), why=reason(r))
+            p.update(cut=r.get("cut"), **face(r, int(b["fill_qty"]), left(r)), arm=arm(float(b["fill_px"]), r.get("trail") or 0), why=reason(r))
+        for x in b.get("parts") or []:
+            if x.get("px") and not any(c.get("leg") == x["ref"] for c in st["closed"][:60]):
+                q = carve(st, p, len(x["who"]))
+                q.update(leg=x["ref"])
+                c = T.sell(st, q["id"], float(x["px"]), "take", fee=float(x["fee"]), at=x["done"])
+                c["bk"].update(state="closed", exit_px=c["exit_px"], fee_out=x["fee"], pl=c["pl"], closed=c["closed"])
+                said.append(f"المضاربة اليومية: بيع {T._title(c)} بسعر {c['exit_px']:.2f}. العدد: {count(c['qty'])}. {T.REASON_AR['take']}. النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}%).")
+                T.log(st, "sell", said[-1], c["symbol"])
         lost = b["state"] == "error"                                   # خرج ولم يصل خبرُ سعره: يُغلق بآخر طلبٍ مقروء ويُقال ذلك
         if b["state"] != "closed" and not lost:
             continue
         why = b.get("out") or "eod"
         note = "لم يصل خبر تنفيذ البيع، والسعر آخر طلب مقروء." if lost else ""
-        c = T.sell(st, p["id"], float(b["exit_px"] if not lost else p.get("bid") or 0), why, note, fee=float(b.get("fee_out") or 0), at=b.get("closed"))
-        c["bk"].update(state="error" if lost else "closed", exit_px=c["exit_px"], fee_out=b.get("fee_out"), pl=c["pl"], closed=c["closed"])
+        px, fee = b.get("tail") or (b.get("exit_px"), b.get("fee_out"))        # سعرُ ما بقي منها بعد ما بِيع بهدفه
+        c = T.sell(st, p["id"], float(px if not lost else p.get("bid") or 0), why, note, fee=float(fee or 0), at=b.get("closed"))
+        c["bk"].update(state="error" if lost else "closed", exit_px=c["exit_px"], fee_out=fee, pl=c["pl"], closed=c["closed"])
         said.append(f"المضاربة اليومية: بيع {T._title(c)} بسعر {c['exit_px']:.2f}. {note or T.REASON_AR[why] + '.'} النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}%).")
         T.log(st, "sell", said[-1], c["symbol"])
     return said
@@ -420,7 +544,12 @@ def reason(r: dict) -> list[str]:
         out.append(f"من تنبيهات الراصد بقيمة {(r.get('prem') or 0) / 1e6:.1f} مليون دولار.")
     if r.get("want") and int(r["bk"].get("fill_qty") or r["qty"]) < r["want"]:
         out.append(f"العدد المحدد في الإعدادات: {count(r['want'])}. والمشترى: {count(int(r['bk'].get('fill_qty') or r['qty']))}، بما اتسع له الرصيد ونُفّذ.")
-    got = [f"{name} {r[k]:.0%}{of}" for k, name, of in (("cut", "وقف الخسارة", " من سعر الشراء"), ("trail", "الوقف المتحرك", " دون أعلى سعر"), ("aim", "الهدف", "")) if r.get(k)]
+    g = aims(r, int(r["bk"].get("fill_qty") or r["qty"]))
+    got = [f"{name} {r[k]:.0%}{of}" for k, name, of in (("cut", "وقف الخسارة", " من سعر الشراء"), ("trail", "الوقف المتحرك", " دون أعلى سعر")) if r.get(k)]
+    if r.get("half") and r.get("trail"):
+        got.append(f"حفظ نصف الربح متى بلغ {HALF[0]:.0%}")
+    if any(g):
+        got.append(f"الهدف {g[0]:.0%}" if len(set(g)) == 1 else "هدف كل عقد " + " ثم ".join(f"{a:.0%}" if a else "مفتوح" for a in g))
     if got:
         out.append("، و".join(got) + ".")
     return [*out, "الخروج في يومه: عند أحدها، أو متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق." if got else "الخروج في يومه: متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق."]
@@ -476,7 +605,7 @@ async def step(now: datetime | None = None) -> None:
 
 def pending(st: dict, d: dict) -> bool:
     """ألِمحفظة صقر ما تكتبه؟ عقدٌ مفتوحٌ فيها، أو تنفيذٌ لم يُكتب."""
-    return any(p.get("day") for p in st["positions"]) or any(r["bk"]["state"] in FILLED and r["bk"].get("fill_px") and not any(c.get("day") == r["id"] for c in st["closed"][:60]) for r in _since(st, d))
+    return any(p.get("day") for p in st["positions"]) or any(r["bk"]["state"] in FILLED and r["bk"].get("fill_px") and not _wrote(st, r["id"]) for r in _since(st, d))
 
 
 def view(now: datetime) -> dict:

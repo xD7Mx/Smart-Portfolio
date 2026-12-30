@@ -104,7 +104,7 @@ PROFILES = {
 }
 # ‏D771 (المالك 2026-11-20): «لا نختار إلا طويلَ المدى… أبغاه يشتغل مثل السكرتير يطلع لي العقود وأنا أختار… وزرٌ أوقف التداولَ الآليّ… بالميزانية
 # التي نحدّدها 150»: فالأمريكيُّ متوازنٌ طويلُ الأجل، وميزانيةُ العقد 150، والتداولُ الآليُّ موقوفٌ حتى يشغّله المالك (وإن شغّله فمن القائمة وحدها)
-US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None, "size": None, "cut": None, "trail": None, "aim": None, "aims": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
+US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None, "size": None, "cut": None, "trail": None, "aim": None, "legs": None, "aims": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
 _LOCK = asyncio.Lock()
 _JOB = {"on": False, "msg": "", "at": None}
 
@@ -401,20 +401,24 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             raise ValueError(f"عدد العقود بين 1 و{MOST}، أو تلقائي.")
         c["lots"] = n and int(n)
         done.append("عدد العقود في الصفقة: " + (count(c["lots"]) if n else "تلقائي، يحدده صقر بما يتسع له الرصيد"))
-    if {"size", "cut", "trail", "aim"} & upd.keys():                  # ‏D1236 (المالك 2026-12-30، وكشفُه: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر»)
+    if {"size", "cut", "trail", "aim", "legs"} & upd.keys():                  # ‏D1236 (المالك 2026-12-30، وكشفُه: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر»)
         from app.services import saqr_day as DY
         if st.get("market", "us") != "us" or main_book(st):
             raise ValueError("إدارة المخاطر إعدادٌ للمضاربة اليومية في محفظة صقر الأمريكية.")
         new = {}
-        say = lambda n: "تلقائي" if n is None else f"{n}٪" if n else "بلا وقف"           # noqa: E731
-        for k, allowed, name in (("size", DY.SIZES, "حجم الصفقة"), ("cut", DY.CUTS, "وقف الخسارة"), ("trail", DY.TRAILS, "الوقف المتحرك"), ("aim", DY.AIMS, "الهدف")):
-            if k in upd:
-                n = upd[k]
-                if n is not None and (isinstance(n, bool) or not str(n).isdigit() or int(n) not in allowed):
-                    raise ValueError(f"{name}: " + "، ".join(map(say, (None, *allowed))) + ".")
-                new[k] = n if n is None else int(n)
-                done.append(f"{name}: {say(new[k])}")
-        c.update(new)
+        for k, name, none in (("size", "حجم الصفقة", None), ("cut", "وقف الخسارة", "بلا وقف"), ("trail", "الوقف المتحرك", "بلا وقف"), ("aim", "الهدف", "مفتوح"), ("legs", "هدف كل عقد", "مفتوح")):
+            if k not in upd:
+                continue
+            lo, hi = DY.SPAN["aim" if k == "legs" else k]
+            v = upd[k]
+            if k == "legs" and v is not None and not (isinstance(v, list) and 2 <= len(v) <= DY.MOST):
+                raise ValueError(f"هدف كل عقد لصفقةٍ من عقدين إلى {DY.MOST}.")
+            for n in v if isinstance(v, list) and k == "legs" else [v]:              # ‏D1241: أيُّ رقمٍ بين الحدّين — «قابلة لتغير الرقم أو النسبة»
+                if n is not None and (isinstance(n, bool) or not str(n).isdigit() or not (lo <= int(n) <= hi or (none and int(n) == 0))) or (k == "legs" and v is not None and n is None):
+                    raise ValueError(f"{name} بين {lo}% و{hi}%{f'، أو {none}' if none else ''}.")
+            new[k] = v if v is None else [int(n) for n in v] if k == "legs" else int(v)
+            done.append(f"{name}: " + ("تلقائي" if v is None else "، ".join(f"{n}%" if n else none for n in (new[k] if k == "legs" else [new[k]]))))
+        c.update(({"legs": None} if "aim" in new else {}) | new)                    # ‏D1240: وهدفُ الصفقة لعقودها كلِّها
     if "aims" in upd:                                                # ‏D1237 (المالك 2026-12-30: «وخلي تبويب الأهداف بنفس التصميم قابل لتعديل الاسم والرقم»)
         if st.get("market", "us") != "us":
             raise ValueError("الأهداف في محفظة صقر الأمريكية.")
@@ -476,7 +480,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             c[k] = upd[k]
             done.append(f"{LABEL_AR[k]}: {VALUE_AR.get(c[k], c[k])}")
     st["settings"] = c
-    if {"cut", "trail", "aim"} & upd.keys():                         # ‏D1239: وصفقةُ اليوم المفتوحةُ تتبعها
+    if {"cut", "trail", "aim", "legs"} & upd.keys():                         # ‏D1239: وصفقةُ اليوم المفتوحةُ تتبعها
         from app.services.saqr_day import shown
         shown(st)
     return done

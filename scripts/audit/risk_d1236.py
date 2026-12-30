@@ -55,7 +55,7 @@ SIDE["rows"] = lambda hm: (32, 40, 5, 5)
 
 # ١ الحاسبة
 sheet, auto = DY.risk(book(3000.0, size=20, cut=25, aim=50)), DY.risk(book(250.0))
-main = lambda x: {k: v for k, v in x.items() if k not in ("auto", "keep")}      # noqa: E731
+main = lambda x: {k: v for k, v in x.items() if k not in ("auto", "keep", "legs")}      # noqa: E731
 check(main(sheet) == {"amount": 600.0, "size": 20.0, "loss": 150.0, "loss_pct": 5.0, "gain": 300.0, "gain_pct": 10.0}, "١ كشفُ المالك: 3,000$ ونصيبُ 20٪ ووقفُ 25٪ ⇐ ‏600 و150 (5٪ من الرصيد) و300", sheet)
 check(main(auto) == {"amount": 212.5, "size": 85.0, "loss": 106.25, "loss_pct": 42.5, "gain": None, "gain_pct": None} and (auto["keep"], auto["auto"]) == (20, {"size": 85, "cut": 50, "trail": 15})
       and {k: T.cfg(T.fresh(250.0, True, "us"))[k] for k in ("size", "cut", "trail", "aim")} == dict.fromkeys(("size", "cut", "trail", "aim")) and DY.risk(book(250.0, trail=0))["keep"] is None
@@ -117,7 +117,7 @@ go(A, "11:00", "11:02", st)
 A.bid = round(spot_for(DY.load()["rows"][0], .3), 2)
 kept = go(A, "11:02", "11:06", st)["rows"][0]["bk"]
 old = {"type": "call", "bk": {"fill_px": 2.0}}
-check((was, p["cut"], p["aim"]) == (.25, 0, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر." in w for w in why) and kept["state"] == "exits" and A.own == 1 and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما في الإعدادات الآن ولو تغيّر بعد شرائها (‏D1239)، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
+check((was, p["cut"], p["aim"]) == (.25, 0, 0) and any("وقف الخسارة 25% من سعر الشراء، والوقف المتحرك 15% دون أعلى سعر، وحفظ نصف الربح متى بلغ 20%." in w for w in why) and kept["state"] == "exits" and A.own == 1 and DY.leave(old, .5, at(DAY, "11:00"), False) is None, "٤ وقفُ الصفقة ما في الإعدادات الآن ولو تغيّر بعد شرائها (‏D1239)، وصفقةٌ من قبلُ لا تُباع بوقفٍ لم يكن لها", (p.get("cut"), kept))
 
 # ٥ الإعداد
 st, bad = book(), []
@@ -126,15 +126,15 @@ now_ = lambda: [T.cfg(st)[k] for k in KEYS]                            # noqa: E
 said, got = T.apply_settings(st, dict(zip(KEYS, (20, 25, 30, 100)))), now_()
 off, got0 = T.apply_settings(st, {"cut": 0, "trail": 0}), now_()
 back, got2 = T.apply_settings(st, dict.fromkeys(KEYS)), now_()
-for x in ({"size": 85}, {"size": 0}, {"cut": 10}, {"cut": True}, {"trail": 15}, {"aim": "x"}, {"aim": -50}, {"aim": 0}, {"size": 20, "cut": 99}):
+for x in ({"size": 3}, {"size": 0}, {"cut": 7}, {"cut": True}, {"trail": 60}, {"aim": "x"}, {"aim": -50}, {"aim": 3}, {"size": 20, "cut": 99}):
     try:
         T.apply_settings(st, x)
         bad.append(x)
     except ValueError:
         pass
-check(said == ["حجم الصفقة: 20٪", "وقف الخسارة: 25٪", "الوقف المتحرك: 30٪", "الهدف: 100٪"] and got == [20, 25, 30, 100] and off == ["وقف الخسارة: بلا وقف", "الوقف المتحرك: بلا وقف"] and got0 == [20, 0, 0, 100]
+check(said == ["حجم الصفقة: 20%", "وقف الخسارة: 25%", "الوقف المتحرك: 30%", "الهدف: 100%"] and got == [20, 25, 30, 100] and off == ["وقف الخسارة: بلا وقف", "الوقف المتحرك: بلا وقف"] and got0 == [20, 0, 0, 100]
       and back == ["حجم الصفقة: تلقائي", "وقف الخسارة: تلقائي", "الوقف المتحرك: تلقائي", "الهدف: تلقائي"] and got2 == [None] * 4 and not bad and now_() == [None] * 4,
-      "٥ يُقبل ما في القائمة وحدَه، والمرفوضُ لا يغيّر شيئاً معه، ويعود كلُّه تلقائيّاً", (said, got, off, got0, back, got2, bad))
+      "٥ يُقبل ما بين الحدّين وحدَه، والمرفوضُ لا يغيّر شيئاً معه، ويعود كلُّه تلقائيّاً", (said, got, off, got0, back, got2, bad))
 for m, live in (("lab", False), ("us", True)):
     x = T.fresh(250.0, True, m)
     was, T.main_book = T.main_book, (lambda s: True) if live else T.main_book
@@ -144,7 +144,7 @@ for m, live in (("lab", False), ("us", True)):
     except ValueError:
         pass
     T.main_book = was
-who = sorted(p.name for p in (ROOT / "backend/app").rglob("*.py") if "DY.SIZES" in (s := p.read_text(encoding="utf-8")) or "SIZES, CUTS, TRAILS" in s)
+who = sorted(p.name for p in (ROOT / "backend/app").rglob("*.py") if "DY.SPAN" in (s := p.read_text(encoding="utf-8")) or "SPAN = {" in s)
 exam = src("backend/app/services/broker_drill_idx.py") + src("backend/app/services/broker_single.py")
 check(not bad and who == ["saqr_day.py", "saqr_trader.py"] and "saqr_day" not in exam, "٥ب وهو لمحفظة صقر المتّصلة بالحساب التجريبيّ وحدَها، ولا يقرؤه الامتحان", (bad, who))
 
@@ -172,8 +172,8 @@ check([(a["name"], a["amount"], a["marks"][0]) for a in mine] == [("سيارة �
 
 # ٧ الواجهة
 ui, us, br, home = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrSettings", "SaqrUs", "SaqrBroker", "SaqrHome"))
-opts = [f"opts: {[n for n in x if n]}" for x in (DY.SIZES, DY.CUTS, DY.TRAILS, DY.AIMS)]
-check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and "opts: [1, 2, 3, 4, 5, 6]" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "الأسبوع" not in home[home.index("function Aim("):home.index("export function Weeks")] and "edit={owner}" in home,
+opts = [f"min: {lo}, max: {hi}" for lo, hi in DY.SPAN.values()]
+check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and f"min: 1, max: {DY.MOST}" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "الأسبوع" not in home[home.index("function Aim("):home.index("export function Weeks")] and "edit={owner}" in home,
       "٧ بطاقةٌ واحدةٌ في إعدادات محفظة صقر وحساب الوسيط، بخيارات الخادم نفسِها", opts)
 
 print("\n" + ("✘ سقط الحارس" if fail else "✔ إدارةُ المخاطر: تلقائيّةٌ وتُعدَّل، ومبلغُ الصفقة وخسارتُها وهدفُها كما في كشف المالك، والوقفُ والمتحرّكُ والهدفُ تبيع عندها، والأهدافُ الثلاثةُ بمحطّاتها."))

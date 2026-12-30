@@ -180,6 +180,9 @@ order = [a["symbol"] for a in DY.listed("call", DAY, NEXT)]
 check(picked["symbol"] == "QQQ" and picked["from"] == "radar" and order == ["QQQ", "SPY"] and 100 * picked["lmt"] <= 212 and picked["lmt"] > picked["px"], "٣ من تنبيهات الراصد في الجهة وحدَها: الصندوقان أوّلاً بالأعلى قيمة، وما خالف سهمُه اتجاهَه لا يُختار", (order, picked["contract"], picked["px"], picked["lmt"]))
 radar(alert("QQQ", 602, "call", round(qqq / 1.4, 2), 3e6), own={"QQQ": .5})
 late = asyncio.run(DY.pick("call", DAY, NEXT, 212.0))[0]
+radar(alert("NVDA", 180, "call", round(nv, 2), 9e6), own={"NVDA": 1.0})       # ‏D1243: تنبيهُ شركةٍ وحدَه، وعقدُ SPY يتّسع له الرصيد
+first = [asyncio.run(DY.pick("call", DAY, NEXT, m, k))[0] for m, k in ((900.0, 1), (212.0, 1), (100 * nv * 1.05 + 5, 1), (900.0, 6))]
+check([(x["symbol"], x["from"]) for x in first[:2]] == [("SPY", "fund")] * 2 and first[2]["symbol"] == "NVDA" and first[2]["from"] == "radar", "٣أ والجهةُ من SPY وQQQ فالعقدُ عليهما قبل الشركات، والشركةُ متى لم يتّسع الرصيدُ لهما", [(x["symbol"], x["strike"], x["n"], x["lmt"]) for x in first if x])
 radar()
 fund, put = asyncio.run(DY.pick("call", DAY, NEXT, 212.0))[0], asyncio.run(DY.pick("put", DAY, NEXT, 900.0))[0]
 none = asyncio.run(DY.pick("call", DAY, NEXT, 5.0))

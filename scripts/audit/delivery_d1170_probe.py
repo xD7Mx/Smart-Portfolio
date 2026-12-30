@@ -41,7 +41,7 @@ if base:
     say(all(x in text for x in ("su-side", "su-archive", "sqb-archive", "sj-deal", "المضاربة اليومية", "تنبيهات الراصد")) and not any(x in text for x in ("su-pick", "الترشيحات قبل الجلسات", "راصد العقود", "الجاهزية للحساب الأساسي")),
         "محفظةُ صقر الجديدةُ في الواجهة المنشورة: جهةُ السوق، وبطاقةُ الصفقة المشتراة وحدَها، والأرشيف (‏D1232)")
     say("sqb-plans" in text and "ibkr-mark" in text, "وشاشةُ الوسيط كما هي")
-    say(all(x in text for x in ("إدارة المخاطر", "الوقف المتحرك", "عدد العقود", "sq-risk", "su-aim-edit")) and "su-goals2" not in text, "وإدارةُ المخاطر بعدد العقود، والأهدافُ الثلاثةُ تُعدَّل في الواجهة المنشورة (‏D1233 · ‏D1236 · ‏D1237)")
+    say(all(x in text for x in ("إدارة المخاطر", "الوقف المتحرك", "عدد العقود", "sq-risk", "su-aim-edit", "sq-each", "stp-b")) and "su-goals2" not in text, "وإدارةُ المخاطر بعدد العقود، والأهدافُ الثلاثةُ تُعدَّل في الواجهة المنشورة (‏D1233 · ‏D1236 · ‏D1237 · ‏D1240 · ‏D1241)")
 try:
     from app.services import broker_plans as PL
     from app.services import saqr_plans as SP
