@@ -46,6 +46,7 @@ for r in d["rows"][-8:]:
         same = c and c.get("entry_px") == b["fill_px"] and (b["state"] != "closed" or (c.get("exit_px") == b["exit_px"] and abs(c["pl"] - b["pl"]) < .011))
         print("٣  محفظةُ صقر:", "مطابقة ✔" if same else "غيرُ مطابقة ✘" if c else "لم تُكتب ✘", c and {k: c.get(k) for k in ("entry_px", "exit_px", "pl", "reason")})
 print(f"٣ رصيدُ محفظة صقر {T.equity(st):.2f} · بدأت {st['started'][:16]} برأس مال {st['capital']:.2f} · مفتوحة {len(st['positions'])} · مغلقة {len(st['closed'])} · للصفقة {DY.money(st, now):.2f}")
+print("٣ نسبةُ الفوز أمام كلّ مسارٍ في «الإعدادات» من صفقاته المنفَّذة (‏D1259):", " · ".join(f"{k} {round(100 * v['wins'] / v['n'])}٪ ({v['wins']} من {v['n']}، متوسّط {v['avg']:+.1f}٪ منذ {v['since']})" for k, v in T.path_record(st).items()) or "لا صفقات")
 
 
 async def look():
