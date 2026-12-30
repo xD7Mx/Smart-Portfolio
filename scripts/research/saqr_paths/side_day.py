@@ -200,11 +200,107 @@ def daily():
             print(f"   {s} {('الجهتان', 'كول', 'بوت')[only]} {lim:.0%} تراجع {pull:.0%} وزوال {gone:.0%}: {len(v)} صفقة نجح {100 * (v > 0).mean():.0f}٪ {v.mean():+.0f}$ للصفقة (t {v.mean() / max(v.std(), 1e-9) * len(v) ** .5:+.1f}) — سنةً سنة (ومحفظة 250$): " + " · ".join(o))
 
 
+# ——— ‏H302 (المالك 2026-12-30: «طريقة الاختبار متحيزة او ظالمة في اعتقادي جرب زاوية اخرى»): الاختبارُ نفسُه بلا ثمنٍ محسوب
+IV = {}
+for ln in open(os.path.join(HERE, "iv_next.txt"), encoding="utf-8"):
+    if ln[:1] != "#":
+        s_, d_, e_, v_, w_ = ln.split()
+        IV.setdefault((s_, d_), {})[e_] = (float(v_), float(w_))
+ISO = [x.isoformat() for x in DAY]
+
+
+def real(s, i):
+    """(تقلّبُ باقي اليوم من عقدٍ ينتهي اليوم سُجّل أمس، تقلّبُ عقد الغد عند الإغلاق، نصفُ فارقه) — ولا يُقدَّر الناقصُ منها إلا الأوّل."""
+    if i + 1 >= len(D):
+        return None
+    b = IV.get((s, ISO[i]), {}).get(ISO[i + 1])
+    if not b:
+        return None
+    a = IV.get((s, ISO[i - 1]), {}).get(ISO[i])
+    return (a[0] if a else b[0]), b[0], b[1]
+
+
+def rtrade(s, i, h, g, pull, tgt, trail, hold=0, cash=None, stop=None):
+    z = real(s, i)
+    if z is None:
+        return None
+    sa, sb, w = z
+    a = F[s][i]
+    rc = math.log(a[77, 3] / F[s][i - 1, 77, 3])
+    def vol(j, S):                                                          # تقلّبُ العقد عند الشمعة ‏j: يرتفع كلّما نزل المؤشّر، ومُعايَرٌ على السعرين المسجَّلين
+        r = np.log(S / F[s][i - 1, 77, 3])
+        return np.sqrt((sa * np.exp(BETA[s] * r) * left[j]) ** 2 + (sb * np.exp(BETA[s] * (r - rc))) ** 2)
+    j0, S = h - 1, float(a[h - 1, 3])
+    v0 = float(vol(j0, S))
+    X = S
+    if cash:
+        X = next((x for x in sorted((x for x in range(int(S * .98), int(S * 1.02) + 2) if -.0015 <= g * (x / S - 1) <= .013), key=lambda x: abs(x - S)) if 5 <= 100 * float(bs(S, x, v0, g)) * (1 - pull) <= cash), None)
+        if X is None:
+            return None
+    p = float(bs(S, X, v0, g))
+    out = (lambda x: round(100 * e * x - 1.3, 2)) if cash else (lambda x: x)
+    j = np.arange(h, 78)
+    hi, lo = (1, 2) if g > 0 else (2, 1)
+    H, L, C = (bs(a[j, x], X, vol(j, a[j, 3]), g) for x in (hi, lo, 3))
+    if hold and i + 1 < len(D):                                             # ومن الغد: العقدُ في يومه الأخير
+        n = np.arange(0, 78)
+        b = F[s][i + 1]
+        v1 = sb * np.exp(BETA[s] * np.log(b[n, 3] / a[77, 3])) * left[n]
+        H, L, C = (np.r_[q, bs(b[n, x], X, v1, g)] for q, x in ((H, hi), (L, lo), (C, 3)))
+    st, e = 0, p * (1 + w)
+    if pull:
+        k = np.flatnonzero(L[:24] * (1 + w) <= p * (1 - pull))
+        if not len(k) or k[0] + 1 >= len(j) - 2:
+            return None
+        st, e = k[0] + 1, p * (1 - pull)
+    end, lock, peak = (len(j) - 2 if not hold else len(C) - 2), None, 0.
+    for n in range(st, len(C)):
+        if n >= end:
+            return out(C[n] * (1 - w) / e - 1)
+        if lock is not None and L[n] <= lock:
+            return out(min(lock, H[n]) * (1 - w) / e - 1)
+        if stop and L[n] <= e * (1 - stop):
+            return out(min(e * (1 - stop), H[n]) * (1 - w) / e - 1)
+        if tgt and H[n] * (1 - w) >= e * (1 + tgt):
+            return out(tgt)
+        peak = max(peak, H[n] / e)
+        for at, keep, part in trail or ():
+            if peak >= 1 + at:
+                lock = max(lock or 0, e * (1 + max(keep, part * (peak - 1))))
+    return None
+
+
+def report(ERAS, lims=(.85,)):
+    st = lambda v, u="٪", m=100: f"{len(v)} نجح {100 * (v > 0).mean():.0f}٪ {m * v.mean():+.0f}{u} (t {v.mean() / max(v.std(), 1e-9) * len(v) ** .5:+.1f})" if len(v) > 4 else f"{len(v)}"
+    for s in F:
+        K = scale(s)
+        for lim in lims:
+            S = [z for z in sides(lim) if YR[z[0]] in K and not np.isnan(PREV[z[0]]) and real(s, z[0])]
+            for only in (0, 1, -1):
+                T_ = [z for z in S if only in (0, z[2])]
+                for nm, a in (("المحسوبُ السابق، تراجع 20٪ ووقفٌ متحرّك", None), ("المسجَّل، تراجع 20٪ ووقفٌ متحرّك", (.2, None, STEPS, 0)), ("المسجَّل، فوراً ووقفٌ متحرّك", (0, None, STEPS, 0)),
+                              ("المسجَّل، فوراً إلى 15:55", (0, None, None, 0)), ("المسجَّل، تراجع 20٪ وهدف 30", (.2, .3, None, 0)), ("المسجَّل، تراجع 20٪ وهدف 50", (.2, .5, None, 0)),
+                              ("المسجَّل، ويُحمل إلى الغد بوقفٍ متحرّك", (.2, None, STEPS, 1)), ("المسجَّل، ويُحمل بهدف 50", (.2, .5, None, 1))):
+                    o = []
+                    for _, f in ERAS:
+                        v = np.array([x for i, h, g in T_ if f(i) and (x := (trade(s, i, h, g, K[YR[i]], 1, .2, None, STEPS) if a is None else rtrade(s, i, h, g, *a))) is not None])
+                        o.append(st(v))
+                    print(f"{s} {lim:.0%} {('الجهتان', 'كول', 'بوت')[only]} {nm}: " + " ‖ ".join(o))
+                for nm, a in (("تراجع 20٪", (.2, None, STEPS, 0)), ("فوراً", (0, None, STEPS, 0))):          # بالدولار: أقربُ درجةٍ يتّسع لأمرها 212$
+                    v = [(YR[i], x) for i, h, g in T_ if (x := rtrade(s, i, h, g, *a, 212.)) is not None]
+                    q = np.array([x for _, x in v] or [0.])
+                    print(f"   {s} {('الجهتان', 'كول', 'بوت')[only]} {nm} حتى 212$: {len(v)} نجح {100 * (q > 0).mean():.0f}٪ {q.mean():+.0f}$ (t {q.mean() / max(q.std(), 1e-9) * len(q) ** .5:+.1f}) · " + " ".join(f"{y}:{sum(x > 0 for z, x in v if z == y)}/{sum(z == y for z, _ in v)} {sum(x for z, x in v if z == y):+.0f}$" for y in sorted({z for z, _ in v})))
+
+
 if __name__ == "__main__":
     print(f"{len(D)} جلسة · {DAY[0]} → {DAY[-1]} · {len(firms)} شركة، والمقروءُ منها في السنة:", " ".join(f"{y}:{int(np.median(CNT[YR == y][:, 3]))}" for y in np.unique(YR)))
     def era(a, b):
         return lambda i: a <= DAY[i].isoformat() < b
     ERA = (("كلُّ ما قبل فبراير 2024 (لم تُختَر عليه)", era("2000", "2024-02")), ("2016–2019", era("2000", "2020")), ("2020–يناير 2024", era("2020", "2024-02")), ("2024–2026", era("2024-02", "2100")))
+    print("— ‏H302 بالأثمان المسجَّلة: " + " ‖ ".join(n for n, _ in ERA))
+    report(ERA)
+    if "all" not in sys.argv[1:]:                                           # وما بعده بالأثمان المحسوبة: ‏python side_day.py all
+        sys.exit()
     print("— ‏H299 عقدُ الغد نهاراً: " + " ‖ ".join(n for n, _ in ERA))
     daily()
     for lim in (.75, .8, .85, .9):
