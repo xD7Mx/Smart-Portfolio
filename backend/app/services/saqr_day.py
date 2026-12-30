@@ -1,4 +1,4 @@
-"""‏D1232 — المضاربةُ اليومية: عقدٌ واحدٌ في اليوم في جهة السوق، يُنفَّذ في الحساب التجريبيّ ويُسجَّل في محفظة صقر بتنفيذه نفسِه.
+"""‏D1232 — المضاربةُ اليومية: صفقةٌ واحدةٌ في اليوم في جهة السوق، يُنفَّذ في الحساب التجريبيّ ويُسجَّل في محفظة صقر بتنفيذه نفسِه.
 
 المالك 2026-12-30: «دعنا نطبق المضاربة اليومي بدون اختبار ولكن الأهم أن تكون اختيارات الراصد في الاتجاه الصحيح ولنرى ما سيحدث»،
 و«خلي التدفق يعرف وجهة السوق من خلالها حتى لا يختار اتجاهاً خاطئاً»، و«أريد تطابقاً بين محفظة صقر والحساب التجريبي حتى يكون العمل موحداً».
@@ -6,6 +6,8 @@
 - متى: جهةُ السوق (‏market_side) ثابتةٌ عشرَ دقائق بين 10:30 و14:30. وإلا فلا عقدَ في يومه.
 - العقد: من تنبيهات الراصد في تلك الجهة ما يتّسع له الرصيد — صندوقا SPY وQQQ أوّلاً ثمّ الشركاتُ بالأعلى قيمة، ورمزُه نفسُه في جهته —
   ينتهي الجلسةَ القادمة فأبعد، فلا يبلغ انتهاءَه. وإن لم يكن فيها ما يناسب فعقدُ الجلسة القادمة عند سعر SPY ثمّ QQQ.
+- عددُ العقود (‏D1233 — المالك: «ضع خياراً لعدد العقود أستطيع التحكم به وصقر يتحكم به»): تلقائيٌّ ما لم يحدّده المالك — ما يسعه نصيبُ الصفقة من الرصيد؛
+  وما حدّده يُختار له عقدٌ يسع الرصيدُ عددَه، وإلا فأقربُ عددٍ إليه. والنصيبُ واحدٌ في الحالين، فلا يزيد العددُ ما يُخاطَر به.
 - الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
 - الخروج في يومه: عند ربح 30٪ يُحفظ 10٪، وعند 50٪ يُحفظ 25٪، وعند 100٪ يُحفظ 60٪ من أعلى ما بلغ، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
 - الطريقُ طريقُ الصيد (‏broker_hunt.follow) بدفتر أوامره، ومحفظةُ صقر تكتب ما نُفّذ بسعره وعمولته ووقته: صفقةٌ واحدةٌ في الموضعين.
@@ -31,6 +33,7 @@ OVER, WAIT, TRIES = .03, 5, 3                                          # الح�
 AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
 LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
 LIQ = 500                                                              # عقودٌ تُداولت منه في يومه على الأقلّ — وبدونها لا يُشترى
+MOST, CAP = 6, 1500.0                                                  # حدّا البوّابة للأمر الواحد (‏bridge): عقودُه، وثمنُها بالدولار
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
 _BUSY = asyncio.Lock()
@@ -90,6 +93,16 @@ def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
     return max(.01, now - (a - b) / 2), now + (a - b) / 2, d
 
 
+def most(lmt: float, cash: float) -> int:
+    """كم عقداً يسعه المبلغُ — وقد خُصمت منه عمولةُ أوّلها — دون حدَّي البوّابة."""
+    from app.services.saqr_trader import FEE
+    return max(0, min(MOST, int((cash + FEE + 1e-6) // (100 * lmt + FEE)), int((CAP + 1e-6) // (100 * lmt))))
+
+
+def count(n: int) -> str:
+    return {1: "عقد واحد", 2: "عقدان"}.get(n, f"{n} عقود")
+
+
 def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
     """العقدُ بثمنه الآن وأمرِه إن استوفى: سيولةٌ في العقد نفسِه (المالك 2026-12-30: «طالما تحقق أن الاتجاه صحيح والعقد مناسب والسيولة موجودة للعقد نفسه»)،
     وثمنٌ لا يقلّ عن ‏LOW ويكفيه الرصيد، وميلٌ بين الحدّين، وفارقٌ لا يتجاوز عُشرَه."""
@@ -97,14 +110,14 @@ def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
     if not q or (r.get("volume") or 0) < LIQ or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
         return None
     lmt = BM.tick(q[1] * (1 + OVER))
-    return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2)} if 100 * lmt <= cash else None
+    return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2), "n": n} if (n := most(lmt, cash)) else None
 
 
-def near(ch: dict, g: int, cash: float) -> dict | None:
-    """أقربُ درجةٍ إلى السعر تستوفي."""
+def near(ch: dict, g: int, cash: float, n: int = 1) -> dict | None:
+    """أقربُ درجةٍ إلى السعر تستوفي ويسع المبلغُ ‏n منها — وإلا فما يسع أكثرَها."""
     S = ch.get("price")
     rows = sorted((r for r in ch.get("calls" if g > 0 else "puts") or [] if S and abs(r["strike"] / S - 1) <= FAR), key=lambda r: abs(r["strike"] - S))
-    return next((c for r in rows if (c := fits(ch, r, g, cash))), None)
+    return max((c for r in rows if (c := fits(ch, r, g, cash))), key=lambda c: min(c["n"], n), default=None)
 
 
 @contextmanager
@@ -141,27 +154,34 @@ def listed(side: str, day: str, next_: str) -> list[dict]:
     return sorted(al, key=lambda a: (a["symbol"] not in MS.FUNDS, -(a.get("prem") or 0)))
 
 
-async def pick(side: str, day: str, next_: str, cash: float) -> tuple[dict | None, bool]:
-    """(العقدُ المختار، أوصل سعرٌ)."""
-    g, seen, asked = (1 if side == "call" else -1), False, 0
-    for a in listed(side, day, next_):
-        if 100 * (a.get("cur") or a["entry"]) > cash * CHASE or asked >= TRY:
-            continue
+async def pick(side: str, day: str, next_: str, cash: float, n: int = 1) -> tuple[dict | None, bool]:
+    """(العقدُ المختار، أوصل سعرٌ): أوّلُ ما يسع المبلغُ ‏n منه، وإلا فما يسع أكثرَه."""
+    g, seen, asked, best = (1 if side == "call" else -1), False, 0, None
+    room = lambda a: min(n, int(cash * CHASE // (100 * (a.get("cur") or a["entry"]))))       # noqa: E731
+    for a in sorted(listed(side, day, next_), key=lambda a: -room(a)):
+        if not room(a) or asked >= TRY:
+            break
         asked += 1
         ch = await _chain(a["symbol"], a["t"])
         r = next((x for x in ch.get("calls" if g > 0 else "puts") or [] if x.get("contract") == a["contract"]), None)
         seen |= bool(r)
         c = fits(ch, r, g, cash) if r else None
         if c and c["px"] <= a["entry"] * CHASE:
-            return {**c, "symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")}, True
+            c |= {"symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")}
+            if c["n"] >= n:
+                return c, True
+            best = c if not best or c["n"] > best["n"] else best
     for sym in MS.FUNDS:
         base = await _chain(sym)
         e = next((x for x in base.get("expirations") or [] if x["date"] == next_), None)
         ch = (base if base.get("expiry") == e["t"] else await _chain(sym, e["t"])) if e else {}
         seen |= bool(ch.get("calls"))
-        if ch and (c := near({**ch, "price": base.get("price") or ch.get("price")}, g, cash)):
-            return {**c, "symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}, True
-    return None, seen
+        if ch and (c := near({**ch, "price": base.get("price") or ch.get("price")}, g, cash, n)):
+            c |= {"symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}
+            if c["n"] >= n:
+                return c, True
+            best = c if not best or c["n"] > best["n"] else best
+    return best, seen
 
 
 def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None:
@@ -206,13 +226,14 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     if ev:
         return f"خبر اقتصادي مؤثر قريب: {ev.get('title')}. ينتظر صقر مروره.", None
     day = _today(now)
-    c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now))
+    want = T.cfg(st).get("lots")                                        # ‏D1233: عددُ المالك، أو ‏None فيحدّده صقر
+    c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1)
     if not c:
         return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None
     r = m["rows"][-1]
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
-                  "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": 1, "ask": c["lmt"],
+                  "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": min(c["n"], want or MOST), "want": want, "ask": c["lmt"],
                   "take_x": 0, "stop_x": 0.0, "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
 
 
@@ -282,7 +303,7 @@ def post(st: dict, d: dict) -> list[str]:
             p.update(auto=True, fwd=True, managed=True, day=r["id"], bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
             T._roll_day(st, T._now())
             st["day"]["new"] = (st["day"].get("new") or 0) + 1
-            said.append(f"المضاربة اليومية: شراء {T._title(p)} بسعر {p['entry_px']:.2f} بتنفيذ الحساب التجريبي.")
+            said.append(f"المضاربة اليومية: شراء {T._title(p)} بسعر {p['entry_px']:.2f} بتنفيذ الحساب التجريبي. العدد: {count(p['qty'])}.")
             T.log(st, "buy", said[-1], p["symbol"])
         if not p:
             continue
@@ -306,6 +327,8 @@ def reason(r: dict) -> list[str]:
     out = [f"جهة السوق {'شراء' if r['type'] == 'call' else 'بيع'} منذ {r['since']} بتوقيت نيويورك: قراءات SPY وQQQ العشر متفقة، ومعها {k} من {n} شركة."]
     if r["from"] == "radar":
         out.append(f"من تنبيهات الراصد بقيمة {(r.get('prem') or 0) / 1e6:.1f} مليون دولار.")
+    if r.get("want") and int(r["bk"].get("fill_qty") or r["qty"]) < r["want"]:
+        out.append(f"العدد المحدد في الإعدادات: {count(r['want'])}. والمشترى: {count(int(r['bk'].get('fill_qty') or r['qty']))}، بما اتسع له الرصيد ونُفّذ.")
     return [*out, "الخروج في يومه: يُحفظ الربح كلما ارتفع، ويُباع متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق."]
 
 
@@ -365,4 +388,4 @@ def view(now: datetime) -> dict:
     d, day = load(), _today(now)
     r = d["rows"][-1] if d["rows"] and d["rows"][-1]["date"] == day else None
     return {"why": d["why"] if d.get("at") == day and not r else None, "from": MS.moment(day, FROM), "to": MS.moment(day, TO),
-            "row": r and {**{k: r[k] for k in ("contract", "symbol", "type", "strike", "expiry", "ask")}, "state": r["bk"]["state"], "err": r["bk"].get("err")}}
+            "row": r and {**{k: r[k] for k in ("contract", "symbol", "type", "strike", "expiry", "ask", "qty")}, "state": r["bk"]["state"], "err": r["bk"].get("err")}}

@@ -11,7 +11,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type BkEnd, type DrillIdx, type SleeveAgg } from "./saqr";
+import { BookCtx, dailyRuns, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type BkEnd, type DrillIdx, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -20,7 +20,7 @@ import { Archive, Idx, Lead, PlanBooks, Plans } from "./SaqrPlans";
 import { NIGHT } from "./SaqrDeal";
 import SaqrStatement from "./SaqrStatement";
 import SaqrPaths from "./SaqrPaths";
-import Settings from "./SaqrSettings";
+import Settings, { Lots } from "./SaqrSettings";
 import type { Session } from "../chart/LiveQuote";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -386,6 +386,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
     </>}</>,
     rules: () => <>
       <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
+      {!!owner && sq && dailyRuns(sq) && <Lots s={sq} panel />}
       {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean />{!!owner && <SaqrStatement s={main} />}</div></Main>}
       <Facts v={v} snap={snap} />
     </>,

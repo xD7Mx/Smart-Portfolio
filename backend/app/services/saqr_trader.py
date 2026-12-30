@@ -104,7 +104,7 @@ PROFILES = {
 }
 # ‏D771 (المالك 2026-11-20): «لا نختار إلا طويلَ المدى… أبغاه يشتغل مثل السكرتير يطلع لي العقود وأنا أختار… وزرٌ أوقف التداولَ الآليّ… بالميزانية
 # التي نحدّدها 150»: فالأمريكيُّ متوازنٌ طويلُ الأجل، وميزانيةُ العقد 150، والتداولُ الآليُّ موقوفٌ حتى يشغّله المالك (وإن شغّله فمن القائمة وحدها)
-US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
+US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
 _LOCK = asyncio.Lock()
 _JOB = {"on": False, "msg": "", "at": None}
 
@@ -391,7 +391,16 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
         if c["fwd"]:
             c["auto"] = False
         done.append(("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف")) if st.get("market") == "lab"
-                    else "المضاربة اليومية: " + ("تعمل — عقد واحد في اليوم في جهة السوق" if c["fwd"] else "موقوفة — والعقد القائم يُباع بقاعدته"))   # ‏D1232
+                    else "المضاربة اليومية: " + ("تعمل — صفقة واحدة في اليوم في جهة السوق" if c["fwd"] else "موقوفة — والعقد القائم يُباع بقاعدته"))   # ‏D1232
+    if "lots" in upd:                                        # ‏D1233 (المالك 2026-12-30: «ضع خيار لعدد العقود استطيع التحكم به وصقر يتحكم به للوسيط… كاعداد افتراضي»)
+        from app.services.saqr_day import MOST, count
+        n = upd["lots"] or None
+        if st.get("market", "us") != "us" or main_book(st):
+            raise ValueError("عدد العقود إعدادٌ للمضاربة اليومية في محفظة صقر الأمريكية.")
+        if n is not None and (isinstance(n, bool) or not str(n).isdigit() or not 1 <= int(n) <= MOST):
+            raise ValueError(f"عدد العقود بين 1 و{MOST}، أو تلقائي.")
+        c["lots"] = n and int(n)
+        done.append("عدد العقود في الصفقة: " + (count(c["lots"]) if n else "تلقائي، يحدده صقر بما يتسع له الرصيد"))
     if upd.get("day") is not None:                           # ‏D1114: اتّجاهُ اليوم — تجربةٌ لمحفظة التجارب وحدها
         if st.get("market") != "lab":
             raise ValueError("اتجاه اليوم تجربةٌ في محفظة التجارب وحدها.")

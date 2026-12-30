@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
+import Seg from "../common/Seg";
 import { money, useBook, useBroker, type Market, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -35,6 +36,31 @@ function StartMain({ s, owner, onStarted }: { s: SaqrState; owner: boolean; onSt
         </span>}
         {bad && <span className="sp-err" role="status" data-role="sq-save-msg">{bad}</span>}
       </div>}
+    </section>
+  );
+}
+
+/** ‏D1233 (المالك 2026-12-30: «ضع خيار لعدد العقود استطيع التحكم به وصقر يتحكم به للوسيط في الاعدادات كاعداد افتراضي»): تلقائيٌّ ما لم يحدّده المالك،
+    ويُحفظ بضغطته — إعدادٌ واحدٌ يُعرض في «الإعدادات» لمحفظة صقر ولحساب الوسيط، فأمرُه واحدٌ في الموضعين */
+const LOTS = [0, 1, 2, 3, 4, 5, 6];
+export function Lots({ s, panel }: { s: SaqrState; panel?: boolean }) {
+  const qc = useQueryClient(), [err, setErr] = useState("");
+  const save = useMutation({
+    mutationFn: (n: number) => marketApi.saqrSettings({ lots: n || null }, "us"), onMutate: () => setErr(""),
+    onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
+    onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والعدد كما كان."),
+  });
+  const n = save.isPending ? save.variables! : s.settings?.lots || 0, H = panel ? "h3" : "h4";
+  return (
+    <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-lots" data-n={n || "auto"}>
+      <div className="sq-lots">
+        <div><H>عدد العقود في الصفقة</H>
+          <p key={n ? "fix" : "auto"} data-role="sq-lots-note">{n ? "يختار صقر عقداً يتسع الرصيد لهذا العدد منه، فإن لم يجد اشترى أقرب عددٍ إليه." : "يحدده صقر بما يتسع له الرصيد في كل صفقة."}</p></div>
+        <Seg className="seg" role="group" aria-label="عدد العقود في الصفقة">
+          {LOTS.map(k => <button key={k} type="button" className={"seg-btn" + (k === n ? " on" : "")} aria-pressed={k === n} disabled={save.isPending} onClick={() => k !== n && save.mutate(k)} data-role="sq-lots-b" data-n={k || "auto"}>{k ? <Num v={String(k)} /> : "تلقائي"}</button>)}
+        </Seg>
+      </div>
+      {err && <span className="sp-err" role="alert" data-role="sq-lots-err">{err}</span>}
     </section>
   );
 }

@@ -4122,6 +4122,12 @@ html.light .sqe-aura { background: radial-gradient(closest-side, color-mix(in sr
 
 /* ══ ‏D767: أوامرُ المالك لصقر، ونبضُ السوق السعوديّ ══ */
 .sq-set { gap: 12px; }
+/* ‏D1233: عددُ العقود — نصُّه ومبدّلُه في سطرٍ على العريض، وتحته كاملَ العرض على الجوّال */
+.sq-lots { display: grid; gap: 12px; } .sq-lots h3, .sq-lots h4 { margin: 0; font-size: 16px; font-weight: 900; line-height: 1.5; color: var(--ink); }
+.sq-lots p { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: var(--ink-muted); animation: fadeUp .3s ease both; }
+.sq-lots .seg { display: flex; } .sq-lots .seg-btn { min-width: 34px; min-height: 40px; padding: 6px 2px; font-size: 14px; } .sq-lots .seg-btn[data-n="auto"] { flex: 2 1 0; }
+@media (min-width: 768px) { .sq-lots { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } }
+@media (prefers-reduced-motion: reduce) { .sq-lots p { animation: none; } }
 .sq-set-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .sq-set-row label, .sq-set-grid label { display: flex; flex-direction: column; gap: 4px; }
 .sq-set-row small, .sq-set-grid small { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
@@ -6092,6 +6098,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-manual { padding-top: 14px; }
 /* الإعدادات: الأسماءُ على حدٍّ واحدٍ والمفاتيحُ على حدٍّ واحد */
 .su-set { gap: 0; } .su-set > .sqx, .su-set > .sqb-switch, .su-set > .sq-card { padding: 16px 0 !important; border-top: 1px solid var(--hairline) !important; border-radius: 0 !important; } .su-set > :first-child { border-top: 0 !important; padding-top: 0 !important; }
+.su-set.su-set.su-set .card { border-inline: 0 !important; border-bottom: 0 !important; background: none !important; box-shadow: none !important; } .su-set.su-set.su-set .sqx-card { border-top: 0 !important; }   /* ‏D1233: كان إطارُ البطاقة يلامس نصَّها بلا هامش */
 .su-set .sqx-card { padding: 0; border-radius: 0; } .su-set .sqx-ic { order: 2; } .su-set .sqx-name, .su-set .sqb-sw-l, .su-set .sq-card > h4 { font-size: 16px; font-weight: 900; color: var(--ink); }
 .su-set [role="switch"] { gap: 0; } .su-set [data-k="budget"] label > small { display: none; } .su-extra-in { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
 

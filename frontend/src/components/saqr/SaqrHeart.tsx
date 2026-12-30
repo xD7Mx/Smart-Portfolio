@@ -11,7 +11,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import { useLive, type Session } from "../chart/LiveQuote";
-import { dailyRuns, dipLevels, dipRuns, hhmm, nyDay, px, rngLevels, rngRuns, sharesOf, spct, susd, tone, usd, SIDE_AR, SPX, type SaqrState } from "./saqr";
+import { dailyRuns, dipLevels, dipRuns, hhmm, lotsAr, nyDay, px, rngLevels, rngRuns, sharesOf, spct, susd, tone, usd, SIDE_AR, SPX, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,13 +32,13 @@ export function legOf(idx: string, px: number | null | undefined, at: number | n
 const byAway = (l: Leg[]) => l.filter(x => x.away != null).sort((a, b) => a.away! - b.away!);
 
 const LATE = 6 * 60_000;                      // قراءةُ الجهة كلَّ دقيقة: فما تأخّر عن هذا والسوقُ مفتوحٌ قيل انقطاعُه
-const AR = { call: "شراء", put: "بيع" } as const;
+const lots = (n: number, type: "call" | "put", up?: boolean) => { const [k, t] = lotsAr(n, type, up); return <>{k && <><Num v={k} /> </>}{t}</>; };   // ‏D1233
 /** ‏D1232: حالُ المضاربة اليومية — الصفقةُ أوّلاً، ثمّ أمرُها، ثمّ جهةُ السوق وما ينتظره منها */
 function dailyOf(s: SaqrState, open: boolean): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
   const d = s.daily!, m = s.side?.today ? s.side : null, r = d.row, rest = open ? 2.6 : 4.8, p = s.positions.find(x => x.day), t = Date.now(), done = s.closed.find(c => c.day?.startsWith(nyDay()));
-  if (p) return { mode: "hold", beat: rest, title: <>يحتفظ بعقد {AR[p.type as "call" | "put"]} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" };
+  if (p) return { mode: "hold", beat: rest, title: <>يحتفظ {p.qty > 2 ? "بـ" : "ب"}{lots(p.qty, p.type as "call" | "put")} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" };
   if (!s.on) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات" };
-  if (r && (r.state === "new" || r.state === "sent")) return { mode: "order", beat: 1.3, title: "أمر شراء قيد التنفيذ", sub: <>عقد {AR[r.type]} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100)} /></> };
+  if (r && (r.state === "new" || r.state === "sent")) return { mode: "order", beat: 1.3, title: "أمر شراء قيد التنفيذ", sub: <>{lots(r.qty || 1, r.type, true)} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100 * (r.qty || 1))} /></> };
   if (done) return { mode: "wait", beat: rest, title: "انتهت صفقة اليوم", sub: <>النتيجة <Num v={susd(done.pl)} className={tone(done.pl)} /></> };
   if (r?.state === "error") return { mode: "wait", beat: rest, title: "لم يُنفَّذ شراء اليوم", sub: r.err || "" };
   if (!open) return { mode: "wait", beat: rest, title: "ينتظر الجلسة القادمة", sub: "يقرأ جهة السوق بعد نصف ساعة من الافتتاح" };

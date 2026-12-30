@@ -13,7 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { useSessions } from "../chart/LiveQuote";
-import { BookCtx, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState, type SaqrView } from "./saqr";
+import { BookCtx, dailyRuns, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState, type SaqrView } from "./saqr";
 import BookSwitch from "./BookSwitch";
 import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
@@ -23,7 +23,7 @@ import SaqrStatement from "./SaqrStatement";
 import Fold from "./SaqrFold";
 import SaqrBroker from "./SaqrBroker";
 import SaqrPaths from "./SaqrPaths";
-import Settings from "./SaqrSettings";
+import Settings, { Lots } from "./SaqrSettings";
 import { ManualTools } from "./SaqrPortfolio";
 
 export type UsTab = "dash" | "trade" | "rules";
@@ -70,7 +70,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       /* ‏D1155 (المالك 2026-12-24: «كشف حساب خليه في الإعدادات ولا يزاحم الصفحة») */
       const stmt = owner && <SaqrStatement key={`stmt-${book}`} s={s!} />;
       return <div className="su-set">{s!.stopped ? [value, paths, stmt]
-        : [paths, value, stmt, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+        : [paths, owner && dailyRuns(s!) && <Lots key="lots" s={s!} />, value, stmt, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
   /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — وقراءةُ السوق في زاوية قلب صقر، والحالُ تحت وقت القرار (‏D1155) */

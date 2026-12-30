@@ -48,7 +48,9 @@ export type MktSide = { at: string; today: boolean; word: "call" | "put" | "flat
 export const SIDE_AR: Record<MktSide["word"], string> = { call: "شراء", put: "بيع", flat: "ركود", range: "عرضي", mixed: "محايد" };
 /* حالُ المضاربة اليومية: أمرُ اليوم متى أُرسل، أو سببُ الامتناع، ووقتُ شرائها */
 export type Daily = { why: string | null; from: string; to: string;
-  row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; state: string; err?: string | null } | null };
+  row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; qty?: number; state: string; err?: string | null } | null };
+/** ‏D1233: العقودُ بمعدودها وجهتها — «عقد شراء» · «عقدي شراء» · «3 عقود شراء» (‏up للمرفوع: «عقدا شراء») */
+export const lotsAr = (n: number, type: "call" | "put", up?: boolean): [string, string] => { const s = SIDE_AR[type]; return n > 2 ? [String(n), `عقود ${s}`] : ["", `${n === 2 ? (up ? "عقدا" : "عقدي") : "عقد"} ${s}`]; };
 export const dailyRuns = (s: SaqrState) => !!s.daily && !!s.settings?.fwd && s.acct !== "live" && !s.replay;
 export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
@@ -89,7 +91,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean; lots?: number | null };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;

@@ -239,6 +239,8 @@ def due(r: dict, now: datetime, clock: tuple, lead: int) -> bool:
 async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tuple) -> None:
     from app.services.saqr_range import _today
     b = r["bk"]
+    if b["state"] == "open" and b.get("partial") and (f := F.get(b.get("ref"))) and f["qty"] > int(b["fill_qty"]):   # ‏D1233: نُفّذ منه شيءٌ بين اللقطة والإلغاء — فلا يُباع أقلُّ ممّا يُملك
+        b.update(fill_px=f["px"], fill_qty=int(f["qty"]), fee_in=round(f["fee"], 2))
     if r["expiry"] < _today(now):                                 # لا يُعرف خروجُه (انقطعت البوّابةُ يومَ انتهائه) — فلا تُختلق له نتيجة
         b.update(state="error", err="انقضى أجله ولم يصل خبر بيعه")
         return
@@ -256,6 +258,7 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
         return
     if now >= clock[1]:
         return
+    b["sold"] = _sold(r, F)[0]
     last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
     if r.get("steps"):                                            # ‏D1232: المضاربةُ اليومية — ثمنُها على سعر أصلها الآن، وربحُها محفوظ، وجهةُ السوق حارسُها
         from app.services import saqr_day as DY
@@ -302,6 +305,14 @@ async def _turned(r: dict, now: datetime) -> bool:
     return any(t > since and c == -side for t, c in ha)
 
 
+def _sold(r: dict, F: dict) -> tuple[int, float | None, float]:
+    """‏D1233: ما بِيع من العقود بأوامر خروجها كلِّها — (العدد، متوسّطُ سعره، عمولتُه): فالأمرُ الواحد قد يُنفَّذ بعضُه ويُباع الباقي بأمرٍ بعده."""
+    b = r["bk"]
+    got = [f for k in [*(b.get("outs") or []), *(BM.ref(b["sleeve"], r["id"], x) for x in ("tp", "tx"))] if (f := F.get(k)) and f["qty"]]
+    n = sum(f["qty"] for f in got)
+    return int(n), round(sum(f["px"] * f["qty"] for f in got) / n, 4) if n else None, sum(f["fee"] for f in got)
+
+
 async def _sell(r: dict, bid: float | None, now: datetime) -> None:
     """يُلغى الهدفُ والبيعُ المؤجَّل، ويُباع بسعر السوق بعد دقيقة — فلا يُعاد إرسالُه كلّما تحرّك السعر. وبعلامةٍ جديدةٍ كلَّ مرّة، فالملغى لا يُعاد بعلامته."""
     from app.services.market_session import NY
@@ -310,18 +321,18 @@ async def _sell(r: dict, bid: float | None, now: datetime) -> None:
         await BK.cancel(BM.ref(b["sleeve"], r["id"], k))
     outs.append(BM.ref(b["sleeve"], f"{r['id']}-x{len(outs) + 1}", "out"))
     at = (now + timedelta(minutes=1)).astimezone(NY).strftime("%Y%m%d %H:%M:%S") + " US/Eastern"
-    res, err = await BK.place({**BM.contract_of(r), "ref": outs[-1], "side": "SELL", "qty": int(b["fill_qty"]), "kind": "MKT", "gat": at})
+    res, err = await BK.place({**BM.contract_of(r), "ref": outs[-1], "side": "SELL", "qty": int(b["fill_qty"]) - int(b.get("sold") or 0), "kind": "MKT", "gat": at})
     b.update(state="closing", trig=bid, sent_x=now.isoformat(), err=None if res is not None else err)
 
 
 async def _again(r: dict, F: dict, there: set, now: datetime) -> None:
     """بيعٌ أُرسل: يُسجَّل متى نُفّذ — أيَّ أوامر الخروج نُفّذ — ولا يُعاد إلا إن لم يعد عند IBKR (رُفض أو انقضى يومُه)."""
     b = r["bk"]
-    for k in [*b["outs"], *(BM.ref(b["sleeve"], r["id"], x) for x in ("tp", "tx"))]:
-        f = F.get(k)
-        if f and f["qty"] >= int(b["fill_qty"]):
-            pl = round((f["px"] - float(b["fill_px"])) * 100 * int(b["fill_qty"]) - float(b.get("fee_in") or 0) - f["fee"], 2)
-            b.update(state="closed", exit_px=f["px"], fee_out=round(f["fee"], 2), pl=pl, closed=now.isoformat())
-            return
+    n, px, fee = _sold(r, F)
+    if n >= int(b["fill_qty"]):
+        pl = round((px - float(b["fill_px"])) * 100 * int(b["fill_qty"]) - float(b.get("fee_in") or 0) - fee, 2)
+        b.update(state="closed", exit_px=px, fee_out=round(fee, 2), pl=pl, closed=now.isoformat())
+        return
+    b["sold"] = n
     if b["outs"][-1] not in there and BM._age(b["sent_x"], now) >= BM.AGAIN_S:
         await _sell(r, b.get("trig"), now)

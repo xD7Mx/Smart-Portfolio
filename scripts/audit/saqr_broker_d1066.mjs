@@ -53,6 +53,7 @@ const ST = m => ({ market: m, ccy: m === "sa" ? "SAR" : "USD", on: true, capital
   settings: { per_trade: 200, auto: true, mode: "balanced", fwd: true }, orders: [], day: { pl: 0, target: 100, progress: 0 }, session: SES[m],
   health: { news: true, events: true }, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null },
   tier: { frac: 0.5, seats: 2 }, rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], trail: [1.5, 1.8, 0.75], tiers: [[500, 0.5, 2]] },
+  daily: m === "us" ? { why: null, from: iso(now - 9e5), to: iso(now + 9e6), row: null } : null,   // ‏D1233
   /* ‏D1071 · ‏D1072 */
   sleeves: m === "us" ? { held: HELD.v, on: !HELD.v && SLEEVE_ON.v, paused: false, why: null, last_err: null,
     main: { sent: 2, filled: 1, unfilled: 1, closed: 1, wins: 1, pl: 166.7, open: 0, slip: [0.01] },
@@ -365,6 +366,12 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   await page.locator('[data-role="sqb-switch"] [data-role="sqb-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(700);
   say(sw.on === "1" && sw.aria === "true" && sw.link === "true" && posts.some(b => b.broker === false && b.market === "us"),
     `${label}: ٦ب ‏D1091 ‏D1122 مفتاحُ «أوامر صقر الآلية» في شاشة الحساب، و«إيقاف» يوقفها`, `${sw.on} · ${JSON.stringify(posts.slice(-1))}`);
+  /* ‏D1233 (المالك: «ضع خيار لعدد العقود… للوسيط في الإعدادات»): الإعدادُ نفسُه في شاشة الوسيط بعد الأمان */
+  const lots = await page.evaluate(() => { const b = document.querySelector('[data-role="sqb"] [data-role="sq-lots"]'), sw = document.querySelector('[data-role="sqb-switch"]'), B = b ? [...b.querySelectorAll('[data-role="sq-lots-b"]')] : [], r = B.map(e => e.getBoundingClientRect());
+    return b && { n: b.dataset.n, all: B.map(e => e.textContent.trim()).join(), after: !!(sw.compareDocumentPosition(b) & 4), min: Math.round(Math.min(...r.flatMap(x => [x.width, x.height]))), over: b.scrollWidth - b.clientWidth, row: new Set(r.map(x => Math.round(x.top))).size }; });
+  if (SHOTS) await page.locator('[data-role="sqb"]').screenshot({ path: `${SHOTS}/sqb-lots-${theme}.png` }).catch(() => {});
+  await page.locator('[data-role="sqb"] [data-role="sq-lots-b"][data-n="2"]').click().catch(() => {}); await page.waitForTimeout(500);
+  say(lots && lots.n === "auto" && lots.all === "تلقائي,1,2,3,4,5,6" && lots.after && lots.min >= 32 && lots.over <= 0 && lots.row === 1 && posts.some(b => b.lots === 2 && b.market === "us"), `${label}: ٦ج ‏D1233 عددُ العقود في إعدادات الوسيط، ويُرسل إلى محفظة صقر نفسِها`, JSON.stringify(lots));
   SLEEVE_ON.v = true;
   await open("live"); await to("rules"); await page.locator('[data-role="sqb-link-toggle"] [role="switch"]').click().catch(() => {}); await page.waitForTimeout(800);
   const hd = await page.evaluate(() => { const t = s => (document.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(); return { state: t('[data-role="sqb-state"]'), row: t('[data-role="sqb-link"]'), on: t('[data-role="sqb-on"]'), re: document.querySelector('[data-role="sqb-refresh"]')?.disabled, off: document.querySelector('[data-role="sqb-toggle"] [role="switch"]')?.disabled, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
