@@ -62,7 +62,7 @@ def view(st: dict) -> dict | None:
     f, c, fl, h, g, b, u, m = (load(k) for k in OWNER)
     eq, done = T.equity(st), st["closed"]
     own = {"key": "own", "value": eq, "pl": round(eq - st["capital"], 2), "n": len(done), "wins": sum(x["pl"] > 0 for x in done), "open": len(st["positions"]), "cycle": 1, "hit": 0, "short": 0, "unknown": 0}
-    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u), PL.firm(m)), "weekly": GO.board(g), "big": BG.board(b), "buy": BU.board(u), "firm": PG.seen(FM.board(m), "firm"),
+    return {"plans": PL.board(f, c, fl, h, own, PL.goal(g), PL.big(b), PL.buy(u), PL.firm(m)), "weekly": PG.seen(GO.board(g), GO.KEY), "big": PG.seen(BG.board(b), BG.KEY), "buy": PG.seen(BU.board(u), BU.KEY), "firm": PG.seen(FM.board(m), "firm"),
             "fast": PG.seen(FA.board(f), "fast"), "cvd": PG.seen(CV.board(c), "green", "red"), "flow_put": PG.seen(HU.board(fl), "flow"), "hunt": PG.seen(HU.told(HU.board(h)), "hunt")}      # ‏D1185
 
 

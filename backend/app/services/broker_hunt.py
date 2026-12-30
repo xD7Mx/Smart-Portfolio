@@ -257,6 +257,9 @@ async def _one(own: dict, r: dict, F: dict, there: set, now: datetime, clock: tu
     if now >= clock[1]:
         return
     last, fp = due(r, now, clock, r.get("last_min", LAST_MIN)), float(b["fill_px"])
+    if r.get("steps"):                                            # ‏D1232: المضاربةُ اليومية — ثمنُها على سعر أصلها الآن، وربحُها محفوظ، وجهةُ السوق حارسُها
+        from app.services import saqr_day as DY
+        return await DY.mind(r, now, last)
     bid = await BM._bid(r, own)
     if r.get("run_x") and bid and not b.get("ran") and bid >= fp * r["run_x"]:
         b["ran"] = now.isoformat()

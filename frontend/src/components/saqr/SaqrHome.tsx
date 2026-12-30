@@ -1,11 +1,11 @@
 /* ══ ‏D1104 «المحفظة» في صقر الأمريكيّ ══ (المالك 2026-12-22: «واجهةٌ بسيطةٌ جديدةٌ ونظيفةٌ وواضحة» و«لا يكاد يمرّ يومٌ أو نهايةُ أسبوعٍ إلا وبنسبةٍ
-   خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ عقودُها ببطاقة ‏D1215 ومسارُ الجاهزية، ثمّ أهدافُها ومنحناها منذ بدايتها، ثمّ مقياسُ المالك نفسُه: لونُ كلّ أسبوعٍ بعائده، ثمّ ستّةُ أرقامٍ لا غير. */
+   خضراء») — قيمتُها وصافي ربحها أوّلاً، ثمّ صفقةُ اليوم ببطاقتها، ثمّ منحناها ولونُ كلّ أسبوعٍ بعائده.
+   ‏D1232 (المالك 2026-12-30: «أعد تصميم محفظة صقر وخليها محفظة بواجهة أبسط»): والأهدافُ والأرقامُ مطويّتان، ومقارنةُ الخطط خرجت إلى الأرشيف. */
 import { useMemo, type ReactNode } from "react";
 import { Banknote, Check, PieChart, ListChecks, Receipt, Target, Wallet, type LucideIcon } from "lucide-react";
-import type { Session } from "../chart/LiveQuote";
-import { Nominee, TradeDeal } from "./SaqrDeal";
-import { Lead, Plans } from "./SaqrPlans";
-import { money, smoney, spct, dday, tone, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
+import { TradeDeal } from "./SaqrDeal";
+import Fold from "./SaqrFold";
+import { money, smoney, spct, dday, nyDay, tone, type SaqrState, type SGoal, type SGoals, type SWeek } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
@@ -54,9 +54,8 @@ export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
   );
   const now = (x: SGoal, of: string) => <span><b className={tone(x.pct)}><Num v={spct(x.pct)} /></b> {of}</span>;
   return (
-    <section className="su-sec su-goals" data-role="su-goals" data-was={t.was}>
-      <header className="su-h"><h3>الأهداف</h3>
-        <span className="su-note" data-role="su-goal-left">{t.was > 0 && <Hit v={t.was} />}{t.left != null && t.value != null && <>يبقى <Num v={usd(t.left)} /> حتى <Num v={usd(t.value)} /></>}</span></header>
+    <Fold title="الأهداف" role="su-aims" note={<span data-role="su-goal-left">{t.was > 0 && <Hit v={t.was} />}{t.left != null && t.value != null && <>يبقى <Num v={usd(t.left)} /> حتى <Num v={usd(t.value)} /></>}</span>}>
+      <div className="su-goals" data-role="su-goals" data-was={t.was}>
       <ol className="su-rungs" data-role="su-rungs" aria-label="سلّم أهداف المحفظة">
         {(t.steps || [t.next]).map((x, i) => <li key={x} data-role="su-rung" data-next={i ? undefined : "1"}><i aria-hidden><i style={{ width: `${i ? 0 : filled(t)}%` }} /></i><b><Num v={up(x)} /></b></li>)}
       </ol>
@@ -65,7 +64,8 @@ export function Goals({ g, ccy }: { g: SGoals; ccy: string }) {
         {g.month && one("month", g.month, "هدف الشهر", now(g.month, "هذا الشهر"))}
         {one("day", g.day, "هدف اليوم", g.day.n ? now(g.day, g.day.open ? "على المركز المفتوح" : "على صفقة اليوم") : <span>لا توجد صفقة اليوم</span>)}
       </div>
-    </section>
+      </div>
+    </Fold>
   );
 }
 
@@ -97,9 +97,9 @@ export function Weeks({ rows }: { rows: SWeek[] }) {
 /* ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر أيقوناتٍ مثل محفظة الوسيط لإعطاء هويّةٍ بصريةٍ أجمل»): لكلّ رقمٍ أيقونتُه، ولكلّ مركزٍ شعارُ أصله */
 const Fact = ({ I, k, children }: { I: LucideIcon; k: string; children: ReactNode }) => <div><span className="bk-ic" aria-hidden><I size={18} /></span><dt>{k}</dt><dd>{children}</dd></div>;
 
-export default function SaqrHome({ s, ses, onTrades }: { s: SaqrState; ses?: Session; onTrades: () => void }) {
+export default function SaqrHome({ s, onTrades }: { s: SaqrState; onTrades: () => void }) {
   const usd = money(s.ccy), susd = smoney(s.ccy), net = s.equity - s.capital;
-  const val = s.positions.reduce((a, p) => a + (p.value || 0), 0);
+  const val = s.positions.reduce((a, p) => a + (p.value || 0), 0), day = nyDay(), sold = s.closed.filter(c => c.day?.startsWith(day));
   return (
     <div className="su-home" data-role="su-home">
       <section className="su-val" data-role="su-val">
@@ -107,24 +107,26 @@ export default function SaqrHome({ s, ses, onTrades }: { s: SaqrState; ses?: Ses
         <div className="su-val-n" data-role="su-net"><span className="su-lab">صافي الربح منذ <Num v={dday(s.started)} /></span>
           <b className={tone(net)}><Num v={susd(net)} /> <Num v={spct(s.pl_pct)} className="su-sub" /></b></div>
       </section>
-      {/* ‏D1215 (المالك 2026-12-29: «ويكون شكل العقد بالمحفظة في التطبيق العقد المرشح ثم الدخول ثم الخروج»): ما هو مفتوحٌ وما رُشّح أوّلُ ما يُرى */}
-      <div className="sj-list" data-role="su-contracts">
+      {/* ‏D1232 (المالك 2026-12-30: «بطاقة الترشيح هذه تكون للصفقات وليس للخطط عندما نشتري صفقة»): المفتوحُ، وما بِيع اليومَ حتى آخر يومه — وبلا صفقةٍ لا بطاقة */}
+      {s.positions.length + sold.length > 0 && <div className="sj-list" data-role="su-contracts">
         {s.positions.map(p => <TradeDeal key={p.id} p={p} ccy={s.ccy}>{!p.rng && <button type="button" className="su-more" onClick={onTrades} data-role="su-go-manage">إدارة المركز</button>}</TradeDeal>)}
-        <Nominee s={s} ses={ses} />
-      </div>
-      {s.goals && <Goals g={s.goals} ccy={s.ccy} />}
+        {sold.map(c => <TradeDeal key={c.id + c.closed} p={c} ccy={s.ccy} />)}
+      </div>}
       <SuCurve pts={s.equity_curve || []} base={s.capital} />
-      {s.plans?.big && <Lead d={s.plans.big} m={s.rng} id="su" home usd={usd} susd={susd} />}
-      {s.plans && <Plans d={s.plans.plans} by={s.sleeves?.plans ?? null} usd={usd} susd={susd} role="su-plans" />}
       <Weeks rows={s.weeks || []} />
-      <dl className="su-facts su-fic" data-role="su-facts">
-        <Fact I={Banknote} k="النقد"><Num v={usd(s.cash)} /></Fact>
-        <Fact I={PieChart} k="في السوق"><Num v={usd(val)} /></Fact>
-        <Fact I={Wallet} k="رأس المال المخصّص"><Num v={usd(s.capital)} /></Fact>
-        <Fact I={ListChecks} k="الصفقات المغلقة"><Num v={`${s.n_closed}`} /></Fact>
-        <Fact I={Target} k="نسبة الفوز">{s.win_rate == null ? <span className="su-na">غير متوفّر</span> : <Num v={`${s.win_rate.toFixed(0)}%`} />}</Fact>
-        <Fact I={Receipt} k="العمولات"><Num v={usd(s.fees)} /></Fact>
-      </dl>
+      <div className="su-folds">
+        {s.goals && <Goals g={s.goals} ccy={s.ccy} />}
+        <Fold title="أرقام المحفظة" note={<>النقد <Num v={usd(s.cash)} /></>} role="su-figs">
+          <dl className="su-facts su-fic" data-role="su-facts">
+            <Fact I={Banknote} k="النقد"><Num v={usd(s.cash)} /></Fact>
+            <Fact I={PieChart} k="في السوق"><Num v={usd(val)} /></Fact>
+            <Fact I={Wallet} k="رأس المال المخصّص"><Num v={usd(s.capital)} /></Fact>
+            <Fact I={ListChecks} k="الصفقات المغلقة"><Num v={`${s.n_closed}`} /></Fact>
+            <Fact I={Target} k="نسبة الفوز">{s.win_rate == null ? <span className="su-na">غير متوفّر</span> : <Num v={`${s.win_rate.toFixed(0)}%`} />}</Fact>
+            <Fact I={Receipt} k="العمولات"><Num v={usd(s.fees)} /></Fact>
+          </dl>
+        </Fold>
+      </div>
     </div>
   );
 }

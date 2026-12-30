@@ -8,6 +8,8 @@
   ٣ إشارةٌ مكتملةٌ في كلّ خطّة: الموقوفةُ لا تكتب أمراً في الموضعين، والناجحةُ تكتبه — والمدخلُ واحد
   ٤ ما اشتُري من قبلُ يُتابَع حتى بيعه، وتبقى لوحتُه ما دام مفتوحاً
   ٥ والموقوفةُ بلا مركزٍ لا سطرَ لها في المقارنة ولا لوحة، في الموضعين
+  ٦ ‏D1232 (المالك 2026-12-30: «تقدمنا السابق يكون بالأرشيف للاستفادة منه… الآن انطلاقة وبداية جديدة»): الخططُ السابقةُ كلُّها في الأرشيف لا تشتري في الموضعين، ولا لوحةَ لها
+    بلا مركز، ونتيجتُها محفوظةٌ تُقرأ؛ والعاملُ وحدَه المضاربةُ اليومية بإذن المالك باسمها — والمعيارُ (١ إلى ٥) باقٍ لما يعود من الأرشيف
 
     python3 scripts/audit/gate_d1185.py
 """
@@ -62,10 +64,22 @@ def at(hm):
     return dt.datetime(2026, 12, 28, *map(int, hm.split(":")), 20, tzinfo=NY).astimezone(dt.timezone.utc)
 
 
+# ٦ أوّلاً: البوّابةُ كما تُنشر
+DATE, RUN = PG.ARCHIVED, dict(PG.OWNER_RUN)
+check(DATE == "2026-12-30" and RUN == {"day": DATE} and {k for k in PG.RECORD if PG.allowed(k)} == {"day"}, "٦ الخططُ السابقةُ كلُّها في الأرشيف، ولا يشتري إلا المضاربةُ اليومية بإذن المالك باسمها", sorted(k for k in PG.RECORD if PG.allowed(k)))
+aged = T.fresh(250.0)
+aged.pop("_d1232")
+T.save(aged)
+paths = {k for k in ("trend", "fwd", "gap", "vol", "hi52", "dip", "rng", "auto", "back") if T.cfg(T.load("us")).get(k)}
+check(paths == {"fwd"}, "٦ ومحفظةُ صقر للمضاربة اليومية وحدَها، وعقدُ المؤشر والارتدادُ موقوفان مع الخطط", sorted(paths))
+os.remove(T._path("us"))
+PG.ARCHIVED = None                                  # وما بعده المعيارُ نفسُه: ما يعود من الأرشيف يمرّ منه
+RULED = [k for k in PG.RECORD if k not in RUN]
+
 # ١
-check({k for k in PG.RECORD if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والسبعُ الباقيةُ موقوفة", sorted(WORKS))
+check({k for k in RULED if PG.allowed(k)} == WORKS | ASKED and set(PG.RECORD) == STOPPED | WORKS | ASKED | set(RUN) and PG.WIN == 80, "١ يشتري ما بلغ نجاحُه 80٪ في أضعف عهوده وربح في كلّها، والسبعُ الباقيةُ موقوفة", sorted(WORKS))
 was, PG.OWNER_OK = PG.OWNER_OK, {}
-check(set(was) == ASKED and {k for k in PG.RECORD if PG.allowed(k)} == WORKS and all(PG.RECORD[k][2] for k in ASKED), "١ وما دون المعيار يُشترى بإذن المالك باسمه وحدَه، وهو رابحٌ في كلّ عهد", was)
+check(set(was) == ASKED and {k for k in RULED if PG.allowed(k)} == WORKS and all(PG.RECORD[k][2] for k in ASKED), "١ وما دون المعيار يُشترى بإذن المالك باسمه وحدَه، وهو رابحٌ في كلّ عهد", was)
 PG.OWNER_OK = {"green": DAY, "firm50": DAY}
 check(PG.allowed("green") and not PG.allowed("firm50"), "١ والإذنُ لا يفتح ما لم يربح في كلّ عهد")
 PG.OWNER_OK = was
@@ -75,8 +89,6 @@ check(new and min(new.values()) >= 85, "١ وما أُضيف منذ 2026-12-29 �
 keys = {"cvd": ("green", "red")}
 need = {x for k in SP.OWNER for x in keys.get(k, (k,))} | {m.group(1) for p in (ROOT / "backend/app/services").glob("broker_*.py") for m in re.finditer(r'"sleeve": "(\w+)"', p.read_text(encoding="utf-8")) if m.group(1) not in ("cvd", "main")}         # ‏main دفترُ محفظة صقر نفسِها، ومساراتُه في السطر التالي
 check(need <= set(PG.RECORD), "١ ولكلّ دفترٍ يشتري في الحسابين سجلُّه", sorted(need - set(PG.RECORD)) or len(need))
-paths = {k for k in ("trend", "fwd", "gap", "vol", "hi52", "dip", "rng", "auto", "back") if T.cfg(T.load("us")).get(k)}
-check(paths == {"rng", "dip"} <= WORKS, "١ ومساراتُ محفظة صقر العاملةُ كذلك", sorted(paths))
 files = {k: src(f"backend/app/services/broker_{k}.py") for k in ("fast", "goal", "big", "buy", "flow", "cvd", "hunt", "firm")}
 check("PG." not in src("backend/app/services/broker_firm50.py") and "await FM.turn(KIND" in src("backend/app/services/broker_firm50.py"), "١ وخطّةُ هدف 50٪ بدالّة عقد الشركات، فتمرّ من بوّابتها")
 check(all("PG.allowed(" in x for x in files.values()) and files["big"].count("PG.allowed(") == 2, "١ والبوّابةُ في دالّة القرار نفسِها، فتشمل الموضعين")
@@ -87,9 +99,9 @@ rows = {x["id"]: x for v in box.values() if isinstance(v, list) for x in v}
 bad = []
 for k, (lo, hi, won, h) in PG.RECORD.items():
     nums = {int(float(n)) for n in re.findall(r"\d+(?:\.\d+)?", rows[h]["evidence"] + rows["H133"]["evidence"] * (k == "rng"))}
-    if not {lo, hi} <= nums or (PG.allowed(k) and rows[h]["status"] != "adopted"):
+    if not {lo, hi} <= nums or (PG.allowed(k) and rows[h]["status"] != ("lab" if k in RUN else "adopted")):
         bad.append((k, h, sorted({lo, hi} - nums), rows[h]["status"]))
-check(not bad, "٢ أرقامُ السجلّ من الفرضيات المسجَّلة، والعاملةُ منها معتمدة", bad or {k: r[3] for k, r in PG.RECORD.items()})
+check(not bad, "٢ أرقامُ السجلّ من الفرضيات المسجَّلة، والعاملةُ منها معتمدة — وما شغّله المالكُ بلا اختبارٍ «في المختبر» لا معتمد", bad or {k: r[3] for k, r in PG.RECORD.items()})
 
 # ٣ إشارةٌ مكتملةٌ لكلّ خطّة
 closes = [6000 + 5 * i for i in range(260)]
@@ -180,5 +192,20 @@ SP.quote = quote
 run(SP.tick(at("15:56")))
 b = SP.load("flow")["rows"][0]["bk"]
 check(b["state"] == "closed" and b["exit_px"] == 1.5 and SP.view(st)["flow_put"] is None and len(SP.load("flow")["rows"]) == 1, "٤ ويُباع في وقته، ثمّ يغيب عن الشاشة وصفُّه باقٍ في دفتره", b["pl"])
+
+# ٦ وعودةُ الأرشيف: لا شراءَ في موضعٍ ولا لوحةَ بلا مركز، والنتائجُ باقية
+PG.ARCHIVED, sums = DATE, {k: (r["n"], r["pl"]) for r in SP.view(st)["plans"]["rows"] if (k := r["key"]) != "own"}
+before = {k: json.dumps(SP.load(k), sort_keys=True) for k in SP.OWNER}
+got = ask("11:01")
+for step, hm in (("flow", "11:01"), ("cvd", "11:01"), ("seek", "11:01"), ("night", "15:56")):
+    run(getattr(SP, step)(at(hm)))
+check(not any(got.values()) and before == {k: json.dumps(SP.load(k), sort_keys=True) for k in SP.OWNER}, "٦ ولا تكتب خطّةٌ سابقةٌ أمراً على إشارتها المكتملة، ودفاترُها كما هي حرفاً", got)
+for k in ("big", "goal", "buy"):
+    b = SP.load(k)
+    b["rows"], b["pairs"] = [{**r, "state": "done", "pl": 5.0, "paid": 100.0} for r in b["rows"]], [{**r, "state": "done", "pl": 5.0, "paid": 100.0} for r in b.get("pairs") or []]
+    SP.save(k, b)
+v = SP.view(st)
+check([r["key"] for r in v["plans"]["rows"]] == ["own"] and {r["key"] for r in v["plans"]["past"]} >= {"big", "goal", "buy", "flow"} and all(r["n"] for r in v["plans"]["past"]) and all(v[k] is None for k in ("big", "weekly", "buy", "flow_put")),
+      "٦ وبعد حسم مراكزها لا لوحةَ لها ولا سطر، ونتيجتُها في الأرشيف", [(r["key"], r["n"], r["pl"]) for r in v["plans"]["past"]])
 
 sys.exit(1 if fail else 0)

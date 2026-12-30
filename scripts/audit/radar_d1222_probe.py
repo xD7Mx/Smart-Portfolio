@@ -22,8 +22,7 @@ d = U.load()
 x = d.get("side") or {}
 print("آخرُ قراءةٍ وصلت:", d.get("at"), "· اليوم", x.get("date"))
 print("١ القراءات:", " · ".join(f"{hm} {100 * up / n:.0f}٪" for hm, up, n in x.get("rows") or []) or "لا شيء")
-side_ = v0 if (v0 := U.today()["side"]) else {}
-print("   كما تقولها اللوحة:", side_.get("to") or "متعادلة", "· تتأكّد عند", side_.get("need"), "٪")
+print("   جهةُ السوق كما تقولها اللوحة:", U.today()["side"] or "لم تُقرأ")
 print("   الجهةُ المحسومة:", x.get("hit") or "لم تُحسم", "· سيولةُ العقود:", x.get("lean"))
 v = U.today()
 for k, nm in (("call", "شراء"), ("put", "بيع")):

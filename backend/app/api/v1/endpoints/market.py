@@ -2756,7 +2756,7 @@ async def saqr_unusual(limit: int = 200):
 
 @router.get("/saqr/alerts")
 async def saqr_alerts():
-    """‏D1114: تنبيهاتُ الراصد لليوم بجهتيها — أعلاها قيمةً بسعرها الآن وأعلى ما بلغته. ‏D1222: وما يتّسع له رصيدُ محفظة صقر بحصّة الصفقة."""
+    """‏D1114: تنبيهاتُ الراصد لليوم بجهتيها — أعلاها قيمةً بسعرها الآن وأعلى ما بلغته. ‏D1222: وما يتّسع له رصيدُ محفظة صقر بحصّة الصفقة، ومعها جهةُ السوق (‏D1232)."""
     from app.services import broker_big as BG
     from app.services import saqr_trader as T
     from app.services import uoa

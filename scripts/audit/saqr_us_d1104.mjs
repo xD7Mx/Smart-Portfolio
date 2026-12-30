@@ -10,7 +10,7 @@
 //  ٧ مركزُ النطاق بخطواته الثلاث وربحه وخسارته ووقت حسمه بلا «إدارة»، ومركزُ الارتداد بإدارته ورسمه (والبطاقةُ نفسُها حارسُها ‏deal_card_d1215)
 //  ٨ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ بانسيابٍ تسكن مع تقليلها — والسعوديُّ على لوحته
 //  ٩ ‏D1106 · ‏D1155 «كشف الحساب»: مطويٌّ في «الإعدادات» لا في «الصفقات»، بأربع فترات، يُصدَر ويُفتح ويُعاد فتحُه، وما تعذّر يُقال بسببه
-//  ١١ ‏D1170 (المالك 2026-12-24: «اعطِ محفظة صقر نفس الحركة، لوحة مقارنة وخطط متعددة»): اللوحةُ في «المحفظة» وتفصيلُها المطويُّ في «الصفقات»
+//  ١١ ‏D1232 (المالك 2026-12-30: «خليها محفظة بواجهة أبسط» · «تقدمنا السابق يكون بالأرشيف»): لا مقارنةَ خططٍ ولا خطّةَ معتمدةً في «المحفظة»، وما بقي له مركزٌ مفتوحٌ تفصيلُه المطويُّ في «الصفقات» — والمضاربةُ اليوميةُ حارسُها ‏day_ui_d1232
 //  ١٠ ‏D1168 (المالك 2026-12-24: «اجعل محفظة صقر تظهر ايقونات مثل محفظة الوسيط لاعطاء هوية بصرية اجمل»): شعارُ الأصل لكلّ سطرٍ يُرصد أو أُغلق، وأيقونةٌ لكلّ رقمٍ ومسار
 //    node scripts/audit/saqr_us_d1104.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
@@ -188,20 +188,10 @@ async function main([label, vp, theme]) {
     const ic = { legs: await page.locator('[data-role="su-base"] [data-role="su-leg"] .co-logo').count(), facts: await page.locator('[data-role="su-facts"] > div > .bk-ic svg').count() };
     if (SHOTS) await page.locator('[data-role="su-goals"]').screenshot({ path: `${SHOTS}/us-goals-${vp.width}-${theme}.png` }).catch(() => {});
     if (SHOTS) await page.locator('[data-role="su-facts"]').screenshot({ path: `${SHOTS}/us-facts-${vp.width}-${theme}.png` }).catch(() => {});
-    /* ‏D1170 */
-    const pl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-plans"] .bk-plan')].map(r => ({ k: r.dataset.key, t: r.textContent.replace(/\s+/g, " ").trim(), ic: !!r.firstElementChild?.querySelector("svg, img, canvas, span") || r.firstElementChild?.classList.contains("co-logo"),
-      bar: +(100 * new DOMMatrixReadOnly(getComputedStyle(r.querySelector(".bk-run i")).transform).a).toFixed(0), tone: r.querySelector(".bk-run").dataset.t, x: r.querySelector('[data-role="su-exec"]')?.textContent.replace(/\s+/g, " ").trim() })));
-    const by = Object.fromEntries(pl.map(r => [r.k, r]));
-    say(pl.map(r => r.k).join() === "fast,own,green,flow,red,goal,big,hunt" && pl.every(r => r.ic) && by.fast.bar === 31 && by.fast.tone === "pos" && by.flow.tone === "neg" && by.own.bar === 25 && by.goal.bar === 27 && /عقدا المؤشر بهدف أسبوعي/.test(by.goal.t) && /\$310\.60/.test(by.fast.t) && /محفظة صقر/.test(by.own.t) && by.fast.x === "في حساب الوسيط $304.20" && !by.hunt.x && !by.own.x && /لم يكفِها الرصيد: 1/.test(by.hunt.t) && /أُوقف الشراء · رابحة 1 من 2/.test(by.hunt.t) && /عقدا المؤشر\s*الخطة المعتمدة/.test(by.big.t),
-      `${label}: ١١ ‏D1170 مقارنةُ الخطط في «المحفظة»: ثمانيةُ أسطرٍ بشريطها، وتحت ما تداول به الوسيطُ رصيدُه عنده`, JSON.stringify(pl));
-    /* ‏D1176 */
-    const ld = await page.evaluate(() => { const c = document.querySelector('[data-role="su-big"]'), t = e => e.textContent.replace(/\s+/g, " ").trim(); if (!c) return null; const li = [...c.querySelectorAll('[data-role="su-big-way"] > li')], b = li.map(e => e.getBoundingClientRect()), z = [...c.querySelectorAll("*")].filter(e => e.childElementCount === 0 && e.textContent.trim());
-      return { head: t(c.querySelector("header")), way: li.map(e => e.dataset.on + ":" + t(e)), facts: [...c.querySelectorAll('[data-role="su-big-week"] > div')].map(t), first: !!(c.compareDocumentPosition(document.querySelector('[data-role="su-plans"]')) & 4), row: b.every((x, i) => !i || Math.abs(x.top - b[0].top) <= 1), rtl: b.every((x, i) => !i || x.left < b[i - 1].left || x.top > b[i - 1].top), now: li.filter(e => e.getAttribute("aria-current") === "step").length,
-        over: c.scrollWidth - c.clientWidth, font: Math.min(...z.map(e => parseFloat(getComputedStyle(e).fontSize))), align: getComputedStyle(c).textAlign }; });
-    if (SHOTS) await page.locator('[data-role="su-big"]').screenshot({ path: `${SHOTS}/us-lead-${vp.width}-${theme}.png` }).catch(() => {});
-    say(ld && /^عقدا المؤشر\s*الخطة المعتمدة\s*\$250\.00 من \$250\.00$/.test(ld.head) && /^now:1\s*الترشيح\s*S&P 500 عند 7,406 فأعلى، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة$/.test(ld.way[0]) && /^next:2\s*الدخول\s*عقدان بـ\s*85% من الرصيد على الأكثر، وتقل الحصة مع نموه، قبيل إغلاق الجلسة، وبـ\s*60% نهاراً$/.test(ld.way[1]) && /^next:3\s*الخروج\s*بإغلاق الجلسة التالية، والنهاري بإغلاق يومه$/.test(ld.way[2]) && ld.facts.length === 4 && /^هدف الأسبوع\s*\$275\.00\s*يبقى \$25\.00$/.test(ld.facts[0]) && /1\.7–4\.8%$/.test(ld.facts[3])
-        && ld.first && ld.rtl && ld.now === 1 && ld.over <= 1 && ld.font >= 9.5 && ld.align === "right", `${label}: ١٢ ‏D1176 الخطّةُ المعتمدةُ فوق المقارنة بخطواتها الثلاث ومستوى إشارتها، وهدفُ أسبوعها بالدولار (‏D1179)`, JSON.stringify(ld));
-    if (SHOTS) await page.locator('[data-role="su-plans"]').screenshot({ path: `${SHOTS}/us-plans-${vp.width}-${theme}.png` }).catch(() => {});
+    /* ‏D1232 */
+    const gone = await page.locator('[data-role="su-plans"], [data-role="su-big"], [data-role="su-pick"]').count(), folds = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-home"] .su-fold')].map(f => f.dataset.role + f.dataset.open).join());
+    for (const k of ["su-aims", "su-figs"]) await page.locator(`[data-role="${k}-open"]`).click(); await sleep(500); fits.push(await fit(page)); await shot("dash-open");
+    say(!gone && folds === "su-aims0,su-figs0", `${label}: ١١ ‏D1232 لا مقارنةَ خططٍ ولا ترشيحَ في «المحفظة»، والأهدافُ والأرقامُ مطويّتان تُفتحان`, JSON.stringify({ gone, folds }));
     await go("trade");
     const strip = await page.evaluate(() => { const w = document.querySelector('[data-role="su-hw"]'), s = document.querySelector('[data-role="su-strip"]').getBoundingClientRect(), d = document.querySelector('[data-role="su-heart"]').getBoundingClientRect(); return { c: w.dataset.compact, strip: Math.round(s.height), clip: Math.round(document.querySelector(".su-hw-f").getBoundingClientRect().height), h: Math.round(d.height) }; });
     const desk = vp.width > 900;
@@ -212,7 +202,7 @@ async function main([label, vp, theme]) {
     const det = await page.evaluate(() => { const d = document.querySelector('[data-role="su-closed-det"]'); return { h: Math.round(d.getBoundingClientRect().height), t: d.textContent.replace(/\s+/g, " ") }; });
     await page.locator('[data-role="su-log-open"]').click().catch(() => {}); await sleep(550);
     const logs = await page.locator('[data-role="su-log"] [data-role="sq-log-row"]').count();
-    say(tr.watch.join() === "SPX:7,405.98,QQQ:614.62,SPY:665.58" && tr.empty === "لا توجد مراكز مفتوحة حالياً." && tr.rows === 1 && tr.det <= 1 && det.h > 60 && /مسار التدفّق/.test(det.t) && /محاكاة بأسعار السوق/.test(det.t) && tr.log === "0" && logs === 2 && tr.old === 0 && tr.step === "done:عقد بيع 717 · done:عقد واحد بسعر 1.33 · done:بيع بسعر 0.01",
+    say(tr.watch.join() === "SPX:7,405.98,QQQ:614.62,SPY:665.58" && tr.empty === "لا توجد مراكز مفتوحة حالياً." && tr.rows === 1 && tr.det <= 1 && det.h > 60 && /المضاربة اليومية/.test(det.t) && /محاكاة بأسعار السوق/.test(det.t) && tr.log === "0" && logs === 2 && tr.old === 0 && tr.step === "done:عقد بيع 717 · done:عقد واحد بسعر 1.33 · done:بيع بسعر 0.01",
       `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
     fits.push(await fit(page));
     await shot("trade");
@@ -241,8 +231,8 @@ async function main([label, vp, theme]) {
     say(ic.legs === 2 && ic.facts === 6 && ic.watch === "3/3" && ic.closed === "1/1" && ic.paths === "6/6", `${label}: ١٠ ‏D1168 شعارُ الأصل يمينَ كلّ سطرٍ يُرصد أو أُغلق وتحت القلب، وأيقونةٌ لكلّ رقمٍ ولكلّ مسار`, JSON.stringify(ic));
     await page.locator('[data-role="su-extra-open"]').click().catch(() => {}); await sleep(600);
     fits.push(await fit(page));
-    say(st0.live === "dip,rng | extra:fwd,gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",
-      `${label}: ٥ «الإعدادات»: العاملان بمفتاحيهما (إيقافُ النطاق يرسل ‏{rng: false})، والأربعةُ داخل «خيارات إضافية» المطويّة`, JSON.stringify({ st0, posts, sw }));
+    say(st0.live === "fwd,dip,rng | extra:gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",
+      `${label}: ٥ «الإعدادات»: المضاربةُ اليوميةُ وما يعمل معها بمفاتيحها (إيقافُ النطاق يرسل ‏{rng: false})، والموقوفةُ داخل «خيارات إضافية» المطويّة`, JSON.stringify({ st0, posts, sw }));
     await shot("rules");
     say(fits.every(okFit), `${label}: ٨ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، في كلّ تبويب`, JSON.stringify(fits));
     /* ‏D1150: وتبديلُ السوق يبدّل اللوحةَ كلَّها، فتبدأ الصبغةُ في اللوحة الجديدة من حيث كانت وتنزلق — لا تقفز */
@@ -288,15 +278,15 @@ await pool(3, [
     if (mode === "rnghold" || mode === "rngone" || mode === "hold") {
       await go("trade");
       const p = await page.evaluate(() => { const a = document.querySelector('[data-role="su-pos"]'); return { path: a?.dataset.path, first: document.querySelector('[data-role="su-trades"] > *')?.dataset.role, now: (a?.querySelector('[data-role="su-pos-now"]')?.textContent || "").replace(/\s+/g, " "), step: [...(a?.querySelectorAll('[data-role="sj-steps"] > li') || [])].map(e => e.dataset.state + ":" + e.textContent.replace(/\s+/g, " ").trim()), man: a?.querySelectorAll('[data-role="su-manage"]').length, pl: a?.querySelector('[data-role="su-pos-pl"]')?.textContent.trim(), sub: (a?.querySelector(".su-pos-t small")?.textContent || "").replace(/\s+/g, " ").trim() }; });
-      if (mode === "rngone") say(p.path === "rng" && p.step[0] === "done:الترشيحعند 7,260 فأعلىإغلاق المؤشر" && /^done:الدخولعقدان معاً/.test(p.step[1]) && /^now:الخروجبإغلاق 23 ديسمبر\s*ربح \+\$13\.82 أو خسارة -\$86\.18$/.test(p.step[2]) && !/نطاق/.test(p.step.join() + p.sub) && p.man === 0 && p.sub.startsWith("عقدان لليوم التالي"), "٧ج ومركزُ العقدين معاً بخطواته وربحه وأكبر خسارته، ولا يُسمّى نطاقاً", JSON.stringify(p));
-      else if (mode === "rnghold") say(p.path === "rng" && p.first === "su-open" && /بين 7,370 و7,440/.test(p.step[0]) && /نطاق واحد/.test(p.step[1]) && /ربح \+\$48\.64 أو خسارة -\$51\.36$/.test(p.step[2]) && /يُحسم/.test(p.now) && /القيمة الآن\$162\.00/.test(p.now) && p.man === 0, "٧ مركزُ النطاق أوّلاً بخطواته وربحه وخسارته ووقت حسمه، بلا «إدارة المركز»", JSON.stringify(p));
+      if (mode === "rngone") say(p.path === "rng" && p.step[0] === "done:العقدعند 7,260 فأعلىإغلاق المؤشر" && /^done:الدخولعقدان معاً/.test(p.step[1]) && /^now:الخروجبإغلاق 23 ديسمبر\s*ربح \+\$13\.82 أو خسارة -\$86\.18$/.test(p.step[2]) && !/نطاق/.test(p.step.join() + p.sub) && p.man === 0 && p.sub.startsWith("عقدان لليوم التالي"), "٧ج ومركزُ العقدين معاً بخطواته وربحه وأكبر خسارته، ولا يُسمّى نطاقاً", JSON.stringify(p));
+      else if (mode === "rnghold") say(p.path === "rng" && p.first === "su-radar" && /بين 7,370 و7,440/.test(p.step[0]) && /نطاق واحد/.test(p.step[1]) && /ربح \+\$48\.64 أو خسارة -\$51\.36$/.test(p.step[2]) && /يُحسم/.test(p.now) && /القيمة الآن\$162\.00/.test(p.now) && p.man === 0, "٧ مركزُ النطاق بعد لوحة السوق بخطواته وربحه وخسارته ووقت حسمه، بلا «إدارة المركز»", JSON.stringify(p));
       else {
         await page.locator('[data-role="su-manage-open"]').click().catch(() => {}); await sleep(1600);
         const m = await page.evaluate(() => { const b = document.querySelector('[data-role="su-manage"]'), c = [...(b?.querySelectorAll("canvas") || [])]; return { open: b?.dataset.open, pos: b?.querySelectorAll('[data-role="sp-pos"]').length, canv: c.length, h: Math.round(b?.querySelector(".su-fold-b").getBoundingClientRect().height || 0) }; });
         const ft = await fit(page);
         await go("rules");
         say(await page.locator('[data-role="sq-newrun"]').isDisabled().catch(() => false), "٥ب ‏D1055 «محفظةٌ جديدة» موقوفةٌ ومركزٌ قائم");
-        say(p.path === "dip" && p.man === 1 && p.step[0] === "done:الترشيحهبوط QQQوالسوق هابط" && /^done:الدخول8 أسهم بسعر 49\.42/.test(p.step[1]) && /^now:الخروجعند الارتدادأول يوم رابح، أو بعد 10 جلسات$/.test(p.step[2]) && m.open === "1" && m.pos === 1 && m.canv > 0 && m.h > 100 && ft.ov <= 1 && ft.doc <= 1, "٧ب ومركزُ الارتداد بخروجه، و«إدارة المركز» تُفتح على رسمه وأوامره", JSON.stringify({ p, m, ov: ft.ov }));
+        say(p.path === "dip" && p.man === 1 && p.step[0] === "done:العقدهبوط QQQوالسوق هابط" && /^done:الدخول8 أسهم بسعر 49\.42/.test(p.step[1]) && /^now:الخروجعند الارتدادأول يوم رابح، أو بعد 10 جلسات$/.test(p.step[2]) && m.open === "1" && m.pos === 1 && m.canv > 0 && m.h > 100 && ft.ov <= 1 && ft.doc <= 1, "٧ب ومركزُ الارتداد بخروجه، و«إدارة المركز» تُفتح على رسمه وأوامره", JSON.stringify({ p, m, ov: ft.ov }));
       }
     }
   })),
@@ -308,7 +298,7 @@ await pool(3, [
   }),
   /* ‏D1185 (المالك 2026-12-26): «لا نريد أن نجرب إلا الأنماط الناجحة والرابحة» — والموقوفةُ تصل فارغةً */
   ...[[PHONE, "light"], [DESK, "dark"]].map(([vp, theme]) => () => scene({ vp, theme, mode: "gated" }, async ({ page, T, go, errs }) => {
-    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-plans"] .bk-plan')].map(r => r.dataset.key).join()), way = await T('[data-role="su-big-way"] > li:nth-child(2)'), f1 = await fit(page);
+    const f1 = await fit(page);
     await go("trade");
     const folds = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-deals"] .su-fold')].map(f => f.dataset.role).join());
     await page.locator('[data-role="sup-big-open"]').click().catch(() => {}); await sleep(600);
@@ -317,7 +307,7 @@ await pool(3, [
     const buy = await T('[data-role="sup-buy"]'), f3 = await fit(page);
     if (SHOTS) await page.locator('[data-role="sup-buy"]').screenshot({ path: `${SHOTS}/us-buy-${vp.width}-${theme}.png` }).catch(() => {});
     if (SHOTS) await page.locator('[data-role="sup-big"]').screenshot({ path: `${SHOTS}/us-gated-${vp.width}-${theme}.png` }).catch(() => {});
-    say(rows === "own,goal,big,buy" && folds === "sup-big,sup-buy,sup-goal" && /عقد المؤشر المفرد/.test(buy) && /عند 7,360 فأعلى/.test(buy) && /1\.7–3\.1%/.test(buy) && /دفع \$200/.test(buy) && /بلا بيع أي عقد/.test(buy) && okFit(f3) && /60% من الرصيد على الأكثر، وتقل الحصة مع نموه/.test(way) && /وتقل الحصة مع نمو الرصيد حتى\s*10%\s*عند\s*\$10,000/.test(txt) && okFit(f1) && okFit(f2) && !errs.length, `١٣ ‏D1185 ‏${vp.width} الخططُ الموقوفةُ لا سطرَ لها ولا لوحة، وحصّةُ الصفقة تقلّ مع نموّ الرصيد (‏D1186)`, JSON.stringify({ rows, folds, buy, f3, way, txt, f1, f2, errs }).slice(0, 1200));
+    say(folds === "sup-big,sup-buy,sup-goal" && /عقد المؤشر المفرد/.test(buy) && /عند 7,360 فأعلى/.test(buy) && /1\.7–3\.1%/.test(buy) && /دفع \$200/.test(buy) && /بلا بيع أي عقد/.test(buy) && okFit(f3) && /وتقل الحصة مع نمو الرصيد حتى\s*10%\s*عند\s*\$10,000/.test(txt) && okFit(f1) && okFit(f2) && !errs.length, `١٣ ‏D1185 ‏${vp.width} الخططُ الموقوفةُ لا لوحةَ لها، وحصّةُ الصفقة تقلّ مع نموّ الرصيد (‏D1186)`, JSON.stringify({ folds, buy, f3, txt, f1, f2, errs }).slice(0, 1200));
   })),
   /* ‏D1106 (المالك 2026-12-22): «كشفُ حسابٍ للصفقات… محدّدَ التاريخ أو كاملاً» */
   ...[[PHONE, "dark"], [SMALL, "light"], [DESK, "light"]].map(([vp, theme]) => () => scene({ vp, theme, stmt: [4, 3, 2, 1].map(i => ({ no: `SQ-2026-000${i}`, from: "2026-11-01", to: "2026-11-30", full: i === 4, issued: `2026-12-0${i}T18:00:00+00:00`, name: i === 4 ? "الاسم المحفوظ" : "", n: i - 1, net: 12.5 * i })) }, async ({ page, T, go, shot, posts, errs }) => {

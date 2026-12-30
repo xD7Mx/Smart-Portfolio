@@ -55,6 +55,7 @@ BR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
+PG.ARCHIVED = None                                                   # ‏D1232: الخططُ في الأرشيف — وهنا تُمتحن آليّتُها، والبوّابةُ كما تُنشر في gate_d1185.py
 SS.LOOK_S = 0
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 _f = src("scripts/audit/fast_d1154.py")
@@ -238,7 +239,7 @@ check(b["value"] == BU.total(c) and b["start"] == 250 and b["rate"] == [1.4, 3.9
 RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job, one = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")], sch[sch.index("async def _buy_plan"):sch.index("async def _big_plan")]
-check(job.index("await _big_plan()") < job.index("await _buy_plan()") < job.index('_saqr_plans("night")') and "BU.tick()" in one and one.count("try:") == 1 and '"buy": BU.view()' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
+check(job.index("await _big_plan()") < job.index("await _buy_plan()") < job.index('_saqr_plans("night")') and "BU.tick()" in one and one.count("try:") == 1 and '"buy": PG.seen(BU.view(), BU.KEY)' in src("backend/app/services/saqr_trader.py"), "٦ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
 check('buy: { name: "عقد المؤشر المفرد"' in ui and "d.buy && <Buy" in ui and ts.count("buy?: BigView") == 2, "٦ ولها لوحةٌ في الموضعين")
 
 # ٧

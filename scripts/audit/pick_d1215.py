@@ -41,6 +41,7 @@ from app.services import saqr_rebound as RB         # noqa: E402
 from app.services import saqr_trader as T           # noqa: E402
 
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
+PG.ARCHIVED = None                                                   # ‏D1232: الخططُ في الأرشيف — وهنا تُمتحن آليّتُها، والبوّابةُ كما تُنشر في gate_d1185.py
 src = lambda p: (ROOT / p).read_text(encoding="utf-8")                # noqa: E731
 go = asyncio.run
 FILE = os.path.join(_SB, "saqr", "picks.json")
@@ -210,12 +211,11 @@ sch = src("backend/app/scheduler/scheduler.py")
 one = sch[sch.index("async def _pick("):sch.index("async def _hunt(")]
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
 check(job.index('_saqr_plans("night")') < job.index("await _pick()") < job.index('_saqr_lab("auction")') and one.count("try:") == 1 and "PK.tick()" in one and "except Exception" in one, "٦ بعد قرار الخطط في دقائق الإغلاق، في محاولةٍ مستقلّة")
-keep = PK.view
-us, sa = T._path_view({"market": "us"}), T._path_view({"market": "sa"})
-PK.view = lambda: 1 / 0
-broken = T._path_view({"market": "us"})
-PK.view = keep
-check(set(us) == {"pick"} and sa == {} and broken == {} and "**_path_view(st)" in src("backend/app/services/saqr_trader.py"), "٦ للأمريكيّ وحدَه، وتعثّرُ قراءته يُسقط لوحتَه لا الشاشة")
+fresh()
+PG.ARCHIVED = "2026-12-30"
+minutes(D0, "15:55", "15:58")
+PG.ARCHIVED = None
+check(PK.load()["rows"] == [] and "pick" not in T._path_view({"market": "us"}), "٦ ‏D1232 والخططُ في الأرشيف ⇐ لا ترشيحَ جديداً، ولا بطاقةَ ترشيحٍ في الشاشة: البطاقةُ لما اشتُري", PK.load()["rows"])
 
 # ٧
 gone = [str(p.relative_to(ROOT)) for d in ("backend/app", "frontend/src") for p in (ROOT / d).rglob("*") if p.suffix in (".py", ".ts", ".tsx", ".css") and ("saqr_ready" in (t := p.read_text(encoding="utf-8")) or "الجاهزية للحساب الأساسي" in t)]

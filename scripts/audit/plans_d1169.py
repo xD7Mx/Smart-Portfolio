@@ -101,6 +101,6 @@ check(PL.view() is None, "٧ ولا تظهر على الحساب الأساسي�
 tr = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
 ui = "".join((ROOT / f"frontend/src/components/saqr/{f}.tsx").read_text(encoding="utf-8") for f in ("SaqrBroker", "SaqrPlans"))
 names = ui[ui.index("const PLAN:"):ui.index("function Plans(")]
-check('"plans": PL.view()' in tr and "sl?.plans && <Plans" in ui and all(re.search(rf"^  {r['key']}: \{{ name:", names, re.M) for r in v["rows"]), "٧ وتصل شاشةَ الوسيط، ولكلّ مفتاحٍ اسمُه وأيقونتُه")
+check('"plans": PL.view()' in tr and "sl?.plans?.rows.length && <Plans d={sl.plans}" in ui and all(re.search(rf"^  {r['key']}: \{{ name:", names, re.M) for r in v["rows"]), "٧ وتصل شاشةَ الوسيط، ولكلّ مفتاحٍ اسمُه وأيقونتُه")
 
 sys.exit(fail)

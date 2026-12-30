@@ -9,7 +9,7 @@
     وجهةُ السوق في كلّ قراءةٍ تُحفظ مع أسعار العقود (‏D1226) ليُحكم عليها بسعرٍ مقروء
   ٣ وحجمُ عقدٍ لم يُتداول اليوم حجمُ أمسه — فلا يُنبَّه به
   ٤ الوقفُ المتحرّك: لا يبدأ قبل ‎+50٪، ولا ينزل عن ‎+20٪، ويخرج بطلب السوق أوّلَ قراءةٍ تبلغ حدَّه — والتنبيهُ الذي لم يُتابَع من أوّله لا نتيجةَ له
-  ٥ واللوحةُ: وقتُ آخر قراءة، وقيمةُ كلّ جهة، وما ثمنُه في حصّة الصفقة وحدَه، وكم ربح من المحسوم
+  ٥ واللوحةُ: وقتُ آخر قراءة، وجهةُ السوق من ‏market_side وحدَها (‏D1232 — حارسُها ‏day_d1232)، وقيمةُ كلّ جهة، وما ثمنُه في حصّة الصفقة وحدَه، وكم ربح من المحسوم
   ٦ وميلُ العقود القائمة قرب السعر من لقطة اليوم، وبلا لقطةٍ لا رقم
   ٧ والموعدُ في الجلسة الأمريكية بين دورتَي الراصد، والحدُّ من رصيد محفظة صقر بحصّة الصفقة نفسِها
 
@@ -33,6 +33,7 @@ _SB = tempfile.mkdtemp(prefix="sp_d1222_")
 os.environ["SP_STATE_DIR"] = _SB
 os.environ["LASTGOOD_PATH"] = os.path.join(_SB, "lastgood.json")
 from app.services import broker_big as BG           # noqa: E402
+from app.services import market_side as MS          # noqa: E402
 from app.services import oi_snapshot as SN          # noqa: E402
 from app.services import opt_tape as OT             # noqa: E402
 from app.services import options_chain as OC        # noqa: E402
@@ -199,22 +200,23 @@ go(U.run(light=True))
 at("11:27")
 BIDS["NVDAP10000"] = 1.20
 go(U.run(light=True))
+SEEN, MS_VIEW = {"word": "put", "up": 10, "n": 37}, MS.view
+MS.view = lambda now: {**SEEN, "for": now}
 v = U.today(cap=1.10)
+MS.view = MS_VIEW
 al = {x["contract"]: x for x in U.load()["alerts"]}
-check(v["date"] == "2026-12-29" and v["at"] == U.load()["at"] and U._now().strftime("%H:%M") in v["at"] and v["cap"] == 1.10 and v["side"]["n"] == n and v["side"]["up"] == 2 and v["side"]["hit"][1] == "put",
-      "٥ وقتُ آخر قراءةٍ وجهةُ السوق منها", {k: v[k] for k in ("date", "at", "cap", "side")})
+check(v["date"] == "2026-12-29" and v["at"] == U.load()["at"] and U._now().strftime("%H:%M") in v["at"] and v["cap"] == 1.10 and v["side"] == {**SEEN, "for": U._now()} and U.load()["side"]["hit"][1] == "put",
+      "٥ وقتُ آخر قراءةٍ، وجهةُ السوق كما تقرؤها ‏market_side — واتفاقُ الشركات يبقى مسجَّلاً للقياس", {k: v[k] for k in ("date", "at", "cap", "side")})
 want = sorted((c for c in ("NVDAP10000", "TSLAP10010", "METAP10001")), key=lambda c: -al[c]["prem"])
 check([x["contract"] for x in v["put"]["rows"]] == want and v["put"]["n"] == 3 and [x["contract"] for x in v["put"]["best"]] == ["NVDAP10000"] and v["put"]["fit"] == 1 and v["call"]["fit"] == 1 and v["put"]["prem"] == sum(al[c]["prem"] for c in want)
       and v["put"]["won"] == [1, 1] and v["put"]["best"][0]["tr"] == {"state": "out", "pct": round((1.2 / al["NVDAP10000"]["entry"] - 1) * 100, 1)}, "٥ب المناسبُ ما ثمنُه في الحدّ وحدَه، والأعلى قيمةً أوّلاً، والمحسومُ بالوقف يُعدّ", v["put"])
 free = U.today()
 check(free["put"]["fit"] == 3 and free["cap"] is None and U.today(1, cap=.01)["put"]["best"] == [], "٥ج وبلا رصيدٍ يُعرض الكلّ، وبحدٍّ لا يكفي لا شيء")
 s = U.load()
-s["side"]["date"] = "2026-12-28"
-U.save(s)
-check(U.today()["side"] is None, "٥د وجهةُ أمسِ لا تُعرض لليوم")
+check(U.today()["side"] is None, "٥د وما لم تُقرأ الجهةُ فلا كلمةَ مختلَقة")
 
-# ٥هـ ‏D1228: عقدٌ رمزُه نفسُه ضدّ اتجاهه ليس من الأعلى، والجهةُ يُقال ميلُها قبل أن تتأكّد
-s["side"]["date"], day = "2026-12-29", "2026-12-29"
+# ٥هـ ‏D1228: عقدٌ رمزُه نفسُه ضدّ اتجاهه ليس من الأعلى
+day = "2026-12-29"
 mv = dict(s["own"]["v"])
 U.save(s)
 was = U.today()
@@ -228,9 +230,7 @@ names = lambda v, k="best": [x["contract"] for x in v["put"][k]]                
 check(s["side"]["date"] == day and mv["NVDA"] < 0 and "NVDAP10000" in names(was) and "NVDAP10000" not in names(now_) and "NVDAP10000" in names(now_, "rows") and now_["put"]["go"] == was["put"]["go"] - 1 and now_["put"]["fit"] == was["put"]["fit"]
       and next(x["mv"] for x in now_["put"]["rows"] if x["contract"] == "NVDAP10000") == .17 and len(names(old)) == old["put"]["fit"], "٥هـ بيعُ رمزٍ فوق افتتاحه يخرج من الأعلى ويبقى في القائمة، وحركةُ أمسِ لا يُحكم بها", (names(was), names(now_)))
 check(all("mv" in x for x in al.values() if x.get("src", "live") == "live" and x["date"] == day) and al["NVDAP10000"]["mv"] < 0, "٥هـ وحركةُ الرمز ساعةَ التنبيه محفوظةٌ معه ليُقاس عليها", {c: x.get("mv") for c, x in al.items()})
-check([U.lean(8, 37), U.lean(33, 37), U.lean(18, 37), U.lean(23, 37), U.lean(22, 37)] == ["put", "call", None, "call", None] and was["side"]["to"] == "put" and was["side"]["need"] == 85 and was["side"]["odds"] == list(U.ODDS) and was["side"]["wait"] is True, "٥هـ والميلُ يُقال من 60٪ وتأكّدُه عند 85٪", was["side"])
 at("13:36")
-check(U.today()["side"]["wait"] is False, "٥هـ وبعد نافذة التأكّد لا يُنتظر")
 
 # ٦ ميلُ العقود القائمة
 day = "2026-12-29"
@@ -269,7 +269,7 @@ every = sorted(mins("job_uoa") | mins("job_uoa_light"))
 check(len(every) == 6 and all(b - a == 10 for a, b in zip(every, every[1:])) and not mins("job_uoa") & mins("job_uoa_light") and '"open"' in job and "uoa.run(light=True)" in job, "٧ قراءةٌ كلَّ عشر دقائق في الجلسة الأمريكية بين دورتَي الراصد", every)
 end = ep[ep.index("async def saqr_alerts"):ep.index('@router.get("/saqr/presession")')]
 check("BG.share(worth) * worth / 100" in end and "T.equity(T.load(\"us\"))" in end and BG.share(250.0) == .85 and BG.share(10000.0) == .10, "٧ب والحدُّ من رصيد محفظة صقر بحصّة الصفقة: 85٪ عند 250$ و10٪ عند 10,000$", (BG.share(250.0), BG.share(10000.0)))
-check(all(x in ui for x in ('data-role="radar"', "آخر تحديث", "جهة السوق اليوم", "المناسب للرصيد", "ربح بالوقف المتحرك", 'className="pulse-b"')) and '"open": q.get("regularMarketOpen")' in src("backend/app/services/options_chain.py") and OT is not None,
+check(all(x in ui for x in ('data-role="radar"', "آخر تحديث", "<h2>جهة السوق</h2>", "المناسب للرصيد", "ربح بالوقف المتحرك", 'className="pulse-b"')) and '"open": q.get("regularMarketOpen")' in src("backend/app/services/options_chain.py") and OT is not None,
       "٧ج واللوحةُ بأصناف «نبض السوق» وسعرُ الافتتاح من السلسلة نفسِها")
 print("\nالنتيجة:", "فيه ما يُصلَح ✖" if fail else "نظيف ✔")
 sys.exit(int(fail))

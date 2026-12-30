@@ -64,6 +64,7 @@ fail = 0
 exec(_f[_f.index("def check(ok"):_f.index("def walk(")] + _f[_f.index("class Account:"):_f.index("def run(A,")])       # الحسابُ الوهميُّ وتقويمُه من حارس التدفّق
 check, days_to, at, Account, ledger = (globals()[k] for k in ("check", "days_to", "at", "Account", "ledger"))
 DAY = "2026-12-14"
+PG.ARCHIVED = None                                                   # ‏D1232: الخططُ في الأرشيف — وهنا تُمتحن آليّتُها، والبوّابةُ كما تُنشر في gate_d1185.py
 SHIPPED5, PG.RECORD["firm50"] = (PG.RECORD["firm50"], dict(PG.OWNER_OK)), (59, 72, True, "H291")       # ‏D1229: وأوقف المالكُ هدفَ 50٪ (‏٩ز) — وهنا آليّتُه بإذنه الأوّل
 PG.OWNER_OK["firm50"] = "2026-12-29"
 SHIPPED, PG.RECORD["firm"] = PG.RECORD["firm"], (86, 96, True, "H281")      # ‏D1221: الخطّةُ موقوفةٌ في البوّابة (‏٨ب) — وهنا آليّتُها، وبها يشتري هدفُ 50٪

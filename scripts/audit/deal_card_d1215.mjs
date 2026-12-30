@@ -1,12 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────
-// D1215 — بطاقةُ العقد في محفظة صقر الأمريكية (المالك 2026-12-29: «ويكون شكل العقد بالمحفظة في التطبيق العقد المرشح ثم الدخول ثم
-// الخروج بنفس الشكل السابق الذي كان لدينا»):
-//  ١ «المحفظة»: ما هو مفتوحٌ ثمّ العقدُ المرشّحُ أوّلُ ما يُرى بعد القيمة، كلٌّ بخطواته الثلاث، وما بُلغ منها عليه علامتُه
-//  ٢ المرشّحُ في أحواله: يتبع السعرَ والسوقُ مفتوح · يُحدَّد في الجلسة القادمة وعند أيّ سعرٍ يُشترى · قبل عطلةٍ طويلة · كُتب واشتُري · كُتب ولم يُشترَ
-//  ٣ ومسارُ الجاهزية ليس في الشاشة: يُقال للمالك في المحادثة (‏D1216)
-//  ٤ «الصفقات»: المغلقةُ بالبطاقة نفسِها — دفعت أو لم تدفع أو بيعت — وتُفتح على تفصيلها، وما زاد على أربعٍ خلف «عرض الكل»
-//  ٥ أوامرُ الخطط بالبطاقة نفسِها ونوعُ ليلتها (‏D1214)، والترشيحاتُ السابقةُ مطويّةً على حصيلتها
-//  ٦ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ولا نصٍّ مقصوص، والحركةُ تسكن مع تقليلها
+// D1215 · D1232 — بطاقةُ الصفقة في محفظة صقر الأمريكية (المالك 2026-12-30: «بطاقة الترشيح هذه تكون للصفقات وليس للخطط عندما نشتري صفقة فيكون ١ العقد ٢ الدخول ٣ الخروج»):
+//  ١ «المحفظة»: ما هو مفتوحٌ أوّلُ ما يُرى بعد القيمة، كلٌّ بخطواته الثلاث وما بُلغ منها عليه علامتُه — ولا بطاقةَ لعقدٍ لم يُشترَ
+//  ٢ «الصفقات»: المغلقةُ بالبطاقة نفسِها — دفعت أو لم تدفع أو بيعت — وتُفتح على تفصيلها، وما زاد على أربعٍ خلف «عرض الكل»
+//  ٣ أوامرُ خطّةٍ سابقةٍ ما زال لها مركزٌ بالبطاقة نفسِها ونوعُ ليلتها (‏D1214)
+//  ٤ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ولا نصٍّ مقصوص، والحركةُ تسكن مع تقليلها
 //    node scripts/audit/deal_card_d1215.mjs        (‏SHOTS=مجلّد لحفظ الصور)
 // ─────────────────────────────────────────────────────────────────────────
 import { spawn } from "node:child_process";
@@ -37,8 +34,7 @@ const body = data => ({ status: 200, contentType: "application/json", body: JSON
 const SHOTS = process.env.SHOTS;
 const H = 3600e3, D = 864e5, now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
 const nyDay = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), day = n => new Date(now + n * D).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const OPEN = { wait: 0, skip: 0, none: 0 };                          // هذه والسوقُ مغلق، وغيرُها مفتوح
-const SES = m => ({ us: { market: "us", state: m in OPEN ? "closed" : "open", label: "", detail: "", next: iso(now + 2 * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
+const SES = m => ({ us: { market: "us", state: "open", label: "", detail: "", next: iso(now + 2 * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
 const PAIR = { id: "r1", kind: "option", name: "عند 7,370 فأعلى", contract: "XSP 2026-12-30 737/736P", symbol: "S&P 500", type: "range", strike: null, expiry: "2026-12-30", qty: 1, entry_px: 0.82, cost: 84.4, opened: "2026-12-29T20:56:00+00:00", stop: 0, peak: 0.9, bid: 0.9, S: 7412.3,
   why: [], src: "saqr", auto: true, managed: true, rng: true, sides: [{ right: "C", k: 737, px: 0.82, w: 1 }], win: 15.6, loss: -84.4, close: "2026-12-30T21:00:00+00:00", value: 90, pl: 5.6, pl_pct: 6.6, bk: { state: "held", fill_px: 0.82 } };
 const DIP = { id: "d1", kind: "stock", contract: "TQQQ", symbol: "TQQQ", type: "stock", strike: null, expiry: null, qty: 3, entry_px: 49.42, cost: 148.26, opened: iso(now - 2 * D), stop: 0, peak: 52, bid: 51.88, ask: 51.9, S: 51.89,
@@ -47,16 +43,11 @@ const done = (p, x) => ({ ...p, id: "c" + x.closed, fee_in: 2.4, fee_out: 0, rea
 const CLOSED = [done(PAIR, { closed: "2026-12-30T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 15.6, pl_pct: 18.5 }), done(PAIR, { expiry: "2026-12-24", opened: "2026-12-23T20:56:00+00:00", closed: "2026-12-24T18:00:00+00:00", exit_px: 0, proceeds: 0, pl: -84.4, pl_pct: -100, reason_ar: "أُغلق S&P 500 عند 7,312.40 دون الحد الأدنى." }),
   done(DIP, { closed: "2026-12-22T21:00:00+00:00", exit_px: 51.2, proceeds: 153.6, pl: 5.34, pl_pct: 3.6, reason: "dip", reason_ar: "ارتدّ والمركز رابح" }), done(PAIR, { closed: "2026-12-21T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 15.6, pl_pct: 18.5 }), done(PAIR, { closed: "2026-12-18T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 12.1, pl_pct: 13.8 })];
 const night = (date, exp, k, o = {}) => ({ date, exp, k, w: 0, qty: 1, state: "done", px: 0.9, paid: 100, pl: 7.71, kind: "strong", ...o });
-const row = (date, exp, k, o = {}) => ({ date, exp, k, px: 7418.97, at: `${date}T20:56:00+00:00`, kind: null, close: 7431.2, ok: true, buy: null, ...o });
-const PAST = [row("2026-12-23", "2026-12-24", 7330, { close: 7312.4, ok: false, kind: "dip", buy: night("2026-12-23", "2026-12-24", 7330, { paid: 0, pl: -92.29, kind: "dip" }) }), row("2026-12-22", "2026-12-23", 7280), row("2026-12-21", "2026-12-22", 7260, { kind: "strong", buy: night("2026-12-21", "2026-12-22", 7260) })];
-const TOP = { bought: row(nyDay, day(1), 7360, { close: null, ok: null, kind: "dip", buy: night(nyDay, day(1), 7360, { state: "held", paid: null, pl: null, kind: "dip" }) }), none: row(nyDay, day(1), 7320, { close: null, ok: null }) };
-const PICK = m => ({ n: 3, ok: 2, need: 10, test: { strong: [93, 95], dip: [90, 96] }, rows: [...(TOP[m] ? [TOP[m]] : []), ...PAST] });
-const rngM = m => { const b = { date: nyDay, at: iso(now - 3e5), err: null, px: 7412.3, line: 7430.93, avg: 7105.1, top: 7430.93, next: null, last: null, order: null };
-  if (m === "wait" || m === "skip") return { ...b, date: day(-1), next: { from: day(-1), date: nyDay, skip: m === "skip", at: "23:55", px: b.px, line: b.line, avg: b.avg, top: b.top, weak: 30 } };
-  return m === "soon" ? { ...b, soon: { k: 736, est: 0.9, kind: "strong" }, weak: null } : m === "hold" ? { ...b, soon: { k: 733, est: 0.9, kind: null }, weak: 30 } : b; };
+const HELD = night(nyDay, day(1), 7360, { state: "held", paid: null, pl: null, kind: "dip" });
+const RNG = { date: nyDay, at: iso(now - 3e5), err: null, px: 7412.3, line: 7430.93, avg: 7105.1, top: 7430.93, next: null, last: null, order: null };
 const goal = (pct, was, next, x = {}) => ({ pct, was, next, value: 325, left: 70, ...x });
 const BUY = { n: 1, value: 165.42, start: 250, goal: 1000, share: 0.85, rate: [1.4, 3.9], on: true, why: null, week: -7.8, pct: -33.8, weeks: [], past: [],
-  rows: [TOP.bought.buy, PAST[0].buy, PAST[2].buy, night("2026-12-18", "2026-12-21", 7240, { state: "missed", px: null, paid: null, pl: null })] };
+  rows: [HELD, night("2026-12-23", "2026-12-24", 7330, { paid: 0, pl: -92.29, kind: "dip" }), night("2026-12-21", "2026-12-22", 7260), night("2026-12-18", "2026-12-21", 7240, { state: "missed", px: null, paid: null, pl: null })] };
 const plan = (key, value) => ({ key, value, pl: +(value - 250).toFixed(2), n: 1, wins: 1, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0 });
 const ST = m => {
   const pos = m === "hold" ? [PAIR, DIP] : [], cash = 262.4, eq = +(cash + pos.reduce((a, p) => a + p.value, 0)).toFixed(2);
@@ -64,8 +55,8 @@ const ST = m => {
     today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-17T19:00", 250], ["2026-12-21T20:45", 258], ["2026-12-28T20:00", 262.4]], signals: [], gates: [], log: [],
     settings: { per_trade: 250, mode: "balanced", auto: false, dip: true, rng: true, broker: true }, orders: [], day: null, session: null, last_cycle: iso(now - 3e5), last_check: iso(now - 3e5), health: {}, broker: { linked: false, name: "IBKR" }, runs: [], running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
     rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [150, 430], tiers: [[500, 0.5, 2]] }, path_caps: { dip: { full: 200, mode: "scale" }, rng: { full: 400, mode: "gate" } },
-    dip: { date: nyDay, at: iso(now - 3e5), next_at: "23:50", done: false, err: null, why: "", idx: { QQQ: { px: 677.21, avg: 640, gap: -1.5, up: true, buy_at: 662.1, fund: "TQQQ" }, SPY: { px: 741.2, avg: 710, gap: -0.7, up: true, buy_at: 731.9, fund: "UPRO" } }, next: null, order: null }, rng: rngM(m),
-    pick: PICK(m), weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: 3.1, pl: 7.7 }, { from: "2026-12-21", to: "2026-12-25", pct: 1.8, pl: 4.6, now: true }],
+    dip: { date: nyDay, at: iso(now - 3e5), next_at: "23:50", done: false, err: null, why: "", idx: { QQQ: { px: 677.21, avg: 640, gap: -1.5, up: true, buy_at: 662.1, fund: "TQQQ" }, SPY: { px: 741.2, avg: 710, gap: -0.7, up: true, buy_at: 731.9, fund: "UPRO" } }, next: null, order: null }, rng: RNG,
+    weeks: [{ from: "2026-12-14", to: "2026-12-18", pct: 3.1, pl: 7.7 }, { from: "2026-12-21", to: "2026-12-25", pct: 1.8, pl: 4.6, now: true }],
     goals: { total: goal(5, 0, 30, { steps: [30, 50, 100, 200, 300, 500] }), week: goal(1.8, 0, 10, { value: 275, left: 12.6 }), month: goal(5, 0, 8, { value: 270, left: 7.6 }), day: { pct: null, was: 0, next: 30, n: 0, open: false } },
     plans: { plans: { start: 250, goal: 1000, rows: [plan("own", eq), plan("buy", 165.42)] }, big: null, buy: BUY, weekly: null, fast: null, cvd: null, flow_put: null, hunt: null } };
 };
@@ -88,7 +79,7 @@ async function scene({ vp, theme, mode, still = false }, fn) {
     return r.fulfill(body([]));
   });
   await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 40000 }).catch(() => {});
-  await page.waitForSelector('[data-role="su-pick"]', { timeout: 30000, state: "attached" }).catch(() => {});
+  await page.waitForSelector('[data-role="su-contracts"]', { timeout: 30000, state: "attached" }).catch(() => {});
   await page.evaluate(x => { const el = document.documentElement; el.classList.toggle("light", x === "light"); el.classList.toggle("dark", x === "dark"); }, theme);
   await sleep(900);
   const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(650); };
@@ -124,13 +115,12 @@ async function full([label, vp, theme, still]) {
   await scene({ vp, theme, mode: "hold", still }, async ({ page, go, shot, errs }) => {
     const kids = await page.evaluate(() => [...document.querySelector('[data-role="su-home"]').children].map(e => e.dataset.role)), c = await cards(page, '[data-role="su-contracts"] > article');
     await shot("home"); await shot("contracts", '[data-role="su-contracts"]');
-    say(kids.slice(0, 2).join() === "su-val,su-contracts" && !kids.includes("su-ready") && c.map(x => x.role).join() === "su-pos,su-pos,su-pick" && c.every(okCard) && c[0].checks === "110" && c[0].name === "S&P 500مفتوحة" && c[0].end === "+6.6%+$5.60" && c[0].tone === "pos"
-        && c[0].steps.join(" ") === "done|الترشيح|عند 7,370 فأعلى|إغلاق المؤشر done|الدخول|عقدان معاً|29 ديسمبر الكلفة $84.40 now|الخروج|بإغلاق 30 ديسمبر|ربح +$15.60 أو خسارة -$84.40"
-        && c[1].steps.join(" ") === "done|الترشيح|هبوط QQQ|والسوق صاعد done|الدخول|3 أسهم بسعر 49.42|" + c[1].steps[1].split("|")[3] + " now|الخروج|عند الارتداد|والمركز رابح" && /الكلفة \$148\.26 الدفعة 1 من 4$/.test(c[1].steps[1])
-        && c[2].steps[0] === "now|الترشيح|عند 7,330 فأعلى|يتبع السعر حتى القرار" && c[2].name === "S&P 500مرشّح" && c[2].end === "",
-      `${label}: ١ «المحفظة»: المفتوحُ ثمّ المرشّحُ بعد القيمة، كلٌّ بخطواته الثلاث وما بُلغ منها`, JSON.stringify({ kids, c }).slice(0, 1500));
+    say(kids.slice(0, 2).join() === "su-val,su-contracts" && !kids.includes("su-ready") && c.map(x => x.role).join() === "su-pos,su-pos" && !(await page.locator('[data-role="su-pick"]').count()) && c.every(okCard) && c[0].checks === "110" && c[0].name === "S&P 500مفتوحة" && c[0].end === "+6.6%+$5.60" && c[0].tone === "pos"
+        && c[0].steps.join(" ") === "done|العقد|عند 7,370 فأعلى|إغلاق المؤشر done|الدخول|عقدان معاً|29 ديسمبر الكلفة $84.40 now|الخروج|بإغلاق 30 ديسمبر|ربح +$15.60 أو خسارة -$84.40"
+        && c[1].steps.join(" ") === "done|العقد|هبوط QQQ|والسوق صاعد done|الدخول|3 أسهم بسعر 49.42|" + c[1].steps[1].split("|")[3] + " now|الخروج|عند الارتداد|والمركز رابح" && /الكلفة \$148\.26 الدفعة 1 من 4$/.test(c[1].steps[1]),
+      `${label}: ١ «المحفظة»: المفتوحُ بعد القيمة بخطواته الثلاث وما بُلغ منها، ولا بطاقةَ لعقدٍ لم يُشترَ`, JSON.stringify({ kids, c }).slice(0, 1500));
     const fits = [await fit(page)];
-    /* ٤ */
+    /* ٢ */
     await go("trade");
     const first = await page.evaluate(() => [...document.querySelector('[data-role="su-trades"]').children].map(e => e.dataset.role)), shut = await cards(page, '[data-role="su-closed"] article'), h0 = await page.evaluate(() => Math.round(document.querySelector('[data-role="su-closed-det"]').getBoundingClientRect().height));
     await page.locator('[data-role="su-closed-row"]').first().click(); await sleep(600);
@@ -139,39 +129,24 @@ async function full([label, vp, theme, still]) {
     const manage = await page.locator('[data-role="su-pos"] [data-role="su-manage"]').count(), nowRow = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-pos-now"]')].map(e => e.textContent.replace(/\s+/g, " ").trim()));
     await page.locator('[data-role="su-closed-all"]').click(); await sleep(300);
     const all = await page.locator('[data-role="su-closed"] article').count();
-    say(first.slice(0, 4).join() === "su-open,su-pick,su-radar,su-watch" && shut.length === 4 && all === 5 && shut.every(okCard) && shut.every(x => x.checks === "111" && /مغلقة$/.test(x.name)) && shut[0].steps[2] === "done|الخروج|دفع $100.00|بإغلاق 30 ديسمبر" && shut[0].tone === "pos" && shut[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && shut[1].tone === "neg" && shut[1].end === "-100.0%-$84.40"
+    say(first.slice(0, 3).join() === "su-radar,su-open,su-watch" && shut.length === 4 && all === 5 && shut.every(okCard) && shut.every(x => x.checks === "111" && /مغلقة$/.test(x.name)) && shut[0].steps[2] === "done|الخروج|دفع $100.00|بإغلاق 30 ديسمبر" && shut[0].tone === "pos" && shut[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && shut[1].tone === "neg" && shut[1].end === "-100.0%-$84.40"
         && shut[2].steps[2] === "done|الخروج|بيع بسعر 51.20|23 ديسمبر ارتدّ والمركز رابح" && h0 <= 1 && det.h > 60 && /العمولات\s*\$2\.40/.test(det.t) && /نُفّذت في IBKR/.test(det.t) && manage === 1 && /القيمة الآن\$90\.00/.test(nowRow[0]) && /يُحسم/.test(nowRow[0]) && /السعر الآن51\.88/.test(nowRow[1]),
-      `${label}: ٤ «الصفقات»: المغلقةُ بالبطاقة نفسِها دفعت أو لم تدفع أو بيعت، وتُفتح على تفصيلها، والخامسةُ خلف «عرض الكل»`, JSON.stringify({ first, shut: shut.map(x => x.steps[2] + x.end), h0, det, manage, nowRow, all }).slice(0, 1400));
-    /* ٥ */
-    const f0 = await page.evaluate(() => document.querySelector('[data-role="su-picks"] .su-fold-h').textContent.replace(/\s+/g, " ").trim());
-    await page.locator('[data-role="su-picks-open"]').click(); await page.locator('[data-role="sup-buy-open"]').click(); await sleep(650);
-    const p = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-picks"] .bk-row')].map(r => r.dataset.ok + "|" + r.textContent.replace(/\s+/g, " ").trim())), n = await cards(page, '[data-role="sup-buys"] article'), say2 = await page.evaluate(() => document.querySelector('[data-role="sup-buy"] .su-exit').textContent.replace(/\s+/g, " "));
-    fits.push(await fit(page)); await shot("picks", '[data-role="su-picks"]'); await shot("nights", '[data-role="sup-buy"]');
-    say(f0 === "الترشيحات قبل الجلساتأصاب 2 من 3" && p.length === 3 && /^0\|S&P 500 عند 7,330 فأعلىجلسة 24 ديسمبر · كُتب .+ · اشتراه صقرلم يُصبأغلق 7,312\.40$/.test(p[0]) && /^1\|.*بلا شراءأصابأغلق 7,431\.20$/.test(p[1])
-        && n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|الترشيح|عند 7,360 فأعلى|بعد تراجع السوق" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "بانتظار الحسم"
+      `${label}: ٢ «الصفقات»: المغلقةُ بالبطاقة نفسِها دفعت أو لم تدفع أو بيعت، وتُفتح على تفصيلها، والخامسةُ خلف «عرض الكل»`, JSON.stringify({ first, shut: shut.map(x => x.steps[2] + x.end), h0, det, manage, nowRow, all }).slice(0, 1400));
+    /* ٣ */
+    await page.locator('[data-role="sup-buy-open"]').click(); await sleep(650);
+    const n = await cards(page, '[data-role="sup-buys"] article'), say2 = await page.evaluate(() => document.querySelector('[data-role="sup-buy"] .su-exit').textContent.replace(/\s+/g, " "));
+    fits.push(await fit(page)); await shot("nights", '[data-role="sup-buy"]');
+    say(n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|العقد|عند 7,360 فأعلى|بعد تراجع السوق" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "بانتظار الحسم"
         && n[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && n[2].steps[0].endsWith("|ليلة إشارة") && n[2].steps[2].startsWith("done|الخروج|دفع $100.00") && n[3].steps[1] === "next|الدخول|لم يُشترَ|18 ديسمبر" && n[3].checks === "100" && /وعقداً واحداً إذا تراجع السوق الصاعد ونزلت قوته دون 30\./.test(say2),
-      `${label}: ٥ أوامرُ الخطّة بالبطاقة نفسِها ونوعُ ليلتها، والترشيحاتُ السابقةُ على حصيلتها`, JSON.stringify({ f0, p, n: n.map(x => [x.checks, x.end, ...x.steps]), say2 }).slice(0, 1900));
+      `${label}: ٣ أوامرُ الخطّة بالبطاقة نفسِها ونوعُ ليلتها`, JSON.stringify({ n: n.map(x => [x.checks, x.end, ...x.steps]), say2 }).slice(0, 1900));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-pos")).animationName + getComputedStyle(document.querySelector(".sj-dot")).transitionDuration) : "";
-    say(fits.every(okFit) && !errs.length && (!still || rest === "none0s"), `${label}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ولا نصٍّ مقصوص${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ fits, rest, e: errs[0] }));
+    say(fits.every(okFit) && !errs.length && (!still || rest === "none0s"), `${label}: ٤ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيضٍ ولا نصٍّ مقصوص${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ fits, rest, e: errs[0] }));
   });
 }
-/* ٢ */
-const MODES = [
-  ["soon", c => c.name === "S&P 500مرشّح" && c.end === "93–95%نجاح الاختبار" && c.steps[0] === "now|الترشيح|عند 7,360 فأعلى|يتبع السعر حتى القرار" && /^next\|الدخول\|القرار \d\d:\d\d\|عند 7,431 فأعلى$/.test(c.steps[1]) && c.steps[2] === "next|الخروج|بإغلاق الجلسة التالية|دون أمر بيع", "والسوقُ مفتوح ⇐ حدُّه يتبع السعر، ومعه نجاحُ نوع ليلته ووقتُ القرار"],
-  ["wait", c => /^يُشترى في جلسة /.test(c.note) && c.end === "" && c.steps[0] === "now|الترشيح|يُحدَّد في الجلسة|" && c.steps[1] === "next|الدخول|القرار 23:55|عند 7,431 فأعلى، أو قوة السوق دون 30" && c.name === "S&P 500مرشّح", "والسوقُ مغلق ⇐ وقتُ القرار القادم وما يُشترى عنده: سعرُ الإشارة وقوّةُ السوق (‏D1219)"],
-  ["skip", c => c.steps[0] === "now|الترشيح|لا ترشيح|قبل عطلة طويلة" && c.steps[1] === "next|الدخول|لا شراء|", "قبل عطلةٍ طويلة ⇐ لا ترشيحَ ولا شراء"],
-  ["bought", c => c.state === "held" && c.name === "S&P 500مفتوحة" && c.checks === "110" && c.end === "90–96%نجاح الاختبار" && /^done\|الترشيح\|عند 7,360 فأعلى\|كُتب /.test(c.steps[0]) && c.steps[1] === "done|الدخول|عقد واحد|الكلفة المحسوبة $90.00" && /^now\|الخروج\|بإغلاق .+\|دون أمر بيع$/.test(c.steps[2]), "كُتب واشتُري ⇐ خطوتاه تمّتا وينتظر الإغلاق"],
-  ["none", c => c.state === "none" && c.name === "S&P 500بلا شراء" && c.checks === "100" && c.steps[1] === "next|الدخول|بلا شراء|لا إشارة شراء الليلة" && /\|ويُقاس الترشيح$/.test(c.steps[2]) && c.end === "", "كُتب بلا إشارة ⇐ لا شراء، ويُقاس الترشيح"],
-];
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
 await full(["الجوال · داكن", PHONE, "dark"]);
 await pool(3, [
   () => full(["الحاسوب · فاتح", DESK, "light"]), () => full(["الجوال · فاتح", SMALL, "light", true]), () => full(["الحاسوب · داكن", DESK, "dark"]),
-  ...MODES.map(([mode, ok, l], i) => () => scene({ vp: i % 2 ? PHONE : SMALL, theme: i % 2 ? "light" : "dark", mode }, async ({ page, go, shot, errs }) => {
-    const c = await cards(page, '[data-role="su-pick"]'), m = await fit(page); await shot("pick-" + mode, '[data-role="su-pick"]');
-    await go("trade"); const t = await cards(page, '[data-role="su-pick"]');
-    say(c.length === 1 && okCard(c[0]) && ok(c[0]) && JSON.stringify(t) === JSON.stringify(c) && okFit(m) && !errs.length, `٢ المرشّحُ «${mode}»: ${l} — والبطاقةُ واحدةٌ في التبويبين`, JSON.stringify({ c, m, e: errs[0] }).slice(0, 900));
-  })),
 ]);
 await browser.close(); stop();
 process.exit(fail);

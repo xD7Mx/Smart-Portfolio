@@ -16,7 +16,7 @@ import os
 import re
 from datetime import date, datetime, time, timedelta, timezone
 
-PATH_AR = {"dip": "الارتداد", "rng": "النطاق اليومي", "fwd": "التدفق", "gap": "الفجوة", "trend": "الاتجاه", "vol": "زخم الحجم"}
+PATH_AR = {"dip": "الارتداد", "rng": "النطاق اليومي", "fwd": "المضاربة اليومية", "gap": "الفجوة", "trend": "الاتجاه", "vol": "زخم الحجم"}
 
 
 # ══ الحساب ══

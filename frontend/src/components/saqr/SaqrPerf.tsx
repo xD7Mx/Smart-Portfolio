@@ -5,7 +5,7 @@ import { money, smoney, spct, tone, type SaqrState, type SPos, type SClosed } fr
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 
 type PathKey = "dip" | "rng" | "trend" | "fwd" | "gap" | "vol" | "hi52" | "other";
-export const PATH_NAMES: Record<PathKey, string> = { dip: "مسار الارتداد", rng: "النطاق اليومي", trend: "قاعدة الاتّجاه", fwd: "مسار التدفّق", gap: "مسار الفجوة", vol: "زخم الحجم", hi52: "مسار القمّة السنوية", other: "أوامر المالك وغيرها" };
+export const PATH_NAMES: Record<PathKey, string> = { dip: "مسار الارتداد", rng: "النطاق اليومي", trend: "قاعدة الاتّجاه", fwd: "المضاربة اليومية", gap: "مسار الفجوة", vol: "زخم الحجم", hi52: "مسار القمّة السنوية", other: "أوامر المالك وغيرها" };
 export const pathOf = (p: SPos | SClosed): PathKey => (p.dip ? "dip" : p.rng ? "rng" : p.vol ? "vol" : p.fwd ? "fwd" : p.gap ? "gap" : p.trend ? "trend" : p.hi52 ? "hi52" : "other");   // ‏D1077
 
 function Curve({ pts }: { pts: [string, number][] }) {

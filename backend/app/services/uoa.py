@@ -641,15 +641,14 @@ def today(n: int = 10, cap: float | None = None) -> dict:
     """‏D1114 (المالك 2026-12-22: «وين التنبيهات وين الراصد»): تنبيهاتُ آخر يومٍ رصده الراصدُ حيّاً — عددُها بجهتيها وكم بلغ الضعفَ منها،
     وأعلاها قيمةً في كلّ جهةٍ بسعر تنبيهه وسعره الآن وأعلى ما بلغه. قراءةٌ خفيفةٌ للوحة «الصفقات».
     ‏D1222: ومعها جهةُ السوق (‏side) ووقتُ آخر قراءة، وما يتّسع له الرصيد (‏fit: ثمنُ العقد لا يجاوز ‏cap)، وما ربح بالوقف المتحرّك من المحسوم (‏won).
-    ‏D1228: والأعلى (‏best) ما اتّسع له الرصيدُ ورمزُه نفسُه في اتجاه عقده الآن (‏go)، والجهةُ التي يميل إليها السوقُ قبل أن تتأكّد (‏to)."""
+    ‏D1228: والأعلى (‏best) ما اتّسع له الرصيدُ ورمزُه نفسُه في اتجاه عقده الآن (‏go).
+    ‏D1232 (المالك 2026-12-30): والجهةُ (‏side) من قارئ جهة السوق كلَّ دقيقة (‏market_side) — وقراءةُ الشركات وحدها (‏agree) تبقى في الدفتر للقياس."""
+    from app.services import market_side as MS
     from app.services.market_session import NY
     d = load()
     al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("entry") and a.get("date")]
     day = max((a["date"] for a in al), default=None)
-    x = d.get("side") or {}
-    out = {"date": day, "at": d.get("at"), "cap": cap,
-           "side": {"up": x["rows"][-1][1], "n": x["rows"][-1][2], "hit": x.get("hit"), "lean": x.get("lean"), "to": lean(*x["rows"][-1][1:]), "need": round(100 * AGREE), "odds": list(ODDS),
-                    "wait": _now().astimezone(NY).date().isoformat() == day and _now().astimezone(NY).strftime("%H:%M") <= AGREE_AT[1]} if day and x.get("date") == day and x.get("rows") else None}
+    out = {"date": day, "at": d.get("at"), "cap": cap, "side": MS.view(_now())}
     mv = (d.get("own") or {}).get("v") or {} if day and (d.get("own") or {}).get("date") == day else {}
 
     def lite(a: dict) -> dict:

@@ -49,6 +49,8 @@ BR = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BR)
 NY, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 settings.IBKR_BRIDGE_TOKEN = "t0k"
+from app.services import plan_gate as PG             # noqa: E402
+PG.ARCHIVED = None                                                   # ‏D1232: الخططُ في الأرشيف — وهنا يُمتحن اجتماعُ أوامرها إن عادت، والبوّابةُ كما تُنشر في gate_d1185.py
 DAY, NOW = "2026-12-29", [dt.datetime(2026, 12, 29, 15, 0, tzinfo=UTC)]
 _real, fail = asyncio.sleep, 0
 

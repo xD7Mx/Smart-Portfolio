@@ -1,0 +1,366 @@
+"""‏D1232 — المضاربةُ اليومية: عقدٌ واحدٌ في اليوم في جهة السوق، يُنفَّذ في الحساب التجريبيّ ويُسجَّل في محفظة صقر بتنفيذه نفسِه.
+
+المالك 2026-12-30: «دعنا نطبق المضاربة اليومي بدون اختبار ولكن الأهم أن تكون اختيارات الراصد في الاتجاه الصحيح ولنرى ما سيحدث»،
+و«خلي التدفق يعرف وجهة السوق من خلالها حتى لا يختار اتجاهاً خاطئاً»، و«أريد تطابقاً بين محفظة صقر والحساب التجريبي حتى يكون العمل موحداً».
+
+- متى: جهةُ السوق (‏market_side) ثابتةٌ عشرَ دقائق بين 10:30 و14:30. وإلا فلا عقدَ في يومه.
+- العقد: من تنبيهات الراصد في تلك الجهة ما يتّسع له الرصيد — صندوقا SPY وQQQ أوّلاً ثمّ الشركاتُ بالأعلى قيمة، ورمزُه نفسُه في جهته —
+  ينتهي الجلسةَ القادمة فأبعد، فلا يبلغ انتهاءَه. وإن لم يكن فيها ما يناسب فعقدُ الجلسة القادمة عند سعر SPY ثمّ QQQ.
+- الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
+- الخروج في يومه: عند ربح 30٪ يُحفظ 10٪، وعند 50٪ يُحفظ 25٪، وعند 100٪ يُحفظ 60٪ من أعلى ما بلغ، ومتى انقلب السوقُ على العقد يُباع، وما بقي يُباع 15:50.
+- الطريقُ طريقُ الصيد (‏broker_hunt.follow) بدفتر أوامره، ومحفظةُ صقر تكتب ما نُفّذ بسعره وعمولته ووقته: صفقةٌ واحدةٌ في الموضعين.
+- للتجريبيّ وحدَه وبإذن المالك باسمها (‏plan_gate.OWNER_RUN)، وتقف بإيقافه صقراً أو المسارَ أو الأوامرَ أو فكّه الربط.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+import os
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+
+from app.services import broker_hunt as HU
+from app.services import broker_mirror as BM
+from app.services import market_side as MS
+from app.services import plan_gate as PG
+
+KEY = "day"
+FROM, TO = "10:30", "14:30"
+STEPS = (.30, .10, 0.0), (.50, .25, 0.0), (1.0, .50, .60)              # (عند ربح، يُحفظ ربح، أو نصيبٌ من أعلى ربح)
+OVER, WAIT, TRIES = .03, 5, 3                                          # الحدُّ فوق الثمن الآن · ومهلةُ الأمر بالدقائق · وأوامرُ اليوم على الأكثر
+AT, LAST = "15:50", 9                                                  # البيعُ المودَع عند IBKR · وما لم يُنفَّذ منه يُعاد من 15:51
+LOW, DELTA, WIDE, CHASE = .30, (.30, .70), .10, 1.25                   # أدنى ثمنٍ · وميلُ العقد · وأقصى فارقٍ · وكم صعد بعد تنبيهه
+FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
+UNREAD = "لم تصل أسعار العقود."
+_BUSY = asyncio.Lock()
+
+
+def _path() -> str:
+    d = os.path.join(os.environ.get("SP_STATE_DIR", "/app/storage"), "saqr")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, "broker_day.json")
+
+
+def load(path: str | None = None) -> dict:
+    from app.core.state_file import load_json
+    return {"rows": [], "why": None, **load_json(path or _path())}
+
+
+def save(d: dict, path: str | None = None) -> None:
+    from app.core.state_file import save_json
+    d["rows"] = d["rows"][-250:]
+    save_json(path or _path(), d)
+
+
+def halted() -> list[str]:
+    return HU.halted(load)
+
+
+# ══ ثمنُ العقد الآن ══
+
+_N = lambda x: .5 * (1 + math.erf(x / math.sqrt(2)))                   # noqa: E731
+
+
+def worth(S: float, K: float, s: float, g: int) -> float:
+    """ثمنُ العقد بتقلّبٍ كلّيٍّ ‏s حتى انتهائه."""
+    if s <= 1e-6:
+        return max(0.0, g * (S - K))
+    q = math.log(S / K) / s + s / 2
+    c = S * _N(q) - K * _N(q - s)
+    return c if g > 0 else c - S + K
+
+
+def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
+    """(الطلب، العرض، ميلُه) للعقد ‏r على سعر أصله الآن: عروضُ السلسلة متأخّرة، فيُقرأ سعرُ ساعتها من تساوي الكول والبوت ثمّ يُحرَّك العقدُ إلى السعر الحيّ."""
+    from app.services.broker_firm import implied
+    b, a, S = r.get("bid") or 0, r.get("ask") or 0, ch.get("price")
+    got = implied(ch, 1)
+    if not 0 < b < a or not S or not got:
+        return None
+    was, mid, K = got[0], (a + b) / 2, r["strike"]
+    lo, hi = 1e-6, .5
+    if worth(was, K, lo, g) >= mid:                                    # دون قيمته الذاتيّة: لا تقلّبَ يُقرأ منه، فيتحرّك مع السعر كاملاً
+        now, d = max(.01, mid + g * (S - was)), 1.0
+    else:
+        for _ in range(40):
+            m = (lo + hi) / 2
+            lo, hi = (m, hi) if worth(was, K, m, g) < mid else (lo, m)
+        now, d = worth(S, K, hi, g), _N(g * (math.log(S / K) / hi + hi / 2))
+    return max(.01, now - (a - b) / 2), now + (a - b) / 2, d
+
+
+def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
+    """العقدُ بثمنه الآن وأمرِه إن استوفى: ثمنٌ لا يقلّ عن ‏LOW ويكفيه الرصيد، وميلٌ بين الحدّين، وفارقٌ لا يتجاوز عُشرَه."""
+    q = at_spot(ch, r, g)
+    if not q or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
+        return None
+    lmt = BM.tick(q[1] * (1 + OVER))
+    return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2)} if 100 * lmt <= cash else None
+
+
+def near(ch: dict, g: int, cash: float) -> dict | None:
+    """أقربُ درجةٍ إلى السعر تستوفي."""
+    S = ch.get("price")
+    rows = sorted((r for r in ch.get("calls" if g > 0 else "puts") or [] if S and abs(r["strike"] / S - 1) <= FAR), key=lambda r: abs(r["strike"] - S))
+    return next((c for r in rows if (c := fits(ch, r, g, cash))), None)
+
+
+@contextmanager
+def _live():
+    """قراءاتُه تُحسب على حصّة السعر الحيّ: حصّةُ اليوم تضيق ظهراً بالراصد (‏D1222)."""
+    from app.services.options_chain import COUNTER
+    token = COUNTER.set("yahoo_live")
+    try:
+        yield
+    finally:
+        COUNTER.reset(token)
+
+
+async def _chain(sym: str, t=None) -> dict:
+    from app.services.options_chain import chain
+    try:
+        with _live():
+            return await asyncio.wait_for(chain(sym, t), 20) or {}
+    except Exception:                                                  # noqa: BLE001 — قراءةٌ لم تصل: تُسأل الدقيقةَ التالية
+        return {}
+
+
+# ══ الاختيار ══
+
+def listed(side: str, day: str, next_: str) -> list[dict]:
+    """تنبيهاتُ اليوم في الجهة ورمزُها نفسُه فيها: SPY وQQQ أوّلاً ثمّ غيرُهما، والأعلى قيمةً قبل غيره."""
+    from app.services import uoa as U
+    d = U.load()
+    o = d.get("own") or {}
+    mv = o.get("v") or {} if o.get("date") == day else {}
+    end = (date.fromisoformat(day) + timedelta(days=DAYS)).isoformat()
+    al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == day and a.get("type") == side and a.get("t") and a.get("entry")
+          and not a["symbol"].startswith("^") and next_ <= str(a.get("expiry") or "") <= end and a.get("status") != "منتهية" and U.suits(a, mv)]
+    return sorted(al, key=lambda a: (a["symbol"] not in MS.FUNDS, -(a.get("prem") or 0)))
+
+
+async def pick(side: str, day: str, next_: str, cash: float) -> tuple[dict | None, bool]:
+    """(العقدُ المختار، أوصل سعرٌ)."""
+    g, seen, asked = (1 if side == "call" else -1), False, 0
+    for a in listed(side, day, next_):
+        if 100 * (a.get("cur") or a["entry"]) > cash * CHASE or asked >= TRY:
+            continue
+        asked += 1
+        ch = await _chain(a["symbol"], a["t"])
+        r = next((x for x in ch.get("calls" if g > 0 else "puts") or [] if x.get("contract") == a["contract"]), None)
+        seen |= bool(r)
+        c = fits(ch, r, g, cash) if r else None
+        if c and c["px"] <= a["entry"] * CHASE:
+            return {**c, "symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")}, True
+    for sym in MS.FUNDS:
+        base = await _chain(sym)
+        e = next((x for x in base.get("expirations") or [] if x["date"] == next_), None)
+        ch = (base if base.get("expiry") == e["t"] else await _chain(sym, e["t"])) if e else {}
+        seen |= bool(ch.get("calls"))
+        if ch and (c := near({**ch, "price": base.get("price") or ch.get("price")}, g, cash)):
+            return {**c, "symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}, True
+    return None, seen
+
+
+def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None:
+    """ما يمنع شراءَ اليوم — أو ‏None."""
+    from app.services import saqr_trader as T
+    from app.services.saqr_range import _today
+    if not PG.allowed(KEY) or not T.cfg(st).get("fwd") or T.main_book(st):
+        return "المضاربة اليومية موقوفة."
+    if not st.get("on"):
+        return "صقر موقوف: لا صفقات جديدة."
+    if not BM.enabled(st):
+        return "الأوامر إلى الحساب التجريبي موقوفة."
+    if not clock or not clock[0] <= now < clock[1] or clock[1] - clock[0] < timedelta(hours=6):
+        return "خارج وقت المضاربة."
+    if HU._live_rows(d) or any(p.get("day") for p in st["positions"]):
+        return "صفقة مفتوحة."
+    mine = [r["bk"] for r in d["rows"] if r["date"] == _today(now)]        # صفقةٌ واحدةٌ في اليوم، وما لم يُنفَّذ أمرُه يُعاد
+    return "انتهت صفقة اليوم." if len(mine) >= TRIES or any(b["state"] != "unfilled" for b in mine) else None
+
+
+def money(st: dict, now: datetime) -> float:
+    """ما يدخل الصفقةَ من رصيد محفظة صقر: حصّةُ القاعدة منه، ولا يجاوز نقدَها المسوّى مع العمولة."""
+    from app.services import broker_big as BG
+    from app.services import saqr_trader as T
+    from app.services.saqr_range import _today, unsettled
+    eq = T.equity(st)
+    return min(BG.share(eq) * eq, st["cash"] - unsettled(st, _today(now))) - T.FEE
+
+
+async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None) -> tuple[str | None, dict | None] | None:
+    """(سببُ الامتناع، الصفّ) — أو ‏None: لا جهةَ بعدُ أو لا شراءَ أصلاً."""
+    from app.services import saqr_trader as T
+    from app.services.econ_calendar import raw_week, shape
+    from app.services.saqr_range import _today
+    from app.services.saqr_rebound import _next_day
+    if why_not(d, st, now, clock) or not (side := MS.ready(m, now, FROM, TO)):
+        return None
+    try:
+        ev = T.event_block(shape(await raw_week(), impacts=("High",)), now)
+    except Exception:                                                  # noqa: BLE001 — التقويمُ لم يصل: لا يمنع
+        ev = None
+    if ev:
+        return f"خبر اقتصادي مؤثر قريب: {ev.get('title')}. ينتظر صقر مروره.", None
+    day = _today(now)
+    c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now))
+    if not c:
+        return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None
+    r = m["rows"][-1]
+    n = 1 + sum(x["date"] == day for x in d["rows"])
+    return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
+                  "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": 1, "ask": c["lmt"],
+                  "take_x": 0, "stop_x": 0.0, "steps": True, "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
+
+
+# ══ الخروج ══
+
+def floor(fp: float, hi: float) -> float | None:
+    """الحدُّ الذي يُباع عنده بعد أعلى طلبٍ بلغه — أو ‏None ما لم يبلغ أوّلَ درجة."""
+    up = hi / fp - 1
+    got = [fp * (1 + max(keep, part * up)) for at, keep, part in STEPS if up >= at - 1e-9]
+    return max(got) if got else None
+
+
+async def price(r: dict) -> tuple[float, float, float] | None:
+    """(الطلب، العرض، الميل) للعقد على سعر أصله الآن."""
+    ch = await _chain(r["symbol"], r["t"])
+    row = next((x for x in ch.get("calls" if r["type"] == "call" else "puts") or [] if x["contract"] == r["contract"]), None)
+    return at_spot(ch, row, 1 if r["type"] == "call" else -1) if row else None
+
+
+def leave(r: dict, bid: float | None, now: datetime, last: bool) -> str | None:
+    """سببُ البيع الآن — أو ‏None: أمرُ المالك، ثمّ آخرُ وقته، ثمّ الربحُ المحفوظ، ثمّ انقلابُ الجهة."""
+    b = r["bk"]
+    if bid:
+        b.update(bid=round(bid, 4), marked=now.isoformat(), hi=max(b.get("hi") or 0.0, bid))
+        b["lock"] = floor(float(b["fill_px"]), b["hi"])
+    if b.get("ask"):
+        return b["ask"]
+    if bid and b.get("ask_px") and bid >= b["ask_px"]:
+        return "lmt"
+    if last:
+        return "eod"
+    if bid and b.get("lock") and bid <= b["lock"]:
+        return "lock"
+    return "flip" if MS.against(MS.load(), r["type"], now) else None
+
+
+async def mind(r: dict, now: datetime, last: bool) -> None:
+    """من ‏broker_hunt كلَّ دقيقةٍ وهو مفتوح: يُقرأ ثمنُه الآن ويُباع إن وجب."""
+    q = await price(r)
+    if why := leave(r, q and q[0], now, last):
+        r["bk"]["out"] = why
+        await HU._sell(r, r["bk"].get("bid"), now)
+
+
+# ══ محفظةُ صقر تكتب ما نُفّذ ══
+
+FILLED = {"open", "exits", "open-noexit", "closing", "closed"}
+
+
+def _since(st: dict, d: dict) -> list[dict]:
+    """صفقاتُ هذه المحفظة: ما قبل بدايتها لمحفظةٍ سبقتها."""
+    t = datetime.fromisoformat(st["started"])
+    return [r for r in d["rows"][-5:] if datetime.fromisoformat(r["opened"]) >= t]
+
+
+def post(st: dict, d: dict) -> list[str]:
+    """ما نُفّذ عند IBKR يُكتب في محفظة صقر بسعره وعمولته ووقته — مرّةً واحدة، والمفتوحُ بثمنه الآن."""
+    from app.services import saqr_trader as T
+    said = []
+    for r in _since(st, d):
+        b = r["bk"]
+        p = next((p for p in st["positions"] if p.get("day") == r["id"]), None)
+        done = any(c.get("day") == r["id"] for c in st["closed"][:60])
+        if not p and not done and b["state"] in FILLED and b.get("fill_px"):
+            p = T.buy(st, {k: r.get(k) for k in ("contract", "symbol", "type", "strike", "expiry", "t", "delta")} | {"stop": 0.0, "take_x": None, "bid": b.get("bid") or b["fill_px"], "ask": r["est"], "price": r["S"]},
+                      int(b["fill_qty"]), reason(r), src="fwd", px=float(b["fill_px"]), fee=float(b.get("fee_in") or 0), at=b.get("filled"))
+            p.update(auto=True, fwd=True, managed=True, day=r["id"], bk={"sleeve": "main", "state": "held", "fill_px": b["fill_px"], "fill_qty": b["fill_qty"], "fee_in": b.get("fee_in")})
+            T._roll_day(st, T._now())
+            st["day"]["new"] = (st["day"].get("new") or 0) + 1
+            said.append(f"المضاربة اليومية: شراء {T._title(p)} بسعر {p['entry_px']:.2f} بتنفيذ الحساب التجريبي.")
+            T.log(st, "buy", said[-1], p["symbol"])
+        if not p:
+            continue
+        if b.get("bid"):
+            p.update(bid=b["bid"], marked=b.get("marked"), peak=max(p.get("peak") or 0, b.get("hi") or 0), lock=b.get("lock"))
+        lost = b["state"] == "error"                                   # خرج ولم يصل خبرُ سعره: يُغلق بآخر طلبٍ مقروء ويُقال ذلك
+        if b["state"] != "closed" and not lost:
+            continue
+        why = b.get("out") or "eod"
+        note = "لم يصل خبر تنفيذ البيع، والسعر آخر طلب مقروء." if lost else ""
+        c = T.sell(st, p["id"], float(b["exit_px"] if not lost else p.get("bid") or 0), why, note, fee=float(b.get("fee_out") or 0), at=b.get("closed"))
+        c["bk"].update(state="error" if lost else "closed", exit_px=c["exit_px"], fee_out=b.get("fee_out"), pl=c["pl"], closed=c["closed"])
+        said.append(f"المضاربة اليومية: بيع {T._title(c)} بسعر {c['exit_px']:.2f}. {note or T.REASON_AR[why] + '.'} النتيجة {c['pl']:+,.2f} دولار ({c['pl_pct']:+.1f}%).")
+        T.log(st, "sell", said[-1], c["symbol"])
+    return said
+
+
+def reason(r: dict) -> list[str]:
+    up, n, spy, qqq = r["side"]
+    k = up if r["type"] == "call" else n - up
+    out = [f"جهة السوق {'شراء' if r['type'] == 'call' else 'بيع'} منذ {r['since']} بتوقيت نيويورك: قراءات SPY وQQQ العشر متفقة، ومعها {k} من {n} شركة."]
+    if r["from"] == "radar":
+        out.append(f"من تنبيهات الراصد بقيمة {(r.get('prem') or 0) / 1e6:.1f} مليون دولار.")
+    return [*out, "الخروج في يومه: يُحفظ الربح كلما ارتفع، ويُباع متى انقلبت الجهة، وإلا قبل الإغلاق بعشر دقائق."]
+
+
+async def ask_out(p: dict, why: str | None, px: float | None = None) -> bool:
+    """أمرُ المالك بإغلاق صفقة اليوم — الآن (‏why) أو متى بلغ العقدُ ‏px، وبلاهما يُلغى سعرُه: يُباع عند IBKR في الدقيقة التالية ثمّ يُكتب بسعره."""
+    async with _BUSY:
+        d = load()
+        r = next((r for r in d["rows"] if r["id"] == p.get("day") and r["bk"]["state"] in ("open", "exits", "open-noexit")), None)
+        if not r:
+            return False
+        r["bk"].update({"ask": why} if why else {"ask_px": px})
+        save(d)
+        return True
+
+
+# ══ الدقيقة ══
+
+async def step(now: datetime | None = None) -> None:
+    """كلَّ دقيقةٍ والسوقُ مفتوح: تُقرأ جهةُ السوق، ويُتابَع عقدُ اليوم، ويُشترى إن ظهرت جهتُه، ثمّ يُكتب في محفظة صقر ما نُفّذ."""
+    from app.services import saqr_trader as T
+    from app.services.saqr_range import _today
+    now = now or T._now()
+    clock = T.us_clock(now)
+    if not clock or not clock[0] <= now < clock[1] + timedelta(minutes=5):
+        return
+    m = await MS.tick(now, clock)
+    await HU.follow(load, save, _BUSY, now, timedelta(minutes=5))
+    st = T.load("us")
+    if (got := await decide(load(), st, m, now, clock)) is not None:
+        async with _BUSY:
+            d = load()
+            row = got[1]
+            d.update(why=got[0], at=_today(now))
+            if row:
+                row["opened"] = T._now().isoformat()
+                d["rows"].append(row)
+            save(d)
+        if got[1]:
+            await HU.follow(load, save, _BUSY)
+    d = load()
+    if d["rows"] and pending(st, d):
+        async with T._LOCK:
+            st = T.load("us")
+            if post(st, load()):
+                T._point(st)
+            T.save(st)
+
+
+def pending(st: dict, d: dict) -> bool:
+    """ألِمحفظة صقر ما تكتبه؟ عقدٌ مفتوحٌ فيها، أو تنفيذٌ لم يُكتب."""
+    return any(p.get("day") for p in st["positions"]) or any(r["bk"]["state"] in FILLED and r["bk"].get("fill_px") and not any(c.get("day") == r["id"] for c in st["closed"][:60]) for r in _since(st, d))
+
+
+def view(now: datetime) -> dict:
+    """للوحة صقر: حالُ يومه — ما يمنع شراءَه، أو أمرُه القائم."""
+    from app.services.saqr_range import _today
+    d, day = load(), _today(now)
+    r = d["rows"][-1] if d["rows"] and d["rows"][-1]["date"] == day else None
+    return {"why": d["why"] if d.get("at") == day and not r else None, "from": MS.moment(day, FROM), "to": MS.moment(day, TO),
+            "row": r and {**{k: r[k] for k in ("contract", "symbol", "type", "strike", "expiry", "ask")}, "state": r["bk"]["state"], "err": r["bk"].get("err")}}

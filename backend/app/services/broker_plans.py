@@ -94,5 +94,7 @@ def board(fd: dict, cd: dict, fl: dict, hu: dict, *more: dict) -> dict:
     p = FA.plan()
     rows = [*more, {"key": "fast", **_cycles(FA.board(fd), fd, fd["rows"], p["start"])}, {"key": "green", **_cycles(CV.board(cd), cd, cd["pairs"], CV.START)},
             *({"key": k, **purse(d["rows"], p["start"]), "off": k == "hunt" and bool(HU.OFF)} for k, d in (("red", cd), ("flow", fl), ("hunt", hu)))]
-    rows = [r for r in rows if r["key"] == "own" or r["open"] or PG.allowed(r["key"])]      # ‏D1185: ما أُوقف لا يُعرض إلا ومركزُه مفتوح
-    return {"start": p["start"], "goal": p["goal"], "rows": sorted(rows, key=lambda r: (bool(r.get("off")), not r["n"], -r["pl"], r["key"] != BG.KEY))}
+    here = lambda r: r["key"] == "own" or bool(r["open"]) or PG.allowed(r["key"])      # noqa: E731 — ‏D1185: ما أُوقف لا يُعرض إلا ومركزُه مفتوح
+    order = lambda r: (bool(r.get("off")), not r["n"], -r["pl"], r["key"] != BG.KEY)   # noqa: E731
+    return {"start": p["start"], "goal": p["goal"], "rows": sorted(filter(here, rows), key=order),
+            "past": sorted((r for r in rows if not here(r) and r["n"]), key=lambda r: -r["pl"])}      # ‏D1232 (المالك: «تقدمنا السابق يكون بالأرشيف للاستفادة منه»)

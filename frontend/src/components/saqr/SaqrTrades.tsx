@@ -1,20 +1,19 @@
 /* ══ ‏D1104 «الصفقات» في صقر الأمريكيّ — لوحةٌ واحدة ══ (المالك 2026-12-22: «واجهةُ الصفقات فيها المسارات، اجعلها لوحةً احترافيّة»)
-   المركزُ المفتوحُ والعقدُ المرشّح ببطاقة ‏D1215، ثمّ ما يرصده صقرٌ وعند أيّ سعرٍ يشتري، ثمّ الصفقاتُ المغلقةُ بالبطاقة نفسِها تُفتح على تفصيلها، ثمّ السجلُّ مطويّاً.
-   وكانت أربعةَ سطور مساراتٍ وبطاقاتٍ بثلاث مراحل، ثلاثٌ منها لمساراتٍ موقوفة. */
+   ‏D1232 (المالك 2026-12-30): جهةُ السوق أوّلاً، ثمّ الصفقةُ المفتوحةُ ببطاقتها، ثمّ المغلقةُ بالبطاقة نفسِها تُفتح على تفصيلها، ثمّ الأرشيفُ والسجلُّ مطويَّين. */
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import type { Session } from "../chart/LiveQuote";
 import { useLive } from "../chart/LiveQuote";
-import { money, smoney, spct, px, stamp, held, tone, byBroker, dipLevels, dipRuns, rngLevels, rngRuns, SPX, type SaqrState, type SPos, type SClosed } from "./saqr";
+import { money, smoney, spct, px, stamp, held, tone, byBroker, dailyRuns, dipLevels, dipRuns, nyDay, rngLevels, rngRuns, SPX, type SaqrState, type SPos, type SClosed } from "./saqr";
 import { PATH_NAMES, pathOf } from "./SaqrPerf";
 import { Position, PendingOrders } from "./SaqrPortfolio";
-import { legOf, nyDay } from "./SaqrHeart";
+import { legOf } from "./SaqrHeart";
 import SaqrLog from "./SaqrLog";
 import SaqrAlerts from "./SaqrAlerts";
-import { SaqrBooks } from "./SaqrPlans";
-import { Nominee, Picks, TradeDeal } from "./SaqrDeal";
+import { Archive, SaqrBooks } from "./SaqrPlans";
+import { TradeDeal } from "./SaqrDeal";
 import Fold from "./SaqrFold";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -109,28 +108,24 @@ function ClosedTrade({ c, s }: { c: SClosed; s: SaqrState }) {
 
 const FIRST = 4;   // ما يظهر من الصفقات المغلقة قبل «عرض الكل»
 export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boolean; ses?: Session }) {
-  const nav = useNavigate(), susd = smoney(s.ccy);
+  const nav = useNavigate(), usd = money(s.ccy), susd = smoney(s.ccy);
   const onChart = (c: string) => { try { localStorage.setItem("sp_room_symbol", c); } catch { /* */ } nav("/watchlist"); };
   const [all, setAll] = useState(false);
   const rows = all ? s.closed : s.closed.slice(0, FIRST);
   const avg = s.closed.length ? s.closed.reduce((a, c) => a + (c.pl_pct || 0), 0) / s.closed.length : null;
-  const held1 = s.positions.length > 0;
   const open = (
     <section className="su-sec" data-role="su-open">
       <header className="su-h"><h3>المراكز المفتوحة</h3>{s.positions.length > 1 && <span className="su-note"><Num v={`${s.positions.length}`} /></span>}</header>
-      {held1 ? s.positions.map((p, i) => <OpenTrade key={p.id} p={p} s={s} owner={owner} i={i} onChart={onChart} open={ses?.state === "open"} />)
+      {s.positions.length ? s.positions.map((p, i) => <OpenTrade key={p.id} p={p} s={s} owner={owner} i={i} onChart={onChart} open={ses?.state === "open"} />)
         : <p className="su-empty" data-role="su-open-empty">لا توجد مراكز مفتوحة حالياً.</p>}
     </section>
   );
   return (
     <div className="su-trades" data-role="su-trades">
-      {/* المركزُ المفتوحُ أوّلاً متى وُجد، ثمّ العقدُ المرشّح، ثمّ ما يرصده صقر */}
-      {held1 && open}
-      <Nominee s={s} ses={ses} />
       <SaqrAlerts s={s} ses={ses} />
-      <Watch s={s} ses={ses} />
+      {open}
+      {!dailyRuns(s) && <Watch s={s} ses={ses} />}
       <PendingOrders s={s} owner={owner} />
-      {!held1 && open}
       <section className="su-sec" data-role="su-closed">
         <header className="su-h"><h3>الصفقات المغلقة</h3>{s.replay && <span className="su-note" data-role="su-replay">على تاريخ السوق منذ <Num v={s.replay.from.split("-").reverse().join("/")} /></span>}</header>
         {s.n_closed > 0 && <dl className="su-facts four" data-role="su-closed-sum">
@@ -144,8 +139,8 @@ export default function SaqrTrades({ s, owner, ses }: { s: SaqrState; owner: boo
           {s.closed.length > FIRST && <button type="button" className="su-more" onClick={() => setAll(v => !v)} data-role="su-closed-all">{all ? "عرض الأحدث" : <>عرض الكل (<Num v={`${s.closed.length}`} />)</>}</button>}
         </> : <p className="su-empty" data-role="su-closed-empty">لا توجد صفقات مغلقة حالياً.</p>}
       </section>
-      {s.pick && <Picks p={s.pick} />}
       <SaqrBooks s={s} />
+      <Archive runs={s.runs} past={s.plans?.plans.past} usd={usd} susd={susd} role="su-archive" />
       <Fold title="السجل" note={s.log[0] ? <>آخره <Num v={stamp(s.log[0].at)} /></> : undefined} role="su-log">
         {s.log.length ? <SaqrLog log={s.log} /> : <p className="su-empty">لا توجد أحداث حالياً.</p>}
       </Fold>

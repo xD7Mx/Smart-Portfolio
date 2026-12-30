@@ -102,7 +102,7 @@ async def tick(now: datetime | None = None) -> None:
     now = now or T._now()
     clock, d = T.us_clock(now), load()
     await _judge(d, now)
-    if clock and RG._time(now, clock):
+    if clock and RG._time(now, clock) and PG.allowed("buy"):       # ‏D1232: «بطاقة الترشيح تكون للصفقات وليس للخطط»
         await _write(d, now, clock)
 
 

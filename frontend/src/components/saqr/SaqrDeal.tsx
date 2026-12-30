@@ -1,15 +1,11 @@
-/* ══ ‏D1215 بطاقةُ العقد: الترشيحُ ثمّ الدخولُ ثمّ الخروج ══ (المالك 2026-12-29: «العقد المرشح ثم الدخول ثم الخروج بنفس الشكل السابق الذي كان لدينا»)
-   شكلُ ‏D1026 نفسُه لكلّ ما يُتداول: ترشيحُ الليلة، والمركزُ المفتوح، والصفقةُ المغلقة، وأوامرُ الخطط — فما يُقرأ في موضعٍ يُقرأ في غيره.
-   والترشيحُ من الخادم (‏saqr_pick): يُكتب قبل الجلسة ويُحكم عليه بإغلاقها، اشتراه صقرٌ أم لم يشترِه. */
+/* ══ ‏D1215 · ‏D1232 بطاقةُ الصفقة: ١ العقد ٢ الدخول ٣ الخروج ══ (المالك 2026-12-30: «بطاقة الترشيح هذه تكون للصفقات وليس للخطط عندما نشتري صفقة»)
+   شكلٌ واحدٌ للمركز المفتوح والصفقة المغلقة وأوامر الحساب — ولا بطاقةَ قبل الشراء. */
 import type { ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import CompanyLogo from "../common/CompanyLogo";
 import { dayMonth, optionTitle, parseOption } from "../../lib/options";
-import type { Session } from "../chart/LiveQuote";
-import { byBroker, hhmm, money, px, rngLevels, sharesOf, smoney, spct, SPX, stamp, tone, type FastView, type PickRow, type PickView, type SaqrState, type SClosed, type SPos } from "./saqr";
+import { byBroker, money, px, sharesOf, smoney, spct, SPX, tone, type FastView, type SClosed, type SPos } from "./saqr";
 import { PATH_NAMES, pathOf } from "./SaqrPerf";
-import { nyDay } from "./SaqrHeart";
-import Fold from "./SaqrFold";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const n0 = (v: number) => Math.ceil(v).toLocaleString("en-US");
@@ -21,7 +17,7 @@ const onDay = (iso: string) => dayMonth(new Date(iso).toLocaleDateString("en-CA"
 type Cash = { usd: (v: number) => string; susd: (v: number) => string };
 
 export type Step = { k: "pick" | "entry" | "exit"; label?: string; state: "done" | "now" | "next"; main: ReactNode; sub?: ReactNode };
-const LABEL = { pick: "الترشيح", entry: "الدخول", exit: "الخروج" } as const;
+const LABEL = { pick: "العقد", entry: "الدخول", exit: "الخروج" } as const;
 
 export function Steps({ steps }: { steps: Step[] }) {
   return (
@@ -38,7 +34,7 @@ export function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
-type Pill = ["s-open" | "s-pre" | "s-pick" | "s-closed", string];
+type Pill = ["s-open" | "s-closed", string];
 /** الإطارُ الواحد: الأصلُ وحالُه، والنتيجةُ في طرفه، والخطواتُ الثلاث، ثمّ ما يُطوى تحتها. ومتى مُرّر ‏toggle صار رأسُه زرَّ التفصيل */
 export function Deal({ role, state, sym, name, note, pill, end, steps, flat, path, toggle, open, headRole, children }: { role: string; state: string; sym: string; name: ReactNode; note?: ReactNode; pill?: Pill; end?: ReactNode;
   steps: Step[]; flat?: boolean; path?: string; toggle?: () => void; open?: boolean; headRole?: string; children?: ReactNode }) {
@@ -85,11 +81,12 @@ export function tradeSteps(p: SPos | SClosed, ccy: string): Step[] {
     { k: "entry", state: "done", main: at, sub: <>{cost}{p.mode === "calm" && !p.owner && <> <Ln>الدفعة <Num v={`${p.n ?? 1}`} /> من <Num v="4" /></Ln></>}</> },
     sold || { k: "exit", state: "now", main: p.owner ? "بأوامرك" : "عند الارتداد", sub: p.owner ? "على المركز" : p.mode === "panic" ? <>أول يوم رابح، أو بعد <Num v="10" /> جلسات</> : "والمركز رابح" },
   ];
-  const mine = p.owner || pathOf(p) === "other";
+  const mine = p.owner || pathOf(p) === "other", kept = p.day && p.lock != null ? (p.lock / p.entry_px - 1) * 100 : null;
   return [
     { k: "pick", state: "done", main: p.kind === "stock" ? <>سهم <Num v={p.symbol} /></> : <>عقد {p.type === "put" ? "بيع" : "شراء"} <Num v={`${p.strike ?? "—"}`} /></>, sub: p.expiry ? <>الانتهاء {dayMonth(p.expiry)}</> : undefined },
     { k: "entry", state: "done", main: at, sub: cost },
-    sold || { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : undefined },
+    sold || (p.day ? { k: "exit", state: "now", main: kept != null ? <>ربح محفوظ <Num v={spct(kept, 0)} /></> : "قبل إغلاق اليوم", sub: kept != null ? "يُباع إن نزل إليه" : "أو متى انقلبت الجهة" }
+      : { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : undefined }),
   ];
 }
 
@@ -131,53 +128,4 @@ export function Nights({ rows, usd, susd, role, bare, every }: Cash & { rows: Ni
       ))}
     </ul>
   ) : null;
-}
-
-/* ══ ترشيحُ الليلة ══ */
-
-const Test = ({ p, kind }: { p: PickView; kind?: PickRow["kind"] }) => (kind ? <span className="su-pl" data-role="su-pick-test"><b><Num v={`${p.test[kind][0]}–${p.test[kind][1]}%`} /></b><small>نجاح الاختبار</small></span> : null);
-
-/** عقدُ الجلسة القادمة: والسوقُ مفتوحٌ يتبع السعر، وبعد القرار يثبت حتى يُحكم عليه. ومعه ما اشتُري أمس ولم يُحسم بعد */
-export function Nominee({ s, ses }: { s: SaqrState; ses?: Session }) {
-  const p = s.pick, lv = rngLevels(s.rng);
-  if (!p || (!lv && !p.rows.length)) return null;
-  const usd = money(s.ccy), day = nyDay(), last = p.rows[0], soon = s.rng?.date === day && last?.date !== day ? s.rng.soon : null;
-  const row = !soon && last && last.ok == null ? last : null, mine = p.rows.filter(r => r !== row && r.ok == null && r.buy?.state === "held");
-  const at = ses?.state === "open" && ses.next ? hhmm(new Date(new Date(ses.next).getTime() - 5 * 60_000).toISOString()) : lv?.at;
-  const card = (r: PickRow) => {
-    const b = r.buy, got = b?.px != null, w = b && nightSteps(b, usd, true);
-    return (
-      <Deal key={r.date} role="su-pick" state={b?.state || "none"} sym="^GSPC" name={<Num v={SPX} />} pill={got ? ["s-open", "مفتوحة"] : b ? ["s-pre", NIGHT[b.state]] : ["s-closed", "بلا شراء"]} note={<>جلسة {dayMonth(r.exp)}</>} end={<Test p={p} kind={r.kind} />}
-        steps={[{ k: "pick", state: "done", main: <>عند <Num v={n0(r.k)} /> فأعلى</>, sub: <>كُتب <Num v={stamp(r.at)} /></> },
-          w ? w[1] : { k: "entry", state: "next", main: "بلا شراء", sub: "لا إشارة شراء الليلة" },
-          { k: "exit", state: "now", main: <>بإغلاق {dayMonth(r.exp)}</>, sub: got ? "دون أمر بيع" : "ويُقاس الترشيح" }]} />
-    );
-  };
-  return <>
-    {mine.map(card)}
-    {row ? card(row) : (
-      <Deal role="su-pick" state="soon" sym="^GSPC" name={<Num v={SPX} />} pill={["s-pick", "مرشّح"]} note={lv?.next && lv.day ? <>يُشترى في جلسة {dayMonth(lv.day)}</> : "للجلسة القادمة"} end={<Test p={p} kind={soon?.kind} />}
-        steps={[{ k: "pick", state: "now", main: soon ? <>عند <Num v={n0(soon.k * 10)} /> فأعلى</> : lv?.skip ? "لا ترشيح" : "يُحدَّد في الجلسة", sub: soon ? "يتبع السعر حتى القرار" : lv?.skip ? "قبل عطلة طويلة" : undefined },
-          { k: "entry", state: "next", main: lv?.skip ? "لا شراء" : <>القرار <Num v={at || "—"} /></>, sub: lv && !lv.skip ? <><Ln>عند <Num v={n0(lv.line)} /> فأعلى{lv.weak != null && "،"}</Ln>{lv.weak != null && <> <Ln>أو قوة السوق دون <Num v={n0(lv.weak)} /></Ln></>}</> : undefined },
-          { k: "exit", state: "next", main: "بإغلاق الجلسة التالية", sub: "دون أمر بيع" }]} />
-    )}
-  </>;
-}
-
-/** ما رُشّح قبل كلّ جلسةٍ وما صار إليه — مطويٌّ على حصيلته */
-export function Picks({ p }: { p: PickView }) {
-  return (
-    <Fold title="الترشيحات قبل الجلسات" note={p.n ? <>أصاب <Num v={`${p.ok}`} /> من <Num v={`${p.n}`} /></> : "بانتظار أول نتيجة"} role="su-picks">
-      {p.rows.length ? (
-        <ul className="bk-rows">
-          {p.rows.map(r => (
-            <li key={r.date} className="bk-row flat" data-ok={r.ok == null ? "" : r.ok ? "1" : "0"}>
-              <span><b><Num v={SPX} /> عند <Num v={n0(r.k)} /> فأعلى</b><small>جلسة {dayMonth(r.exp)} · كُتب <Num v={stamp(r.at)} /> · {r.buy?.px != null ? "اشتراه صقر" : "بلا شراء"}</small></span>
-              <span className="e">{r.ok == null ? <small>بانتظار الإغلاق</small> : <><b className={r.ok ? "pos" : "neg"}>{r.ok ? "أصاب" : "لم يُصب"}</b><small>أغلق <Num v={(r.close ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /></small></>}</span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="su-empty">لا توجد ترشيحات حالياً.</p>}
-    </Fold>
-  );
 }

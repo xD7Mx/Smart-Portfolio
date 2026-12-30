@@ -243,7 +243,7 @@ RG.read, RG.close_of = KEEP
 sch, ui, ts = src("backend/app/scheduler/scheduler.py"), src("frontend/src/components/saqr/SaqrPlans.tsx"), src("frontend/src/components/saqr/saqr.ts")
 job = sch[sch.index("async def job_saqr_auction"):sch.index("async def job_saqr_levels")]
 one = sch[sch.index("async def _goal_plan"):sch.index("async def job_saqr_auction")]
-check(job.index("FA.tick()") < job.index("await _goal_plan()") < job.index('_saqr_plans("night")') and "GO.tick()" in one and one.count("try:") == 1 and '"weekly": GO.view()' in src("backend/app/services/saqr_trader.py"), "٧ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
+check(job.index("FA.tick()") < job.index("await _goal_plan()") < job.index('_saqr_plans("night")') and "GO.tick()" in one and one.count("try:") == 1 and '"weekly": PG.seen(GO.view(), GO.KEY)' in src("backend/app/services/saqr_trader.py"), "٧ بعد غيرها في محاولةٍ مستقلّة، وتصل الشاشة")
 check('goal: { name: "عقدا المؤشر بهدف أسبوعي"' in ui and "d.weekly && <Goal" in ui and ts.count("weekly?: GoalView") == 2 and "<Nights rows={d.rows}" in ui, "٧ ولها لوحةٌ في الموضعين")
 
 # ٨ حدُّ الأمر

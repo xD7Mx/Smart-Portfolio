@@ -378,8 +378,8 @@ async def _run(st: dict, now: datetime) -> dict | None:
 
 
 def unsettled(st: dict, day: str) -> float:
-    """‏D1149: ثمنُ أسهم الارتداد المبيعة اليوم — في الدفتر ولا يُسوَّى قبل الغد، فلا يُشترى به الليلة."""
-    return sum(float(c.get("proceeds") or 0) for c in (st.get("closed") or [])[:5] if c.get("dip") and c.get("closed") and _today(datetime.fromisoformat(c["closed"])) == day)
+    """‏D1149: ثمنُ أسهم الارتداد المبيعة اليوم — في الدفتر ولا يُسوَّى قبل الغد، فلا يُشترى به الليلة. و‏D1232: وعقدُ المضاربة اليومية كذلك."""
+    return sum(float(c.get("proceeds") or 0) for c in (st.get("closed") or [])[:5] if (c.get("dip") or c.get("day")) and c.get("closed") and _today(datetime.fromisoformat(c["closed"])) == day)
 
 
 async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> None:

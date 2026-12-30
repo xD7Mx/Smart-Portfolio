@@ -25,6 +25,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
   replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
+  day?: string; lock?: number | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number; w?: number }[]; win?: number; loss?: number; close?: string };
 /* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */
@@ -38,9 +39,18 @@ export type DipMeta = { date?: string; at?: string; next_at?: string; err?: stri
 export type RngMeta = { date?: string; at?: string; err?: string | null; why?: string; done?: boolean;
   do?: "none" | "busy" | "small" | "tired" | "holiday" | "blocked" | "failed" | "order" | "open" | "missed"; px?: number; line?: number; avg?: number; top?: number; vol?: number;
   next?: { from: string; date: string; skip?: boolean; at: string; px: number; line: number; avg: number; top: number; weak?: number | null } | null;
-  soon?: { k: number; est: number; kind: "strong" | "dip" | null } | null; st?: number | null; weak?: number | null;   // ‏D1215: ما كان ليُرشَّح لو كان القرارُ الآن · ‏D1219: قوّةُ السوق وما تُشترى الليلةُ دونه
+  st?: number | null; weak?: number | null;   // ‏D1219: قوّةُ السوق وما تُشترى الليلةُ دونه
   last?: { date: string; px: number; in: boolean; pl: number; name: string } | null;
   order?: { qty: number; name: string; exp: string; cost: number } | null };
+/* ‏D1232 (المالك 2026-12-30: «بدل كلمة راصد العقود ضع جملة جهة السوق… 10 شراء 27 بيع»، و«عند عدم الاتفاق يذكر محايد أو أيام العرضية أو الركود»):
+   كلمةُ السوق الآن وما قرأه الخادمُ منها — ‏up من ‏n شركةٍ فوق افتتاحها، وميزانُ قراءات الصندوقين (‎−5…+5‎) */
+export type MktSide = { at: string; today: boolean; word: "call" | "put" | "flat" | "range" | "mixed"; since: string | null; up: number; n: number; spy: number; qqq: number };
+export const SIDE_AR: Record<MktSide["word"], string> = { call: "شراء", put: "بيع", flat: "ركود", range: "عرضي", mixed: "محايد" };
+/* حالُ المضاربة اليومية: أمرُ اليوم متى أُرسل، أو سببُ الامتناع، ووقتُ شرائها */
+export type Daily = { why: string | null; from: string; to: string;
+  row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; state: string; err?: string | null } | null };
+export const dailyRuns = (s: SaqrState) => !!s.daily && !!s.settings?.fwd && s.acct !== "live" && !s.replay;
+export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
 export type SGoal = { pct: number | null; was: number; next: number; value?: number | null; left?: number | null; steps?: number[]; n?: number; open?: boolean };
 export type SGoals = { total: SGoal; week: SGoal; month?: SGoal; day: SGoal };
@@ -71,7 +81,7 @@ export type SList = { at: string; for: string; label: string; budget: number; it
 export type SClosed = SPos & { exit_px: number; proceeds: number; closed: string; reason: string; reason_ar: string; note?: string;
   fee_in?: number | null; fee_out?: number | null; bk?: { state?: string; fill_px?: number | null } | null };
 /* ‏D1104: الصفقةُ التي نفّذها حسابُ IBKR نفسُه (مسارُ الارتداد: عددُها وسعرُها وعمولتُها من تنفيذه) — وما سواها محسوبٌ بأسعار السوق */
-export const byBroker = (c: SPos | SClosed) => (!!c.dip || !!c.rng) && (c as SClosed).bk?.fill_px != null;
+export const byBroker = (c: SPos | SClosed) => (!!c.dip || !!c.rng || !!c.day) && (c as SClosed).bk?.fill_px != null;
 export type SSignal = { at: string; sym: string; name?: string | null; side?: "call" | "put"; verdict: "chosen" | "accepted" | "refused"; why: string; contract?: string; score?: number };
 export type SLog = { at: string; kind: "buy" | "sell" | "alert" | "manual" | "info" | "error"; text: string; sym?: string | null };
 export type Regime = { verdict: string; state: string; close: number; sma50: number; sma200: number; ret3m: number; chg: number | null };
@@ -117,7 +127,7 @@ export type SaqrState = {
   replay?: { from: string; to: string; n: number } | null;          // ‏D1120: محفظةُ التجارب على تاريخ السوق
   dip?: DipMeta | null;                                             // ‏D1098
   rng?: RngMeta | null;                                             // ‏D1105
-  pick?: PickView | null;                                           // ‏D1215
+  side?: MktSide | null; daily?: Daily | null;                      // ‏D1232
   goals?: SGoals | null;
   weeks?: SWeek[];                                                  // ‏D1104
   trend?: TrendMeta | null;
@@ -176,9 +186,6 @@ export type FirmView = HuntView & { value: number; start: number; st: number | n
 export type FastView = { n: number; value: number; start: number; goal: number; days: number; left: number; on: boolean; why: string | null; done: number; won: number;
   past: { n: number; end: string; value: number | null; how: string }[];
   rows: { date: string; exp: string; k: number; w: number; qty: number; state: string; px: number | null; paid: number | null; pl: number | null; by?: string; kind?: "strong" | "dip" }[] };
-/* ‏D1215: ترشيحُ كلّ جلسةٍ كما كُتب قبلها وما أغلقت عنده، ومعه أمرُ الخطّة إن اشترته؛ و‏test نجاحُ نوع ليلته في الاختبار (أدنى العهود وأعلاها) */
-export type PickRow = { date: string; exp: string; k: number; px: number; at: string; kind: "strong" | "dip" | null; close: number | null; ok: boolean | null; buy: FastView["rows"][number] | null };
-export type PickView = { n: number; ok: number; need: number; test: Record<"strong" | "dip", [number, number]>; rows: PickRow[] };
 /* ‏D1160: مسارُ CVD D7M — رصيدُ الأخضر من بدايته ونتائجُه، ونتيجةُ بوتات الأحمر وحدَها، وآخرُ أوامر اللونين (‏paid ما عاد من الأمر كلِّه بالدولار) */
 export type CvdView = { n: number; start: number; value: number; green: { n: number; wins: number; pl: number }; red: { n: number; wins: number; pl: number }; why: string | null;
   past: { n: number; end: string; value: number | null; how: string }[];
@@ -189,7 +196,7 @@ export type GoalView = { n: number; value: number; start: number; goal: number; 
   week: { base: number; aim: number; pct: number; left: number; hit: boolean }; weeks: { w: string; pct: number; hit: boolean; bought: boolean }[] };
 /* ‏D1174: القاعدةُ الأكبر — ثلاثةُ أرباع الرصيد ليلةَ الإشارة؛ نموُّ الأسبوع ونموُّ الدورة، والأسابيعُ السابقةُ بيوم اثنينها */
 export type BigView = { n: number; value: number; start: number; goal: number; share?: number; lead?: number; ladder?: [number, number][]; rate?: [number, number]; aim?: { value: number; left: number; was: number | null }; on: boolean; why: string | null; week: number; pct: number; weeks: { w: string; pct: number }[]; rows: FastView["rows"]; past: FastView["past"] };
-export type PlansView = { start: number; goal: number;
+export type PlansView = { start: number; goal: number; past?: PlansView["rows"];   // ‏D1232: ما في الأرشيف بنتيجته
   rows: { key: "own" | "goal" | "big" | "buy" | "firm" | "firm50" | "fast" | "green" | "red" | "flow" | "hunt"; value: number; pl: number; n: number; wins: number; open: number; cycle: number; hit: number; short: number; unknown: number; off?: boolean }[] };
 export type BrokerView = { linked: boolean; connected: boolean; snapshot: BkSnap | null; stale: BkSnap | null; err: string | null;
   health: { readonly?: boolean; since?: string | null; live?: boolean; held?: string | null } };   // ‏D1101: ‏live حسابُه الأساسيّ

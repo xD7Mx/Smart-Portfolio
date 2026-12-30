@@ -1,0 +1,176 @@
+// ─────────────────────────────────────────────────────────────────────────
+// D1232 — محفظةُ صقر على المضاربة اليومية (المالك 2026-12-30: «أعد تصميم محفظة صقر وخليها محفظة بواجهة أبسط، وفي الصفقات ضع هناك راصد العقود… جهة السوق»
+// · «عند عدم الاتفاق يذكر محايد أو أيام العرضية أو الركود» · «بطاقة الترشيح هذه تكون للصفقات… ١ العقد ٢ الدخول ٣ الخروج» · «تقدمنا السابق يكون بالأرشيف»):
+//  ١ «المحفظة»: القيمةُ وصافي الربح، ثمّ صفقةُ اليوم متى وُجدت، ثمّ المنحنى والأسابيع، والأهدافُ والأرقامُ مطويّتان — لا مقارنةَ خططٍ ولا ترشيح
+//  ٢ «الصفقات»: جهةُ السوق أوّلاً، ثمّ المفتوحُ بإدارته، ثمّ المغلقةُ ببطاقتها، ثمّ الأرشيفُ والسجلُّ مطويَّين — ولا سطورَ رصدٍ للخطط السابقة
+//  ٣ القلب: جناحاه نصيبا الشراء والبيع بلونيهما وبينهما كلمةُ السوق — وأحوالُه كلُّها: محايد · عرضي · ركود · شراء · بيع · أمر · مفتوحة · انتهت · تعذّر · توقّف · مغلق · بلا قراءة · فات الوقت
+//  ٤ البطاقةُ للعقد المشترى وحدَه: العقدُ ثمّ الدخولُ ثمّ الخروج، وفي الخروج ما حُفظ من الربح
+//  ٥ الأرشيف: المحافظُ والخططُ السابقةُ بنتائجها — والمضاربةُ اليومية أوّلُ المسارات في «الإعدادات»
+//  ٦ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ تسكن مع تقليلها
+//    node scripts/audit/day_ui_d1232.mjs        (‏SHOTS=مجلّد لحفظ الصور · ‏ONLY=حالٌ واحدة)
+// ─────────────────────────────────────────────────────────────────────────
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FRONT = join(ROOT, "frontend");
+const PORT = 5430;
+const CHROME = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+const pw = [join(FRONT, "node_modules", "playwright", "index.js"), "/opt/node22/lib/node_modules/playwright/index.js",
+  "/usr/lib/node_modules/playwright/index.js", "/usr/local/lib/node_modules/playwright/index.js"].find(p => existsSync(p));
+if (!pw || !existsSync(CHROME)) { console.log("… تعذّر الفحص: المتصفّحُ أو playwright غيرُ متاح."); process.exit(0); }
+const _pw = await import(pathToFileURL(pw).href);
+const chromium = _pw.chromium || _pw.default?.chromium;
+const vite = spawn(process.execPath, [join(FRONT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: FRONT, stdio: "ignore" });
+const stop = () => { try { vite.kill("SIGKILL"); } catch { /* */ } };
+process.on("exit", stop);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let up = false;
+for (let i = 0; i < 60 && !up; i++) { await sleep(500); try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { /* */ } }
+if (!up) { console.log("… تعذّر إقلاعُ خادم التطوير — لا حكم."); stop(); process.exit(0); }
+
+let fail = 0;
+const say = (ok, l, d = "") => { if (!ok) fail = 1; console.log(`${ok ? "PASS" : "FAIL"} ${l}${d ? " — " + d : ""}`); };
+const body = data => ({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
+const SHOTS = process.env.SHOTS, ONLY = process.env.ONLY;
+const H = 3600e3, M = 60e3, now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00";
+const ny = d => new Date(d ?? now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), day = ny(), next = ny(now + 864e5);
+const occ = (s, t, k) => `${s}${next.slice(2).replace(/-/g, "")}${t === "put" ? "P" : "C"}${String(Math.round(k * 1000)).padStart(8, "0")}`;
+const CLOSED = new Set(["shut", "dawn"]);
+const SES = m => ({ us: { market: "us", state: CLOSED.has(m) ? "closed" : "open", label: "", detail: "", next: iso(now + 2 * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
+const sd = (word, up, spy, qqq, o = {}) => ({ at: iso(now - M), today: true, word, since: iso(now - 12 * M), up, n: 37, spy, qqq, ...o });
+const SIDE = { mixed: sd("mixed", 18, 1, -2), range: sd("range", 21, 0, 1), flat: sd("flat", 19, 0, 0), call: sd("call", 27, 5, 5), put: sd("put", 10, -5, -5), order: sd("put", 9, -5, -5), hold: sd("put", 8, -5, -4), lock: sd("call", 30, 5, 5), done: sd("mixed", 17, 2, -1),
+  error: sd("call", 26, 5, 5), fault: sd("call", 26, 5, 5, { at: iso(now - 9 * M) }), off: sd("put", 11, -5, -5), shut: sd("put", 12, -5, -5, { today: false, at: iso(now - 20 * H) }), dawn: null, none: null, late: sd("mixed", 20, 2, 1), early: sd("call", 25, 5, 5), no: sd("put", 10, -5, -5) };
+const C = occ("SPY", "put", 702), row = (state, o = {}) => ({ contract: C, symbol: "SPY", type: "put", strike: 702, expiry: next, ask: 1.68, state, err: null, ...o });
+const DAILY = m => ({ why: m === "no" ? "لا يوجد عقد يتسع له الرصيد الآن." : null, from: iso(now + (m === "early" ? 20 * M : -90 * M)), to: iso(now + (m === "late" ? -5 * M : 2 * H)), row: m === "order" ? row("sent") : m === "error" ? row("error", { err: "رفض الوسيط الأمر." }) : m === "late" ? row("missed") : ["hold", "lock"].includes(m) ? row("held") : m === "done" ? row("closed") : null });
+const POS = m => ({ id: "x1", kind: "option", contract: C, symbol: "SPY", type: "put", strike: 702, expiry: next, qty: 1, entry_px: 1.64, cost: 165.2, opened: iso(now - 70 * M), stop: 0, peak: m === "lock" ? 2.46 : 1.7, bid: m === "lock" ? 2.4 : 1.51, S: 703.1, why: [], src: "saqr", auto: true,
+  managed: true, fwd: true, day: `${day}#1`, lock: m === "lock" ? 2.05 : null, bk: { sleeve: "main", state: "held", fill_px: 1.64 }, value: m === "lock" ? 240 : 151, pl: m === "lock" ? 74.8 : -14.2, pl_pct: m === "lock" ? 45.3 : -8.6 });
+const DONE = { ...POS("lock"), lock: null, exit_px: 2.05, proceeds: 203.8, closed: iso(now - 12 * M), pl: 38.6, pl_pct: 23.4, fee_in: 1.2, fee_out: 1.2, reason: "lock", reason_ar: "بِيع بالربح المحفوظ" };
+const CUT = { ...DONE, id: "x0", contract: occ("QQQ", "call", 603), symbol: "QQQ", type: "call", strike: 603, day: `${ny(now - 864e5 * 2)}#1`, opened: iso(now - 50 * H), closed: iso(now - 47 * H), exit_px: 1.12, pl: -54.4, pl_pct: -33, reason: "flip", reason_ar: "انقلبت جهة السوق" };
+const goal = { pct: 5, was: 0, next: 10, value: 275, left: 12 };
+const plan = (key, pl, n, wins) => ({ key, value: 250 + pl, pl, n, wins, open: 0, cycle: 1, hit: 0, short: 0, unknown: 0 });
+const ST = (m, set) => {
+  const pos = ["hold", "lock"].includes(m) ? [POS(m)] : [], closed = m === "done" ? [DONE, CUT] : ["mixed", "lock"].includes(m) ? [CUT] : [], cash = 250 + closed.reduce((a, c) => a + c.pl, 0) - (pos.length ? 165.2 : 0), eq = +(cash + pos.reduce((a, p) => a + p.value, 0)).toFixed(2);
+  return { market: "us", ccy: "USD", on: m !== "off", capital: 250, goal: 100000, cash, equity: eq, pl: +(eq - 250).toFixed(2), pl_pct: +((eq / 250 - 1) * 100).toFixed(1), progress: 1, started: "2026-12-30T07:00:00+00:00", positions: pos, closed, n_closed: closed.length, wins: closed.filter(c => c.pl > 0).length, losses: closed.filter(c => c.pl <= 0).length,
+    win_rate: closed.length ? 50 : null, realized: 0, fees: 2.4, today: { wins: 0, losses: 0, realized: 0, new: 0 }, exposure: { contracts: 0, cost: 0, value: 0, ret: null }, equity_curve: [["2026-12-30T07:00", 250], ["2026-12-30T17:00", 262.4], ["2026-12-30T20:00", eq]], signals: [], gates: [], log: [{ at: iso(now - 70 * M), kind: "buy", text: "شراء عقد SPY." }],
+    settings: { per_trade: 250, mode: "balanced", auto: true, dip: false, rng: false, fwd: true, broker: true, ...set }, orders: [], day: null, session: null, last_cycle: iso(now - M), last_check: iso(now - M), health: {}, broker: { linked: true, name: "IBKR" }, running: { on: false, msg: "", at: null }, tier: { frac: 0.3, seats: 1 },
+    runs: [{ started: "2026-12-17T18:59:00+00:00", ended: "2026-12-30T07:00:00+00:00", capital: 1000, equity: 866.7, trades: 4 }], rules: { fee: 0.65, fee_pct: 0.155, stop: 0.6, take: 2, dte: [1, 8], tiers: [[500, 0.5, 2]] }, path_caps: { fwd: { full: 800, mode: "scale" } },
+    dip: null, rng: null, side: SIDE[m], daily: DAILY(m), weeks: [{ from: "2026-12-28", to: "2027-01-01", pct: 1.8, pl: 4.6, now: true }], goals: { total: { ...goal, steps: [30, 50, 100] }, week: goal, month: goal, day: { pct: null, was: 0, next: 30, n: 0, open: false } },
+    plans: { plans: { start: 250, goal: 1000, rows: [], past: [plan("buy", 19.42, 2, 2), plan("goal", 20.9, 2, 2), plan("flow", -65.3, 1, 0)] }, big: null, buy: null, weekly: null, fast: null, cvd: null, flow_put: null, hunt: null } };
+};
+const arow = (symbol, type, strike, entry, cur, mv, tr = null) => ({ contract: occ(symbol, type, strike), symbol, type, prem: 3.1e6, entry, cur, peak_pct: 40, now_pct: +((cur / entry - 1) * 100).toFixed(1), at: iso(now - H), mv, tr });
+const PUT = [arow("SPY", "put", 702, 1.51, 1.64, -.6), arow("QQQ", "put", 598, 1.9, 2.4, -.8, { state: "on", pct: 20 }), arow("NVDA", "put", 176, 1.2, 1.5, -1.4), arow("TSLA", "put", 430, 2.0, 1.8, -.7)], CALL = [arow("AAPL", "call", 262.5, 1.4, 1.75, .9), arow("SPY", "call", 706, 1.6, 1.9, .5)];
+const part = rows => ({ n: rows.length + 3, prem: 9e6, x2: 0, fit: rows.length, go: rows.length, won: [2, 3], rows, best: rows });
+const AL = m => (["none", "dawn"].includes(m) ? { date: null, at: null, cap: 2.12, side: null, put: { ...part([]), n: 0 }, call: { ...part([]), n: 0 } } : { date: day, at: iso(now - 4 * M), cap: 2.12, side: SIDE[m], put: part(PUT), call: part(CALL) });
+
+const browser = await chromium.launch({ executablePath: CHROME });
+const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
+async function scene({ vp, theme, mode, still = false }, fn) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
+  const page = await ctx.newPage(), errs = [], posts = [];
+  let set = {};
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
+  await page.addInitScript(([th]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } }, [theme]);
+  await page.route(u => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && u.protocol.startsWith("http"), r => r.abort());
+  await page.route("**/api/v1/**", async r => {
+    const p = new URL(r.request().url()).pathname.replace(/^.*\/api\/v1/, "");
+    if (p === "/market/saqr/settings") { const { market, ...x } = JSON.parse(r.request().postData() || "{}"); posts.push(x); set = { ...set, ...x }; return r.fulfill(body(ST(mode, set))); }
+    if (p === "/market/saqr") return r.fulfill(body(ST(mode, set)));
+    if (p === "/market/saqr/alerts") return r.fulfill(body(AL(mode)));
+    if (p === "/market/saqr/broker") return r.fulfill(body({ linked: false, connected: false, snapshot: null, stale: null, err: null, health: {} }));
+    if (p === "/market/sessions") return r.fulfill(body(SES(mode)));
+    if (p === "/auth/me") return r.fulfill(body({ id: 1, username: "owner", is_owner: true, role: "owner" }));
+    return r.fulfill(body([]));
+  });
+  await page.goto(`http://localhost:${PORT}/watchlist?tab=lab`, { waitUntil: "load", timeout: 40000 }).catch(() => {});
+  await page.waitForSelector('[data-role="su-heart"]', { timeout: 30000, state: "attached" }).catch(() => {});
+  await page.evaluate(x => { const el = document.documentElement; el.classList.toggle("light", x === "light"); el.classList.toggle("dark", x === "dark"); }, theme);
+  await sleep(1500);
+  const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(650); };
+  const shot = async n => { if (!SHOTS) return; await page.setViewportSize({ width: vp.width, height: 1900 }); await sleep(300); await page.screenshot({ path: `${SHOTS}/day-${n}-${vp.width}-${theme}.png` }).catch(() => {}); await page.setViewportSize(vp); await sleep(200); };
+  try { await fn({ page, go, shot, errs, posts }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }
+  await ctx.close();
+}
+const fit = page => page.evaluate(() => {
+  const root = document.querySelector('[data-role="su-pane"]'), W = document.documentElement.clientWidth;
+  const lum = c => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const bgOf = e => { const st = []; let img = false; for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x), b = rgba(c.backgroundColor); if (c.backgroundImage !== "none" && x !== document.body && x !== document.documentElement) img = true; if (b[3] > 0) st.push(b); if (b[3] >= 0.99) break; } let r = [255, 255, 255, 1]; for (const b of st.reverse()) r = over(b, r); return [r, img]; };
+  const pr = document.createElement("i"); pr.style.color = "var(--pos-ink)"; root.appendChild(pr); const posInk = getComputedStyle(pr).color; pr.remove();
+  let minT = 99, minF = 99, ov = 0; const low = [];
+  const seen = e => { for (let x = e; x && x !== root; x = x.parentElement) { const c = getComputedStyle(x); if (c.visibility === "hidden" || c.display === "none" || x.getAttribute("aria-hidden") === "true") return false; } const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  root.querySelectorAll("button, input, a[href], [role=switch]").forEach(b => { if (!seen(b)) return; const r = b.getBoundingClientRect(); minT = Math.min(minT, r.height, r.width); });
+  root.querySelectorAll("*").forEach(e => { if (e.closest("svg") || !seen(e)) return; const r = e.getBoundingClientRect(); ov = Math.max(ov, r.right - W, -r.left);
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return; const c = getComputedStyle(e); minF = Math.min(minF, parseFloat(c.fontSize));
+    if (e.closest("[disabled]")) return; const [bg, img] = bgOf(e); if (img) return; const fg = over(rgba(c.color), bg), a = lum(fg), b = lum(bg), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (k < (c.color === posInk ? 3.2 : 4.5)) low.push(`${e.textContent.trim().slice(0, 18)}:${k.toFixed(1)}`); });
+  return { minT: Math.round(minT), minF, ov: Math.round(ov), doc: document.documentElement.scrollWidth - W, low: [...new Set(low)].slice(0, 6), align: getComputedStyle(root).direction };
+});
+const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !m.low.length && m.align === "rtl";
+
+const heart = page => page.evaluate(() => { const h = document.querySelector('[data-role="su-heart"]'), t = s => (h?.querySelector(s)?.textContent || "").replace(/\s+/g, " ").trim(), w = [...h.querySelectorAll(".su-side")], pick = n => { const e = document.createElement("i"); e.style.color = `var(${n})`; h.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }, name = { [pick("--pos-ink")]: "pos", [pick("--neg-ink")]: "neg" };
+  return { mode: h.dataset.mode, beat: h.dataset.beat || "", tone: h.dataset.tone || "", title: t('[data-role="su-title"]'), sub: t('[data-role="su-sub"]'), base: t('[data-role="su-base"]'), word: h.querySelector('[data-role="su-side"]')?.dataset.side || "", gem: t(".su-gem-t"), ph: !!h.querySelector(".sqe"),
+    fill: w.map(x => Math.round(parseFloat(x.querySelector(".su-fill").style.strokeDasharray))), ink: w.map(x => name[getComputedStyle(x.querySelector(".su-fill")).stroke] || "") }; });
+const kids = (page, role) => page.evaluate(r => [...document.querySelector(`[data-role="${r}"]`).children].map(e => e.dataset.role || e.className), role);
+const cards = (page, sel) => page.evaluate(q => [...document.querySelectorAll(q)].map(c => { const t = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), li = [...c.querySelectorAll('[data-role="sj-steps"] > li')]; return { name: t(c.querySelector(".su-pos-t b")), end: t(c.querySelector(".su-pl")), cut: li.flatMap(e => [...e.querySelectorAll(".sj-main, .sj-sub")]).filter(e => e.scrollWidth > e.clientWidth + 1).length,
+  steps: li.map(e => `${e.dataset.state}|${t(e.querySelector(".sj-lab"))}|${t(e.querySelector(".sj-main"))}|${t(e.querySelector(".sj-sub"))}`) }; }), sel);
+const txt = page => page.evaluate(() => document.querySelector('[data-role="su-pane"]').textContent.replace(/\s+/g, " "));
+
+async function full([label, vp, theme, mode, still]) {
+  await scene({ vp, theme, mode, still }, async ({ page, go, shot, errs, posts }) => {
+    const held = mode === "lock", h = await kids(page, "su-home"), c = await cards(page, '[data-role="su-contracts"] > article'), f = [await fit(page)], folds = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-home"] .su-fold')].map(e => e.dataset.role + ":" + e.dataset.open));
+    await shot(mode + "-home");
+    say(h.join() === (held ? "su-val,su-contracts,su-curve,su-weeks,su-folds" : "su-val,su-curve,su-weeks,su-folds") && folds.join() === "su-aims:0,su-figs:0" && (!held || (c.length === 1 && c[0].name === "SPY 702 بيعمفتوحة" && c[0].end === "+45.3%+$74.80")),
+      `${label}: ١ «المحفظة»: القيمةُ${held ? " ثمّ صفقةُ اليوم" : ""} ثمّ المنحنى والأسابيع، والباقي مطويّ`, JSON.stringify({ h, folds, c }));
+    await page.locator('[data-role="su-aims-open"]').click(); await page.locator('[data-role="su-figs-open"]').click(); await sleep(500); f.push(await fit(page));
+    if (held) say(c[0].cut === 0 && c[0].steps[0].startsWith("done|العقد|عقد بيع 702|الانتهاء ") && c[0].steps[1].startsWith("done|الدخول|عقد واحد بسعر 1.64|") && c[0].steps[2] === "now|الخروج|ربح محفوظ +25%|يُباع إن نزل إليه", `${label}: ٤ البطاقةُ: العقدُ ثمّ الدخولُ ثمّ الخروج بما حُفظ`, JSON.stringify(c[0].steps));
+    await go("trade");
+    const k = await kids(page, "su-trades"), t = await txt(page), cl = await cards(page, '[data-role="su-closed"] article');
+    await page.locator('[data-role="su-archive-open"]').click(); await page.locator('[data-role="su-alerts-open"]').click(); await sleep(600); f.push(await fit(page)); await shot(mode + "-trade");
+    const ar = await page.evaluate(() => ({ runs: [...document.querySelectorAll('[data-role="su-archive-runs"] li')].map(e => e.textContent.replace(/\s+/g, " ").trim()), plans: [...document.querySelectorAll('[data-role="su-archive-plans"] li')].map(e => e.dataset.key + "|" + e.textContent.replace(/\s+/g, " ").trim()) }));
+    say(k[0] === "su-radar" && k[1] === "su-open" && k.includes("su-closed") && k.indexOf("su-archive") > k.indexOf("su-closed") && !k.includes("su-watch") && !k.includes("su-deals") && !/الترشيح|مرشّح|راصد العقود|أصابت سابقاً|تُسجل الجهة/.test(t) && cl.length === 1 && /^done\|الخروج\|بيع بسعر 1\.12\|.*انقلبت جهة السوق$/.test(cl[0].steps[2]),
+      `${label}: ٢ «الصفقات»: جهةُ السوق ثمّ المفتوحُ ثمّ المغلقةُ ثمّ الأرشيف — ولا ترشيحَ ولا رصدَ لخطّةٍ سابقة`, JSON.stringify({ k, cl }));
+    say(ar.runs.length === 1 && /^17\/12 – 30\/12بدأت بـ\$1,000\.00 · الصفقات 4\$866\.70-\$133\.30$/.test(ar.runs[0]) && ar.plans.length === 3 && ar.plans[0].startsWith("buy|") && /رابحة 2 من 2\+\$19\.42$/.test(ar.plans[0]), `${label}: ٥ الأرشيفُ: المحافظُ والخططُ السابقةُ بنتائجها`, JSON.stringify(ar));
+    await go("rules"); f.push(await fit(page)); await shot(mode + "-rules");
+    const first = await page.evaluate(() => { const b = document.querySelector('[data-role="su-pane"] [role="switch"]'), r = b?.closest("li, article, [data-k], [data-role]"); return (r?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60); });
+    say(first.startsWith("المضاربة اليومية"), `${label}: ٥ب والمضاربةُ اليومية أوّلُ المسارات بمفتاحها`, first);
+    const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-fill")).transitionDuration + getComputedStyle(document.querySelector('[data-role="su-pane"]')).animationName) : "";
+    say(f.every(okFit) && !errs.length && (!still || rest === "0snone"), `${label}: ٦ لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض${still ? "، والحركةُ ساكنة" : ""}`, JSON.stringify({ f, rest, e: errs[0] }));
+  });
+}
+/* ٣ أحوالُ القلب: ما يُقرأ فيه وسرعةُ نبضه */
+const MODES = [
+  ["mixed", h => h.mode === "wait" && h.word === "mixed" && h.base.startsWith("شراء18جهة السوقمحايد") && h.base.endsWith("بيع19") && h.title === "لا شراء الآن" && h.fill.join() === "49,51" && h.ink.join() === "pos,neg" && !h.gem, "بلا اتفاق ⇐ «محايد» وجناحاه نصيبا الجهتين بلونيهما"],
+  ["range", h => h.word === "range" && h.base.includes("عرضي") && h.title === "لا شراء الآن", "صندوقا المؤشّر داخل نطاق أوّل نصف ساعة ⇐ «عرضي»"],
+  ["flat", h => h.word === "flat" && h.base.includes("ركود") && h.title === "لا شراء الآن", "سوقٌ راكد ⇐ «ركود»"],
+  ["call", h => h.mode === "near" && h.beat === "1.3" && h.word === "call" && h.base.includes("شراء27") && h.title === "يختار العقد", "جهةٌ ثابتة ⇐ يختار العقد ونبضُه أسرع"],
+  ["early", h => h.mode === "near" && /^يبدأ الشراء \d\d:\d\d$/.test(h.title) && h.sub === "إن بقيت الجهة ثابتة", "قبل وقت الشراء ⇐ متى يبدأ"],
+  ["no", h => h.mode === "near" && h.title === "ينتظر عقداً مناسباً" && h.sub === "لا يوجد عقد يتسع له الرصيد الآن.", "جهةٌ بلا عقدٍ يناسب ⇐ السببُ من الخادم"],
+  ["order", h => h.mode === "order" && h.title === "أمر شراء قيد التنفيذ" && h.sub === "عقد بيع SPY 702 بحدّ $168.00", "أمرٌ قائم ⇐ عقدُه وحدُّه"],
+  ["hold", h => h.mode === "hold" && h.tone === "neg" && h.title === "يحتفظ بعقد بيع على SPY" && h.sub === "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" && h.base.startsWith("سعر الشراء1.64خسارته الآن-8.6%") && h.fill.join() === "100,100", "صفقةٌ مفتوحة ⇐ متى تُباع، وخسارتُها الآن"],
+  ["lock", h => h.mode === "hold" && h.tone === "pos" && h.sub === "الربح المحفوظ +25%", "ربحٌ حُفظ ⇐ يُقال كم"],
+  ["done", h => h.mode === "wait" && h.title === "انتهت صفقة اليوم" && h.sub === "النتيجة +$38.60", "بِيعت ⇐ نتيجتُها"],
+  ["error", h => h.title === "لم يُنفَّذ شراء اليوم" && h.sub === "رفض الوسيط الأمر.", "رفضٌ ⇐ سببُه"],
+  ["late", h => h.title === "انتهى وقت الشراء اليوم" && h.sub === "لم يُنفَّذ الأمر بالسعر المحدد", "فات وقتُ الشراء ⇐ يُقال لماذا لم يُشترَ"],
+  ["fault", h => h.mode === "fault" && h.beat === "" && h.title === "تعذّرت قراءة السوق" && /^آخر قراءة \d\d:\d\d، وتُعاد تلقائياً$/.test(h.sub), "قراءةٌ متأخّرة ⇐ لا تُعرض جهةً حيّة"],
+  ["off", h => h.mode === "off" && h.beat === "" && h.title === "صقر متوقف", "أوقفه المالك ⇐ يسكن"],
+  ["shut", h => h.title === "ينتظر الجلسة القادمة" && h.sub === "يقرأ جهة السوق بعد نصف ساعة من الافتتاح", "السوقُ مغلق ⇐ متى يُقرأ"],
+  ["none", h => h.mode === "idle" && h.title === "ينتظر أول قراءة" && h.base.startsWith("شراء—") && h.fill.join() === "0,0", "مفتوحٌ بلا قراءة ⇐ لا رقمَ مختلَق"],
+];
+const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
+await pool(4, [
+  ...[["الجوال · داكن", PHONE, "dark", "mixed"], ["الحاسوب · فاتح", DESK, "light", "lock"], ["الجوال · فاتح", SMALL, "light", "lock", true], ["الحاسوب · داكن", DESK, "dark", "mixed"]].filter(x => !ONLY || ONLY === "full").map(x => () => full(x)),
+  ...MODES.filter(([m]) => !ONLY || ONLY === m).map(([mode, ok, l], i) => () => scene({ vp: i % 2 ? SMALL : PHONE, theme: i % 3 ? "dark" : "light", mode }, async ({ page, go, shot, errs }) => {
+    const h = await heart(page), f = [await fit(page)]; await go("trade"); f.push(await fit(page));
+    const strip = await page.evaluate(() => [document.querySelector('[data-role="su-strip"] .su-strip-t')?.textContent, document.querySelector('[data-role="su-strip"] .su-strip-n')?.textContent ?? null].join("|"));
+    say(h.ph && ok(h) && strip.startsWith(h.title) && f.every(okFit) && !errs.length, `٣ «${mode}»: ${l}`, JSON.stringify({ h, strip, f: f.filter(x => !okFit(x)), e: errs[0] }));
+  })),
+]);
+await browser.close(); stop();
+console.log("\nالنتيجة:", fail ? "عطب ✖" : "نظيف ✔");
+process.exit(fail);

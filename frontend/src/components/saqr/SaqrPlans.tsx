@@ -7,7 +7,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import Fold from "./SaqrFold";
 import { NIGHT, Nights } from "./SaqrDeal";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { money, rngLevels, smoney, spct, tone, type BigView, type CvdView, type FastView, type FirmView, type GoalView, type HuntView, type PlansView, type RngMeta, type SaqrState, type Sleeves } from "./saqr";
+import { dday, money, rngLevels, smoney, spct, tone, type BigView, type CvdView, type FastView, type FirmView, type GoalView, type HuntView, type PlansView, type RngMeta, type SaqrState, type Sleeves } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const NA = () => <span className="sqb-na">غير متوفّر</span>;
@@ -150,7 +150,7 @@ function BigLog({ d, usd, susd, role, bare }: Cash & { d: BigView; role: string;
 function Way({ d, m, usd, role }: { d: BigView; m?: RngMeta | null; usd: Cash["usd"]; role: string }) {
   const r = d.rows[0], at = r?.state === "held" ? 3 : r?.state === "sent" || r?.state === "retry" ? 2 : 1, lv = rngLevels(m), spx = <Num v="S&P 500" />;
   const steps: [string, ReactNode][] = [
-    ["الترشيح", at > 1 ? "تحققت الإشارة" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : <>{lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="20" /> جلسة</>}{d.lead && <>، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة</>}</>],
+    ["العقد", at > 1 ? "تحققت الإشارة" : lv?.skip ? "لا شراء قبل العطلة الطويلة" : <>{lv ? <>{spx} عند <Num v={Math.ceil(lv.line).toLocaleString("en-US")} /> فأعلى</> : <>أعلى إغلاق على {spx} في <Num v="20" /> جلسة</>}{d.lead && <>، أو اختراق صاعد قبل ظهر نيويورك في أسبوع بلا إشارة</>}</>],
     ["الدخول", at === 3 ? <>عقدان بـ<Num v={usd((r.px || 0) * 100 * r.qty)} /></> : at === 2 ? NIGHT[r.state] : <>عقدان بـ<Num v={`${Math.round((d.share || 0) * 100)}%`} /> من الرصيد على الأكثر{d.ladder && "، وتقل الحصة مع نموه"}، قبيل إغلاق {lv?.next && lv.day ? <>جلسة {dayMonth(lv.day)}</> : "الجلسة"}{d.lead && <>، وبـ<Num v={`${Math.round(d.lead * 100)}%`} /> نهاراً</>}</>],
     ["الخروج", at === 3 ? <>ربح كامل عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى، بإغلاق {dayMonth(r.exp)}</> : d.lead ? "بإغلاق الجلسة التالية، والنهاري بإغلاق يومه" : "بإغلاق الجلسة التالية"],
   ];
@@ -237,6 +237,40 @@ export function Plans({ d, by, usd, susd, role = "sqb-plans" }: Cash & { d: Plan
   );
 }
 
+/* ‏D1232 (المالك 2026-12-30: «تقدمنا السابق يكون بالأرشيف للاستفادة منه ولكن الآن انطلاقة وبداية جديدة»): المحافظُ السابقةُ والخططُ التي أُوقف شراؤها — بنتائجها كما انتهت، مطويّةً */
+export function Archive({ runs = [], past = [], usd, susd, role }: Cash & { runs?: SaqrState["runs"]; past?: PlansView["rows"]; role: string }) {
+  if (!runs.length && !past.length) return null;
+  return (
+    <Fold title="الأرشيف" note={runs.length && past.length ? "المحافظ والخطط السابقة" : runs.length ? "المحافظ السابقة" : "الخطط السابقة"} role={role}>
+      <div className="su-arch">
+        {runs.length > 0 && <>
+          <h4 className="su-h4">المحافظ السابقة</h4>
+          <ul className="bk-rows" data-role={`${role}-runs`}>
+            {runs.map(r => (
+              <li key={r.started} className="bk-row flat">
+                <span><b><Num v={`${dday(r.started)} – ${dday(r.ended)}`} /></b><small>بدأت بـ<Num v={usd(r.capital)} /> · الصفقات <Num v={`${r.trades}`} /></small></span>
+                <span className="e"><b><Num v={usd(r.equity)} /></b><small><Num v={susd(r.equity - r.capital)} className={tone(r.equity - r.capital)} /></small></span>
+              </li>
+            ))}
+          </ul>
+        </>}
+        {past.length > 0 && <>
+          <h4 className="su-h4">الخطط السابقة</h4>
+          <ul className="bk-rows" data-role={`${role}-plans`}>
+            {past.map(r => (
+              <li key={r.key} className="bk-row" data-key={r.key}>
+                {PLAN[r.key].ic}
+                <span><b>{PLAN[r.key].name}</b><small>رابحة <Num v={`${r.wins}`} /> من <Num v={`${r.n}`} /></small></span>
+                <span className="e"><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b></span>
+              </li>
+            ))}
+          </ul>
+        </>}
+      </div>
+    </Fold>
+  );
+}
+
 /* ‏D1218: قوّةُ السوق في آخر قراءةٍ وحدُّ الشراء، وسببُ عدم الشراء إن كان */
 const Mood = ({ d }: { d: FirmView }) => <>{d.st != null && <> قوة السوق في آخر قراءة <Num v={d.st.toFixed(0)} />، والشراء دون <Num v={`${d.buy}`} />.</>}{d.why && <> {d.why}</>}</>;
 /* تفصيلُ الخطط: القرارُ نفسُه عند الوسيط وفي محفظة صقر — والمعتمدةُ عند الوسيط في لوحتها فوقها */
@@ -256,13 +290,14 @@ export function PlanBooks({ d, id, bare, ...c }: Cash & { d: Pick<Sleeves, "week
   </>;
 }
 
-/* محفظةُ صقر: خططُها بسعر السوق — مطويّةٌ كلٌّ على رصيدها */
+/* محفظةُ صقر: خططٌ ما زال لها مركزٌ مفتوح — مطويّةٌ كلٌّ على رصيدها، وتذهب إلى الأرشيف متى حُسم (‏D1232) */
 export function SaqrBooks({ s }: { s: SaqrState }) {
-  if (!s.plans) return null;
+  const p = s.plans;
+  if (!p || !(p.weekly || p.big || p.buy || p.firm || p.fast || p.cvd || p.flow_put || p.hunt)) return null;
   return (
     <section className="su-sec bk" data-role="su-deals">
-      <header className="su-h"><h3>صفقات الخطط</h3></header>
-      <div className="su-deals"><PlanBooks d={s.plans} id="sup" bare usd={money(s.ccy)} susd={smoney(s.ccy)} /></div>
+      <header className="su-h"><h3>صفقات الخطط السابقة</h3></header>
+      <div className="su-deals"><PlanBooks d={p} id="sup" bare usd={money(s.ccy)} susd={smoney(s.ccy)} /></div>
     </section>
   );
 }

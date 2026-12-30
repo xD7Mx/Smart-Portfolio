@@ -45,9 +45,9 @@ check(a.get("trend") is True and a.get("fwd") is True and not a.get("auto") and 
       "١ القاعدةُ والتدفّقُ يعملان معاً (بأيّ ترتيبٍ شُغّلا)، والصيدُ المعتادُ موقوف", str({k: (a.get(k), b.get(k)) for k in ("trend", "fwd", "auto")}))
 
 src = (ROOT / "backend/app/services/saqr_trader.py").read_text(encoding="utf-8")
-_K = 'if not g and due and (cfg(st).get("trend") or cfg(st).get("fwd")'   # ‏D1032: والكتلةُ نفسُها تضمّ زخمَ الحجم بعدهما
+_K = 'if not g and due and (cfg(st).get("trend") or flow'   # ‏D1032: والكتلةُ نفسُها تضمّ زخمَ الحجم بعدهما
 blk = src[src.index(_K):src.index("pos = await _hunt(st, now)")] if _K in src else ""
-check(blk and 'if cfg(st).get("trend"):' in blk and 'if cfg(st).get("fwd"):' in blk and "elif cfg(st).get(\"fwd\")" not in blk
+check(blk and 'if cfg(st).get("trend"):' in blk and 'if flow:' in blk and "elif flow" not in blk and 'flow = market == "lab" and cfg(st).get("fwd")' in src
       and blk.index("_trend_hunt(st, now)") < blk.index("_fwd_hunt(st, now)"),
       "٢ الدورةُ تصيد المسارين معاً في كتلةٍ واحدة — القاعدةُ ثمّ التدفّق")
 
@@ -163,7 +163,7 @@ jr = (ROOT / "frontend/src/components/saqr/SaqrJourney.tsx").read_text(encoding=
 pf = (ROOT / "frontend/src/components/saqr/SaqrPerf.tsx").read_text(encoding="utf-8")
 # ‏D1098: البطاقةُ من مسار مركزها (‏pathOf) واسمُها من القائمة الواحدة — فلا يغيب مسارٌ عن «الصفقات» ولا يُسمّى باسم غيره
 check('s.positions.filter(p => pathOf(p) !== "other")' in jr and 's.closed.filter(c => pathOf(c) !== "other")' in jr and "{PATH_NAMES[pathOf(p)]}" in jr
-      and 'fwd: "مسار التدفّق"' in pf and 'trend: "قاعدة الاتّجاه"' in pf and 'p.fwd ? "fwd"' in pf and 'p.trend ? "trend"' in pf,
+      and 'fwd: "المضاربة اليومية"' in pf and 'trend: "قاعدة الاتّجاه"' in pf and 'p.fwd ? "fwd"' in pf and 'p.trend ? "trend"' in pf,
       "٤ «الصفقات» تعرض مساري القاعدة والتدفّق معاً، وكلُّ بطاقةٍ باسم مسارها")
 check("p.take_x || 2" in jr, "٥ب ‏D1034 بطاقةُ التدفّق تعرض الخروجَ بهدف المركز نفسِه")
 print("\nالنتيجة: " + ("عطب ✖" if fail else "نظيف ✔"))

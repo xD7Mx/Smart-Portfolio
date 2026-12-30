@@ -16,7 +16,7 @@ import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
 import SaqrTrades from "./SaqrTrades";
-import { Idx, Lead, PlanBooks, Plans } from "./SaqrPlans";
+import { Archive, Idx, Lead, PlanBooks, Plans } from "./SaqrPlans";
 import { NIGHT } from "./SaqrDeal";
 import SaqrStatement from "./SaqrStatement";
 import SaqrPaths from "./SaqrPaths";
@@ -58,7 +58,7 @@ const got = (c: { sec: string }, v: number) => c.sec === "BAG" && v < 0;
 const perUnit = (p: { sec: string; mult: number | null; avg: number | null }) => (p.avg == null ? null : p.sec === "OPT" && p.mult ? p.avg / p.mult : p.avg);
 
 /* ‏D1071: علامةُ الأمر — صقر · المختبر · امتحان · صيد — وما بلا علامةٍ أمرٌ للمالك نفسه */
-const TAGS: Record<string, string> = { main: "صقر", test: "امتحان", hunt: "صيد", flow: "التدفق", fast: "الخطة السريعة", cvd: "CVD D7M" };
+const TAGS: Record<string, string> = { main: "صقر", day: "صقر", test: "امتحان", hunt: "صيد", flow: "التدفق", fast: "الخطة السريعة", cvd: "CVD D7M" };
 const tag = (ref: string | null) => {
   const r = String(ref || "");
   if (!r.startsWith("saqr:")) return null;
@@ -309,8 +309,8 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
       )}
       {/* ‏D1176: المعتمدةُ وخطواتُها أوّلاً، ثمّ مقارنتُها بغيرها، ثمّ تفصيلُ كلّ خطّةٍ مطويّاً */}
       {sl?.big && <Lead d={sl.big} m={sq?.rng} id="sqb" usd={usd} susd={susd} />}
-      {sl?.plans && <Plans d={sl.plans} usd={usd} susd={susd} />}
-      {sl?.plans && (
+      {!!sl?.plans?.rows.length && <Plans d={sl.plans} usd={usd} susd={susd} />}
+      {sl && (sl.weekly || sl.big || sl.buy || sl.firm || sl.firm50 || sl.fast || sl.cvd || sl.flow_put || sl.hunt) && (
         <section className="bk-panel" data-role="sqb-deals">
           <header className="su-h"><h3>صفقات الخطط</h3></header>
           <div className="su-deals"><PlanBooks d={sl} id="sqb" usd={usd} susd={susd} /></div>
@@ -326,6 +326,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
             : sl.drill.why || "سهمٌ واحد يُشترى عند الإغلاق ويُباع عند إغلاق اليوم التالي، تمهيداً للحساب الأساسي."}</p>
         </section>
       )}
+      <Archive past={sl?.plans?.past} usd={usd} susd={susd} role="sqb-archive" />
     </>,
     trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} /></Main>}{!snap ? !main && none : <>
         <section className="bk-panel" data-role="sqb-pending">

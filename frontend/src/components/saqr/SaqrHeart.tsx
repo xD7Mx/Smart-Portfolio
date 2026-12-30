@@ -5,12 +5,13 @@
      اليوميّ يساراً (‏S&P 500) — ومتى عمل الارتدادُ وحده فجناحاه ‏QQQ و‏SPY؛ وكلُّ شَرطةٍ 1٪ ممّا بقي؛
    — ونبضُه أسرعُ كلّما اقترب السوقُ من الشراء أو اقترب القرار، ويسكن ويبهت إن توقّف المسارُ أو تعذّرت القراءة؛
    — ومتى اشترى امتلأ القوسان بلون ربح المركز أو خسارته وصار الرقمُ في القاعدة ربحَه.
+   — ‏D1232: ومع المضاربة اليومية فجناحاه جهةُ السوق: الشراءُ أخضرَ يميناً والبيعُ أحمرَ يساراً بعدد شركات كلٍّ منهما، وبينهما كلمةُ السوق الآن.
    وفي «المحفظة» يُعرض كاملاً؛ وفي غيرها على الجوّال شريطاً نابضاً بسطره ورقمه، فيُقرأ ما تحته بلا تمرير — والشاشةُ العريضةُ تعرضه كاملاً دائماً. */
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import { useLive, type Session } from "../chart/LiveQuote";
-import { dipLevels, dipRuns, rngLevels, rngRuns, sharesOf, spct, tone, usd, SPX, type SaqrState } from "./saqr";
+import { dailyRuns, dipLevels, dipRuns, hhmm, nyDay, px, rngLevels, rngRuns, sharesOf, spct, susd, tone, usd, SIDE_AR, SPX, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -28,14 +29,34 @@ export function legOf(idx: string, px: number | null | undefined, at: number | n
   return { k, idx, px: px ?? null, at: at ?? null, away, fill: away == null ? 0 : Math.max(0, Math.min(1, 1 - away / SPAN)) };
 }
 
-export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const byAway = (l: Leg[]) => l.filter(x => x.away != null).sort((a, b) => a.away! - b.away!);
+
+const LATE = 6 * 60_000;                      // قراءةُ الجهة كلَّ دقيقة: فما تأخّر عن هذا والسوقُ مفتوحٌ قيل انقطاعُه
+const AR = { call: "شراء", put: "بيع" } as const;
+/** ‏D1232: حالُ المضاربة اليومية — الصفقةُ أوّلاً، ثمّ أمرُها، ثمّ جهةُ السوق وما ينتظره منها */
+function dailyOf(s: SaqrState, open: boolean): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
+  const d = s.daily!, m = s.side?.today ? s.side : null, r = d.row, rest = open ? 2.6 : 4.8, p = s.positions.find(x => x.day), t = Date.now(), done = s.closed.find(c => c.day?.startsWith(nyDay()));
+  if (p) return { mode: "hold", beat: rest, title: <>يحتفظ بعقد {AR[p.type as "call" | "put"]} على <Num v={p.symbol} /></>, sub: p.lock != null ? <>الربح المحفوظ <Num v={spct((p.lock / p.entry_px - 1) * 100, 0)} /></> : "يبيعه اليوم: عند حماية الربح، أو انقلاب الجهة، أو قبل الإغلاق" };
+  if (!s.on) return { mode: "off", beat: 0, title: "صقر متوقف", sub: "لا مشتريات جديدة حتى يُفعَّل من الإعدادات" };
+  if (r && (r.state === "new" || r.state === "sent")) return { mode: "order", beat: 1.3, title: "أمر شراء قيد التنفيذ", sub: <>عقد {AR[r.type]} <Num v={`${r.symbol} ${r.strike}`} /> بحدّ <Num v={usd(r.ask * 100)} /></> };
+  if (done) return { mode: "wait", beat: rest, title: "انتهت صفقة اليوم", sub: <>النتيجة <Num v={susd(done.pl)} className={tone(done.pl)} /></> };
+  if (r?.state === "error") return { mode: "wait", beat: rest, title: "لم يُنفَّذ شراء اليوم", sub: r.err || "" };
+  if (!open) return { mode: "wait", beat: rest, title: "ينتظر الجلسة القادمة", sub: "يقرأ جهة السوق بعد نصف ساعة من الافتتاح" };
+  if (!m) return { mode: "idle", beat: rest, title: "ينتظر أول قراءة", sub: "تظهر جهة السوق بعد نصف ساعة من الافتتاح" };
+  if (t - new Date(m.at).getTime() > LATE) return { mode: "fault", beat: 0, title: "تعذّرت قراءة السوق", sub: <>آخر قراءة <Num v={hhmm(m.at)} />، وتُعاد تلقائياً</> };
+  if (t > new Date(d.to).getTime()) return { mode: "wait", beat: rest, title: "انتهى وقت الشراء اليوم", sub: r ? "لم يُنفَّذ الأمر بالسعر المحدد" : "لم تثبت جهة السوق في وقته" };
+  /* كلمةُ السوق فوقه، فلا تُعاد هنا: ما يفعله صقرٌ بها */
+  if (m.word === "call" || m.word === "put") return d.why ? { mode: "near", beat: 1.3, title: "ينتظر عقداً مناسباً", sub: d.why }
+    : t < new Date(d.from).getTime() ? { mode: "near", beat: 1.3, title: <>يبدأ الشراء <Num v={hhmm(d.from)} /></>, sub: "إن بقيت الجهة ثابتة" } : { mode: "near", beat: 1.3, title: "يختار العقد", sub: "من تنبيهات الراصد بما يتسع له الرصيد" };
+  return { mode: "wait", beat: rest, title: "لا شراء الآن", sub: "ينتظر اتفاق السوق على جهة" };
+}
 
 /** ما يعيشه صقرٌ الآن: حالُه وجملتُه وسرعةُ نبضه — من حال الخادم وحدها */
 export function pulseOf(s: SaqrState, open: boolean, legs: Leg[], minsTo: number | null): { mode: Mode; beat: number; title: ReactNode; sub: ReactNode } {
   const dm = s.dip, rm = s.rng, dip = !!s.settings?.dip, rng = !!s.settings?.rng, pos = s.positions.find(p => p.rng) || s.positions.find(p => p.dip);
   const rest = open ? 2.6 : 4.8, spx = <Num v={SPX} />;
   if (s.stopped) return { mode: "off", beat: 0, title: "أوامر صقر متوقفة", sub: "الحساب المربوط الآن غير حساب هذه المحفظة" };   // ‏D1107: ولا يُقال «يحتفظ» أو «ينتظر» ولا أمرَ يخرج
+  if (dailyRuns(s) && !(pos && !s.positions.some(p => p.day)) && !dm?.order && !rm?.order) return dailyOf(s, open);
   if (dm?.order) return { mode: "order", beat: 1.3, title: dm.order.side === "BUY" ? "أمر شراء في مزاد الإغلاق" : "أمر بيع في مزاد الإغلاق",
     sub: <>{sharesOf(dm.order.qty)[0] && <><Num v={sharesOf(dm.order.qty)[0]} /> </>}{sharesOf(dm.order.qty)[1]} من <Num v={dm.order.fund} /> بحدّ <Num v={`$${n2(dm.order.lmt)}`} /></> };
   if (rm?.order) return { mode: "order", beat: 1.3, title: "أمر شراء للجلسة القادمة", sub: <>{spx} {rm.order.name}، بكلفةٍ لا تتجاوز <Num v={`$${n2(rm.order.cost)}`} /></> };
@@ -65,10 +86,10 @@ const P = (deg: number, r = R) => { const a = (deg * Math.PI) / 180; return `${(
 const ARC_R = `M${P(BASE)} A${R},${R} 0 0,0 ${P(CROWN)}`, ARC_L = `M${P(360 - BASE)} A${R},${R} 0 0,1 ${P(360 - CROWN)}`;
 const TICKS = Array.from({ length: SPAN + 1 }, (_, i) => BASE - (i / SPAN) * (BASE - CROWN));
 
-function Side({ fill, left }: { fill: number; left?: boolean }) {
+function Side({ fill, left, w }: { fill: number; left?: boolean; w?: "call" | "put" }) {
   const deg = BASE - fill * (BASE - CROWN);
   return (
-    <g className="su-side">
+    <g className="su-side" data-w={w}>
       <path d={left ? ARC_L : ARC_R} className="su-trk" />
       <path d={left ? ARC_L : ARC_R} pathLength={100} className="su-fill" style={{ strokeDasharray: `${(fill * 100).toFixed(2)} 200` }} />
       {TICKS.map((t, i) => { const a = left ? 360 - t : t; return <path key={i} d={`M${P(a, R + 7)} L${P(a, R + (i % 5 ? 10 : 13))}`} className={"su-tick" + (i % 5 ? "" : " mj")} />; })}
@@ -105,7 +126,8 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
   const done = !!s.stopped || (!!s.dip?.done && s.dip.date === nyDay()), dipNext = !!s.settings?.dip && !done, rngDone = !!s.rng?.done && s.rng.date === nyDay();
   const mins = left == null ? null : dipNext || !s.settings?.rng ? (done ? null : left - DIP_BEFORE) : rngDone ? null : left - RNG_BEFORE;
   const p = pulseOf(s, open, legs, mins);
-  const pos = p.mode === "hold" ? s.positions.find(x => x.rng) || s.positions.find(x => x.dip) : null;
+  const pos = p.mode === "hold" ? s.positions.find(x => x.rng) || s.positions.find(x => x.dip) || s.positions.find(x => x.day) : null;
+  const daily = dailyRuns(s) && !pos, m = daily ? s.side : null, up = m ? m.up / m.n : 0;   // ‏D1232
   const alive = p.beat > 0, past = !!s.replay && !pos;   // ‏D1125: على الماضي وحده — نموُّها مكانَ سعر الشراء ووقتِ القرار
   const [ready, setReady] = useState(false);            // القوسان يرتفعان من القاعدة عند الظهور
   useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
@@ -126,25 +148,29 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
           <div className="su-dial">
             {s.acct === "sim" && <span className="su-stamp" data-role="su-stamp">{s.replay ? "على تاريخ السوق" : "محاكاة"}</span>}
             <svg viewBox="0 0 320 320" role="img" data-role="su-arcs"
-              aria-label={legs.map(l => (l.away == null ? `${l.idx}: غير متوفّر` : `يشتري إن ${l.k === "rng" ? "صعد" : "نزل"} ${l.idx} ‏${l.away.toFixed(1)}%`)).join(" · ")}>
+              aria-label={daily ? (m ? `شراء ${m.up}، بيع ${m.n - m.up}` : "جهة السوق: غير متوفّر") : legs.map(l => (l.away == null ? `${l.idx}: غير متوفّر` : `يشتري إن ${l.k === "rng" ? "صعد" : "نزل"} ${l.idx} ‏${l.away.toFixed(1)}%`)).join(" · ")}>
               <defs><linearGradient id="su-heat" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="20"><stop offset="0" className="su-heat-a" /><stop offset="1" className="su-heat-b" /></linearGradient></defs>
               <g className="su-waves" aria-hidden><circle cx={C} cy={C + 20} r={R - 34} /><circle cx={C} cy={C + 20} r={R - 34} /></g>
-              <Side fill={ready ? (pos || past ? 1 : legs[0].fill) : 0} />
-              <Side fill={ready ? (pos || past ? 1 : legs[1].fill) : 0} left />
+              <Side fill={ready ? (pos || past ? 1 : daily ? up : legs[0].fill) : 0} w={daily ? "call" : undefined} />
+              <Side fill={ready ? (pos || past ? 1 : daily ? (m ? 1 - up : 0) : legs[1].fill) : 0} left w={daily ? "put" : undefined} />
               <path d={`M${C},${C - R - 7} L${C + 6.5},${C - R} L${C},${C - R + 7} L${C - 6.5},${C - R} Z`} className="su-gem" data-role="su-gem" />
-              {!pos && !past && p.mode !== "order" && <text x={C} y={C - R + 24} textAnchor="middle" className="su-gem-t">سعر الشراء</text>}
+              {!pos && !past && !daily && p.mode !== "order" && <text x={C} y={C - R + 24} textAnchor="middle" className="su-gem-t">سعر الشراء</text>}
             </svg>
             <div className="su-core"><SaqrEmblem size={220} live={alive} rich /></div>
           </div>
           <div className="su-base" data-role="su-base">
             {pos ? <>
-              {pos.rng ? bound("C", "الحد الأدنى") : side("متوسّط الشراء", pos.entry_px.toFixed(2))}
+              {pos.rng ? bound("C", "الحد الأدنى") : side(pos.day ? "سعر الشراء" : "متوسّط الشراء", px(pos.entry_px))}
               <span className="su-midw"><span className="su-mid"><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small><b className={tone(pos.pl)} data-role="su-pl"><Num v={spct(pos.pl_pct)} /></b></span>{state}</span>
               {pos.rng ? bound("P", "الحد الأعلى") : side("السعر الآن", pos.bid == null ? "—" : pos.bid.toFixed(2))}
             </> : past ? <>
               {side("رأس المال", usd(s.capital))}
               <span className="su-mid" data-role="su-past"><small>النمو</small><b className={tone(s.pl)}><Num v={spct(s.pl_pct)} /></b></span>
               {side("القيمة الآن", usd(s.equity))}
+            </> : daily ? <>
+              {side("شراء", m ? `${m.up}` : "—")}
+              <span className="su-midw"><span className="su-mid" data-role="su-side" data-side={m?.word || "none"}><small>جهة السوق</small><b key={m?.word}>{m ? SIDE_AR[m.word] : "—"}</b></span>{state}</span>
+              {side("بيع", m ? `${m.n - m.up}` : "—")}
             </> : <>
               {leg(legs[0])}
               {/* ‏D1155 (المالك 2026-12-24: «حالةُ ينتظر الجلسة خلّيها تحت الوقت») */}
@@ -162,6 +188,7 @@ export default function SaqrHeart({ s, ses, compact, corners, state }: { s: Saqr
           <span className="su-strip-t" key={p.mode}>{say}</span>
           {pos ? <span className="su-strip-n"><b className={tone(pos.pl)}><Num v={spct(pos.pl_pct)} /></b><small>{tone(pos.pl) === "neg" ? "خسارته الآن" : "ربحه الآن"}</small></span>
             : past ? <span className="su-strip-n"><b className={tone(s.pl)}><Num v={spct(s.pl_pct)} /></b><small>النمو</small></span>
+            : daily ? null
             : best && <span className="su-strip-n"><b><Num v={`${best.away!.toFixed(1)}%`} /></b><small>حتى الشراء</small></span>}
         </div>
       </div></div>
