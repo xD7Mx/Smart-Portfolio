@@ -175,7 +175,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   let subs = [], books = "", inDash = false;
   const to = async t => { await page.locator(`[data-role="su-broker"] [data-view="${t}"]`).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(650); };   // ‏D1127: تبويباتُ حساب الوسيط
   const read = async () => { const a = await see(); if (!a.has) return a; await to("trade"); const b = await see(); await to("rules"); const c = await see(); await to("dash");
-    return { ...a, fills: b.fills, hist: b.hist, align: [a, b, c].every(x => x.align === "right") ? "right" : "مختلف", over: Math.max(a.over, b.over, c.over), page: Math.max(a.page, b.page, c.page), minFont: Math.min(a.minFont, b.minFont, c.minFont) }; };
+    return { ...a, fills: b.fills, hist: c.hist /* ‏D1259: في «الإعدادات» */, align: [a, b, c].every(x => x.align === "right") ? "right" : "مختلف", over: Math.max(a.over, b.over, c.over), page: Math.max(a.page, b.page, c.page), minFont: Math.min(a.minFont, b.minFont, c.minFont) }; };
   const see = () => page.evaluate(() => {
     const c = document.querySelector('[data-role="sqb"]');
     const q = s => c?.querySelector(s)?.textContent?.trim() || "";
@@ -233,7 +233,7 @@ for (const [label, vp, theme] of [["سطح المكتب · فاتح", { width: 1
   say(b.align === "right" && b.over <= 1 && b.page <= 1 && b.minFont >= 9.5,
     `${label}: ٤ يمين، ولا فيضَ أفقيّ، وأصغرُ خطٍّ ≥ 9.5px`, `align=${b.align} over=${b.over} page=${b.page} min=${b.minFont}`);
 
-  await open("old"); await to("trade");
+  await open("old"); await to("rules");
   const o = await page.evaluate(() => ({ na: document.querySelector('[data-role="sqb-history-na"]')?.textContent?.trim() || "",
     empty: !!document.querySelector('[data-role="sqb-history-empty"]'), daily: document.querySelector('[data-role="sqb-pnl"]')?.textContent?.trim() || "" }));
   say(o.na === "سجلّ الأوامر غير متوفّر." && !o.empty && o.daily === "غير متوفّر",
