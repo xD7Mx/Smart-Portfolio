@@ -85,6 +85,7 @@ check([word(2, 1, None, 0, 0), word(2, 1, None, 1, 0), word(2, 1, None, 1, 1)] =
 
 # ══ السوقُ المصنوع ══
 
+DY.LAG = dt.timedelta(0)                                               # الحسابُ الوهميُّ هنا يُنفِّذ بسعر الآن — وتأخّرُ التجريبيّ ربعَ ساعةٍ يختبره حارسُه ‏lag_d1258
 SPOT = {"SPY": [700.0, 700.0], "QQQ": [600.0, 600.0], "NVDA": [180.0, 180.0], "s": .008}
 READS: list = []
 
@@ -161,7 +162,7 @@ def book(cap=250.0, **kw):
 
 def go(A, start, stop, st, each=1):
     T.load, T.save = lambda market="us": st, lambda st_: None
-    BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
+    BK.place, BK.cancel, BK.snapshot, BK.quotes = A.place, A.cancel, A.snapshot, A.quotes
     now, end = at(DAY, start), at(DAY, stop)
     while now < end:
         A.now, T._now = now, lambda now=now: now
@@ -364,7 +365,7 @@ check(shut == ["day"] and PG.ARCHIVED == PG.OWNER_RUN["day"] == "2026-12-30" and
 check(callable(getattr(T, "set_capital", None)) and new["capital"] == 250.0 and new["positions"] == [] and "_d1232" in new, "٨ب ومحفظةُ صقر تبدأ برأس مالها بلا مركز")
 sch, tr, mk = src("backend/app/scheduler/scheduler.py"), src("backend/app/services/saqr_trader.py"), src("backend/app/services/uoa.py")
 job = sch[sch.index("async def job_day_trade"):sch.index("async def job_flow_put")]
-check("DY.step()" in job and "except Exception" in job and 'job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-16", minute="*", second=35, timezone="America/New_York"), id="day_trade"' in sch and '"side": MS.view(' in mk and '"side": MS.view(' in tr and '"daily": {**DY.view(' in tr
+check("DY.step()" in job and "except Exception" in job and 'job_day_trade, CronTrigger(day_of_week=US_TRADING_DAYS, hour="10-19", minute="*", second=35, timezone="America/New_York"), id="day_trade"' in sch and '"side": MS.view(' in mk and '"side": MS.view(' in tr and '"daily": {**DY.view(' in tr
       and "DY.halted()" in src("backend/app/services/broker_mirror.py"), "٨ج وظيفتُه وحدَها كلَّ دقيقة، ولوحةُ الراصد ومحفظةُ صقر بالجهة نفسِها، ويوقفها المالك")
 print("\n" + ("✘ سقط الحارس" if fail else "✔ المضاربةُ اليومية: تُشترى في جهة السوق، ويُحمى ربحُها، وتُباع في يومها، وصفقتُها واحدةٌ في الموضعين"))
 sys.exit(fail)

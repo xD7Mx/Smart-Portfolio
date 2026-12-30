@@ -128,7 +128,7 @@ async def place(order: dict) -> tuple[dict | None, str | None]:
 
 
 async def quotes(legs: list[dict]) -> tuple[list[dict] | None, str | None]:
-    """‏D1107: طلبُ عقود XSPBW وعرضُها كما تقولهما IBKR الآن (متأخّرَين ربعَ ساعة) — قراءةٌ بلا أمر، لمحاكاة محفظة التجارب."""
+    """‏D1107 (وعقدُ سهمٍ أو صندوقٍ منذ ‏D1253): طلبُ عقود XSPBW وعرضُها كما تقولهما IBKR الآن (متأخّرَين ربعَ ساعة) — قراءةٌ بلا أمر، لمحاكاة محفظة التجارب."""
     d, err = await _post("/quotes", {"legs": legs}, timeout=30.0)
     got = d.get("quotes") if isinstance(d, dict) else None
     return (got, None) if isinstance(got, list) and len(got) == len(legs) else (None, err or "ردٌّ غيرُ مفهوم من الوسيط")

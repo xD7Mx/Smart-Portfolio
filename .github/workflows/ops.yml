@@ -459,8 +459,8 @@ jobs:
             ibkr_order_test)
               # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in place|stop|exits|idx|next|spread|climb|day|trail) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو stop أو exits أو idx أو next أو spread أو climb أو day أو trail"; exit 2 ;; esac
-              case "$P" in day|trail) docker exec "$C" python /app/scripts/ops/ibkr_day_test.py "$P"; exit $? ;; esac   # ‏D1247: صفقةُ المضاربة اليومية كاملةً بشيفرتها
+              case "$P" in place|stop|exits|idx|next|spread|climb|day|trail|with) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو stop أو exits أو idx أو next أو spread أو climb أو day أو trail أو with"; exit 2 ;; esac
+              case "$P" in day|trail|with) docker exec "$C" python /app/scripts/ops/ibkr_day_test.py "$P"; exit $? ;; esac   # ‏D1247: صفقةُ المضاربة اليومية كاملةً بشيفرتها
               docker exec "$C" python /app/scripts/ops/ibkr_order_test.py "$P" ;;
             ibkr_hist)
               # ‏D1095 (المالك 2026-12-21: «ألا يوفّرها IBKR الموجودُ لدينا؟»): يُقرأ داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها — لا أوامر
@@ -506,7 +506,7 @@ jobs:
               # ‏D1231: ‏orders — كيف أنهى الوسيطُ كلَّ أمرٍ من أوامر صقر اليوم، وساعاتُ «عقد الغد» وعرضُه قرب الإغلاق (قراءةٌ وحدها)
               # ‏D1181: ‏positions — ما يملكه الحسابُ التجريبيُّ من طريقين (المراكزُ وملخّصُ الحساب)، قراءةٌ وحدها
               # ‏H066: ‏spreads — معايرةُ فارق البيع على XSP بأسعار العقود القائمة (قراءةٌ وحدها، ويطبع الخلاصة)
-              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; after) F=ibkr_binary_after.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; spreads) F=ibkr_spread_calib.py ;; spread-check) F=ibkr_spread_check.py ;; events) F=ibkr_event_check.py ;; binary) F=ibkr_binary_calib.py ;; quotes) F=ibkr_binary_quotes.py ;; next) F=ibkr_binary_next.py ;; positions) F=ibkr_positions.py ;; orders) F=ibkr_orders_said.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly أو ibc-log أو spreads أو spread-check أو events أو binary أو quotes أو next أو close أو positions أو orders"; exit 2 ;; esac
+              case "$P" in ""|hist) F=ibkr_hist_test.py ;; shares) F=ibkr_share_check.py ;; after) F=ibkr_binary_after.py ;; ibc|ibc-weekly) F=ibkr_ibc_doc.py ;; spreads) F=ibkr_spread_calib.py ;; spread-check) F=ibkr_spread_check.py ;; events) F=ibkr_event_check.py ;; binary) F=ibkr_binary_calib.py ;; quotes) F=ibkr_binary_quotes.py ;; day-quotes) F=ibkr_day_quotes.py ;; next) F=ibkr_binary_next.py ;; positions) F=ibkr_positions.py ;; orders) F=ibkr_orders_said.py ;; *) echo "وضعٌ غيرُ مقبول: [$P] — hist أو shares أو ibc أو ibc-weekly أو ibc-log أو spreads أو spread-check أو events أو binary أو quotes أو day-quotes أو next أو close أو positions أو orders"; exit 2 ;; esac
               case "$P" in *-weekly) set -- weekly ;; *) set -- ;; esac
               docker exec -i sp_ibgw python - "$@" < "scripts/ops/$F" ;;
             ibkr_bars)

@@ -2517,16 +2517,24 @@ def _archive(market: str) -> str | None:
 def _rec_row(c: dict) -> dict:
     """صفقةٌ مغلقةٌ في سجلّ المسارات — نسبتُها وسببُها لا مالُها (المالُ للمحفظة، والنسبةُ للمحرّك)."""
     return {"path": next((k for k in PATHS if c.get(k)), "other"), "symbol": c.get("symbol"),
-            "type": c.get("type"), "opened": c.get("opened"), "closed": c.get("closed"), "pl_pct": c.get("pl_pct"), "reason": c.get("reason")}
+            "type": c.get("type"), "opened": c.get("opened"), "closed": c.get("closed"), "pl_pct": c.get("pl_pct"), "reason": c.get("reason"),
+            **({"day": c["day"], "qty": c.get("qty") or 1} if c.get("day") else {})}
 
 
 def path_record(st: dict) -> dict:
     """‏D1055 (المالك 2026-12-16: «أن تكون المحفظةُ ورأسُ المال مستقلّين نسبياً عن المحرّكات — نجاحُ المحرّكات ثابتٌ ومتطوّر، ورأسُ المال
-    بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): سجلُّ كلّ مسارٍ بنسبه منذ بدأ — عبر كلّ محفظةٍ جديدة."""
-    rows = list(st.get("record") or []) + [_rec_row(c) for c in st.get("closed") or []]
+    بالإمكان تغييرُه كلَّ يوم أو إعادةُ ضبط قيمة المحفظة والسجلّ»): سجلُّ كلّ مسارٍ بنسبه منذ بدأ — عبر كلّ محفظةٍ جديدة.
+    ‏D1259 (المالك 2026-12-30: «احفظ حقوق المسار المفعل، الصفقة التي يدخلها مسار معين تسجل نسبة الفوز أمام كل مسار»): الصفقةُ لمن دخلها ولو أُوقف بعدها،
+    وما بِيع من عقودها على دفعاتٍ صفقةٌ واحدة، وتنبيهاتُ التدفّق السابقةُ (‏fwd بلا ‏day) ليست للمضاربة اليومية التي خلفتها."""
+    trades: dict = {}
+    for i, r in enumerate(list(st.get("record") or []) + [_rec_row(c) for c in st.get("closed") or []]):
+        if isinstance(r.get("pl_pct"), (int, float)):
+            trades.setdefault(r.get("day") or i, []).append(r)
+    rows = [{**x[0], "path": "flow" if x[0].get("path") == "fwd" and not x[0].get("day") else x[0].get("path"),
+             "pl_pct": sum(r["pl_pct"] * (r.get("qty") or 1) for r in x) / sum(r.get("qty") or 1 for r in x)} for x in trades.values()]
     out = {}
-    for k in (*PATHS, "other"):
-        xs = [r for r in rows if r.get("path") == k and isinstance(r.get("pl_pct"), (int, float))]
+    for k in (*PATHS, "flow", "other"):
+        xs = [r for r in rows if r.get("path") == k]
         if xs:
             out[k] = {"n": len(xs), "wins": sum(1 for r in xs if r["pl_pct"] > 0), "avg": round(sum(r["pl_pct"] for r in xs) / len(xs), 1),
                       "since": min(str(r.get("opened") or "") for r in xs)[:10]}

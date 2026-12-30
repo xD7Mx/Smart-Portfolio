@@ -19,6 +19,7 @@ import SaqrTrades from "./SaqrTrades";
 import { Archive, Idx, Lead, PlanBooks, Plans } from "./SaqrPlans";
 import { NIGHT } from "./SaqrDeal";
 import SaqrStatement from "./SaqrStatement";
+import Records, { SaqrRecords } from "./SaqrRecords";
 import SaqrPaths from "./SaqrPaths";
 import Settings, { Risk } from "./SaqrSettings";
 import type { Session } from "../chart/LiveQuote";
@@ -128,7 +129,7 @@ function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: n
         {c.by.map(b => (
           <li key={b.date} className="bk-row flat">
             <span><b>{dayMonth(b.date)}</b><small>نُفّذ <Num v={`${b.filled}`} /> من <Num v={`${b.sent}`} />{b.dev != null && <> · متوسط الانحراف <Num v={susd(b.dev)} /></>}</small></span>
-            <span className="e">{b.done ? <><b className={tone(b.actual)}><Num v={susd(b.actual)} /></b><small>النظري <Num v={susd(b.theory)} /></small></> : <small>بانتظار الحسم</small>}</span>
+            <span className="e">{b.done ? <><b className={tone(b.actual)}><Num v={susd(b.actual)} /></b><small>النظري <Num v={susd(b.theory)} /></small></> : <small>النتيجة بعد إغلاق الجلسة</small>}</span>
           </li>
         ))}
       </ul>
@@ -138,23 +139,25 @@ function Compare({ c, usd, susd }: { c: NonNullable<DrillIdx["cmp"]>; usd: (v: n
 function Nightly({ d, usd, susd }: { d: DrillIdx; usd: (v: number) => string; susd: (v: number) => string }) {
   return (
     <section className="bk-panel" data-role="sqb-drill-idx">
-      <header className="su-h"><h3>امتحان العقد اليومي</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
+      <header className="su-h"><h3>امتحان عقود المؤشر</h3><span className="bk-of"><b><Num v={`${d.clean}`} /></b> من <Num v={`${d.need}`} /></span></header>
       <ol className="su-steps bk-steps many" aria-hidden>{Array.from({ length: d.need }, (_, i) => <li key={i} className={i < d.clean ? "on" : ""} />)}</ol>
       <p className="su-note" data-role="sqb-nights-n">الليالي المكتملة <Num v={`${d.nights}`} /> من <Num v={`${d.need_nights}`} /></p>
-      {d.rows.length > 0 && (
+      {d.rows.length > 0 && <>
+        {/* ‏D1260: أوامرُ أيّ ليلةٍ هي، فلا تلتبس بصفقة اليوم */}
+        {d.rows[0].date && <h4 className="su-h4" data-role="sqb-nights-h">أوامر مساء {dayMonth(d.rows[0].date)}</h4>}
         <ul className="bk-rows" data-role="sqb-nights">
           {d.rows.map(r => (
             <li key={`${r.exp}-${r.k}`} className="bk-row" data-state={r.state}>
               <Idx />
               <span><b><Num v="S&P 500" /> عند <Num v={r.k.toLocaleString("en-US")} /> فأعلى</b>
                 <small>جلسة {dayMonth(r.exp)}</small>{r.px != null && <small>الكلفة <Num v={usd(r.px * 100)} /> والمحسوبة <Num v={usd(r.est * 100)} /></small>}</span>
-              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : <small>{NIGHT[r.state]}</small>}</span>
+              <span className="e">{r.pl != null ? <><b className={tone(r.pl)}><Num v={susd(r.pl)} /></b><small>{r.paid ? <>دفع <Num v={usd(r.paid)} /></> : "لم يدفع"}</small></> : r.state === "held" ? <><b className="bk-st">اشتُري</b><small>{NIGHT.held}</small></> : <small>{NIGHT[r.state]}</small>}</span>
             </li>
           ))}
         </ul>
-      )}
+      </>}
       {d.cmp && <Compare c={d.cmp} usd={usd} susd={susd} />}
-      <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "خمسة أوامر على S&P 500 كل ليلة قبيل الإغلاق، في كل أمر عقدان، وتُحسم بإغلاق الجلسة التالية."}</p>
+      <p className="su-exit">{d.done ? "اكتمل الامتحان، وتليه مراجعة مستقلة. لا ينتقل صقر إلى الحساب الأساسي إلا بموافقتك." : d.why || "أوامر تجريبية قبيل كل إغلاق، مستقلة عن المضاربة اليومية. في كل أمر عقدان على S&P 500، وتُعرف نتيجته بعد إغلاق الجلسة التالية."}</p>
     </section>
   );
 }
@@ -326,7 +329,6 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
             : sl.drill.why || "سهمٌ واحد يُشترى عند الإغلاق ويُباع عند إغلاق اليوم التالي، تمهيداً للحساب الأساسي."}</p>
         </section>
       )}
-      <Archive past={sl?.plans?.past} usd={usd} susd={susd} role="sqb-archive" />
     </>,
     trade: () => <>{main && <Main role="sqb-main"><SaqrTrades s={main} owner={!!owner} ses={ses} /></Main>}{!snap ? !main && none : <>
         <section className="bk-panel" data-role="sqb-pending">
@@ -366,29 +368,27 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
               {labs.map(([k, L]) => <Sleeve key={k} name={`المختبر: ${L.label}`} a={L} susd={susd} />)}
             </ul>
         </section>}
-        {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR. ‏D1069: وسيطٌ لا يحمله (أقدمُ من ‏D1067) ⇒ «غير متوفّر» */}
-        <div className="bk-panel bk-log">
-          <Fold title="سجلّ الأوامر" note={snap.history === undefined ? "غير متوفّر" : <Num v={`${snap.history.length}`} />} role="sqb-log">
-            {snap.history === undefined ? <p className="su-empty" data-role="sqb-history-na">سجلّ الأوامر غير متوفّر.</p> : snap.history.length ? (
-              <ul className="bk-rows" data-role="sqb-history">
-                {snap.history.slice(0, 10).map((h, i) => (
-                  <li key={`h-${i}`} className="bk-row" data-status={h.status}>
-                    <Side s={h.side} />
-                    <span><b>{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</b>
-                      <small>الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && (got(h, h.avg) ? <> · حُصِّل <Num v={usd(-h.avg)} /></> : <> · بمتوسّط <Num v={usd(h.avg)} /></>)}</small></span>
-                    <span className="e"><b className={"bk-st" + (h.status === "Filled" ? " pos" : "")}>{STATUS[h.status] || h.status}</b>{h.t && <small><Num v={stamp(h.t)} /></small>}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="su-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>}
-          </Fold>
-        </div>
     </>}</>,
     rules: () => <>
       <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
       {!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />}
-      {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean />{!!owner && <SaqrStatement s={main} />}</div></Main>}
+      {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean />{!!owner && <SaqrStatement s={main} />}<SaqrRecords s={main} /></div></Main>}
       <Facts v={v} snap={snap} />
+      {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR. ‏D1069: وسيطٌ لا يحمله (أقدمُ من ‏D1067) ⇒ «غير متوفّر» · ‏D1259: وموضعُه مع الأرشيف سطرٌ مطويٌّ آخرَ «الإعدادات» */}
+      {snap && <div className="bk-panel bk-log"><Records role="sqb-records" name="سجل الأوامر" log={
+        snap.history === undefined ? <p className="su-empty" data-role="sqb-history-na">سجلّ الأوامر غير متوفّر.</p> : snap.history.length ? (
+          <ul className="bk-rows" data-role="sqb-history">
+            {snap.history.map((h, i) => (
+              <li key={`h-${i}`} className="bk-row" data-status={h.status}>
+                <Side s={h.side} />
+                <span><b>{SIDE[h.side] || h.side} · {title(h)} {tag(h.ref)}</b>
+                  <small>الكمية <Num v={`${h.filled ?? 0}`} /> من <Num v={`${h.qty ?? "—"}`} />{h.avg != null && (got(h, h.avg) ? <> · حُصِّل <Num v={usd(-h.avg)} /></> : <> · بمتوسّط <Num v={usd(h.avg)} /></>)}</small></span>
+                <span className="e"><b className={"bk-st" + (h.status === "Filled" ? " pos" : "")}>{STATUS[h.status] || h.status}</b>{h.t && <small><Num v={stamp(h.t)} /></small>}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="su-empty" data-role="sqb-history-empty">لا توجد أوامر سابقة حالياً.</p>
+      } archive={sl?.plans?.past?.length ? <Archive past={sl.plans.past} usd={usd} susd={susd} role="sqb-archive" /> : undefined} /></div>}
     </>,
   };
   return (

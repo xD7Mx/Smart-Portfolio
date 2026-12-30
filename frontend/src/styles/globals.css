@@ -6081,7 +6081,7 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 .su-al { max-height: min(62vh, 560px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; } .su-al:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .su-al > .su-tr.hd { position: sticky; top: 0; z-index: 1; background: var(--bg); } .su-al > .su-tr:not(.hd) { content-visibility: auto; contain-intrinsic-size: auto 58px; flex: none; }
 .su-al-seg { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 300px); margin: 2px 0 8px; border-bottom: 1px solid var(--hairline); }
-.su-al-seg > i { position: absolute; bottom: -1px; inset-inline-start: 0; width: 50%; height: 2px; background: var(--brand-ink); transition: transform .32s cubic-bezier(.22,.8,.24,1); } .su-al-seg[data-value="call"] > i { transform: translateX(-100%); }
+.su-al-seg > i { position: absolute; bottom: -1px; inset-inline-start: 0; width: 50%; height: 2px; background: var(--brand-ink); transition: transform .32s cubic-bezier(.22,.8,.24,1); } .su-al-seg:is([data-value="call"], [data-value="arch"]) > i { transform: translateX(-100%); }
 .su-al-seg button { min-height: 40px; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--ink-muted); cursor: pointer; transition: color .2s; } .su-al-seg button.on { color: var(--ink); font-weight: 900; }
 /* ‏D1222: لوحةُ الراصد بأصناف بطاقة النبض، وتحتها أعلى عقود الجهتين وأرقامُه — وما بلغه العقدُ من ربحٍ أخضر */
 .su-radar { display: flex; flex-direction: column; gap: 14px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; } .su-radar .pulse-sec { margin: 0; } .su-rd-px { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); } .su-radar .pulse-n small { display: block; margin-bottom: 6px; } .su-mv { white-space: nowrap; } .su-radar .su-rd-none { display: block; font-weight: 600; color: var(--ink-muted); } .su-radar .su-rd-facts { gap: 12px 26px; } @media (min-width: 768px) { .su-radar .su-rd-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -6119,6 +6119,11 @@ button.sj-dh:focus-visible { outline: 2px solid var(--brand-ink); outline-offset
 /* الإعدادات: الأسماءُ على حدٍّ واحدٍ والمفاتيحُ على حدٍّ واحد */
 .su-set { gap: 0; } .su-set > .sqx, .su-set > .sqb-switch, .su-set > .sq-card { padding: 16px 0 !important; border-top: 1px solid var(--hairline) !important; border-radius: 0 !important; } .su-set > :first-child { border-top: 0 !important; padding-top: 0 !important; }
 .su-set.su-set.su-set .card { border-inline: 0 !important; border-bottom: 0 !important; background: none !important; box-shadow: none !important; } .su-set.su-set.su-set .sqx-card { border-top: 0 !important; }   /* ‏D1233: كان إطارُ البطاقة يلامس نصَّها بلا هامش */
+/* ‏D1259 السجلُّ والأرشيفُ في إطارٍ واحدٍ يُمرَّر · ونسبةُ الفوز مجرّدةً في سطر المسار */
+.su-rec { max-height: min(62vh, 560px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; padding-bottom: 14px; animation: fadeUp var(--dur-2, 280ms) var(--ease-out) both; } .su-rec:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; } .su-rec .su-arch { padding-bottom: 0; }
+.sqx-pc { margin-inline-start: auto; font-size: 15px; font-weight: 800; color: var(--ink); }
+.su-rec .sq-logl li:last-child { border-bottom: 0; padding-bottom: 0; } .su-rec .su-arch { padding-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .su-rec { animation: none; } }
 .su-set .sqx-card { padding: 0; border-radius: 0; } .su-set .sqx-ic { order: 2; } .su-set .sqx-name, .su-set .sqb-sw-l, .su-set .sq-card > h4 { font-size: 16px; font-weight: 900; color: var(--ink); }
 .su-set [role="switch"] { gap: 0; } .su-set [data-k="budget"] label > small { display: none; } .su-extra-in { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
 

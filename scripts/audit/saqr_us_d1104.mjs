@@ -196,13 +196,11 @@ async function main([label, vp, theme]) {
     const desk = vp.width > 900;
     say(desk ? strip.clip > 300 : strip.c === "1" && strip.clip <= 1 && strip.strip > 40, `${label}: ٢ب في غير «المحفظة» ${desk ? "يبقى القلبُ كاملاً بجانب ما يُقرأ" : "شريطٌ نابضٌ بسطره ورقمه"}`, JSON.stringify(strip));
     const tr = await page.evaluate(() => ({ watch: [...document.querySelectorAll('[data-role="su-watch-row"]')].map(r => r.dataset.idx + ":" + r.querySelectorAll('[role="cell"]')[2].textContent.trim()), empty: document.querySelector('[data-role="su-open-empty"]')?.textContent, rows: document.querySelectorAll('[data-role="su-closed-row"]').length,
-      det: Math.round(document.querySelector('[data-role="su-closed-det"]').getBoundingClientRect().height), log: document.querySelector('[data-role="su-log"]').dataset.open, old: document.querySelectorAll('[data-role="sj"], [data-role="sj-trade"], [data-role="sj-pick"]').length, step: [...document.querySelectorAll('[data-role="su-closed"] [data-role="sj-steps"] > li')].map(e => e.dataset.state + ":" + e.querySelector(".sj-main").textContent.replace(/\s+/g, " ").trim()).join(" · ") }));
+      det: Math.round(document.querySelector('[data-role="su-closed-det"]').getBoundingClientRect().height), log: document.querySelectorAll('[data-role="su-trades"] [data-role="sq-log-row"], [data-role="su-trades"] [data-role="su-records"]').length, old: document.querySelectorAll('[data-role="sj"], [data-role="sj-trade"], [data-role="sj-pick"]').length, step: [...document.querySelectorAll('[data-role="su-closed"] [data-role="sj-steps"] > li')].map(e => e.dataset.state + ":" + e.querySelector(".sj-main").textContent.replace(/\s+/g, " ").trim()).join(" · ") }));
     await page.locator('[data-role="su-closed-row"]').first().click().catch(() => {}); await sleep(550);
     const det = await page.evaluate(() => { const d = document.querySelector('[data-role="su-closed-det"]'); return { h: Math.round(d.getBoundingClientRect().height), t: d.textContent.replace(/\s+/g, " ") }; });
-    await page.locator('[data-role="su-log-open"]').click().catch(() => {}); await sleep(550);
-    const logs = await page.locator('[data-role="su-log"] [data-role="sq-log-row"]').count();
-    say(tr.watch.join() === "SPX:7,405.98,QQQ:614.62,SPY:665.58" && tr.empty === "لا توجد مراكز مفتوحة حالياً." && tr.rows === 1 && tr.det <= 1 && det.h > 60 && /المضاربة اليومية/.test(det.t) && /محاكاة بأسعار السوق/.test(det.t) && tr.log === "0" && logs === 2 && tr.old === 0 && tr.step === "done:عقد بيع 717 · done:عقد واحد بسعر 1.33 · done:بيع بسعر 0.01",
-      `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها، والسجلُّ مطويٌّ يُفتح — ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h, logs }));
+    say(tr.watch.join() === "SPX:7,405.98,QQQ:614.62,SPY:665.58" && tr.empty === "لا توجد مراكز مفتوحة حالياً." && tr.rows === 1 && tr.det <= 1 && det.h > 60 && /المضاربة اليومية/.test(det.t) && /محاكاة بأسعار السوق/.test(det.t) && tr.log === 0 && tr.old === 0 && tr.step === "done:عقد بيع 717 · done:عقد واحد بسعر 1.33 · done:بيع بسعر 0.01",
+      `${label}: ٤ «الصفقات»: ثلاثةُ مؤشّراتٍ بنقاط شرائها، والمغلقةُ تُفتح على تفصيلها — ولا سجلَّ فيها (‏D1259) ولا أثرَ للمسارات الموقوفة`, JSON.stringify({ tr, det: det.h }));
     fits.push(await fit(page));
     await shot("trade");
     const dl = await page.evaluate(() => [...document.querySelectorAll('[data-role="su-deals"] .su-fold')].map(f => f.dataset.role + f.dataset.open + ":" + f.querySelector(".su-note")?.textContent.replace(/\s+/g, " ").trim()));
@@ -228,6 +226,10 @@ async function main([label, vp, theme]) {
     const sw = await page.locator('[data-role="sqx-path"][data-path="rng"] [role="switch"]').getAttribute("aria-checked").catch(() => "");
     ic.paths = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-role="su-pane"] [data-role="sqx-path"]')]; return e.filter(x => x.querySelector(".sqx-sum > .bk-ic svg")).length + "/" + e.length; });
     say(ic.legs === 2 && ic.facts === 6 && ic.watch === "3/3" && ic.closed === "1/1" && ic.paths === "6/6", `${label}: ١٠ ‏D1168 شعارُ الأصل يمينَ كلّ سطرٍ يُرصد أو أُغلق وتحت القلب، وأيقونةٌ لكلّ رقمٍ ولكلّ مسار`, JSON.stringify(ic));
+    /* ‏D1259: السجلُّ في «الإعدادات» مطويٌّ يُفتح، وبلا أرشيفٍ لا يُذكر */
+    const lg = () => page.evaluate(() => { const b = document.querySelector('[data-role="su-records"]'); return [b?.dataset.open, b?.querySelector(".su-fold-h b")?.textContent, b?.querySelectorAll('[data-role="sq-log-row"]').length, Math.round(b?.querySelector(".su-fold-b").getBoundingClientRect().height ?? -1) > 20].join("|"); });
+    const l0 = await lg(); await page.locator('[data-role="su-records-open"]').click().catch(() => {}); await sleep(550); const l1 = await lg(); fits.push(await fit(page)); await page.locator('[data-role="su-records-open"]').click().catch(() => {}); await sleep(450);
+    say(l0 === "0|السجل|2|false" && l1 === "1|السجل|2|true", `${label}: ٥ب ‏D1259 السجلُّ مطويٌّ في «الإعدادات» ويُفتح`, `${l0} · ${l1}`);
     await page.locator('[data-role="su-extra-open"]').click().catch(() => {}); await sleep(600);
     fits.push(await fit(page));
     say(st0.live === "fwd,dip,rng | extra:gap,vol,trend" && st0.extra === "0" && st0.lean === "1" && st0.pre === "$200,$500,$1,000" && posts.some(b => b.rng === false && b.market === "us") && sw === "false",

@@ -49,6 +49,7 @@ function dailyOf(s: SaqrState, open: boolean): Pulse {
   if (!open) return { mode: "wait", beat: rest, title: "ينتظر الجلسة", sub: "يقرأ جهة السوق بعد نصف ساعة من الافتتاح" };
   if (!m) return { mode: "idle", beat: rest, title: "ينتظر أول قراءة", sub: "تظهر جهة السوق بعد نصف ساعة من الافتتاح" };
   if (t - new Date(m.at).getTime() > LATE) return { mode: "fault", beat: 0, title: "تعذّرت قراءة السوق", sub: <>آخر قراءة <Num v={hhmm(m.at)} />، وتُعاد تلقائياً</>, note: "تعذّرت قراءة السوق، وتُعاد تلقائياً." };
+  if (d.buy) return { mode: "near", beat: 1.3, title: <>يشتري <Num v={hhmm(d.buy)} /></>, sub: "أسعار الحساب التجريبي متأخرة ربع ساعة", note: <>يشتري <Num v={hhmm(d.buy)} />، فأسعار الحساب التجريبي متأخرة ربع ساعة.</> };   // ‏D1258
   if (t > new Date(d.to).getTime()) return { mode: "wait", beat: rest, title: "انتهى وقت الشراء اليوم", sub: r ? "لم يُنفَّذ الأمر بالسعر المحدد" : "لم تثبت جهة السوق في وقته", note: r ? "انتهى وقت الشراء اليوم، ولم يُنفَّذ الأمر بالسعر المحدد." : "انتهى وقت الشراء اليوم، ولم تثبت جهة السوق في وقته." };
   /* كلمةُ السوق فوقه، فلا تُعاد هنا: ما يفعله صقرٌ بها */
   if (m.word === "call" || m.word === "put") return d.why ? { mode: "near", beat: 1.3, title: "ينتظر عقداً مناسباً", sub: d.why, note: d.why }

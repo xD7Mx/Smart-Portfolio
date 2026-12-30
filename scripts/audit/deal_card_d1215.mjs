@@ -136,7 +136,7 @@ async function full([label, vp, theme, still]) {
     await page.locator('[data-role="sup-buy-open"]').click(); await sleep(650);
     const n = await cards(page, '[data-role="sup-buys"] article'), say2 = await page.evaluate(() => document.querySelector('[data-role="sup-buy"] .su-exit').textContent.replace(/\s+/g, " "));
     fits.push(await fit(page)); await shot("nights", '[data-role="sup-buy"]');
-    say(n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|العقد|عند 7,360 فأعلى|بعد تراجع السوق" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "بانتظار الحسم"
+    say(n.length === 4 && n.every(okCard) && n[0].steps[0] === "done|العقد|عند 7,360 فأعلى|بعد تراجع السوق" && /^done\|الدخول\|عقد واحد\|الكلفة المحسوبة \$90\.00$/.test(n[0].steps[1]) && /^now\|الخروج\|بإغلاق /.test(n[0].steps[2]) && n[0].end === "نتيجته بعد الإغلاق"
         && n[1].steps[2] === "done|الخروج|لم يدفع|بإغلاق 24 ديسمبر" && n[2].steps[0].endsWith("|ليلة إشارة") && n[2].steps[2].startsWith("done|الخروج|دفع $100.00") && n[3].steps[1] === "next|الدخول|لم يُشترَ|18 ديسمبر" && n[3].checks === "100" && /وعقداً واحداً إذا تراجع السوق الصاعد ونزلت قوته دون 30\./.test(say2),
       `${label}: ٣ أوامرُ الخطّة بالبطاقة نفسِها ونوعُ ليلتها`, JSON.stringify({ n: n.map(x => [x.checks, x.end, ...x.steps]), say2 }).slice(0, 1900));
     const rest = still ? await page.evaluate(() => getComputedStyle(document.querySelector(".su-pos")).animationName + getComputedStyle(document.querySelector(".sj-dot")).transitionDuration) : "";
