@@ -47,7 +47,7 @@ export type RngMeta = { date?: string; at?: string; err?: string | null; why?: s
 export type MktSide = { at: string; today: boolean; word: "call" | "put" | "flat" | "range" | "mixed"; since: string | null; up: number; n: number; spy: number; qqq: number };
 export const SIDE_AR: Record<MktSide["word"], string> = { call: "شراء", put: "بيع", flat: "ركود", range: "عرضي", mixed: "محايد" };
 /* حالُ المضاربة اليومية: أمرُ اليوم متى أُرسل، أو سببُ الامتناع، ووقتُ شرائها */
-export type Daily = { why: string | null; from: string; to: string;
+export type Daily = { why: string | null; from: string; to: string; buy?: string | null;   // ‏D1258: ‏buy وقتُ الشراء بسعر الوسيط المتأخّر متى ثبتت الجهة
   row: { contract: string; symbol: string; type: "call" | "put"; strike: number; expiry: string; ask: number; qty?: number; state: string; err?: string | null } | null;
   risk?: { amount: number; size: number; loss: number; loss_pct: number; gain: number | null; gain_pct: number | null; keep: number | null; legs?: [number, number][] | null; auto: Record<string, number> } };   // ‏D1236
 /** ‏D1233: العقودُ بمعدودها وجهتها — «عقد شراء» · «عقدي شراء» · «3 عقود شراء» (‏up للمرفوع: «عقدا شراء») */

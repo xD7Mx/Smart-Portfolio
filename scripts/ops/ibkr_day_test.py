@@ -79,40 +79,22 @@ def there(h: dict, kind: str, qty: int, px: float | None = None) -> bool:
     return bool(x) and x[1] == qty and x[2] in LIVE and (px is None or abs((x[0] or 0) - px) < .006)
 
 
-async def before(contract: str) -> float | None:
-    """أدنى سعرٍ للعقد قبل ربع ساعة — وهو ما يقيس عليه الوسيطُ التجريبيُّ حدَّ الشراء (قِيس 2026-12-30: يقبل حتى 25 سنتاً فوقه)."""
-    import httpx
-    try:
-        async with httpx.AsyncClient(timeout=12, headers={"User-Agent": "Mozilla/5.0"}) as c:
-            x = (await c.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{contract}?range=1d&interval=1m")).json()["chart"]["result"][0]
-        n = time.time()
-        px = [v for t, v in zip(x.get("timestamp") or [], x["indicators"]["quote"][0]["close"]) if v and n - 1140 <= t <= n - 780]
-        return min(px) if px else None
-    except Exception:
-        return None
-
-
 async def choose() -> dict | None:
     now, m = T._now(), (MS.load().get("rows") or [[None] * 5])[-1]
-    first = "call" if (m[3] or 0) + (m[4] or 0) > 0 else "put"
+    side = "call" if (m[3] or 0) + (m[4] or 0) > 0 else "put"
     day = date.fromisoformat(_today(now))
-    next_, best, side = _next_day(day, 1).isoformat(), None, first
-    for k in (first, "put" if first == "call" else "call"):        # الامتحانُ للأوامر لا للجهة: يُؤخذ أوّلُ عقدٍ لم يرتفع في ربع ساعته فيقبل الوسيطُ حدَّه
-        async for c, _ in DY._funds(next_, 1 if k == "call" else -1, CASH, 2):
-            if c and c["n"] >= 2:
-                was = await before(c["contract"])
-                print(f"• {c['contract']}: حدُّ الأمر {c['lmt']} وسعرُه قبل ربع ساعة {was}", flush=True)
-                if was and c["lmt"] <= was + .2:
-                    best, side = c, k
-                    break
-                best, side = best or c, side if best else k
-        else:
-            continue
-        break
+    next_, best = _next_day(day, 1).isoformat(), None
+    live = not DY.lag(DY.load(), day.isoformat())                  # ‏D1258: بالسعر الذي يُنفِّذ به الوسيطُ — مباشراً أو متأخّراً — كما يشتري صقر
+    async for c, _ in DY._funds(next_, 1 if side == "call" else -1, CASH, 2, not live):
+        if c and c["n"] >= 2:
+            best = c
+            break
+    if best:
+        await DY.fresh(DY.load(), best, side, day.isoformat(), CASH)
     if not best:
         return None
     return {"id": f"t{int(time.time())}", "date": day.isoformat(), "at": now.isoformat(), "contract": best["contract"], "symbol": best["symbol"], "type": side, "strike": best["strike"], "expiry": best["expiry"], "t": best["t"], "S": best["S"],
-            "ask": best["lmt"], "entry_px": best["lmt"], "est": best["px"], "qty": 2, "take_x": 0, "stop_x": 0.0, "cut": .5, "trail": .15, "aim": 0, "half": True, "legs": None, "steps": True, "leave": day.isoformat(), "gat": DY.AT, "last_min": DY.LAST,
+            "ask": best["lmt"], "entry_px": best["lmt"], "est": best["px"], "qty": 2, "take_x": 0, "stop_x": 0.0, "cut": .5, "trail": .15, "aim": 0, "half": True, "legs": None, "steps": True, "live": live, "late": not live, "leave": day.isoformat(), "gat": DY.AT, "last_min": DY.LAST,
             "wait_min": 2, "opened": now.isoformat(), "bk": {"sleeve": "test", "state": "new"}}
 
 

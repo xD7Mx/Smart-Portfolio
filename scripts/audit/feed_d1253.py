@@ -5,7 +5,7 @@
 
   ١ البوّابة: سعرُ عقد السهم والصندوق يُسأل عنه عقداً أو عقدين، والمؤشّراتُ بطريقها وحدَه
   ٢ يُسأل الوسيطُ مرّةً في اليوم قبل وقت الشراء، وما لم يُجب يُعاد سؤالُه
-  ٣ وبلا اشتراكٍ لا يتغيّر شيءٌ ولا يُسأل بعدها
+  ٣ وسعرٌ متأخّرٌ لا يُؤخذ على أنّه مباشر (وما يُفعل به يختبره ‏lag_d1258)
   ٤ وبالاشتراك: الأمرُ من عرض الوسيط، والوقفُ على طلبه، وما انقطع منه فبالمحسوب
   ٥ والفارقُ الواسعُ لا يُشترى به
 """
@@ -95,10 +95,11 @@ A, st, d = day()
 r = d["rows"][0]
 B, stb, db = day(mute=("09:50", "09:51"))
 C, stc, dc = day(start="10:30")
-check(A.times == ["09:50"] and A.asked[0]["sym"] == "SPY" and A.asked[0]["strike"] == 700.0 and A.asked[0]["right"] == "C" and d["feed"] == {"day": DAY, "live": False} and B.times == ["09:50", "09:51", "09:52"] and C.times == [] and "feed" not in dc,
+asked = lambda x: [t for t in x.times if t < "10:30"]                   # noqa: E731 — وما بعدها سؤالٌ عن ثمن العقد المختار
+check(asked(A) == ["09:50"] and A.asked[0]["sym"] == "SPY" and A.asked[0]["strike"] == 700.0 and A.asked[0]["right"] == "C" and d["feed"] == {"day": DAY, "live": False} and asked(B) == ["09:50", "09:51", "09:52"] and asked(C) == [] and "feed" not in dc,
       "٢ يُسأل الوسيطُ مرّةً في اليوم بعد عشرين دقيقةً من الافتتاح، وما لم يُجب يُعاد سؤالُه", (A.times, B.times, C.times, d.get("feed")))
 c = dc["rows"][0]
-check(not r["live"] and (r["est"], r["ask"], r["qty"], r["contract"]) == (c["est"], c["ask"], c["qty"], c["contract"]) and r["est"] < 10, "٣ وبلا اشتراكٍ يُشترى بالمحسوب كما كان، ولا يُسأل بعدها", (r["est"], c["est"], A.times))
+check(not r["live"] and (r["est"], r["ask"], r["qty"], r["contract"]) == (c["est"], c["ask"], c["qty"], c["contract"]) and r["est"] < 10, "٣ وسعرٌ متأخّرٌ لا يُؤخذ على أنّه مباشر", (r["est"], c["est"], A.times))
 
 # ٤ بالاشتراك
 A, st, d = day(1, ask=2.4, bid=2.36)

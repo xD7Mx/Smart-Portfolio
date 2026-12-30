@@ -45,9 +45,10 @@ const CLOSED = new Set(["shut", "dawn"]);
 const SES = m => ({ us: { market: "us", state: CLOSED.has(m) ? "closed" : "open", label: "", detail: "", next: iso(now + 2 * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
 const sd = (word, up, spy, qqq, o = {}) => ({ at: iso(now - M), today: true, word, since: iso(now - 12 * M), up, n: 37, spy, qqq, ...o });
 const SIDE = { mixed: sd("mixed", 18, 1, -2), range: sd("range", 21, 0, 1), flat: sd("flat", 19, 0, 0), call: sd("call", 27, 5, 5), put: sd("put", 10, -5, -5), order: sd("put", 9, -5, -5), order3: sd("put", 9, -5, -5), hold2: sd("put", 8, -5, -4), hold: sd("put", 8, -5, -4), lock: sd("call", 30, 5, 5), watch: sd("call", 30, 5, 5), done: sd("mixed", 17, 2, -1),
-  error: sd("call", 26, 5, 5), fault: sd("call", 26, 5, 5, { at: iso(now - 9 * M) }), off: sd("put", 11, -5, -5), shut: sd("put", 12, -5, -5, { today: false, at: iso(now - 20 * H) }), dawn: null, none: null, late: sd("mixed", 20, 2, 1), early: sd("call", 25, 5, 5), no: sd("put", 10, -5, -5) };
+  error: sd("call", 26, 5, 5), fault: sd("call", 26, 5, 5, { at: iso(now - 9 * M) }), off: sd("put", 11, -5, -5), shut: sd("put", 12, -5, -5, { today: false, at: iso(now - 20 * H) }), dawn: null, none: null, late: sd("mixed", 20, 2, 1), early: sd("call", 25, 5, 5), wait15: sd("call", 26, 5, 5), no: sd("put", 10, -5, -5) };
 const C = occ("SPY", "put", 702), row = (state, o = {}) => ({ contract: C, symbol: "SPY", type: "put", strike: 702, expiry: next, ask: 1.68, state, err: null, ...o });
-const DAILY = m => ({ why: m === "no" ? "لا يوجد عقد يتسع له الرصيد الآن." : null, from: iso(now + (m === "early" ? 20 * M : -90 * M)), to: iso(now + (m === "late" ? -5 * M : 2 * H)), row: m === "order" ? row("sent") : m === "order3" ? row("sent", { qty: 3 }) : m === "error" ? row("error", { err: "رفض الوسيط الأمر." }) : m === "late" ? row("missed") : ["hold", "lock", "watch", "hold2"].includes(m) ? row("held") : m === "done" ? row("closed") : null });
+const BUY = iso(now + 9 * M);      // ‏D1258: ثبتت الجهةُ ولم يبلغها سعرُ الوسيط المتأخّر
+const DAILY = m => ({ buy: m === "wait15" ? BUY : null, why: m === "no" ? "لا يوجد عقد يتسع له الرصيد الآن." : null, from: iso(now + (m === "early" ? 20 * M : -90 * M)), to: iso(now + (m === "late" ? -5 * M : 2 * H)), row: m === "order" ? row("sent") : m === "order3" ? row("sent", { qty: 3 }) : m === "error" ? row("error", { err: "رفض الوسيط الأمر." }) : m === "late" ? row("missed") : ["hold", "lock", "watch", "hold2"].includes(m) ? row("held") : m === "done" ? row("closed") : null });
 const UP = m => m === "lock" || m === "watch";                         // ‏watch (‏D1244): بلغ ربحَه وأمرُ بيعه ليس لدى الوسيط
 const POS = m => ({ id: "x1", kind: "option", contract: C, symbol: "SPY", type: "put", strike: 702, expiry: next, qty: m === "hold2" ? 2 : 1, entry_px: 1.64, cost: 165.2, opened: iso(now - 70 * M), stop: 0, peak: UP(m) ? 2.46 : 1.7, bid: UP(m) ? 2.4 : 1.51, S: 703.1, why: [], src: "saqr", auto: true,
   managed: true, fwd: true, day: `${day}#1`, lock: UP(m) ? 2.05 : null, bk: { sleeve: "main", state: "held", fill_px: 1.64 }, value: UP(m) ? 240 : 151, pl: UP(m) ? 74.8 : -14.2, pl_pct: UP(m) ? 45.3 : -8.6 });
@@ -217,13 +218,15 @@ async function full([label, vp, theme, mode, still]) {
 }
 /* ٣ أحوالُ القلب: ما يُقرأ فيه وسرعةُ نبضه */
 /* ما يُقال في بطاقة «جهة السوق» متى كان له سبب — وما عداها بلا سطر */
-const NOTE = { no: "لا يوجد عقد يتسع له الرصيد الآن.", order: "أمر شراء قيد التنفيذ: عقد بيع SPY 702 بحدّ $168.00", order3: "أمر شراء قيد التنفيذ: 3 عقود بيع SPY 702 بحدّ $504.00", error: "لم يُنفَّذ شراء اليوم. رفض الوسيط الأمر.", late: "انتهى وقت الشراء اليوم، ولم يُنفَّذ الأمر بالسعر المحدد.", fault: "تعذّرت قراءة السوق، وتُعاد تلقائياً.", off: "صقر متوقف. لا مشتريات جديدة حتى يُفعَّل من الإعدادات." };
+const NOTE = { no: "لا يوجد عقد يتسع له الرصيد الآن.", order: "أمر شراء قيد التنفيذ: عقد بيع SPY 702 بحدّ $168.00", order3: "أمر شراء قيد التنفيذ: 3 عقود بيع SPY 702 بحدّ $504.00", error: "لم يُنفَّذ شراء اليوم. رفض الوسيط الأمر.", late: "انتهى وقت الشراء اليوم، ولم يُنفَّذ الأمر بالسعر المحدد.", fault: "تعذّرت قراءة السوق، وتُعاد تلقائياً.", off: "صقر متوقف. لا مشتريات جديدة حتى يُفعَّل من الإعدادات.",
+  wait15: `يشتري ${new Date(BUY).toLocaleTimeString("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit" })}، فأسعار الحساب التجريبي متأخرة ربع ساعة.` };
 const MODES = [
   ["mixed", h => h.mode === "wait" && h.word === "mixed" && h.base.startsWith("شراء18جهة السوقمحايد") && h.base.endsWith("بيع19") && h.title === "لا شراء الآن" && h.fill.join() === "49,51" && h.ink.join() === "pos,neg" && !h.gem, "بلا اتفاق ⇐ «محايد» وجناحاه نصيبا الجهتين بلونيهما"],
   ["range", h => h.word === "range" && h.base.includes("عرضي") && h.title === "لا شراء الآن", "صندوقا المؤشّر داخل نطاق أوّل نصف ساعة ⇐ «عرضي»"],
   ["flat", h => h.word === "flat" && h.base.includes("ركود") && h.title === "لا شراء الآن", "سوقٌ راكد ⇐ «ركود»"],
   ["call", h => h.mode === "near" && h.beat === "1.3" && h.word === "call" && h.base.includes("شراء27") && h.title === "يختار العقد", "جهةٌ ثابتة ⇐ يختار العقد ونبضُه أسرع"],
   ["early", h => h.mode === "near" && /^يبدأ الشراء \d\d:\d\d$/.test(h.title) && h.sub === "إن بقيت الجهة ثابتة", "قبل وقت الشراء ⇐ متى يبدأ"],
+  ["wait15", h => h.mode === "near" && /^يشتري \d\d:\d\d$/.test(h.title) && h.sub === "أسعار الحساب التجريبي متأخرة ربع ساعة", "ثبتت الجهةُ وسعرُ الوسيط لم يبلغها ⇐ متى يشتري (‏D1258)"],
   ["no", h => h.mode === "near" && h.title === "ينتظر عقداً مناسباً" && h.sub === "لا يوجد عقد يتسع له الرصيد الآن.", "جهةٌ بلا عقدٍ يناسب ⇐ السببُ من الخادم"],
   ["order", h => h.mode === "order" && h.title === "أمر شراء قيد التنفيذ" && h.sub === "عقد بيع SPY 702 بحدّ $168.00", "أمرٌ قائم ⇐ عقدُه وحدُّه"],
   ["order3", h => h.mode === "order" && h.sub === "3 عقود بيع SPY 702 بحدّ $504.00", "أمرٌ بثلاثة عقودٍ ⇐ عددُها وحدُّه كلُّه"],

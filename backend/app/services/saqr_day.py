@@ -47,6 +47,7 @@ AUTO, COVER = {"cut": 50, "trail": 15, "aim": 0}, .03                   # ما �
 HALF = .20, .50                                                        # ‏D1242: من أيّ ربحٍ يُحفظ · ونصيبُ ما يُحفظ من أعلاه — للتلقائيّ (قياسُه ‏H307)
 FAR, DAYS, TRY = .013, 8, 8                                            # أبعدُ درجةٍ عن السعر · وآخرُ انتهاءٍ بالأيّام · وكم عقداً يُسأل عن ثمنه
 UNREAD = "لم تصل أسعار العقود."
+LATER = "أسعار الحساب التجريبي متأخرة ربع ساعة، ويشتري صقر بها."
 ASK_FROM = 20                                                          # ‏D1253: بعد كم دقيقةٍ من الافتتاح يُسأل الوسيطُ أمباشرةٌ أسعارُه
 _BUSY = asyncio.Lock()
 
@@ -100,7 +101,7 @@ def carry(ch: dict) -> float:
     return float(ch.get("price") or 0) * RATE * (_next_day(exp, 1) - _next_day(day, 1)).days / 360 if day < exp <= day + timedelta(days=40) else 0.0
 
 
-def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
+def at_spot(ch: dict, r: dict, g: int, still: bool = False) -> tuple[float, float, float] | None:
     """(الطلب، العرض، ميلُه) للعقد ‏r على سعر أصله الآن: عروضُ السلسلة متأخّرة، فيُقرأ سعرُ ساعتها من تساوي الكول والبوت ثمّ يُحرَّك العقدُ إلى السعر الحيّ."""
     from app.services.broker_firm import implied
     b, a, S = r.get("bid") or 0, r.get("ask") or 0, ch.get("price")
@@ -108,7 +109,7 @@ def at_spot(ch: dict, r: dict, g: int) -> tuple[float, float, float] | None:
     if not 0 < b < a or not S or not got:
         return None
     was, mid, K = got[0], (a + b) / 2, r["strike"]                      # التساوي يعطي السعرَ ومعه كلفةُ التمويل —
-    S += carry(ch)                                                      # ‏D1257: فتُضاف إلى سعر الآن أيضاً، وإلا عُدّت هبوطاً في السهم
+    S = was if still else S + carry(ch)                                 # ‏D1257: فتُضاف إلى سعر الآن أيضاً، وإلا عُدّت هبوطاً في السهم. ‏D1258: وما يُنفَّذ بالسعر المتأخّر يُقرأ به كما هو
     lo, hi = 1e-6, .5
     if worth(was, K, lo, g) >= mid:                                    # دون قيمته الذاتيّة: لا تقلّبَ يُقرأ منه، فيتحرّك مع السعر كاملاً
         now, d = max(.01, mid + g * (S - was)), 1.0
@@ -130,21 +131,22 @@ def count(n: int) -> str:
     return {1: "عقد واحد", 2: "عقدان"}.get(n, f"{n} عقود")
 
 
-def fits(ch: dict, r: dict, g: int, cash: float) -> dict | None:
+def fits(ch: dict, r: dict, g: int, cash: float, still: bool = False) -> dict | None:
     """العقدُ بثمنه الآن وأمرِه إن استوفى: سيولةٌ في العقد نفسِه (المالك 2026-12-30: «طالما تحقق أن الاتجاه صحيح والعقد مناسب والسيولة موجودة للعقد نفسه»)،
     وثمنٌ لا يقلّ عن ‏LOW ويكفيه الرصيد، وميلٌ بين الحدّين، وفارقٌ لا يتجاوز عُشرَه."""
-    q = at_spot(ch, r, g)
+    q = at_spot(ch, r, g, still)
     if not q or (r.get("volume") or 0) < LIQ or q[1] < LOW or not DELTA[0] <= q[2] <= DELTA[1] or (q[1] - q[0]) / q[1] > WIDE:
         return None
     lmt = BM.tick(q[1] * (1 + OVER))
     return {"contract": r["contract"], "strike": float(r["strike"]), "px": round(q[1], 2), "raw": round((r["bid"] + r["ask"]) / 2, 3), "lmt": lmt, "wide": round((q[1] - q[0]) / q[1], 4), "delta": round(q[2], 2), "n": n} if (n := most(lmt, cash)) else None
 
 
-def near(ch: dict, g: int, cash: float, n: int = 1) -> dict | None:
+def near(ch: dict, g: int, cash: float, n: int = 1, still: bool = False) -> dict | None:
     """أقربُ درجةٍ إلى السعر تستوفي ويسع المبلغُ ‏n منها — وإلا فما يسع أكثرَها."""
-    S = ch.get("price")
+    from app.services.broker_firm import implied
+    S = (implied(ch, 1) or (None,))[0] if still else ch.get("price")
     rows = sorted((r for r in ch.get("calls" if g > 0 else "puts") or [] if S and abs(r["strike"] / S - 1) <= FAR), key=lambda r: abs(r["strike"] - S))
-    return max((c for r in rows if (c := fits(ch, r, g, cash))), key=lambda c: min(c["n"], n), default=None)
+    return max((c for r in rows if (c := fits(ch, r, g, cash, still))), key=lambda c: min(c["n"], n), default=None)
 
 
 @contextmanager
@@ -169,23 +171,24 @@ async def _chain(sym: str, t=None) -> dict:
 
 # ══ الاختيار ══
 
-def listed(side: str, day: str, next_: str) -> list[dict]:
-    """تنبيهاتُ اليوم في الجهة ورمزُها نفسُه فيها: SPY وQQQ أوّلاً ثمّ غيرُهما، والأعلى قيمةً قبل غيره."""
+def listed(side: str, day: str, next_: str, at: datetime | None = None) -> list[dict]:
+    """تنبيهاتُ اليوم في الجهة ورمزُها نفسُه فيها: SPY وQQQ أوّلاً ثمّ غيرُهما، والأعلى قيمةً قبل غيره. و‏at (‏D1258): ما ظهر منها حتى تلك اللحظة."""
     from app.services import uoa as U
+    seen = lambda a: not at or not a.get("at") or (t if (t := datetime.fromisoformat(str(a["at"]).replace("Z", "+00:00"))).tzinfo else t.replace(tzinfo=timezone.utc)) <= at      # noqa: E731
     d = U.load()
     o = d.get("own") or {}
     mv = o.get("v") or {} if o.get("date") == day else {}
     end = (date.fromisoformat(day) + timedelta(days=DAYS)).isoformat()
     al = [a for a in d.get("alerts") or [] if a.get("src", "live") == "live" and a.get("date") == day and a.get("type") == side and a.get("t") and a.get("entry")
-          and not a["symbol"].startswith("^") and next_ <= str(a.get("expiry") or "") <= end and a.get("status") != "منتهية" and U.suits(a, mv)]
+          and not a["symbol"].startswith("^") and next_ <= str(a.get("expiry") or "") <= end and a.get("status") != "منتهية" and U.suits(a, mv) and seen(a)]
     return sorted(al, key=lambda a: (a["symbol"] not in MS.FUNDS, -(a.get("prem") or 0)))
 
 
-async def pick(side: str, day: str, next_: str, cash: float, n: int = 1) -> tuple[dict | None, bool]:
+async def pick(side: str, day: str, next_: str, cash: float, n: int = 1, at: datetime | None = None) -> tuple[dict | None, bool]:
     """(العقدُ المختار، أوصل سعرٌ): أوّلُ ما يسع المبلغُ ‏n منه، وإلا فما يسع أكثرَه — تنبيهُ الصندوقين، ثمّ عقدُهما عند السعر، ثمّ الشركات."""
     g, seen, best = (1 if side == "call" else -1), False, None
-    al = listed(side, day, next_)
-    for get in (_radar(al, True, g, cash, n), _funds(next_, g, cash, n), _radar(al, False, g, cash, n)):
+    al, still = listed(side, day, next_, at), at is not None
+    for get in (_radar(al, True, g, cash, n, still), _funds(next_, g, cash, n, still), _radar(al, False, g, cash, n, still)):
         async for c, got in get:
             seen |= got
             if c and c["n"] >= n:
@@ -194,24 +197,24 @@ async def pick(side: str, day: str, next_: str, cash: float, n: int = 1) -> tupl
     return best, seen
 
 
-async def _radar(al: list[dict], funds: bool, g: int, cash: float, n: int):
+async def _radar(al: list[dict], funds: bool, g: int, cash: float, n: int, still: bool = False):
     """تنبيهاتُ الصندوقين أو الشركات بأثمانها الآن."""
     room = lambda a: min(n, int(cash * CHASE // (100 * (a.get("cur") or a["entry"]))))       # noqa: E731
     for a in [a for a in sorted((a for a in al if (a["symbol"] in MS.FUNDS) == funds), key=lambda a: -room(a)) if room(a)][:TRY]:
         ch = await _chain(a["symbol"], a["t"])
         r = next((x for x in ch.get("calls" if g > 0 else "puts") or [] if x.get("contract") == a["contract"]), None)
-        c = fits(ch, r, g, cash) if r else None
+        c = fits(ch, r, g, cash, still) if r else None
         ok = c and c["px"] <= a["entry"] * CHASE
         yield ok and c | {"symbol": a["symbol"], "expiry": a["expiry"], "t": a["t"], "S": ch.get("price"), "from": "radar", "prem": a.get("prem"), "seen": a.get("at")} or None, bool(r)
 
 
-async def _funds(next_: str, g: int, cash: float, n: int):
+async def _funds(next_: str, g: int, cash: float, n: int, still: bool = False):
     """عقدُ الجلسة القادمة عند السعر: SPY ثمّ QQQ."""
     for sym in MS.FUNDS:
         base = await _chain(sym)
         e = next((x for x in base.get("expirations") or [] if x["date"] == next_), None)
         ch = (base if base.get("expiry") == e["t"] else await _chain(sym, e["t"])) if e else {}
-        c = near({**ch, "price": base.get("price") or ch.get("price")}, g, cash, n) if ch else None
+        c = near({**ch, "price": base.get("price") or ch.get("price")}, g, cash, n, still) if ch else None
         yield c and c | {"symbol": sym, "expiry": next_, "t": e["t"], "S": base.get("price"), "from": "fund"}, bool(ch.get("calls"))
 
 
@@ -233,11 +236,28 @@ def why_not(d: dict, st: dict, now: datetime, clock: tuple | None) -> str | None
     return "انتهت صفقة اليوم." if sum(not b.get("late") for b in mine) >= TRIES or len(mine) >= TRIES + LATES or any(b["state"] != "unfilled" for b in mine) else None
 
 
-async def quote(c: dict) -> tuple[float, float] | None:
-    """‏D1253: (الطلب، العرض) للعقد الآن من الوسيط — أو ‏None: سعرُه متأخّرٌ أو لم يصل."""
+# ‏D1258 (قِيس على الوسيط 2026-12-30): الحسابُ التجريبيُّ بلا اشتراكٍ يعرض ويُنفِّذ بسعر السوق قبل ربع ساعة. فإن قرّر صقر بسعر الآن اشترى بما مضى وباع بما
+# مضى وهو يعلم ما بعده: ‏SPY بوت 725 اشتُري بـ‏1.74 والسوقُ 1.55، وMSTR بـ‏1.74 والسوقُ 1.85. فيقرأ كلَّ شيءٍ بتأخّر الوسيط نفسِه — الجهةَ والتنبيهَ والسعر — فتصير النتيجةُ
+# ما كان سيقع في السوق، بفارقٍ ثابتٍ في الساعة. ومتى صارت أسعارُه مباشرةً زال الفارقُ وحدَه.
+LAG = timedelta(minutes=15)
+
+
+def lag(d: dict, day: str) -> timedelta:
+    """كم يتأخّر الوسيطُ عن السوق اليوم."""
+    return timedelta(0) if (d.get("feed") or {}) == {"day": day, "live": True} else LAG
+
+
+def ripe(m: dict, now: datetime, late: timedelta) -> datetime | None:
+    """‏D1258: أوّلُ دقيقةٍ ثبتت فيها جهةٌ ولم يبلغها سعرُ الوسيط بعد — ويُشترى حين يبلغها."""
+    mins = (now - late + timedelta(minutes=k) for k in range(1, int(late.total_seconds() // 60) + 1))
+    return next((t for t in mins if MS.ready(MS.past(m, t), t, FROM, TO)), None)
+
+
+async def quote(c: dict, live: bool = True) -> tuple[float, float] | None:
+    """‏D1253: (الطلب، العرض) للعقد من الوسيط: المباشرُ (‏live)، أو المتأخّرُ الذي يُنفِّذ به التجريبيّ (‏D1258) — أو ‏None: لم يصل."""
     got, _ = await BK.quotes([BM.contract_of(c)])
     q = got[0] if got else {}
-    return (float(q["bid"]), float(q["ask"])) if q.get("type") == 1 and 0 < (q.get("bid") or 0) <= (q.get("ask") or 0) else None
+    return (float(q["bid"]), float(q["ask"])) if (q.get("type") == 1) == live and 0 < (q.get("bid") or 0) <= (q.get("ask") or 0) else None
 
 
 async def feed(now: datetime, clock: tuple) -> None:
@@ -259,15 +279,16 @@ async def feed(now: datetime, clock: tuple) -> None:
 
 
 async def fresh(d: dict, c: dict, side: str, day: str, cash: float) -> str | None:
-    """‏D1253: ثمنُ العقد المختار من الوسيط مباشرةً متى كانت أسعارُه مباشرة، والأمرُ بحدّه — أو سببُ ألّا يُشترى الآن."""
-    if (d.get("feed") or {}) != {"day": day, "live": True} or not (q := await quote({**c, "type": side})):
-        return None                                                    # وما لم يصل فالمحسوبُ على سعر أصله
+    """‏D1253 · ‏D1258: ثمنُ العقد المختار من الوسيط الذي يُنفِّذه، والأمرُ بحدّه — أو سببُ ألّا يُشترى الآن."""
+    live = not lag(d, day)
+    if not (q := await quote({**c, "type": side}, live)):
+        return None                                                    # وما لم يصل فالمحسوبُ على سعر أصله، أو المتأخّرُ من السلسلة
     lmt = BM.tick(q[1] * (1 + OVER))
     if (wide := (q[1] - q[0]) / q[1]) > WIDE:
         return "الفارق بين الطلب والعرض واسع."
     if not (n := most(lmt, cash)):
         return "لا عقد يناسب الرصيد في جهة السوق."
-    c.update(px=round(q[1], 2), raw=round(sum(q) / 2, 3), lmt=lmt, wide=round(wide, 4), n=n, live=True)
+    c.update(px=round(q[1], 2), raw=round(sum(q) / 2, 3), lmt=lmt, wide=round(wide, 4), n=n, live=live)
     return None
 
 
@@ -432,17 +453,23 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     from app.services.econ_calendar import raw_week, shape
     from app.services.saqr_range import _today
     from app.services.saqr_rebound import _next_day
-    if why_not(d, st, now, clock) or not (side := MS.ready(m, now, FROM, TO)):
+    if why_not(d, st, now, clock):
         return None
+    late = lag(d, _today(now))
+    at, all_ = now - late, m
+    if late:
+        m = MS.past(m, at)
+    if not (side := MS.ready(m, at, FROM, TO)):
+        return (LATER, None) if ripe(all_, now, late) else None
     try:
-        ev = T.event_block(shape(await raw_week(), impacts=("High",)), now)
+        ev = T.event_block(shape(await raw_week(), impacts=("High",)), at)
     except Exception:                                                  # noqa: BLE001 — التقويمُ لم يصل: لا يمنع
         ev = None
     if ev:
         return f"خبر اقتصادي مؤثر قريب: {ev.get('title')}. ينتظر صقر مروره.", None
     day = _today(now)
     want = T.cfg(st).get("lots")                                        # ‏D1233: عددُ المالك، أو ‏None فيحدّده صقر
-    c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1)
+    c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1, at if late else None)
     if not c:
         return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None
     if no := await fresh(d, c, side, day, money(st, now)):
@@ -453,7 +480,7 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     n = 1 + sum(x["date"] == day for x in d["rows"])
     return None, {"id": f"{day}-{c['symbol']}" + (f"-{n}" if n > 1 else ""), "date": day, "at": now.isoformat(), "contract": c["contract"], "symbol": c["symbol"], "type": side, "strike": c["strike"], "expiry": c["expiry"], "t": c["t"], "S": c["S"],
                   "from": c["from"], "prem": c.get("prem"), "seen": c.get("seen"), "since": m["since"], "side": [r[1], r[2], r[3], r[4]], "est": c["px"], "wide": c["wide"], "delta": c["delta"], "qty": min(c["n"], want or MOST), "want": want, "ask": c["lmt"],
-                  "take_x": 0, "stop_x": 0.0, **setup(st), "steps": True, "live": bool(c.get("live")), "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
+                  "take_x": 0, "stop_x": 0.0, **setup(st), "steps": True, "live": bool(c.get("live")), "late": bool(late), "leave": day, "gat": AT, "last_min": LAST, "wait_min": WAIT, "opened": now.isoformat(), "bk": {"sleeve": KEY, "state": "new"}}
 
 
 # ══ الخروج ══
@@ -487,12 +514,12 @@ def reach(r: dict, bid: float) -> list[int]:
 
 
 async def price(r: dict) -> tuple[float, float, float] | None:
-    """(الطلب، العرض، الميل) للعقد الآن: من الوسيط لما اشتُري بسعره المباشر (‏D1253)، وإلا أو إن لم يصل فعلى سعر أصله."""
-    if r.get("live") and (q := await quote(r)):
+    """(الطلب، العرض، الميل) للعقد: من الوسيط الذي يُنفِّذه — مباشراً (‏D1253) أو متأخّراً (‏D1258) — وإلا أو إن لم يصل فعلى سعر أصله، أو المتأخّرُ من السلسلة."""
+    if (r.get("live") or r.get("late")) and (q := await quote(r, not r.get("late"))):
         return *q, r.get("delta") or 0.0
     ch = await _chain(r["symbol"], r["t"])
     row = next((x for x in ch.get("calls" if r["type"] == "call" else "puts") or [] if x["contract"] == r["contract"]), None)
-    return at_spot(ch, row, 1 if r["type"] == "call" else -1) if row else None
+    return at_spot(ch, row, 1 if r["type"] == "call" else -1, bool(r.get("late"))) if row else None
 
 
 def leave(r: dict, bid: float | None, now: datetime, last: bool, held: tuple = ()) -> str | None:
@@ -513,7 +540,8 @@ def leave(r: dict, bid: float | None, now: datetime, last: bool, held: tuple = (
     b["under"] = (b.get("under") or 0) + 1 if why else 0
     if why and (why not in held or b["under"] >= GRACE):               # ‏D1238: ما حُفظ وقفُه لدى IBKR تبيعه هي بالسعر الحيّ، فإن لم تفعل في ثلاث دقائق باعه صقر
         return why
-    return "flip" if MS.against(MS.load(), r["type"], now) else None
+    at = now - (LAG if r.get("late") else timedelta(0))
+    return "flip" if MS.against(MS.past(MS.load(), at) if r.get("late") else MS.load(), r["type"], at) else None
 
 
 async def mind(r: dict, now: datetime, last: bool, there: dict) -> None:
@@ -821,5 +849,8 @@ def view(now: datetime) -> dict:
     from app.services.saqr_range import _today
     d, day = load(), _today(now)
     r = d["rows"][-1] if d["rows"] and d["rows"][-1]["date"] == day else None
-    return {"why": d["why"] if d.get("at") == day and not r else None, "from": MS.moment(day, FROM), "to": MS.moment(day, TO),
+    hour = lambda hm: (datetime.fromisoformat(MS.moment(day, hm)) + lag(d, day)).isoformat()      # noqa: E731
+    why = d["why"] if d.get("at") == day and not r else None
+    t = ripe(MS.load(), now, lag(d, day)) if why == LATER else None
+    return {"why": why, "from": hour(FROM), "to": hour(TO), "buy": (t + lag(d, day)).isoformat() if t else None,
             "row": r and {**{k: r[k] for k in ("contract", "symbol", "type", "strike", "expiry", "ask", "qty")}, "state": r["bk"]["state"], "err": r["bk"].get("err")}}
