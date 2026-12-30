@@ -401,5 +401,5 @@ async def _again(r: dict, F: dict, there: dict, now: datetime) -> None:
             b["tail"] = [round(px, 4), round(fee, 2)]
         return
     b["sold"] = n
-    if b["outs"][-1] not in there and BM._age(b["sent_x"], now) >= BM.AGAIN_S:
+    if b["outs"][-1] not in there and BM._age(b["sent_x"], now) >= (45 if r.get("steps") else BM.AGAIN_S):      # ‏D1256: وصفقةُ اليوم بيعُها السابقُ أسقط أوامرَ خروجها — والبوّابةُ لا تبيع ما ليس في الحساب
         await _sell(r, b.get("trig"), now)

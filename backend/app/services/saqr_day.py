@@ -620,7 +620,8 @@ async def rest(r: dict, there: dict | None = None, now: datetime | None = None) 
             x["ref"] = BM.ref(b["sleeve"], f"{r['id']}-s{len(refs) + 1}", "out")
             refs.append([x["ref"], "lock" if x["up"] else why])
         res, err = await BK.place(_exit(r, x["ref"], kind, q, px, n))
-        x.update(n=x["n"] + 1, px=px, ok=res is not None, err=err, t=at.isoformat())
+        shut = bool(res and res.get("dropped"))                         # ‏D1256: ردّه الوسيطُ — فلا يُقال «محفوظ»، ويُعاد بعلامةٍ جديدة
+        x.update(n=x["n"] + 1, px=px, ok=res is not None and not shut, err=err, t=at.isoformat(), **({"ref": None} if shut else {}))
 
 
 def _exit(r: dict, ref: str, kind: str, q: int, px: float | None, n: float) -> dict:

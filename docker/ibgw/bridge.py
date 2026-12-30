@@ -84,6 +84,7 @@ SPR = os.environ.get("IBKR_SPR", "XSP")
 SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يكون بين العقدين من نقاط XSP
 LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
 CLIMB_S, CLIMB_MAX = int(os.environ.get("IBKR_CLIMB_S", "15")), 240      # ‏D1178: سعرُ العقدين المتدرّج: ثوانٍ بين كلّ خطوةٍ وأختها، وأطولُ ما يدوم
+MILD = frozenset({105, 110, 165, 321, 329, 399, 404, 434, 492, 10167})      # تنبيهاتٌ والأمرُ قائم (كما تعدّها ‏ib_async)
 SHUT = ("Filled", "Cancelled", "ApiCancelled", "PendingCancel", "Inactive")      # أمرٌ انتهى أو في طريقه إلى الإلغاء — لا يُعدَّل
 TELL_S = 60                                              # ‏D1181: بين طلبين لملخّص المراكز
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
@@ -413,8 +414,17 @@ class Link:
         self.climbs: list = []                         # ‏D1178: ما يتدرّج سعرُه الآن
         self.moved: dict = {}                          # ‏D1178: ما عُدّل سعرُه من الأوامر، وما طُلب إلغاؤه
         self.cut: set = set()
+        self.heard: dict = {}                          # ‏D1256: ما قالته IBKR عن كلّ أمر (الرمزُ ونصُّه) كما وصل
+        self.hears = False
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
+
+    def _hear(self, oid, code, msg, contract=None) -> None:
+        """‏D1256 (اختبارُ الأوامر 2026-12-30): متى سبق «أُلغي» نصَّ الرفض أسقطت المكتبةُ النصَّ (الأمرُ عندها انتهى)، فلم يُعرف أنّ IBKR ردّته ولا كم تقبل."""
+        if oid and oid > 0 and code not in MILD and not 2100 <= code < 2200:
+            self.heard[oid] = (code, str(msg))
+            if len(self.heard) > 500:
+                self.heard.pop(next(iter(self.heard)))
 
     def connected(self) -> bool:
         # ‏D1110: أثناء إعادة الاتّصال يكون المقبسُ موصولاً قبل أن تُحمَّل الأوامرُ والمراكز — فأمرٌ يُعاد إرسالُه حينها قد يخرج مرّتين
@@ -422,6 +432,9 @@ class Link:
 
     async def connect_once(self) -> None:
         self.loading = True
+        if not self.hears and getattr(self.ib, "errorEvent", None) is not None:
+            self.ib.errorEvent += self._hear
+            self.hears = True
         try:
             await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
@@ -729,14 +742,16 @@ class Link:
     def _said(self, t, ref: str, again: bool) -> tuple[int, dict]:
         """حالُ الأمر عند IBKR — وما رفضته ولم يُنفَّذ منه شيءٌ رفضٌ برمزه لا «أُرسل» (‏D1098)؛ ونصُّ الرفض في سجلّ الحاوية."""
         bad = next((e for e in reversed(getattr(t, "log", None) or []) if getattr(e, "errorCode", 0)), None)
-        if bad is not None and t.orderStatus.status in ("Cancelled", "ApiCancelled", "Inactive") and not num(getattr(t.orderStatus, "filled", 0)):
+        oid, st = t.order.orderId, t.orderStatus.status
+        code, msg = (bad.errorCode, str(bad.message)) if bad is not None else self.heard.get(oid, (0, ""))
+        if st in ("Cancelled", "ApiCancelled", "Inactive") and (code or st != "Inactive") and not num(getattr(t.orderStatus, "filled", 0)):      # ‏D1256: وما أُلغي بلا نصٍّ ولم نطلبه فهو ردٌّ أيضاً
             if not again:
-                print(f"• رفضت IBKR الأمرَ {ref}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
-            if bad.errorCode != 202:                    # ‏202 إلغاءٌ طلبناه
-                return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
-            if t.order.orderId not in self.cut:         # ‏D1249 (قِيس 2026-12-30): أو لم نطلبه — حدُّ السعر فوق ما تقبله عن سعرها (وهو متأخّرٌ ربعَ ساعة)، ويُقال كم تقبل؛ أو أُلغي في تطبيقها
-                cap, mkt = (re.search(rf"{w} (\d+(?:\.\d+)?)", str(bad.message)) for w in ("aggressive than", "market price of"))
-                return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again, "dropped": True,
+                print(f"• رفضت IBKR الأمرَ {ref}: {code} {msg[:300]}", flush=True)
+            if code not in (0, 202):                    # ‏202 إلغاءٌ طلبناه
+                return 422, {"error": f"رفضته IBKR (الرمز {code})"}
+            if oid not in self.cut:         # ‏D1249 (قِيس 2026-12-30): أو لم نطلبه — حدُّ السعر فوق ما تقبله عن سعرها (وهو متأخّرٌ ربعَ ساعة)، ويُقال كم تقبل؛ أو أُلغي في تطبيقها
+                cap, mkt = (re.search(rf"{w} (\d+(?:\.\d+)?)", msg) for w in ("aggressive than", "market price of"))
+                return 200, {"ref": ref, "id": oid, "perm": t.order.permId, "status": st, "again": again, "dropped": True,
                              "cap": float(cap[1]) if cap else None, "mkt": float(mkt[1]) if mkt else None}
         return 200, {"ref": ref, "id": t.order.orderId, "perm": t.order.permId, "status": t.orderStatus.status, "again": again}
 
