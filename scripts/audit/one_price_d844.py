@@ -45,7 +45,7 @@ check(a and a["price"] == 27.35 == (ref or {}).get("price") and a["source"] == "
       "١ السعرُ الحيُّ للسهم السعوديّ من لقطة «تداول» — هو نفسُه سعرُ القائمة والمحفظة", str({k: a.get(k) for k in ("price", "source")}))
 check(t and t["price"] == 10812.4 and t["source"] == "تداول", "٢ وتاسي من خدمة المؤشّر في «تداول» — رقمُ اللسان نفسُه", str((t or {}).get("price")))
 pc = (ROOT / "frontend/src/components/chart/ProChart.tsx").read_text(encoding="utf-8")
-check('const official = (L as any)?.source === "تداول";' in pc and '(L.session?.state !== "open" && !official)' in pc,
+check('const official = (L as any)?.source === "تداول";' in pc and '((L.tape ?? L.session?.state) !== "open" && !official)' in pc,      # ‏D1265: على حال الأسعار نفسِها لا على ساعة الشاشة
       "٣ الرسمُ يحرّك شمعتَه بسعر «تداول» في الجلسة ويصحّح إغلاقَ اليوم بعدها")
 print("\nالنتيجة:", "نظيف ✔" if not fail else "عطب ✖")
 sys.exit(fail)
