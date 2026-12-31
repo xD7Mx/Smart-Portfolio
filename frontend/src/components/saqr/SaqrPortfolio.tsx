@@ -89,7 +89,7 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
         ? <>أوامرُك: {p.take_x ? <>بيعٌ محدَّدٌ عند <b className="pos"><Num v={px(p.tp_px ?? p.entry_px * p.take_x)} /></b>{p.tp_pct ? <> (<Num v={`+${p.tp_pct}%`} />)</> : null}</> : "بلا جني"}
           {" · "}{p.trail_pct ? <>وقفٌ مطارِد <Num v={`−${p.trail_pct}%`} /> من القمّة (الآن <b className="neg"><Num v={px(p.stop)} /></b>)</>
             : p.stop ? <>وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{p.sl_pct ? <> (<Num v={`−${p.sl_pct}%`} />)</> : null}</> : "بلا وقف"}</>
-        : p.dip ? <>صقر: يبيع عند الارتداد والمركز رابح</>            /* ‏D1098: لا وقفَ ولا جنيَ ثابتاً لمسار الارتداد */
+        : p.dip ? <>صقر: يبيع عند الارتداد والمركز رابح{p.safe?.stop || p.safe?.lock ? <> · وقفٌ عند <b className="neg"><Num v={px(Math.max(p.safe.lock || 0, p.safe.stop || 0))} /></b></> : null}</>            /* ‏D1098: لا وقفَ ولا جنيَ ثابتاً لمسار الارتداد */
         : <>صقر: وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{!stock && <> · جنيٌ عند <Num v={`×${p.take_x ?? 2}`} /></>}</>}</p>}
       {!bare && <div className="sp-pos-m">
         <span><small>{stock ? "الأسهم" : "العقود"}</small><b><Num v={`${p.qty}`} /></b></span>

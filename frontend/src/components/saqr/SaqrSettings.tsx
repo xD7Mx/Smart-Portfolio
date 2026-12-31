@@ -43,7 +43,7 @@ function StartMain({ s, owner, onStarted }: { s: SaqrState; owner: boolean; onSt
 }
 
 /** ‏D1236 (المالك 2026-12-30، وكشفُه «حساب حجم الصفقة»: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر… بنظافة في الواجهة بدون كلام زيادة»، و«بإمكانك تغيير الأرقام لأنها
-    متغيرة بحسب رأس المال وهدف المضارب»، ثمّ «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل») — ومعها عددُ العقود (‏D1233). كلُّ خيارٍ يُحفظ بضغطته، والمبالغُ من الخادم على الرصيد الآن؛ وهي واحدةٌ في محفظة صقر وحساب الوسيط */
+    متغيرة بحسب رأس المال وهدف المضارب»، ثمّ «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل») — ومعها عددُ العقود (‏D1233). كلُّ خيارٍ يُحفظ بضغطته، والمبالغُ من الخادم على الرصيد الآن؛ وموضعُها هنا وحدَه (‏D1262): الحسابُ التجريبيّ ينفّذ أوامرَ صقر بها */
 type RiskKey = "size" | "cut" | "trail" | "aim" | "lots";
 /* ‏D1241 (المالك 2026-12-30): كلُّ إعدادٍ في سطره — «تلقائي» وبجانبه الرقمُ بسهميه، ويُكتب باليد. وحدودُها حدودُ الخادم (‏saqr_day.SPAN) */
 const RISK: { k: RiskKey; name: string; min: number; max: number; step: number; unit?: string; none?: string }[] = [
@@ -53,7 +53,7 @@ const RISK: { k: RiskKey; name: string; min: number; max: number; step: number; 
   { k: "aim", name: "الهدف", min: 10, max: 500, step: 10, unit: "%", none: "مفتوح" },
   { k: "lots", name: "عدد العقود", min: 1, max: 6, step: 1 },
 ];
-export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
+export function Risk({ s }: { s: SaqrState }) {
   const qc = useQueryClient(), [err, setErr] = useState(""), [each, setEach] = useState(false), usd = money("USD"), r = s.daily?.risk, own = s.settings || {};
   const save = useMutation({
     mutationFn: (x: Partial<Record<RiskKey, number | null>> & { legs?: number[]; guard?: boolean }) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
@@ -61,14 +61,14 @@ export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
     onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والإعداد كما كان."),
   });
   const on = own.guard !== false;                                    // ‏D1261 (المالك 2026-12-31: «اجعل لها زر تفعيل… لحماية رأس المال للمحفظة بغض النظر عن المسار نفسه»)
-  const H = panel ? "h3" : "h4", legs = r?.legs || null, mixed = !!legs && legs.some(x => x[1] !== legs[0][1]), open = !!legs && (each || mixed);
+  const legs = r?.legs || null, mixed = !!legs && legs.some(x => x[1] !== legs[0][1]), open = !!legs && (each || mixed);
   /* ‏D1240 (المالك 2026-12-30: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): لكلّ عقدٍ هدفُه */
   const leg = (i: number, v: number) => save.mutateAsync({ legs: Array.from({ length: Math.max(own.legs?.length || 0, ...legs!.map(x => x[0])) }, (_, k) => (k === i - 1 ? v : own.legs?.[k] ?? own.aim ?? 0)) });
   return (
-    <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-risk">
+    <section className="sq-card" data-role="sq-risk">
       <div className="sq-risk" data-on={on ? "1" : "0"}>
         <header className="sq-risk-h">
-          <span><H>إدارة المخاطر</H><small key={on ? 1 : 0} data-role="sq-guard-s">{on ? "على كل المسارات" : "كل مسار بقاعدته"}</small></span>
+          <span><h4>إدارة المخاطر</h4><small key={on ? 1 : 0} data-role="sq-guard-s">{on ? "على كل المسارات" : "كل مسار بقاعدته"}</small></span>
           <span data-role="sq-guard"><Toggle checked={on} onChange={v => save.mutate({ guard: v })} disabled={save.isPending} label={<span className="sr-only">إدارة المخاطر</span>} /></span>
         </header>
         <div className="sq-risk-b" aria-hidden={!on}><div><div>

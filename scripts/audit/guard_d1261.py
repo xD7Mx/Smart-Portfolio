@@ -218,7 +218,7 @@ check(reads == ["saqr_day.py", "saqr_range.py", "saqr_rebound.py", "saqr_trader.
 ui = {k: src(f"frontend/src/components/saqr/{k}") for k in ("SaqrSettings.tsx", "SaqrPaths.tsx", "SaqrDeal.tsx", "SaqrUs.tsx", "SaqrBroker.tsx", "saqr.ts")}
 css = src("frontend/src/styles/globals.css")
 check('data-role="sq-guard"><Toggle checked={on} onChange={v => save.mutate({ guard: v })}' in ui["SaqrSettings.tsx"] and '"على كل المسارات" : "كل مسار بقاعدته"' in ui["SaqrSettings.tsx"] and "guardOn(s)" in ui["SaqrPaths.tsx"] and "p.safe" in ui["SaqrDeal.tsx"]
-      and all("hasGuard(" in ui[k] for k in ("SaqrUs.tsx", "SaqrBroker.tsx")) and '"daily"' in src("backend/app/services/saqr_trader.py") + src("backend/app/services/saqr_day.py"), "٧ زرٌّ واحدٌ في البطاقة، ومواصفاتُ كلّ مسارٍ وبطاقةُ مركزه تقول ما تفعله به")
+      and "hasGuard(" in ui["SaqrUs.tsx"] and "Risk" not in ui["SaqrBroker.tsx"] and '"daily"' in src("backend/app/services/saqr_trader.py") + src("backend/app/services/saqr_day.py"), "٧ زرٌّ واحدٌ في البطاقة، ومواصفاتُ كلّ مسارٍ وبطاقةُ مركزه تقول ما تفعله به")
 still_ = css[css.index(".sq-risk-b {"):]
 check("transition: grid-template-rows" in still_[:200] and ".sq-risk-b," in css and "prefers-reduced-motion" in css, "٧ب وتُطوى وتُفتح بانسيابية، وتحترم تقليلَ الحركة")
 
