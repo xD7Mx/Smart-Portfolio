@@ -197,9 +197,9 @@ check(not bad, "٥ب ولا يُقبل لغير محفظة صقر المتّصل
 keep = src("backend/app/services/saqr_trader.py")
 keep = keep[keep.index("def set_capital"):]
 who = sorted(p.name for p in (ROOT / "backend/app").rglob("*.py") if '"lots"' in p.read_text(encoding="utf-8"))
-check(who == ["saqr_day.py", "saqr_trader.py"] and '"settings"' in keep[:keep.index("\nasync def ", 20) if "\nasync def " in keep[20:] else 4000], "٥ج ولا يقرؤه إلا المضاربةُ اليومية — فالامتحانُ بعقوده كما هو — ويبقى مع محفظةٍ جديدة", who)
+check(who == ["saqr_day.py", "saqr_risk.py", "saqr_trader.py"] and '"settings"' in keep[:keep.index("\nasync def ", 20) if "\nasync def " in keep[20:] else 4000], "٥ج ولا يقرؤه إلا المضاربةُ اليومية — فالامتحانُ بعقوده كما هو — ويبقى مع محفظةٍ جديدة", who)
 us, br, ui = src("frontend/src/components/saqr/SaqrUs.tsx"), src("frontend/src/components/saqr/SaqrBroker.tsx"), src("frontend/src/components/saqr/SaqrSettings.tsx")
-check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and 'k: "lots", name: "عدد العقود", min: 1, max: 6' in ui and 'marketApi.saqrSettings(x, "us")' in ui, "٥د وإعدادٌ واحدٌ في «الإعدادات» لمحفظة صقر ولحساب الوسيط")
+check("owner && hasGuard(s!) && <Risk" in us and "!!owner && sq && hasGuard(sq) && <Risk s={sq} panel />" in br and 'k: "lots", name: "عدد العقود", min: 1, max: 6' in ui and 'marketApi.saqrSettings(x, "us")' in ui, "٥د وإعدادٌ واحدٌ في «الإعدادات» لمحفظة صقر ولحساب الوسيط")
 
 print("\n" + ("✘ سقط الحارس" if fail else "✔ عددُ العقود: يحدّده صقر بما يسعه الرصيد أو المالكُ بعددٍ ثابت، ويُشترى ويُباع ويُقيَّد به."))
 sys.exit(fail)

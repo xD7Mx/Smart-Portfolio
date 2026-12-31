@@ -142,7 +142,7 @@ def tick(st, day=22, hh=15, mm=55, px=PX, fear=None):
 def night(cash=866.0, mins=((15, 55), (15, 56), (16, 0), (16, 1)), fear=None, **k):
     A, st = Account(**k), T.fresh(cash, True, "us")
     BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
-    st["settings"] = {"dip": True, "rng": True}
+    st["settings"] = {"dip": True, "rng": True, "guard": False}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
     for hh, mm in mins:
         tick(st, hh=hh, mm=mm, fear=fear)
     return A, st
@@ -200,7 +200,7 @@ C, s5 = night(mins=())
 C.down = False
 tick(s5)
 s5 = T.fresh(866.0, True, "us")
-s5["settings"] = {"dip": True, "rng": True}
+s5["settings"] = {"dip": True, "rng": True, "guard": False}
 C2 = Account(fee=(None, None))
 BK.place, BK.cancel, BK.snapshot = C2.place, C2.cancel, C2.snapshot
 tick(s5)

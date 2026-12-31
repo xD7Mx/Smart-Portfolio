@@ -76,10 +76,12 @@ export function tradeSteps(p: SPos | SClosed, ccy: string): Step[] {
       : { k: "exit", state: "now", main: by, sub: <><Ln>ربح <Num v={susd(p.win)} /></Ln> <Ln>أو خسارة <Num v={susd(p.loss)} /></Ln></> },
   ];
   const at = <><One>{qtyOf(p)}</One> <One>بسعر <Num v={px(p.entry_px)} /></One></>;
+  /* ‏D1261: وما تبيعه عنده إدارةُ المخاطر قبل قاعدة مساره */
+  const hold = p.safe ? Math.max(p.safe.lock || 0, p.safe.stop || 0) : 0, safe = <>{hold > 0 && <> <Ln>وقف <Num v={px(hold)} /></Ln></>}{p.safe?.aim ? <> <Ln>الهدف <Num v={px(p.safe.aim)} /></Ln></> : null}</>;
   if (p.dip) return [
     { k: "pick", state: "done", main: <>هبوط <Num v={p.idx || ""} /></>, sub: p.mode === "panic" ? "والسوق هابط" : "والسوق صاعد" },
     { k: "entry", state: "done", main: at, sub: <>{cost}{p.mode === "calm" && !p.owner && <> <Ln>الدفعة <Num v={`${p.n ?? 1}`} /> من <Num v="4" /></Ln></>}</> },
-    sold || { k: "exit", state: "now", main: p.owner ? "بأوامرك" : "عند الارتداد", sub: p.owner ? "على المركز" : p.mode === "panic" ? <>أول يوم رابح، أو بعد <Num v="10" /> جلسات</> : "والمركز رابح" },
+    sold || { k: "exit", state: "now", main: p.owner ? "بأوامرك" : "عند الارتداد", sub: p.owner ? "على المركز" : <>{p.mode === "panic" ? <>أول يوم رابح، أو بعد <Num v="10" /> جلسات</> : "والمركز رابح"}{safe}</> },
   ];
   const at_ = (k: number) => px(p.entry_px * (1 + k));
   /* ‏D1240: لكلّ عقدٍ هدفُه — ما اتّفق منها في سطر، والمفتوحُ يُحفظ ربحُه */
@@ -89,7 +91,7 @@ export function tradeSteps(p: SPos | SClosed, ccy: string): Step[] {
     { k: "pick", state: "done", main: p.kind === "stock" ? <>سهم <Num v={p.symbol} /></> : <>عقد {p.type === "put" ? "بيع" : "شراء"} <Num v={`${p.strike ?? "—"}`} /></>, sub: p.expiry ? <>الانتهاء {dayMonth(p.expiry)}</> : undefined },
     { k: "entry", state: "done", main: at, sub: cost },
     sold || (p.day ? { k: "exit", state: "now", main: kept ? <>ربح محفوظ <Num v={susd(kept.pl)} /></> : lock != null ? <>وقف <Num v={px(lock)} /></> : p.cut ? <>وقف <Num v={at_(-p.cut)} /></> : "بلا وقف", sub: p.aim ? <>الهدف <Num v={at_(p.aim)} /></> : some_.length ? <>{some_.map(([a, n]) => <Fragment key={a}><Ln>{some(n, "عقد واحد", "عقدان", "عقود", "عقداً")} عند <Num v={at_(a)} /></Ln> </Fragment>)}{open_ && !kept && lock == null && p.arm ? <Ln>الوقف المتحرك من <Num v={px(p.arm)} /></Ln> : null}</> : kept ? <>أمر بيع لدى الوسيط عند <Num v={px(kept.px)} /></> : lock != null ? "يتابعه صقر كل دقيقة" : p.arm ? <>الوقف المتحرك من <Num v={px(p.arm)} /></> : p.cut ? "أو قبل إغلاق اليوم" : "يُباع قبل إغلاق اليوم" }
-      : { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : undefined }),
+      : { k: "exit", state: "now", main: mine ? "بأوامرك" : "بقاعدة مساره", sub: mine ? "على المركز" : safe }),
   ];
 }
 

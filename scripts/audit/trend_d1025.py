@@ -73,7 +73,7 @@ check(list(got) == ["XLF"] and xlf.get("type") == "call" and xlf.get("strike") =
       f"{list(got)} · {xlf.get('strike')} · {xlf.get('t')} · {sk}")
 
 st2 = T.fresh(50000, True, "us")   # رأسُ مالٍ يتّسع فيُقاس حدُّ اليوم لا النقد
-st2["settings"] = {**(st2.get("settings") or {}), "per_trade": 2000}
+st2["settings"] = {**(st2.get("settings") or {}), "per_trade": 2000, "guard": False}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
 asyncio.run(T._trend_hunt(st2, NOW))
 n_day = len(st2["positions"])
 again = asyncio.run(T._trend_hunt(st2, NOW + timedelta(days=1)))

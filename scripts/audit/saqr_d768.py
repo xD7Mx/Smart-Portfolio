@@ -47,11 +47,13 @@ check(cu["mode"] == "balanced" and cu["per_trade"] == 150 and cu["day_target"] =
 
 # ٢ الميزانيةُ: أمرُ المالك لا نصفُ رأس المال — والمقاعدُ رأسُ المال على ميزانية الصفقة
 st = SQ.fresh(capital=1000)
+st["settings"] = {"guard": False}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
 s1, b1 = SQ.seats_budget(st, 1000, 0.3, 3)
 st2 = SQ.fresh()
-st2["cash"] = 0.26
+st2["cash"], st2["settings"] = 0.26, {"guard": False}
 s2, b2 = SQ.seats_budget(st2, 99.25, 0.5, 2)
 st3 = SQ.fresh(capital=1000)
+st3["settings"] = {"guard": False}
 SQ.apply_settings(st3, {"max_positions": 3, "per_trade": 150})
 s3, b3 = SQ.seats_budget(st3, 1000, 0.3, 3)
 bal = SQ.fresh()

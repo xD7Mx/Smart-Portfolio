@@ -386,6 +386,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
     from app.services import broker_ibkr as BK
     from app.services import broker_mirror as BM
     from app.services import saqr_rebound as RB
+    from app.services import saqr_risk as RK
     from app.services import saqr_trader as T
     meta = _meta(st, now)
     if meta.get("done"):
@@ -440,6 +441,8 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
                 meta.update(done=True, do="failed")
                 T.log(st, "error", f"{NAME}: لا قرار اليوم — {meta['why']}")
             return
+    top, had = RK.worst(st), cash                                 # ‏D1261: لا تُباع قبل حسمها، فكلفتُها كلُّها لا تزيد على خسارة الوقف
+    cash = min(cash, top / SPEND)
     if PAIR:                                                      # ‏D1139
         pick = _pair().choose(eq, cash, px, d["vol"], best)
         pick = _pair().careful(pick, px, d["vol"], cash) if real(st) else _pair().lift(pick, px, d["vol"], cash)
@@ -454,7 +457,7 @@ async def decide(st: dict, now: datetime, clock: tuple[datetime, datetime]) -> N
         if not box and one(px, d["vol"]) is None:
             meta.update(done=True, do="none", why=f"قراءة VIX1D ({d['vol']:.2f}) خارج المدى المقيس: لا صفقة للغد.")
             return
-        meta.update(done=True, do="small", why=f"النقد {cash:,.2f}$ لا يكفي {'نطاقاً واحداً' if box else 'أصغر أمرٍ بعقديه' if PAIR else 'عقداً واحداً'}: لا صفقة.")
+        meta.update(done=True, do="small", why=(f"الخسارة المحددة في إدارة المخاطر {top:,.2f}$ لا تكفي" if cash < had else f"النقد {cash:,.2f}$ لا يكفي") + f" {'نطاقاً واحداً' if box else 'أصغر أمرٍ بعقديه' if PAIR else 'عقداً واحداً'}: لا صفقة.")
         return
     way, sim = BM.channel(st, "BUY"), BM.acct_of(st) == "sim" and BK.configured()
     if way != "broker" and not sim:
@@ -536,8 +539,9 @@ def filled(snap: dict, q: dict, today: bool) -> dict:
 async def _chase(st: dict, meta: dict, q: dict, now: datetime, end: datetime) -> None:
     """‏D1213: على الحساب التجريبيّ يُرفع حدُّ أمر العقدين القائم مع المؤشّر ما كفى النقد (‏saqr_spread.chase) — والأساسيُّ على حدّه."""
     from app.services import broker_ibkr as BK
+    from app.services import saqr_risk as RK
     d, _ = await read(now, end)
-    cash, up = round(st["cash"] - unsettled(st, q["date"]), 2), False
+    cash, up = min(round(st["cash"] - unsettled(st, q["date"]), 2), RK.worst(st) / SPEND), False
     for g in q["legs"]:
         if g.get("w") and (cap := _pair().chase(g, d, cash)) > g["cap"]:
             g["cap"], up = cap, True

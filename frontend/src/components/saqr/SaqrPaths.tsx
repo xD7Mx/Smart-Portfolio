@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play, Pause, ChevronDown, BarChart3, CornerRightUp, MoonStar, Split, TrendingUp, Waves, type LucideIcon } from "lucide-react";
 import { marketApi } from "../../services/api";
 import Toggle from "../common/Toggle";
-import { money, useBook, type SaqrState } from "./saqr";
+import { guardOn, money, useBook, type SaqrState } from "./saqr";
 
 const Num = ({ v }: { v: string }) => <bdi dir="ltr" className="tabular-nums">{v}</bdi>;
 
@@ -62,6 +62,10 @@ const PATHS_SA: P[] = [
 /* ‏D1168: لكلّ مسارٍ أيقونتُه في صقر الأمريكيّ — بالمربّع نفسِه الذي لمفتاحي الوسيط */
 const ICON: Record<P["k"], LucideIcon> = { dip: CornerRightUp, rng: MoonStar, fwd: Waves, gap: Split, vol: BarChart3, trend: TrendingUp, hi52: TrendingUp };
 
+/* ‏D1261 (المالك 2026-12-31): ومتى فُعّلت إدارةُ المخاطر فحجمُ كلّ مسارٍ منها، ويخرج عندها قبل قاعدته — إلا النطاقَ فلا يُباع قبل حسمه */
+const EXIT = (p: P, on: boolean) => (on && p.k !== "fwd" && p.k !== "rng" ? `${p.exit.replace(/، بلا (هدفٍ ولا )?وقف/, "")} وقبل ذلك إن بلغ وقف إدارة المخاطر أو هدفها.` : p.exit);
+const SIZE = (p: P, on: boolean) => (p.k === "fwd" ? (on ? p.limTxt : "تلقائي: تصغر حصته كلما كبر الرصيد.") : !on ? p.limTxt : p.k === "dip" ? "حتى مبلغ الصفقة في إدارة المخاطر." : p.k === "rng" ? `${p.limTxt} ولا تزيد كلفته على الخسارة المحددة في إدارة المخاطر.` : p.limTxt);
+
 /* ‏D1079: حالُ رأس المال — بقوّته الكاملة، أو يتدرّج حتى رأس ماله الأمثل (يعمل مخفَّفاً بقاعدة الربع)، أو ينتظره (عقدٌ بكلفةٍ ثابتة) */
 function capOf(s: SaqrState, k: string, usd: (v: number, d?: number) => string) {
   const c = s.path_caps?.[k];
@@ -84,7 +88,7 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
     <section className="sqx" data-role="sqx">
       {(only === "live" ? live : only === "idle" ? idle : [...live, null, ...idle]).map(p => {
         if (!p) return idle.length ? <h3 key="idle" className="sq-sec-h" data-role="sqx-idle">مسارات موقوفة</h3> : null;
-        const on = isOn(p);
+        const on = isOn(p), safe = market === "us" && guardOn(s), size = SIZE(p, safe);
         const lim = p.limit(s), tx = (s.settings?.day && p.day) || p;
         const cap = capOf(s, p.k, usd);
         const isOpen = open === p.k;
@@ -115,9 +119,9 @@ export default function SaqrPaths({ s, owner, market = "us", only }: { s: SaqrSt
                 <dl className="sqx-rows">
                   {only && <div data-role="sqx-rec"><dt>نتائجه</dt><dd>{w ? <>رابحة <Num v={`${w.wins}`} /> من <Num v={`${w.n}`} /> · متوسط الصفقة <Num v={`${w.avg > 0 ? "+" : ""}${w.avg}%`} /> · منذ <Num v={w.since.split("-").reverse().join("/")} /></> : on ? "لا صفقات بعد" : "لا صفقات"}</dd></div>}
                   <div><dt>القاعدة</dt><dd>{tx.rule}</dd></div>
-                  <div><dt>الخروج</dt><dd>{p.exit}</dd></div>
+                  <div><dt>الخروج</dt><dd>{EXIT(p, safe)}</dd></div>
                   <div><dt>القياس</dt><dd>{tx.proof}</dd></div>
-                  <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{p.limTxt || (lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر")}</dd></div>
+                  <div><dt>{p.limLab || "حدّ الصفقة"}</dt><dd>{size || (lim ? <Num v={usd(lim, 0)} /> : "غير متوفّر")}</dd></div>
                   {cap && <div data-role="sqx-cap-row"><dt>رأس ماله</dt><dd><Num v={cap.need} /> {cap.note}</dd></div>}
                 </dl>
               </div>

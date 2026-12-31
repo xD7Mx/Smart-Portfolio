@@ -12,6 +12,8 @@
   نصيبُ الصفقة من الرصيد، ووقفُ الخسارة، والوقفُ المتحرّك، والهدف — «اجعلها تلقائية وبنفس الوقت الوقف المتحرك من ضمنها وبنفس الوقت قابلة للتعديل». والتلقائيُّ (‏AUTO، وقياسُه ‏H307):
   نصيبُ القاعدة الذي يصغر كلّما كبر الرصيد (‏broker_big.share)، ووقفٌ عند نصف الثمن، ومتحرّكٌ دون أعلى ثمنٍ بـ15٪ متى غطّى الشراءَ وعمولتَه، ولا سقفَ للربح.
   ‏D1242 (المالك: «لم يخرج بالرغم أنه وصل لأعلى من 20% ثم نزل»): ومتى بلغ الربحُ خُمسَ الثمن حُفظ نصفُ أعلاه على الأقلّ — فلا يعود ربحٌ كبيرٌ إلى قرب الصفر.
+- ‏D1261 (المالك 2026-12-31: «اجعل لها زر تفعيل، عندما تكون مفعلة فهي تعمل بشكل عام لحماية رأس المال للمحفظة بغض النظر عن المسار نفسه»): وهي للمحفظة كلِّها بمفتاحٍ
+  واحد (‏saqr_risk)؛ وإن أُوقفت فهنا التلقائيُّ وحدَه.
 - هدفُ كلّ عقد (‏D1240 — المالك: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): ما بلغ هدفَه يُباع وحدَه، والباقي يبقى بوقفيه وهدفِه.
 - الثمن: العروضُ متأخّرةٌ ربعَ ساعة، فيُعاد تسعيرُ العقد على سعر أصله الآن، والأمرُ محدَّدٌ فوقه بـ3٪ ويُلغى بعد خمس دقائق — ويُعاد ما بقيت الجهة، ثلاثاً على الأكثر.
   ‏D1253: ومتى فُعّل اشتراكُ الأسعار المباشرة لدى الوسيط عرفه صقر قبل الشراء من كلّ يوم، فاشترى وتابع بسعر العقد المباشر — وما لم يصل فبالمحسوب.
@@ -398,8 +400,9 @@ async def _again(own: dict, r: dict, now: datetime, res: dict) -> None:
 def part(st: dict) -> float:
     """نصيبُ الصفقة من الرصيد: ما حدّده المالك (‏D1236)، أو حصّةُ القاعدة."""
     from app.services import broker_big as BG
+    from app.services import saqr_risk as RK
     from app.services import saqr_trader as T
-    n = T.cfg(st).get("size")
+    n = RK.own(st)["size"]
     return n / 100 if n else BG.share(T.equity(st))
 
 
@@ -412,16 +415,17 @@ def money(st: dict, now: datetime) -> float:
 
 def rule(st: dict) -> dict:
     """وقفُ الصفقة ومتحرّكُها وهدفُها ٪: ما حدّده المالك، وما لم يحدّده فالتلقائيّ."""
-    from app.services import saqr_trader as T
-    c = T.cfg(st)
-    return {k: v if c.get(k) is None else c[k] for k, v in AUTO.items()}
+    from app.services import saqr_risk as RK
+    c = RK.own(st)
+    return {k: v if c[k] is None else c[k] for k, v in AUTO.items()}
 
 
 def setup(st: dict) -> dict:
     """إعداداتُ الخروج كسوراً — ومعها هدفُ كلّ عقدٍ إن حُدّد (‏D1240)."""
-    from app.services import saqr_trader as T
-    own = T.cfg(st).get("legs")
-    return {**{k: v / 100 for k, v in rule(st).items()}, "half": T.cfg(st).get("trail") is None, "legs": own and [v / 100 for v in own]}
+    from app.services import saqr_risk as RK
+    c = RK.own(st)
+    own = c["legs"]
+    return {**{k: v / 100 for k, v in rule(st).items()}, "half": c["trail"] is None, "legs": own and [v / 100 for v in own]}
 
 
 def aims(c: dict, n: int) -> list:
@@ -433,13 +437,14 @@ def aims(c: dict, n: int) -> list:
 def risk(st: dict) -> dict:
     """‏D1236: حاسبةُ الصفقة كما في كشف المالك — مبلغُها، وما يُخسر عند الوقف، وما يُربح عند الهدف، ونصيبُ كلٍّ من الرصيد، والربحُ الذي يبدأ عنده حفظُه، وما اختاره التلقائيّ."""
     from app.services import broker_big as BG
+    from app.services import saqr_risk as RK
     from app.services import saqr_trader as T
-    eq, c = T.equity(st), rule(st)
+    eq, c, own = T.equity(st), rule(st), RK.own(st)
     x = min(part(st) * eq, CAP)
     p = next((p for p in st["positions"] if p.get("day")), {})
-    n = p.get("n") or T.cfg(st).get("lots") or 1                       # عقودُ المفتوح، أو ما حدّده المالك للقادم
+    n = p.get("n") or own["lots"] or 1                       # عقودُ المفتوح، أو ما حدّده المالك للقادم
     px = round(x / 100 / n, 2)                                         # ثمنُ العقد الذي يسعه المبلغ
-    each = aims({**c, "legs": T.cfg(st).get("legs")}, n)
+    each = aims({**c, "legs": own["legs"]}, n)
     lose, win = x * (c["cut"] or 100) / 100, x * sum(each) / n / 100 or None
     pct = lambda v: round(100 * v / eq, 1) if eq > 0 else None         # noqa: E731
     return {"amount": round(x, 2), "size": pct(x), "loss": round(lose, 2), "loss_pct": pct(lose), "gain": win and round(win, 2), "gain_pct": win and pct(win),
@@ -449,6 +454,7 @@ def risk(st: dict) -> dict:
 
 async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None) -> tuple[str | None, dict | None] | None:
     """(سببُ الامتناع، الصفّ) — أو ‏None: لا جهةَ بعدُ أو لا شراءَ أصلاً."""
+    from app.services import saqr_risk as RK
     from app.services import saqr_trader as T
     from app.services.econ_calendar import raw_week, shape
     from app.services.saqr_range import _today
@@ -468,7 +474,7 @@ async def decide(d: dict, st: dict, m: dict, now: datetime, clock: tuple | None)
     if ev:
         return f"خبر اقتصادي مؤثر قريب: {ev.get('title')}. ينتظر صقر مروره.", None
     day = _today(now)
-    want = T.cfg(st).get("lots")                                        # ‏D1233: عددُ المالك، أو ‏None فيحدّده صقر
+    want = RK.own(st)["lots"]                                        # ‏D1233: عددُ المالك، أو ‏None فيحدّده صقر
     c, seen = await pick(side, day, _next_day(date.fromisoformat(day), 1).isoformat(), money(st, now), want or 1, at if late else None)
     if not c:
         return ("لا عقد يناسب الرصيد في جهة السوق." if seen else UNREAD), None

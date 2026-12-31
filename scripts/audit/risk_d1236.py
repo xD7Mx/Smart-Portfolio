@@ -173,7 +173,7 @@ check([(a["name"], a["amount"], a["marks"][0]) for a in mine] == [("سيارة �
 # ٧ الواجهة
 ui, us, br, home = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrSettings", "SaqrUs", "SaqrBroker", "SaqrHome"))
 opts = [f"min: {lo}, max: {hi}" for lo, hi in DY.SPAN.values()]
-check("owner && dailyRuns(s!) && <Risk" in us and "!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and f"min: 1, max: {DY.MOST}" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "الأسبوع" not in home[home.index("function Aim("):home.index("export function Weeks")] and "edit={owner}" in home,
+check("owner && hasGuard(s!) && <Risk" in us and "!!owner && sq && hasGuard(sq) && <Risk s={sq} panel />" in br and all(o in ui for o in opts) and f"min: 1, max: {DY.MOST}" in ui and 'marketApi.saqrSettings(x, "us")' in ui and "الأسبوع" not in home[home.index("function Aim("):home.index("export function Weeks")] and "edit={owner}" in home,
       "٧ بطاقةٌ واحدةٌ في إعدادات محفظة صقر وحساب الوسيط، بخيارات الخادم نفسِها", opts)
 
 print("\n" + ("✘ سقط الحارس" if fail else "✔ إدارةُ المخاطر: تلقائيّةٌ وتُعدَّل، ومبلغُ الصفقة وخسارتُها وهدفُها كما في كشف المالك، والوقفُ والمتحرّكُ والهدفُ تبيع عندها، والأهدافُ الثلاثةُ بمحطّاتها."))

@@ -11,7 +11,7 @@ import SaqrEmblem from "./SaqrEmblem";
 import { useAuthStore } from "../../store/authStore";
 import { marketApi } from "../../services/api";
 import { optionTitle, dayMonth } from "../../lib/options";
-import { BookCtx, dailyRuns, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type BkEnd, type DrillIdx, type SleeveAgg } from "./saqr";
+import { BookCtx, hasGuard, useBroker, useSaqr, money, smoney, tone, hhmm, stamp, type BrokerView, type BkContract, type BkEnd, type DrillIdx, type SleeveAgg } from "./saqr";
 import Fold from "./SaqrFold";
 import Toggle from "../common/Toggle";
 import SaqrHeart from "./SaqrHeart";
@@ -371,7 +371,7 @@ export default function SaqrBroker({ tab = "dash", nav, ses }: { tab?: "dash" | 
     </>}</>,
     rules: () => <>
       <Safety held={held} onLink={() => setRetry(Date.now() + 4 * 60e3)} />
-      {!!owner && sq && dailyRuns(sq) && <Risk s={sq} panel />}
+      {!!owner && sq && hasGuard(sq) && <Risk s={sq} panel />}
       {main && <Main role="sqb-main"><div className="bk-panel su-set"><SaqrPaths s={main} owner={!!owner} only="live" /><Settings s={main} market="us" owner={!!owner} lean />{!!owner && <SaqrStatement s={main} />}<SaqrRecords s={main} /></div></Main>}
       <Facts v={v} snap={snap} />
       {/* ‏D1067: سجلُّ الأوامر — المنفّذةُ والملغاة كما في تبويب الأوامر في IBKR. ‏D1069: وسيطٌ لا يحمله (أقدمُ من ‏D1067) ⇒ «غير متوفّر» · ‏D1259: وموضعُه مع الأرشيف سطرٌ مطويٌّ آخرَ «الإعدادات» */}

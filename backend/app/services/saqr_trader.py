@@ -104,7 +104,7 @@ PROFILES = {
 }
 # ‏D771 (المالك 2026-11-20): «لا نختار إلا طويلَ المدى… أبغاه يشتغل مثل السكرتير يطلع لي العقود وأنا أختار… وزرٌ أوقف التداولَ الآليّ… بالميزانية
 # التي نحدّدها 150»: فالأمريكيُّ متوازنٌ طويلُ الأجل، وميزانيةُ العقد 150، والتداولُ الآليُّ موقوفٌ حتى يشغّله المالك (وإن شغّله فمن القائمة وحدها)
-US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "lots": None, "size": None, "cut": None, "trail": None, "aim": None, "legs": None, "aims": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
+US_DEFAULTS = {"mode": "balanced", "per_trade": 150, "day_target": 100, "auto": False, "min_win": 0, "guard": True, "lots": None, "size": None, "cut": None, "trail": None, "aim": None, "legs": None, "aims": None}   # ‏D776: نسبةُ النجاح الدنيا بيد المالك
 _LOCK = asyncio.Lock()
 _JOB = {"on": False, "msg": "", "at": None}
 
@@ -319,15 +319,16 @@ def day_lock(st: dict) -> int:
 
 def seats_budget(st: dict, eq: float, frac: float, seats: int) -> tuple[int, float]:
     """(أقصى المراكز، ميزانيةُ الصفقة الواحدة) بعد أوامر المالك: لا تتجاوز ما حدّده ولا ما في النقد."""
-    c = cfg(st)
+    from app.services.saqr_risk import room
+    c, most = cfg(st), room(st)                                   # ‏D1261
     if is_us(st) and c["per_trade"]:
         # ‏D768: ميزانيةُ الصفقة أمرُ المالك لا نصفُ رأس المال، ومقعدٌ لكلّ ميزانيةِ صفقةٍ في رأس المال (1–12)
         unit = float(c["per_trade"])
         seats = int(c["max_positions"]) if c["max_positions"] else max(1, min(12, int(eq // unit)))
-        return seats, min(unit, st["cash"])
+        return seats, min(unit, st["cash"], most)
     if c["max_positions"]:
         seats = int(c["max_positions"])
-    budget = min(st["cash"], eq * frac)
+    budget = min(st["cash"], eq * frac, most)
     if c["per_trade"]:
         budget = min(budget, float(c["per_trade"]), st["cash"])
     return seats, budget
@@ -392,11 +393,17 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             c["auto"] = False
         done.append(("مسارُ التدفّق غير الاعتياديّ: " + ("يعمل — مع اتّجاه السوق، جنيٌ +100٪ بلا وقف" if c["fwd"] else "موقوف")) if st.get("market") == "lab"
                     else "المضاربة اليومية: " + ("تعمل — صفقة واحدة في اليوم في جهة السوق" if c["fwd"] else "موقوفة — والعقد القائم يُباع بقاعدته"))   # ‏D1232
+    if upd.get("guard") is not None:                         # ‏D1261 (المالك 2026-12-31: «اجعل لها زر تفعيل… بشكل عام لحماية رأس المال للمحفظة بغض النظر عن المسار نفسه»)
+        from app.services import saqr_risk as RK
+        if not RK.here(st):
+            raise ValueError("إدارة المخاطر إعدادٌ لمحفظة صقر الأمريكية.")
+        c["guard"] = bool(upd["guard"])
+        done.append("إدارة المخاطر: " + ("مفعّلة على كل المسارات" if c["guard"] else "موقوفة، وكل مسار بقاعدته"))
     if "lots" in upd:                                        # ‏D1233 (المالك 2026-12-30: «ضع خيار لعدد العقود استطيع التحكم به وصقر يتحكم به للوسيط… كاعداد افتراضي»)
         from app.services.saqr_day import MOST, count
         n = upd["lots"] or None
         if st.get("market", "us") != "us" or main_book(st):
-            raise ValueError("عدد العقود إعدادٌ للمضاربة اليومية في محفظة صقر الأمريكية.")
+            raise ValueError("عدد العقود إعدادٌ لمحفظة صقر الأمريكية.")
         if n is not None and (isinstance(n, bool) or not str(n).isdigit() or not 1 <= int(n) <= MOST):
             raise ValueError(f"عدد العقود بين 1 و{MOST}، أو تلقائي.")
         c["lots"] = n and int(n)
@@ -404,7 +411,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
     if {"size", "cut", "trail", "aim", "legs"} & upd.keys():                  # ‏D1236 (المالك 2026-12-30، وكشفُه: «حاسبة لحجم الصفقة وهي فن إدارة المخاطر»)
         from app.services import saqr_day as DY
         if st.get("market", "us") != "us" or main_book(st):
-            raise ValueError("إدارة المخاطر إعدادٌ للمضاربة اليومية في محفظة صقر الأمريكية.")
+            raise ValueError("إدارة المخاطر إعدادٌ لمحفظة صقر الأمريكية.")
         new = {}
         for k, name, none in (("size", "حجم الصفقة", None), ("cut", "وقف الخسارة", "بلا وقف"), ("trail", "الوقف المتحرك", "بلا وقف"), ("aim", "الهدف", "مفتوح"), ("legs", "هدف كل عقد", "مفتوح")):
             if k not in upd:
@@ -480,7 +487,7 @@ def apply_settings(st: dict, upd: dict) -> list[str]:
             c[k] = upd[k]
             done.append(f"{LABEL_AR[k]}: {VALUE_AR.get(c[k], c[k])}")
     st["settings"] = c
-    if {"cut", "trail", "aim", "legs"} & upd.keys():                         # ‏D1239: وصفقةُ اليوم المفتوحةُ تتبعها
+    if {"guard", "cut", "trail", "aim", "legs"} & upd.keys():                         # ‏D1239: وصفقةُ اليوم المفتوحةُ تتبعها
         from app.services.saqr_day import shown
         shown(st)
     return done
@@ -1030,6 +1037,8 @@ def path_qty(st: dict, ask: float, budget: float) -> int:
     فيصير النقدُ سالباً بقروشٍ حين يقارب الحدَّ (رأسُ مالٍ ‎200$‎ وعقدٌ بـ‎200$‎)."""
     if not ask or ask <= 0:
         return 0
+    from app.services.saqr_risk import room
+    budget = min(budget, room(st))                                # ‏D1261
     return max(0, min(int(budget // (ask * 100)), int(st["cash"] // (ask * 100 + FEE))))
 
 
@@ -1607,6 +1616,7 @@ def exit_px(p: dict, bid: float | None, S: float | None, r: tuple[str, str] | No
 async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
     """مراجعةُ المراكز: سعرُها الحيّ ووقفُها المتحرّك وقاعدةُ خروجها — صقرٌ يبيع مراكزَه، ومراكزُ المالك اليدوية يُنبَّه عليها في السجلّ ولا تُمسّ."""
     from app.services import cache
+    from app.services import saqr_risk as RK
     out = []
     for p in list(st["positions"]):
         if p.get("day"):                                          # ‏D1232: يتابعه الحسابُ التجريبيُّ كلَّ دقيقة (‏saqr_day)، وهنا يُكتب ما نُفّذ
@@ -1614,10 +1624,11 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("rng"):                                          # ‏D1105: يُحسم بإغلاق جلسته (‏saqr_range.settle)، وقيمتُه الآن من IBKR (‏broker_mirror.sync)
             continue
         bid, ask, S, dte = await quote_position(p)
+        safe = RK.out(st, p, bid)                                 # ‏D1261: وقفُ إدارة المخاطر وهدفُها لكلّ مسار — ما لم تسبقها قاعدتُه
         if p.get("dip"):                                          # ‏D1098: الارتدادُ يُقرَّر آخرَ الجلسة (‏saqr_rebound.step) — وهنا أوامرُ المالك وحدها
             if bid:
                 p.update(bid=bid, ask=ask, S=S, marked=_iso())
-            r = None if _in_auction(st, p["id"]) else path_rule(p, bid, now)
+            r = None if _in_auction(st, p["id"]) else path_rule(p, bid, now) or safe
             c = sell(st, p["id"], bid, r[0], r[1]) if r else None
             if c:
                 out.append(c)
@@ -1627,7 +1638,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("trend"):                                        # ‏D1025: قاعدةُ الاتّجاه وحدها (الأجل)
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = path_rule(p, bid, now, trend_exit)
+            r = path_rule(p, bid, now, trend_exit) or safe
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1638,7 +1649,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("vol"):                                          # ‏D1032: زخمُ الحجم بقاعدته وحدها
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = path_rule(p, bid, now, vol_exit)
+            r = path_rule(p, bid, now, vol_exit) or safe
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1649,7 +1660,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
         if p.get("fwd") or p.get("gap"):                          # ‏D1024: قاعدةُ الاختبار الأماميّ وحدها · ‏D1077: ومسارُ الفجوة بقاعدته نفسِها
             if bid:
                 p.update(bid=bid, marked=_iso())
-            r = path_rule(p, bid, now, fwd_exit)
+            r = path_rule(p, bid, now, fwd_exit) or safe
             px = exit_px(p, bid, S, r, now)                       # ‏D1049
             if r and px is not None:
                 c = sell(st, p["id"], px, r[0], r[1])
@@ -1666,7 +1677,7 @@ async def _review(st: dict, now: datetime, scan_tr: dict | None) -> list[dict]:
             p["S"] = S
         tr = cache.get(f"saqr:tr:{p['symbol']}") or (scan_tr or cache.get("optpicks:scan:v3") or {}).get(p["symbol"])
         news = cache.get(f"optpicks:news:{p['symbol']}")
-        r = exit_rule(p, bid, S, dte, tr, news)
+        r = exit_rule(p, bid, S, dte, tr, news) or safe
         if not r and not p.get("owner") and not p.get("managed"):
             r = await algo_exit(p, "us")
         if not r:
@@ -2931,6 +2942,7 @@ def view(market: str = "us") -> dict:
     wins = [c for c in closed if c["pl"] > 0]
     from app.services.market_session import NY
     today = _now().astimezone(NY).date().isoformat()
+    from app.services.saqr_risk import levels
     tday = [c for c in closed if datetime.fromisoformat(c["closed"]).astimezone(NY).date().isoformat() == today]
     cost_open = sum(p["cost"] for p in st["positions"])
     val_open = sum(mark_of(p) for p in st["positions"])
@@ -2949,7 +2961,7 @@ def view(market: str = "us") -> dict:
         "progress": round(min(1.0, max(0.0, math.log(max(eq, 1) / st["capital"]) / math.log(st.get("goal", GOAL) / st["capital"]))) * 100, 1)
         if st["capital"] > 0 and st.get("goal", GOAL) > st["capital"] else None,
         "started": st["started"], "replay": st.get("replay"), "tier": {"frac": frac, "seats": seats},
-        "positions": [{**p, "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
+        "positions": [{**p, "safe": levels(st, p), "value": mark_of(p), "pl": round(mark_of(p) - p["cost"], 2),
                        "pl_pct": round((mark_of(p) / p["cost"] - 1) * 100, 1) if p["cost"] and p.get("bid") else None} for p in st["positions"]],
         # ‏D1047: «تضاعف العقد» وُسمت به أهدافُ ×3 و+50٪ — يُعرض سببُ الجني بعبارته الصادقة، والمحفوظُ كما هو
         "record": path_record(st),                                 # ‏D1055

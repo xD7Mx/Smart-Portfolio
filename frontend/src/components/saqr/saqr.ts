@@ -25,6 +25,7 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   /* ‏D1098: مسارُ الارتداد — المؤشّرُ الذي أشار، وحالُ سوقه، والدفعةُ التي بلغها */
   replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
+  safe?: { stop: number | null; lock: number | null; aim: number | null } | null;   // ‏D1261: ما تبيعه عنده إدارةُ المخاطر
   day?: string; lock?: number | null; kept?: { px: number; pl: number } | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number; w?: number }[]; win?: number; loss?: number; close?: string };
@@ -53,6 +54,9 @@ export type Daily = { why: string | null; from: string; to: string; buy?: string
 /** ‏D1233: العقودُ بمعدودها وجهتها — «عقد شراء» · «عقدي شراء» · «3 عقود شراء» (‏up للمرفوع: «عقدا شراء») */
 export const lotsAr = (n: number, type: "call" | "put", up?: boolean): [string, string] => { const s = SIDE_AR[type]; return n > 2 ? [String(n), `عقود ${s}`] : ["", `${n === 2 ? (up ? "عقدا" : "عقدي") : "عقد"} ${s}`]; };
 export const dailyRuns = (s: SaqrState) => !!s.daily && !!s.settings?.fwd && s.acct !== "live" && !s.replay;
+/** ‏D1261 (المالك 2026-12-31: «تعمل بشكل عام لحماية رأس المال للمحفظة بغض النظر عن المسار نفسه»): ألِهذه المحفظة إدارةُ مخاطر، وأمفعّلةٌ هي */
+export const hasGuard = (s: SaqrState) => !!s.daily?.risk && s.acct !== "live" && !s.replay;
+export const guardOn = (s: SaqrState) => hasGuard(s) && s.settings?.guard !== false;
 export const nyDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /* ‏D1104: سلّمُ الأهداف (المالك 2026-12-22: «تبدأ من ‎+30٪ وبلا حدودٍ للنسبة العليا») — ما بُلغ من درجاته وما يليه */
 export type SAim = { name: string; amount: number; marks: number[] };        // ‏D1237
@@ -92,7 +96,7 @@ export type Geo = { level: "منخفض" | "متوسط" | "مرتفع"; why: stri
 export type Pulse = { at: string; adv: number; dec: number; unch: number; turnover: number; leaders: [string, number][]; laggards: [string, number][];
   results: { strong: number; neutral: number; weak: number; pending: number; unknown: number }; quarter: string; brent: { px: number; chg: number; chg5: number | null } | null };
 export type SaqrSettings = { per_trade: number | null; max_positions: number | null; instruments: "both" | "options" | "stocks"; sides: "both" | "calls";
-  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean; lots?: number | null; size?: number | null; cut?: number | null; trail?: number | null; aim?: number | null; legs?: number[] | null };
+  opt_stop: number; stock_stop: number; take_x: number; mode: "attack" | "balanced"; day_target: number | null; auto?: boolean; fwd?: boolean; day?: boolean; trend?: boolean; vol?: boolean; hi52?: boolean; gap?: boolean; dip?: boolean; rng?: boolean; guard?: boolean; lots?: number | null; size?: number | null; cut?: number | null; trail?: number | null; aim?: number | null; legs?: number[] | null };
 export type DayState = { date: string | null; pl: number | null; target: number | null; hit: string | null; new: number; progress: number | null };
 export type BudgetAdvice = {
   per_trade: number | null; seats: number; equity: number; day_loss_cap: number; measured: string | null; fits_now: number; strong?: number; cheapest?: number;

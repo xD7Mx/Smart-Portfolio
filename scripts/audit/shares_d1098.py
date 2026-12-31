@@ -174,7 +174,7 @@ def acct(**own):
 
 def state(cash=1000.0, **kw):
     st = T.fresh(cash, True, "us")
-    st["settings"] = {"dip": True, **kw}
+    st["settings"] = {"dip": True, "guard": False, **kw}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
     return st
 
 

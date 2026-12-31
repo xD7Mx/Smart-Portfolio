@@ -79,8 +79,9 @@ check(T.REASON_AR["take"] == "بلغ الهدف — جنيُ الربح" and "ت
       "٧ ‏D1047 سببُ الجني «بلغ الهدف» لا «تضاعف العقد» (الهدفُ ×3 أو ‏+50٪ ليس ضعفاً) — والمحفوظُ يُعرض بها ولا يُمسّ")
 
 # ٨ ‏D1048 (المالك 2026-12-15: «لو وضعتُ رأسَ المال غداً 200 دولار…»): عقودُ المسار لا تتجاوز النقدَ مع العمولة — والحدُّ كما كان
-check(T.path_qty({"cash": 200.3}, 2.0, 200.0) == 0 and T.path_qty({"cash": 200.65}, 2.0, 200.0) == 1 and T.path_qty({"cash": 5000.0}, 0.52, 200.0) == 3
-      and T.path_qty({"cash": 5000.0}, 0.0, 200.0) == 0 and src.count("qty = path_qty(st, ask, budget)") == 2 and "qty = path_qty(st, ask, left)" in src and "qty = path_qty(st, ask, VOL_BUDGET)" in src
+BARE = {"positions": [], "settings": {"guard": False}}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
+check(T.path_qty({"cash": 200.3, **BARE}, 2.0, 200.0) == 0 and T.path_qty({"cash": 200.65, **BARE}, 2.0, 200.0) == 1 and T.path_qty({"cash": 5000.0, **BARE}, 0.52, 200.0) == 3
+      and T.path_qty({"cash": 5000.0, **BARE}, 0.0, 200.0) == 0 and src.count("qty = path_qty(st, ask, budget)") == 2 and "qty = path_qty(st, ask, left)" in src and "qty = path_qty(st, ask, VOL_BUDGET)" in src
       and "qty = int(budget // (ask * 100))" not in src,
       "٨ ‏D1048 المساراتُ الثلاثة: عقدٌ بـ200$ والنقدُ 200.30$ لا يُشترى (العمولةُ تُسيله سالباً)، و200.65$ يكفيه، والحدُّ نفسُه كما كان")
 

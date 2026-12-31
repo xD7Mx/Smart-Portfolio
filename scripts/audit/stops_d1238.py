@@ -346,7 +346,7 @@ T.apply_settings(st, {"trail": 15})
 go(A, "11:01", "11:02", st)
 own = (rests(A), st["positions"][0]["lock"], " ".join(DY.reason(DY.load()["rows"][0])))
 check(b["state"] in ("closing", "closed") and b["out"] == "lock" and gat == ["20261214 11:01:10 US/Eastern"], "٧ج وما لم يحفظه الوسيطُ يبيعه صقر من دقيقته، ووقتُ أمره بعد ثوانٍ لا بعد دقيقة", (b["state"], b.get("out"), gat))
-check(own[0]["STP"][0] == int(fp * 50) / 100 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": T.cfg(st).get("trail") is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
+check(own[0]["STP"][0] == int(fp * 50) / 100 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": c["trail"] is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
 
 # ٨ «محفوظ» صادقة
 class Odd(Account):

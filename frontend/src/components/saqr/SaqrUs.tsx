@@ -13,7 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import { useSessions } from "../chart/LiveQuote";
-import { BookCtx, dailyRuns, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState, type SaqrView } from "./saqr";
+import { BookCtx, dailyRuns, hasGuard, useBroker, useSaqr, useSaqrBook, type Market, type SaqrState, type SaqrView } from "./saqr";
 import BookSwitch from "./BookSwitch";
 import MarketSwitch from "./MarketSwitch";
 import SaqrHeart from "./SaqrHeart";
@@ -72,7 +72,7 @@ export default function SaqrUs({ owner, setMarket }: { owner: boolean; setMarket
       const stmt = owner && <SaqrStatement key={`stmt-${book}`} s={s!} />;
       const rec = <SaqrRecords key={`rec-${book}`} s={s!} />;            // ‏D1259
       return <div className="su-set">{s!.stopped ? [value, paths, stmt, rec]
-        : [paths, owner && dailyRuns(s!) && <Risk key="risk" s={s!} />, value, stmt, rec, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
+        : [paths, owner && hasGuard(s!) && <Risk key="risk" s={s!} />, value, stmt, rec, s!.acct === "live" ? null : <More key="more" s={s!} owner={owner} />]}</div>;
     },
   };
   /* ‏D1150 (المالك 2026-12-24: «واحدٌ يمين الشاشة والثاني يسارها، بمستوى صفٍّ واحد، بشكلٍ نظيف»): الصفُّ للمبدّلين وحدهما — وقراءةُ السوق في زاوية قلب صقر، والحالُ تحت وقت القرار (‏D1155) */

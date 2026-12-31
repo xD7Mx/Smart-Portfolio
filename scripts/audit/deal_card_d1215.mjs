@@ -38,7 +38,7 @@ const SES = m => ({ us: { market: "us", state: "open", label: "", detail: "", ne
 const PAIR = { id: "r1", kind: "option", name: "عند 7,370 فأعلى", contract: "XSP 2026-12-30 737/736P", symbol: "S&P 500", type: "range", strike: null, expiry: "2026-12-30", qty: 1, entry_px: 0.82, cost: 84.4, opened: "2026-12-29T20:56:00+00:00", stop: 0, peak: 0.9, bid: 0.9, S: 7412.3,
   why: [], src: "saqr", auto: true, managed: true, rng: true, sides: [{ right: "C", k: 737, px: 0.82, w: 1 }], win: 15.6, loss: -84.4, close: "2026-12-30T21:00:00+00:00", value: 90, pl: 5.6, pl_pct: 6.6, bk: { state: "held", fill_px: 0.82 } };
 const DIP = { id: "d1", kind: "stock", contract: "TQQQ", symbol: "TQQQ", type: "stock", strike: null, expiry: null, qty: 3, entry_px: 49.42, cost: 148.26, opened: iso(now - 2 * D), stop: 0, peak: 52, bid: 51.88, ask: 51.9, S: 51.89,
-  why: [], src: "saqr", auto: true, dip: true, mode: "calm", idx: "QQQ", n: 1, managed: true, value: 155.64, pl: 7.38, pl_pct: 5.0 };
+  why: [], src: "saqr", auto: true, dip: true, mode: "calm", idx: "QQQ", n: 1, managed: true, safe: { stop: 24.71, lock: null, aim: 74.13 }, value: 155.64, pl: 7.38, pl_pct: 5.0 };
 const done = (p, x) => ({ ...p, id: "c" + x.closed, fee_in: 2.4, fee_out: 0, reason: "settled", reason_ar: "أُغلق S&P 500 عند 7,431.20 فوق الحد الأدنى.", ...x });
 const CLOSED = [done(PAIR, { closed: "2026-12-30T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 15.6, pl_pct: 18.5 }), done(PAIR, { expiry: "2026-12-24", opened: "2026-12-23T20:56:00+00:00", closed: "2026-12-24T18:00:00+00:00", exit_px: 0, proceeds: 0, pl: -84.4, pl_pct: -100, reason_ar: "أُغلق S&P 500 عند 7,312.40 دون الحد الأدنى." }),
   done(DIP, { closed: "2026-12-22T21:00:00+00:00", exit_px: 51.2, proceeds: 153.6, pl: 5.34, pl_pct: 3.6, reason: "dip", reason_ar: "ارتدّ والمركز رابح" }), done(PAIR, { closed: "2026-12-21T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 15.6, pl_pct: 18.5 }), done(PAIR, { closed: "2026-12-18T21:00:00+00:00", exit_px: 1, proceeds: 100, pl: 12.1, pl_pct: 13.8 })];
@@ -117,7 +117,7 @@ async function full([label, vp, theme, still]) {
     await shot("home"); await shot("contracts", '[data-role="su-contracts"]');
     say(kids.slice(0, 2).join() === "su-val,su-contracts" && !kids.includes("su-ready") && c.map(x => x.role).join() === "su-pos,su-pos" && !(await page.locator('[data-role="su-pick"]').count()) && c.every(okCard) && c[0].checks === "110" && c[0].name === "S&P 500مفتوحة" && c[0].end === "+6.6%+$5.60" && c[0].tone === "pos"
         && c[0].steps.join(" ") === "done|العقد|عند 7,370 فأعلى|إغلاق المؤشر done|الدخول|عقدان معاً|29 ديسمبر الكلفة $84.40 now|الخروج|بإغلاق 30 ديسمبر|ربح +$15.60 أو خسارة -$84.40"
-        && c[1].steps.join(" ") === "done|العقد|هبوط QQQ|والسوق صاعد done|الدخول|3 أسهم بسعر 49.42|" + c[1].steps[1].split("|")[3] + " now|الخروج|عند الارتداد|والمركز رابح" && /الكلفة \$148\.26 الدفعة 1 من 4$/.test(c[1].steps[1]),
+        && c[1].steps.join(" ") === "done|العقد|هبوط QQQ|والسوق صاعد done|الدخول|3 أسهم بسعر 49.42|" + c[1].steps[1].split("|")[3] + " now|الخروج|عند الارتداد|والمركز رابح وقف 24.71 الهدف 74.13" && /الكلفة \$148\.26 الدفعة 1 من 4$/.test(c[1].steps[1]),
       `${label}: ١ «المحفظة»: المفتوحُ بعد القيمة بخطواته الثلاث وما بُلغ منها، ولا بطاقةَ لعقدٍ لم يُشترَ`, JSON.stringify({ kids, c }).slice(0, 1500));
     const fits = [await fit(page)];
     /* ٢ */

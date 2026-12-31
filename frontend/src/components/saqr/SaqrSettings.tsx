@@ -6,6 +6,7 @@ import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import Seg from "../common/Seg";
 import Stepper from "../common/Stepper";
+import Toggle from "../common/Toggle";
 import { money, useBook, useBroker, type Market, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
@@ -55,21 +56,26 @@ const RISK: { k: RiskKey; name: string; min: number; max: number; step: number; 
 export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
   const qc = useQueryClient(), [err, setErr] = useState(""), [each, setEach] = useState(false), usd = money("USD"), r = s.daily?.risk, own = s.settings || {};
   const save = useMutation({
-    mutationFn: (x: Partial<Record<RiskKey, number | null>> & { legs?: number[] }) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
+    mutationFn: (x: Partial<Record<RiskKey, number | null>> & { legs?: number[]; guard?: boolean }) => marketApi.saqrSettings(x, "us"), onMutate: () => setErr(""),
     onSuccess: r => qc.setQueryData(["saqr", "us"], r.data.data),
     onError: (e: any) => setErr(e?.response?.data?.detail || "تعذّر الحفظ، والإعداد كما كان."),
   });
+  const on = own.guard !== false;                                    // ‏D1261 (المالك 2026-12-31: «اجعل لها زر تفعيل… لحماية رأس المال للمحفظة بغض النظر عن المسار نفسه»)
   const H = panel ? "h3" : "h4", legs = r?.legs || null, mixed = !!legs && legs.some(x => x[1] !== legs[0][1]), open = !!legs && (each || mixed);
   /* ‏D1240 (المالك 2026-12-30: «لو دخلنا بأكثر من عقد وقررت خروج اثنين بنسبة كذا وبقاء الثالث أو نسبة أرفعها لكل عقد»): لكلّ عقدٍ هدفُه */
   const leg = (i: number, v: number) => save.mutateAsync({ legs: Array.from({ length: Math.max(own.legs?.length || 0, ...legs!.map(x => x[0])) }, (_, k) => (k === i - 1 ? v : own.legs?.[k] ?? own.aim ?? 0)) });
   return (
     <section className={panel ? "bk-panel" : "sq-card"} data-role="sq-risk">
-      <div className="sq-risk">
-        <H>إدارة المخاطر</H>
+      <div className="sq-risk" data-on={on ? "1" : "0"}>
+        <header className="sq-risk-h">
+          <span><H>إدارة المخاطر</H><small key={on ? 1 : 0} data-role="sq-guard-s">{on ? "على كل المسارات" : "كل مسار بقاعدته"}</small></span>
+          <span data-role="sq-guard"><Toggle checked={on} onChange={v => save.mutate({ guard: v })} disabled={save.isPending} label={<span className="sr-only">إدارة المخاطر</span>} /></span>
+        </header>
+        <div className="sq-risk-b" aria-hidden={!on}><div><div>
         {r && <dl aria-live="polite">
           <div data-role="sq-risk-amount"><dt>مبلغ الصفقة</dt><dd><Num v={usd(r.amount)} /></dd><small><Num v={`${r.size}%`} /> من الرصيد</small></div>
           <div data-role="sq-risk-loss"><dt>الخسارة عند الوقف</dt><dd className="neg"><Num v={`-${usd(r.loss)}`} /></dd><small><Num v={`${r.loss_pct}%`} /> من الرصيد</small></div>
-          <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>وقف متحرك من <Num v={`+${r.keep}%`} /></> : "حتى آخر اليوم"}</small></>}</div>
+          <div data-role="sq-risk-gain"><dt>الربح عند الهدف</dt>{r.gain != null ? <><dd className="pos"><Num v={`+${usd(r.gain)}`} /></dd><small><Num v={`${r.gain_pct}%`} /> من الرصيد</small></> : <><dd>مفتوح</dd><small>{r.keep != null ? <>وقف متحرك من <Num v={`+${r.keep}%`} /></> : "بلا وقف متحرك"}</small></>}</div>
         </dl>}
         <div className="sq-risk-l">
           {RISK.map(({ k, name, none, ...x }) => { const v = own[k] ?? null, now = v ?? (k === "aim" ? 0 : k === "lots" ? null : r?.auto[k] ?? null), many = k === "aim" && mixed; return (
@@ -87,6 +93,7 @@ export function Risk({ s, panel }: { s: SaqrState; panel?: boolean }) {
             </div>); })}
         </div>
         {r && r.amount < 100 && <p data-role="sq-risk-low">قد لا يتوفر عقد بهذا المبلغ.</p>}
+        </div></div></div>
       </div>
       {err && <span className="sp-err" role="alert" data-role="sq-risk-err">{err}</span>}
     </section>

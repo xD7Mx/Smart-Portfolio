@@ -142,6 +142,8 @@ def apply_split(p: dict, f: float) -> None:
     for x in p["legs"]:
         x["px"] = round(x["px"] / f, 4)
     p["entry_px"] = round(p["entry_px"] / f, 4)
+    if p.get("peak"):                                             # ‏D1261: وأعلى سعرٍ يُحفظ منه الربح
+        p["peak"] = round(p["peak"] / f, 4)
     if p.get("bk"):
         p["bk"].update(fill_qty=int(p["qty"]), fill_px=p["entry_px"])
 
@@ -410,7 +412,12 @@ async def _manage(st: dict, T, meta: dict, d: dict, pos: dict, on: bool, gates: 
     if free is None:
         meta["why"] = NO_CASH
         return
-    n = min(leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], ask), shares(free, ask))
+    from app.services import saqr_risk as RK
+    top = RK.room(st) - pos["spent"]                              # ‏D1261
+    if top < ask * CAP + 0.5:
+        meta.update(done=True, do="hold", why="بلغ المركز مبلغ الصفقة في إدارة المخاطر: لا دفعات جديدة.")
+        return
+    n = min(leg_qty(pos["n"], pos["plan"], pos["spent"], st["cash"], ask), shares(min(free, top), ask))
     if not n:                                                     # نصيبُها دون سهمٍ واحد — تُعدّ وتُضمّ إلى التالية
         pos["n"] += 1
         pos["last"] = px
@@ -426,7 +433,12 @@ async def _open(st: dict, T, meta: dict, d: dict, gates: list[str], base: dict, 
     if not seen or (len(seen) < len(d) and not last_try):
         meta["why"] = "لم يصل سعرٌ حيٌّ قبل الإغلاق بعد."
         return
-    small = None
+    from app.services import saqr_risk as RK
+    if any(c.get("dip") and c.get("reason") in RK.CODES and str(c.get("closed"))[:10] == meta["date"] for c in st["closed"][:20]):
+        meta.update(done=True, do="none", why="بيع المركز اليوم بإدارة المخاطر: لا شراء قبل الجلسة القادمة.")
+        return
+    small, room = None, RK.room(st)                               # ‏D1261
+    cash = min(st["cash"], room)
     for i, x in seen.items():
         v = read_at(x["closes"], x["px"])
         md = open_mode(v)
@@ -442,17 +454,17 @@ async def _open(st: dict, T, meta: dict, d: dict, gates: list[str], base: dict, 
         if free is None:
             meta["why"] = NO_CASH
             return
-        n = min(leg_qty(0, st["cash"], 0.0, st["cash"], x["ask"]) if md == "calm" else half_qty(st["cash"], x["ask"]), shares(free, x["ask"]))
+        n = min(leg_qty(0, cash, 0.0, cash, x["ask"]) if md == "calm" else half_qty(st["cash"], x["ask"]), shares(min(free, room), x["ask"]))
         if n:
             say = f"RSI(2) لـ{i} {v['rsi']:.0f}" + (f" وأمس {v['rsi_y']:.0f}" if md == "calm" else "")
             why = ([f"{MODES[md]}: {i} فوق متوسّط 200 يوم ({v['avg']:,.2f})، و{say} — دون {RSI_IN:.0f} يومين.",
-                    f"أربعُ دفعاتٍ حتى كامل {st['cash']:,.0f}$ كلّما هبط، والبيعُ كلُّه عند RSI(2) فوق {RSI_OUT:.0f} والمركزُ رابح."] if md == "calm" else
+                    f"أربعُ دفعاتٍ حتى كامل {cash:,.0f}$ كلّما هبط، والبيعُ كلُّه عند RSI(2) فوق {RSI_OUT:.0f} والمركزُ رابح."] if md == "calm" else
                    [f"{MODES[md]}: {i} دون متوسّط 200 يوم ({v['avg']:,.2f})، و{say} — هبوطٌ حادٌّ دون {RSI_LOW:.0f}.",
-                    f"شراءٌ واحدٌ بنصف النقد، والبيعُ في أوّل يومٍ يُغلق فيه المركزُ رابحاً، أو بعد {MAX_AGE} جلسات."])
+                    f"شراءٌ واحدٌ {'بنصف النقد' if room >= HALF_IN * st['cash'] else 'بمبلغ الصفقة في إدارة المخاطر'}، والبيعُ في أوّل يومٍ يُغلق فيه المركزُ رابحاً، أو بعد {MAX_AGE} جلسات."])
             await _queue(st, T, meta, {**base, "side": "BUY", "kind": "open", "pid": None, "idx": i, "fund": x["fund"], "mode": md, "qty": n, "lmt": round(x["ask"] * CAP, 2), "px": x["ask"],
-                                       "sig": x["px"], "say": say, "why": why, "plan": round(st["cash"], 2), "had": 0}, None)
+                                       "sig": x["px"], "say": say, "why": why, "plan": round(cash, 2), "had": 0}, None)
             return
-        small = f"هبوطٌ على {i} والنقدُ {'المسوّى ' if free < st['cash'] else ''}لا يكفي سهماً واحداً من {x['fund']} ({x['ask']:,.2f}$)."
+        small = f"هبوطٌ على {i} و{f'مبلغ الصفقة في إدارة المخاطر ({room:,.0f}$) ' if room < free else 'النقدُ المسوّى ' if free < st['cash'] else 'النقدُ '}لا يكفي سهماً واحداً من {x['fund']} ({x['ask']:,.2f}$)."
     meta.update(done=True, do="small" if small else "none",
                 why=small or "لم تتحقق إشارة الشراء: " + " · ".join(f"RSI(2) لـ{i} {read_at(x['closes'], x['px'])['rsi']:.0f}" for i, x in seen.items()) + ".")
 
@@ -580,7 +592,7 @@ def _book(st: dict, T, q: dict, n: int, px: float, fee: float | None) -> dict:
         p.update(auto=True, managed=True, dip=True, mode=q["mode"], idx=q["idx"], n=1, plan=q["plan"], spent=round(n * px, 4), last=q["sig"], broke=False, legs=[])
         if q.get("bk"):
             p["bk"] = {"sleeve": "main", "state": "held"}
-    p.update(bid=px, ask=px, S=px, marked=q["close"], eod={"date": q["date"], "px": px})
+    p.update(bid=px, ask=px, S=px, peak=px, marked=q["close"], eod={"date": q["date"], "px": px})   # ‏D1261: أعلى سعرٍ منذ آخر دفعة — فما سبقها ليس ربحاً لمتوسّطٍ نزل
     p["legs"].append({"n": p["n"], "at": q["close"], "qty": n, "px": round(px, 4), "sig": round(q["sig"], 2), "fee": f})
     _bk(p)
     leg = f" (الدفعة {p['n']} من {len(CUM)})" if p["mode"] == "calm" else ""
