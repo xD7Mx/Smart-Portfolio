@@ -34,6 +34,7 @@ import DateInput from "../components/common/DateInput";
 import Select from "../components/common/Select";
 import CheckBox from "../components/common/CheckBox";
 import { usePaneMotion } from "../hooks/usePaneMotion";
+import { onLastFingerUp } from "../lib/touch";
 
 // ترحيب شخصي كأنظمة التشغيل: تحية حسب الوقت + اسم المستخدم + صورته إن وُجدت.
 function Greeting({ fallback }: { fallback: string }) {
@@ -2035,7 +2036,8 @@ export default function PortfolioPage() {
     if (dragId == null) return;
     const stop = (e: TouchEvent) => e.preventDefault();
     window.addEventListener("touchmove", stop, { passive: false });
-    return () => window.removeEventListener("touchmove", stop);
+    const off = onLastFingerUp(() => { disarm(); dragRef.current = null; setDragId(null); });
+    return () => { window.removeEventListener("touchmove", stop); off(); };
   }, [dragId]);
 
   /* تمرير تلقائي عند حافّتي الشاشة أثناء السحب.

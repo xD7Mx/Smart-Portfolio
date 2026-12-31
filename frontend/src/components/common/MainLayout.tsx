@@ -96,6 +96,24 @@ export default function MainLayout() {
     };
   }, [scrollKey]);
 
+  /* ‏D1263: المستندُ خلف التطبيق مثبَّت (‏html.shell-on في الأنماط) — وإن أزاحه المتصفّحُ عند فتح لوحة المفاتيح عاد إلى موضعه بعد إغلاقها */
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (document.activeElement?.matches("input, textarea, select, [contenteditable]")) return;
+        if (window.scrollY > 0 || document.body.scrollTop > 0) { window.scrollTo(0, 0); document.body.scrollTop = 0; }
+      }, 160);
+    };
+    root.classList.add("shell-on");
+    window.addEventListener("scroll", settle, { passive: true });
+    document.addEventListener("focusout", settle);
+    settle();
+    return () => { clearTimeout(t); root.classList.remove("shell-on"); window.removeEventListener("scroll", settle); document.removeEventListener("focusout", settle); };
+  }, []);
+
   const { data: notifData } = useQuery({
     queryKey: ["notifications"],
     queryFn:  () => notificationsApi.list().then(r => r.data.data),

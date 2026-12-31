@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { onLastFingerUp } from "../lib/touch";
 
 /* ══ إعادةُ الترتيب بالضغط المطوّل ثمّ السحب ══ (بأمر المالك · D683)
    «اجعل البطاقات قابلةً للتحريك ولا تظهر أزرارُ التحريك — ضغطٌ مطوّل ثمّ تحريك». فلا مقبضَ ولا سهم: الضغطةُ المطوّلة
@@ -80,7 +81,8 @@ export function useLongPressSort<T>(items: T[], keyOf: (x: T) => string, onCommi
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => { document.removeEventListener("touchmove", stop); cancelAnimationFrame(raf); };
+    const off = onLastFingerUp(() => finish(false));
+    return () => { document.removeEventListener("touchmove", stop); cancelAnimationFrame(raf); off(); };
   }, [dragKey]);
 
   /* FLIP: كلُّ بطاقةٍ غيرِ المرفوعة تنزلق من موضعها القديم — بإزاحتها داخل الشبكة لا في الشاشة، فلا يحرّكها التمرير */

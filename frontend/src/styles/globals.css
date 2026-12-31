@@ -944,6 +944,17 @@ html.light .login-card {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+/* ‏D1263 (المالك 2026-12-31: «عند التمرير لأقصى الأسفل يصير قفل للشاشة لا تتحرك بعدها»): المتمرّرُ واحدٌ هو ‎.app-main‎.
+   كانت السحبةُ بعد نهايته تنتقل إلى المستند من خلفه فيأسرها، ويبقى المحتوى ساكناً تحت الإصبع. فالمستندُ مثبَّتٌ على
+   حدود الشاشة ما دام التطبيقُ مفتوحاً، والسحبةُ لا تتجاوز ‎.app-main‎، وما يُخفى بموضعٍ مطلقٍ يُحسب داخله لا في طول المستند.
+   (الدخولُ وتطبيقُ الرسم خارج هذا الإطار فيتمرّران كما كانا) */
+html.shell-on, html.shell-on body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.shell-on body { position: fixed; inset: 0; width: 100%; height: auto; }
+html.shell-on #root, html.shell-on .app-shell { height: 100%; }
+.app-main { position: relative; overscroll-behavior-y: contain; }
+@media screen and (orientation: landscape) and (pointer: coarse) {
+  html.shell-on.orient-lock body { position: absolute; inset: 100% auto auto 0; width: 100vh; height: 100vw; }
+}
 /* الدرج الجانبي على الجوال يفتح من أعلى الشاشة — بدون هذه الإزاحة يختفي رأسه
    (الشعار وزر الإغلاق) تحت شريط الحالة/النوتش على iOS. */
 .drawer-safe { padding-top: env(safe-area-inset-top); }
