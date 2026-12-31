@@ -390,7 +390,7 @@ check(k1 and k2 is None and k3 is None, "٨ج ومتى غُيّر الإعداد
 
 # ٩ الواجهة
 deal, br = (src(f"frontend/src/components/saqr/{x}.tsx") for x in ("SaqrDeal", "SaqrBroker"))
-check('"بلا وقف"' in deal and "الوقف المتحرك من <Num v={px(p.arm)} />" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٩ البطاقةُ تقول «بلا وقف» وسعرَ بدء الوقف المتحرّك، وقائمةُ الأوامر تعرض سعرَ الوقف")
+check('"بلا وقف"' in deal and "الوقف المتحرك من <Num v={px(arm)} />" in deal and "p.lock == null ? p.arm : null" in deal and "o.stop != null" in br and '"stop": num(t.order.trailStopPrice' in src("docker/ibgw/bridge.py"), "٩ البطاقةُ تقول «بلا وقف» وسعرَ بدء الوقف المتحرّك، وقائمةُ الأوامر تعرض سعرَ الوقف")
 
 print("نظيف ✔" if not fail else f"عطبٌ في {fail} ✖")
 sys.exit(1 if fail else 0)
