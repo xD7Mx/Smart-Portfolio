@@ -363,7 +363,7 @@ export const marketApi = {
     api.post<APIResponse>(`/market/saqr/close/${encodeURIComponent(id)}`, { price: price ?? null, market }, { timeout: 60000 }),
   /* ‏D780: «أغلق بسعرٍ محدَّد» — أمرُ بيعٍ محدَّدٌ للمركز كلِّه (وnull يلغيه) */
   saqrCloseLimit: (id: string, limit: number | null, market: SaqrBook = "us") =>
-    api.post<APIResponse>(`/market/saqr/close-limit/${encodeURIComponent(id)}`, { limit, market }),
+    api.post<APIResponse>(`/market/saqr/close-limit/${encodeURIComponent(id)}`, { limit, market }, { timeout: 60000 }),
   /* ‏D771: قائمةُ صقر وأوامرُ المالك (شراءٌ بسعره، وجنيُ الربح ووقفُ الخسارة، وأوامرٌ معلّقة) */
   saqrList: () => api.get<APIResponse>("/market/saqr/list"),
   saqrListRun: () => api.post<APIResponse>("/market/saqr/list/run", {}),
@@ -384,7 +384,7 @@ export const marketApi = {
   saqrOrderCancel: (id: string, market: Exclude<SaqrBook, "sa"> = "us") => api.post<APIResponse>(`/market/saqr/order/${encodeURIComponent(id)}/cancel`, { market }),
   saqrSetOrders: (pid: string, p: { tp_pct?: number | null; sl_pct?: number | null; tp_px?: number | null; sl_px?: number | null; trail_pct?: number | null },
     market: SaqrBook = "us") =>
-    api.post<APIResponse>(`/market/saqr/orders/${encodeURIComponent(pid)}`, { ...p, market }),
+    api.post<APIResponse>(`/market/saqr/orders/${encodeURIComponent(pid)}`, { ...p, market }, { timeout: 60000 }),
   optionChain: (symbol: string, date?: number | null) =>
     api.get<APIResponse>(`/market/options/${encodeURIComponent(symbol)}`, { params: date ? { date } : {} }),
   officialNames: () => api.get<APIResponse>("/market/official-names"),

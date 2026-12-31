@@ -2098,9 +2098,15 @@ async def set_orders(pid: str, tp_pct=None, sl_pct=None, market: str = "us", tp_
         if not p:
             raise ValueError("لا مركزَ بهذا المعرّف.")
         _own_way(p)
-        if p.get("day"):
-            raise ValueError("تُباع صفقة المضاربة بقاعدتها في يومها. ويمكن إغلاقها الآن أو بسعر محدد.")
         e = p["entry_px"]
+        if p.get("day"):                                          # ‏D1267: أوامرُ المالك على صفقة المضاربة تصل الحسابَ التجريبيَّ وتقوم فيه
+            from app.services import saqr_day as DY
+            if p.get("selling"):
+                raise ValueError("بيع هذه الصفقة قيد التنفيذ.")
+            said = await DY.ask_orders(p, tp_px or (e * (1 + tp_pct / 100) if tp_pct else None), sl_px or (e * (1 - sl_pct / 100) if sl_pct else None), trail)
+            log(st, "manual", f"أوامر المالك على {_title(p)}: {said}.", p["symbol"])
+            save(st)
+            return p
         if tp_px and tp_px <= e:
             raise ValueError(f"سعرُ البيع المحدَّد ({tp_px:.2f}) يجب أن يعلو سعرَ الشراء ({e:.2f}) — وللبيع الآن «أغلق بسعر السوق».")
         if sl_px and sl_px >= (p.get("bid") or e) and sl_px >= e:
@@ -2443,7 +2449,8 @@ async def manual_close(pid: str, price: float | None = None, market: str = "us")
             from app.services import saqr_day as DY
             if not await DY.ask_out(p, "manual"):
                 raise ValueError("بيع هذه الصفقة قيد التنفيذ.")
-            log(st, "manual", f"المالك أغلق {_title(p)}: يُباع في الحساب التجريبي خلال دقيقتين.", p["symbol"])
+            p["selling"] = True
+            log(st, "manual", f"المالك أغلق {_title(p)}: أُرسل بيعه إلى الحساب التجريبي.", p["symbol"])
             save(st)
             return p
         px = price

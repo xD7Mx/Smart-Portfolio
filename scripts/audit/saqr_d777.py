@@ -119,7 +119,7 @@ check('data-role="rl-views"' not in lab and "<SaqrDesk />" in lab and "OptionPic
       and '{tab === "options" && !sa && <OptionPicks />}' in desk and 'sa && (t1 === "options" || t1 === "unusual" || t1 === "trade") ? "opps"' in desk and '["options", "options", "عقود الخيارات"]' in desk   # ‏D1038
       and all(x in of for x in ('["mkt", "سوق"', '["lmt", "محدَّد"', '["stp", "إيقاف"', '["stp_lmt", "إيقافٌ محدَّد"', '["day", "اليوم"', '["gtc", "حتى الإلغاء"',
                                 '["none", "لا شيء"', '["tp", "جنيُ ربح"', '["sl", "وقفُ خسارة"', '["trail", "وقفٌ مطارِد"', '["bracket", "براكت"', 'data-role={`${role}-hint`}'))
-      and '<ExitFields ex={ex} set={setEx} base={p.entry_px} role="sp-ord" />' in pf and "ordDesc(o)" in pf
+      and '<ExitFields ex={ex} set={setEx} base={p.entry_px} role="sp-ord" day={!!p.day} />' in pf and "ordDesc(o)" in pf
       and '**{k: p.get(k) for k in ("otype", "stop", "tif", "tp_px", "sl_px", "trail_pct")}' in mk and 'p.get("tp_px"), p.get("sl_px"), p.get("trail_pct")' in mk,
       "٥ المختبرُ صقرٌ وحده (السوقُ الأمريكيّ · السعوديّ) و«عقودُ الخيارات» تبويبٌ داخله للأمريكيّ؛ والتذكرةُ بالعربية (أنواعٌ أربعة · مدّتان · مرفقٌ خماسيّ) "
       "لكلّ خيارٍ سطرٌ يشرحه، وأوامرُ المركز القائم بالمرفق نفسِه، والنقطتان تمرّران التذكرةَ كاملة")

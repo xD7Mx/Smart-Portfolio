@@ -2825,6 +2825,13 @@ async def saqr_order_cancel(oid: str, payload: dict | None = None):
     return success_response(SQ.view("us" if m == "sa" else m))
 
 
+def _day_now(p: dict | None) -> None:
+    """‏D1267: أمرُ المالك على صفقة المضاربة يُرسَل إلى الوسيط الآن، لا في الدقيقة التالية."""
+    if (p or {}).get("day"):
+        from app.services import saqr_day as DY
+        DY.soon()
+
+
 @router.post("/saqr/orders/{pid}", dependencies=[Depends(require_owner)])
 async def saqr_set_orders(pid: str, payload: dict | None = None):
     """أمرا البيع لمركزٍ قائم: جنيُ الربح ووقفُ الخسارة بالنسبة من سعر الشراء (وفارغٌ = بلا أمر)."""
@@ -2832,7 +2839,7 @@ async def saqr_set_orders(pid: str, payload: dict | None = None):
     p = payload or {}
     m = _mkt(p.get("market"))
     try:
-        await SQ.set_orders(pid, p.get("tp_pct"), p.get("sl_pct"), m, p.get("tp_px"), p.get("sl_px"), p.get("trail_pct"))
+        _day_now(await SQ.set_orders(pid, p.get("tp_pct"), p.get("sl_pct"), m, p.get("tp_px"), p.get("sl_px"), p.get("trail_pct")))
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e) or "مدخلاتٌ غيرُ صالحة.")
     return success_response(SQ.view(m))
@@ -2883,7 +2890,7 @@ async def saqr_close(pid: str, payload: dict | None = None):
     m = _mkt(p.get("market"))
     try:
         price = float(p["price"]) if p.get("price") not in (None, "") else None
-        await SQ.manual_close(pid, price, m)
+        _day_now(await SQ.manual_close(pid, price, m))
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e) or "مدخلاتٌ غيرُ صالحة.")
     return success_response(SQ.view(m))
@@ -2896,7 +2903,7 @@ async def saqr_close_limit(pid: str, payload: dict | None = None):
     p = payload or {}
     m = _mkt(p.get("market"))
     try:
-        await SQ.close_limit(pid, p.get("limit"), m)
+        _day_now((await SQ.close_limit(pid, p.get("limit"), m)).get("position"))
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e) or "مدخلاتٌ غيرُ صالحة.")
     return success_response(SQ.view(m))

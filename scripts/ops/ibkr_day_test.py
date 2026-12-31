@@ -7,9 +7,10 @@
   ١ شراءُ عقدين بحدّ صقر: كم انتظر، وبكم نُفّذ
   ٢ ومعه لدى الوسيط: وقفُ الخسارة بسعره، والبيعُ قبل الإغلاق — لعقدين
   ٣ الربح: يُرفع الوقفُ إلى نصفه، ويُودَع المتحرّكُ بنسبته
-  ٤ الإعدادات والصفقةُ مفتوحة: «بلا وقف» يُسقط أمرَه، والمتحرّكُ بنسبته الجديدة
+  ٤ الإعدادات والصفقةُ مفتوحة: المتحرّكُ بنسبته الجديدة، والوقفُ يتبعه (‏D1267)
+  ٤ب أوامرُ المالك من «إدارة المركز»: هدفُه ووقفُه بسعريهما، ثمّ عودتُها إلى الإعدادات (‏D1267)
   ٥ هدفُ العقد الأوّل: يُباع وحدَه، ويبقى أمرا الثاني لعقدٍ واحد
-  ٦ والثاني يبيعه الوسيطُ وحدَه وصقرُ متوقّف: بوقف الخسارة (‏day) أو بالوقف المتحرّك (‏trail) — وكم أخذ، وبكم
+  ٦ والثاني يبيعه الوسيطُ وحدَه وصقرُ متوقّف: بوقف الخسارة (‏day) أو بالوقف المتحرّك (‏trail) أو بالبيع المحدَّد (‏take) — وكم أخذ، وبكم
   ٧ وبعده: لا أمرَ معلَّقٌ ولا عقدٌ باقٍ، والنتيجةُ في دفتر صقر من التنفيذات نفسِها؛ وبيعُ ما لا نملكه مرفوض
 
 ولأنّ الربحَ لا يُصنع عند الطلب، يُفترض في الخطوات ٣–٦ ثمنُ شراءٍ أقلّ من الحقيقيّ (‏fill_px في دفتر الامتحان وحدَه) فتبلغ الصفقةُ حدودَها بسعر السوق كما هو؛
@@ -18,7 +19,7 @@
 ‏with (‏D1254): الخروجُ يُرسَل مع الشراء نفسِه — شراءٌ لا يُنفَّذ ينقضي وحدَه وتسقط أوامرُه، ثمّ شراءٌ يُنفَّذ فتقوم أوامرُ خروجه عند الوسيط وصقرُ لم
 يعمل بعد، ثمّ الخطواتُ كلُّها. وما اجتاز اعتُمد في المضاربة اليومية من فوره (‏saqr_day.prove)، وما لم يجتز بقي على ما كان.
 
-    python /app/scripts/ops/ibkr_day_test.py day|trail|with
+    python /app/scripts/ops/ibkr_day_test.py day|trail|take|with
 """
 import asyncio
 import sys
@@ -66,7 +67,7 @@ async def until(done, wait: float, work=beat) -> float | None:
 async def held(r: dict) -> dict:
     """ما لدى الوسيط الآن من أوامر هذه الصفقة: النوعُ ⇐ (سعرُه، عددُه، حالُه، علامتُه)."""
     s = (await BK.snapshot())[0] or {}
-    return {o["type"]: (o.get("stop"), int(o.get("qty") or 0), o.get("status"), o["ref"]) for o in s.get("orders") or [] if str(o.get("ref") or "").startswith(BM.ref("test", r["id"], "")[:-1])}
+    return {o["type"]: (o.get("lmt") if o["type"] == "LMT" else o.get("stop"), int(o.get("qty") or 0), o.get("status"), o["ref"]) for o in s.get("orders") or [] if str(o.get("ref") or "").startswith(BM.ref("test", r["id"], "")[:-1])}
 
 
 async def own(r: dict) -> int:
@@ -146,8 +147,18 @@ async def trade(r: dict, how: str) -> None:
         say(t is not None and abs(b["kept"] - max(h.get(k, (0,))[0] or 0 for k in ("STP", "TRAIL"))) < .03, "٣ب و«محفوظ» تقول سعرَ أمر الوسيط نفسِه", b.get("kept"))
 
     r.update(cut=0, trail=.18, half=False)
-    t, h = await until(lambda: "stop" not in b["rest"] and (b["rest"].get("lock") or {}).get("ok") and b["rest"]["lock"]["at"][0] == .18, 60), await held(r)
-    say(t is not None and "STP" not in h and there(h, "TRAIL", 2) and there(h, "MKT", 2), "٤ وتغييرُ الإعداد والصفقةُ مفتوحة: «بلا وقف» أسقط أمرَه، والمتحرّكُ 18٪", h)
+    set_ = lambda *k: all((b["rest"].get(x) or {}).get("ok") for x in k) and len(b["rest"]) == len(k) + 1          # noqa: E731 — ومعها بيعُ آخر اليوم
+    t, h = await until(lambda: set_("stop", "lock") and b["rest"]["lock"]["at"][0] == .18, 60), await held(r)
+    say(t is not None and there(h, "TRAIL", 2) and there(h, "STP", 2, b["rest"]["stop"]["px"]) and abs(h["STP"][0] - DY.line(r)) < .03 and there(h, "MKT", 2), "٤ وتغييرُ الإعداد والصفقةُ مفتوحة: المتحرّكُ 18٪، والوقفُ بسعره", f"{t} ث · {h}")
+
+    r["own"] = {"take": DY.step_of(1.6 * b["bid"], True), "stop": DY.step_of(.7 * b["bid"]), "trail": None}
+    r.update(DY.mine(r))
+    t, h = await until(lambda: set_("stop", "take"), 60), await held(r)
+    say(t is not None and there(h, "LMT", 2, r["own"]["take"]) and there(h, "STP", 2, r["own"]["stop"]) and "TRAIL" not in h and there(h, "MKT", 2), "٤ب وأوامرُ المالك: هدفُه ووقفُه بسعريهما لدى الوسيط", f"{t} ث · {r['own']} · {h}")
+    r["own"] = None
+    r.update(cut=0, trail=.18, aim=0)
+    t, h = await until(lambda: set_("stop", "lock"), 60), await held(r)
+    say(t is not None and "LMT" not in h and there(h, "TRAIL", 2) and there(h, "MKT", 2), "٤ج ثمّ عادت إلى الإعدادات", f"{t} ث · {h}")
 
     cheap()
     r["legs"] = [.2, 0]
@@ -163,27 +174,33 @@ async def trade(r: dict, how: str) -> None:
     seen = b["bid"]
 
     async def gone() -> bool:
-        return bool(BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")))
+        F = BM._fills((await BK.snapshot())[0] or {})
+        x.update(next((v for v in b["rest"].values() if F.get(v["ref"])), {}))
+        return bool(x.get("ref"))
     # قِيس مرّتين (2026-12-30): التجريبيُّ يفحص الوقفَ عند الثانية 59 من كلّ دقيقة، ويبيع في ثاني فحصٍ يجده بلغه — 91 و93 ثانية
     # وقِيس 2026-12-31: صعد العقدُ من 2.17 إلى 2.9 والوقفُ عند 2.30 فلم يبلغه — فيُودَع فوق السعر الجديد
     for k in range(3):
         if how == "trail":
             r.update(cut=0, trail=.05 + k / 1000, half=False)
             b["hi"] = round(1.15 * seen, 4)
+        elif how == "take":                                        # بيعٌ محدَّدٌ دون الطلب: يُنفَّذ من فوره بسعر السوق
+            r.update(cut=0, trail=0, half=False)
+            b["ask_px"] = DY.step_of(.95 * seen)
         else:
             r.update(cut=1 - 1.06 * seen / b["fill_px"], trail=0, half=False)
         await DY.rest(r)
-        x = b["rest"].get("lock" if how == "trail" else "stop") or {}
+        x, why = {}, {"trail": "lock"}.get(how, how.replace("day", "stop").replace("with", "stop"))
         t = await until(gone, 130, None)
         if t is not None or not (now := await DY.price(r)):
             break
-        print(f"• لم يُنفَّذ عند {x.get('px')} والطلبُ الآن {now[0]}", flush=True)
+        print(f"• لم يُنفَّذ عند {(b['rest'].get(why) or {}).get('px')} والطلبُ الآن {now[0]}", flush=True)
         seen = now[0]
     f = BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")) or {}
-    say(t is not None, f"٦ وباع الوسيطُ الثانيَ وحدَه بوقف{'ه المتحرّك' if how == 'trail' else ' الخسارة'}، وصقرُ متوقّف", f"سعرُ الأمر {x.get('px')} · نُفّذ {f.get('px')} والطلبُ قبله {seen} · بعد {t} ث · {x.get('err') or ''}")
+    x = x or b["rest"].get(why) or {}
+    say(t is not None, f"٦ وباع الوسيطُ الثانيَ وحدَه {'بوقفه المتحرّك' if how == 'trail' else 'بسعره المحدَّد' if how == 'take' else 'بوقف الخسارة'}، وصقرُ متوقّف", f"سعرُ الأمر {x.get('px')} · نُفّذ {f.get('px')} والطلبُ قبله {seen} · بعد {t} ث · {x.get('err') or ''}")
     b["fill_px"] = paid
     await until(lambda: b["state"] == "closed", 60)
-    say(b["state"] == "closed" and b.get("out") == ("lock" if how == "trail" else "stop"), "٧ ودفترُ صقر: أُغلقت بسببها وسعرها من التنفيذ", f"{b.get('out')} · متوسّطُ البيع {b.get('exit_px')} · النتيجة {b.get('pl')}$ بعمولةٍ {round((b.get('fee_in') or 0) + (b.get('fee_out') or 0), 2)}$")
+    say(b["state"] == "closed" and b.get("out") == {"trail": "lock", "take": "lmt"}.get(how, "stop"), "٧ ودفترُ صقر: أُغلقت بسببها وسعرها من التنفيذ", f"{b.get('out')} · متوسّطُ البيع {b.get('exit_px')} · النتيجة {b.get('pl')}$ بعمولةٍ {round((b.get('fee_in') or 0) + (b.get('fee_out') or 0), 2)}$")
 
 
 async def lapse(r: dict) -> None:
@@ -253,8 +270,8 @@ async def main(how: str) -> None:
 
 if __name__ == "__main__":
     mode = (sys.argv[1] if len(sys.argv) > 1 else "day").strip()
-    if mode not in ("day", "trail", "with"):
-        print("✘ وضعٌ غيرُ مقبول — day أو trail أو with")
+    if mode not in ("day", "trail", "take", "with"):
+        print("✘ وضعٌ غيرُ مقبول — day أو trail أو take أو with")
         sys.exit(2)
     asyncio.run(main(mode))
     print("\nالنتيجة: " + ("✘ لم يجتز" if fail else "✔ اجتاز"))

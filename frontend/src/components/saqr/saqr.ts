@@ -26,7 +26,9 @@ export type SPos = { id: string; kind?: "option" | "stock"; name?: string | null
   replay?: boolean;                                                 // ‏D1120: صفقةٌ على تاريخ السوق
   dip?: boolean; mode?: "calm" | "panic"; idx?: string; n?: number;
   safe?: { stop: number | null; lock: number | null; aim: number | null } | null;   // ‏D1261: ما تبيعه عنده إدارةُ المخاطر
-  day?: string; lock?: number | null; kept?: { px: number; pl: number } | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;                               // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
+  day?: string; lock?: number | null; kept?: { px: number; pl: number } | null; cut?: number | null; aim?: number | null; arm?: number | null; legs?: [number, number][] | null;
+  held?: { stop: number | null; take: number | null; eod: boolean } | null; own?: { take: number | null; stop: number | null; trail: number | null } | null; selling?: boolean;   // ‏D1267: أوامرُ الخروج القائمةُ لدى الوسيط · وما وضعه المالكُ عليها · وبيعٌ أُرسل
+                                // ‏D1232: صفقةُ المضاربة اليومية بمعرّفها في دفترها، وسعرُ ما حُفظ من ربحها
   /* ‏D1105: النطاقُ اليوميّ — حدّاه بدرجات XSP، وما يربحه أو يخسره بالدولار، ووقتُ حسمه */
   rng?: boolean; sides?: { right: "C" | "P"; k: number; px: number; w?: number }[]; win?: number; loss?: number; close?: string };
 /* ‏D1098: ما ينتظره مسارُ الارتداد اليوم — جملتُه من الخادم، ووقتُ قراره بتوقيت الرياض */

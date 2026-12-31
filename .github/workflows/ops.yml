@@ -459,8 +459,8 @@ jobs:
             ibkr_order_test)
               # ‏D1070: بوّابةُ التنفيذ (‏docs/IBKR_LIVE_PLAN.md) — أوامرُ امتحانٍ بعلامة saqr:test على الحساب التجريبيّ وحده (الوسيطُ يرفض غيرَه)
               [ "$H" = new ] || { echo "✘ $T تُشغَّل على الخادم الجديد (host=new)"; exit 2; }
-              case "$P" in place|stop|exits|idx|next|spread|climb|day|trail|with) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو stop أو exits أو idx أو next أو spread أو climb أو day أو trail أو with"; exit 2 ;; esac
-              case "$P" in day|trail|with) docker exec "$C" python /app/scripts/ops/ibkr_day_test.py "$P"; exit $? ;; esac   # ‏D1247: صفقةُ المضاربة اليومية كاملةً بشيفرتها
+              case "$P" in place|stop|exits|idx|next|spread|climb|day|trail|take|with) ;; *) echo "وضعٌ غيرُ مقبول: [$P] — place أو stop أو exits أو idx أو next أو spread أو climb أو day أو trail أو take أو with"; exit 2 ;; esac
+              case "$P" in day|trail|take|with) docker exec "$C" python /app/scripts/ops/ibkr_day_test.py "$P"; exit $? ;; esac   # ‏D1247: صفقةُ المضاربة اليومية كاملةً بشيفرتها
               docker exec "$C" python /app/scripts/ops/ibkr_order_test.py "$P" ;;
             ibkr_hist)
               # ‏D1095 (المالك 2026-12-21: «ألا يوفّرها IBKR الموجودُ لدينا؟»): يُقرأ داخل حاوية البوّابة بعميلٍ مستقلٍّ للقراءة وحدها — لا أوامر

@@ -36,6 +36,22 @@ function ordDesc(o: SOrder) {
   return <>{body} · {tif}</>;
 }
 
+/* ‏D1267 (المالك 2026-12-31: «أوامر الخروج… لا تتحدث مع حركة السعر»): سطرُ أوامر صفقة المضاربة كما هي لدى الوسيط الآن — لا كما أُرسلت ولا كما في الإعدادات */
+function HeldOrders({ p }: { p: SPos }) {
+  const h = p.held, some = !!h && (h.stop != null || h.take != null || h.eod), stop = p.lock ?? (p.cut ? p.entry_px * (1 - p.cut) : null);
+  const list = some ? [h!.stop != null && <>وقف <b className={h!.stop >= p.entry_px ? "pos" : "neg"}><Num v={px(h!.stop)} /></b></>, h!.take != null && <>هدف <b className="pos"><Num v={px(h!.take)} /></b></>, h!.eod && "بيع قبل الإغلاق"].filter(Boolean) : [];
+  return (
+    <span data-role="sp-held" data-state={p.selling ? "selling" : some ? "held" : "none"}>
+      {p.selling ? "يُباع الآن لدى الوسيط." : some ? <>{p.own ? "أوامرك" : "الأوامر"} لدى الوسيط: {list.map((x, i) => <span key={i}>{i ? "، " : ""}{x}</span>)}.</>
+        : p.own ? "أوامرك قيد الإرسال إلى الوسيط." : stop != null ? <>يتابعه صقر كل دقيقة: وقف <b className="neg"><Num v={px(stop)} /></b>.</> : "يُباع قبل إغلاق اليوم."}
+    </span>
+  );
+}
+const dayExit = (p: SPos): Exit => {
+  const o = p.own, tp = Math.max(p.entry_px * 1.4, (p.bid ?? 0) * 1.1), sl = p.entry_px * 0.6;
+  return { att: !o ? "none" : o.trail ? "trail" : o.take && o.stop ? "bracket" : o.take ? "tp" : "sl", tp: (o?.take ?? tp).toFixed(2), tpPct: null, sl: (o?.stop ?? sl).toFixed(2), slPct: null, trail: o?.trail ? Math.round(o.trail * 100) : 15 };
+};
+
 /* ‏D1104: ‏bare للوحة الأمريكيّ الجديدة — رأسُ المركز وأرقامُه في اللوحة، وهنا رسمُه وأوامرُه وإغلاقُه وحدها */
 export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos; owner: boolean; onChart: (c: string) => void; i: number; market: Market; ccy: string; bare?: boolean }) {
   const qc = useQueryClient(), book = useBook(market);   // ‏D1107: أوامرُ المركز إلى دفتره
@@ -45,27 +61,30 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
   const [closePx, setClosePx] = useState(() => (p.close_px ?? p.bid ?? p.entry_px).toFixed(2));
   const closeLim = useMutation({
     mutationFn: (v: number | null) => marketApi.saqrCloseLimit(p.id, v, book),
-    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); },
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); again(); },
   });
+  /* ‏D1267: ما أُرسل إلى الوسيط يُقرأ بعد ثوانٍ، لا في الدورة التالية */
+  const again = () => { if (p.day) [4000, 10000, 20000].forEach(t => setTimeout(() => qc.invalidateQueries({ queryKey: ["saqr", book] }), t)); };
   const cpx = Number(closePx) > 0 ? Number(closePx) : null;
   const cpl = cpx != null ? (cpx - p.entry_px) * (p.kind === "stock" ? 1 : 100) * p.qty : null;
   /* ‏D771 (المالك): «أحدّد جميعَ الأوامر، سواءٌ التي سأضعها أو الموضوعةُ الآن — جنيُ ربحٍ 30٪ 40٪ أو عند أمرٍ محدّدٍ يبيع» */
   const [ordEdit, setOrdEdit] = useState(false);
   /* ‏D777: أوامرُ البيع كتذكرة الوسيط — بيعٌ محدَّدٌ بسعره (جنيُ الربح) · وقفٌ بسعره · وقفٌ مطارِد · براكت */
   const [ex, setEx] = useState<Exit>(() => {
+    if (p.day) return dayExit(p);
     if (!p.owner) return exitInit(p.entry_px);
     const tpPx = p.tp_px ?? (p.take_x ? p.entry_px * p.take_x : null), stopPx = p.stop || null;
     const att: Att = p.trail_pct ? "trail" : tpPx && stopPx ? "bracket" : tpPx ? "tp" : stopPx ? "sl" : "none";
     return { att, tp: tpPx ? tpPx.toFixed(2) : "", tpPct: p.tp_pct ?? null, sl: stopPx ? stopPx.toFixed(2) : "", slPct: p.sl_pct ?? null, trail: p.trail_pct ?? 15 };
   });
   const ord = useMutation({
-    mutationFn: () => marketApi.saqrSetOrders(p.id, exitPayload(ex), book),
-    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setOrdEdit(false); },
+    mutationFn: (x: Exit) => marketApi.saqrSetOrders(p.id, exitPayload(x), book),
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setOrdEdit(false); again(); },
   });
   const usd = money(ccy), susd = smoney(ccy);
   const close = useMutation({
     mutationFn: () => marketApi.saqrClose(p.id, null, book),
-    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); },
+    onSuccess: r => { qc.setQueryData(["saqr", book], r.data.data); setClosing(false); again(); },
   });
   const stock = p.kind === "stock";
   const call = p.type === "call";
@@ -85,7 +104,7 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
       {/* ‏D1007: سطرُ الرسم الفنيّ يومَ الدخول — مختصرٌ مُحكم، والتبريرُ كلُّه خلف «لماذا» */}
       {p.tech && <TechLine text={p.tech} cls="sp-tech" role="sp-tech" />}
       {!bare && <p className="sp-when" data-role="sp-opened"><Clock size={12} aria-hidden /> فُتحت <Num v={stamp(p.opened)} /> <span className="sp-sub">· منذ <Dur v={held(p.opened)} /></span></p>}
-      {!(bare && p.dip && !p.owner) && <p className="sp-ord" data-role="sp-ord">{p.owner
+      {!(bare && p.dip && !p.owner) && <p className="sp-ord" data-role="sp-ord">{p.day ? <HeldOrders p={p} /> : p.owner
         ? <>أوامرُك: {p.take_x ? <>بيعٌ محدَّدٌ عند <b className="pos"><Num v={px(p.tp_px ?? p.entry_px * p.take_x)} /></b>{p.tp_pct ? <> (<Num v={`+${p.tp_pct}%`} />)</> : null}</> : "بلا جني"}
           {" · "}{p.trail_pct ? <>وقفٌ مطارِد <Num v={`−${p.trail_pct}%`} /> من القمّة (الآن <b className="neg"><Num v={px(p.stop)} /></b>)</>
             : p.stop ? <>وقفٌ عند <b className="neg"><Num v={px(p.stop)} /></b>{p.sl_pct ? <> (<Num v={`−${p.sl_pct}%`} />)</> : null}</> : "بلا وقف"}</>
@@ -116,8 +135,8 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
           </button>
         )}
         <button type="button" className="btn-ghost sp-btn" onClick={() => onChart(p.contract)} data-role="sp-chart"><LineChart size={14} /> فتح في الرسم</button>
-        {owner && !closing && <button type="button" className="btn-ghost sp-btn" onClick={() => setOrdEdit(v => !v)} aria-expanded={ordEdit} data-role="sp-ord-edit">الأوامر</button>}
-        {owner && !closing && <button type="button" className="btn-ghost sp-btn" onClick={() => setClosing(true)} data-role="sp-close"><X size={14} /> إغلاق</button>}
+        {owner && !closing && !p.selling && <button type="button" className="btn-ghost sp-btn" onClick={() => { if (p.day && !ordEdit) setEx(dayExit(p)); ord.reset(); setOrdEdit(v => !v); }} aria-expanded={ordEdit} data-role="sp-ord-edit">الأوامر</button>}
+        {owner && !closing && !p.selling && <button type="button" className="btn-ghost sp-btn" onClick={() => setClosing(true)} data-role="sp-close"><X size={14} /> إغلاق</button>}
         {owner && closing && (
           /* ‏D769 (المالك): «لما أضغط إغلاق يقفلها بنفس السعر الذي هي عليه الآن — وإن كانت بالناقص يحفظها بالناقص» */
           <div className="sp-closef" data-role="sp-closef">
@@ -154,15 +173,17 @@ export function Position({ p, owner, onChart, i, market, ccy, bare }: { p: SPos;
       {owner && (
         <div className={"sp-addf-wrap" + (ordEdit ? " open" : "")} aria-hidden={!ordEdit}>
           <div>{ordEdit && (
-            <form className="of" onSubmit={e => { e.preventDefault(); ord.mutate(); }} data-role="sp-ord-form">
-              <ExitFields ex={ex} set={setEx} base={p.entry_px} role="sp-ord" />
+            <form className="of" onSubmit={e => { e.preventDefault(); ord.mutate(ex); }} data-role="sp-ord-form">
+              <ExitFields ex={ex} set={setEx} base={p.entry_px} role="sp-ord" day={!!p.day} />
               <p className="of-sum">من سعر الشراء <Num v={px(p.entry_px)} />{p.bid ? <> والطلبُ الآن <Num v={px(p.bid)} /></> : null}: {(() => {
                 const v = exitPayload(ex);
+                if (p.day && ex.att === "none") return "بإعدادات إدارة المخاطر";
+                if (p.day) return <>{v.tp_px && <>يبيع عند <b className="pos"><Num v={px(v.tp_px)} /></b></>}{v.tp_px && v.sl_px ? "، أو " : ""}{v.sl_px && <>يبيع إن نزل إلى <b className="neg"><Num v={px(v.sl_px)} /></b></>}{v.trail_pct && <>يبيع إن نزل <Num v={`${v.trail_pct}%`} /> عن أعلى سعر</>}</>;
                 return <>{v.tp_px ? <>يبيع عند <b className="pos"><Num v={px(v.tp_px)} /></b></> : "بلا جني"}{" · "}
                   {v.sl_px ? <>يوقف عند <b className="neg"><Num v={px(v.sl_px)} /></b></> : v.trail_pct ? <>يطارد القمّةَ بـ<Num v={`${v.trail_pct}%`} /></> : "بلا وقف"}</>;
               })()}</p>
               <div className="of-row"><button type="submit" className="btn-primary sp-btn" disabled={ord.isPending} data-role="sp-ord-save">احفظ الأوامر</button>
-                {ord.isError && <span className="sp-err">{err(ord.error)}</span>}</div>
+                {ord.isError && ord.variables === ex && <span className="sp-err">{err(ord.error)}</span>}</div>
             </form>
           )}</div>
         </div>

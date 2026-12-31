@@ -186,7 +186,7 @@ T.apply_settings(st, {"cut": 30, "trail": 18})
 go(A, "11:04", "11:06", st)
 back = kinds(A)
 check(set(first) == {"STP", "MKT"} and set(up) >= {"STP", "MKT"} and up["STP"][0] == first["STP"][0] and up["MKT"][0] == first["MKT"][0] and up["STP"][1] > first["STP"][1] and n0 == 0
-      and set(off) >= {"MKT"} and "STP" not in off and set(back) >= {"STP", "MKT"} and A.own == 1 and len({o["oca"] for o in A.orders}) == 1, "٦ يُرفع الوقفُ ولا يُلغى شيء، وبعد كلّ تغييرٍ تعود أوامرُ الخروج كلُّها ومعها بيعُ آخر اليوم", (first, up, off, back, n0))
+      and set(off) == {"MKT", "STP", "TRAIL"} and off["STP"][1] == off["TRAIL"][1] and set(back) >= {"STP", "MKT"} and A.own == 1 and len({o["oca"] for o in A.orders}) == 1, "٦ يُرفع الوقفُ ولا يُلغى شيء، وبعد كلّ تغييرٍ تعود أوامرُ الخروج كلُّها ومعها بيعُ آخر اليوم", (first, up, off, back, n0))
 A, st = opened()
 A.orders = [o for o in A.orders if o["kind"] != "MKT"]                 # أسقط الوسيطُ البيعَ المودَع
 go(A, "10:45", "10:47", st)

@@ -9,6 +9,8 @@
 //  ٧ ‏D1233 · ‏D1236 «الإعدادات»: إدارةُ المخاطر — تلقائيّةٌ كلُّها، وكلُّ خيارٍ يُحفظ بضغطته وحدَه، وما يرفضه الخادمُ يُقال سببُه ويعود كما كان، والصبغةُ تنزلق
 //  ٨ ‏D1234 (المالك 2026-12-30: «ضع فونيكس صقر البطاقة البنفسجية في تبويب الصفقات والغِ الصفَّ فوقها»، و«احذف الاثنين… ونكتفي بالحالة فقط»، و«احذف كلمة صافي الربح 30/12»):
 //    الفينيكسُ في رأس بطاقة «جهة السوق» بلا صفٍّ فوقها، وسببُ ما لم يُشترَ سطرٌ فيها؛ وتحت القلب كلمةُ الحال وحدَها؛ وصافي الربح رقمٌ بلا عبارة؛ و«ألاحظ خطاً أحمر فوق الأخضر»: لا نقطةَ حمراءَ في نصيب الأخضر من الشريط، نقطةً نقطةً على شاشة الجوال
+//  ٩ ‏D1267 (المالك 2026-12-31: «أوامر الخروج… لا تتحدث مع حركة السعر» · «والأوامر في إدارة المركز متعطلة»): سطرُ المركز من أوامر الوسيط القائمة، و«الأوامر» تُحفظ
+//    على صفقة المضاربة وتُقال بعد قيامها، و«تلقائي» يعيدها إلى الإعدادات، وما يرفضه الخادمُ يُقال سببُه، و«إغلاق» يقول «يُباع الآن» ويخفي أزرارَه
 //  ٦ المظهران والحاسوبُ والجوال: لمسٌ ≥32 وخطٌّ ≥9.5 وتباينٌ ≥4.5 بلا فيض، والحركةُ تسكن مع تقليلها
 //    node scripts/audit/day_ui_d1232.mjs        (‏SHOTS=مجلّد لحفظ الصور · ‏ONLY=حالٌ واحدة)
 // ─────────────────────────────────────────────────────────────────────────
@@ -81,8 +83,9 @@ const browser = await chromium.launch({ executablePath: CHROME });
 const DESK = { width: 1366, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 360, height: 780 };
 async function scene({ vp, theme, mode, still = false, dpr = 1, own }, fn) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS && !own ? 2 : dpr, colorScheme: theme, reducedMotion: still ? "reduce" : "no-preference" });
-  const page = await ctx.newPage(), errs = [], posts = [];
-  let set = {};
+  const page = await ctx.newPage(), errs = [], posts = [], ords = [];
+  let set = {}, patch = null, live = null;                            // ‏D1267: ما وُضع على المركز، ثمّ ما قام منه لدى الوسيط
+  const S = () => { const d = ST(mode, set); return patch ? { ...d, positions: d.positions.map(p => ({ ...p, ...patch })) } : d; };
   page.setDefaultTimeout(8000);
   page.on("pageerror", e => errs.push(String(e).split("\n")[0].slice(0, 200)));
   await page.addInitScript(([th]) => { try { localStorage.setItem("sp_token", "probe"); localStorage.setItem("sp_theme", th); localStorage.setItem("sp_saqr_market", "us"); } catch { /* */ } }, [theme]);
@@ -90,7 +93,15 @@ async function scene({ vp, theme, mode, still = false, dpr = 1, own }, fn) {
   await page.route("**/api/v1/**", async r => {
     const p = new URL(r.request().url()).pathname.replace(/^.*\/api\/v1/, "");
     if (p === "/market/saqr/settings") { const { market, ...x } = JSON.parse(r.request().postData() || "{}"); posts.push(x); if (x.aims?.some(a => +a.amount < 10)) return r.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "رقم الهدف بين 10$ و1,000,000,000$." }) }); if (x.lots === 6) return r.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "عدد العقود بين 1 و6، أو تلقائي." }) }); set = { ...set, ...("aim" in x ? { legs: null } : {}), ...x }; return r.fulfill(body(ST(mode, set))); }
-    if (p === "/market/saqr") return r.fulfill(body(ST(mode, set)));
+    if (p === "/market/saqr") { const d = S(); if (live) { patch = { ...patch, held: live }; live = null; } return r.fulfill(body(d)); }
+    if (/^\/market\/saqr\/(orders|close)\//.test(p)) {
+      const { market, ...x } = JSON.parse(r.request().postData() || "{}"); ords.push([p.split("/")[3], x]);
+      if (x.tp_px === 1.2) return r.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "سعر الهدف أعلى من السعر الآن 1.51." }) });
+      if (p.includes("/close/")) { patch = { ...patch, selling: true }; return r.fulfill(body(S())); }
+      const own = x.tp_px || x.sl_px || x.trail_pct ? { take: x.tp_px, stop: x.sl_px, trail: x.trail_pct && x.trail_pct / 100 } : null;
+      patch = { own, held: null }; live = { stop: own ? own.stop ?? null : .82, take: own?.take ?? null, eod: true };
+      return r.fulfill(body(S()));
+    }
     if (p === "/market/saqr/alerts") return r.fulfill(body(AL(mode)));
     if (p === "/market/saqr/broker") return r.fulfill(body({ linked: false, connected: false, snapshot: null, stale: null, err: null, health: {} }));
     if (p === "/market/sessions") return r.fulfill(body(SES(mode)));
@@ -103,7 +114,7 @@ async function scene({ vp, theme, mode, still = false, dpr = 1, own }, fn) {
   await sleep(1500);
   const go = async t => { await page.locator(`[data-role="sq-nav-main"] [data-view="${t}"]`).click().catch(() => {}); await sleep(650); };
   const shot = async n => { if (!SHOTS) return; await page.setViewportSize({ width: vp.width, height: 1900 }); await sleep(300); await page.screenshot({ path: `${SHOTS}/day-${n}-${vp.width}-${theme}.png` }).catch(() => {}); await page.setViewportSize(vp); await sleep(200); };
-  try { await fn({ page, go, shot, errs, posts }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }
+  try { await fn({ page, go, shot, errs, posts, ords }); } catch (e) { say(false, `${mode}: تعذّر الفحص`, String(e).replace(/\s*\n\s*/g, " | ").slice(0, 700)); }
   await ctx.close();
 }
 const fit = page => page.evaluate(() => {
@@ -258,6 +269,32 @@ const MODES = [
   ["shut", h => h.title === "ينتظر الجلسة" && h.sub === "يقرأ جهة السوق بعد نصف ساعة من الافتتاح", "السوقُ مغلق ⇐ متى يُقرأ"],
   ["none", h => h.mode === "idle" && h.title === "ينتظر أول قراءة" && h.base.startsWith("شراء—") && h.fill.join() === "0,0", "مفتوحٌ بلا قراءة ⇐ لا رقمَ مختلَق"],
 ];
+/* ٩ ‏D1267: أوامرُ المركز */
+async function orders({ page, shot, ords, label }) {
+  const $ = r => page.locator(`[data-role="${r}"]`), said = async () => ((await $("sp-held").textContent()) || "").replace(/\s+/g, " ").trim();
+  const until = async re => { for (let i = 0; i < 24 && !re.test(await said()); i++) await sleep(500); return said(); };
+  await page.locator('[data-role="su-manage"] button').first().click(); await sleep(600);
+  const a = await said(), w = [];
+  await $("sp-ord-edit").click(); await sleep(500);
+  const first = await page.locator('[data-role="sp-ord-att"] button').evaluateAll(b => b.map(x => x.textContent + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join("،"));
+  await page.locator('[data-role="sp-ord-att"] [data-v="bracket"]').click(); await sleep(450);
+  await $("sp-ord-tp-px").fill("1.2"); await $("sp-ord-sl-px").fill("1.3"); await $("sp-ord-save").click(); await sleep(500);
+  const no = await page.locator('[data-role="sp-ord-form"] .sp-err').textContent().catch(() => "");
+  await $("sp-ord-tp-px").fill("2.5"); await sleep(200);
+  const stale = await page.locator('[data-role="sp-ord-form"] .sp-err').count(), lit = await page.locator('[data-role="sp-ord-form"] .of-x.open [aria-pressed="true"]').count(); w.push(await fit(page)); await shot("orders-form"); await $("sp-ord-save").click(); await sleep(500);
+  const b = await said(), c = await until(/لدى الوسيط: /); w.push(await fit(page)); await shot("orders-held");
+  await $("sp-ord-edit").click(); await sleep(500);
+  const again = [await page.locator('[data-role="sp-ord-att"] [aria-pressed="true"]').getAttribute("data-v"), await $("sp-ord-tp-px").inputValue(), await $("sp-ord-sl-px").inputValue()].join();
+  await page.locator('[data-role="sp-ord-att"] [data-v="none"]').click(); await sleep(300); const sum = (await page.locator('[data-role="sp-ord-form"] .of-sum').textContent()).replace(/\s+/g, " ");
+  await $("sp-ord-save").click(); const d = await until(/^الأوامر لدى الوسيط: /);
+  await $("sp-close").click(); await sleep(300); await $("sp-close-ok").click(); await sleep(500);
+  const e = await said(), left = await $("sp-ord-edit").count() + await $("sp-close").count(); w.push(await fit(page)); await shot("orders-selling");
+  const T = { a, first, no, b, c, again, sum, d, e, left, ords };
+  say(a === "يتابعه صقر كل دقيقة: وقف 0.82." && b === "أوامرك قيد الإرسال إلى الوسيط." && c === "أوامرك لدى الوسيط: وقف 1.30، هدف 2.50، بيع قبل الإغلاق." && d === "الأوامر لدى الوسيط: وقف 0.82، بيع قبل الإغلاق.", `٩ ${label}: سطرُ المركز من أوامر الوسيط القائمة، وما أُرسل ولم يقم يُقال عنه ذلك`, JSON.stringify(T));
+  say(first === "تلقائي*،هدف،وقف خسارة،وقف متحرك،هدف ووقف" && no === "سعر الهدف أعلى من السعر الآن 1.51." && stale === 0 && lit === 0 && again === "bracket,2.50,1.30" && sum.endsWith("بإعدادات إدارة المخاطر") && JSON.stringify(ords.map(x => [x[0], x[1].tp_px, x[1].sl_px, x[1].trail_pct])) === '[["orders",1.2,1.3,null],["orders",2.5,1.3,null],["orders",null,null,null],["close",null,null,null]]',
+    `٩ب ${label}: «الأوامر» تُحفظ على صفقة المضاربة، والمرفوضُ بسببه، و«تلقائي» يعيدها إلى الإعدادات`, JSON.stringify({ first, no, stale, lit, again, sum, ords }));
+  say(e === "يُباع الآن لدى الوسيط." && left === 0 && w.every(okFit), `٩ج ${label}: و«إغلاق» يقول «يُباع الآن» ويخفي أزرارَه، والقياساتُ سليمة`, JSON.stringify({ e, left, w: w.filter(x => !okFit(x)) }));
+}
 const pool = async (n, jobs) => { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await q.shift()(); })); };
 /* الفحصُ نفسُه على النمط السابق: الأحمرُ خلفيةُ الشريط كلِّه ⇐ يرى الخطَّ فوق الأخضر، فإن لم يره فهو أعمى */
 const WAS = ".pulse-b > div { display: block !important; background: var(--neg-bar) !important; } .pulse-b i { display: block !important; height: 100% !important; } .pulse-b > div::after { display: none !important; }";
@@ -267,6 +304,7 @@ await pool(4, [
     say(n.green >= 20 && (css ? n.red > 0 : n.red === 0), css ? "٨و والفحصُ يرى الخطَّ على النمط السابق" : "٨و شريطُ الجهتين على شاشة الجوال: أخضرُ بلا خطٍّ أحمرَ فوقه", JSON.stringify(n));
   })),
   ...[["الجوال · داكن", PHONE, "dark", "mixed"], ["الحاسوب · فاتح", DESK, "light", "lock"], ["الجوال · فاتح", SMALL, "light", "lock", true], ["الحاسوب · داكن", DESK, "dark", "mixed"]].filter(x => !ONLY || ONLY === "full").map(x => () => full(x)),
+  ...["light", "dark"].filter(() => !ONLY || ONLY === "orders").map(theme => () => scene({ vp: theme === "light" ? PHONE : DESK, theme, mode: "hold" }, async ({ page, go, shot, ords }) => { await go("trade"); await orders({ page, shot, ords, label: theme === "light" ? "الجوال · فاتح" : "الحاسوب · داكن" }); })),
   ...MODES.filter(([m]) => !ONLY || ONLY === m).map(([mode, ok, l], i) => () => scene({ vp: i % 2 ? SMALL : PHONE, theme: i % 3 ? "dark" : "light", mode }, async ({ page, go, shot, errs }) => {
     const h = await heart(page), f = [await fit(page)]; await shot(mode + "-m-home"); await go("trade"); f.push(await fit(page)); await shot(mode + "-m-trade");
     const b = await board(page), tag = mode.startsWith("hold") || UP(mode) ? "صفقة مفتوحة" : h.title;

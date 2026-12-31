@@ -145,11 +145,11 @@ def trial(how="day", hm="11:00", busy=False, **kw):
 
 
 before = DY.load()
-a, b = trial("day"), trial("trail")
-steps = [sum(x.startswith(("✔", "✘")) for x in z[0].splitlines()) for z in (a, b)]
-check(a[1] and b[1] and min(steps) >= 13 and all(not z[2].orders and z[2].own == 0 for z in (a, b)), "١ وسيطٌ سليم: يجتاز بوقف الخسارة وبالمتحرّك، ولا أمرَ ولا عقدَ بعده", (steps, "" if a[1] and b[1] else a[0] + b[0]))
-kinds = [sorted({(o["side"], o["kind"]) for o in z[2].log}) for z in (a, b)]
-check(all(k == [("BUY", "LMT"), ("SELL", "MKT"), ("SELL", "STP"), ("SELL", "TRAIL")] for k in kinds) and all(o["ref"].startswith("saqr:test:") for z in (a, b) for o in z[2].log), "١ب ومرّ بكلّ نوعٍ يرسله صقر، وبعلامة الامتحان وحدَها", kinds)
+a, b, lim = trial("day"), trial("trail"), trial("take")
+steps = [sum(x.startswith(("✔", "✘")) for x in z[0].splitlines()) for z in (a, b, lim)]
+check(a[1] and b[1] and lim[1] and min(steps) >= 15 and all(not z[2].orders and z[2].own == 0 for z in (a, b, lim)), "١ وسيطٌ سليم: يجتاز بوقف الخسارة وبالمتحرّك وبالبيع المحدَّد، ولا أمرَ ولا عقدَ بعده", (steps, "" if a[1] and b[1] and lim[1] else a[0] + b[0] + lim[0]))
+kinds = [sorted({(o["side"], o["kind"]) for o in z[2].log}) for z in (a, b, lim)]
+check(all(k == [("BUY", "LMT"), ("SELL", "LMT"), ("SELL", "MKT"), ("SELL", "STP"), ("SELL", "TRAIL")] for k in kinds) and all(o["ref"].startswith("saqr:test:") for z in (a, b, lim) for o in z[2].log), "١ب ومرّ بكلّ نوعٍ يرسله صقر، وبعلامة الامتحان وحدَها", kinds)
 up = trial("day", flee=True), trial("trail", flee=True)
 check(all(z[1] and z[0].count("• لم يُنفَّذ عند") == 1 and not z[2].orders and z[2].own == 0 for z in up), "١ج ‏D1266: وإن صعد السعرُ فوق الوقف أثناء انتظاره أُودع فوق السعر الجديد، فلا يُحسب على الوسيط", [z[0][-700:] for z in up if not z[1]] or "")
 bad = {"يرفض الوقف": trial(no=("STP",)), "يرفض المتحرّك": trial("trail", no=("TRAIL",)), "لا ينفّذه": trial(deaf=True), "يترك أمراً": trial(left=True)}
@@ -172,7 +172,7 @@ check(not alone[1] and p2 == (False, True) and "✘ ٠أ" in alone[0] and not st
 os.remove(DY._proof())
 y = src(".github/workflows/ops.yml")
 trial("day")
-check("DY.save" not in src("scripts/ops/ibkr_day_test.py") and DY.load()["rows"] == before["rows"] == [] and 'ibkr_day_test.py "$P"' in y and "climb|day|trail|with)" in y, "٣ب ولا يكتب دفترَ المضاربة، ومهمّتُه في الخادم")
+check("DY.save" not in src("scripts/ops/ibkr_day_test.py") and DY.load()["rows"] == before["rows"] == [] and 'ibkr_day_test.py "$P"' in y and "climb|day|trail|take|with)" in y, "٣ب ولا يكتب دفترَ المضاربة، ومهمّتُه في الخادم")
 
 print("\nالنتيجة:", "نظيف ✔" if not fail else "✖ عيوب")
 sys.exit(fail)

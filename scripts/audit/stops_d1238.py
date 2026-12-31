@@ -298,8 +298,8 @@ T.apply_settings(st, {"trail": 30})
 now3 = p["lock"]
 wide = step("11:04", "11:06")
 refs = [o["ref"] for o in A.log if o["kind"] in ("STP", "TRAIL")]
-check(now0 == (0, True, True) and off == {} and "وقف الخسارة" not in said and "الوقف المتحرك 15%" in said and now1 == (.25, None) and tight == {"STP": (int(fp * 75 + 1e-6) / 100, None, "s3", True)} and now2 == (.5, .5, True) and back["STP"][2] == "s4" and back["TRAIL"][1:3] == (10.0, "s5")
-      and now3 is None and set(wide) == {"STP"} and wide["STP"][2] == "s7" and len(refs) == len(set(refs)) == 5 and [o["ref"].split(":")[2][-2:] for o in A.orders if o["kind"] == "MKT"] == ["s8"] and A.own == 1 and st["closed"] == [],
+check(now0 == (0, True, True) and off == {} and "وقف الخسارة" not in said and "الوقف المتحرك 15%" in said and now1 == (.25, None) and tight == {"STP": (int(fp * 75 + 1e-6) / 100, None, "s3", True)} and now2 == (.5, .5, True) and back["STP"][2] == "s3" and back["TRAIL"][1:3] == (10.0, "s4")
+      and now3 is None and set(wide) == {"STP"} and wide["STP"][2] == "s6" and len(set(refs)) == 4 and [o["ref"].split(":")[2][-2:] for o in A.orders if o["kind"] == "MKT"] == ["s8"] and A.own == 1 and st["closed"] == [],
       "٦ «بلا وقف» وكلُّ تغييرٍ يظهر على بطاقة المفتوح ساعتَه، ويتبعه أمرُه لدى الوسيط في الدقيقة التالية، ولا يُباع به", (now0, off, now1, tight, now2, back, now3, wide, refs))
 move(A, 1.6)
 b = go(A, "11:10", "11:13", st)["rows"][0]["bk"]
@@ -346,7 +346,7 @@ T.apply_settings(st, {"trail": 15})
 go(A, "11:01", "11:02", st)
 own = (rests(A), st["positions"][0]["lock"], " ".join(DY.reason(DY.load()["rows"][0])))
 check(b["state"] in ("closing", "closed") and b["out"] == "lock" and gat == ["20261214 11:01:10 US/Eastern"], "٧ج وما لم يحفظه الوسيطُ يبيعه صقر من دقيقته، ووقتُ أمره بعد ثوانٍ لا بعد دقيقة", (b["state"], b.get("out"), gat))
-check(own[0]["STP"][0] == int(fp * 50) / 100 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": c["trail"] is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
+check(abs(own[0]["STP"][0] - own[1]) < .02 and own[0]["TRAIL"][1] == 15.0 and abs(own[1] - .85 * 1.23 * fp) < .02 and "نصف الربح" not in own[2] and '"half": c["trail"] is None' in src("backend/app/services/saqr_day.py"), "٧د ومتى حدّد المالكُ متحرّكَه عُمل به وحدَه", own)
 
 # ٨ «محفوظ» صادقة
 class Odd(Account):
@@ -384,7 +384,7 @@ T.apply_settings(st, {"trail": 0})
 k2 = st["positions"][0]["kept"]
 go(A, "11:02", "11:04", st)
 k3 = st["positions"][0]["kept"]
-check(one is None and two and two["px"] == stp["stop"] and abs(two["pl"] - real_pl) <= .02 and real_pl > 0, "٨ لا يُقال «محفوظ» حتى يُرى الأمرُ قائماً في قائمة الوسيط، وبسعره هو، والمبلغُ ما يدخل المحفظةَ إن بِيع به بعد العمولة", (one, two, real_pl))
+check(one == two and two and two["px"] == stp["stop"] and abs(two["pl"] - real_pl) <= .02 and real_pl > 0, "٨ لا يُقال «محفوظ» حتى يُرى الأمرُ قائماً في قائمة الوسيط، وبسعره هو، والمبلغُ ما يدخل المحفظةَ إن بِيع به بعد العمولة", (one, two, real_pl))
 check(all(v is None for v in odd.values()) and low is None, "٨ب وما رُفض أو أُلغي أو لم يستقرّ لدى الوسيط، أو كان دون كلفة الصفقة، لا يُقال عنه محفوظ", (odd, low))
 check(k1 and k2 is None and k3 is None, "٨ج ومتى غُيّر الإعدادُ سقطت الكلمةُ ساعتَها حتى يؤكّد الوسيطُ الأمرَ الجديد", (k1, k2, k3))
 

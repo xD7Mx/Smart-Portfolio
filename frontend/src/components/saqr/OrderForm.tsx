@@ -62,6 +62,15 @@ export const ATT_OPTS: [Att, string, string][] = [
   ["trail", "وقفٌ مطارِد", "يتبع أعلى سعرٍ بلغه العقد ويبيع إن هبط عنه بالنسبة — يحمي الربح."],
   ["bracket", "براكت", "جنيٌ ووقفٌ معاً — أيُّهما بلغ أوّلاً باع وأُلغي الآخر."],
 ];
+/* ‏D1267 (المالك 2026-12-31: «الأوامر في إدارة المركز متعطلة»): لصفقة المضاربة — تقوم لدى الوسيط، و«تلقائي» يعيدها إلى إدارة المخاطر */
+const DAY_ATT: [Att, string, string][] = [
+  ["none", "تلقائي", "بإعدادات إدارة المخاطر."],
+  ["tp", "هدف", "يبيع متى بلغ العقد سعرك، وبلا وقف."],
+  ["sl", "وقف خسارة", "يبيع إن نزل العقد إلى سعرك."],
+  ["trail", "وقف متحرك", "يتبع أعلى سعر من الآن، ويبيع إن نزل العقد عنه بالنسبة."],
+  ["bracket", "هدف ووقف", "يبيع بأيهما بلغه العقد أولاً."],
+];
+const DAY_TP = TP_CHOICES.filter(x => x[0]), DAY_SL: [number | null, string][] = [[0, "الشراء"], ...SL_CHOICES.filter(x => x[0])];   // بلا «بلا»: نوعُ الخروج يقولها، ولا تُضاء وسعرٌ مكتوب
 const hasTp = (a: Att) => a === "tp" || a === "bracket";
 const hasSl = (a: Att) => a === "sl" || a === "bracket";
 const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2);
@@ -77,7 +86,7 @@ export const exitPayload = (ex: Exit) => ({
 });
 
 /** الأمرُ المرفق: النوعُ وأسعارُه — مشتركٌ بين تذكرة الشراء وأوامر المركز القائم */
-export function ExitFields({ ex, set, base, role }: { ex: Exit; set: (e: Exit) => void; base: number | null; role: string }) {
+export function ExitFields({ ex, set, base, role, day }: { ex: Exit; set: (e: Exit) => void; base: number | null; role: string; day?: boolean }) {
   const ref = base;            // «ref» اسمٌ محجوزٌ في React فلا يُمرَّر خاصيّة
   const tpChip = (v: number | null) => {
     if (v == null) return set({ ...ex, att: ex.att === "bracket" ? "sl" : "none", tpPct: null });
@@ -91,24 +100,24 @@ export function ExitFields({ ex, set, base, role }: { ex: Exit; set: (e: Exit) =
     tp: hasTp(a) && !ex.tp && ref ? f2(ref * 1.4) : ex.tp, sl: hasSl(a) && !ex.sl && ref ? f2(ref * 0.6) : ex.sl });
   return (
     <>
-      <Choice<Att> value={ex.att} set={pickAtt} opts={ATT_OPTS} role={`${role}-att`} label="الأمرُ المرفق (البيع)" />
+      <Choice<Att> value={ex.att} set={pickAtt} opts={day ? DAY_ATT : ATT_OPTS} role={`${role}-att`} label={day ? "الخروج" : "الأمرُ المرفق (البيع)"} />
       <div className={"of-x" + (hasTp(ex.att) ? " open" : "")} aria-hidden={!hasTp(ex.att)}>
         <div className="of-row">
-          <label><small>سعرُ جني الربح</small><input className="sp-in" type="number" min={0.01} step={0.01} dir="ltr" value={ex.tp} tabIndex={hasTp(ex.att) ? 0 : -1}
+          <label><small>{day ? "سعر الهدف" : "سعرُ جني الربح"}</small><input className="sp-in" type="number" min={0.01} step={0.01} dir="ltr" value={ex.tp} tabIndex={hasTp(ex.att) ? 0 : -1}
             onChange={e => set({ ...ex, tp: e.target.value, tpPct: null })} data-role={`${role}-tp-px`} /></label>
-          <PctChips value={hasTp(ex.att) ? ex.tpPct : null} set={tpChip} opts={TP_CHOICES} role={`${role}-tp`} />
+          <PctChips value={hasTp(ex.att) ? ex.tpPct : null} set={tpChip} opts={day ? DAY_TP : TP_CHOICES} role={`${role}-tp`} />
         </div>
       </div>
       <div className={"of-x" + (hasSl(ex.att) ? " open" : "")} aria-hidden={!hasSl(ex.att)}>
         <div className="of-row">
-          <label><small>سعرُ الوقف</small><input className="sp-in" type="number" min={0.01} step={0.01} dir="ltr" value={ex.sl} tabIndex={hasSl(ex.att) ? 0 : -1}
+          <label><small>{day ? "سعر الوقف" : "سعرُ الوقف"}</small><input className="sp-in" type="number" min={0.01} step={0.01} dir="ltr" value={ex.sl} tabIndex={hasSl(ex.att) ? 0 : -1}
             onChange={e => set({ ...ex, sl: e.target.value, slPct: null })} data-role={`${role}-sl-px`} /></label>
-          <PctChips value={hasSl(ex.att) ? ex.slPct : null} set={slChip} opts={SL_CHOICES} role={`${role}-sl`} />
+          <PctChips value={hasSl(ex.att) ? ex.slPct : null} set={slChip} opts={day ? DAY_SL : SL_CHOICES} role={`${role}-sl`} />
         </div>
       </div>
       <div className={"of-x" + (ex.att === "trail" ? " open" : "")} aria-hidden={ex.att !== "trail"}>
         <div className="of-row">
-          <label><small>يبيع إن هبط عن القمّة بـ</small><PctChips value={ex.trail} set={v => set({ ...ex, trail: v })} opts={TRAIL_CHOICES} role={`${role}-trail`} /></label>
+          <label><small>{day ? "دون أعلى سعر بنسبة" : "يبيع إن هبط عن القمّة بـ"}</small><PctChips value={ex.trail} set={v => set({ ...ex, trail: v })} opts={TRAIL_CHOICES} role={`${role}-trail`} /></label>
         </div>
       </div>
     </>
