@@ -33,7 +33,8 @@ async def main():
         s = getattr(t, "orderState", None) or getattr(t.order, "orderState", None)
         c = t.contract
         print("أمر", t.order.orderRef, "·", c.secType, c.localSymbol or c.symbol, c.exchange, "· حدّ", t.order.lmtPrice, "·", t.order.tif, "·", t.orderStatus.status, "·",
-              *(f"{k}={getattr(o, k)}" for o in (s, t.orderStatus, t.order) if o for k in ("completedStatus", "completedTime", "warningText", "whyHeld", "filled", "outsideRth") if getattr(o, k, None) not in (None, "", 0, 0.0)))
+              *(f"{k}={v}" for o in (s, t.orderStatus, t.order) if o for k in ("completedStatus", "completedTime", "warningText", "whyHeld", "filled", "outsideRth", "auxPrice", "trailStopPrice", "trailingPercent")
+                if (v := getattr(o, k, None)) not in (None, "", 0, 0.0) and not (isinstance(v, float) and v > 1e9)))
     now = dt.datetime.now(NY)
     day, k = now.date(), 734.0
     ds = await asyncio.wait_for(ib.reqContractDetailsAsync(Contract(secType="OPT", symbol="XSPBW", exchange="SMART", currency="USD", strike=k, right="C", lastTradeDateOrContractMonth=day.strftime("%Y%m"))), 60)
