@@ -115,7 +115,7 @@ def run(coro, now):
 def replay(U, cash):
     """الأيّامُ نفسُها على خطوة الخادم ثمّ مزاده: قراءةٌ وهميّةٌ بأسعار البحث، ودفترُ صقر الحقيقيّ. الصندوقُ يبدأ كلَّ مركزٍ بسعره الثابت ثمّ يتحرّك بحركته (كما في البحث)."""
     st = T.fresh(cash, True, "us")
-    st["settings"] = {"dip": True}
+    st["settings"] = {"dip": True, "guard": False}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
     held, box, extra = {}, {}, {"double": 0, "two": 0}
 
     async def fake_read(now):
@@ -232,7 +232,7 @@ def later(d, idx=0.0, k=1.0, day="2026-12-22"):
 
 def fresh(cash=1000.0, **kw):
     st = T.fresh(cash, True, "us")
-    st["settings"] = {"dip": True, **kw}
+    st["settings"] = {"dip": True, "guard": False, **kw}
     return st
 
 

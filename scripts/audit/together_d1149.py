@@ -70,7 +70,7 @@ RG.read, RP.past = rd, past
 def night(**edit):
     A, st = Account(), T.fresh(250.0, True, "us")
     BK.place, BK.cancel, BK.snapshot = A.place, A.cancel, A.snapshot
-    st["settings"] = {"dip": True, "rng": True}
+    st["settings"] = {"dip": True, "rng": True, "guard": False}   # ‏D1261: المسارُ بقاعدته وحدها — وإدارةُ المخاطر عليه في guard_d1261
     st.update(edit)
     end = T.us_clock(dt.datetime(2026, 12, 22, 12, tzinfo=NY))[1]
     for m in (5, 4, 3, 2):
