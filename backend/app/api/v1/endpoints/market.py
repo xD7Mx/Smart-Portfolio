@@ -2934,8 +2934,8 @@ async def symbol_search(q: str = ""):
 @router.get("/sessions")
 async def market_sessions():
     """حالةُ السوقين الأمريكيّ والسعوديّ معاً لأيقونات قوائم المراقبة (‏D762)."""
-    from app.services.live_quote import sessions
-    return success_response(await sessions())
+    from app.services.live_quote import clock
+    return success_response(await clock())
 
 
 @router.get("/live/{symbol}")

@@ -1401,7 +1401,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     /* ‏D844: سعرُ «تداول» (المصدرُ الرسميّ — هو نفسُه في القائمة واللسان والمحفظة) يحرّك الشمعةَ في الجلسة ويصحّح إغلاقَ اليوم بعدها */
     const official = (L as any)?.source === "تداول";
     nowBar.current = null;
-    if (!main || !L || L.price == null || (L.session?.state !== "open" && !official) || n < 2 || raw === undefined) return;
+    if (!main || !L || L.price == null || ((L.tape ?? L.session?.state) !== "open" && !official) || n < 2 || raw === undefined) return;
     const b = bars[n - 1];
     // زمنُ الشمعة ثوانٍ، أو يومُ جلسةٍ نصّاً (‏«2026-11-17») فيُقرأ بدايةَ يومه بالتوقيت العالميّ
     const ts = (x: string | number) => (typeof x === "number" ? x : Date.parse(`${x}T00:00:00Z`) / 1000);
@@ -1410,7 +1410,7 @@ export default function ProChart({ symbol, theme = "dark", preset, slot = 0, min
     const last = disp[n - 1];
     /* ‏D1197: بدأت شمعةٌ جديدةٌ ولم تصل بعدُ من المصدر (تصل خلال دقيقة) — كان الرسمُ يقف على إغلاق سابقتها والقائمةُ تتحرّك.
        فتُرسم من الأسعار الحيّة نفسِها كما وصلت، ويستبدلها المصدرُ متى وصلت شمعتُه */
-    if (t >= t0 + per && t < t0 + per * 3 && tfIntraday(tf) && L.session?.state === "open" && typeof last === "number") {
+    if (t >= t0 + per && t < t0 + per * 3 && tfIntraday(tf) && (L.tape ?? L.session?.state) === "open" && typeof last === "number") {
       const at = Math.floor((t - t0) / per) * per, k = `${symbol}|${tf}|${t0 + at}`, p = L.price, f = formRef.current;
       const c = f && f.k === k ? { ...f, h: Math.max(f.h, p), l: Math.min(f.l, p) } : { k, o: p, h: p, l: p };
       formRef.current = c;

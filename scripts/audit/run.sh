@@ -573,6 +573,7 @@ python3 scripts/audit/d7m_report_d756.py || _note "$LINENO"   # ‏D756: مؤش�
 python3 scripts/audit/option_picks_d759.py || _note "$LINENO"   # ‏D759: مُنتقي عقود الخيارات طويلة الأجل — المسارُ والأخبارُ والعقدُ ضمن الميزانية
 _node scripts/audit/option_picks_d759.mjs || _note "$LINENO"   # ‏D759: تبويبُ «عقود الخيارات» في المختبر — الخانةُ والصفقاتُ بمبرّراتها
 python3 scripts/audit/live_options_d761.py || _note "$LINENO"   # ‏D761: حالةُ السوق والسعرُ الحيّ واليونانياتُ والتحليلُ الذكيّ والأحداثُ الاقتصادية
+python3 scripts/audit/session_clock_d1265.py || _note "$LINENO"   # ‏D1265: حالُ السوق على الساعة لا على مصدرٍ متأخّرٍ ربعَ ساعة، ومعها ما بقي
 _node scripts/audit/live_options_d761.mjs || _note "$LINENO"   # ‏D761: شارةُ السوق والسعرُ المتحرّك وسلسلةُ إنتراكتف بروكرز والتحليلُ الذكيّ والبحث
 python3 scripts/audit/saqr_d763.py || _note "$LINENO"   # ‏D763: صقر — دفترُه وقواعدُ دخوله وخروجه وبوّاباتُه وأوامرُ المالك، والتقريرُ في مفكرة السوق
 python3 scripts/audit/saqr_d764.py || _note "$LINENO"   # ‏D764: صقر للسوقين — دفترٌ لكلٍّ وعمولاتُه، والسهمُ بدل العقد، والسعوديّ بالنتائج وتاسي والأحداث، والشعار

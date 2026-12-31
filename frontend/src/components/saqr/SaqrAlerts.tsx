@@ -12,7 +12,7 @@ import type { Session } from "../chart/LiveQuote";
 import { statusView } from "../../lib/marketStatus";
 import { optionTitle, parseOption } from "../../lib/options";
 import { dailyRuns, hhmm, px, spct, tone, dday, SIDE_AR, type MktSide, type SaqrState } from "./saqr";
-import { Mini, pulseOf } from "./SaqrHeart";
+import { Mini, pulseOf, useBell } from "./SaqrHeart";
 import Fold from "./SaqrFold";
 
 type Kind = "put" | "call";
@@ -35,10 +35,10 @@ function Fund({ sym, v }: { sym: string; v: number }) {
 /* ‏D1234 (المالك 2026-12-30: «ضع فونيكس صقر البطاقة البنفسجية في تبويب الصفقات والغِ الصفَّ فوقها حتى تُدمج بشكلٍ أنظف»): نابضاً بحاله، وسببُ ما لم يُشترَ سطرٌ واحدٌ متى وُجد */
 function Board({ s, m, ses }: { s: SaqrState; m: MktSide | null | undefined; ses?: Session }) {
   const p = dailyRuns(s) ? pulseOf(s, ses?.state === "open", [], null) : null;
-  const st = !ses ? null : ses.state === "open" || ses.state === "pre" || ses.state === "holiday" ? ses.state : "closed", sv = statusView(st);
+  const st = !ses ? null : ses.state === "open" || ses.state === "pre" || ses.state === "holiday" ? ses.state : "closed", sv = statusView(st), left = useBell(ses);
   return (
     <div className="hero su-ms" data-role="radar" data-side={m?.word || "none"} data-beat={p?.beat || undefined} style={p ? { "--beat": `${p.beat || 4.8}s` } as CSSProperties : undefined}>
-      <header className="hero-h">{p && <Mini size={64} live={p.beat > 0} />}<h2>جهة السوق</h2>{sv && <span className="su-ms-s"><StatusMark status={st} size={9} /> {sv.label}</span>}</header>
+      <header className="hero-h">{p && <Mini size={64} live={p.beat > 0} />}<h2>جهة السوق</h2>{sv && <span className="su-ms-s" data-role="radar-state" data-state={st}><span><StatusMark status={st} size={9} /> {st === "holiday" ? "عطلة" : sv.label}</span>{left && <small data-role="radar-left">{left}</small>}</span>}</header>
       {m ? <>
         <div className="pulse-n"><span className="hero-n" data-role="radar-side" key={m.word}>{SIDE_AR[m.word]}</span>
           <span className="su-ms-fs"><Fund sym="SPY" v={m.spy} /><Fund sym="QQQ" v={m.qqq} /></span></div>

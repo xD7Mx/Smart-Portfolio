@@ -36,7 +36,7 @@ const body = data => ({ status: 200, contentType: "application/json", body: JSON
 const SHOTS = process.env.SHOTS;
 const now = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "+00:00", H = 3600e3;
 const ny = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), next = new Date(now + 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const SES = m => ({ us: { market: "us", state: m === "nofit" ? "closed" : "open", label: "", detail: "", next: iso(now + 2 * H) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
+const SES = m => ({ us: { market: "us", state: m === "nofit" ? "closed" : m === "mixed" ? "pre" : "open", label: "", detail: "", next: iso(now + 2 * H), bell: iso(now + (m === "nofit" ? 89 * H : m === "mixed" ? .75 * H : 2.5 * H)) }, sa: { market: "sa", state: "closed", label: "مغلق", detail: "", next: iso(now + 9 * H) } });
 const occ = (s, t, k) => `${s}${next.slice(2).replace(/-/g, "")}${t === "put" ? "P" : "C"}${String(Math.round(k * 1000)).padStart(8, "0")}`;
 const row = (symbol, type, strike, prem, entry, cur, peak, tr = null) => ({ contract: occ(symbol, type, strike), symbol, type, strike, expiry: next, prem, entry, cur, peak_pct: peak, at: iso(now - H), now_pct: +((cur / entry - 1) * 100).toFixed(1), tr });
 const PUT = [row("QQQ", "put", 676, 8.4e6, 3.1, 4.4, 61.3, { state: "on", pct: 20 }), row("SPY", "put", 735, 5.2e6, 1.13, 1.46, 29.2), row("MU", "put", 712.5, 3.1e6, 1.5, 2.33, 88, { state: "on", pct: 20 }), row("ORCL", "put", 115, 9e5, .82, 1.31, 104.9, { state: "out", pct: 24.4 }), row("NIO", "put", 5.5, 4e5, .2, .12, 10)];
@@ -102,7 +102,7 @@ const fit = page => page.evaluate(() => {
 });
 const okFit = m => m.minT >= 32 && m.minF >= 9.5 && m.ov <= 1 && m.doc <= 1 && !m.low.length && m.align === "rtl";
 const look = page => page.evaluate(() => { const R = document.querySelector('[data-role="su-radar"]'), t = e => (e?.textContent || "").replace(/\s+/g, " ").trim(), q = s => R?.querySelector(s), pick = n => { const e = document.createElement("i"); e.style.color = `var(${n})`; R.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }, bar = q(".pulse-b > div")?.getBoundingClientRect(), fill = q(".pulse-b i")?.getBoundingClientRect(), pos = pick("--pos-ink"), neg = pick("--neg-ink"), ink = e => { const c = e && getComputedStyle(e).color; return c === pos ? "pos" : c === neg ? "neg" : ""; };
-  return { kids: [...document.querySelector('[data-role="su-trades"]').children].map(e => e.dataset.role), title: t(q(".hero h2")), side: t(q('[data-role="radar-side"]')), funds: [...(R?.querySelectorAll('[data-role="radar-fund"]') || [])].map(e => e.dataset.idx + ":" + e.dataset.t), breadth: t(q('[data-role="radar-breadth"] p')), fill: bar && fill ? Math.round(100 * fill.width / bar.width) : null, st: t(q(".su-ms-s")), at: t(q('[data-role="radar-at"]')), board: t(q(".hero")), none: t(q('[data-role="radar-none"]')),
+  return { kids: [...document.querySelector('[data-role="su-trades"]').children].map(e => e.dataset.role), title: t(q(".hero h2")), side: t(q('[data-role="radar-side"]')), funds: [...(R?.querySelectorAll('[data-role="radar-fund"]') || [])].map(e => e.dataset.idx + ":" + e.dataset.t), breadth: t(q('[data-role="radar-breadth"] p')), fill: bar && fill ? Math.round(100 * fill.width / bar.width) : null, st: t(q(".su-ms-s > span")), left: t(q('[data-role="radar-left"]')), at: t(q('[data-role="radar-at"]')), board: t(q(".hero")), none: t(q('[data-role="radar-none"]')),
     tops: [...(R?.querySelectorAll(".pulse-two > div") || [])].map(d => ({ h: t(d.querySelector("h3")), rows: [...d.querySelectorAll("li")].map(l => t(l) + "|" + ink(l.querySelector("b[dir]"))) })), facts: [...(q('[data-role="radar-facts"]')?.children || [])].map(d => t(d.querySelector("dt")) + "=" + t(d.querySelector("dd"))),
     fold: q('[data-role="su-alerts"]')?.dataset.open ?? null, note: t(q('[data-role="su-alerts"] .su-note')), on: q('[data-role="su-alerts"] [data-side].on')?.dataset.side ?? null, rows: [...(R?.querySelectorAll('[data-role="su-alert-row"]') || [])].map(x => [...x.children].filter(c => getComputedStyle(c).display !== "none").map(t).join("|") + "|" + ink(x.querySelector(".su-res b"))), fit: t(q('[data-role="su-alerts-fit"]')),
     tr: [...(R?.querySelectorAll('[data-role="su-alert-tr"]') || [])].map(t), nofit: t(q('[data-role="su-alerts-none"]')), right: getComputedStyle(q(".hero") || document.body).textAlign + getComputedStyle(R || document.body).direction }; });
@@ -110,7 +110,7 @@ async function full([label, vp, theme, still]) {
   await scene({ vp, theme, mode: "put", still }, async ({ page, shot, errs }) => {
     const a = await look(page), f = [await fit(page)]; await shot("board");
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit" }).format(new Date(now - 4 * 60e3));
-    say(a.kids[0] === "su-radar" && a.title === "جهة السوق" && a.side === "بيع" && a.funds.join() === "SPY:dn,QQQ:dn" && a.breadth === "10 شراء27 بيع" && a.fill === 27 && a.st === "السوق مفتوح" && a.at === `آخر تحديث ${time}` && !/%|تُسجل|أصابت|فوق سعر|تحته|راصد/.test(a.board),
+    say(a.kids[0] === "su-radar" && a.title === "جهة السوق" && a.side === "بيع" && a.funds.join() === "SPY:dn,QQQ:dn" && a.breadth === "10 شراء27 بيع" && a.fill === 27 && a.st === "السوق مفتوح" && /^يغلق بعد 2 س (30|2\d) د$/.test(a.left) && a.at === `آخر تحديث ${time}` && !/%|تُسجل|أصابت|فوق سعر|تحته|راصد/.test(a.board),
       `${label}: ١ كلمةُ السوق وصندوقا المؤشّر و«10 شراء 27 بيع» ووقتُ آخر تحديث — بلا نسبةٍ ولا جملة تأكيد، في صدر «الصفقات»`, JSON.stringify({ ...a, tops: 0, facts: 0, rows: 0, time }));
     say(a.tops.length === 1 && a.tops[0].h === "أبرز عقود البيع" && a.tops[0].rows.length === 3 && /\$113\s*\+29\.2%\|pos$/.test(a.tops[0].rows[0]) && !a.tops[0].rows.some(x => /ORCL|676/.test(x)),
       `${label}: ٢ أبرزُ ثلاثةٍ في جهة السوق وحدَها — والبيعُ الرابحُ أخضر، وما خالف سهمُه اتجاهَه ليس منها`, JSON.stringify(a.tops));
@@ -126,10 +126,10 @@ async function full([label, vp, theme, still]) {
   });
 }
 const MODES = [
-  ["mixed", a => a.side === "محايد" && a.funds.join() === "SPY:up,QQQ:flat" && a.breadth === "18 شراء19 بيع" && !a.tops.length && a.on === "put" && a.facts.includes("عقود بيع رابحة=لم تصل أسعارها بعد"), "بلا اتفاق ⇐ «محايد» بلا عقودٍ مختارة، ولا يُقال ربحٌ قبل أن يُحسم عقد"],
+  ["mixed", a => a.st === "قبل الافتتاح" && /^يفتح بعد 4\d د$/.test(a.left) && a.side === "محايد" && a.funds.join() === "SPY:up,QQQ:flat" && a.breadth === "18 شراء19 بيع" && !a.tops.length && a.on === "put" && a.facts.includes("عقود بيع رابحة=لم تصل أسعارها بعد"), "بلا اتفاق ⇐ «محايد» بلا عقودٍ مختارة، ولا يُقال ربحٌ قبل أن يُحسم عقد"],
   ["range", a => a.side === "عرضي" && !a.tops.length, "داخل النطاق ⇐ «عرضي»"],
   ["flat", a => a.side === "ركود" && !a.tops.length, "حركةٌ وتداولٌ دون المعتاد ⇐ «ركود»"],
-  ["nofit", a => a.side === "شراء" && a.funds.join() === "SPY:up,QQQ:up" && !a.tops.length && a.facts.includes("المناسب للرصيد=0 حتى $10 للعقد") && a.nofit === "لا يوجد عقد يناسب الرصيد." && a.st === "السوق مغلق" && /^آخر تحديث \d\d\/\d\d \d\d:\d\d$/.test(a.at), "جهةُ جلسةٍ مضت والسوقُ مغلق ⇐ بيومها ووقتها، ولا عقودَ تحتها"],
+  ["nofit", a => a.side === "شراء" && a.funds.join() === "SPY:up,QQQ:up" && !a.tops.length && a.facts.includes("المناسب للرصيد=0 حتى $10 للعقد") && a.nofit === "لا يوجد عقد يناسب الرصيد." && a.st === "السوق مغلق" && /^يفتح بعد 3 أيام( و1[67] س)?$/.test(a.left) && /^آخر تحديث \d\d\/\d\d \d\d:\d\d$/.test(a.at), "جهةُ جلسةٍ مضت والسوقُ مغلق ⇐ بيومها ووقتها، ولا عقودَ تحتها"],
   ["empty", a => a.title === "جهة السوق" && a.none === "تظهر الجهة بعد نصف ساعة من افتتاح السوق الأمريكي." && a.fold === null && a.breadth === "", "بلا قراءة ⇐ متى تظهر، لا رقمَ مختلَق"],
 ];
 /* ‏D1250 (المالك 2026-12-30: «تنبيهات الراصد لا أستطيع تمرير القائمة، تظهر فقط أول كم تنبيه وليس الكل») */

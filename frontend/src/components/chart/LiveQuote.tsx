@@ -9,9 +9,9 @@ import { marketApi } from "../../services/api";
 import { useLiveQuote } from "../../hooks/useLivePrices";
 
 export type Session = { market: "us" | "sa"; state: "pre" | "open" | "post" | "closed" | "holiday" | "auction" | "preopen"; label: string;
-  detail: string; next: string | null; holiday?: string; source?: string };
+  detail: string; next: string | null; bell?: string | null; holiday?: string; source?: string };
 export type Live = { symbol: string; price: number | null; change?: number | null; change_pct?: number | null; prev_close?: number | null;
-  time?: string | null; delayed?: number; source?: string | null; session: Session; earnings?: string | null;
+  time?: string | null; delayed?: number; source?: string | null; session: Session; tape?: Session["state"] | null; earnings?: string | null;
   ext?: { kind: "pre" | "post"; price: number; change: number | null; change_pct: number | null } | null };
 
 const ACTIVE = new Set(["pre", "open", "post", "auction", "preopen"]);

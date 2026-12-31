@@ -229,7 +229,7 @@ async def live(symbol: str) -> dict | None:
         rows = await tv_scan("ksa", [f"TADAWUL:{'TASI' if 'TASI' in code else code}"], ["close", "change", "update_mode", "current_session"])
         row = next(iter(rows.values()), None)
         st = TV_STATE.get(str((row or {}).get("current_session") or ""))
-        out = {"symbol": sym, "price": None, "session": session_for(sym, st, "TradingView" if st else ""), "source": None}
+        out = {"symbol": sym, "price": None, "session": session_for(sym, st, "TradingView" if st else ""), "tape": st, "source": None}
         # ‏D844 (المالك 2026-11-30: «السعرُ في الرسم لا يتحدّث كما في القائمة — لازم تطابقٌ بين الشريط والمحفظة والرسم، بأسعار تداول»):
         # كان السعرُ الحيُّ للسهم السعوديّ فارغاً (الحالةُ وحدها) فلا تتحرّك شمعةُ الرسم، والقائمةُ واللسانُ والمحفظةُ من «تداول».
         # فالسعرُ هنا من المصدر نفسِه: لقطةُ «تداول» للشركة، وخدمةُ المؤشّر لتاسي — رقمٌ واحدٌ في كلّ شاشة
@@ -256,7 +256,7 @@ async def live(symbol: str) -> dict | None:
             row = max(rows.values(), key=lambda r: r.get("volume") or 0, default=None)
             data = from_tv(row) if row and _num(row.get("close")) else None
         st = (data or {}).pop("_state", None)
-        out = {"symbol": sym, **(data or {"price": None}), "session": session_for(sym, st, (data or {}).get("source") or "")}
+        out = {"symbol": sym, **(data or {"price": None}), "session": session_for(sym, st, (data or {}).get("source") or ""), "tape": st}
     out["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     cache.set(ck, out, ttl_for(sym, (out.get("session") or {}).get("state"), out.get("source")))
     return out
@@ -280,7 +280,8 @@ def ttl_for(sym: str, state: str | None, source: str | None) -> int:
 
 async def sessions() -> dict:
     """حالةُ السوقين معاً لقوائم المراقبة (‏D762): الأمريكيُّ والسعوديّ — الجدولُ ويُقدَّم عليه ‏`current_session` من TradingView
-    (‏SPY · تاسي) — مخبّأةٌ ثلاثين ثانية: نداءٌ واحدٌ للقائمة كلِّها لا نداءٌ لكلّ سطر."""
+    (‏SPY · تاسي) — مخبّأةٌ ثلاثين ثانية: نداءٌ واحدٌ للقائمة كلِّها لا نداءٌ لكلّ سطر.
+    ‏D1265: وهذه حالُ **الأسعار** (متأخّرةٌ ربعَ ساعةٍ كتأخّرها) يبني عليها صقرٌ قرارَه؛ وما يُعرض للعين من ‏clock."""
     from app.services import cache
     hit = cache.get("live:sessions")
     if hit is not None:
@@ -288,7 +289,15 @@ async def sessions() -> dict:
     us_row, sa_row = await asyncio.gather(tv_scan("america", ["AMEX:SPY"], ["close", "current_session"]),
                                           tv_scan("ksa", ["TADAWUL:TASI"], ["close", "current_session"]))
     st = lambda rows: TV_STATE.get(str((next(iter(rows.values()), None) or {}).get("current_session") or ""))   # noqa: E731
-    out = {"us": session_for("SPY", st(us_row), "TradingView" if st(us_row) else ""),
-           "sa": session_for("2222.SR", st(sa_row), "TradingView" if st(sa_row) else "")}
+    out = {"us": session_for("SPY", st(us_row), "TradingView" if st(us_row) else "", tape=True),
+           "sa": session_for("2222.SR", st(sa_row), "TradingView" if st(sa_row) else "", tape=True)}
     cache.set("live:sessions", out, 30)
     return out
+
+
+async def clock() -> dict:
+    """‏D1265: حالُ السوقين للشاشة على الساعة — «مفتوح» منذ الجرس لا بعد ربع ساعة، ومعها الجرسُ القادم."""
+    got = await sessions()
+    raw = lambda k: (got.get(k) or {}).get("state") if (got.get(k) or {}).get("source") == "TradingView" else None   # noqa: E731
+    dead = lambda k: "closed" if raw(k) == "holiday" else raw(k)                                                      # noqa: E731
+    return {"us": session_for("SPY", dead("us"), "TradingView"), "sa": session_for("2222.SR", dead("sa"), "TradingView")}

@@ -111,6 +111,15 @@ function useToClose(ses: Session | undefined): number | null {
   useEffect(() => { if (!on) return; const i = setInterval(() => tick(x => x + 1), 20_000); return () => clearInterval(i); }, [on]);
   return on ? (new Date(ses!.next!).getTime() - Date.now()) / 60_000 : null;
 }
+/** ‏D1265: ما بقي حتى الجرس القادم — «يغلق بعد 6 س 17 د» والسوقُ مفتوح، وإلا «يفتح بعد …» — يعدّ وحدَه بين نداءين */
+export function useBell(ses: Session | undefined): string | null {
+  const [, tick] = useState(0), at = ses?.bell ? new Date(ses.bell).getTime() : NaN;
+  useEffect(() => { if (!at) return; const i = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(i); }, [at]);
+  const m = Math.ceil((at - Date.now()) / 60_000);
+  if (!(m > 0)) return null;
+  const h = Math.floor(m / 60), d = Math.floor(h / 24), days = d === 1 ? "يوم" : d === 2 ? "يومين" : `${d} أيام`;
+  return `${ses!.state === "open" ? "يغلق" : "يفتح"} بعد ${d ? days + (h % 24 ? ` و${h % 24} س` : "") : h ? `${h} س` + (m % 60 ? ` ${m % 60} د` : "") : `${m} د`}`;
+}
 /** قرارُ الارتداد قبل الإغلاق بعشر دقائق، وقرارُ النطاق قبله بخمس (‏D1117) — وما اتُّخذ منهما لا يُنتظر */
 export const RNG_BEFORE = 5, DIP_BEFORE = 10;
 /* «قرار اليوم» أو باسم يومه — فمن يقرأ في العطلة يعرف متى */

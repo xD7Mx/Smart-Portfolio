@@ -72,16 +72,17 @@ def us_session(now: datetime | None = None) -> dict:
         _, pre, op, cl, post = day
         at = lambda tt: datetime.combine(d, tt, NY)                 # noqa: E731
         if pre <= t < op:
-            return _mk("us", "pre", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}")
+            return _mk("us", "pre", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), at(pre))
         if op <= t < cl:
-            return _mk("us", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}" + (" (إغلاقٌ مبكّر)" if day[0] == "early" else ""))
+            return _mk("us", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}" + (" (إغلاقٌ مبكّر)" if day[0] == "early" else ""),
+                       at(cl), at(op))
         if cl <= t < post:
-            return _mk("us", "post", at(post), f"ينتهي بعد {_dur((at(post) - now).total_seconds())}")
+            return _mk("us", "post", at(post), f"ينتهي بعد {_dur((at(post) - now).total_seconds())}", _next_us_open(now)[1], at(cl))
     nxt, opn = _next_us_open(now)
     hol = US_HOLIDAYS.get(d.isoformat())
     if hol:
-        return {**_mk("us", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}"), "holiday": hol}
-    return _mk("us", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}")
+        return {**_mk("us", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn), "holiday": hol}
+    return _mk("us", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn)
 
 
 def _next_us_open(now: datetime) -> tuple[datetime, datetime]:
@@ -106,16 +107,16 @@ def sa_session(now: datetime | None = None) -> dict:
         po, op, cl, end = day
         at = lambda tt: datetime.combine(d, tt, RY)                 # noqa: E731
         if po <= t < op:
-            return _mk("sa", "preopen", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}")
+            return _mk("sa", "preopen", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), at(po))
         if op <= t < cl:
-            return _mk("sa", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}")
+            return _mk("sa", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}", at(cl), at(op))
         if cl <= t < end:
-            return _mk("sa", "auction", at(end), f"ينتهي بعد {_dur((at(end) - now).total_seconds())}")
+            return _mk("sa", "auction", at(end), f"ينتهي بعد {_dur((at(end) - now).total_seconds())}", _next_sa_open(now)[1], at(cl))
     nxt, opn = _next_sa_open(now)
     hol = SA_FIXED.get(d.strftime("%m-%d")) if d.weekday() not in (4, 5) else None
     if hol:
-        return {**_mk("sa", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}"), "holiday": hol}
-    return _mk("sa", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}")
+        return {**_mk("sa", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn), "holiday": hol}
+    return _mk("sa", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn)
 
 
 def _next_sa_open(now: datetime) -> tuple[datetime, datetime]:
@@ -132,9 +133,10 @@ def _next_sa_open(now: datetime) -> tuple[datetime, datetime]:
     return now + timedelta(days=1), now + timedelta(days=1)
 
 
-def _mk(market: str, state: str, nxt: datetime | None, detail: str) -> dict:
-    return {"market": market, "state": state, "label": LABEL[state], "detail": detail,
-            "next": nxt.astimezone(timezone.utc).isoformat(timespec="seconds") if nxt else None, "source": "schedule"}
+def _mk(market: str, state: str, nxt: datetime | None, detail: str, bell: datetime | None = None, since: datetime | None = None) -> dict:
+    """‏D1265: ‏bell الجرسُ القادم (الإغلاقُ والسوقُ مفتوح، وإلا الافتتاحُ الرسميّ) — منه تعدّ الشاشةُ ما بقي؛ و‏since متى بدأت الحال."""
+    z = lambda x: x.astimezone(timezone.utc).isoformat(timespec="seconds") if x else None     # noqa: E731
+    return {"market": market, "state": state, "label": LABEL[state], "detail": detail, "next": z(nxt), "bell": z(bell), "since": z(since), "source": "schedule"}
 
 
 # ── المصدرُ الحيّ يُقدَّم على الجدول ──
@@ -142,23 +144,35 @@ TV_STATE = {"market": "open", "pre_market": "pre", "post_market": "post", "out_o
 YH_STATE = {"REGULAR": "open", "PRE": "pre", "POST": "post", "PREPRE": "closed", "POSTPOST": "closed", "CLOSED": "closed"}
 
 
-def reconcile(sched: dict, live_state: str | None, source: str) -> dict:
+# ‏D1265 (المالك 2026-12-31: «ظاهرٌ قبل الافتتاح والسوقُ مفتوح»): المصدرُ المجّانيّ متأخّرٌ ربعَ ساعة، فبقي يقول «قبل الافتتاح» إلى ‎9:45‎ و«مفتوح» إلى ‎4:15‎.
+# ففي يوم التداول الساعةُ هي الحَكَمُ بين أطواره، ولا يُصدَّق المصدرُ إلا فيما لا تعرفه: سوقٌ مغلقٌ يومَ عمل — وبعد مدّة تأخّره
+CLOCK, LAG_MIN = ("pre", "open", "post"), 20
+
+
+def reconcile(sched: dict, live_state: str | None, source: str, tape: bool = False, now: datetime | None = None) -> dict:
     """الجدولُ يقول شيئاً والمصدرُ الحيُّ يقول غيرَه: يُصدَّق المصدر — إلا أن يكون الجدولُ «عطلةً» مسمّاةً والمصدرُ «مغلقاً» فتبقى باسمها.
     وإغلاقٌ في ساعات التداول يومَ عمل = عطلةٌ غيرُ مسمّاة (عيدٌ يعلنه السوق)."""
     if not live_state or live_state == sched["state"]:
         return sched
     if sched["state"] == "holiday" and live_state == "closed":
         return sched
+    if not tape:
+        if live_state in CLOCK and sched["state"] in CLOCK or (sched["state"], live_state) == ("closed", "post"):
+            return sched
+        if live_state == "closed" and sched["state"] == "open" and sched.get("since") \
+                and (now or datetime.now(timezone.utc)) - datetime.fromisoformat(sched["since"]) < timedelta(minutes=LAG_MIN):
+            return sched
     if sched["state"] in ("auction", "preopen") and live_state in ("open", "closed", "pre"):
         return sched                     # مزادا «تداول» لا يميّزهما المصدرُ — الجدولُ أدقّ
     out = {**sched, "state": live_state, "label": LABEL[live_state], "source": source}
     if live_state == "closed" and sched["state"] in ("open", "pre", "post"):
         hol = sched["state"] == "open"
         out.update(state="holiday" if hol else "closed", label=LABEL["holiday" if hol else "closed"],
-                   detail="السوقُ مغلقٌ اليوم" if hol else sched["detail"], next=None if hol else sched["next"])
+                   detail="السوقُ مغلقٌ اليوم" if hol else sched["detail"], next=None if hol else sched["next"], bell=None if hol else sched.get("bell"))
     return out
 
 
-def session_for(symbol: str, live_state: str | None = None, source: str = "") -> dict:
+def session_for(symbol: str, live_state: str | None = None, source: str = "", tape: bool = False) -> dict:
+    """حالُ السوق على الساعة. و‏tape حالُ الأسعار التي بين أيدينا نفسِها، متأخّرةً كتأخّرها — لمن يبني قراراً عليها."""
     sched = sa_session() if is_saudi(symbol) else us_session()
-    return reconcile(sched, live_state, source)
+    return reconcile(sched, live_state, source, tape)
