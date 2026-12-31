@@ -123,8 +123,14 @@ async def trade(r: dict, how: str) -> None:
         return
     if DY.joined():
         say(alone and there(alone, "STP", 2) and there(alone, "MKT", 2), "١ب وقام وقفُ الخسارة والبيعُ قبل الإغلاق عند الوسيط مع التنفيذ، وصقرُ لم يعمل بعد", alone)
-    paid, h = float(b["fill_px"]), await held(r)
-    say(there(h, "STP", 2, DY.math.floor(paid * 50 + 1e-6) / 100 if paid < 3 else None) and there(h, "MKT", 2), "٢ ومعه لدى الوسيط: وقفُ الخسارة 50٪ والبيعُ قبل الإغلاق، لعقدين", h)
+    paid, h = float(b["fill_px"]), {}
+
+    async def ready() -> bool:                                     # ‏D1266: وما أُرسل مع الشراء يُرفع وقفُه إلى موضعه بعد معرفة الثمن — ويُقال كم أخذ
+        h.clear()
+        h.update(await held(r))
+        return there(h, "STP", 2, DY.math.floor(paid * 50 + 1e-6) / 100 if paid < 3 else None) and there(h, "MKT", 2)
+    t = 0 if await ready() else await until(ready, 150)
+    say(t is not None, "٢ ومعه لدى الوسيط: وقفُ الخسارة 50٪ والبيعُ قبل الإغلاق، لعقدين", f"بعد {t} ث · {h}")
 
     def cheap() -> None:                                           # كأنّه اشتُري بأقلّ: فالطلبُ الآن ربحٌ 30٪
         b["fill_px"] = round(b["bid"] / 1.3, 4)
@@ -155,18 +161,24 @@ async def trade(r: dict, how: str) -> None:
 
     # ٦ الوسيطُ وحدَه: يُودَع الوقفُ فوق سعر السوق فيُفعَّل من فوره، ولا يُنادى صقر حتى يُنفَّذ
     seen = b["bid"]
-    if how == "trail":
-        r.update(cut=0, trail=.05, half=False)
-        b["hi"] = round(1.15 * seen, 4)
-    else:
-        r.update(cut=1 - 1.06 * seen / b["fill_px"], trail=0, half=False)
-    await DY.rest(r)
-    x = b["rest"].get("lock" if how == "trail" else "stop") or {}
 
     async def gone() -> bool:
         return bool(BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")))
     # قِيس مرّتين (2026-12-30): التجريبيُّ يفحص الوقفَ عند الثانية 59 من كلّ دقيقة، ويبيع في ثاني فحصٍ يجده بلغه — 91 و93 ثانية
-    t = await until(gone, 150, None)
+    # وقِيس 2026-12-31: صعد العقدُ من 2.17 إلى 2.9 والوقفُ عند 2.30 فلم يبلغه — فيُودَع فوق السعر الجديد
+    for k in range(3):
+        if how == "trail":
+            r.update(cut=0, trail=.05 + k / 1000, half=False)
+            b["hi"] = round(1.15 * seen, 4)
+        else:
+            r.update(cut=1 - 1.06 * seen / b["fill_px"], trail=0, half=False)
+        await DY.rest(r)
+        x = b["rest"].get("lock" if how == "trail" else "stop") or {}
+        t = await until(gone, 130, None)
+        if t is not None or not (now := await DY.price(r)):
+            break
+        print(f"• لم يُنفَّذ عند {x.get('px')} والطلبُ الآن {now[0]}", flush=True)
+        seen = now[0]
     f = BM._fills((await BK.snapshot())[0] or {}).get(x.get("ref")) or {}
     say(t is not None, f"٦ وباع الوسيطُ الثانيَ وحدَه بوقف{'ه المتحرّك' if how == 'trail' else ' الخسارة'}، وصقرُ متوقّف", f"سعرُ الأمر {x.get('px')} · نُفّذ {f.get('px')} والطلبُ قبله {seen} · بعد {t} ث · {x.get('err') or ''}")
     b["fill_px"] = paid

@@ -85,6 +85,7 @@ SPR_WIDE = int(os.environ.get("IBKR_SPR_WIDE", "3"))      # أكثرُ ما يك
 LIVE_SPR = int(os.environ.get("IBKR_LIVE_SPR", "1"))      # ‏D1133 · ‏D1139 (المالك 2026-12-23: «نعم أقبل» — واحدٌ بعد العمليات العشر): أكثرُ ما يُشترى في أمرٍ على الأساسيّ — العقدان معاً بعرض نقطةٍ واحدة
 CLIMB_S, CLIMB_MAX = int(os.environ.get("IBKR_CLIMB_S", "15")), 240      # ‏D1178: سعرُ العقدين المتدرّج: ثوانٍ بين كلّ خطوةٍ وأختها، وأطولُ ما يدوم
 MILD = frozenset({105, 110, 165, 321, 329, 399, 404, 434, 492, 10167})      # تنبيهاتٌ والأمرُ قائم (كما تعدّها ‏ib_async)
+KIN = ("ocaGroup", "ocaType", "parentId")
 SHUT = ("Filled", "Cancelled", "ApiCancelled", "PendingCancel", "Inactive")      # أمرٌ انتهى أو في طريقه إلى الإلغاء — لا يُعدَّل
 TELL_S = 60                                              # ‏D1181: بين طلبين لملخّص المراكز
 QUOTE_S = float(os.environ.get("IBKR_QUOTE_S", "9"))      # ‏D1107: مهلةُ وصول الأسعار المتأخّرة
@@ -416,6 +417,7 @@ class Link:
         self.cut: set = set()
         self.heard: dict = {}                          # ‏D1256: ما قالته IBKR عن كلّ أمر (الرمزُ ونصُّه) كما وصل
         self.hears = False
+        self.kin: dict = {}                            # ‏D1266: مجموعةُ كلّ أمرٍ ونوعُها وأصلُه كما هي عند IBKR الآن
         self.bad_since: float | None = None            # ‏D1083: منذ متى لا تردّ البوّابة
         self.kill = lambda: os.kill(1, signal.SIGTERM)  # ‏D1083: تخرج الحاويةُ فيعيدها دوكر (unless-stopped) بدخولٍ جديد
 
@@ -426,6 +428,19 @@ class Link:
             if len(self.heard) > 500:
                 self.heard.pop(next(iter(self.heard)))
 
+    def _listen(self, w) -> None:
+        """‏D1266: المكتبةُ لا تنقل من جواب IBKR مجموعةَ أمرٍ أرسلناه إن بدّلتها — فتُحفظ كما وصلت."""
+        if (tell := getattr(w, "openOrder", None)) is None:
+            return
+
+        def said(oid, contract, order, state):
+            if not order.whatIf:
+                self.kin[oid] = (order.ocaGroup, order.ocaType, order.parentId)
+                if len(self.kin) > 500:
+                    self.kin.pop(next(iter(self.kin)))
+            tell(oid, contract, order, state)
+        w.openOrder = said
+
     def connected(self) -> bool:
         # ‏D1110: أثناء إعادة الاتّصال يكون المقبسُ موصولاً قبل أن تُحمَّل الأوامرُ والمراكز — فأمرٌ يُعاد إرسالُه حينها قد يخرج مرّتين
         return bool(self.ib.isConnected()) and not self.loading and acct_ok(self.accts) and not freed_at()
@@ -435,6 +450,7 @@ class Link:
         if not self.hears and getattr(self.ib, "errorEvent", None) is not None:
             self.ib.errorEvent += self._hear
             self.hears = True
+            self._listen(getattr(self.ib, "wrapper", None))
         try:
             await self.ib.connectAsync(GW_HOST, GW_PORT, clientId=CLIENT_ID, timeout=20, readonly=not orders_on())
         except Exception as e:  # البوّابةُ لم تُكمل دخولَها بعد، أو انقطعت
@@ -664,17 +680,30 @@ class Link:
         od, was = t.order, num(t.order.auxPrice)
         if t.orderStatus.status in SHUT or od.orderId in self.cut or was is None or q["stop"] <= was + 1e-9:
             return self._said(t, q["ref"], True)
-        n = len(getattr(t, "log", None) or [])
-        od.auxPrice = q["stop"]
-        self.moved[od.orderId] = t
-        self.ib.placeOrder(t.contract, od)
-        await asyncio.sleep(1.5)
-        bad = next((e for e in list(getattr(t, "log", None) or [])[n:] if getattr(e, "errorCode", 0)), None)
-        if bad is not None and t.orderStatus.status != "Filled":
+        mine = tuple(getattr(od, k, None) for k in KIN)
+        now = self.kin.get(od.orderId) or mine
+        for way in dict.fromkeys((now, (*now[:2], 0), mine)):               # ‏D1266: ما أُرسل مع الشراء تردّ IBKR رفعَه بمجموعته الأولى (الرمز 10326) — فيُرفع بما هو عليه عندها
+            n = len(getattr(t, "log", None) or [])
+            for k, v in zip(KIN, way):
+                setattr(od, k, v)
+            od.auxPrice = q["stop"]
+            self.moved[od.orderId] = t
+            self.ib.placeOrder(t.contract, od)
+            await asyncio.sleep(1.5)
+            bad = next((e for e in list(getattr(t, "log", None) or [])[n:] if getattr(e, "errorCode", 0)), None)
+            if bad is None or t.orderStatus.status == "Filled":
+                return self._said(t, q["ref"], True)
             od.auxPrice = was
-            print(f"• ردّت IBKR رفعَ الوقف {q['ref']}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
-            return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
-        return self._said(t, q["ref"], True)
+            print(f"• ردّت IBKR رفعَ الوقف {q['ref']} بمجموعته {way} وأُرسل بـ{mine}: {bad.errorCode} {str(bad.message)[:300]}", flush=True)
+            try:                                        # المكتبةُ تعدّ ردَّ التعديل إلغاءً والأمرُ قائم — فتُسأل IBKR عن حاله، فلا يغيب عمّن يتابعه
+                await asyncio.wait_for(self.ib.reqOpenOrdersAsync(), 10)
+            except asyncio.TimeoutError:
+                pass
+            if bad.errorCode != 10326 or t.orderStatus.status in SHUT:
+                break
+        for k, v in zip(KIN, now):
+            setattr(od, k, v)
+        return 422, {"error": f"رفضته IBKR (الرمز {bad.errorCode})"}
 
     async def _climb(self, q: dict) -> None:
         """‏D1178 (المالك 2026-12-25: «جرّب الشراء بسعر أفضل على الحساب التجريبيّ»): سعرُ الأمر من ‏start إلى حدّه ‏lmt بخطىً متساويةٍ في ‏secs ثانية — ويقف متى نُفّذ أو أُلغي."""

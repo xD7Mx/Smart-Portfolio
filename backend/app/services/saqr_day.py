@@ -594,7 +594,7 @@ def parts(r: dict, F: dict, there: dict, now: datetime) -> None:
 
 
 # ‏D1238 (المالك 2026-12-30: «هل الوسيط جاهز لتنفيذ الوقف المتحرك كما نريده نحن؟»): الوقفُ أمرٌ محفوظٌ لدى IBKR يعمل ولو توقّف الخادم — وقفُ الخسارة من لحظة الشراء، والمتحرّكُ متى غطّى الربحُ ثمنَ الشراء وعمولتَه
-GRACE, SENDS, RAISE, DROP = 3, 3, 1.02, 45                                       # ويُرفع وقفُ الربح متى علا 2٪
+GRACE, SENDS, RAISE, DROP, NOES = 3, 3, 1.02, 45, 2                                       # ويُرفع وقفُ الربح متى علا 2٪
 
 
 def _held(r: dict, there: dict) -> tuple:
@@ -650,9 +650,10 @@ async def rest(r: dict, there: dict | None = None, now: datetime | None = None) 
             res, err = await BK.place(_exit(r, x["ref"], kind, q, px, n))
             if res is None or res.get("dropped"):
                 x["err"] = err                                          # بقي على سعره قبله — ويُعاد في الدقيقة التالية
-                x["at"] = [n, q]
+                x["no"] = (x.get("no") or 0) + (not str(err).startswith((BK.AWAY, BK.OFF)))
+                x["at"] = [n, q] if x["no"] < NOES else [None, 0]           # ‏D1266: وما ردّه الوسيطُ مرّتين تُودَع مجموعتُه من جديدٍ بسعرها الآن
             else:
-                x.update(px=px, at=[n, q], up=bool(up), err=None, t=at.isoformat())
+                x.update(px=px, at=[n, q], up=bool(up), err=None, no=0, t=at.isoformat())
                 refs[next(i for i, v in enumerate(refs) if v[0] == x["ref"])][1] = "lock" if up else "stop"
     if any((x := live.get(why)) and x["at"] != [n, q] for why, _, n, _ in plan):
         await HU.clear(r)

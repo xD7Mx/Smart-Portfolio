@@ -8,6 +8,7 @@
   ٢ وما لم يُثبته الاختبارُ الحقيقيّ لا يُستعمل: الشراءُ وحدَه ثمّ أوامرُه كما كانت
   ٣ ومتى أُثبت: يقومان مع التنفيذ، ويُرفع الوقفُ إلى موضعه في أمره نفسِه، ولا يُودَع بيعٌ ثانٍ قبل الإغلاق
   ٤ والخادمُ منقطعٌ من الإرسال حتى الإغلاق: يحرسه الوسيطُ وحدَه، ثمّ تُقيَّد نتيجتُه بسببها
+  ٦ ‏D1266: وقفٌ أُرسل مع الشراء تردّ IBKR رفعَه بمجموعته الأولى — فيُرفع بما هو عليه عندها، ولا يغيب عمّن يتابعه؛ وما بقي مردوداً تُودَع مجموعتُه من جديد
   ٥ وما أُعيد إرسالُه فبعلاماتٍ جديدة، وما لم يُنفَّذ لا يترك أمراً، و«بلا وقف» لا يُرسل وقفاً
 """
 from pathlib import Path
@@ -58,14 +59,65 @@ let = [n for n, k in bad.items() if BR.check_order({**IN, "with": k})[0]] + [1 f
 check(not let and not hasattr(one, "transmit") and not hasattr(one, "orderId") or not let and one.orderId == 1 and not hasattr(one, "transmit"), "١ب وما خالف العقدَ أو عددَه أو مجموعتَه يُرفض، والشراءُ وحدَه كما كان", let)
 
 
+# ٦ ‏D1266 (التجربةُ الحقيقيّة 2026-12-31: ‏«10326 OCA group revision is not allowed»)
+class Kin(IB):
+    """IBKR تبدّل مجموعةَ ما أُرفق بالشراء بعد تنفيذه وتردّ رفعَه بغيرها، والمكتبةُ تعدّ الردَّ إلغاءً حتى تُسأل."""
+    want = ("1753639671", 3, 0)
+
+    def placeOrder(self, c, od):
+        old = next((t for t in self.t if t.order is od), None)
+        if old is None:
+            return super().placeOrder(c, od)
+        got = (od.ocaGroup, od.ocaType, getattr(od, "parentId", None))
+        self.tries.append((got, od.auxPrice))
+        if got != self.want:
+            old.orderStatus.status = "Cancelled"
+            old.log.append(NS(errorCode=10326, message="OCA group revision is not allowed."))
+        return old
+
+    async def reqOpenOrdersAsync(self):
+        for t in self.t:
+            t.orderStatus.status = "PreSubmitted"
+        return []
+
+
+async def lift(known, want=Kin.want):
+    keep, was = asyncio.sleep, (BR.orders_on, BR.freed_at)
+    BR.asyncio.sleep, BR.orders_on, BR.freed_at = lambda s: keep(0), lambda: True, lambda: None
+    ib, heard = Kin(2.0), []
+    ib.tries, ib.want, ib.wrapper = [], want, NS(openOrder=lambda *a: heard.append(a[0]))
+    try:
+        ln = BR.Link(ib)
+        ln.accts = ["DU1234567"]
+        await ln.place({**KS})
+        t = ib.t[0]
+        t.order.parentId = 70
+        ln._listen(ib.wrapper)
+        if known:
+            ib.wrapper.openOrder(t.order.orderId, None, NS(whatIf=False, ocaGroup=want[0], ocaType=want[1], parentId=want[2]), None)
+        a = await ln.place({**KS, "stop": 1.2})
+        return a[0], t.order.auxPrice, t.orderStatus.status, [x[0] for x in ib.tries], heard, len(ib.t)
+    finally:
+        BR.asyncio.sleep, (BR.orders_on, BR.freed_at) = keep, was
+
+
+k1, k2, k3 = [asyncio.run(lift(*x)) for x in ((True,), (False, (GRP, 1, 0)), (False,))]
+check(k1 == (200, 1.2, "PreSubmitted", [Kin.want], [1], 1) and k2 == (200, 1.2, "PreSubmitted", [(GRP, 1, 70), (GRP, 1, 0)], [], 1) and k3 == (422, .97, "PreSubmitted", [(GRP, 1, 70), (GRP, 1, 0)], [], 1),
+      "٦ الوقفُ المرفقُ يُرفع بمجموعته كما هي عند IBKR، وما ردّته فقائمٌ على سعره قبله ويُرى كذلك", (k1, k2, k3))
+
+
 # ٢ ٣ التطبيق
 class Desk(Account):
     cap = None                                                        # يردّ ما بلغ هذا الحدّ، كما في الحساب التجريبيّ
+    bound = False                                                     # ‏D1266: يردّ رفعَ وقفٍ أُرسل مع الشراء
 
     async def place(self, o):
         if o["side"] == "BUY" and self.cap and o["lmt"] >= self.cap and not any(x["ref"] == o["ref"] for x in self.orders + self.fills):
             self.log.append(o)
             return {"ref": o["ref"], "dropped": True, "cap": self.cap, "mkt": round(self.cap - .25, 2)}, None
+        if self.bound and any(k["ref"] == o["ref"] for x in self.log if x["side"] == "BUY" for k in x.get("with") or []):
+            self.log.append(o)
+            return None, "رفضته IBKR (الرمز 10326)"
         return await super().place(o)
 
 
@@ -113,6 +165,14 @@ check(b["state"] == "exits" and set(w) == {"STP", "MKT"} and w["STP"][:2] == ("-
 d = go(A, "10:44", "15:58", st)
 check(d["rows"][0]["bk"]["state"] == "closed" and d["rows"][0]["bk"]["out"] == "eod" and A.own == 0 and not A.orders and len(sold(A)) == 1 and not st["positions"], "٣ج ويُباع مرّةً واحدةً قبل الإغلاق", (d["rows"][0]["bk"].get("out"), len(sold(A)), A.own))
 
+A, st, d = day(bound=True)
+fill(A, d)
+d = go(A, "10:41", "10:42", st)
+w1, lift1 = show(A), len(A.cancelled)
+d = go(A, "10:42", "10:46", st)
+b, w = d["rows"][0]["bk"], show(A)
+check(w1["STP"][0] == "-SPY-s1" and not lift1 and set(w) == {"STP", "MKT"} and w["STP"][:2] == ("-SPY-s3", int(b["fill_px"] * 50 + 1e-6) / 100) and w["MKT"][0] == "-SPY-s4" and b["state"] == "exits" and A.own == d["rows"][0]["qty"] and not sold(A) and b["rest"]["stop"]["ok"],
+      "٦ب وما ردّ الوسيطُ رفعَه مرّتين تُودَع أوامرُه من جديدٍ بسعرها الصحيح، ولا يُباع شيء", (w1, w, b["fill_px"], b["state"]))
 
 # ٤ الخادمُ منقطع
 def gone(px, start="10:41", stop="16:00", back="16:00"):

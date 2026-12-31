@@ -11,7 +11,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import CompanyLogo from "../common/CompanyLogo";
 import SaqrEmblem from "./SaqrEmblem";
 import { useLive, type Session } from "../chart/LiveQuote";
-import { dailyRuns, dipLevels, dipRuns, hhmm, lotsAr, nyDay, px, rngLevels, rngRuns, sharesOf, spct, susd, tone, usd, SIDE_AR, SPX, type SaqrState } from "./saqr";
+import { dailyRuns, dday, dipLevels, dipRuns, hhmm, lotsAr, nyDay, px, rngLevels, rngRuns, sharesOf, spct, susd, tone, usd, SIDE_AR, SPX, type SaqrState } from "./saqr";
 
 const Num = ({ v, className }: { v: string; className?: string }) => <bdi dir="ltr" className={"tabular-nums " + (className || "")}>{v}</bdi>;
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -112,13 +112,25 @@ function useToClose(ses: Session | undefined): number | null {
   return on ? (new Date(ses!.next!).getTime() - Date.now()) / 60_000 : null;
 }
 /** ‏D1265: ما بقي حتى الجرس القادم — «يغلق بعد 6 س 17 د» والسوقُ مفتوح، وإلا «يفتح بعد …» — يعدّ وحدَه بين نداءين */
-export function useBell(ses: Session | undefined): string | null {
-  const [, tick] = useState(0), at = ses?.bell ? new Date(ses.bell).getTime() : NaN;
+export function useBell(ses: Session | undefined): { left: string; part: number | null } | null {
+  const [, tick] = useState(0), at = ses?.bell ? new Date(ses.bell).getTime() : NaN, from = ses?.since ? new Date(ses.since).getTime() : NaN;
   useEffect(() => { if (!at) return; const i = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(i); }, [at]);
   const m = Math.ceil((at - Date.now()) / 60_000);
   if (!(m > 0)) return null;
   const h = Math.floor(m / 60), d = Math.floor(h / 24), days = d === 1 ? "يوم" : d === 2 ? "يومين" : `${d} أيام`;
-  return `${ses!.state === "open" ? "يغلق" : "يفتح"} بعد ${d ? days + (h % 24 ? ` و${h % 24} س` : "") : h ? `${h} س` + (m % 60 ? ` ${m % 60} د` : "") : `${m} د`}`;
+  return { left: `${ses!.state === "open" ? "يغلق" : "يفتح"} بعد ${d ? days + (h % 24 ? ` و${h % 24} س` : "") : h ? `${h} س` + (m % 60 ? ` ${m % 60} د` : "") : `${m} د`}`,
+    part: at > from ? Math.min(1, Math.max(0, (Date.now() - from) / (at - from))) : null };
+}
+/** ‏D1265 (المالك 2026-12-31: «ضع مؤقّتاً بشريطٍ يمتلئ بشكلٍ نظيف، وتكون ساعةُ الافتتاح والإغلاق الرسمية حاضرةً أيضاً»): من الجرس السابق إلى القادم */
+export function BellBar({ ses, part }: { ses: Session; part: number }) {
+  const open = ses.state === "open", [w, go] = useState(0), day = (iso: string) => (dday(iso) === dday(new Date().toISOString()) ? "" : new Date(iso).toLocaleDateString("ar", { weekday: "long", timeZone: "Asia/Riyadh" }) + " ");
+  useEffect(() => { const i = requestAnimationFrame(() => go(part)); return () => cancelAnimationFrame(i); }, [part]);
+  return (
+    <div className="su-bell" data-role="radar-clock">
+      <div role="progressbar" aria-label={open ? "ما مضى من جلسة اليوم" : "ما مضى إلى الافتتاح"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}><i style={{ width: `${w * 100}%` }} /></div>
+      <p><span data-role="bell-from">{open ? "الافتتاح" : "الإغلاق"} <bdi dir="ltr">{hhmm(ses.since)}</bdi></span><span data-role="bell-to">{open ? "الإغلاق" : `الافتتاح ${day(ses.bell!)}`.trim()} <bdi dir="ltr">{hhmm(ses.bell)}</bdi></span></p>
+    </div>
+  );
 }
 /** قرارُ الارتداد قبل الإغلاق بعشر دقائق، وقرارُ النطاق قبله بخمس (‏D1117) — وما اتُّخذ منهما لا يُنتظر */
 export const RNG_BEFORE = 5, DIP_BEFORE = 10;

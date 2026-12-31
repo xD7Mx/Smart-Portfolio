@@ -72,17 +72,26 @@ def us_session(now: datetime | None = None) -> dict:
         _, pre, op, cl, post = day
         at = lambda tt: datetime.combine(d, tt, NY)                 # noqa: E731
         if pre <= t < op:
-            return _mk("us", "pre", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), at(pre))
+            return _mk("us", "pre", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), _last_close(now, NY, _us_day))
         if op <= t < cl:
             return _mk("us", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}" + (" (إغلاقٌ مبكّر)" if day[0] == "early" else ""),
                        at(cl), at(op))
         if cl <= t < post:
             return _mk("us", "post", at(post), f"ينتهي بعد {_dur((at(post) - now).total_seconds())}", _next_us_open(now)[1], at(cl))
-    nxt, opn = _next_us_open(now)
+    (nxt, opn), was = _next_us_open(now), _last_close(now, NY, _us_day)
     hol = US_HOLIDAYS.get(d.isoformat())
     if hol:
-        return {**_mk("us", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn), "holiday": hol}
-    return _mk("us", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn)
+        return {**_mk("us", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn, was), "holiday": hol}
+    return _mk("us", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn, was)
+
+
+def _last_close(now: datetime, tz: ZoneInfo, hours) -> datetime | None:
+    """الإغلاقُ الرسميُّ السابق — منه يمتلئ مؤقّتُ الشاشة إلى الافتتاح."""
+    for i in range(0, 12):
+        d = now.date() - timedelta(days=i)
+        if (day := hours(d)) and (at := datetime.combine(d, day[-2], tz)) <= now:
+            return at
+    return None
 
 
 def _next_us_open(now: datetime) -> tuple[datetime, datetime]:
@@ -107,16 +116,16 @@ def sa_session(now: datetime | None = None) -> dict:
         po, op, cl, end = day
         at = lambda tt: datetime.combine(d, tt, RY)                 # noqa: E731
         if po <= t < op:
-            return _mk("sa", "preopen", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), at(po))
+            return _mk("sa", "preopen", at(op), f"يفتح بعد {_dur((at(op) - now).total_seconds())}", at(op), _last_close(now, RY, _sa_day))
         if op <= t < cl:
             return _mk("sa", "open", at(cl), f"يغلق بعد {_dur((at(cl) - now).total_seconds())}", at(cl), at(op))
         if cl <= t < end:
             return _mk("sa", "auction", at(end), f"ينتهي بعد {_dur((at(end) - now).total_seconds())}", _next_sa_open(now)[1], at(cl))
-    nxt, opn = _next_sa_open(now)
+    (nxt, opn), was = _next_sa_open(now), _last_close(now, RY, _sa_day)
     hol = SA_FIXED.get(d.strftime("%m-%d")) if d.weekday() not in (4, 5) else None
     if hol:
-        return {**_mk("sa", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn), "holiday": hol}
-    return _mk("sa", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn)
+        return {**_mk("sa", "holiday", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn, was), "holiday": hol}
+    return _mk("sa", "closed", nxt, f"يفتح بعد {_dur((opn - now).total_seconds())}", opn, was)
 
 
 def _next_sa_open(now: datetime) -> tuple[datetime, datetime]:
@@ -134,7 +143,7 @@ def _next_sa_open(now: datetime) -> tuple[datetime, datetime]:
 
 
 def _mk(market: str, state: str, nxt: datetime | None, detail: str, bell: datetime | None = None, since: datetime | None = None) -> dict:
-    """‏D1265: ‏bell الجرسُ القادم (الإغلاقُ والسوقُ مفتوح، وإلا الافتتاحُ الرسميّ) — منه تعدّ الشاشةُ ما بقي؛ و‏since متى بدأت الحال."""
+    """‏D1265: ‏bell الجرسُ القادم (الإغلاقُ والسوقُ مفتوح، وإلا الافتتاحُ الرسميّ) — منه تعدّ الشاشةُ ما بقي؛ و‏since الجرسُ السابق — وبينهما يمتلئ شريطُها."""
     z = lambda x: x.astimezone(timezone.utc).isoformat(timespec="seconds") if x else None     # noqa: E731
     return {"market": market, "state": state, "label": LABEL[state], "detail": detail, "next": z(nxt), "bell": z(bell), "since": z(since), "source": "schedule"}
 

@@ -62,6 +62,7 @@ class Desk(Account):
     no = ()                                                            # أنواعٌ يرفضها
     deaf = False                                                       # يقبل الوقفَ ولا ينفّذه
     left = False                                                       # يترك أمراً لا يُلغى
+    flee = False                                                       # ‏D1266: يصعد السعرُ فوق الوقف لحظةَ إيداعه، مرّةً
     solo = stay = False                                                # يُسقط أوامرَ الخروج المرفقة · ولا يُنهي الشراءَ بمهلته
 
     async def place(self, o):
@@ -69,6 +70,8 @@ class Desk(Account):
             return None, "رفضه الوسيط"
         if o["side"] == "SELL" and int(o["qty"]) > self.own:
             return None, "بيعٌ يزيد على المملوك"
+        if self.flee and o["kind"] in ("STP", "TRAIL") and o["stop"] > self.bid:
+            self.flee, self.bid = False, round(o["stop"] * 1.1, 2)
         res = await super().place(o)
         for x in self.orders:
             if self.stay:
@@ -125,13 +128,19 @@ def trial(how="day", hm="11:00", busy=False, **kw):
             A.ask, A.bid = r["est"], round((await DY.price(r))[0], 2)
         return r
     t.choose, t.asyncio.sleep = choose, sleep
+    ran, was_px = A.flee, DY.price
+
+    async def price(r):
+        q = await was_px(r)
+        return (A.bid, A.ask, 0.0) if ran and not A.flee else q
+    DY.price = price
     t.time.monotonic, keep = lambda: mono[0], t.time.monotonic
     out, real = io.StringIO(), DY.joined
     try:
         with contextlib.redirect_stdout(out):
             asyncio.run(t.main(how))
     finally:
-        asyncio.sleep, t.time.monotonic, DY.joined = REAL, keep, real
+        asyncio.sleep, t.time.monotonic, DY.joined, DY.price = REAL, keep, real, was_px
     return out.getvalue(), not t.fail, A
 
 
@@ -141,6 +150,8 @@ steps = [sum(x.startswith(("✔", "✘")) for x in z[0].splitlines()) for z in (
 check(a[1] and b[1] and min(steps) >= 13 and all(not z[2].orders and z[2].own == 0 for z in (a, b)), "١ وسيطٌ سليم: يجتاز بوقف الخسارة وبالمتحرّك، ولا أمرَ ولا عقدَ بعده", (steps, "" if a[1] and b[1] else a[0] + b[0]))
 kinds = [sorted({(o["side"], o["kind"]) for o in z[2].log}) for z in (a, b)]
 check(all(k == [("BUY", "LMT"), ("SELL", "MKT"), ("SELL", "STP"), ("SELL", "TRAIL")] for k in kinds) and all(o["ref"].startswith("saqr:test:") for z in (a, b) for o in z[2].log), "١ب ومرّ بكلّ نوعٍ يرسله صقر، وبعلامة الامتحان وحدَها", kinds)
+up = trial("day", flee=True), trial("trail", flee=True)
+check(all(z[1] and z[0].count("• لم يُنفَّذ عند") == 1 and not z[2].orders and z[2].own == 0 for z in up), "١ج ‏D1266: وإن صعد السعرُ فوق الوقف أثناء انتظاره أُودع فوق السعر الجديد، فلا يُحسب على الوسيط", [z[0][-700:] for z in up if not z[1]] or "")
 bad = {"يرفض الوقف": trial(no=("STP",)), "يرفض المتحرّك": trial("trail", no=("TRAIL",)), "لا ينفّذه": trial(deaf=True), "يترك أمراً": trial(left=True)}
 check(all(not z[1] and "✘" in z[0] and z[2].own == 0 for z in bad.values()), "٢ ووسيطٌ يرفض أو لا ينفّذ أو يترك أمراً: لم يجتز، ولا مركزَ باقٍ", {k: (z[1], z[2].own) for k, z in bad.items()})
 off = {"مغلق": trial(hm="08:00"), "آخر الجلسة": trial(hm="15:45"), "صفقةٌ مفتوحة": trial(busy=True), "ليس التجريبيّ": trial(paper=False)}
