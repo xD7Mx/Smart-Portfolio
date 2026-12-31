@@ -6530,11 +6530,23 @@ html.dark .seg-thumb { background: color-mix(in srgb, var(--brand) 26%, transpar
 /* ‏D1196 (المالك: «يكون في المنتصف في أماكن منطقية وموزونة»): البحثُ المفتوح في منتصف رأس البطاقة — بعرضها على الجوّال */
 /* والبطاقةُ لا تُمرَّر أبداً: ‏overflow:hidden يسمح للمتصفّح أن يزيح محتواها نحو الحقل وهو يتّسع */
 .hero:has(.hero-a .inline-search) { overflow: clip; }
+/* دليلُ الشركات: ورقةٌ واحدةٌ — رأسٌ ثابتٌ وقائمةٌ تُمرَّر بقطاعاتها */
+.stock-sheet-overlay.cdir-o.cdir-o { background: rgb(0 0 0 / .5); } .cdir { height: min(86dvh, 760px); } .cdir-h { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; }
+.cdir h3 { margin: 0; font-size: 18px; font-weight: 900; color: var(--ink); } .cdir :is(h3, h4) small { margin-inline-start: 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.cdir-f { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 10px; padding: 0 16px 10px; border-bottom: 1px solid var(--hairline); } .cdir-f .input { min-height: 40px; padding-block: 6px; } .cdir-f > [role="switch"] { grid-column: 1 / -1; font-size: 13.5px; font-weight: 600; }
+.cdir-l { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); } .cdir-l > p { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 18px 0; font-size: 14px; color: var(--ink-muted); }
+.cdir h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 0 6px; font-size: 13.5px; font-weight: 800; color: var(--brand-ink); background: var(--surface); } html.light .cdir h4 { background: var(--raised); }
+.cdir-r { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--hairline); } .cdir-r:last-child { border-bottom: 0; } .cdir-r > button { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 12px; text-align: start; } .cdir-r > button > span { min-width: 0; display: grid; }
+.cdir-r b { font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cdir-r small { justify-self: start; font-size: 12.5px; color: var(--ink-muted); }
+.cdir-r > i { flex: none; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--ink-muted); } .cdir-r > i[data-off] { color: var(--neg-ink); } .cdir-r > a { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: var(--ink-muted); transition: color .2s ease; } .cdir-r > a:hover { color: var(--brand-ink); }
 .hero-h { position: relative; } .hero-h h2, .hero-a > button { transition: opacity .2s ease; }
-.hero .hero-a > div:has(.inline-search[data-open="1"]) { position: absolute; inset: 0; margin: 0; z-index: 2; justify-content: center; align-items: center; pointer-events: none; }
-.hero .inline-search { pointer-events: auto; } .hero .inline-search[data-open="1"] { width: min(100%, 420px); }
+/* ‏D1264 (المالك: «البحث ودليل الشركات في بطاقة نبض السوق فيهما مشكلة عند العرض أو الضغط»): كان الحقلُ ينتقل من موضعٍ إلى موضعٍ فتقفز العدسةُ عند
+   الفتح، ويُدفع زرُّ الدليل خارج الشاشة عند الإغلاق. فخانتُه ثابتة، والحقلُ يتّسع منها إلى رأس البطاقة ويعود إليها ولا يحرّك غيرَه */
+.hero .hero-a > div:has(> .inline-search) { position: static; flex: none; width: 36px; height: 36px; margin: 0; }
+.hero .inline-search { position: absolute; z-index: 2; inset-block: 0; margin-block: auto; inset-inline-end: 44px; transition: width .3s cubic-bezier(.22,1,.36,1), inset-inline-end .3s cubic-bezier(.22,1,.36,1), background .2s ease, border-color .2s ease, padding .2s ease; }
+.hero .inline-search[data-open="1"] { width: min(100%, 420px); inset-inline-end: calc((100% - min(100%, 420px)) / 2); }
 @media (max-width: 767px) { .hero-h:has(.inline-search[data-open="1"]) :is(h2, .hero-a > button) { opacity: 0; pointer-events: none; } }
-@media (prefers-reduced-motion: reduce) { .hero-h h2, .hero-a > button { transition: none; } } .hero .inline-search-btn { width: 36px; height: 34px; flex-basis: 36px; } .hero .inline-search-input { height: 34px; }
+@media (prefers-reduced-motion: reduce) { .hero-h h2, .hero-a > button, .hero .inline-search { transition: none; } } .hero .inline-search-btn { width: 36px; height: 34px; flex-basis: 36px; } .hero .inline-search-input { height: 34px; }
 .hero .inline-search:not([data-open="1"]) .inline-search-btn { color: var(--on); } .hero .inline-search:not([data-open="1"]), .hero .hero-a button:not(.inline-search-btn) { border: 0; border-radius: 12px; background: var(--glass) !important; color: var(--on); }
 .pi-n { margin-top: 8px; } .pi-n dd { font-size: 16px; } .pi-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .pi-g small { display: block; margin-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
 

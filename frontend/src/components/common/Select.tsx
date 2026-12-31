@@ -71,11 +71,11 @@ export default function Select({ value, onChange, children, className = "", styl
       if (!btn.current?.contains(t) && !list.current?.contains(t)) setOpen(false);
     };
     const away = (e: Event) => { if (!list.current?.contains(e.target as Node) && !place()) setOpen(false); };
-    document.addEventListener("mousedown", off);
+    document.addEventListener("pointerdown", off);
     window.addEventListener("scroll", away, true);
     window.addEventListener("resize", away);
     return () => {
-      document.removeEventListener("mousedown", off);
+      document.removeEventListener("pointerdown", off);
       window.removeEventListener("scroll", away, true);
       window.removeEventListener("resize", away);
     };
@@ -101,7 +101,7 @@ export default function Select({ value, onChange, children, className = "", styl
     if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (opts[hi]) pick(opts[hi]); }
-    else if (e.key === "Escape" || e.key === "Tab") setOpen(false);
+    else if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") e.preventDefault(); setOpen(false); }   // ‏D1264: الخروجُ يُغلق القائمةَ وحدها لا الورقةَ التي تحملها
   };
 
   return (

@@ -1,6 +1,7 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, X, ExternalLink } from "lucide-react";
+import { BookOpen, X, ExternalLink, RefreshCw } from "lucide-react";
 import { marketApi } from "../../services/api";
 import CompanyLogo from "../common/CompanyLogo";
 import Select from "../common/Select";
@@ -35,7 +36,7 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
   const [showNomu, setShowNomu] = React.useState(true);
   const [sector, setSector] = React.useState("");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["market-directory"],
     queryFn: () => marketApi.directory().then(r => r.data.data),
     enabled: open,
@@ -62,119 +63,68 @@ export default function CompanyDirectory({ onPick }: { onPick: (symbol: string) 
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [shown]);
 
+  /* ‏D1264: كانت اللوحةُ تُرسم داخل البطاقة البنفسجية فترث زرَّها — كلُّ شركةٍ زرٌّ رماديّ، والنصُّ أبيضُ على أبيضَ في الفاتح — وتبقى تحت
+     الشريط العلويّ وزرّ المساعد. فتُرسم في جذر الصفحة، وتصعد وتنزل كورقة الشركة */
+  const [leaving, setLeaving] = React.useState(false);
+  const close = React.useCallback((then?: () => void) => {
+    setLeaving(true);
+    window.setTimeout(() => { setOpen(false); setLeaving(false); then?.(); }, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 190);
+  }, []);
+  React.useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) close(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, close]);
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="دليل الشركات"
-        title="دليل الشركات"
-        className="ico-b">
+      <button type="button" onClick={() => setOpen(true)} aria-label="دليل الشركات" title="دليل الشركات" className="ico-b">
         <BookOpen size={15} />
       </button>
 
-      {open && (
-        <div className="drawer-pop fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-             style={{ background: "rgb(0 0 0 / .45)" }}
-             onClick={() => setOpen(false)}>
-          <div className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl overflow-hidden"
-               style={{ background: "var(--surface)", maxHeight: "82vh" }}
-               onClick={e => e.stopPropagation()}>
-            <div className="flex items-center gap-2 px-3 py-2.5"
-                 style={{ borderBottom: "1px solid var(--hairline)" }}>
-              <BookOpen size={15} className="text-[var(--ink)]" />
-              <h3 className="text-[13px] font-bold text-[var(--ink)]">دليل الشركات</h3>
-              {rows.length > 0 && (
-                <span className="text-[12px] tabular-nums text-[var(--ink-muted)]">
-                  {shown.length}
-                </span>
-              )}
-              <button type="button" aria-label="إغلاق" onClick={() => setOpen(false)}
-                      className="mr-auto grid place-items-center rounded-lg"
-                      style={{ width: 30, height: 30, color: "var(--ink-muted)" }}>
-                <X size={15} />
-              </button>
+      {open && createPortal(
+        <div className={"stock-sheet-overlay cdir-o" + (leaving ? " leaving" : "")} onClick={e => { if (e.target === e.currentTarget) close(); }}>
+          <section className="stock-sheet cdir" role="dialog" aria-modal="true" aria-label="دليل الشركات" data-role="cdir">
+            <header className="cdir-h">
+              <h3>دليل الشركات{rows.length > 0 && <small className="tabular-nums">{shown.length}</small>}</h3>
+              <button type="button" aria-label="إغلاق" onClick={() => close()} className="ico-b"><X size={16} /></button>
+            </header>
+
+            <div className="cdir-f">
+              <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="اسم الشركة أو رمزها" aria-label="اسم الشركة أو رمزها" />
+              <Select value={sector} onChange={e => setSector(e.target.value)} aria-label="القطاع" className="input">
+                <option value="">كل القطاعات</option>
+                {sectors.map(x => <option key={x} value={x}>{x}</option>)}
+              </Select>
+              <Toggle checked={showNomu} onChange={setShowNomu} label="السوق الموازية «نمو»" />
             </div>
 
-            <div className="px-3 py-2 space-y-2" style={{ borderBottom: "1px solid var(--hairline)" }}>
-              <div className="flex items-center gap-2">
-                <input
-                  value={q}
-                  onChange={e => setQ(e.target.value)}
-                  placeholder="اسم الشركة أو رمزها"
-                  className="flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--ink)]"
-                  style={{ minHeight: 36 }}
-                />
-                <Select value={sector} onChange={e => setSector(e.target.value)} aria-label="القطاع"
-                  className="shrink-0 max-w-[45%] rounded-lg px-2 py-1.5 text-[12px] text-[var(--ink)]"
-                  style={{ minHeight: 36 }}>
-                  <option value="">كل القطاعات</option>
-                  {sectors.map(x => <option key={x} value={x}>{x}</option>)}
-                </Select>
-              </div>
-              <Toggle checked={showNomu} onChange={setShowNomu} label="إظهار السوق الموازية «نمو»" />
-            </div>
-
-            <div className="overflow-y-auto" style={{ maxHeight: "62vh" }}>
-              {isLoading && (
-                <p className="px-3 py-4 text-[12.5px] text-[var(--ink-muted)]">…يُحمَّل الدليل</p>
-              )}
-              {!isLoading && shown.length === 0 && (
-                <p className="px-3 py-4 text-[12.5px] text-[var(--ink-muted)]">
-                  لا شركةَ بهذا الاسم أو الرمز
-                </p>
-              )}
+            <div className="cdir-l" data-role="cdir-list">
+              {isLoading && <p>…يُحمَّل الدليل</p>}
+              {isError && !isFetching && <p>تعذّر تحميل الدليل، يُرجى المحاولة مرة أخرى. <button type="button" className="ico-b" aria-label="إعادة المحاولة" onClick={() => refetch()}><RefreshCw size={15} /></button></p>}
+              {!isLoading && !isError && shown.length === 0 && <p>لا شركةَ بهذا الاسم أو الرمز</p>}
               {bySector.map(([sector, list]) => (
-                <div key={sector}>
-                  <div className="px-3 py-1.5 text-[12px] font-bold text-[var(--ink-muted)]"
-                       style={{ background: "var(--field)" }}>
-                    {sector} <span className="tabular-nums">({list.length})</span>
-                  </div>
+                <section key={sector}>
+                  <h4>{sector} <small className="tabular-nums">{list.length}</small></h4>
                   {list.map(r => (
-                    <div key={r.symbol}
-                         className="flex items-center gap-2 px-3 py-2"
-                         style={{ borderBottom: "1px solid var(--hairline)" }}>
-                      <button type="button"
-                              onClick={() => { setOpen(false); onPick(r.symbol); }}
-                              className="flex items-center gap-2 min-w-0 flex-1 text-right">
-                        <CompanyLogo symbol={r.symbol} size={22} />
-                        <span className="min-w-0">
-                          <span className="block text-[12px] font-semibold text-[var(--ink)] truncate">
-                            {r.name}
-                          </span>
-                          <span className="block text-[12px] tabular-nums text-[var(--ink-muted)]" dir="ltr">
-                            {r.symbol}
-                          </span>
-                        </span>
+                    <div key={r.symbol} className="cdir-r">
+                      <button type="button" onClick={() => close(() => onPick(r.symbol))}>
+                        <CompanyLogo symbol={r.symbol} size={30} />
+                        <span><b>{r.name}</b><small dir="ltr" className="tabular-nums">{r.symbol}</small></span>
                       </button>
-                      {r.nomu && (
-                        <span className="shrink-0 text-[12px] font-bold px-1.5 py-0.5 rounded-md"
-                              style={{ background: "var(--field)", color: "var(--ink-muted)" }}>
-                          نمو
-                        </span>
-                      )}
-                      {r.suspended && (
-                        <span className="shrink-0 text-[12px] font-bold px-1.5 py-0.5 rounded-md"
-                              style={{ background: "var(--tag-sell)", color: "var(--tag-ink)" }}>
-                          موقوفة
-                        </span>
-                      )}
+                      {r.nomu && <i>نمو</i>}
+                      {r.suspended && <i data-off="1">موقوفة</i>}
                       {r.argaam_url && (
-                        <a href={r.argaam_url} target="_blank" rel="noreferrer"
-                           aria-label={`${r.name} في أرقام`}
-                           className="shrink-0 grid place-items-center rounded-lg"
-                           style={{ width: 30, height: 30, color: "var(--ink-muted)" }}>
-                          <ExternalLink size={13} />
-                        </a>
+                        <a href={r.argaam_url} target="_blank" rel="noreferrer" aria-label={`${r.name} في أرقام`}><ExternalLink size={15} /></a>
                       )}
                     </div>
                   ))}
-                </div>
+                </section>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+          </section>
+        </div>, document.body)}
     </>
   );
 }

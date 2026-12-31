@@ -77,7 +77,7 @@ export default function InlineStockSearch(
      (يمينه في العربية) وتمتدّ نحو المحتوى، ومحصورةً داخل الشاشة، وتتبع الحقلَ عند التمرير وتغيّر الحجم. */
   const [pos, setPos] = React.useState<{ top: number; left: number; width: number; maxH: number; rtl: boolean } | null>(null);
 
-  const close = () => { setOpen(false); setQ(""); setHits([]); setRemote([]); };
+  const close = () => { inputRef.current?.blur(); setOpen(false); setQ(""); setHits([]); setRemote([]); };
 
   React.useEffect(() => {
     if (open) { inputRef.current?.focus({ preventScroll: true }); loadDirectory()?.then(() => { const t = inputRef.current?.value || ""; if (t) setHits(searchCompanies(t, 400)); }); }
@@ -89,29 +89,30 @@ export default function InlineStockSearch(
       /* ‏D1196: تُقاس على الحقل المرئيّ نفسِه لا على حاويته (كانت أضيقَ منه في غرفة التداول على الجوّال فانزاحت النتائجُ يساراً) */
       const r = wrapRef.current?.querySelector(".inline-search")?.getBoundingClientRect();
       if (!r) return;
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const vw = document.documentElement.clientWidth, vv = window.visualViewport, vh = vv ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight;   // ‏D1264: فوق لوحة المفاتيح لا خلفها
       const rtl = getComputedStyle(wrapRef.current!).direction === "rtl";
       const width = Math.min(Math.max(300, r.width), vw - 16);
       const left = Math.max(8, Math.min(rtl ? r.right - width : r.left, vw - width - 8));
       const top = r.bottom + 6;
-      setPos({ top, left, width, maxH: Math.max(160, Math.min(360, vh - top - 8)), rtl });
+      setPos({ top, left, width, maxH: Math.max(96, Math.min(360, vh - top - 8)), rtl });
     };
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+    window.visualViewport?.addEventListener("resize", place);
     const w = wrapRef.current; w?.addEventListener("transitionend", place);
-    return () => { w?.removeEventListener("transitionend", place); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+    return () => { w?.removeEventListener("transitionend", place); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); window.visualViewport?.removeEventListener("resize", place); };
   }, [open, q]);
 
-  /* ضغطةٌ خارج الحقل وقائمتِه تُغلقه — كالقوائم المنسدلة في التطبيق. */
+  /* ضغطةٌ خارج الحقل وقائمتِه تُغلقه — كالقوائم المنسدلة في التطبيق. ‏D1264: بـ‏pointerdown، فـ‏mousedown قد لا يصل على شاشات اللمس من نصٍّ أو فراغ */
   React.useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
       const t = e.target as Node;
       if (wrapRef.current && !wrapRef.current.contains(t) && !menuRef.current?.contains(t)) close();
     };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
   const pick = (sym: string) => { close(); onPick(sym.toUpperCase()); };

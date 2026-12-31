@@ -812,6 +812,7 @@ _node scripts/audit/opt_row_d1208.mjs || _note "$LINENO"   # ‏D1208: صفُّ 
 _node scripts/audit/radar_ui_d1222.mjs || _note "$LINENO"   # ‏D1222 · ‏D1232: لوحةُ «جهة السوق» بأصناف «نبض السوق» وأحوالُها
 _node scripts/audit/day_ui_d1232.mjs || _note "$LINENO"   # ‏D1232: محفظةُ صقر الأبسط — القلبُ بجهة السوق وأحوالُه، وبطاقةُ الصفقة المشتراة وحدَها، والأرشيفُ مطويّ
 _node scripts/audit/scroll_end_d1263.mjs || _note "$LINENO"   # ‏D1263: آخرُ الصفحة لا يقفل الشاشة — السحبةُ بعده لا تحرّك المستند، والصفُّ المرفوعُ لا يعلق
+_node scripts/audit/pulse_buttons_d1264.mjs || _note "$LINENO"   # ‏D1264: زرّا البحث ودليل الشركات في «نبض السوق» — لا قفزةَ في الفتح والإغلاق، والدليلُ ورقةٌ مقروءةٌ فوق الصفحة
 _node scripts/audit/deal_card_d1215.mjs || _note "$LINENO"   # ‏D1215 · ‏D1232: بطاقةُ الصفقة — العقدُ والدخولُ والخروج — في المحفظة والصفقات، ولا بطاقةَ قبل الشراء
 _node scripts/audit/co_head_d1212.mjs || _note "$LINENO"   # ‏D1212: صفحةُ الشركة — مسافةُ الشارة، وتُفتح على حركة السعر، ورأسُ الرسم من اليمين في سطرين
 _node scripts/audit/one_price_d1197.mjs || _note "$LINENO"   # ‏D1197: رقمُ القائمة الجانبية هو رقمُ الرسم في كلّ لحظة — سعوديٌّ وأمريكيٌّ وعقد
