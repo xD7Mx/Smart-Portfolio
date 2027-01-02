@@ -26,7 +26,7 @@ pick = random.Random(y * 100 + w).sample(sorted(rows), min(5, len(rows)))
 async def main():
     print(f"١ العيّنة (الأسبوع {w} من {y}):")
     for s in pick:
-        r, d, x = rows[s], await TD.read(s) or {}, TX.for_symbol(s) or {}
+        r, d, x = rows[s], await TD.read(s) or {}, TX._get(s) or {}
         h = (d.get("history") or [])[-3:]
         print(f"  {s} {str(r.get('name'))[:28]} · سعر {r.get('price')} ({r.get('change_pct')}%) · عائدُ التوزيع {r.get('dividend_yield')} ({r.get('dividend_yield_source')}) · التوزيعات {[(i['date'], i['amount']) for i in h]} · قوائم {r.get('stmt_asof')} · سنويّ {[p.get('as_of') for p in (x.get('annual') or [])][-1:]} · ربعيّ {[p.get('as_of') for p in (x.get('quarterly') or [])][-1:]}")
     rec = lastgood.load(AR.STORE_KEY) or {}
@@ -34,8 +34,8 @@ async def main():
     for k in ("quarter", "annual"):
         v = list((rec.get(k) or {}).values())
         print("  ", k, "عناوين", collections.Counter((i.get("prev_label"), i.get("current_label")) for i in v).most_common(2), "· بلا رقمٍ حاليّ", sum(i.get("current") is None for i in v), "· تواريخ", sorted({str(i.get("date")) for i in v})[-3:])
-    last = collections.Counter(max((p.get("year") or 0 for p in (TX.for_symbol(s) or {}).get("annual") or []), default=0) for s in rows)
-    print("٣ آخرُ سنةٍ ماليةٍ مقروءة:", dict(sorted(last.items())), "· قُرئت آخرَ الأيام:", dict(sorted(collections.Counter(str((TX.for_symbol(s) or {}).get("as_of")) for s in rows).items())[-6:]))
+    last = collections.Counter(max((p.get("year") or 0 for p in (TX._get(s) or {}).get("annual") or []), default=0) for s in rows)
+    print("٣ آخرُ سنةٍ ماليةٍ مقروءة:", dict(sorted(last.items())), "· قُرئت آخرَ الأيام:", dict(sorted(collections.Counter(str((TX._get(s) or {}).get("as_of")) for s in rows).items())[-6:]))
     was = (now - dt.timedelta(days=now.timetuple().tm_yday)).date()
     titles = [str(e.get("title") or "") for e in CE._cal_load_store().values()]
     off = [t for t in titles if CE._headline_is_stale_period(t) and not CE._headline_is_stale_period(t, was)]
