@@ -29,6 +29,23 @@ async def main():
         print("ربعيّ", year, f"/{last} ·", st, "· صفوف", len(v), collections.Counter((i["prev_label"], i["current_label"]) for i in v).most_common(1),
               "· بلا حاليّ", sum(i["current"] is None for i in v), "· انقلب اتّجاهُ النموّ عن المحفوظ", len(flip))
         await asyncio.sleep(3)
+    new, syms, today = got, sorted(old), now.date()
+    from app.services import saqr_sa as SA
+    for day in (dt.date(now.year - 1, 12, 20), today):
+        was = {x: SA.results_of(x, day)[0] for x in syms}
+        keep, AR.for_symbol = AR.for_symbol, (lambda x, n=new: {"quarter": n.get(str(x).replace(".SR", ""))} if n.get(str(x).replace(".SR", "")) else {})
+        now_ = {x: SA.results_of(x, day)[0] for x in syms}
+        AR.for_symbol = keep
+        print("حالُ النتائج بتاريخ", day, dict(collections.Counter(was.values())), "· وبالربع الأحدث", dict(collections.Counter(now_.values())), "· تبدّل الحكمُ في", sum(was[x] != now_[x] for x in syms))
+    from app.services import statement_merge as SM, tadawul_xbrl as TX
+    bad = []
+    for x in syms:
+        rows = TX.for_symbol(x, "annual")
+        out = SM.complete(x, [dict(r) for r in rows], argaam=AR.for_symbol(x) or None) if rows else []
+        if out and (out[-1].get("field_sources") or {}).get("net_income") == "أرقام: جدولُ النتائج":
+            a = AR.for_symbol(x)
+            bad.append((x, out[-1].get("year"), out[-1].get("net_income"), {k: {i: (a.get(k) or {}).get(i) for i in ("prev", "current")} for k in ("annual", "quarter")}))
+    print("سنةٌ أُكمل ربحُها من جدول «أرقام»:", len(bad), bad[:12])
     ev = list(CE._cal_load_store().values())
     print("المفكرة بالمصدر والنوع:", dict(collections.Counter((str(e.get("source")), str(e.get("date_kind"))) for e in ev)))
     t = "إعلان شركة عن النتائج المالية السنوية المنتهية في {}-12-31"
