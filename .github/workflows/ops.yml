@@ -318,7 +318,7 @@ jobs:
                 | sed -E 's#bot[0-9]+:[A-Za-z0-9_-]+#bot***#g; s#://[^/@ ]+@#://***@#g; s#((key|token|password|secret|pass)[A-Za-z_]*[=:] *)[^ &,]+#\1***#Ig' \
                 | cut -c1-170 | tail -25
               # المراجعةُ الأسبوعية: آخرُ نسخةٍ احتياطيةٍ وصلت الدرايف — اسمُها بتاريخه وحده
-              echo "— آخرُ نسخةٍ احتياطية: $(grep -E '^(✔|✘)' "$HOME/.sp-backup/backup.log" 2>/dev/null | tail -1 | cut -d'·' -f1 || true)"
+              echo "— آخرُ نسخةٍ احتياطية: $(grep -E '^(✔|✘)' "$HOME/.sp-backup/backup.log" 2>/dev/null | tail -1 | sed 's/ · .*//' || true)"
               # ‏D937: نفادُ مجمّع القاعدة منذ إقلاع الخادم — عددٌ وحده، ولا سطرَ من السجلّ
               echo "— نفادُ مجمّع القاعدة منذ الإقلاع (QueuePool): $(docker logs "$C" 2>&1 | grep -c 'QueuePool limit' || true)"
               for u in http://localhost/ http://localhost/api/v1/health http://localhost:3000/; do
